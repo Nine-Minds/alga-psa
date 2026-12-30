@@ -224,6 +224,8 @@ export interface ActivityFilters {
   search?: string;
   isClosed?: boolean;
   clientId?: string;
+  /** Any of these clients. Takes the place of `clientId` when both are set. */
+  clientIds?: string[];
   contactId?: string;
   ticketNumber?: string;
   projectId?: string;

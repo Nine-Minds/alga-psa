@@ -39,6 +39,7 @@ export { fetchWorkflowTaskActivities };
 import { mapStoredNotificationPriority } from './notificationPriority';
 import { collapseRecurringSeries } from '../lib/recurringSeries';
 import { sortActivityResults } from '../lib/activityOrdering';
+import { activityClientIds } from '../lib/activityClientIds';
 import { applyAdHocScheduleSearch } from './adHocScheduleSearch';
 import { whereProjectTaskOnUsersList, whereTicketOnUsersList } from './activityAssignmentScope';
 import { createScheduleReadCursor, readScheduleReadCursor, readScheduleReadCursorContext } from '@alga-psa/shared/utils/scheduleReadCursor';
@@ -107,7 +108,7 @@ async function filterScheduleEntriesByClient<T extends ScheduleEntryWorkItemLink
   knex: Knex,
   tenant: string,
   entries: T[],
-  clientId: string
+  clientIds: string[]
 ): Promise<T[]> {
   // The truthiness check inside filter() does not narrow the mapped element
   // type, so these collapsed to (string | null | undefined)[] and knex resolved
@@ -134,7 +135,7 @@ async function filterScheduleEntriesByClient<T extends ScheduleEntryWorkItemLink
   const [matchingTicketIds, matchingProjectTaskIds] = await Promise.all([
     ticketIds.length > 0
       ? scopedDb.table('tickets')
-          .where({ client_id: clientId })
+          .whereIn('client_id', clientIds)
           .whereIn('ticket_id', ticketIds)
           .pluck('ticket_id')
       : Promise.resolve([]),
@@ -154,7 +155,7 @@ async function filterScheduleEntriesByClient<T extends ScheduleEntryWorkItemLink
               'projects.project_id'
             );
           })
-          .where('projects.client_id', clientId)
+          .whereIn('projects.client_id', clientIds)
           .whereIn('project_tasks.task_id', projectTaskIds)
           .pluck('project_tasks.task_id')
       : Promise.resolve([]),
@@ -557,7 +558,7 @@ async function fetchAdHocEntriesForUser(
   rangeEnd: string,
   afterEntryId?: string
 ): Promise<{ entries: any[]; hasMore: boolean; nextCursor: string | null }> {
-  if (filters.clientId || filters.contactId || filters.ticketNumber || filters.projectId || filters.projectIds?.length ||
+  if (activityClientIds(filters).length > 0 || filters.contactId || filters.ticketNumber || filters.projectId || filters.projectIds?.length ||
     filters.phaseId || filters.phaseIds?.length ||
     (filters.priority?.length && !filters.priority.some(priority => priority.toLowerCase() === 'medium'))) {
     return { entries: [], hasMore: false, nextCursor: null };
@@ -729,14 +730,17 @@ export async function fetchScheduleActivitiesPage(
     if (filters.assignedTo?.length) {
       eligibleDatedEntries = eligibleDatedEntries.filter(entry => entry.assigned_user_ids?.some(id => filters.assignedTo!.includes(id)));
     }
-    if (filters.clientId) eligibleDatedEntries = await filterScheduleEntriesByClient(knex, tenant, eligibleDatedEntries, filters.clientId);
+    const clientIds = activityClientIds(filters);
+    if (clientIds.length > 0) eligibleDatedEntries = await filterScheduleEntriesByClient(knex, tenant, eligibleDatedEntries, clientIds);
     const datedActivities = processActivities(eligibleDatedEntries.map(entry => scheduleEntryToActivity(entry)), filters);
 
     const scheduleHasMore = schedulePage.hasMore || !!schedulePage.nextCursor;
     const scheduleSourceComplete = scheduleAlreadyComplete || !scheduleHasMore;
     const remainingCapacity = Math.max(0, MAX_SCHEDULE_ACTIVITY_RESULTS - datedActivities.length);
+    // One client keeps the form it had before several could be chosen, so a cursor from then still resumes.
+    const clientScope = clientIds.length > 1 ? [...clientIds].sort() : clientIds[0] ?? null;
     const adHocScope = ['activities-ad-hoc', tenant, userId, rangeStart, rangeEnd, filters.isClosed ?? null, filters.isRecurring ?? null,
-      filters.workItemType ?? null, filters.status ?? [], filters.search ?? '', filters.clientId ?? null,
+      filters.workItemType ?? null, filters.status ?? [], filters.search ?? '', clientScope,
       filters.contactId ?? null, filters.ticketNumber ?? null, filters.projectId ?? null, filters.projectIds ?? [],
       filters.phaseId ?? null, filters.phaseIds ?? [], filters.dueDateStart ?? null, filters.dueDateEnd ?? null,
       filters.createdAtStart ?? null, filters.createdAtEnd ?? null, filters.priority ?? [], filters.assignedTo ?? []];
@@ -949,8 +953,9 @@ export async function fetchProjectActivities(
         }
         
         // Client filter
-        if (filters.clientId) {
-          queryBuilder.where("projects.client_id", filters.clientId);
+        const clientIds = activityClientIds(filters);
+        if (clientIds.length > 0) {
+          queryBuilder.whereIn("projects.client_id", clientIds);
         }
 
         // Apply project and phase filters with OR semantics:
@@ -1204,8 +1209,9 @@ export async function fetchTicketActivities(
         // If isClosed is true, show all tickets (both open and closed)
 
         // Client filter
-        if (filters.clientId) {
-          queryBuilder.where("tickets.client_id", filters.clientId);
+        const clientIds = activityClientIds(filters);
+        if (clientIds.length > 0) {
+          queryBuilder.whereIn("tickets.client_id", clientIds);
         }
 
         // Contact filter
@@ -1352,7 +1358,8 @@ export async function fetchTimeEntryActivities(
             queryBuilder.whereIn("time_entries.approval_status", filters.status);
           }
 
-          if (filters.clientId) {
+          const clientIds = activityClientIds(filters);
+          if (clientIds.length > 0) {
             queryBuilder.where(function() {
               this.where(function() {
                 this.where("time_entries.work_item_type", "ticket")
@@ -1360,7 +1367,7 @@ export async function fetchTimeEntryActivities(
                     scopedDb.table("tickets")
                       .select(db.raw(1))
                       .whereRaw("tickets.ticket_id = time_entries.work_item_id")
-                      .andWhere("tickets.client_id", filters.clientId)
+                      .whereIn("tickets.client_id", clientIds)
                   );
               }).orWhere(function() {
                 this.where("time_entries.work_item_type", "project_task")
@@ -1382,7 +1389,7 @@ export async function fetchTimeEntryActivities(
                         );
                       })
                       .whereRaw("project_tasks.task_id = time_entries.work_item_id")
-                      .andWhere("projects.client_id", filters.clientId)
+                      .whereIn("projects.client_id", clientIds)
                   );
               });
             });
@@ -1609,7 +1616,7 @@ export async function fetchNotificationActivities(
   filters: ActivityFilters
 ): Promise<Activity[]> {
   try {
-    if (filters.clientId) return [];
+    if (activityClientIds(filters).length > 0) return [];
 
     const { knex: db, tenant } = await createTenantKnex(tenantId);
     if (!tenant) throw new Error('Tenant is required');
@@ -1654,7 +1661,7 @@ export async function fetchNotificationActivitiesPagedInternal(
   offset: number = 0,
   limit: number = 20
 ): Promise<PagedNotificationActivities> {
-  if (filters.clientId) return { activities: [], total: 0 };
+  if (activityClientIds(filters).length > 0) return { activities: [], total: 0 };
 
   const { knex: db, tenant } = await createTenantKnex(tenantId);
   if (!tenant) throw new Error('Tenant is required');
@@ -1712,7 +1719,8 @@ export async function fetchOpportunityActivities(
       .whereIn('s.status', ['current', 'planned'])
       .whereNotNull('s.due_at');
 
-    if (filters.clientId) query.where('o.client_id', filters.clientId);
+    const clientIds = activityClientIds(filters);
+    if (clientIds.length > 0) query.whereIn('o.client_id', clientIds);
     if (filters.dueDateStart) query.where('s.due_at', '>=', filters.dueDateStart);
     if (filters.dueDateEnd) query.where('s.due_at', '<=', filters.dueDateEnd);
     if (filters.createdAtStart) query.where('s.created_at', '>=', filters.createdAtStart);
@@ -1800,6 +1808,9 @@ export async function fetchMarketingActivities(
   user: any
 ): Promise<Activity[]> {
   try {
+    // A post to publish belongs to no client.
+    if (activityClientIds(filters).length > 0) return [];
+
     const enabled = await isFeatureFlagEnabled('marketing-module', { tenantId, userId });
     if (!enabled) return [];
 
