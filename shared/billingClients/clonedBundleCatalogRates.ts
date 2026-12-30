@@ -2,7 +2,7 @@ import type { Knex } from 'knex';
 import { toCalendarDateString } from '@alga-psa/core';
 import { tenantDb } from '@alga-psa/db';
 import { BundledServiceRateNotAllowedError } from './bundledServiceRateError';
-import { loadClientCadenceLineRules, resolveClientCadenceObligationStart } from './clientCadenceScheduleRegeneration';
+import { loadBilledClientCadenceRecurringPeriods } from './billedClientCadenceRecurringPeriods';
 import { fixedMemberRateProvenance, resolveFixedMemberRatePair } from './fixedMemberRate';
 import { onlyPublishedPriceBookRows, priceBookCreatedCatalogItemIds } from './publishedCatalogPrices';
 import { resolveMemberRate, type ServicePriceRateRow } from './resolveFixedLineRate';
@@ -157,16 +157,18 @@ async function firstBilledPeriodStart(
     .where({ contract_id: line.contract_id })
     .orderBy([{ column: 'is_active', order: 'desc' }, { column: 'start_date', order: 'asc' }])
     .first('start_date');
-  const today = new Date().toISOString().slice(0, 10);
-  const assignmentStart = toCalendarDateString(assignment?.start_date as string | Date | null) ?? today;
+  const assignmentStart = toCalendarDateString(assignment?.start_date as string | Date | null)
+    ?? new Date().toISOString().slice(0, 10);
   const lineStart = toCalendarDateString(line.start_date as string | Date | null);
   const start = lineStart && lineStart > assignmentStart ? lineStart : assignmentStart;
   if ((line.cadence_owner ?? 'client') !== 'client' || !clientId) return start;
 
-  const rules = await loadClientCadenceLineRules(trx, { tenant, clientId });
-  return resolveClientCadenceObligationStart({
-    assignmentStart: start,
-    billedBoundaryEnd: rules.billedBoundaryFor({ contractLineId, contractId: line.contract_id }),
-    fallbackStart: `${today}T00:00:00Z`,
-  }).slice(0, 10);
+  // The contract's latest billed end. `loadClientCadenceLineRules` can start a
+  // line earlier when billing profiles put lines on different cycles; it reads
+  // `clients`, which callers of the template clone are not authorized to do.
+  const billed = await loadBilledClientCadenceRecurringPeriods(trx, { tenant, clientId });
+  return billed
+    .filter((row) => row.contract_id === line.contract_id)
+    .map((row) => toCalendarDateString(row.service_period_end as string | Date | null))
+    .reduce<string>((latest, end) => (end && end > latest ? end : latest), start);
 }
