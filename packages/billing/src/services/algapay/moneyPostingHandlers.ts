@@ -55,7 +55,10 @@ import type {
 } from './syncRegistryCore';
 import type { AlgaPaySyncTx } from './syncStore';
 import { ALGAPAY_PROVIDER } from './types';
-import { CONTRADICTORY_REFUND, DEFERRED_REFUND_SUCCESS, REFUND_ENTITLEMENT_ALREADY_PAID } from './adjustmentRefundConflict';
+import {
+  CONTRADICTORY_REFUND, DEFERRED_REFUND_SUCCESS, REFUND_ENTITLEMENT_ALREADY_PAID,
+  REFUND_IDENTITY, REFUND_IDENTITY_VERIFIED,
+} from './adjustmentRefundConflict';
 import { correlateAdjustmentRefund, type MatchedRefund, type RefundEvidence } from './adjustmentRefundEvidence';
 import { postConsumedRefundCorrection } from './consumedRefundCorrection';
 import type { AlgaPayCommandHandlerContext } from './syncRegistryCore';
@@ -117,6 +120,7 @@ interface MoneyExecutionContext {
   /** Event id when invoked from an event handler; null when invoked from snapshot repair. */
   eventId: string | null;
   occurredAt: Date;
+  snapshotGeneratedAt?: string;
 }
 
 export interface RecordDiscrepancyInput {
@@ -252,11 +256,11 @@ export async function resolveReconciliationDiscrepancyByDedupeKeyInTx(
     .forUpdate()
     .first();
   if (!existing) return null;
-  if (existing.status === 'resolved') {
+  const prevHistory = normalizeHistory(existing.history);
+  if (existing.status === 'resolved' &&
+    (resolution.action !== REFUND_IDENTITY_VERIFIED || prevHistory.at(-1)?.action === REFUND_IDENTITY_VERIFIED)) {
     return existing as AlgapayReconciliationDiscrepancyRow;
   }
-
-  const prevHistory = normalizeHistory(existing.history);
   const nextHistory: AlgapayDiscrepancyHistoryEntry[] = [
     ...prevHistory,
     {
@@ -280,6 +284,29 @@ export async function resolveReconciliationDiscrepancyByDedupeKeyInTx(
     } as never)
     .returning('*');
   return (updated as AlgapayReconciliationDiscrepancyRow) ?? null;
+}
+
+async function resolveVerifiedRefundIdentity(ctx: MoneyExecutionContext, evidence: RefundEvidence) {
+  const dedupeKey = `${REFUND_IDENTITY}:${evidence.transactionId}`;
+  const discrepancy = await algapayTables(ctx.trx, ctx.tenant).reconciliationDiscrepancies().where({
+    connection_id: ctx.connectionId, dedupe_key: dedupeKey, conflict_kind: 'identity',
+  }).first();
+  if (!discrepancy) return;
+  if (evidence.status === 'failed') {
+    // A replay of the original failure event is not new evidence. A fresh
+    // authoritative snapshot must explicitly report the matched failed refund.
+    const detection = normalizeHistory(discrepancy.history).findLast(entry => entry.action === 'detected');
+    if (!ctx.snapshotGeneratedAt || !detection ||
+      !(Date.parse(ctx.snapshotGeneratedAt) > Date.parse(detection.at))) return;
+  }
+  await resolveReconciliationDiscrepancyByDedupeKeyInTx(ctx.trx, ctx.tenant, ctx.connectionId, dedupeKey, {
+    action: REFUND_IDENTITY_VERIFIED,
+    note: 'Matched authoritative refund evidence to the original command and settlement.',
+    metadata: {
+      status: evidence.status, event_id: ctx.eventId, snapshot_reversal_id: evidence.snapshotReversalId,
+      snapshot_generated_at: ctx.snapshotGeneratedAt, allocation_id: evidence.allocationId,
+    },
+  }, ctx.clock());
 }
 
 // ── Shared Transaction & Delegation Helpers ──────────────────────────────────
@@ -2106,9 +2133,18 @@ async function applyRefundEvidence(
     ? existing.metadata?.deferred_refund as DeferredRefundEvidence | undefined : undefined;
   const conflict = async () => {
     const detail = 'Refund evidence conflicts with local command, settlement or prior reversal identity.';
+    // A mismatched allocation can fail correlation before the invoice lock.
+    // Use the persisted failure's route to serialize the hold with credit work.
+    const delegation = existing?.transaction_kind === 'refund_failed'
+      ? await algapayTables(trx, tenant).invoiceDelegations().where({
+        connection_id: connectionId, delegation_id: existing.delegation_id,
+      }).first() : undefined;
+    if (delegation) await loadLockedInvoiceInTx(trx, tenant, delegation.invoice_id);
     await recordBothDiscrepancies(ctx, {
-      dedupeKey: `refund_identity:${incoming.transactionId}`,
+      dedupeKey: `${REFUND_IDENTITY}:${incoming.transactionId}`,
       conflictKind: 'identity',
+      delegationId: delegation?.delegation_id,
+      invoiceId: delegation?.invoice_id,
       eventId: ctx.eventId ?? deferred?.eventId,
       transactionId: incoming.transactionId,
       allocationId: incoming.allocationId,
@@ -2265,6 +2301,7 @@ async function applyRefundEvidence(
       }
       if (evidence.status === 'succeeded' && existing.transaction_kind === 'refund_failed' && !allocation) {
         const outcome = await postContradictoryRefund(ctx, match, evidence, pendingSuccess?.eventId);
+        if (outcome.status === 'applied') await resolveVerifiedRefundIdentity(ctx, evidence);
         if (outcome.status === 'applied' && pendingSuccess?.eventId) {
           await ctx.tx.updateEventInboxStatus(tenant, connectionId, pendingSuccess.eventId, 'applied', ctx.clock());
         }
@@ -2292,6 +2329,7 @@ async function applyRefundEvidence(
       const sameFailure = (match.superseded || (!effect && !correction)) && !allocation && evidence.status === 'failed' &&
         existing?.transaction_kind === 'refund_failed';
       if (!recordedEvidence || !sameIdentity || (!samePosting && !sameFailure)) return conflict();
+      if (sameFailure && snapshotReversalId) await resolveVerifiedRefundIdentity(ctx, evidence);
       if ((snapshotReversalId && !recordedEvidence.snapshot_reversal_id) || (ctx.eventId && !recordedEvidence.event_id)) {
         await ledger.attempts().update({ attempt_id: match.attempt.attempt_id }, {
           outcome_evidence: {
@@ -3186,6 +3224,7 @@ export async function reconcileMoneyFromSnapshot(
     externalReferenceResolver: ctx.externalReferenceResolver,
     onAfterCommit: ctx.onAfterCommit ?? (() => undefined),
     recordSnapshotDiscrepancy: ctx.recordDiscrepancy,
+    snapshotGeneratedAt: ctx.snapshot.generated_at,
     eventId: null,
   };
 

@@ -15,7 +15,7 @@ import {
 import { inspectAlgaPayRetryCapacity } from './adjustmentQuote';
 import { minor, sumMinor } from './adjustmentQuoteCalculation';
 import { cashEligibilityError, cashRefundPayload } from './adjustmentQuoteForInput';
-import { hasContradictoryRefund, hasContradictoryRefundMovement } from './adjustmentRefundConflict';
+import { hasContradictoryRefund, hasContradictoryRefundMovement, hasUnresolvedRefundIdentity } from './adjustmentRefundConflict';
 import { adjustmentRefundCommandKey, ALGAPAY_OPERATION_REFUND_CREATE, RefundCreateCommandPayloadSchema } from './refundHandlers';
 import { createKnexAlgaPaySyncTx, lockAlgaPayConnectionSync } from './syncStore';
 
@@ -131,7 +131,8 @@ export async function readAlgaPayAdjustment(
     const releasedLegIds = new Set(attempts.filter(attempt => attempt.outcome_evidence?.release).map(attempt => attempt.leg_id));
     const paidLegIds = new Set(attempts.filter(attempt => attempt.outcome_evidence?.contradictory_success)
       .map(attempt => attempt.leg_id));
-    const blocked = admissionEnabled && await hasContradictoryRefund(trx, tenant, adjustment);
+    const blocked = admissionEnabled && (await hasContradictoryRefund(trx, tenant, adjustment) ||
+      await hasUnresolvedRefundIdentity(trx, tenant, adjustment.connection_id, adjustment.source_transaction_id));
     return {
       kind: 'adjustment' as const,
       adjustmentId,
@@ -254,7 +255,10 @@ async function recoverAlgaPayAdjustmentLeg(
       if (!attempt) throw new RecoveryRejected('ineligible');
 
       if (!await authorized()) throw new RecoveryRejected('permission_denied');
-      if (await hasContradictoryRefund(trx, tenant, adjustment)) throw new RecoveryRejected('source_unavailable');
+      if (await hasContradictoryRefund(trx, tenant, adjustment) ||
+        await hasUnresolvedRefundIdentity(trx, tenant, adjustment.connection_id, adjustment.source_transaction_id)) {
+        throw new RecoveryRejected('source_unavailable');
+      }
 
       const entitlementPaid = await hasContradictoryRefundMovement(trx, tenant, adjustmentId, leg.replaces_leg_id ?? legId);
       if (operation === 'release' && 'resolution' in input) {

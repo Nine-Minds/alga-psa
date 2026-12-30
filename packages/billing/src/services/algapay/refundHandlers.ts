@@ -14,7 +14,9 @@ import {
   PositiveMinorUnitAmountSchema,
   type CreateRefundRequest,
 } from '@alga-psa/shared/lib/algapay';
-import { hasContradictoryRefund, hasContradictoryRefundMovement, REFUND_ENTITLEMENT_ALREADY_PAID } from './adjustmentRefundConflict';
+import {
+  hasContradictoryRefund, hasContradictoryRefundMovement, hasUnresolvedRefundIdentity, REFUND_ENTITLEMENT_ALREADY_PAID,
+} from './adjustmentRefundConflict';
 import { sanitizeSyncDetail, sanitizeSyncErrorCode } from './syncPolicy';
 import type {
   AlgaPayCommandHandler,
@@ -211,6 +213,9 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
           if (await hasContradictoryRefundMovement(tx.knexTx, ctx.tenant, attempt.adjustment_id, attempt.leg_id)) {
             return 'already_paid' as const;
           }
+          if (await hasUnresolvedRefundIdentity(
+            tx.knexTx, ctx.tenant, adjustment.connection_id, adjustment.source_transaction_id,
+          )) return 'blocked' as const;
 
           // Commit before the network call so a crash at any point during
           // dispatch leaves the original attempt and entitlement unresolved.
