@@ -529,3 +529,107 @@ Nx prepared all 74 dependency tasks. Both offline Turbopack builds used the esta
 | Enterprise | Exit 0. Compiled in 5.2 minutes, generated 78 static pages and reported 20 build warnings. | Enterprise workflows guard passed and found no Community stub in the emitted server files. |
 
 The verification logs are under `/tmp/pr5143-targeted`. GitHub reported conflicts with `main` at the starting revision. The repository's `source-findings.md` still matches the board copy byte for byte.
+
+## Exact invoice attachment publication and rendered component columns
+
+Starting revision `cf3e79951290f4b24956746f5c9f9ab36a13eb33`.
+
+- Invoice delivery verifies the stored bytes and reserves the document under the same tenant-scoped filing lock used by refresh. The reservation commits before the mail call. A refresh can render a new file during delivery, but filing retires that staged file and keeps the reservation. Acknowledgement publishes the exact associated document and file with the original key and SHA-256. A mismatch is actionable in the send result or job detail. AlgaPay records the exact local attachment for acknowledgement replay, including deferred delivery. External AlgaPay acknowledgements and sales-order publication keep their existing entity-based paths.
+- A reservation survives an interrupted or ambiguous delivery; a retry uses those bytes while they remain unpublished. Once published, an explicit re-render can file a new working document and retains the issued object. The portal continues to verify the issued digest and serve eligible historical files by association.
+- Client component price selection walks child cells present in the table's columns. The stored fixture keeps both monetary mappings throughout. Quantity-only selects neither money column. Restoring only Total selects `allocated_amount` and emits `total`. Restoring only Unit Price selects `rate` and emits `unitPrice`. Restoring both permits both. The tests cover SQL, the serialized portal payload, Chromium preview and PDF text using distinct values. Existing named bindings, unknown-template and MSP controls remain covered.
+
+### Baseline replay
+
+Private bind mounts restored the starting production modules while the new test fixtures ran against disposable PostgreSQL.
+
+```sh
+cd server
+../node_modules/.bin/vitest run --project node generatedDocumentProvenance.db.test.ts \
+  -t 'retains the exact|orphaned price cells|restored'
+```
+
+Exit 1. Both delivery tests reached acknowledgement with a single PDF A attachment and then found PDF B's file ID and digest on the client-visible document. Quantity-only, Total-only and Unit-Price-only emitted unauthorized fields and projected unauthorized SQL columns. Both-prices passed the control. The frozen replay ran six cases with 41 filtered.
+
+The starting billing run reproduced four quote PDF failures, the pagination Webpack fixture setup error, the print settings timeout expectation and the locale fixture that called the old quote render seam. With the server Vitest configuration, the CSS suite exited 1 because its external image could not be resolved. The repaired fixtures retain rendering assertions and use the current isolated loading and filing interfaces. The pagination fixture resolves both the repository installation and a relocated runtime from both working directories. The CSS fixture supplies a deterministic raster image and checks omission of an unresolved document image.
+
+### Database verification
+
+`cd server && ../node_modules/.bin/vitest run --project node generatedDocumentProvenance.db.test.ts` exited 0 with 48 tests on PostgreSQL and 48 on Citus. Each run creates and drops its own database. Set `DB_HOST`, `DB_PORT`, `DB_USER_ADMIN` and `DB_PASSWORD_ADMIN` for a disposable-database-capable connection. The Citus lane also sets `TEST_DB_BACKEND=citus` and distributes documents, associations and AlgaPay delivery records in the test schema. Both runs include the existing outage, integrity, historical filing and ambiguous-identity cases. `node scripts/ci/migration-lint.mjs --files server/migrations/20261230190000_reserve_invoice_delivery_pdf.cjs` exited 0.
+
+### Review handoff
+
+Use the immediate and background captures to compare the emailed attachment with the issued portal download. Review the four saved-template variants against client permissions. Live authenticated verification belongs to Prepare Human Review. Human Review Approval retains the Wait-and-retry versus Send-now-and-file-later decision. This revision keeps filing before send.
+
+The application was running at entry and source reconciliation restarted it independently during the pass. The server was stopped with `alga-workspace-stack stop server`. The user source timer is inactive and a temporary runtime condition prevents independent reconciliation during offline verification. To release the hold during Prepare Human Review, remove `$XDG_RUNTIME_DIR/alga-render-repair-offline` and its `render-repair-offline.conf` user-unit drop-in, reload user systemd, and re-enable the normal source timer. No application endpoints were used for verification.
+
+The repository copy of `source-findings.md` matches the board copy byte for byte. The raw local logs are in `/tmp/render-repair`.
+
+### Local delivery replay and pagination verification
+
+Executable revision `89db2a8d35fb834b1f3587c5c5da6ac2b9cb3f29` includes both initial repair commits. Its only change since `382cc0328864a1014cd1ae76b7223b90a5bc8627` is the single-attachment assertion in the two database races. An acknowledged PSA delivery can publish again only with its recorded attachment identity. A legacy acknowledgement keeps the successful send result with a publication warning. An intentional resend clears the prior attachment identity when it allocates a new send reference. Late events and snapshots for superseded PSA sends leave the current send untouched. Delegated AlgaPay delivery retains entity-based publication.
+
+The pagination fixture compiles the actual core isolated renderer and externalizes its installed dependencies. It checks the file path and bytes of the Paged.js polyfill from both working directories in the workspace and in a relocated runtime with a separate installation.
+
+The application server was stopped at the start of this verification. The existing runtime condition and inactive user source timer held reconciliation throughout. Prepare Human Review owns release of the hold and the live authenticated check. Human Review Approval owns the choice between Wait-and-retry and Send-now-and-file-later. Filing before dispatch is the current behavior.
+
+### Offline verification commands
+
+Run the server Vitest commands from `server/`. Bind each database lane to an isolated localhost port using `DB_HOST`, `DB_PORT`, `DB_USER_ADMIN`, `DB_PASSWORD_ADMIN` and `TEST_DB_PORT`. The provenance harness creates its own database. The Citus lane sets `TEST_DB_BACKEND=citus`. The AlgaPay and invoice journeys use a disposable PostgreSQL instance with pgvector and their own migrated fixture databases.
+
+```sh
+../node_modules/.bin/vitest run --project node generatedDocumentProvenance.db.test.ts --maxWorkers=1
+../node_modules/.bin/vitest run --project node \
+  quotePdfGenerationService.test.ts previewPagination.bundle.test.ts \
+  invoiceTemplatePreview.cssSemantics.integration.test.ts childRows.test.ts \
+  generatedDocumentFiling.test.ts invoiceEmailHandler.test.ts algapaySyncHandler.test.ts \
+  algapayDeliveryHandlers.test.ts invoiceJobActions invoiceCalendarDate.test.ts \
+  pdfGenerationService.printSettings.test.ts pdfGenerationService.locale.test.ts --maxWorkers=1
+../node_modules/.bin/vitest run --project node \
+  invoiceEmailPaymentLinks.journey.integration.test.ts algapayInvoiceDelivery.integration.test.ts \
+  algapaySyncEngine.integration.test.ts invoiceRenderToDelivery.journey.integration.test.ts --maxWorkers=1
+../node_modules/.bin/vitest run --project node client-billing.invoicePreview.test.ts --maxWorkers=1
+```
+
+From `packages/billing/` and `packages/client-portal/`, run `../../node_modules/.bin/vitest run --maxWorkers=2 --reporter=dot`. A private mount sent the billing label test's PDF output to a temporary evidence directory.
+
+Run the migration check and typechecks from the repository root.
+
+```sh
+node scripts/ci/migration-lint.mjs --files server/migrations/20261230190000_reserve_invoice_delivery_pdf.cjs
+NX_DAEMON=false NX_LOAD_DOT_ENV_FILES=false node_modules/.bin/nx build-deps server --parallel=2
+NODE_OPTIONS=--max-old-space-size=16384 npm -w server run typecheck
+NODE_OPTIONS=--max-old-space-size=8192 npm -w @alga-psa/billing run typecheck
+NODE_OPTIONS=--max-old-space-size=8192 npm -w @alga-psa/documents run typecheck
+NODE_OPTIONS=--max-old-space-size=8192 npm -w @alga-psa/client-portal run typecheck
+NODE_OPTIONS=--max-old-space-size=8192 node_modules/.bin/tsc --noEmit -p packages/db/tsconfig.json
+```
+
+The billing command includes its separate tooling-test typecheck. The edition builds use separate private output mounts under `server/.next`, an empty mount for tenant secrets and a temporary copy of `next.config.mjs` with Turbopack build-cache persistence disabled.
+
+```sh
+export USE_PREBUILT=true NEXT_BUILD_CPUS=1 RAYON_NUM_THREADS=3 TURBO_TASKS_WORKERS=3
+export NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS=--max-old-space-size=8192
+EDITION=community NEXT_PUBLIC_EDITION=community NEXT_DIST_DIR=.next/verified-ce npm -w server run build:turbo
+EDITION=enterprise NEXT_PUBLIC_EDITION=enterprise NEXT_DIST_DIR=.next/verified-ee npm -w server run build:enterprise:turbo
+```
+
+Check the Community output with `node scripts/guard-ce-workflows-next-build.mjs --skip-build` with its output mounted at `server/.next`. Check the Enterprise output with `node scripts/guard-ee-workflows-next-build.mjs "$build_root/next-ee/verified-ee"`. Logs and reproducible lane scripts are under `/tmp/render-repair/verified-0c7d1f588b`.
+
+### Verification results
+
+| Check | Result |
+| --- | --- |
+| PostgreSQL provenance | 48 passed at `89db2a8d35` |
+| Citus 12.1 provenance | 48 passed at `89db2a8d35` with distributed tables, including migration replay and rollback |
+| Quote, pagination, CSS, pricing, filing and delivery | 132 passed across 14 focused files at `382cc03288` |
+| Invoice filing, payment-link and AlgaPay journeys | 37 passed across four migrated PostgreSQL suites |
+| Full billing package | 5,370 passed across 691 files |
+| Full client-portal package | 909 passed across 134 files at `382cc03288` |
+| Standalone Chromium portal preview | 47 passed with one worker |
+| Migration lint | One migration scanned with zero violations |
+| Typechecks | Server, billing including tooling tests, database, documents and client portal all exited 0 |
+| Translation validation | `node scripts/validate-translations.cjs` exited 0 with zero errors or warnings |
+| Community Turbopack | Exit 0. Compiled in 3.2 minutes, generated 78 static pages and emitted 19 build warnings. The output guard found the Community workflows stub. |
+| Enterprise Turbopack | Exit 0. Compiled in 4.8 minutes, generated 78 static pages and emitted 20 build warnings. The output guard confirmed that the Enterprise output excludes the Community workflows stub. |
+
+The PostgreSQL and Citus runs each assert one outbound attachment on both delivery paths. The tests distinguish the two actual Chromium PDFs, compare the full attachment and stored file bytes and check the persisted digest against the authorized portal download. The billing and portal package runs exclude the opt-in database suite, which ran separately above. The final commit after the executable revision records only plan evidence.

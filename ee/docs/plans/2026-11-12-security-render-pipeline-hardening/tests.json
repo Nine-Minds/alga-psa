@@ -1,7 +1,7 @@
 [
   {
     "id": "T001",
-    "description": "DB-backed integration: a user-uploaded, client-visible document named exactly like a signed-quote (and invoice and sales-order) artifact and associated to the target is NOT returned by generateAndStore / finalize; the server renders and files a fresh document carrying a generation key, and the uploaded file is never mailed. Also: a document that carries the server-created generation key but has the wrong mime_type, or whose stored content hash does not match the recorded hash, is NOT reused (a fresh keyed document is filed instead); a legacy row with a null key is never reused as a generated artifact. Fails without the fix. The actual client actions also verify issued invoices and sent quotes, exercise historical downloads after document moves and renames, and refuse corrupt or ambiguous candidates. Invoice and sales-order delivery checks cover verification, filing failures and recovery.",
+    "description": "DB-backed integration: a user-uploaded, client-visible document named exactly like a signed-quote (and invoice and sales-order) artifact and associated to the target is NOT returned by generateAndStore / finalize; the server renders and files a fresh document carrying a generation key, and the uploaded file is never mailed. Also: a document that carries the server-created generation key but has the wrong mime_type, or whose stored content hash does not match the recorded hash, is NOT reused (a fresh keyed document is filed instead); a legacy row with a null key is never reused as a generated artifact. Fails without the fix. The actual client actions also verify issued invoices and sent quotes, exercise historical downloads after document moves and renames, and refuse corrupt or ambiguous candidates. Invoice and sales-order delivery checks cover verification, filing failures and recovery. The immediate action and background handler race a forced refresh against an already verified attachment. Both compare the retained file, recorded SHA-256 and client download with the single outbound attachment.",
     "implemented": true,
     "featureIds": [
       "F001"
@@ -9,7 +9,7 @@
   },
   {
     "id": "T002",
-    "description": "DB-backed integration: generation-key uniqueness and reserved provenance. A second concurrent finalization for the same (tenant, source, variant, decision) reuses the same document; createDocument/update/associate actions reject or ignore any attempt to set generation_key; migration applies cleanly on a fresh schema and on Citus.",
+    "description": "DB-backed integration: generation-key uniqueness and reserved provenance. A second concurrent finalization for the same (tenant, source, variant, decision) reuses the same document; createDocument/update/associate actions reject or ignore any attempt to set generation_key; migration applies cleanly on a fresh schema and on Citus. The delivery reservation migration replays and rolls back on PostgreSQL and Citus. Publication checks the same tenant, association, document, file, generation key and digest selected before dispatch. Local AlgaPay acknowledgement records carry that identity into reconciliation. An acknowledged local retry with no recorded attachment keeps its sent result and returns a publication warning. Local reconciliation without attachment provenance leaves publication untouched.",
     "implemented": true,
     "featureIds": [
       "F001"
@@ -17,7 +17,7 @@
   },
   {
     "id": "T003",
-    "description": "DB-backed integration: client-portal getInvoiceForRendering with a total-only template returns allocated_amount but no rate and no raw bundle_component_amounts; a unitPrice-only template returns rate but no allocated_amount; a neither-bound template returns neither; MSP viewer unchanged. Fails without the fix.",
+    "description": "DB-backed integration: client-portal getInvoiceForRendering with a total-only template returns allocated_amount but no rate and no raw bundle_component_amounts; a unitPrice-only template returns rate but no allocated_amount; a neither-bound template returns neither; MSP viewer unchanged. Fails without the fix. A stored child-row map retains both monetary cells as columns are independently removed and restored. Each case checks the SQL projection, JSON portal model, preview in Chromium and PDF text. Disallowed fields are absent even when a zero or null would render blank.",
     "implemented": true,
     "featureIds": [
       "F002"
@@ -25,7 +25,7 @@
   },
   {
     "id": "T004",
-    "description": "Unit: decideBundleLoad / templateUsesComponentPricing return the exact bound field set for path, template-string, aliased item-binding and childRows nesting cases; the WASM/adapter mapper emits only authorized fields.",
+    "description": "Unit: decideBundleLoad / templateUsesComponentPricing return the exact bound field set for path, template-string, aliased item-binding and childRows nesting cases; the WASM/adapter mapper emits only authorized fields. The child-row selector unit test restores total and unit price columns independently without editing the mappings. Unknown-template and MSP controls remain covered.",
     "implemented": true,
     "featureIds": [
       "F002"
@@ -42,7 +42,7 @@
   },
   {
     "id": "T006",
-    "description": "Real-Chromium SSRF test: a loopback HTTP server counts requests; labels PDF and registered-document PDF rendering of a template with image src, CSS url(), iframe and script pointing at it produce 0 server hits and no secret text in the PDF (pdftotext); public images supplied through a stubbed fetchPublicBytes are inlined as data URIs. Document PDF export (BlockNote and Markdown content) is covered in T007.",
+    "description": "Real-Chromium SSRF test: a loopback HTTP server counts requests; labels PDF and registered-document PDF rendering of a template with image src, CSS url(), iframe and script pointing at it produce 0 server hits and no secret text in the PDF (pdftotext); public images supplied through a stubbed fetchPublicBytes are inlined as data URIs. Document PDF export (BlockNote and Markdown content) is covered in T007. The production Webpack fixture compiles the shared core renderer and finds the Paged.js polyfill from the repository root and server directory of both the installed and relocated runtimes.",
     "implemented": true,
     "featureIds": [
       "F004",
@@ -140,7 +140,7 @@
   },
   {
     "id": "T016",
-    "description": "Real-Chromium render-boundary test: invoice, quote and sales-order templates already stored with an arbitrary remote src (http://loopback/..., https://public/...), a non-image data: URI (data:text/html;base64,...), a malformed data: URI, a javascript: URI and a file: URI produce 0 loopback server hits through renderTemplateAstHtmlDocument and the PDF path; normalizeImageSrc / the AST resolver drops non-allowlisted schemes; validated data:image/(png|jpeg|gif|webp) payloads pass and data:text/html or malformed payloads are dropped; the remote-image path (fetchPublicBytes with a loopback or private redirect target, a redirect chain ending at loopback, and a public URL redirecting to loopback) is rejected on every hop and yields a placeholder, while a legitimate public image is inlined as a data URI. The rejected remote targets explicitly include link-local and cloud-metadata addresses (169.254.169.254 and the 169.254.0.0/16 range, directly and as a redirect hop) in addition to loopback and private ranges.",
+    "description": "Real-Chromium render-boundary test: invoice, quote and sales-order templates already stored with an arbitrary remote src (http://loopback/..., https://public/...), a non-image data: URI (data:text/html;base64,...), a malformed data: URI, a javascript: URI and a file: URI produce 0 loopback server hits through renderTemplateAstHtmlDocument and the PDF path; normalizeImageSrc / the AST resolver drops non-allowlisted schemes; validated data:image/(png|jpeg|gif|webp) payloads pass and data:text/html or malformed payloads are dropped; the remote-image path (fetchPublicBytes with a loopback or private redirect target, a redirect chain ending at loopback, and a public URL redirecting to loopback) is rejected on every hop and yields a placeholder, while a legitimate public image is inlined as a data URI. The rejected remote targets explicitly include link-local and cloud-metadata addresses (169.254.169.254 and the 169.254.0.0/16 range, directly and as a redirect hop) in addition to loopback and private ranges. The quote PDF service fixture drives the isolated page and asserts the rendered content, generated document filing, associations and document-generated event.",
     "implemented": true,
     "featureIds": [
       "F008",
@@ -151,7 +151,7 @@
   },
   {
     "id": "T017",
-    "description": "Unit/integration: the template preview action path (documentTemplateActions preview, and the invoice template preview equivalent) runs validateTemplateAst on the AST before rendering and returns the same field-level errors as save for an AST with a `}</style><script>` style value, an invalid CSS property value, or a non-allowlisted image src; no HTML is produced for a rejected AST; a valid AST previews normally. Fails without the fix. The invoice save, submitted-AST render action, and authoritative designer preview identify the same invalid width field used in the stored-invoice fixture.",
+    "description": "Unit/integration: the template preview action path (documentTemplateActions preview, and the invoice template preview equivalent) runs validateTemplateAst on the AST before rendering and returns the same field-level errors as save for an AST with a `}</style><script>` style value, an invalid CSS property value, or a non-allowlisted image src; no HTML is produced for a rejected AST; a valid AST previews normally. Fails without the fix. The invoice save, submitted-AST render action, and authoritative designer preview identify the same invalid width field used in the stored-invoice fixture. The CSS semantics preview fixture supplies a permitted raster image, verifies its styling and confirms omission of an unresolved document image.",
     "implemented": true,
     "featureIds": [
       "F006",
