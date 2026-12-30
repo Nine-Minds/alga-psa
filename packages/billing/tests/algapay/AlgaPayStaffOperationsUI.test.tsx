@@ -520,6 +520,7 @@ describe('S14: Billing -> Payments Staff Operations UI', () => {
       expect(opsActionsMock.refundAlgaPayPaymentAction).toHaveBeenCalledWith({
         invoiceId: INV_2_UUID,
         paymentId: 'pay_settled_2',
+        transactionId: 'txn_settled_2',
         amountMinor: 40000,
         reason: 'Partial SLA credit approved',
       });

@@ -70,20 +70,26 @@ export const readAlgaPayAdjustmentAction = (input: unknown) => bridge('read', in
 export const refundAlgaPayPaymentAction = (input: unknown) => bridge('legacy', input);
 export const withdrawAlgaPayInvoiceDelegationAction = () => bridge('withdraw');
 
+const refundablePayments = (params.has('matching') ? ['', '-other'] : ['']).map((suffix, index) => ({
+  paymentId: suffix ? `payment${suffix}` : paymentReference,
+  transactionId: suffix ? `txn${suffix}` : transactionReference,
+  paymentDisplayReference: paymentDisplayReferences[index],
+  method: 'card',
+  currencyCode: currency, grossAmountMinor: amountMinor, remainingRefundableMinor: amountMinor,
+  alreadyRefundedOrReversedMinor: 0, pendingRefundMinor: 0, settledAt: occurredAt,
+  eligible: true, ineligibleReason: null,
+}));
+
 export async function getAlgaPayInvoiceTimelineAction() {
   return {
     timeline: {
       invoiceId, invoiceNumber, clientName, currencyCode: currency,
-      timeline: (params.has('matching') ? paymentDisplayReferences.slice(0, 2) : paymentDisplayReferences.slice(0, 1)).map((paymentDisplayReference, index) => ({
-        eventKey: `fixture-settlement-${index}`, kind: 'payment_settled', occurredAt,
+      timeline: refundablePayments.map((payment) => ({
+        eventKey: payment.transactionId, kind: 'payment_settled', occurredAt,
         title: 'Payment settled', status: 'settled', amountMinor, currencyCode: currency,
-        paymentDisplayReference,
+        reference: payment.paymentId, paymentDisplayReference: payment.paymentDisplayReference,
       })), fees: [], payouts: [], alerts: [], discrepancies: [], totalFeesMinor: 0,
-      refundablePayments: [{
-        paymentId: paymentReference, transactionId: transactionReference, method: 'card',
-        currencyCode: currency, grossAmountMinor: amountMinor, remainingRefundableMinor: amountMinor,
-        alreadyRefundedOrReversedMinor: 0, pendingRefundMinor: 0, settledAt: occurredAt, eligible: true,
-      }],
+      refundablePayments,
     },
     permissions: { canRefund },
   };

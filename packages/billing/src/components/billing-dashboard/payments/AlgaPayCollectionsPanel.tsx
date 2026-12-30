@@ -186,6 +186,7 @@ export function AlgaPayCollectionsPanel({
     return [
       {
         paymentId: refundTarget.paymentReference,
+        paymentDisplayReference: refundTarget.paymentDisplayReference,
         transactionId: refundTarget.transactionReference,
         method: refundTarget.method,
         grossAmountMinor: refundTarget.amountMinor,
@@ -375,7 +376,7 @@ export function AlgaPayCollectionsPanel({
                         <div className="text-xs text-[rgb(var(--color-text-800))]">
                           {formatMethodLabel(item.method, t)}
                         </div>
-                        {adjustmentsEnabled && item.paymentDisplayReference ? (
+                        {item.paymentDisplayReference ? (
                           <div className="text-[11px] text-[rgb(var(--color-text-500))]">
                             {t('payments.adjustments.paymentReference', { reference: item.paymentDisplayReference })}
                           </div>

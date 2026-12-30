@@ -119,6 +119,7 @@ export function AlgaPayRefundDialog({
       const result = await refundAlgaPayPaymentAction({
         invoiceId,
         paymentId: selectedPayment.paymentId,
+        transactionId: selectedPayment.transactionId,
         amountMinor: parsedMinor,
         reason: reason.trim(),
       });
@@ -248,7 +249,7 @@ export function AlgaPayRefundDialog({
                 ) : null}
                 <span>
                   {t('payments.refund.paymentRef', { defaultValue: 'Reference:' })}{' '}
-                  {selectedPayment.paymentId}
+                  {selectedPayment.paymentDisplayReference ?? selectedPayment.paymentId}
                 </span>
               </div>
             ) : null}
@@ -263,7 +264,7 @@ export function AlgaPayRefundDialog({
               options={eligiblePayments.map((p) => ({
                 value: p.paymentId,
                 label: t('payments.refund.paymentOption', {
-                  paymentId: p.paymentId,
+                  paymentId: p.paymentDisplayReference ?? p.paymentId,
                   amount: formatMinorAmount(p.remainingRefundableMinor, p.currencyCode, locale),
                   defaultValue: '{{paymentId}} — {{amount}} remaining',
                 }),

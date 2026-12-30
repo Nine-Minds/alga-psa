@@ -417,6 +417,8 @@ describeDb('AlgaPay adjustment staff action access (T003)', () => {
       references.push(reference);
       expect(timeline?.timeline.find(event => event.kind === 'payment_settled' && event.reference === payment.remotePaymentId))
         .toMatchObject({ paymentDisplayReference: reference });
+      expect(timeline?.refundablePayments.find(row => row.paymentId === payment.remotePaymentId))
+        .toMatchObject({ paymentDisplayReference: reference, transactionId: payment.transactionReference });
       expect(overview.collections.find(row => row.transactionReference === payment.transactionReference))
         .toMatchObject({ paymentDisplayReference: reference });
       expect(await discoverAlgaPayCollectionsAdjustmentsAction({ invoiceId, transactionReference: payment.transactionReference }))
@@ -731,12 +733,14 @@ describeDb('AlgaPay adjustment submission (T004, T008, T009)', () => {
     expect(await refundAlgaPayPaymentAction(ambiguous)).toHaveProperty('messageKey', `${refundErrors}.refundRefreshRequired`);
     expect(await refundAlgaPayPaymentAction({ ...legacyInput(1000), paymentId: 'stale-payment' }))
       .toHaveProperty('messageKey', `${refundErrors}.refundRefreshRequired`);
+    expect(await refundAlgaPayPaymentAction({ ...legacyInput(1000), transactionId: 'stale-transaction' }))
+      .toHaveProperty('messageKey', `${refundErrors}.refundRefreshRequired`);
     expect(await refundAlgaPayPaymentAction(legacyInput(35001))).toHaveProperty('messageKey', `${refundErrors}.refundExceedsRemaining`);
     expect(await outsideLedger()).toEqual(before);
     expect(await refundCommands()).toEqual(reservedCommands);
     expectInert();
 
-    const accepted = await refundAlgaPayPaymentAction(legacyInput(35000));
+    const accepted = await refundAlgaPayPaymentAction({ ...legacyInput(35000), transactionId: fixture.transactionReference });
     expect(accepted).toMatchObject({ amountMinor: 35000, remainingRefundableMinor: 0 });
     if (!('commandId' in accepted)) throw new Error('Expected a durable legacy refund');
     expect(await tenantDb(db, fixture.tenant).table('audit_logs').where({

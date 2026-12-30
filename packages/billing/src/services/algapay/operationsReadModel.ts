@@ -317,6 +317,7 @@ export interface AlgaPayInvoiceTimelineEvent {
 
 export interface AlgaPayRefundablePaymentView {
   paymentId: string;
+  paymentDisplayReference?: string;
   transactionId: string;
   method: string | null;
   grossAmountMinor: number;
@@ -1882,6 +1883,7 @@ export async function getAlgaPayInvoiceTimeline(
 
     refundablePayments.push({
       paymentId,
+      paymentDisplayReference: algaPayPaymentDisplayReference(txn.connection_id, txn.transaction_id),
       transactionId: txn.transaction_id,
       method: readStringField(meta, 'method'),
       grossAmountMinor,

@@ -359,6 +359,46 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
     } finally { await page.close(); }
   });
 
+  it('identifies and refunds the second of two identical payments with admission closed', async () => {
+    const { page, calls } = await mount({ surface, admission: 'closed', multiple: true, matching: true });
+    try {
+      const first = 'A2B4-C6D8-EC92';
+      const second = 'AC05-2346-E002';
+      const row = (reference: string) => page.getByRole(surface === 'invoice' ? 'listitem' : 'row')
+        .filter({ has: page.getByText(`Payment reference ${reference}`, { exact: true }) });
+      await browserExpect(row(first)).toContainText('$150.00');
+      await browserExpect(row(second)).toContainText('$150.00');
+      await browserExpect(row(first)).toContainText('Dec 20, 2026');
+      await browserExpect(row(second)).toContainText('Dec 20, 2026');
+      await browserExpect(page.getByRole('button', { name: 'Refund or Issue Credit' })).toHaveCount(0);
+      await capture(page, surface, 'legacy-identical-payment-rows');
+
+      const legacy = surface === 'invoice'
+        ? page.getByRole('button', { name: 'Issue refund', exact: true })
+        : row(second).getByRole('button', { name: 'Refund', exact: true });
+      await legacy.click();
+      const dialog = page.getByRole('dialog', { name: 'Issue AlgaPay refund' });
+      if (surface === 'invoice') {
+        await dialog.getByRole('combobox', { name: 'Settled payment' }).click();
+        await browserExpect(page.getByRole('option', { name: new RegExp(first) })).toBeVisible();
+        await page.getByRole('option', { name: new RegExp(second) }).click();
+      }
+      await browserExpect(dialog.getByText(`Reference: ${second}`, { exact: true })).toBeVisible();
+      await browserExpect(dialog.getByText('Original payment: $150.00', { exact: true })).toBeVisible();
+      await capture(page, surface, 'legacy-identical-second-payment');
+      await dialog.getByLabel('Reason (audited)').fill('Fixture refund against the second payment');
+      await dialog.getByRole('button', { name: 'Confirm refund' }).click();
+      await browserExpect(dialog).toBeHidden();
+      expect(calls.filter(call => call.action === 'legacy')).toEqual([{
+        action: 'legacy',
+        input: {
+          invoiceId: source.invoiceId, paymentId: 'payment-other', transactionId: 'txn-other',
+          amountMinor: 15000, reason: 'Fixture refund against the second payment',
+        },
+      }]);
+    } finally { await page.close(); }
+  });
+
   it.each([
     { modes: ['credit'], enabled: ['credit'] },
     { modes: ['refund', 'repayment'], enabled: ['refund', 'repayment'] },

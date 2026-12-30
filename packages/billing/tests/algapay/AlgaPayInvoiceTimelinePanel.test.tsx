@@ -301,6 +301,7 @@ describe('S14: AlgaPayInvoiceTimelinePanel', () => {
       expect(opsActionsMock.refundAlgaPayPaymentAction).toHaveBeenCalledWith({
         invoiceId: INVOICE_UUID,
         paymentId: 'pay_settled_42',
+        transactionId: 'txn_settled_42',
         amountMinor: 25000,
         reason: 'Prorated cancellation refund',
       });

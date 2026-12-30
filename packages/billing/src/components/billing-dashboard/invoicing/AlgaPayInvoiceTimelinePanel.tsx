@@ -323,7 +323,7 @@ export const AlgaPayInvoiceTimelinePanel: React.FC<AlgaPayInvoiceTimelinePanelPr
                     <span className="font-medium text-[rgb(var(--color-text-900))]">
                       {evt.title}
                     </span>
-                    {adjustmentsEnabled && evt.paymentDisplayReference ? (
+                    {evt.paymentDisplayReference ? (
                       <span className="text-[rgb(var(--color-text-500))]">
                         {tBilling('payments.adjustments.paymentReference', { reference: evt.paymentDisplayReference })}
                       </span>

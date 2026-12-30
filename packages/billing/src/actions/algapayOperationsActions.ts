@@ -144,6 +144,7 @@ const refundInputSchema = z
   .object({
     invoiceId: z.string().uuid(),
     paymentId: OpaqueReferenceSchema,
+    transactionId: OpaqueReferenceSchema.optional(),
     amountMinor: PositiveMinorUnitAmountSchema,
     reason: z.string().trim().min(1).max(500),
   })
@@ -594,7 +595,7 @@ export const refundAlgaPayPaymentAction = withAuth(
   async (
     user,
     { tenant },
-    input: { invoiceId: string; paymentId: string; amountMinor: number; reason: string },
+    input: z.input<typeof refundInputSchema>,
   ): Promise<AlgaPayRefundActionResult | AlgaPayOperationsActionError> => {
     const denied = await gateFlagAndActor(user, tenant);
     if (denied) return denied;
@@ -619,7 +620,7 @@ export const refundAlgaPayPaymentAction = withAuth(
       );
     }
 
-    const { paymentId, amountMinor, reason } = parsed.data;
+    const { paymentId, transactionId, amountMinor, reason } = parsed.data;
     const invoiceId = parsed.data.invoiceId.toLowerCase();
     const { knex } = await createTenantKnex();
     const sanitizedReason = sanitizeSyncDetail(reason, 500);
@@ -718,6 +719,7 @@ export const refundAlgaPayPaymentAction = withAuth(
       }).whereNotNull('applied_at').whereRaw("metadata->>'payment_id' = ?", [paymentId]);
       if (targets.length !== 1) return refreshRequired;
       const [targetPayment] = targets;
+      if (transactionId !== undefined && transactionId !== targetPayment.transaction_id) return refreshRequired;
       const method = targetPayment.metadata?.method;
       if (method !== 'card' && method !== 'ach_debit') return refreshRequired;
 
