@@ -8,9 +8,9 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
+import { SettingsField, SettingsPart, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import {
   getMigrationConfigurationOptions,
@@ -312,42 +312,40 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
     t,
   ]);
 
+  const group = {
+    title: t('importExport.migration.configure.title', { defaultValue: 'Configure the migration' }),
+    description: t('importExport.migration.configure.description', { defaultValue: "Map the package's reference data to this tenant. Preflight verifies every mapping before anything can run." }),
+  };
+
   if (isLoading) {
     return (
-      <div className="flex h-40 items-center justify-center">
-        <Spinner size="md" />
-      </div>
+      <SettingsSection {...group}>
+        <Spinner size="sm" />
+      </SettingsSection>
     );
   }
 
   if (loadError || !options) {
     return (
-      <Alert variant="destructive">
-        <AlertDescription>{loadError ? migrationDisplayErrorMessage(loadError, t) : t('importExport.migration.configure.errors.optionsUnavailable', { defaultValue: 'Configuration options are unavailable.' })}</AlertDescription>
-      </Alert>
+      <SettingsSection {...group}>
+        <Alert variant="destructive">
+          <AlertDescription>{loadError ? migrationDisplayErrorMessage(loadError, t) : t('importExport.migration.configure.errors.optionsUnavailable', { defaultValue: 'Configuration options are unavailable.' })}</AlertDescription>
+        </Alert>
+      </SettingsSection>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h3 className="text-sm font-semibold text-foreground">{t('importExport.migration.configure.title', { defaultValue: 'Configure the migration' })}</h3>
-        <p className="text-sm text-muted-foreground">
-          {t('importExport.migration.configure.description', { defaultValue: "Map the package's reference data to this tenant. Preflight verifies every mapping before anything can run." })}
-        </p>
-      </div>
-
+    <SettingsSection {...group}>
       <MigrationExclusions entries={details.excludedRecordTypes} />
 
       {hasTickets && (
-        <section className="space-y-4 rounded-md border border-border p-4">
-          <h4 className="text-sm font-semibold text-foreground">{t('importExport.migration.configure.tickets.title', { defaultValue: 'Tickets' })}</h4>
-
-          <div className="grid gap-4 md:grid-cols-3">
-            <div className="space-y-2">
-              <Label htmlFor="amp-config-board-select">
-                {t('importExport.migration.configure.tickets.board', { defaultValue: 'Board' })} <span className="text-destructive">*</span>
-              </Label>
+        <>
+          <SettingsPart title={t('importExport.migration.configure.tickets.title', { defaultValue: 'Tickets' })}>
+            <SettingsField
+              label={<>{t('importExport.migration.configure.tickets.board', { defaultValue: 'Board' })} <span className="text-destructive">*</span></>}
+              htmlFor="amp-config-board-select"
+            >
               <CustomSelect
                 id="amp-config-board-select"
                 options={boardOptions}
@@ -355,11 +353,14 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
                 onValueChange={(value) => { if (value === boardId) return; setBoardId(value); setStatusMapping({}); setPriorityMapping({}); setCategoryMapping({}); setTicketDefaults({}); setBoardChanged(true); setSaveSucceeded(false); }}
                 placeholder={t('importExport.migration.configure.tickets.boardPlaceholder', { defaultValue: 'Select a board' })}
               />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="amp-config-default-requester-select">
-                {t('importExport.migration.configure.tickets.defaultRequester', { defaultValue: 'Default requester client' })} <span className="text-destructive">*</span>
-              </Label>
+            </SettingsField>
+            {!boardId && <p className="text-sm" role="status">{t('importExport.migration.boardMapping.selectBoard')}</p>}
+            {boardChanged && <p className="text-sm" role="status">{t('importExport.migration.boardMapping.reset')}</p>}
+            <SettingsField
+              label={<>{t('importExport.migration.configure.tickets.defaultRequester', { defaultValue: 'Default requester client' })} <span className="text-destructive">*</span></>}
+              htmlFor="amp-config-default-requester-select"
+              help={t('importExport.migration.configure.tickets.defaultRequesterHelp', { defaultValue: "Used when a ticket's organization cannot be resolved." })}
+            >
               <ClientPicker
                 id="amp-config-default-requester-select"
                 selectedClientId={defaultRequesterClientId || null}
@@ -369,14 +370,12 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
                 clientTypeFilter={clientTypeFilter}
                 onClientTypeFilterChange={setClientTypeFilter}
                 placeholder={t('importExport.migration.configure.clientPlaceholder', { defaultValue: 'Select a client' })}
-                className="w-full"
               />
-              <p className="text-xs text-muted-foreground">
-                {t('importExport.migration.configure.tickets.defaultRequesterHelp', { defaultValue: "Used when a ticket's organization cannot be resolved." })}
-              </p>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="amp-config-default-assignee-select">{t('importExport.migration.configure.tickets.defaultAssignee', { defaultValue: 'Default assignee' })}</Label>
+            </SettingsField>
+            <SettingsField
+              label={t('importExport.migration.configure.tickets.defaultAssignee', { defaultValue: 'Default assignee' })}
+              htmlFor="amp-config-default-assignee-select"
+            >
               <CustomSelect
                 id="amp-config-default-assignee-select"
                 options={userOptions}
@@ -385,17 +384,14 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
                 placeholder={t('importExport.migration.configure.tickets.defaultAssigneePlaceholder', { defaultValue: 'Leave tickets unassigned' })}
                 allowClear
               />
-            </div>
-          </div>
+            </SettingsField>
+            {(['defaultStatusId', 'defaultPriorityId'] as const).map((field) => (
+              <SettingsField key={field} label={t(`importExport.migration.boardMapping.${field}`)} htmlFor={`amp-config-${field}`}>
+                <CustomSelect id={`amp-config-${field}`} disabled={!boardId} allowClear value={ticketDefaults[field] ?? ''} options={field === 'defaultStatusId' ? statusOptions : priorityOptions} onValueChange={(value) => setTicketDefaults({ ...ticketDefaults, [field]: value || null })} />
+              </SettingsField>
+            ))}
+          </SettingsPart>
 
-          {!boardId && <p className="text-sm" role="status">{t('importExport.migration.boardMapping.selectBoard')}</p>}
-          {boardChanged && <p className="text-sm" role="status">{t('importExport.migration.boardMapping.reset')}</p>}
-          <div className="grid gap-4 md:grid-cols-2">
-            {(['defaultStatusId', 'defaultPriorityId'] as const).map((field) => <div key={field}>
-              <Label htmlFor={`amp-config-${field}`}>{t(`importExport.migration.boardMapping.${field}`)}</Label>
-              <CustomSelect id={`amp-config-${field}`} disabled={!boardId} allowClear value={ticketDefaults[field] ?? ''} options={field === 'defaultStatusId' ? statusOptions : priorityOptions} onValueChange={(value) => setTicketDefaults({ ...ticketDefaults, [field]: value || null })} />
-            </div>)}
-          </div>
           <MappingGrid disabled={!boardId}
             title={t('importExport.migration.configure.statusMapping.title', { defaultValue: 'Status mapping' })}
             description={t('importExport.migration.configure.statusMapping.description', { defaultValue: 'Every status name in the package must map to a ticket status in this tenant.' })}
@@ -417,27 +413,28 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
             onChange={setPriorityMapping}
             emptyMessage={t('importExport.migration.configure.priorityMapping.empty', { defaultValue: "The package's tickets carry no priority names." })}
           />
-          <div className="space-y-2">
-            <h5 className="text-sm font-medium">{t('importExport.migration.boardMapping.categories')}</h5>
-            <p className="text-xs text-muted-foreground">{t('importExport.migration.boardMapping.categoryHint')}</p>
+
+          <SettingsPart
+            title={t('importExport.migration.boardMapping.categories')}
+            help={t('importExport.migration.boardMapping.categoryHint')}
+          >
             {[null, ...(options.packageCategoryNames ?? [])].map((sourceName, index) => {
               const pair = sourceName === null ? { categoryId: ticketDefaults.defaultCategoryId, subcategoryId: ticketDefaults.defaultSubcategoryId } : categoryMapping[sourceName] ?? {};
               const update = (next: typeof pair) => sourceName === null
                 ? setTicketDefaults({ ...ticketDefaults, defaultCategoryId: next.categoryId, defaultSubcategoryId: next.subcategoryId })
                 : setCategoryMapping({ ...categoryMapping, [sourceName]: next });
-              return <div key={sourceName ?? '__default'} className="grid gap-2 md:grid-cols-3">
-                <span>{sourceName ?? t('importExport.migration.boardMapping.defaultCategory')}</span>
+              return <div key={sourceName ?? '__default'} className="grid items-center gap-toolbar md:grid-cols-3">
+                <span className="text-sm">{sourceName ?? t('importExport.migration.boardMapping.defaultCategory')}</span>
                 <CustomSelect id={`amp-config-category-${index}`} disabled={!boardId} allowClear options={categoryOptions} value={pair.categoryId ?? ''} placeholder={t('importExport.migration.boardMapping.category')} onValueChange={(value) => update({ categoryId: value || null, subcategoryId: null })} />
                 <CustomSelect id={`amp-config-subcategory-${index}`} disabled={!boardId || !pair.categoryId} allowClear options={subcategoryOptions(pair.categoryId)} value={pair.subcategoryId ?? ''} placeholder={t('importExport.migration.boardMapping.subcategory')} onValueChange={(value) => update({ ...pair, subcategoryId: value || null })} />
               </div>;
             })}
-          </div>
-        </section>
+          </SettingsPart>
+        </>
       )}
 
       {hasAssets && (
-        <section className="space-y-4 rounded-md border border-border p-4">
-          <h4 className="text-sm font-semibold text-foreground">{t('importExport.migration.configure.assets.title', { defaultValue: 'Assets' })}</h4>
+        <>
           <MappingGrid
             title={t('importExport.migration.configure.assetTypeMapping.title', { defaultValue: 'Asset type mapping' })}
             description={t('importExport.migration.configure.assetTypeMapping.description', { defaultValue: 'Every asset type name in the package must map to an asset type in this tenant.' })}
@@ -461,10 +458,10 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
             const targets = type.fields.map((field) => ({ value: field.key, label: `${field.label} · ${migrationFieldKindLabel(field.kind, t)}${field.required ? ` · ${t('importExport.migration.customFields.required')}` : ''}` }));
             const duplicateTargets = Object.values(mapping).filter(Boolean).filter((key, index, values) => values.indexOf(key) !== index);
             const missingRequired = type.fields.filter((field) => field.required && !Object.values(mapping).includes(field.key));
-            return <section key={slug} className="space-y-3 rounded-md border border-border p-4">
-              <h5 className="text-sm font-semibold text-foreground">{t('importExport.migration.customFields.title', { name: type.name })}</h5>
+            return (
               <MappingGrid
-                title={t('importExport.migration.customFields.mapping')}
+                key={slug}
+                title={t('importExport.migration.customFields.title', { name: type.name })}
                 description={t('importExport.migration.customFields.description')}
                 idPrefix={`amp-config-asset-fields-${slug}`}
                 sourceNames={sourceNames}
@@ -479,10 +476,11 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
                   const samples = [...new Set(rows.map((row) => row.sampleValue).filter(Boolean))];
                   return t('importExport.migration.customFields.samples', { sample: samples.join(', ') || t('importExport.migration.customFields.noSample'), count: rows.reduce((count, row) => count + row.recordCount, 0) });
                 }}
-              />
-              {missingRequired.length > 0 && <p className="text-xs text-muted-foreground">{t('importExport.migration.customFields.missingRequired', { fields: missingRequired.map((field) => field.label).join(', ') })}</p>}
-              {duplicateTargets.length > 0 && <p className="text-xs text-destructive">{t('importExport.migration.customFields.duplicate')}</p>}
-            </section>;
+              >
+                {missingRequired.length > 0 && <p className="text-sm text-muted-foreground">{t('importExport.migration.customFields.missingRequired', { fields: missingRequired.map((field) => field.label).join(', ') })}</p>}
+                {duplicateTargets.length > 0 && <p className="text-sm text-destructive">{t('importExport.migration.customFields.duplicate')}</p>}
+              </MappingGrid>
+            );
           })}
           {(options.packageAssetStatuses ?? []).length > 0 && (
             <MappingGrid
@@ -514,61 +512,52 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
               emptyMessage={t('importExport.migration.configure.assetVendorMapping.empty', { defaultValue: 'No source suppliers found.' })}
             />
           )}
-        </section>
+        </>
       )}
 
       {options.stagedEntityTypes.includes('time_entries') && (
-        <section className="space-y-4 rounded-md border border-border p-4">
-          <MappingGrid
-            title={t('importExport.migration.configure.technicians.title', { defaultValue: 'Time entry technicians' })}
-            description={t('importExport.migration.configure.technicians.description', { defaultValue: 'Map each technician to an active MSP user. Unmapped entries are skipped. Imported time is never billable.' })}
-            idPrefix="amp-config-technician-mapping"
-            sourceNames={(options.packageTechnicians ?? []).map(user => user.key)}
-            targetOptions={technicianOptions}
-            mapping={technicianMapping}
-            onChange={setTechnicianMapping}
-            allowClear
-            emptyMessage={t('importExport.migration.configure.technicians.empty', { defaultValue: 'No technicians to map.' })}
-            detail={key => {
-              const name = options.packageTechnicians?.find(user => user.key === key)?.name;
-              return name && name !== key ? name : '';
-            }}
-          />
-        </section>
+        <MappingGrid
+          title={t('importExport.migration.configure.technicians.title', { defaultValue: 'Time entry technicians' })}
+          description={t('importExport.migration.configure.technicians.description', { defaultValue: 'Map each technician to an active MSP user. Unmapped entries are skipped. Imported time is never billable.' })}
+          idPrefix="amp-config-technician-mapping"
+          sourceNames={(options.packageTechnicians ?? []).map(user => user.key)}
+          targetOptions={technicianOptions}
+          mapping={technicianMapping}
+          onChange={setTechnicianMapping}
+          allowClear
+          emptyMessage={t('importExport.migration.configure.technicians.empty', { defaultValue: 'No technicians to map.' })}
+          detail={key => {
+            const name = options.packageTechnicians?.find(user => user.key === key)?.name;
+            return name && name !== key ? name : '';
+          }}
+        />
       )}
 
       {hasCheckouts && (options.packageCheckoutUsers ?? []).length > 0 && (
-        <section className="space-y-4 rounded-md border border-border p-4">
-          <h4 className="text-sm font-semibold text-foreground">
-            {t('importExport.migration.configure.checkouts.title', { defaultValue: 'Checkouts (MSP staff holders)' })}
-          </h4>
-          <MappingGrid
-            title={t('importExport.migration.configure.checkouts.userMappingTitle', { defaultValue: 'MSP staff user mapping' })}
-            description={t('importExport.migration.configure.checkouts.userMappingDescription', { defaultValue: 'Confirm which active MSP user holds each staff checkout (auto-matched by email when possible).' })}
-            idPrefix="amp-config-checkout-user-mapping"
-            sourceNames={(options.packageCheckoutUsers ?? []).map((u) => u.key)}
-            targetOptions={userOptions}
-            mapping={checkoutUserMapping}
-            onChange={setCheckoutUserMapping}
-            allowClear
-            emptyMessage={t('importExport.migration.configure.checkouts.userMappingEmpty', { defaultValue: 'No MSP staff holders in staged checkouts.' })}
-            detail={(sourceKey) => {
-              const holder = (options.packageCheckoutUsers ?? []).find((u) => u.key === sourceKey);
-              return holder?.name && holder.name !== sourceKey ? holder.name : '';
-            }}
-          />
-        </section>
+        <MappingGrid
+          title={t('importExport.migration.configure.checkouts.title', { defaultValue: 'Checkouts (MSP staff holders)' })}
+          description={t('importExport.migration.configure.checkouts.userMappingDescription', { defaultValue: 'Confirm which active MSP user holds each staff checkout (auto-matched by email when possible).' })}
+          idPrefix="amp-config-checkout-user-mapping"
+          sourceNames={(options.packageCheckoutUsers ?? []).map((u) => u.key)}
+          targetOptions={userOptions}
+          mapping={checkoutUserMapping}
+          onChange={setCheckoutUserMapping}
+          allowClear
+          emptyMessage={t('importExport.migration.configure.checkouts.userMappingEmpty', { defaultValue: 'No MSP staff holders in staged checkouts.' })}
+          detail={(sourceKey) => {
+            const holder = (options.packageCheckoutUsers ?? []).find((u) => u.key === sourceKey);
+            return holder?.name && holder.name !== sourceKey ? holder.name : '';
+          }}
+        />
       )}
 
       {hasProducts && (
-        <section className="space-y-4 rounded-md border border-border p-4">
-          <h4 className="text-sm font-semibold text-foreground">
-            {t('importExport.migration.configure.products.title', { defaultValue: 'Products' })}
-          </h4>
-          <div className="max-w-md space-y-2">
-            <Label htmlFor="amp-config-product-service-type-select">
-              {t('importExport.migration.configure.products.serviceType', { defaultValue: 'Service type for new products' })}
-            </Label>
+        <SettingsPart title={t('importExport.migration.configure.products.title', { defaultValue: 'Products' })}>
+          <SettingsField
+            label={t('importExport.migration.configure.products.serviceType', { defaultValue: 'Service type for new products' })}
+            htmlFor="amp-config-product-service-type-select"
+            help={t('importExport.migration.configure.products.serviceTypeHelp', { defaultValue: 'Products whose SKU already exists are matched and left unchanged; only new products are filed under this service type.' })}
+          >
             <CustomSelect
               id="amp-config-product-service-type-select"
               options={(options?.serviceTypes ?? []).map((type) => ({ value: type.id, label: type.name }))}
@@ -576,19 +565,18 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
               onValueChange={setProductServiceTypeId}
               placeholder={t('importExport.migration.configure.products.serviceTypePlaceholder', { defaultValue: 'Select a service type' })}
             />
-            <p className="text-xs text-muted-foreground">
-              {t('importExport.migration.configure.products.serviceTypeHelp', { defaultValue: 'Products whose SKU already exists are matched and left unchanged; only new products are filed under this service type.' })}
-            </p>
-          </div>
-        </section>
+          </SettingsField>
+        </SettingsPart>
       )}
 
       {hasOrphanCandidates && (
-        <section className="space-y-4 rounded-md border border-border p-4">
-          <h4 className="text-sm font-semibold text-foreground">{t('importExport.migration.configure.general.title', { defaultValue: 'General' })}</h4>
-          <div className="max-w-md space-y-2">
-            <Label htmlFor="amp-config-default-client-select">{t('importExport.migration.configure.general.defaultClient', { defaultValue: 'Default client for orphaned records' })}</Label>
-            <div className="flex items-center gap-2">
+        <SettingsPart title={t('importExport.migration.configure.general.title', { defaultValue: 'General' })}>
+          <SettingsField
+            label={t('importExport.migration.configure.general.defaultClient', { defaultValue: 'Default client for orphaned records' })}
+            htmlFor="amp-config-default-client-select"
+            help={t('importExport.migration.configure.general.defaultClientHelp', { defaultValue: 'Contacts and assets whose organization cannot be resolved are attached to this client.' })}
+          >
+            <SettingsRow>
               <ClientPicker
                 id="amp-config-default-client-select"
                 selectedClientId={defaultClientId || null}
@@ -598,24 +586,19 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
                 clientTypeFilter={clientTypeFilter}
                 onClientTypeFilterChange={setClientTypeFilter}
                 placeholder={t('importExport.migration.configure.clientPlaceholder', { defaultValue: 'Select a client' })}
-                className="w-full"
               />
               {defaultClientId && (
                 <Button
                   id="amp-config-default-client-clear"
                   variant="outline"
-                  size="sm"
                   onClick={() => setDefaultClientId('')}
                 >
                   {t('importExport.migration.configure.general.clearDefaultClient', { defaultValue: 'Clear' })}
                 </Button>
               )}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {t('importExport.migration.configure.general.defaultClientHelp', { defaultValue: 'Contacts and assets whose organization cannot be resolved are attached to this client.' })}
-            </p>
-          </div>
-        </section>
+            </SettingsRow>
+          </SettingsField>
+        </SettingsPart>
       )}
 
       {saveError && (
@@ -631,10 +614,10 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
         </Alert>
       )}
 
-      <div className="flex justify-end">
+      <SettingsRow>
         <Button id="amp-save-configuration-button" onClick={() => void handleSave()} disabled={isSaving || (hasTickets && !boardId) || hasDuplicateCustomFieldMappings}>
           {isSaving ? (
-            <span className="flex items-center gap-2">
+            <span className="flex items-center gap-toolbar">
               <Spinner size="sm" />
               {t('common:actions.saving')}
             </span>
@@ -642,8 +625,8 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
             t('importExport.migration.configure.save', { defaultValue: 'Save configuration' })
           )}
         </Button>
-      </div>
-    </div>
+      </SettingsRow>
+    </SettingsSection>
   );
 };
 
@@ -660,6 +643,7 @@ const MappingGrid = ({
   allowClear = false,
   preserveClears = false,
   detail,
+  children,
 }: {
   title: string;
   description: string;
@@ -673,22 +657,20 @@ const MappingGrid = ({
   allowClear?: boolean;
   preserveClears?: boolean;
   detail?: (sourceName: string) => string;
+  /** What to say about the mapping as a whole, under its rows. */
+  children?: React.ReactNode;
 }): React.JSX.Element => {
   const { t } = useTranslation('msp/settings');
   return (
-  <div className="space-y-2">
-    <div>
-      <h5 className="text-sm font-medium text-foreground">{title}</h5>
-      <p className="text-xs text-muted-foreground">{description}</p>
-    </div>
+  <SettingsPart title={title} help={description}>
     {sourceNames.length === 0 ? (
       <p className="text-sm text-muted-foreground">{emptyMessage}</p>
     ) : (
-      <div className="grid gap-2">
+      <div className="space-y-line">
         {sourceNames.map((sourceName, index) => (
           <div
             key={sourceName}
-            className="grid items-center gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
+            className="grid items-center gap-toolbar md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
           >
             <span className="truncate text-sm text-foreground" title={sourceName}>
               {sourceName}
@@ -714,7 +696,8 @@ const MappingGrid = ({
         ))}
       </div>
     )}
-  </div>
+    {children}
+  </SettingsPart>
   );
 };
 

@@ -2771,6 +2771,8 @@
       },
       "detail": {
         "title": "Export of {{started}}",
+        "about": "About this export",
+        "aboutDescription": "Who started it, what it contains and how long its files can be downloaded.",
         "startedBy": "Started by {{name}}",
         "formats": "Formats: {{formats}}",
         "withFiles": "with files",
@@ -2778,13 +2780,18 @@
         "expires": "Downloads expire {{expires}}",
         "expired": "The artifacts of this export have been deleted; its record of what was exported is kept.",
         "artifacts": "Artifacts",
+        "artifactsDescription": "The files this export made. The SHA-256 value shows whether a downloaded file is complete and unchanged.",
         "counts": "Records exported",
+        "countsDescription": "How many records of each type the export contains.",
         "exclusions": "Left out of this export",
+        "exclusionsDescription": "What the export does not contain, and why.",
         "downloads": "Download history",
+        "downloadsDescription": "Who downloaded files of this export, and when.",
         "noDownloads": "No one has downloaded this export yet."
       },
       "invoicePdfs": {
         "title": "PDFs of finalized invoices and credit notes",
+        "description": "Where the PDF of each finalized invoice and credit note in this export came from.",
         "stored": "The PDF stored with the invoice, unchanged",
         "rendered": "Made for this export on {{date}}, because no stored PDF could be confirmed as the issued one. It may differ from what the client received, and its file name says so.",
         "missing": "No PDF: no stored PDF could be confirmed as the issued one, and none could be made. Run the export again to try once more.",
@@ -3013,6 +3020,7 @@
       },
       "restore": {
         "title": "Import into another workspace",
+        "description": "Whether this export can be imported again, and what would not come back.",
         "noneText": "This export has no AMP package, so it cannot be imported back. Run an export with an AMP package for that.",
         "fullText": "An administrator can import the AMP package into a new workspace and get everything back except credentials and connections.",
         "partialText": "An administrator can import the AMP package into a new workspace, but not everything comes back as it was. Keep this workspace for as long as you need it.",
@@ -3029,7 +3037,6 @@
       "customFields": {
         "required": "required",
         "title": "Fields for {{name}}",
-        "mapping": "Custom field mapping",
         "description": "Map preserved CSV columns to fields on this asset type.",
         "empty": "No custom columns were preserved for this asset type.",
         "samples_one": "{{sample}} · {{count}} record",
@@ -3522,9 +3529,6 @@
           "description": "Every priority name in the package must map to a priority in this tenant.",
           "empty": "The package's tickets carry no priority names."
         },
-        "assets": {
-          "title": "Assets"
-        },
         "assetTypeMapping": {
           "title": "Asset type mapping",
           "description": "Every asset type name in the package must map to an asset type in this tenant.",
@@ -3556,7 +3560,6 @@
         },
         "checkouts": {
           "title": "Checkouts (MSP staff holders)",
-          "userMappingTitle": "MSP staff user mapping",
           "userMappingDescription": "Confirm which active MSP user holds each staff checkout (auto-matched by email when possible).",
           "userMappingEmpty": "No MSP staff holders in staged checkouts."
         }
@@ -3611,7 +3614,13 @@
         "findings": "What the validator found",
         "failureDetails": "Failure details",
         "conversionNotes": "What the conversion skipped or changed",
-        "conversionNotesMore": "{{notes}} more are not shown."
+        "conversionNotesMore": "{{notes}} more are not shown.",
+        "steps": "Migration steps",
+        "stepsDescription": "Each step opens when the one before it is done. Select an open step to go to it.",
+        "failed": "Preparation failed",
+        "failedDescription": "The source could not be prepared for import. Nothing was imported.",
+        "rejected": "Package rejected",
+        "rejectedDescription": "The inspection found problems in this package."
       },
       "connectWise": {
         "instructions": "Select all six ConnectWise CSV exports together: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Use the documented column headers. Ticket dates, source numbers, comment dates, contact references and visibility are preserved. Optional files include products.csv, agreements.csv, time_entries.csv, attachments.csv.",
@@ -4194,7 +4203,8 @@
           "changed": "The counts above are for the previous selection. Update them to see what this one would bring across.",
           "since": "Records changed on or after {{date}}",
           "sinceNone": "All dates",
-          "excluded": "Boards left out: {{count}}"
+          "excluded": "Boards left out: {{count}}",
+          "title": "What to copy"
         },
         "limit": {
           "entity": "{{feed}}: {{selected}} records selected, and one import can convert {{limit}}.",
@@ -4567,7 +4577,9 @@
         "confirm": "Waiting for you to confirm",
         "partial": "Imported in part",
         "complete": "Imported"
-      }
+      },
+      "title": "Workspace import",
+      "description": "Read what comes across and what stays behind, start the import, then confirm the result."
     }
   },
   "email": {

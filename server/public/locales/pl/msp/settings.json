@@ -2777,6 +2777,8 @@
       },
       "detail": {
         "title": "Eksport z {{started}}",
+        "about": "Informacje o tym eksporcie",
+        "aboutDescription": "Kto go rozpoczął, co zawiera i jak długo można pobierać jego pliki.",
         "startedBy": "Rozpoczął: {{name}}",
         "formats": "Formaty: {{formats}}",
         "withFiles": "z plikami",
@@ -2784,13 +2786,18 @@
         "expires": "Pobieranie wygasa {{expires}}",
         "expired": "Artefakty tego eksportu zostały usunięte; zapis tego, co wyeksportowano, pozostaje.",
         "artifacts": "Artefakty",
+        "artifactsDescription": "Pliki utworzone przez ten eksport. Wartość SHA-256 pokazuje, czy pobrany plik jest kompletny i niezmieniony.",
         "counts": "Wyeksportowane rekordy",
+        "countsDescription": "Ile rekordów każdego typu zawiera eksport.",
         "exclusions": "Pominięte w tym eksporcie",
+        "exclusionsDescription": "Czego eksport nie zawiera i dlaczego.",
         "downloads": "Historia pobrań",
+        "downloadsDescription": "Kto pobrał pliki tego eksportu i kiedy.",
         "noDownloads": "Nikt jeszcze nie pobrał tego eksportu."
       },
       "invoicePdfs": {
         "title": "Pliki PDF sfinalizowanych faktur i not kredytowych",
+        "description": "Skąd pochodzi plik PDF każdej sfinalizowanej faktury i noty kredytowej w tym eksporcie.",
         "stored": "Plik PDF zapisany z fakturą, bez zmian",
         "rendered": "Utworzony na potrzeby tego eksportu {{date}}, ponieważ żadnego zapisanego pliku PDF nie udało się potwierdzić jako wystawionego. Może się różnić od tego, co otrzymał klient, a nazwa pliku o tym informuje.",
         "missing": "Brak pliku PDF: żadnego zapisanego pliku PDF nie udało się potwierdzić jako wystawionego i nie udało się go utworzyć. Uruchom eksport ponownie, aby spróbować jeszcze raz.",
@@ -3019,6 +3026,7 @@
       },
       "restore": {
         "title": "Import do innego obszaru roboczego",
+        "description": "Czy ten eksport można ponownie zaimportować i czego nie uda się odzyskać.",
         "noneText": "Ten eksport nie zawiera pakietu AMP, więc nie można go zaimportować. W tym celu uruchom eksport z pakietem AMP.",
         "fullText": "Administrator może zaimportować pakiet AMP do nowego obszaru roboczego i odzyskać wszystko oprócz danych logowania i połączeń.",
         "partialText": "Administrator może zaimportować pakiet AMP do nowego obszaru roboczego, ale nie wszystko wróci w niezmienionej postaci. Zachowaj ten obszar roboczy tak długo, jak go potrzebujesz.",
@@ -3035,7 +3043,6 @@
       "customFields": {
         "required": "wymagane",
         "title": "Pola dla {{name}}",
-        "mapping": "Mapowanie pól niestandardowych",
         "description": "Przypisz zachowane kolumny CSV do pól tego typu zasobu.",
         "empty": "Nie zachowano kolumn niestandardowych dla tego typu zasobu.",
         "samples_one": "{{sample}} · {{count}} rekord",
@@ -3536,9 +3543,6 @@
           "description": "Każda nazwa priorytetu w pakiecie musi być przypisana do priorytetu w tej organizacji.",
           "empty": "Zgłoszenia w pakiecie nie zawierają nazw priorytetów."
         },
-        "assets": {
-          "title": "Zasoby"
-        },
         "assetTypeMapping": {
           "title": "Mapowanie typów zasobów",
           "description": "Każda nazwa typu zasobu w pakiecie musi być przypisana do typu zasobu w tej organizacji.",
@@ -3570,7 +3574,6 @@
         },
         "checkouts": {
           "title": "Wydania (personel MSP)",
-          "userMappingTitle": "Mapowanie użytkowników MSP",
           "userMappingDescription": "Potwierdź, który aktywny użytkownik MSP posiada dane wydanie personelu (dopasowane automatycznie po adresie e-mail, gdy to możliwe).",
           "userMappingEmpty": "Brak pracowników MSP w przygotowanych wydaniach."
         }
@@ -3625,7 +3628,13 @@
         "findings": "Co wykryła walidacja",
         "failureDetails": "Szczegóły błędu",
         "conversionNotes": "Co konwersja pominęła lub zmieniła",
-        "conversionNotesMore": "Nie pokazano kolejnych {{notes}}."
+        "conversionNotesMore": "Nie pokazano kolejnych {{notes}}.",
+        "steps": "Etapy migracji",
+        "stepsDescription": "Każdy etap otwiera się po ukończeniu poprzedniego. Wybierz otwarty etap, aby do niego przejść.",
+        "failed": "Przygotowanie nie powiodło się",
+        "failedDescription": "Nie udało się przygotować źródła do importu. Nic nie zaimportowano.",
+        "rejected": "Pakiet odrzucony",
+        "rejectedDescription": "Kontrola wykryła problemy w tym pakiecie."
       },
       "connectWise": {
         "instructions": "Wybierz razem wszystkie sześć eksportów CSV z ConnectWise: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Użyj udokumentowanych nagłówków kolumn. Daty i numery źródłowe zgłoszeń, daty komentarzy, odwołania do kontaktów oraz widoczność zostaną zachowane. Możesz też dołączyć products.csv, agreements.csv, time_entries.csv, attachments.csv.",
@@ -4208,7 +4217,8 @@
           "changed": "Liczby powyżej dotyczą poprzedniego wyboru. Zaktualizuj je, aby zobaczyć, co przeniósłby ten wybór.",
           "since": "Rekordy zmienione od {{date}}",
           "sinceNone": "Wszystkie daty",
-          "excluded": "Pominięte tablice: {{count}}"
+          "excluded": "Pominięte tablice: {{count}}",
+          "title": "Co skopiować"
         },
         "limit": {
           "entity": "{{feed}}: wybrano {{selected}} rekordów, a jeden import potrafi przekształcić {{limit}}.",
@@ -4581,7 +4591,9 @@
         "confirm": "Czeka na Twoje potwierdzenie",
         "partial": "Zaimportowany częściowo",
         "complete": "Zaimportowany"
-      }
+      },
+      "title": "Import obszaru roboczego",
+      "description": "Przeczytaj, co zostanie przeniesione, a co nie, rozpocznij import, a potem potwierdź wynik."
     }
   },
   "email": {

@@ -1690,45 +1690,16 @@
     "ui-settings-spacing": 2
   },
   "server/src/components/settings/migrations/ExportDetail.tsx": {
-    "ui-settings-group": 11,
-    "ui-settings-spacing": 4
-  },
-  "server/src/components/settings/migrations/ExportsHome.tsx": {
-    "ui-settings-spacing": 3
-  },
-  "server/src/components/settings/migrations/MigrationCarriedSummary.tsx": {
-    "ui-settings-group": 1
-  },
-  "server/src/components/settings/migrations/MigrationConfigurePanel.tsx": {
-    "ui-settings-group": 9
+    "ui-settings-spacing": 1
   },
   "server/src/components/settings/migrations/MigrationConnectForm.tsx": {
     "ui-settings-group": 1
   },
-  "server/src/components/settings/migrations/MigrationConnectionsCard.tsx": {
-    "ui-settings-spacing": 2
-  },
   "server/src/components/settings/migrations/MigrationJobDetail.tsx": {
-    "ui-raw-button": 1,
-    "ui-settings-group": 4
-  },
-  "server/src/components/settings/migrations/MigrationPreflightPanel.tsx": {
-    "ui-settings-group": 3
-  },
-  "server/src/components/settings/migrations/MigrationPreflightRecordsSection.tsx": {
-    "ui-settings-group": 1
-  },
-  "server/src/components/settings/migrations/MigrationPullPanel.tsx": {
-    "ui-settings-group": 2
-  },
-  "server/src/components/settings/migrations/MigrationResultsPanel.tsx": {
-    "ui-settings-group": 1
-  },
-  "server/src/components/settings/migrations/MigrationRunPanel.tsx": {
-    "ui-settings-group": 1
+    "ui-raw-button": 1
   },
   "server/src/components/settings/migrations/TenantImportPanel.tsx": {
-    "ui-settings-group": 1
+    "ui-settings-spacing": 3
   },
   "server/src/components/settings/secrets/SecretDialog.tsx": {
     "ui-raw-button": 1

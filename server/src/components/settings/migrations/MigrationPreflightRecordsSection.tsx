@@ -8,6 +8,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { SettingsPart, SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
@@ -765,23 +766,18 @@ const MigrationPreflightRecordsSection = ({
   };
 
   return (
-    <div className="space-y-3" data-testid="amp-preflight-reconciliation-preview">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h4 className="text-sm font-medium text-foreground">
-            {t('importExport.migration.preflight.records.title', {
-              defaultValue: 'Reconciliation preview',
-            })}
-          </h4>
-          <p className="text-xs text-muted-foreground">
-            {t('importExport.migration.preflight.records.description', {
-              defaultValue:
-                'Inspect each staged record by planned outcome, resolve conflicts, and choose per-field overrides before running the migration.',
-            })}
-          </p>
-        </div>
+    <div data-testid="amp-preflight-reconciliation-preview">
+      <SettingsPart
+        title={t('importExport.migration.preflight.records.title', {
+          defaultValue: 'Reconciliation preview',
+        })}
+        help={t('importExport.migration.preflight.records.description', {
+          defaultValue:
+            'Inspect each staged record by planned outcome, resolve conflicts, and choose per-field overrides before running the migration.',
+        })}
+      >
         {entityTypes.length > 1 && (
-          <div className="w-full sm:w-56">
+          <SettingsRow>
             <CustomSelect
               id="amp-preflight-entity-filter"
               size="sm"
@@ -792,50 +788,50 @@ const MigrationPreflightRecordsSection = ({
                 defaultValue: 'All entities',
               })}
             />
-          </div>
+          </SettingsRow>
         )}
-      </div>
 
-      {mutationError && (
-        <Alert variant="destructive">
-          <AlertDescription>{migrationDisplayErrorMessage(mutationError, t)}</AlertDescription>
-        </Alert>
-      )}
-      {loadError && (
-        <Alert variant="destructive">
-          <AlertDescription>{migrationDisplayErrorMessage(loadError, t)}</AlertDescription>
-        </Alert>
-      )}
+        {mutationError && (
+          <Alert variant="destructive">
+            <AlertDescription>{migrationDisplayErrorMessage(mutationError, t)}</AlertDescription>
+          </Alert>
+        )}
+        {loadError && (
+          <Alert variant="destructive">
+            <AlertDescription>{migrationDisplayErrorMessage(loadError, t)}</AlertDescription>
+          </Alert>
+        )}
 
-      <Tabs value={activeOutcome} onValueChange={handleTabChange}>
-        <TabsList className="flex-wrap">
-          {OUTCOME_TAB_ORDER.map((outcome) => {
-            const count = outcomeCounts[outcome];
-            return (
-              <TabsTrigger
-                key={outcome}
-                id={`amp-preflight-tab-${outcome}`}
-                value={outcome}
-                className="flex items-center gap-2 text-sm"
-              >
-                <span>{migrationOutcomeLabel(outcome, t)}</span>
-                <Badge
-                  variant={outcome === 'conflict' && count > 0 ? 'error' : 'default-muted'}
-                  size="sm"
+        <Tabs value={activeOutcome} onValueChange={handleTabChange}>
+          <TabsList className="flex-wrap">
+            {OUTCOME_TAB_ORDER.map((outcome) => {
+              const count = outcomeCounts[outcome];
+              return (
+                <TabsTrigger
+                  key={outcome}
+                  id={`amp-preflight-tab-${outcome}`}
+                  value={outcome}
+                  className="flex items-center gap-2 text-sm"
                 >
-                  {count}
-                </Badge>
-              </TabsTrigger>
-            );
-          })}
-        </TabsList>
+                  <span>{migrationOutcomeLabel(outcome, t)}</span>
+                  <Badge
+                    variant={outcome === 'conflict' && count > 0 ? 'error' : 'default-muted'}
+                    size="sm"
+                  >
+                    {count}
+                  </Badge>
+                </TabsTrigger>
+              );
+            })}
+          </TabsList>
 
-        {OUTCOME_TAB_ORDER.map((outcome) => (
-          <TabsContent key={outcome} value={outcome} className="pt-4">
-            {activeOutcome === outcome && renderRecordsTable()}
-          </TabsContent>
-        ))}
-      </Tabs>
+          {OUTCOME_TAB_ORDER.map((outcome) => (
+            <TabsContent key={outcome} value={outcome} className="pt-field">
+              {activeOutcome === outcome && renderRecordsTable()}
+            </TabsContent>
+          ))}
+        </Tabs>
+      </SettingsPart>
     </div>
   );
 };

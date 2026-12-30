@@ -173,7 +173,7 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
                       <TableCell>{list?.userNames[record.requestedBy] ?? '—'}</TableCell>
                       <TableCell>{record.formats.map(format => exportArtifactLabel(format, t)).join(', ')}</TableCell>
                       <TableCell>
-                        <div className="flex flex-col gap-1">
+                        <div className="flex flex-col gap-fact">
                           <Badge variant={badge.variant}>{badge.label}</Badge>
                           {displayState === 'completed' && (
                             <Badge variant={exportRestoreBadge(exportRestoreVerdict(record).verdict, t).variant} size="sm">
@@ -194,7 +194,7 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
                           : '—'}
                       </TableCell>
                       <TableCell className="text-right" onClick={event => event.stopPropagation()}>
-                        <div className="flex flex-wrap justify-end gap-2">
+                        <div className="flex flex-wrap justify-end gap-toolbar">
                           {canManage && displayState === 'completed' &&
                             record.artifacts.map(artifact => (
                               <Button
@@ -238,7 +238,7 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
                           )}
                         </div>
                         {failure && (
-                          <div className="mt-1 text-xs text-destructive">
+                          <div className="mt-help text-xs text-destructive">
                             <p>{failure.message}</p>
                             {failure.detail && <p className="text-muted-foreground">{failure.detail}</p>}
                           </div>
