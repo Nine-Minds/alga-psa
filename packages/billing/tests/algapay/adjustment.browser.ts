@@ -35,8 +35,8 @@ const translatedLocales = [
 type BillingLocale = {
   payments: {
     adjustments: Record<
-      'amountDue' | 'awaitingReceipt' | 'confirmRepayment' | 'eligibleAmount' | 'gross' | 'preview' | 'reason'
-      | 'receipt' | 'recoverDraft' | 'recoveryUsesOriginalKey' | 'refreshReceipt' | 'repaymentConfirmation'
+      'amountDue' | 'awaitingReceipt' | 'confirm' | 'customGross' | 'confirmRepayment' | 'eligibleAmount' | 'gross' | 'preview' | 'reason'
+      | 'receipt' | 'receiptRefreshFailed' | 'lastKnownOutcome' | 'recoverDraft' | 'recoveryUsesOriginalKey' | 'refreshReceipt' | 'repaymentConfirmation'
       | 'repaymentDue' | 'repaymentWarning' | 'retryRepayment' | 'retryRequest' | 'staleQuote' | 'title' | 'uncertain',
       string
     > & {
@@ -175,7 +175,12 @@ async function mount(options: {
   let delayQuote: Promise<void> | undefined;
   let delaySubmit: Promise<void> | undefined;
   let delayRead: Promise<void> | undefined;
-  let failNextRead = false;
+  let failNextRead: true | 'typed' = false;
+  let failPayment = false;
+  let denyPayment = false;
+  let denyReceipt = false;
+  let mismatchReceipt = false;
+  let delayReceiptSnapshot: Promise<void> | undefined;
   let failedLocator: { key: string; type: 'transport' | 'typed' } | undefined;
   let mapping = true;
   let remaining = sourceLine.gross;
@@ -261,6 +266,11 @@ async function mount(options: {
       } });
     }
     if (action === 'payment-view') {
+      if (denyPayment) return route.fulfill({ json: { denied: true } });
+      if (failPayment) {
+        failPayment = false;
+        return route.abort();
+      }
       const refunded = cashState === 'succeeded'
         ? acceptedSubmissions.reduce((sum, submission) => sum + submission.cash, 0)
         : 0;
@@ -306,11 +316,16 @@ async function mount(options: {
       const hold = delayRead;
       delayRead = undefined;
       await hold;
+      if (denyReceipt) return route.fulfill({ json: { kind: 'rejected', code: 'permission_denied' } });
       const { submissionKey, transactionReference } = input as { submissionKey: string; transactionReference?: string };
       if (failedLocator?.key === submissionKey && (!transactionReference || transactionReference === 'txn-other')) {
         const { type } = failedLocator;
         failedLocator = undefined;
         if (type === 'transport') return route.abort();
+        return route.fulfill({ json: { kind: 'rejected', code: 'source_unavailable' } });
+      }
+      if (failNextRead === 'typed') {
+        failNextRead = false;
         return route.fulfill({ json: { kind: 'rejected', code: 'source_unavailable' } });
       }
       if (failNextRead || submissionKey === 'transport-failure') {
@@ -340,15 +355,20 @@ async function mount(options: {
         ] : [],
       }));
       const success = legs.filter(leg => leg.state === 'succeeded').length;
-      return route.fulfill({ json: {
+      const snapshot = {
         kind: 'adjustment', source: {
           ...current.source,
           invoiceId: submissionKey === 'mismatch-invoice' ? 'other-invoice' : current.source.invoiceId,
           transactionId: submissionKey === 'mismatch-payment' ? 'other-transaction' : transactionId,
+          ...(mismatchReceipt ? { paymentId: 'wrong-payment', allocationId: 'wrong-allocation' } : {}),
         }, paymentDisplayReference: references[transactionId], mode: current.mode, adjustmentId: current.adjustmentId, currency, createdAt: '2026-12-20T12:00:00Z',
         gross: current.gross, cash: current.cash, futureCredit: current.futureCredit,
         outcome: success === legs.length ? 'complete' : success ? 'partially_complete' : 'pending', legs,
-      } });
+      };
+      const pendingSnapshot = delayReceiptSnapshot;
+      delayReceiptSnapshot = undefined;
+      await pendingSnapshot;
+      return route.fulfill({ json: snapshot });
     }
     return route.fulfill({ json: { commandId: 'legacy', amountMinor: 100, remainingRefundableMinor: paid - 100 } });
   });
@@ -406,7 +426,16 @@ async function mount(options: {
       return release;
     },
     failSavedRead(key: string, type: 'transport' | 'typed') { failedLocator = { key, type }; },
-    failReceiptRefresh() { failNextRead = true; },
+    failReceiptRefresh(type: true | 'typed' = true) { failNextRead = type; },
+    failPaymentRefresh() { failPayment = true; },
+    revokePaymentAccess() { denyPayment = true; },
+    revokeReceiptAccess() { denyReceipt = true; },
+    mismatchReceiptIdentity() { mismatchReceipt = true; },
+    holdReceiptSnapshot() {
+      let release!: () => void;
+      delayReceiptSnapshot = new Promise<void>(resolve => { release = resolve; });
+      return release;
+    },
     holdRead() {
       let release!: () => void;
       delayRead = new Promise<void>(resolve => { release = resolve; });
@@ -1520,7 +1549,7 @@ describe.each(['invoice', 'collections'] as const)('T031 %s saved receipts', sur
         if (admission === 'closed' && amount === '50.00') {
           failReceiptRefresh();
           await refresh.click();
-          await browserExpect(dialog.getByRole('alert')).toHaveText('The receipt could not be refreshed. Try again.');
+          await browserExpect(dialog.getByRole('alert')).toContainText('The receipt could not be refreshed. Try again.');
           await browserExpect(receipt).toContainText('Pending fulfillment');
         }
         await refresh.click();
@@ -1766,5 +1795,230 @@ describe.each(['invoice', 'collections'] as const)('T031 %s translations', surfa
       await browserExpect(receipt.getByRole('button', { name: messages.refreshReceipt })).toBeVisible();
       expect(acceptedSubmissions).toHaveLength(1);
     } finally { await page.close(); }
+  });
+});
+
+describe.each(['invoice', 'collections'] as const)('T031 %s receipt consistency', surface => {
+  it.each(['accepted', 'recovered'] as const)('preserves a receipt after a payment refresh fails (%s)', async origin => {
+    const fixture = await mount({ surface, trackPaymentRefresh: true, behavior: origin === 'recovered' ? ['timeout'] : [] });
+    const { page, calls } = fixture;
+    try {
+      const form = await open(page);
+      await fillCustom(page, 'refund', 100);
+      await page.getByRole('button', { name: 'Preview adjustment' }).click();
+      if (origin === 'accepted') fixture.failPaymentRefresh();
+      await page.getByRole('button', { name: 'Confirm adjustment' }).click();
+      if (origin === 'recovered') {
+        await browserExpect(form.getByRole('alert')).toContainText('No confirmation');
+        fixture.acceptFirstSubmission();
+        fixture.failPaymentRefresh();
+        await form.getByRole('button', { name: 'Refresh receipt' }).click();
+      }
+      await browserExpect(form.getByText('Pending fulfillment', { exact: false })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await browserExpect(page.getByRole('button', { name: /^Adjustment receipt/ })).toHaveCount(1);
+      await browserExpect(page.getByRole('alert')).toContainText('Payment activity could not be refreshed');
+      fixture.resolveLegs('succeeded', 'reserved');
+      const before = calls.length;
+      const retry = page.getByRole('button', { name: 'Retry payment refresh' });
+      await retry.focus();
+      await page.keyboard.press('Enter');
+      await browserExpect(page.getByRole('alert')).toHaveCount(0);
+      await browserExpect(page.getByText(surface === 'invoice' ? 'Refund succeeded' : /100[.]00/).first()).toBeVisible();
+      expect(calls.slice(before).filter(call => call.action !== 'collections').map(call => call.action))
+        .toEqual(['payment-view']);
+      expect(calls.filter(call => call.action === 'submit')).toHaveLength(1);
+      expect(fixture.acceptedSubmissions).toHaveLength(1);
+    } finally { await fixture.close(); }
+  });
+
+  it.each(['complete', 'partial', 'closed viewer'] as const)('opens a fresh synchronized receipt for %s', async result => {
+    const fixture = await mount({ surface, trackPaymentRefresh: true });
+    const { page, calls } = fixture;
+    try {
+      const form = await open(page);
+      await fillCustom(page, 'split', 150, 100, 50);
+      await page.getByRole('button', { name: 'Preview adjustment' }).click();
+      await page.getByRole('button', { name: 'Confirm adjustment' }).click();
+      await browserExpect(form.getByText('Pending fulfillment', { exact: false })).toBeVisible();
+      fixture.resolveLegs('succeeded', result === 'partial' ? 'failed' : 'succeeded');
+      const outcome = result === 'partial' ? 'Partially complete' : 'Complete';
+      let mainReceipt: string | null = null;
+      if (result !== 'closed viewer') {
+        await form.getByRole('button', { name: 'Refresh receipt' }).click();
+        await browserExpect(form.getByRole('status').getByText(new RegExp(`^${outcome} ·`))).toBeVisible();
+        mainReceipt = await form.getByRole('status').filter({ hasText: 'USD 150.00' }).textContent();
+      }
+      await page.keyboard.press('Escape');
+      const reads = calls.filter(call => call.action === 'read').length;
+      const saved = await open(page, 'Adjustment receipt');
+      await browserExpect(saved.getByRole('status').getByText(new RegExp(`^${outcome} ·`))).toBeVisible();
+      if (mainReceipt) expect(await saved.getByRole('status').filter({ hasText: 'USD 150.00' }).textContent()).toBe(mainReceipt);
+      expect(calls.filter(call => call.action === 'read')).toHaveLength(reads + 1);
+      expect(calls.filter(call => call.action === 'submit')).toHaveLength(1);
+      await browserExpect(page.locator('html')).toHaveAttribute('data-refresh-count', '1');
+    } finally { await fixture.close(); }
+  });
+
+  it.each([true, 'typed'] as const)('announces a failed known receipt check (%s) and clears it on retry', async failure => {
+    const fixture = await mount({ surface, trackPaymentRefresh: true });
+    const { page, calls } = fixture;
+    try {
+      const form = await open(page);
+      await fillCustom(page, 'refund', 100);
+      await page.getByRole('button', { name: 'Preview adjustment' }).click();
+      await page.getByRole('button', { name: 'Confirm adjustment' }).click();
+      await browserExpect(form.getByText('Pending fulfillment', { exact: false })).toBeVisible();
+      fixture.failReceiptRefresh(failure);
+      const refresh = form.getByRole('button', { name: 'Refresh receipt' });
+      await refresh.focus();
+      await page.keyboard.press('Enter');
+      await browserExpect(form.getByRole('alert')).toContainText('Last known outcome: Pending fulfillment.');
+      await browserExpect(form.getByText(/^Pending fulfillment ·/)).toBeVisible();
+      await capture(page, surface, `main-receipt-failure-${failure}`);
+      await refresh.click();
+      await browserExpect(form.getByRole('alert')).toHaveCount(0);
+      expect(calls.filter(call => call.action === 'submit')).toHaveLength(1);
+      await browserExpect(page.locator('html')).toHaveAttribute('data-refresh-count', '1');
+    } finally { await fixture.close(); }
+  });
+});
+
+describe.each(['invoice', 'collections'] as const)('T031 %s receipt ordering and access', surface => {
+  async function acceptPending(locale: 'en' | 'fr' = 'en', mode: 'refund' | 'split' = 'refund') {
+    const fixture = await mount({ surface, locale, trackPaymentRefresh: true });
+    const { page } = fixture;
+    const labels = localeResources[locale][1].payments.adjustments;
+    await open(page, labels.title);
+    if (locale === 'fr') {
+      await page.getByRole('radio', { name: localeResources.fr[1].payments.adjustments.customGross }).check();
+      await page.getByLabel(labels.gross, { exact: true }).fill('100');
+      await page.getByLabel(labels.reason).fill('Correction approuvée');
+      await page.getByRole('button', { name: labels.preview, exact: true }).click();
+      await page.getByRole('button', { name: labels.confirm, exact: true }).click();
+    } else {
+      await fillCustom(page, mode, mode === 'split' ? 150 : 100, ...(mode === 'split' ? [100, 50] : []));
+      await page.getByRole('button', { name: 'Preview adjustment' }).click();
+      await page.getByRole('button', { name: 'Confirm adjustment' }).click();
+    }
+    const form = page.getByRole('dialog', { name: labels.title });
+    await browserExpect(form.getByText(new RegExp(`^${labels.outcome.pending} ·`))).toBeVisible();
+    return { ...fixture, form, labels };
+  }
+
+  it.each(['newer completion', 'receipt denial', 'identity mismatch', 'payment denial'] as const)(
+    'retires an older pending response after %s', async change => {
+      const fixture = await acceptPending();
+      const { page, form, calls } = fixture;
+      const reads = () => calls.filter(call => call.action === 'read').length;
+      const release = fixture.holdReceiptSnapshot();
+      try {
+        const before = reads();
+        await form.getByRole('button', { name: 'Refresh receipt' }).click();
+        await browserExpect.poll(reads).toBe(before + 1);
+        if (change === 'newer completion') fixture.resolveLegs('succeeded', 'reserved');
+        if (change === 'receipt denial') fixture.revokeReceiptAccess();
+        if (change === 'identity mismatch') fixture.mismatchReceiptIdentity();
+        if (change === 'payment denial') {
+          fixture.revokePaymentAccess();
+          await page.evaluate(() => dispatchEvent(new Event('fixture-parent-access-refresh')));
+        } else {
+          await page.keyboard.press('Escape');
+          await open(page, 'Adjustment receipt');
+        }
+        if (change === 'newer completion') {
+          await browserExpect(page.getByText(/^Complete ·/)).toBeVisible();
+        } else {
+          await browserExpect(page.getByRole('dialog')).toHaveCount(0);
+          await browserExpect(page.getByRole('button', { name: /^Adjustment receipt/ })).toHaveCount(0);
+        }
+        const response = page.waitForResponse(async response => response.url().endsWith('/action/read')
+          && (await response.json()).outcome === 'pending');
+        release();
+        await (await response).finished();
+        await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+        if (change === 'newer completion') {
+          await browserExpect(page.getByText(/^Complete ·/)).toBeVisible();
+          await browserExpect(page.getByText(/^Pending fulfillment ·/)).toHaveCount(0);
+          await page.keyboard.press('Escape');
+        } else {
+          await browserExpect(page.getByRole('button', { name: /^Adjustment receipt/ })).toHaveCount(0);
+        }
+        expect(reads()).toBe(before + (change === 'payment denial' ? 1 : 2));
+        expect(calls.filter(call => call.action === 'submit')).toHaveLength(1);
+        expect(fixture.acceptedSubmissions).toHaveLength(1);
+      } finally {
+        release();
+        await fixture.close();
+      }
+    });
+
+  it.each(['denied', 'mismatched'] as const)('clears a %s receipt after refreshing the main form', async failure => {
+    const fixture = await acceptPending();
+    const { page, form, calls } = fixture;
+    try {
+      if (failure === 'denied') fixture.revokeReceiptAccess();
+      else fixture.mismatchReceiptIdentity();
+      const before = calls.filter(call => call.action === 'read').length;
+      await form.getByRole('button', { name: 'Refresh receipt' }).click();
+      await browserExpect(form.getByRole('alert')).toContainText('You do not have permission');
+      await browserExpect(form.getByText(/^Pending fulfillment ·/)).toHaveCount(0);
+      await browserExpect(form.getByRole('button', { name: 'Retry same submission' })).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await browserExpect(page.getByRole('button', { name: /^Adjustment receipt/ })).toHaveCount(0);
+      expect(calls.filter(call => call.action === 'read')).toHaveLength(before + 1);
+      expect(calls.filter(call => call.action === 'submit')).toHaveLength(1);
+      await browserExpect(page.locator('html')).toHaveAttribute('data-refresh-count', '1');
+    } finally { await fixture.close(); }
+  });
+
+  it('updates split legs within the same outcome and reads once per unchanged refresh', async () => {
+    const fixture = await acceptPending('en', 'split');
+    const { form, page, calls } = fixture;
+    try {
+      const count = (action: string) => calls.filter(call => call.action === action).length;
+      const before = count('read');
+      fixture.resolveLegs('succeeded', 'reserved');
+      const refresh = form.getByRole('button', { name: 'Refresh receipt' });
+      await refresh.click();
+      await browserExpect(form.getByText(/^Partially complete ·/)).toBeVisible();
+      fixture.resolveLegs('succeeded', 'failed');
+      await refresh.click();
+      await browserExpect(form.getByText(/50[.]00 · Failed/)).toBeVisible();
+      await browserExpect(form.getByText(/^Partially complete ·/)).toBeVisible();
+      await page.keyboard.press('Escape');
+      const saved = await open(page, 'Adjustment receipt');
+      await browserExpect(saved.getByText(/50[.]00 · Failed/)).toBeVisible();
+      for (let i = 0; i < 2; i++) {
+        const button = saved.getByRole('button', { name: 'Refresh receipt' });
+        await button.click();
+        await browserExpect(button).toBeEnabled();
+      }
+      await capture(page, surface, 'split-receipt-agreement');
+      await page.keyboard.press('Escape');
+      await browserExpect(page.getByRole('button', { name: /^Adjustment receipt/ })).toHaveCount(1);
+      expect(count('read')).toBe(before + 5);
+      expect(count('submit')).toBe(1);
+      expect(fixture.acceptedSubmissions).toHaveLength(1);
+      await browserExpect(page.locator('html')).toHaveAttribute('data-refresh-count', '1');
+    } finally { await fixture.close(); }
+  });
+
+  it('announces the last known receipt outcome in French after a keyboard refresh', async () => {
+    const fixture = await acceptPending('fr');
+    const { form, page, labels } = fixture;
+    try {
+      fixture.failReceiptRefresh('typed');
+      const button = form.getByRole('button', { name: labels.refreshReceipt });
+      await button.focus();
+      await page.keyboard.press('Enter');
+      const alert = form.getByRole('alert');
+      await browserExpect(alert).toContainText(labels.receiptRefreshFailed);
+      await browserExpect(alert).toContainText(labels.lastKnownOutcome.replace('{{outcome}}', labels.outcome.pending));
+      await capture(page, surface, 'french-receipt-retry');
+      await button.click();
+      await browserExpect(alert).toHaveCount(0);
+      expect(fixture.calls.filter(call => call.action === 'submit')).toHaveLength(1);
+    } finally { await fixture.close(); }
   });
 });

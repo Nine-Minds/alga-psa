@@ -1234,6 +1234,9 @@
       "paymentReference": "Zahlungsreferenz {{reference}}",
       "savedReceipt": "Korrekturbeleg · {{reference}} · {{mode}} · {{amount}} · {{date}}",
       "receiptRefreshFailed": "Der Beleg konnte nicht aktualisiert werden. Versuchen Sie es erneut.",
+      "paymentRefreshFailed": "Die Zahlungsaktivität konnte nicht aktualisiert werden. Die zuletzt verfügbaren Daten werden angezeigt.",
+      "retryPaymentRefresh": "Zahlungsaktivität erneut laden",
+      "lastKnownOutcome": "Letztes bekanntes Ergebnis: {{outcome}}.",
       "savedReceiptsFailed": "Einige gespeicherte Belege konnten nicht geladen werden.",
       "retrySavedReceipts": "Gespeicherte Belege erneut abrufen",
       "repaymentConfirmation": "In {{currency}} bestätigen: {{cash}} auf die ursprüngliche Zahlungsmethode erstatten und die Zahlung des neuen offenen Betrags von {{due}} anfordern."

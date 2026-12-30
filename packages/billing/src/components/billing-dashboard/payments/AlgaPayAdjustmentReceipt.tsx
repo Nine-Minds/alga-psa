@@ -56,3 +56,13 @@ export function AlgaPayAdjustmentReceipt({ receipt, locale }: { receipt: Adjustm
     </div>
   );
 }
+
+export function ReceiptRefreshWarning({ receipt }: { receipt: AdjustmentReceipt }) {
+  const { t } = useTranslation('msp/billing');
+  return (
+    <p role="alert" className="text-sm text-destructive">
+      {t('payments.adjustments.receiptRefreshFailed')} {' '}
+      {t('payments.adjustments.lastKnownOutcome', { outcome: t(`payments.adjustments.outcome.${receipt.outcome}`) })}
+    </p>
+  );
+}

@@ -425,6 +425,27 @@ describe('S14: Billing -> Payments Staff Operations UI', () => {
     cleanup();
   });
 
+  it('preserves Collections on a failed read and clears it after operations access is denied to an admin', async () => {
+    const read = opsActionsMock.getAlgaPayOperationsOverviewAction;
+    read.mockResolvedValueOnce({
+      overview: makeOverview(),
+      permissions: { canManageConnection: true, canRefund: true, canWithdraw: true, canResolveDiscrepancy: true },
+    }).mockRejectedValueOnce(new Error('connection interrupted')).mockResolvedValueOnce({ permissionError: 'Access denied' });
+    connActionsMock.getAlgaPayConnectionStatusAction.mockResolvedValueOnce(null);
+    connActionsMock.listAlgaPayMerchantMappingsAction.mockResolvedValueOnce([]);
+    const { container } = render(<AlgaPayPaymentsTab initialSection="collections" />);
+    await screen.findByText('INV-2026-001');
+    const refresh = container.querySelector<HTMLButtonElement>('#algapay-operations-refresh-button');
+    if (!refresh) throw new Error('Operations refresh is unavailable');
+    fireEvent.click(refresh);
+    const retry = await screen.findByRole('button', { name: 'payments.adjustments.retryPaymentRefresh' });
+    expect(screen.getByText('INV-2026-001')).toBeInTheDocument();
+    fireEvent.click(retry);
+    await waitFor(() => expect(screen.queryByText('INV-2026-001')).not.toBeInTheDocument());
+    expect(retry).not.toBeInTheDocument();
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+
   it('separates Finance from Admin: Finance sees Collections, Payouts, Review Queue, Sync Health & Alerts without calling connection management actions or seeing Connection tab', async () => {
     opsActionsMock.getAlgaPayOperationsOverviewAction.mockResolvedValue({
       overview: makeOverview(),

@@ -1234,6 +1234,9 @@
       "paymentReference": "Betalingsverwysing {{reference}}",
       "savedReceipt": "Aanpassingskwitansie · {{reference}} · {{mode}} · {{amount}} · {{date}}",
       "receiptRefreshFailed": "Die kwitansie kon nie verfris word nie. Probeer weer.",
+      "paymentRefreshFailed": "Die betalingsaktiwiteit kon nie verfris word nie. Die laaste beskikbare betalingsaktiwiteit word gewys.",
+      "retryPaymentRefresh": "Probeer betalings weer verfris",
+      "lastKnownOutcome": "Laaste bekende uitkoms: {{outcome}}.",
       "savedReceiptsFailed": "Sommige gestoorde kwitansies kon nie gelaai word nie.",
       "retrySavedReceipts": "Probeer weer om gestoorde kwitansies te laai",
       "repaymentConfirmation": "Bevestig in {{currency}}: betaal {{cash}} via die oorspronklike betaalmetode terug en versoek betaling van die nuwe uitstaande saldo van {{due}}."

@@ -2,7 +2,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { withAuth } from '@alga-psa/auth';
+import { AuthenticationError, withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { featureFlags } from '@alga-psa/core/server';
@@ -265,7 +265,7 @@ function normalizeHistory(raw: unknown): AlgapayDiscrepancyHistoryEntry[] {
  * Loads the Billing -> Payments staff operations overview: sync health, alerts,
  * collections, separate fee ledger, payouts, and manual review queue.
  */
-export const getAlgaPayOperationsOverviewAction = withAuth(
+const readOperationsOverview = withAuth(
   async (
     user,
     { tenant },
@@ -314,11 +314,22 @@ export const getAlgaPayOperationsOverviewAction = withAuth(
   },
 );
 
+export async function getAlgaPayOperationsOverviewAction(input?: Parameters<typeof readOperationsOverview>[0]) {
+  try {
+    return await readOperationsOverview(input);
+  } catch (error) {
+    if (error instanceof AuthenticationError) {
+      return permissionError('Your session has expired.', `${KEY_PREFIX}.permissionDenied`);
+    }
+    throw error;
+  }
+}
+
 /**
  * Loads the chronological AlgaPay timeline, inline alerts, fees, payouts, discrepancies,
  * and refundable settled payments for a single invoice.
  */
-export const getAlgaPayInvoiceTimelineAction = withAuth(
+const readInvoiceTimeline = withAuth(
   async (
     user,
     { tenant },
@@ -374,6 +385,17 @@ export const getAlgaPayInvoiceTimelineAction = withAuth(
     };
   },
 );
+
+export async function getAlgaPayInvoiceTimelineAction(invoiceId: string) {
+  try {
+    return await readInvoiceTimeline(invoiceId);
+  } catch (error) {
+    if (error instanceof AuthenticationError) {
+      return permissionError('Your session has expired.', `${KEY_PREFIX}.readPermissionDenied`);
+    }
+    throw error;
+  }
+}
 
 /**
  * Resolves an open manual review queue discrepancy with an immutable append-only history entry

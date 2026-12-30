@@ -1234,6 +1234,9 @@
       "paymentReference": "Betalingsreferentie {{reference}}",
       "savedReceipt": "Correctiebewijs · {{reference}} · {{mode}} · {{amount}} · {{date}}",
       "receiptRefreshFailed": "Het bewijs kon niet worden vernieuwd. Probeer het opnieuw.",
+      "paymentRefreshFailed": "De betaalactiviteit kon niet worden vernieuwd. De laatst beschikbare betaalactiviteit wordt getoond.",
+      "retryPaymentRefresh": "Betaalactiviteit opnieuw laden",
+      "lastKnownOutcome": "Laatst bekende resultaat: {{outcome}}.",
       "savedReceiptsFailed": "Sommige opgeslagen ontvangstbewijzen konden niet worden geladen.",
       "retrySavedReceipts": "Opgeslagen ontvangstbewijzen opnieuw ophalen",
       "repaymentConfirmation": "Bevestigen in {{currency}}: betaal {{cash}} terug via de oorspronkelijke betaalmethode en vraag betaling van het nieuwe openstaande bedrag van {{due}}."

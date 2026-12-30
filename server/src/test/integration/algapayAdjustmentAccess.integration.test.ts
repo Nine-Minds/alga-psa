@@ -14,7 +14,7 @@ import {
 import {
   convertAlgaPayAdjustmentLegAction, discoverAlgaPayCollectionsAdjustmentsAction, discoverAlgaPayInvoiceAdjustmentsAction, quoteAlgaPayAdjustmentAction, submitAlgaPayAdjustmentAction, readAlgaPayAdjustmentAction, retryAlgaPayAdjustmentLegAction,
 } from '@alga-psa/billing/actions/algapayAdjustmentActions';
-import { getAlgaPayInvoiceTimelineAction, refundAlgaPayPaymentAction } from '@alga-psa/billing/actions/algapayOperationsActions';
+import { getAlgaPayInvoiceTimelineAction, getAlgaPayOperationsOverviewAction, refundAlgaPayPaymentAction } from '@alga-psa/billing/actions/algapayOperationsActions';
 import { adjustmentQuoteInput } from '@alga-psa/billing/services/algapay/adjustmentActionInput';
 import {
   ALGAPAY_ADJUSTMENTS_FLAG, authorizeAlgaPayAdjustmentOperation,
@@ -275,6 +275,11 @@ describeDb('AlgaPay adjustment staff action access (T003)', () => {
   it('rejects unauthenticated requests and portal users with the relevant rights', async () => {
     const results = await Promise.allSettled([...discover(fixture), quoteAlgaPayAdjustmentAction(quoteInput(fixture))]);
     for (const result of results) expect(result).toMatchObject({ status: 'rejected', reason: { name: 'AuthenticationError' } });
+
+    expect(await readAlgaPayAdjustmentAction({ invoiceId: fixture.source.invoiceId, submissionKey: randomUUID() }))
+      .toEqual({ kind: 'rejected', code: 'permission_denied' });
+    expect(await getAlgaPayInvoiceTimelineAction(fixture.source.invoiceId)).toHaveProperty('permissionError');
+    expect(await getAlgaPayOperationsOverviewAction()).toHaveProperty('permissionError');
 
     const user = await grant(true, true, 'client');
     expect(await hasPermission(user, 'algapay', 'refund', trx)).toBe(true);

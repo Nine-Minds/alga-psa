@@ -1234,6 +1234,9 @@
       "paymentReference": "⟦Ƥȧẏḿḗƞŧ řḗƒḗřḗƞƈḗ {{reference}}⟧",
       "savedReceipt": "⟦Ȧḓĵŭşŧḿḗƞŧ řḗƈḗīƥŧ · {{reference}} · {{mode}} · {{amount}} · {{date}}⟧",
       "receiptRefreshFailed": "⟦Ŧħḗ řḗƈḗīƥŧ ƈȯŭŀḓ ƞȯŧ ƀḗ řḗƒřḗşħḗḓ. Ŧřẏ ȧɠȧīƞ.⟧",
+      "paymentRefreshFailed": "⟦Ƥȧẏḿḗƞŧ ȧƈŧīṽīŧẏ ƈȯŭŀḓ ƞȯŧ ƀḗ řḗƒřḗşħḗḓ. Ŧħḗ ŀȧşŧ ȧṽȧīŀȧƀŀḗ ƥȧẏḿḗƞŧ ȧƈŧīṽīŧẏ īş şħȯẇƞ.⟧",
+      "retryPaymentRefresh": "⟦Řḗŧřẏ ƥȧẏḿḗƞŧ řḗƒřḗşħ⟧",
+      "lastKnownOutcome": "⟦Ŀȧşŧ ķƞȯẇƞ ȯŭŧƈȯḿḗ: {{outcome}}.⟧",
       "savedReceiptsFailed": "⟦Şȯḿḗ şȧṽḗḓ řḗƈḗīƥŧş ƈȯŭŀḓ ƞȯŧ ƀḗ ŀȯȧḓḗḓ.⟧",
       "retrySavedReceipts": "⟦Řḗŧřẏ şȧṽḗḓ řḗƈḗīƥŧ ŀȯȯķŭƥ⟧",
       "repaymentConfirmation": "⟦Ƈȯƞƒīřḿ īƞ {{currency}}: řḗŧŭřƞ {{cash}} ŧȯ ŧħḗ ȯřīɠīƞȧŀ ƥȧẏḿḗƞŧ ḿḗŧħȯḓ ȧƞḓ řḗʠŭḗşŧ řḗƥȧẏḿḗƞŧ ȯƒ ŧħḗ řḗşŭŀŧīƞɠ ƀȧŀȧƞƈḗ ȯƒ {{due}}.⟧"

@@ -6,11 +6,11 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getActionErrorMessageKey } from '@alga-psa/ui/lib/errorHandling';
-import { readAlgaPayAdjustmentAction } from '../../../actions/algapayAdjustmentActions';
+import { createAdjustmentReceipts, useAdjustmentReceipts, type AdjustmentReceipts } from './algaPayAdjustmentReceipts';
 import {
   AlgaPayAdjustmentDialog, discoverAdjustmentSettlements, savedAdjustmentKeys, type AdjustmentDiscovery,
 } from './AlgaPayAdjustmentDialog';
-import { AlgaPayAdjustmentReceipt, type AdjustmentReceipt } from './AlgaPayAdjustmentReceipt';
+import { AlgaPayAdjustmentReceipt, ReceiptRefreshWarning, type AdjustmentReceipt } from './AlgaPayAdjustmentReceipt';
 import { formatAlgaPayTimestamp } from './algaPayFormatting';
 
 interface Props {
@@ -20,22 +20,11 @@ interface Props {
   legacy: ReactNode;
   locale: string;
   onReserved: () => void;
-  onOpen?: (discovery: AdjustmentDiscovery) => void;
-  receiptRefresh?: number;
+  onOpen?: (discovery: AdjustmentDiscovery, receipts: AdjustmentReceipts) => void;
   eligibilityRefresh?: unknown;
 }
 
-type SavedReceipt = { key: string; receipt: AdjustmentReceipt };
 type DiscoveryState = AdjustmentDiscovery | 'closed' | 'unavailable' | 'failed';
-
-function matchesInvoicePayment(
-  result: Awaited<ReturnType<typeof readAlgaPayAdjustmentAction>>,
-  invoiceId: string,
-  transactionReference?: string,
-): result is AdjustmentReceipt {
-  return 'kind' in result && result.kind === 'adjustment' && result.source.invoiceId === invoiceId
-    && (!transactionReference || result.source.transactionId === transactionReference);
-}
 
 export function AlgaPayAdjustmentEntry(props: Props) {
   if (!props.enabled) return props.legacy;
@@ -43,23 +32,24 @@ export function AlgaPayAdjustmentEntry(props: Props) {
 }
 
 function AdjustmentEntry({
-  invoiceId, transactionReference, legacy, locale, onReserved, onOpen, receiptRefresh, eligibilityRefresh,
+  invoiceId, transactionReference, legacy, locale, onReserved, onOpen, eligibilityRefresh,
 }: Props) {
   const { t } = useTranslation('msp/billing');
   const id = useId();
   const [discovery, setDiscovery] = useState<DiscoveryState>();
   const [wasOffered, setWasOffered] = useState(false);
   const [checkingDiscovery, setCheckingDiscovery] = useState(false);
-  const [receipts, setReceipts] = useState<SavedReceipt[]>([]);
+  const [store] = useState(() => createAdjustmentReceipts(invoiceId, transactionReference));
+  const receipts = useAdjustmentReceipts(store);
+  useLayoutEffect(() => store.activate(), [store]);
   const [failedKeys, setFailedKeys] = useState<string[]>([]);
   const [retryingReceipts, setRetryingReceipts] = useState(false);
   const [openedDiscovery, setOpenedDiscovery] = useState<AdjustmentDiscovery>();
-  const [localRefresh, setLocalRefresh] = useState(0);
   const discoveryVersion = useRef(0);
   const receiptVersion = useRef(0);
 
   useLayoutEffect(() => () => { discoveryVersion.current++; }, [eligibilityRefresh]);
-  useLayoutEffect(() => () => { receiptVersion.current++; }, [localRefresh, receiptRefresh]);
+  useLayoutEffect(() => () => { receiptVersion.current++; }, []);
 
   async function refreshDiscovery(openAfter?: (result: AdjustmentDiscovery) => void) {
     const version = ++discoveryVersion.current;
@@ -97,23 +87,11 @@ function AdjustmentEntry({
     // Resolve each locator independently so a slow or unavailable read
     // cannot delay a different receipt.
     await Promise.all(keys.map(async key => {
-      let result: Awaited<ReturnType<typeof readAlgaPayAdjustmentAction>> | undefined;
-      try {
-        result = await readAlgaPayAdjustmentAction({ invoiceId, submissionKey: key, transactionReference });
-      } catch {
-        // Transport failures and typed source failures are both retryable.
-      }
+      const result = await store.read(key);
       if (receiptVersion.current !== version) return;
-      const failed = !result || ('code' in result && result.code === 'source_unavailable');
-      setFailedKeys(previous => failed ? [...new Set([...previous, key])] : previous.filter(item => item !== key));
-      if (failed) return;
-      setReceipts(previous => {
-        const other = previous.filter(item => item.key !== key);
-        if (result && matchesInvoicePayment(result, invoiceId, transactionReference)) {
-          return [...other.filter(item => item.receipt.adjustmentId !== result.adjustmentId), { key, receipt: result }];
-        }
-        return other;
-      });
+      setFailedKeys(previous => result.kind === 'unavailable'
+        ? [...new Set([...previous, key])]
+        : previous.filter(item => item !== key));
     }));
   }
 
@@ -121,11 +99,10 @@ function AdjustmentEntry({
     const version = ++receiptVersion.current;
     setRetryingReceipts(false);
     const keys = savedAdjustmentKeys(invoiceId);
-    setReceipts(previous => previous.filter(item => keys.includes(item.key)));
     setFailedKeys(previous => previous.filter(key => keys.includes(key)));
     void loadSavedReceipts(keys, version);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [localRefresh, receiptRefresh]);
+  }, []);
 
   async function retrySavedReceipts() {
     if (retryingReceipts) return;
@@ -133,10 +110,6 @@ function AdjustmentEntry({
     setRetryingReceipts(true);
     await loadSavedReceipts(failedKeys, version);
     if (receiptVersion.current === version) setRetryingReceipts(false);
-  }
-
-  function removeReceipt(adjustmentId: string) {
-    setReceipts(previous => previous.filter(item => item.receipt.adjustmentId !== adjustmentId));
   }
 
   return (
@@ -156,7 +129,7 @@ function AdjustmentEntry({
       {typeof discovery === 'object' && (
         <Button id={`algapay-adjustment-open-${id}`} variant="outline" size="sm" aria-disabled={checkingDiscovery}
           onClick={() => {
-            if (!checkingDiscovery) void refreshDiscovery(onOpen ?? setOpenedDiscovery);
+            if (!checkingDiscovery) void refreshDiscovery(result => onOpen ? onOpen(result, store) : setOpenedDiscovery(result));
           }}>
           {t('payments.adjustments.title', { defaultValue: 'Refund or issue credit' })}
         </Button>
@@ -168,10 +141,8 @@ function AdjustmentEntry({
         transactionReference={transactionReference}
         eligibilityRefresh={eligibilityRefresh}
         locale={locale}
-        onReserved={() => {
-          setLocalRefresh(value => value + 1);
-          onReserved();
-        }}
+        receipts={store}
+        onReserved={onReserved}
       />}
       {failedKeys.length > 0 && (
         <div className="space-y-1">
@@ -184,65 +155,45 @@ function AdjustmentEntry({
           </Button>
         </div>
       )}
-      {receipts.map(item => (
+      {[...receipts.values()].map(item => (
         <SavedReceiptButton key={item.receipt.adjustmentId} receipt={item.receipt} submissionKey={item.key}
-          transactionReference={transactionReference} locale={locale}
-          onUnavailable={() => removeReceipt(item.receipt.adjustmentId)} />
+          store={store} locale={locale} />
       ))}
     </>
   );
 }
 
-function SavedReceiptButton({ receipt: initialReceipt, submissionKey, transactionReference, locale, onUnavailable }: {
+function SavedReceiptButton({ receipt, submissionKey, store, locale }: {
   receipt: AdjustmentReceipt;
   submissionKey: string;
-  transactionReference?: string;
+  store: AdjustmentReceipts;
   locale: string;
-  onUnavailable: () => void;
 }) {
   const id = useId();
   const { t } = useTranslation('msp/billing');
   const label = (key: string) => t(`payments.adjustments.${key}`);
   const [open, setOpen] = useState(false);
-  const [updated, setUpdated] = useState<{ initial: AdjustmentReceipt; value: AdjustmentReceipt }>();
+  const [opening, setOpening] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [failed, setFailed] = useState(false);
-  const receipt = updated?.initial === initialReceipt ? updated.value : initialReceipt;
   const refreshVersion = useRef(0);
   useLayoutEffect(() => () => { refreshVersion.current++; }, []);
-  useLayoutEffect(() => {
-    refreshVersion.current++;
-    setRefreshing(false);
-    setFailed(false);
-  }, [initialReceipt]);
 
   async function refresh() {
     const version = ++refreshVersion.current;
-    const { invoiceId } = receipt.source;
     setRefreshing(true);
     setFailed(false);
-    try {
-      const result = await readAlgaPayAdjustmentAction({ invoiceId, submissionKey, transactionReference });
-      if (refreshVersion.current !== version) return;
-      if (matchesInvoicePayment(result, invoiceId, transactionReference) && result.adjustmentId === receipt.adjustmentId
-        && result.source.paymentId === receipt.source.paymentId && result.source.allocationId === receipt.source.allocationId) {
-        setUpdated({ initial: initialReceipt, value: result });
-      } else if ('code' in result && result.code === 'source_unavailable') {
-        setFailed(true);
-      } else {
-        onUnavailable();
-      }
-    } catch {
-      if (refreshVersion.current === version) setFailed(true);
-    } finally {
-      if (refreshVersion.current === version) setRefreshing(false);
-    }
+    const result = await store.read(submissionKey);
+    if (refreshVersion.current !== version) return;
+    setFailed(result.kind === 'unavailable');
+    setRefreshing(false);
+    setOpening(false);
   }
 
   return (
     <>
       <Button id={`recover-adjustment-${id}`} variant="outline" size="sm" className="h-auto whitespace-normal"
-        onClick={() => { setFailed(false); setOpen(true); }}>
+        onClick={() => { setOpening(true); setOpen(true); void refresh(); }}>
         {t('payments.adjustments.savedReceipt', {
           reference: receipt.paymentDisplayReference,
           mode: label(`mode.${receipt.mode}`),
@@ -254,10 +205,10 @@ function SavedReceiptButton({ receipt: initialReceipt, submissionKey, transactio
         title={label('receipt')} forceModal>
         <DialogContent className="space-y-3">
           <div role="status" aria-atomic="true">
-            <AlgaPayAdjustmentReceipt receipt={receipt} locale={locale} />
+            {!opening && <AlgaPayAdjustmentReceipt receipt={receipt} locale={locale} />}
+            {refreshing && <p>{label('checkingSubmission')}</p>}
           </div>
-          {refreshing && <p role="status">{label('checkingSubmission')}</p>}
-          {failed && <p role="alert">{label('receiptRefreshFailed')}</p>}
+          {failed && <ReceiptRefreshWarning receipt={receipt} />}
           <Button id={`refresh-recovered-adjustment-${id}`} variant="outline" disabled={refreshing} onClick={() => void refresh()}>
             {label('refreshReceipt')}
           </Button>

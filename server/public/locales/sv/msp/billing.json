@@ -1234,6 +1234,9 @@
       "paymentReference": "Betalningsreferens {{reference}}",
       "savedReceipt": "Justeringskvitto · {{reference}} · {{mode}} · {{amount}} · {{date}}",
       "receiptRefreshFailed": "Det gick inte att uppdatera kvittot. Försök igen.",
+      "paymentRefreshFailed": "Det gick inte att uppdatera betalningsaktiviteten. Den senast tillgängliga betalningsaktiviteten visas.",
+      "retryPaymentRefresh": "Uppdatera betalningar igen",
+      "lastKnownOutcome": "Senast kända utfall: {{outcome}}.",
       "savedReceiptsFailed": "Några sparade kvitton kunde inte läsas in.",
       "retrySavedReceipts": "Försök läsa in sparade kvitton igen",
       "repaymentConfirmation": "Bekräfta i {{currency}}: återbetala {{cash}} till den ursprungliga betalningsmetoden och begär betalning av det nya saldot på {{due}}."

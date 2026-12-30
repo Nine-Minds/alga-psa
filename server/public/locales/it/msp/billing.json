@@ -1234,6 +1234,9 @@
       "paymentReference": "Riferimento del pagamento {{reference}}",
       "savedReceipt": "Ricevuta della rettifica · {{reference}} · {{mode}} · {{amount}} · {{date}}",
       "receiptRefreshFailed": "Impossibile aggiornare la ricevuta. Riprova.",
+      "paymentRefreshFailed": "Impossibile aggiornare l’attività dei pagamenti. È mostrata l’ultima attività disponibile.",
+      "retryPaymentRefresh": "Riprova ad aggiornare i pagamenti",
+      "lastKnownOutcome": "Ultimo esito noto: {{outcome}}.",
       "savedReceiptsFailed": "Impossibile caricare alcune ricevute salvate.",
       "retrySavedReceipts": "Riprova a caricare le ricevute salvate",
       "repaymentConfirmation": "Conferma in {{currency}}: rimborsa {{cash}} sul metodo di pagamento originale e richiedi il pagamento del saldo risultante di {{due}}."

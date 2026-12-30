@@ -1234,6 +1234,9 @@
       "paymentReference": "Payment reference {{reference}}",
       "savedReceipt": "Adjustment receipt · {{reference}} · {{mode}} · {{amount}} · {{date}}",
       "receiptRefreshFailed": "The receipt could not be refreshed. Try again.",
+      "paymentRefreshFailed": "Payment activity could not be refreshed. The last available payment activity is shown.",
+      "retryPaymentRefresh": "Retry payment refresh",
+      "lastKnownOutcome": "Last known outcome: {{outcome}}.",
       "savedReceiptsFailed": "Some saved receipts could not be loaded.",
       "retrySavedReceipts": "Retry saved receipt lookup",
       "repaymentConfirmation": "Confirm in {{currency}}: return {{cash}} to the original payment method and request repayment of the resulting balance of {{due}}."

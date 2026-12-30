@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -26,6 +26,8 @@ import {
   resolveAlgaPayActionError,
 } from './algaPayFormatting';
 import { AlgaPayAdjustmentDialog, type AdjustmentDiscovery } from './AlgaPayAdjustmentDialog';
+import type { AdjustmentReceipts } from './algaPayAdjustmentReceipts';
+import { AlgaPayPaymentRefreshError } from './AlgaPayPaymentRefreshError';
 import { AlgaPayAdjustmentEntry } from './AlgaPayAdjustmentEntry';
 import { AlgaPayRefundDialog } from './AlgaPayRefundDialog';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
@@ -40,6 +42,8 @@ export interface AlgaPayCollectionsPanelProps {
   canWithdraw: boolean;
   locale?: string;
   onActionCompleted?: () => void;
+  paymentRefreshFailed?: boolean;
+  paymentRefreshing?: boolean;
 }
 
 function statusBadgeVariant(status: AlgaPayCollectionStatus): BadgeVariant {
@@ -74,12 +78,19 @@ export function AlgaPayCollectionsPanel({
   canWithdraw,
   locale,
   onActionCompleted,
+  paymentRefreshFailed = false,
+  paymentRefreshing = false,
 }: AlgaPayCollectionsPanelProps): React.JSX.Element {
   const { t, i18n } = useTranslation('msp/billing');
   const flag = useFeatureFlag('alga-pay', { defaultValue: false });
   const adjustmentsEnabled = flag.enabled && flag.resolved && !flag.loading && !flag.error;
-  const [receiptRefresh, setReceiptRefresh] = useState(0);
-  const [adjustment, setAdjustment] = useState<{ discovery: AdjustmentDiscovery; transactionReference: string }>();
+  const [adjustment, setAdjustment] = useState<{
+    discovery: AdjustmentDiscovery;
+    invoiceId: string;
+    transactionReference: string;
+    paymentReference: string;
+    receipts: AdjustmentReceipts;
+  }>();
   const [refundTarget, setRefundTarget] = useState<AlgaPayCollectionItem | null>(null);
   const [withdrawTarget, setWithdrawTarget] = useState<AlgaPayCollectionItem | null>(null);
   const [withdrawReason, setWithdrawReason] = useState('');
@@ -131,6 +142,13 @@ export function AlgaPayCollectionsPanel({
     match: (item, { values }) => values.status === 'all' || item.status === values.status,
     address: { prefix: 'collections.' },
   });
+
+  const adjustmentInScope = adjustmentsEnabled && adjustment && list.rows.some(item =>
+    item.invoiceId === adjustment.invoiceId && item.transactionReference === adjustment.transactionReference
+    && item.paymentReference === adjustment.paymentReference);
+  useLayoutEffect(() => {
+    if (!adjustmentInScope) setAdjustment(undefined);
+  }, [adjustmentInScope]);
 
   const handleConfirmWithdraw = async () => {
     if (!withdrawTarget || !withdrawReason.trim()) return;
@@ -212,6 +230,9 @@ export function AlgaPayCollectionsPanel({
         </Alert>
       ) : null}
 
+      {paymentRefreshFailed && onActionCompleted && (
+        <AlgaPayPaymentRefreshError refreshing={paymentRefreshing} onRetry={onActionCompleted} />
+      )}
       {feeSummary.length > 0 ? (
         <Card id="algapay-fee-ledger-summary-card">
           <CardHeader className="p-4 pb-2">
@@ -413,11 +434,14 @@ export function AlgaPayCollectionsPanel({
                         <div className="flex flex-wrap justify-end gap-1.5">
                           {item.transactionReference && item.paymentReference && (
                             <AlgaPayAdjustmentEntry
+                              key={item.paymentReference}
                               enabled={adjustmentsEnabled}
-                              receiptRefresh={receiptRefresh}
                               eligibilityRefresh={collections}
-                              onOpen={discovery => {
-                                if (item.transactionReference) setAdjustment({ discovery, transactionReference: item.transactionReference });
+                              onOpen={(discovery, receipts) => {
+                                if (item.transactionReference && item.paymentReference) setAdjustment({
+                                  discovery, receipts, invoiceId: item.invoiceId,
+                                  transactionReference: item.transactionReference, paymentReference: item.paymentReference,
+                                });
                               }}
                               invoiceId={item.invoiceId}
                               transactionReference={item.transactionReference}
@@ -463,16 +487,14 @@ export function AlgaPayCollectionsPanel({
 
       {adjustmentsEnabled && (
         <AlgaPayAdjustmentDialog
-          isOpen={Boolean(adjustment)}
-          discovery={adjustment?.discovery}
+          isOpen={Boolean(adjustmentInScope)}
+          discovery={adjustmentInScope ? adjustment?.discovery : undefined}
           eligibilityRefresh={collections}
-          transactionReference={adjustment?.transactionReference}
+          transactionReference={adjustmentInScope ? adjustment?.transactionReference : undefined}
+          receipts={adjustmentInScope ? adjustment?.receipts : undefined}
           onClose={() => setAdjustment(undefined)}
           locale={locale ?? i18n.language}
-          onReserved={() => {
-            setReceiptRefresh(value => value + 1);
-            onActionCompleted?.();
-          }}
+          onReserved={() => onActionCompleted?.()}
         />
       )}
 

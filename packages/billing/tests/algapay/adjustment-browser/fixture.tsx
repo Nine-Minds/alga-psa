@@ -71,7 +71,8 @@ const refundablePayments = (params.has('matching') ? ['', '-other'] : ['']).map(
 }));
 
 export async function getAlgaPayInvoiceTimelineAction() {
-  const { refunded } = trackPaymentRefresh ? await bridge('payment-view') : { refunded: 0 };
+  const { refunded, denied } = trackPaymentRefresh ? await bridge('payment-view') : { refunded: 0 };
+  if (denied) return { permissionError: 'Payment access denied' };
   return {
     timeline: {
       invoiceId, invoiceNumber, clientName, currencyCode: currency,
@@ -115,6 +116,8 @@ function refreshed() {
   if (trackPaymentRefresh) dataset.refreshCount = String(Number(dataset.refreshCount ?? 0) + 1);
 }
 function StaffSurface() {
+  const [paymentRefreshFailed, setPaymentRefreshFailed] = useState(false);
+  const [paymentRefreshing, setPaymentRefreshing] = useState(false);
   const [refresh, setRefresh] = useState({ revision: 0, collections });
   useEffect(() => {
     function refreshParent() {
@@ -126,20 +129,39 @@ function StaffSurface() {
   async function refreshCollections() {
     refreshed();
     if (trackPaymentRefresh) {
-      const { refunded } = await bridge('payment-view');
-      setRefresh(current => ({
-        ...current,
-        collections: current.collections.map(item => item.transactionReference === transactionReference
-          ? { ...item, refundedAmountMinor: refunded, remainingRefundableMinor: amountMinor - refunded }
-          : item),
-      }));
+      setPaymentRefreshing(true);
+      try {
+        const { refunded, denied } = await bridge('payment-view');
+        setRefresh(current => ({
+          ...current,
+          collections: denied ? [] : current.collections.map(item => item.transactionReference === transactionReference
+            ? { ...item, refundedAmountMinor: refunded, remainingRefundableMinor: amountMinor - refunded }
+            : item),
+        }));
+        setPaymentRefreshFailed(false);
+      } catch {
+        setPaymentRefreshFailed(true);
+      } finally {
+        setPaymentRefreshing(false);
+      }
     }
   }
+  useEffect(() => {
+    const refreshAccess = params.get('surface') === 'collections'
+      ? refreshCollections
+      : () => setRefresh(current => ({ ...current, revision: current.revision + 1 }));
+    window.addEventListener('fixture-parent-access-refresh', refreshAccess);
+    return () => window.removeEventListener('fixture-parent-access-refresh', refreshAccess);
+  });
   return params.get('surface') === 'collections'
     ? <AlgaPayCollectionsPanel collections={refresh.collections} feeSummary={[]} summaryCounts={summaryCounts}
-        canRefund={canRefund} canWithdraw={false} locale={locale} onActionCompleted={refreshCollections} />
+        canRefund={canRefund} canWithdraw={false} locale={locale} onActionCompleted={refreshCollections}
+        paymentRefreshFailed={paymentRefreshFailed} paymentRefreshing={paymentRefreshing} />
     : <AlgaPayInvoiceTimelinePanel invoiceId={invoiceId} isFinalized readOnly={params.has('readOnly')}
-        refreshKey={refresh.revision} onUpdated={refreshed} />;
+        refreshKey={refresh.revision} onUpdated={trackPaymentRefresh ? () => {
+          refreshed();
+          setRefresh(current => ({ ...current, revision: current.revision + 1 }));
+        } : undefined} />;
 }
 
 const root = document.getElementById('root');

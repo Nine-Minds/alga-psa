@@ -1234,6 +1234,9 @@
       "paymentReference": "Referência do pagamento {{reference}}",
       "savedReceipt": "Comprovante do ajuste · {{reference}} · {{mode}} · {{amount}} · {{date}}",
       "receiptRefreshFailed": "Não foi possível atualizar o comprovante. Tente novamente.",
+      "paymentRefreshFailed": "Não foi possível atualizar a atividade de pagamentos. A última atividade disponível está sendo exibida.",
+      "retryPaymentRefresh": "Tentar atualizar os pagamentos novamente",
+      "lastKnownOutcome": "Último resultado conhecido: {{outcome}}.",
       "savedReceiptsFailed": "Não foi possível carregar alguns comprovantes salvos.",
       "retrySavedReceipts": "Tentar carregar os comprovantes salvos novamente",
       "repaymentConfirmation": "Confirmar em {{currency}}: devolver {{cash}} para o método de pagamento original e solicitar o pagamento do saldo resultante de {{due}}."

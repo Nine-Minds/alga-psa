@@ -57,6 +57,7 @@ import { AlgaPayFeeScheduleCard } from './AlgaPayFeeScheduleCard';
 import { AlgaPayMerchantSelectorCard } from './AlgaPayMerchantSelectorCard';
 import { AlgaPayDisconnectDialog } from './AlgaPayDisconnectDialog';
 import { AlgaPaySyncHealthBanner } from './AlgaPaySyncHealthBanner';
+import { AlgaPayPaymentRefreshError } from './AlgaPayPaymentRefreshError';
 import { AlgaPayCollectionsPanel } from './AlgaPayCollectionsPanel';
 import { AlgaPayPayoutsPanel } from './AlgaPayPayoutsPanel';
 import { AlgaPayReviewQueuePanel } from './AlgaPayReviewQueuePanel';
@@ -145,6 +146,7 @@ export default function AlgaPayPaymentsTab({
   const [mappings, setMappings] = useState<AlgaPayMerchantMappingView[]>([]);
   const [overview, setOverview] = useState<AlgaPayOperationsOverview | null>(null);
   const [serverPerms, setServerPerms] = useState<AlgaPayStaffPermissionsSummary | null>(null);
+  const [operationsRefreshFailed, setOperationsRefreshFailed] = useState(false);
   const [operationsRefreshing, setOperationsRefreshing] = useState(false);
   const [activeSection, setActiveSection] = useState<AlgaPayPaymentsSection>(
     initialSection ?? (canManageConnection ? 'connection' : 'collections'),
@@ -159,6 +161,8 @@ export default function AlgaPayPaymentsTab({
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pollAttemptsRef = useRef(0);
   const mountedRef = useRef(true);
+  const operationsRequest = useRef(0);
+  const operationsScope = useRef(0);
 
   const stopAutoPolling = useCallback(() => {
     if (pollTimerRef.current !== null) {
@@ -175,6 +179,8 @@ export default function AlgaPayPaymentsTab({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      operationsRequest.current++;
+      operationsScope.current++;
       if (pollTimerRef.current !== null) {
         clearTimeout(pollTimerRef.current);
         pollTimerRef.current = null;
@@ -211,36 +217,38 @@ export default function AlgaPayPaymentsTab({
   }, []);
 
   const loadOperations = useCallback(async (refreshPayouts = false) => {
+    const request = ++operationsRequest.current;
+    const scope = operationsScope.current;
+    const current = () => mountedRef.current && operationsRequest.current === request;
     setOperationsRefreshing(true);
     try {
       const result = await getAlgaPayOperationsOverviewAction(
         refreshPayouts ? { refreshPayouts: true } : undefined,
       );
-      if (!mountedRef.current) return null;
-      if (isActionPermissionError(result)) {
-        if (!canManageConnection) {
-          setAccessDenied(true);
-        }
-        return null;
-      }
+      if (!mountedRef.current || scope !== operationsScope.current) return null;
       if (isAlgaPayActionFailure(result)) {
-        if (!canManageConnection) {
+        operationsRequest.current++;
+        setOperationsRefreshing(false);
+        setOperationsRefreshFailed(false);
+        setOverview(null);
+        setServerPerms(null);
+        if (!canManageConnection && isActionPermissionError(result)) {
+          setAccessDenied(true);
+        } else if (!canManageConnection) {
           setActionErrorText(formatActionError(result));
         }
         return null;
       }
+      if (!current()) return null;
+      setOperationsRefreshFailed(false);
       setOverview(result.overview);
       setServerPerms(result.permissions);
       return result.overview;
-    } catch (err) {
-      if (mountedRef.current && !canManageConnection) {
-        setActionErrorText(formatActionError(err));
-      }
+    } catch {
+      if (current()) setOperationsRefreshFailed(true);
       return null;
     } finally {
-      if (mountedRef.current) {
-        setOperationsRefreshing(false);
-      }
+      if (current()) setOperationsRefreshing(false);
     }
   }, [canManageConnection, formatActionError]);
 
@@ -260,7 +268,7 @@ export default function AlgaPayPaymentsTab({
       const [statusRes, mappingsRes, opsRes] = await Promise.all([
         getAlgaPayConnectionStatusAction(),
         listAlgaPayMerchantMappingsAction(),
-        getAlgaPayOperationsOverviewAction().catch(() => null),
+        loadOperations(false),
       ]);
       if (!mountedRef.current) return;
       if (isActionPermissionError(statusRes) || isActionPermissionError(mappingsRes)) {
@@ -277,16 +285,14 @@ export default function AlgaPayPaymentsTab({
       if (!isAlgaPayActionFailure(mappingsRes)) {
         setMappings(mappingsRes);
       }
-      if (opsRes && !isActionPermissionError(opsRes) && !isAlgaPayActionFailure(opsRes)) {
-        setOverview(opsRes.overview);
-        setServerPerms(opsRes.permissions);
+      if (opsRes) {
         if (
           !initialSection &&
           loadedConn?.status === 'ready' &&
-          (opsRes.overview.collections.length > 0 ||
-            opsRes.overview.payouts.length > 0 ||
-            opsRes.overview.reviewQueue.length > 0 ||
-            opsRes.overview.alerts.length > 0)
+          (opsRes.collections.length > 0 ||
+            opsRes.payouts.length > 0 ||
+            opsRes.reviewQueue.length > 0 ||
+            opsRes.alerts.length > 0)
         ) {
           setActiveSection('collections');
         }
@@ -1673,6 +1679,8 @@ export default function AlgaPayPaymentsTab({
           canRefund={effectiveCanRefund}
           canWithdraw={effectiveCanWithdraw}
           locale={locale}
+          paymentRefreshFailed={operationsRefreshFailed}
+          paymentRefreshing={operationsRefreshing}
           onActionCompleted={() => void loadOperations(false)}
         />
       ),
@@ -1721,6 +1729,9 @@ export default function AlgaPayPaymentsTab({
 
   return (
     <ListPage edge="shell" id="algapay-payments-tab" className="space-y-block">
+      {operationsRefreshFailed && !overview && (
+        <AlgaPayPaymentRefreshError refreshing={operationsRefreshing} onRetry={() => void loadOperations(false)} />
+      )}
       {actionErrorText && (
         <Alert id="algapay-action-error" variant="destructive">
           <AlertTitle>

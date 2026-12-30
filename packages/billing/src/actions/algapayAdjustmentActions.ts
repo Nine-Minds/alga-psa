@@ -1,6 +1,6 @@
 'use server';
 
-import { withAuth } from '@alga-psa/auth';
+import { AuthenticationError, withAuth } from '@alga-psa/auth';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { currencyFractionDigits } from '@alga-psa/core/formatters';
 import { createTenantKnex, tenantDb, type AlgapayAdjustmentMode } from '@alga-psa/db';
@@ -235,7 +235,7 @@ export const submitAlgaPayAdjustmentAction = withAuth(async (
   }
 });
 
-export const readAlgaPayAdjustmentAction = withAuth(async (
+const readAdjustment = withAuth(async (
   user: IUserWithRoles, { tenant }, input: z.input<typeof adjustmentReceiptInput>,
 ) => {
   if (!isAlgaPayAdjustmentStaff(user, tenant)) return { kind: 'rejected', code: 'permission_denied' } as const;
@@ -258,6 +258,17 @@ export const readAlgaPayAdjustmentAction = withAuth(async (
     return { kind: 'rejected', code: 'source_unavailable' } as const;
   }
 });
+
+export async function readAlgaPayAdjustmentAction(input: z.input<typeof adjustmentReceiptInput>) {
+  try {
+    return await readAdjustment(input);
+  } catch (error) {
+    // Next.js can redact thrown action errors in production. Return access loss
+    // explicitly so the client can discard previously authorized data.
+    if (error instanceof AuthenticationError) return { kind: 'rejected', code: 'permission_denied' } as const;
+    throw error;
+  }
+}
 
 function withAdjustmentRecovery<Result>(
   schema: typeof adjustmentRetryInput,

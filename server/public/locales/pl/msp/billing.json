@@ -1234,6 +1234,9 @@
       "paymentReference": "Numer referencyjny płatności {{reference}}",
       "savedReceipt": "Potwierdzenie korekty · {{reference}} · {{mode}} · {{amount}} · {{date}}",
       "receiptRefreshFailed": "Nie udało się odświeżyć potwierdzenia. Spróbuj ponownie.",
+      "paymentRefreshFailed": "Nie udało się odświeżyć aktywności płatniczej. Wyświetlana jest ostatnia dostępna aktywność.",
+      "retryPaymentRefresh": "Ponów odświeżanie płatności",
+      "lastKnownOutcome": "Ostatni znany wynik: {{outcome}}.",
       "savedReceiptsFailed": "Nie udało się wczytać niektórych zapisanych potwierdzeń.",
       "retrySavedReceipts": "Ponów odczyt zapisanych potwierdzeń",
       "repaymentConfirmation": "Potwierdź w walucie {{currency}}: zwróć {{cash}} na pierwotną metodę płatności i poproś o uregulowanie nowego salda {{due}}."
