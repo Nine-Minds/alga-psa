@@ -2649,7 +2649,7 @@
     "ui-raw-button": 1
   },
   "packages/tickets/src/components/ticket/TicketConversationNavigator.tsx": {
-    "ui-error-text": 5
+    "ui-error-text": 4
   },
   "packages/tickets/src/components/ticket/TicketDetails.tsx": {
     "ui-dialog-footer": 4,
