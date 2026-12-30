@@ -1131,7 +1131,7 @@
       "requestPermission": "Vra ’n faktureringsadministrateur vir die regte wat vir hierdie keuse nodig is.",
       "eligibleAmount": "Tot {{amount}} is vir hierdie keuse beskikbaar.",
       "amountInvalid": "Voer ’n positiewe bedrag binne die beskikbare saldo in en gebruik die geldeenheid se toegelate desimale plekke.",
-      "lineSelectionInvalid": "Kontroleer die oorblywende hoeveelhede en bruto bedrae per reël. Indien die oorspronklike belastinghantering ontbreek, vra Finansies om die faktuur na te gaan.",
+      "lineSelectionInvalid": "Kontroleer die oorblywende hoeveelhede en bruto bedrae per reël. Indien die oorspronklike belastinghantering ontbreek, vra finansies om die faktuur na te gaan.",
       "splitAmountsInvalid": "Voer ’n positiewe terugbetalingsbedrag in wat minder as die totale aanpassing is.",
       "splitEquality": "Voer twee positiewe bedrae in wat saam die totale aanpassing uitmaak.",
       "splitLineRemainder": "Die res van die bedrag vir die gekose reëls word rekeningkrediet.",

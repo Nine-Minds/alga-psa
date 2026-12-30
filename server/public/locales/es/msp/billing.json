@@ -1131,7 +1131,7 @@
       "requestPermission": "Solicita a un administrador de facturación los permisos necesarios para esta opción.",
       "eligibleAmount": "Esta opción admite un importe de hasta {{amount}}.",
       "amountInvalid": "Introduce un importe positivo que no supere el saldo disponible y respete la precisión de la moneda.",
-      "lineSelectionInvalid": "Comprueba las cantidades y los importes brutos restantes de las líneas. Si falta el tratamiento fiscal original, pide a Finanzas que revise la factura.",
+      "lineSelectionInvalid": "Comprueba las cantidades y los importes brutos restantes de las líneas. Si falta el tratamiento fiscal original, pide a finanzas que revise la factura.",
       "splitAmountsInvalid": "Introduce un importe de reembolso positivo e inferior al total del ajuste.",
       "splitEquality": "Introduce dos importes positivos cuya suma sea igual al total del ajuste.",
       "splitLineRemainder": "El importe restante de las líneas seleccionadas se convierte en saldo a favor.",
