@@ -192,67 +192,90 @@ describe('ListViewMenu', () => {
     expect(ctrl.applyView).toHaveBeenCalledWith(null);
   });
 
-  it('disables the Shared option in the save dialog without share permission', () => {
+  const openDialog = async (button = 'save-as-new') => {
+    if (!byId('tickets-view-picker-content')) openMenu();
+    fireEvent.click(byId(`tickets-view-picker-${button}-button`)!);
+    await screen.findByRole('dialog', { name: /view$/ });
+  };
+
+  it.each([
+    ['save-as-new', ''],
+    ['manage-view', 'My overdue P1s'],
+  ])('keeps the focus in the dialog that %s opens, and gives it back to the button', async (button, name) => {
+    const user = userEvent.setup();
+    const ctrl = controller();
+    render(<ListViewMenu id="tickets-view-picker" controller={ctrl} />);
+    act(() => byId('tickets-view-picker-trigger')!.focus());
+    await user.keyboard('{Enter}');
+    act(() => byId(`tickets-view-picker-${button}-button`)!.focus());
+    await user.keyboard('{Enter}');
+
+    await screen.findByRole('dialog', { name: button === 'manage-view' ? 'Manage view' : 'Save as new view' });
+    // The panel hands its focus back a moment after it closes.
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    expect(document.activeElement?.id).toBe('tickets-view-picker-name-input');
+
+    await user.keyboard('{End} 2{Control>}{Enter}{/Control}');
+    const saved = { name: `${name} 2`.trim(), visibility: 'private' };
+    if (button === 'manage-view') expect(ctrl.updateView).toHaveBeenCalledWith('a1', saved);
+    else expect(ctrl.saveAsNew).toHaveBeenCalledWith(saved);
+    await waitFor(() => expect(document.activeElement?.id).toBe('tickets-view-picker-trigger'));
+  });
+
+  it('disables the Shared option in the save dialog without share permission', async () => {
     render(<ListViewMenu id="tickets-view-picker" controller={controller({ canShare: false })} />);
-    openMenu();
-    fireEvent.click(byId('tickets-view-picker-save-as-new-button')!);
+    await openDialog();
 
     const shared = screen.getByDisplayValue('shared') as HTMLInputElement;
     expect(shared.disabled).toBe(true);
     expect(screen.getByText('You do not have permission to share views.')).toBeTruthy();
   });
 
-  it('allows choosing Shared in the save dialog with share permission', () => {
+  it('allows choosing Shared in the save dialog with share permission', async () => {
     const ctrl = controller({ canShare: true });
     render(<ListViewMenu id="tickets-view-picker" controller={ctrl} />);
-    openMenu();
-    fireEvent.click(byId('tickets-view-picker-save-as-new-button')!);
+    await openDialog();
 
     const shared = screen.getByDisplayValue('shared') as HTMLInputElement;
     expect(shared.disabled).toBe(false);
   });
 
-  const openCreateDialog = () => {
-    openMenu();
-    fireEvent.click(byId('tickets-view-picker-save-as-new-button')!);
-  };
   const keptParts = () => Array.from(
     document.querySelectorAll('#tickets-view-picker-keeps-summary li'),
     (item) => item.textContent,
   );
   const ALWAYS_KEPT = ['Filters', 'Sort order', 'Page size', 'Column widths'];
 
-  it('lists what a view keeps in the save dialog, naming columns and density only when the list keeps them', () => {
+  it('lists what a view keeps in the save dialog, naming columns and density only when the list keeps them', async () => {
     const { unmount } = render(<ListViewMenu id="tickets-view-picker" controller={controller()} />);
-    openCreateDialog();
+    await openDialog();
     expect(keptParts()).toEqual(ALWAYS_KEPT);
     unmount();
 
     render(<ListViewMenu id="tickets-view-picker" controller={controller({ keeps: { columns: true, density: true } })} />);
-    openCreateDialog();
+    await openDialog();
     expect(keptParts()).toEqual([...ALWAYS_KEPT, 'Columns shown and their order', 'Row density']);
   });
 
-  it('says that a typed search is not saved, in the popover and the save dialog', () => {
+  it('says that a typed search is not saved, in the popover and the save dialog', async () => {
     const note = () => document.querySelector('[data-automation-id="tickets-view-picker-search-not-saved-note"]');
     const { unmount } = render(<ListViewMenu id="tickets-view-picker" controller={controller({ currentSearch: 'mict' })} />);
     openMenu();
     expect(note()).not.toBeNull();
-    fireEvent.click(byId('tickets-view-picker-save-as-new-button')!);
+    await openDialog();
     expect(byId('tickets-view-picker-search-not-saved-alert')?.textContent).toContain('"mict" is not saved');
     unmount();
 
     render(<ListViewMenu id="tickets-view-picker" controller={controller()} />);
     openMenu();
     expect(note()).toBeNull();
-    fireEvent.click(byId('tickets-view-picker-save-as-new-button')!);
+    await openDialog();
     expect(byId('tickets-view-picker-search-not-saved-alert')).toBeNull();
   });
 
-  it('shows what is kept, without the search alert, when managing a view', () => {
+  it('shows what is kept, without the search alert, when managing a view', async () => {
     render(<ListViewMenu id="tickets-view-picker" controller={controller({ currentSearch: 'mict' })} />);
-    openMenu();
-    fireEvent.click(byId('tickets-view-picker-manage-view-button')!);
+    await openDialog('manage-view');
     expect(keptParts()).toEqual(ALWAYS_KEPT);
     expect(byId('tickets-view-picker-search-not-saved-alert')).toBeNull();
   });

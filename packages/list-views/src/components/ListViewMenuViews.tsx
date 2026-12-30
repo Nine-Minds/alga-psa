@@ -35,6 +35,7 @@ interface ListViewMenuViewsProps<F> {
   defaults?: ListViewDefaults;
   /** Wraps what also closes the panel. */
   closeAnd: (run: () => void) => () => void;
+  /** Both close the panel too. */
   onManage: (view: ListViewSummary<F>) => void;
   onDelete: (view: ListViewSummary<F>) => void;
 }
@@ -122,13 +123,13 @@ export function ListViewMenuViews<F>({ id, controller, defaults, closeAnd, onMan
             'manage-view',
             t('listViews.actions.manage', 'Manage'),
             <Settings className="h-3.5 w-3.5" />,
-            closeAnd(() => onManage(view)),
+            () => onManage(view),
           )}
           {view.canEdit && action(
             'delete-view',
             t('listViews.actions.delete', 'Delete'),
             <Trash2 className="h-3.5 w-3.5" />,
-            closeAnd(() => onDelete(view)),
+            () => onDelete(view),
           )}
         </div>
       </li>

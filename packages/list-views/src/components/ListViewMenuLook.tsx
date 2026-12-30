@@ -30,7 +30,7 @@ export function ListViewMenuLook({ id, columns, density, scale, display = [] }: 
   const headingControl = (density || scale) && (
     <div className="flex flex-wrap items-center gap-x-3">
       {density && (
-        <div role="group" aria-labelledby={densityLabelId} className="flex items-center gap-1.5">
+        <div role="group" aria-labelledby={densityLabelId} className="flex flex-wrap items-center gap-1.5">
           <span id={densityLabelId} className={`text-xs ${MENU_MUTED}`}>{density.label ?? t('listViews.density', 'Density')}</span>
           <ViewDensityControl
             idPrefix={`${id}-density`}

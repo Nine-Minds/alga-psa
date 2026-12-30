@@ -139,7 +139,6 @@ export function ListViewSaveDialog({
             error={nameError ?? undefined}
             value={name}
             maxLength={LIST_VIEW_NAME_MAX_LENGTH}
-            autoFocus
             onChange={(event) => {
               setName(event.target.value);
               if (nameError) setNameError(null);

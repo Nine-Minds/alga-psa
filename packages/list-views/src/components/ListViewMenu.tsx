@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ChevronDown, Settings2 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@alga-psa/ui/components/Popover';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -38,6 +38,9 @@ export function ListViewMenu<F>({ id, controller, defaults, ...look }: ListViewM
   const [open, setOpen] = useState(false);
   const [dialog, setDialog] = useState<DialogState<F>>({ kind: 'none' });
   const { activeView, isChanged = false, isSaving = false, currentSearch = '' } = controller ?? {};
+  // The panel gives the focus back to the button once it is gone. A dialog opened before that would
+  // lose the focus; opened after it, it keeps the focus and returns it to the button.
+  const nextDialog = useRef<DialogState<F> | null>(null);
   const dialogView = 'view' in dialog ? dialog.view : null;
   const hasLook = Boolean(look.columns || look.density || look.scale || look.display?.length);
   const isSplit = Boolean(controller) && hasLook;
@@ -46,6 +49,10 @@ export function ListViewMenu<F>({ id, controller, defaults, ...look }: ListViewM
   const closeAnd = (run: () => void) => () => {
     setOpen(false);
     run();
+  };
+  const closeAndAsk = (next: DialogState<F>) => {
+    nextDialog.current = next;
+    setOpen(false);
   };
 
   const changedText = activeView
@@ -57,7 +64,13 @@ export function ListViewMenu<F>({ id, controller, defaults, ...look }: ListViewM
 
   return (
     <>
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover
+        open={open}
+        onOpenChange={(isOpen) => {
+          if (isOpen) nextDialog.current = null;
+          setOpen(isOpen);
+        }}
+      >
         <PopoverTrigger asChild>
           <Button
             id={`${id}-trigger`}
@@ -82,6 +95,10 @@ export function ListViewMenu<F>({ id, controller, defaults, ...look }: ListViewM
             event.preventDefault();
             (event.currentTarget as HTMLElement).focus();
           }}
+          onCloseAutoFocus={() => {
+            if (nextDialog.current) setDialog(nextDialog.current);
+            nextDialog.current = null;
+          }}
           className={`flex max-h-[var(--radix-popover-content-available-height)] max-w-[calc(100vw-1rem)] flex-col overflow-hidden p-0 ${isSplit ? 'w-[42.5rem]' : hasLook ? 'w-[25.5rem]' : 'w-80'}`}
         >
           {/* Side by side, each with its own scroll. In a narrow window one under the other, with one scroll. */}
@@ -93,8 +110,8 @@ export function ListViewMenu<F>({ id, controller, defaults, ...look }: ListViewM
                   controller={controller}
                   defaults={defaults}
                   closeAnd={closeAnd}
-                  onManage={(view) => setDialog({ kind: 'manage', view })}
-                  onDelete={(view) => setDialog({ kind: 'delete', view })}
+                  onManage={(view) => closeAndAsk({ kind: 'manage', view })}
+                  onDelete={(view) => closeAndAsk({ kind: 'delete', view })}
                 />
               </div>
             )}
@@ -134,7 +151,7 @@ export function ListViewMenu<F>({ id, controller, defaults, ...look }: ListViewM
                 size="sm"
                 className={MENU_ROW_BUTTON}
                 disabled={isSaving}
-                onClick={closeAnd(() => setDialog({ kind: 'create' }))}
+                onClick={() => closeAndAsk({ kind: 'create' })}
               >
                 {t('listViews.actions.saveAsNew', 'Save as new view…')}
               </Button>
