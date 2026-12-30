@@ -14,7 +14,7 @@ import { DataTable } from "@alga-psa/ui/components/DataTable";
 import { ListFilterToolbar } from "@alga-psa/ui/components/ListFilterToolbar";
 import { multiSelectFilter } from "@alga-psa/ui/components/ListFilters";
 import { useListController } from "@alga-psa/ui/hooks/useListController";
-import { SettingsSection } from "@alga-psa/ui/components/SettingsSection";
+import { SettingsList, SettingsSection } from "@alga-psa/ui/components/SettingsSection";
 import { ColumnDefinition } from "@alga-psa/types";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@alga-psa/ui/components/Tabs";
 import { ChevronDown, ChevronRight, CornerDownRight, MoreVertical, Send, BookOpen } from "lucide-react";
@@ -555,7 +555,7 @@ function EmailTemplateList({ openingLanguages, languages, buildRows, columns, on
   });
 
   return (
-    <>
+    <SettingsList>
       <ListFilterToolbar controller={list} end={end} />
       <DataTable
         id="email-templates-table"
@@ -569,7 +569,7 @@ function EmailTemplateList({ openingLanguages, languages, buildRows, columns, on
           if (row.type === 'category') onToggleCategory(row.name);
         }}
       />
-    </>
+    </SettingsList>
   );
 }
 

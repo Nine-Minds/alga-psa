@@ -154,6 +154,9 @@ subject inside a section, under a line; directly at the top of a section it has 
   list with search or [filters](#list-filters), so that the filters have room to stand in the
   row. Otherwise use it only when a table still hides a column at 1440 px, or for two panes side
   by side.
+- **`SettingsList`** holds a `DataTable` and the rows above it when something stands at the right end of
+  such a row: a count or a button in the `ListFilterToolbar`, an Add button. The row then ends where
+  the table does.
 - **`SettingsRow`** holds controls that stand beside each other: a picker and its button, the
   buttons of a group. It sets the `toolbar` step and one bottom line. Never put two controls side
   by side without it, except the filters of a list: those stand in a `ListFilterToolbar`.
@@ -499,7 +502,7 @@ for every table, never on one screen.
   card keeps its width. Another tab (`Tabs`, `CustomTabs`) starts anew, so one without a table has the
   full width. A view that takes the whole width (a calendar, groups) turns it off with
   `data-list-card={undefined}` or `data-card={undefined}`. A `SettingsSection` keeps the width of the
-  groups around it, and only the frame ends.
+  groups around it, and only the frame ends; a `SettingsList` in it ends the filter row there too.
 - **The floor.** The card is never narrower than its toolbar row and its paging row need on one line. The
   columns then share the rest, past their widest, by the same shares.
   The filters stand in a `ListToolbarRow`, also in a `Card`; a toolbar without one takes
