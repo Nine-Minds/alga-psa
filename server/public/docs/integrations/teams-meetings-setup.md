@@ -11,8 +11,9 @@ Canonical source:
 1. Grant Microsoft Graph application permissions `Calendars.ReadWrite`, `OnlineMeetings.ReadWrite.All`, `OnlineMeetingRecording.Read.All`, and `OnlineMeetingTranscript.Read.All`.
 2. Scope `Calendars.ReadWrite` to the organizer mailbox with Exchange Application Access Policy or Exchange RBAC for Applications.
 3. Create a Teams Application Access Policy for the organizer account.
-4. Save the organizer UPN in `Settings -> Integrations -> Microsoft Teams`.
-5. Run Teams diagnostics after policy propagation. Microsoft says Teams policy changes can take up to 30 minutes to affect Graph calls.
+4. In the Teams admin center, open `Meetings > Meeting settings > Transcript API access`. Turn on `Microsoft Graph access`, then select `Configure` and turn on `Include speaker attribution`. Both are off by default.
+5. Save the organizer UPN in `Settings -> Integrations -> Microsoft Teams`.
+6. Run Teams diagnostics after policy propagation. Microsoft says Teams policy changes can take up to 30 minutes to affect Graph calls.
 
 Recording and transcript APIs are protected/metered Microsoft Graph APIs. Complete any Microsoft approval flow required for production tenants before enabling artifact capture.
 
@@ -56,8 +57,19 @@ Grant-CsApplicationAccessPolicy `
   -Identity $organizerObjectId
 ```
 
+## Transcript access example
+
+```powershell
+Connect-MicrosoftTeams
+
+Set-CsTeamsMeetingConfiguration -EnableGraphTranscriptAccess $true -EnableAttributedTranscripts $true -Identity Global
+```
+
+Without `Microsoft Graph access`, Microsoft refuses every transcript and AlgaPSA saves only recordings. Without `Include speaker attribution`, transcripts are saved without speaker names.
+
 ## References
 
+- Transcript API access: https://learn.microsoft.com/en-us/microsoftteams/meeting-transcript-api-access
 - Microsoft Graph events: https://learn.microsoft.com/en-us/graph/api/user-post-events
 - Microsoft Graph online meetings: https://learn.microsoft.com/en-us/graph/api/application-post-onlinemeetings
 - Application Access Policy: https://learn.microsoft.com/en-us/graph/cloud-communication-online-meeting-application-access-policy

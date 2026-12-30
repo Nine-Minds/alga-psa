@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import type { IClient, IContact, IDocument, IInteraction, ITag } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
@@ -576,15 +577,24 @@ export function ContactBentoLayout({
                       className="w-40 rounded-sm border border-[rgb(var(--color-border-200))] bg-transparent px-1 py-0 text-sm focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-400))]"
                     />
                   ) : (
-                    <button
-                      id={`${id}-role-edit`}
-                      type="button"
-                      onClick={() => setIsEditingRole(true)}
-                      title={t('contactBento.role.editTitle', { defaultValue: 'Click to edit role' })}
-                      className={`cursor-text border-b border-dashed border-[rgb(var(--color-border-300))] ${contact.role ? 'font-medium text-[rgb(var(--color-text-700))]' : 'text-[rgb(var(--color-text-400))]'}`}
-                    >
-                      {contact.role || t('contactBento.role.add', { defaultValue: 'Add role' })}
-                    </button>
+                    contact.role ? (
+                      <button
+                        id={`${id}-role-edit`}
+                        type="button"
+                        onClick={() => setIsEditingRole(true)}
+                        title={t('contactBento.role.editTitle', { defaultValue: 'Click to edit role' })}
+                        className="cursor-text border-b border-dashed border-[rgb(var(--color-border-300))] font-medium text-[rgb(var(--color-text-700))]"
+                      >
+                        {contact.role}
+                      </button>
+                    ) : (
+                      <CreateButton
+                        id={`${id}-role-edit`}
+                        variant="link"
+                        onClick={() => setIsEditingRole(true)}
+                        label={t('contactBento.role.add', { defaultValue: 'Add role' })}
+                      />
+                    )
                   )
                 ) : contact.role ? (
                   <span className="font-medium text-[rgb(var(--color-text-700))]">{contact.role}</span>
@@ -695,7 +705,7 @@ export function ContactBentoLayout({
         <div>
           <BentoTileEmpty id={`${id}-email-empty`}>{t('contactBento.reach.noEmails', { defaultValue: 'No email addresses' })}</BentoTileEmpty>
           {canUpdateContact ? (
-            <BentoTileEmptyAction id={`${id}-email-add`} onClick={openEditDrawer}>{t('contactBento.reach.addEmail', { defaultValue: 'Add an email' })}</BentoTileEmptyAction>
+            <BentoTileEmptyAction id={`${id}-email-add`} onClick={openEditDrawer}>{t('contactBento.reach.addEmail', { defaultValue: 'Add email' })}</BentoTileEmptyAction>
           ) : null}
         </div>
       ) : null}
@@ -721,7 +731,7 @@ export function ContactBentoLayout({
         <div>
           <BentoTileEmpty id={`${id}-phone-empty`}>{t('contactBento.reach.noPhones', { defaultValue: 'No phone numbers' })}</BentoTileEmpty>
           {canUpdateContact ? (
-            <BentoTileEmptyAction id={`${id}-phone-add`} onClick={openEditDrawer}>{t('contactBento.reach.addPhone', { defaultValue: 'Add a phone number' })}</BentoTileEmptyAction>
+            <BentoTileEmptyAction id={`${id}-phone-add`} onClick={openEditDrawer}>{t('contactBento.reach.addPhone', { defaultValue: 'Add phone number' })}</BentoTileEmptyAction>
           ) : null}
         </div>
       )}
@@ -801,7 +811,7 @@ export function ContactBentoLayout({
         action={
           <div className="flex items-center gap-1">
             <Button id={`${id}-tickets-view-all`} size="sm" variant="ghost" asChild><Link href={`/msp/tickets?contactId=${contact.contact_name_id}`}>{t('contactBento.viewAllCount', { defaultValue: 'View all {{count}}', count: ticketsSummary?.totalCount ?? 0 })}</Link></Button>
-            {newTicketHref ? <BentoTileAddButton id={`${id}-tickets-add`} label={t('contactBento.tickets.create', { defaultValue: 'Create ticket' })} href={newTicketHref} /> : null}
+            {newTicketHref ? <BentoTileAddButton id={`${id}-tickets-add`} label={t('contactBento.tickets.create', { defaultValue: 'Add ticket' })} href={newTicketHref} /> : null}
           </div>
         }
       >
@@ -826,7 +836,7 @@ export function ContactBentoLayout({
           <div>
             <BentoTileEmpty id={`${id}-tickets-empty`}>{t('contactBento.tickets.empty', { defaultValue: 'No tickets yet' })}</BentoTileEmpty>
             {newTicketHref ? (
-              <BentoTileEmptyAction id={`${id}-tickets-create`} href={newTicketHref}>{t('contactBento.tickets.createFirst', { defaultValue: 'Create a ticket' })}</BentoTileEmptyAction>
+              <BentoTileEmptyAction id={`${id}-tickets-create`} href={newTicketHref}>{t('contactBento.tickets.create', { defaultValue: 'Add ticket' })}</BentoTileEmptyAction>
             ) : null}
           </div>
         )}
@@ -903,7 +913,7 @@ export function ContactBentoLayout({
         ) : (
           <div>
             <BentoTileEmpty id={`${id}-documents-empty`}>{t('contactBento.documents.empty', { defaultValue: 'No documents yet' })}</BentoTileEmpty>
-            <BentoTileEmptyAction id={`${id}-documents-add-first`} onClick={() => setIsDocumentsOpen(true)}>{t('contactBento.documents.addFirst', { defaultValue: 'Add a document' })}</BentoTileEmptyAction>
+            <BentoTileEmptyAction id={`${id}-documents-add-first`} onClick={() => setIsDocumentsOpen(true)}>{t('contactBento.documents.add', { defaultValue: 'Add document' })}</BentoTileEmptyAction>
           </div>
         )}
       </BentoTile>

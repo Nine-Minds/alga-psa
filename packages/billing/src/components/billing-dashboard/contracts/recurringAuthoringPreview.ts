@@ -179,7 +179,7 @@ export function getRecurringAuthoringPreview(
         : input.clientBillingCycle
           ? t('recurringPreview.cadenceOwner.client.summaryWithCycle', {
               defaultValue:
-                "Service periods and invoice windows follow the client's billing schedule ({{cycle}}); the rate is charged once per {{cycle}} period.",
+                "Service periods and invoice windows follow the line's billing cycle ({{cycle}}); the rate is charged once per {{cycle}} period.",
               cycle: formatCycle(input.clientBillingCycle),
             })
           : t('recurringPreview.cadenceOwner.client.summary', {

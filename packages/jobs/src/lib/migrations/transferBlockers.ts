@@ -50,7 +50,7 @@ export const fixedStatementId = (code: string): string | undefined => Object.key
 const EXPECTED_CODES: ReadonlySet<string> = new Set(['CREDENTIALS', 'PROVIDER_STATE', 'CROSS_TENANT_STORES', 'PRODUCT_ARTIFACTS', 'MANAGED_ROLES',
   'AUDIT_SECURITY_WITHHELD', 'AUDIT_ENTRIES_NOT_CARRIED', 'AUDIT_DETAILS_WITHHELD', 'INVOICE_PDFS_RENDERED', 'INVOICE_PDF_MISSING']);
 const FILE_CODES: ReadonlySet<string> = new Set(['FILES_NOT_REQUESTED', 'FILE_UNREADABLE', 'CONVERSATION_FILE_PRIVATE',
-  'CONVERSATION_FILE_UNLINKED', 'CONVERSATION_FILE_UNREADABLE']);
+  'CONVERSATION_FILE_UNLINKED', 'CONVERSATION_FILE_UNREADABLE', 'PROTECTED_FILES_HELD_BACK']);
 const MONEY_CODES: ReadonlySet<string> = new Set(['PRODUCT_CATALOG', 'FINANCIAL_HISTORY_UNSUPPORTED', 'USAGE_HISTORY_UNSUPPORTED',
   'CREDIT_HISTORY_MISSING', 'COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL']);
 /** The remaining codes: about money only when the record type they name is. */
@@ -220,6 +220,16 @@ const CHANGED_ON_ARRIVAL = {
   audit_entries: 'ARRIVES_AS_AUDIT_HISTORY',
 } as const satisfies Partial<Record<AmpEntityType, string>>;
 
+/**
+ * A package's protected files, which no import restores: their conversation cannot be proven here.
+ * No package declares this either. `names` lists them when the package is at hand.
+ */
+export function heldBackOnArrival(counts: Readonly<Record<string, number | undefined>>, names?: string[]): TransferGap[] {
+  const count = counts.protected_files;
+  return count ? [{ category: 'files' as const, reason: 'deferred', detail: `protected_files: PROTECTED_FILES_HELD_BACK`,
+    code: 'PROTECTED_FILES_HELD_BACK', count, ...(names?.length ? { names } : {}) }] : [];
+}
+
 /** The count, beside those of the record types, of tickets whose service level clock has not finished. They arrive paused. */
 export const UNFINISHED_CLOCKS = 'tickets.unfinished_clocks';
 /** The same tickets in a package. */
@@ -252,7 +262,7 @@ export function exportRestoreVerdict(record: {
 }): ExportRestoreVerdict {
   // Only the AMP package can be imported; a CSV bundle is for reading.
   if (!record.formats.includes('amp')) return { verdict: 'none', reasons: [] };
-  const reasons = sortedGaps([...changedOnArrival(record.rowCounts), ...record.exclusions.flatMap(exclusion => {
+  const reasons = sortedGaps([...changedOnArrival(record.rowCounts), ...heldBackOnArrival(record.rowCounts), ...record.exclusions.flatMap(exclusion => {
     const category = gapCategory(exclusion);
     return category ? [{ ...exclusion, category }] : [];
   })]);

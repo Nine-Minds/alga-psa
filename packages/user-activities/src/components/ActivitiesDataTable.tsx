@@ -131,6 +131,7 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
     {
       title: t('table.columns.type', { defaultValue: 'Type' }),
       dataIndex: 'type',
+      keep: 4,
       width: '6%',
       cellClassName: 'relative',
       render: (value, record) => (
@@ -151,6 +152,7 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
     {
       title: t('table.columns.title', { defaultValue: 'Title' }),
       dataIndex: 'title',
+      keep: 'always',
       width: '27%',
       render: (value, record) => (
         <div className="flex items-center gap-2">
@@ -174,6 +176,7 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
     {
       title: t('table.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 2,
       width: '8%',
       render: (_value, record) => (
         <InlineStatusPicker
@@ -185,6 +188,7 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
     {
       title: t('table.columns.priority', { defaultValue: 'Priority' }),
       dataIndex: 'priority',
+      keep: 3,
       width: '7%',
       render: (value, record) => {
         // Inline priority picker for tickets and project tasks
@@ -211,6 +215,7 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
     {
       title: t('table.columns.dueDate', { defaultValue: 'Due date' }),
       dataIndex: 'dueDate',
+      keep: 1,
       width: '6%',
       render: (value, record) => (
         <div>

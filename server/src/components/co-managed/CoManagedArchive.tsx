@@ -117,9 +117,9 @@ export default function CoManagedArchive() {
   const columns: ColumnDefinition<CoManagedArchiveSummary>[] = [
     { title: t('archive.columns.client', { defaultValue: 'Client' }), dataIndex: 'clientName', id: 'client',
       render: (_v, row) => <span className="font-semibold text-[rgb(var(--color-text-900))]">{clientName(row.clientName)}</span> },
-    { title: t('archive.columns.sealed', { defaultValue: 'Archived' }), dataIndex: 'sealedAt', id: 'sealed', width: '12rem', render: (_v, row) => date(row.sealedAt) },
-    { title: t('archive.columns.evidence', { defaultValue: 'Records' }), dataIndex: 'evidenceCount', id: 'evidence', width: '8rem' },
-    { title: t('archive.columns.files', { defaultValue: 'Files' }), dataIndex: 'fileCount', id: 'files', width: '8rem' },
+    { title: t('archive.columns.sealed', { defaultValue: 'Archived' }), dataIndex: 'sealedAt', keep: 1, id: 'sealed', width: '12rem', render: (_v, row) => date(row.sealedAt) },
+    { title: t('archive.columns.evidence', { defaultValue: 'Records' }), dataIndex: 'evidenceCount', keep: 2, id: 'evidence', width: '8rem' },
+    { title: t('archive.columns.files', { defaultValue: 'Files' }), dataIndex: 'fileCount', keep: 3, id: 'files', width: '8rem' },
     { title: t('archive.columns.actions', { defaultValue: 'Actions' }), dataIndex: 'operationId', id: 'actions', sortable: false, width: '9rem',
       render: (_v, row) => <Button id={`co-managed-archive-open-${row.operationId}`} variant="outline" size="xs"
         disabled={opening !== null} aria-busy={opening === row.operationId}

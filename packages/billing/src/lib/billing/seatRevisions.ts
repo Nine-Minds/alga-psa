@@ -148,12 +148,14 @@ async function resolveClientSeatBoundaryOnOrAfter(
   trx: Knex.Transaction,
   tenant: string,
   assignment: { client_id: string; start_date: unknown },
+  contractLineId: string,
   target: string,
 ): Promise<string> {
   const clientSchedule = await getClientBillingCycleAnchor(trx, tenant, assignment.client_id);
   const schedule = await resolveRecurringLineSchedule(trx, tenant, {
     clientId: assignment.client_id,
     clientCycle: clientSchedule.billingCycle,
+    contractLineId,
   });
   const { billingCycle } = schedule;
   const anchor = normalizeAnchorSettingsForCycle(billingCycle, clientSchedule.anchor);
@@ -245,7 +247,7 @@ export async function resolveNextUnbilledSeatBoundary(params: {
       // cycle change. Their stored frequency can also be a legacy mismatch:
       // the client's schedule, not that label, determines the next boundary.
       const target = boundary.toString() > today ? boundary.toString() : today;
-      return resolveClientSeatBoundaryOnOrAfter(trx, tenant, assignment, target);
+      return resolveClientSeatBoundaryOnOrAfter(trx, tenant, assignment, contractLineId, target);
     }
     const frequency = canonicalCadenceName(line.billing_frequency) ?? '';
     const months = ({ monthly: 1, quarterly: 3, 'semi-annually': 6, annually: 12, yearly: 12 } as Record<string, number>)[frequency];
@@ -254,6 +256,37 @@ export async function resolveNextUnbilledSeatBoundary(params: {
     return boundary.toString();
   }
   return toBoundaryDay(nextUnbilled.service_period_start);
+}
+
+/**
+ * The date saved unit pricing should be read at for display. Normally `asOf`.
+ * A line that has never billed can have its first service period start after
+ * `asOf` (a later client billing cycle or line start date); the save writes its
+ * revision there, and no earlier rate will ever bill, so read at that boundary.
+ * A line with billed history keeps `asOf`: a scheduled rate is not yet current.
+ */
+export async function resolveUnitPricingViewDate(params: {
+  trx: Knex.Transaction;
+  tenant: string;
+  contractLineId: string;
+  asOf: string;
+}): Promise<string> {
+  const { trx, tenant, contractLineId, asOf } = params;
+  const laterRevision = await tenantScopedTable(trx, tenant, 'contract_line_unit_pricing_revisions')
+    .where({ contract_line_id: contractLineId })
+    .where('effective_period_start', '>', asOf)
+    .first('revision_id');
+  if (!laterRevision) return asOf;
+
+  const billedPeriod = await whereSeatPeriodProtected(
+    tenantScopedTable(trx, tenant, 'recurring_service_periods')
+      .where({ obligation_id: contractLineId }),
+    '',
+  ).first('record_id');
+  if (billedPeriod) return asOf;
+
+  const firstBoundary = await resolveNextUnbilledSeatBoundary({ trx, tenant, contractLineId });
+  return firstBoundary && firstBoundary > asOf ? firstBoundary : asOf;
 }
 
 async function hasMultipleActiveAssignments(
@@ -520,7 +553,7 @@ export async function validateProspectivePricingBoundary(
   }
   if (line.cadence_owner !== 'contract' && assignments.length) {
     const assignment = assignments.find(a => toBoundaryDay(a.start_date) <= boundary && (!a.end_date || toBoundaryDay(a.end_date) >= boundary))!;
-    if (await resolveClientSeatBoundaryOnOrAfter(trx, tenant, assignment, boundary) !== boundary) {
+    if (await resolveClientSeatBoundaryOnOrAfter(trx, tenant, assignment, lineId, boundary) !== boundary) {
       return 'Choose a canonical service-period boundary for this contract cadence.';
     }
     return rejectBilledSeatBoundary({ trx, tenant, contractLineId: lineId, effectivePeriodStart: boundary, clientContractId });
@@ -573,6 +606,7 @@ async function resolveClientAssignmentServicePeriodForDate(params: {
     const schedule = await resolveRecurringLineSchedule(trx, tenant, {
       clientId: assignment.client_id,
       clientCycle: clientSchedule.billingCycle,
+      contractLineId,
     });
     const { billingCycle } = schedule;
     const anchor = normalizeAnchorSettingsForCycle(billingCycle, clientSchedule.anchor);

@@ -1,12 +1,13 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Plus, MoreVertical, Clock, Calendar, Star } from 'lucide-react';
+import { MoreVertical, Clock, Calendar, Star } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { toCalendarDateString, toCalendarDisplayDate } from '@alga-psa/core';
 import { formatHolidayDate } from './holidayDateDisplay';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -450,6 +451,7 @@ export function BusinessHoursSettings() {
     {
       title: t('sla.businessHours.columns.timezone', { defaultValue: 'Timezone' }),
       dataIndex: 'timezone',
+      keep: 1,
       minWidth: '160px',
       render: (value: string) => (
         <span className="text-muted-foreground">{value}</span>
@@ -458,6 +460,7 @@ export function BusinessHoursSettings() {
     {
       title: t('sla.businessHours.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'schedule_id',
+      keep: 'always',
       minWidth: '80px',
       width: '80px',
       render: (_: unknown, record: IBusinessHoursSchedule) => (
@@ -532,6 +535,7 @@ export function BusinessHoursSettings() {
     {
       title: t('sla.businessHours.columns.date', { defaultValue: 'Date' }),
       dataIndex: 'holiday_date',
+      keep: 1,
       minWidth: '130px',
       render: (value: string) => (
         <span className="text-muted-foreground">
@@ -542,6 +546,7 @@ export function BusinessHoursSettings() {
     {
       title: t('sla.businessHours.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'holiday_id',
+      keep: 'always',
       minWidth: '80px',
       width: '80px',
       render: (_: unknown, record: IHoliday) => (
@@ -605,14 +610,12 @@ export function BusinessHoursSettings() {
               <Star className="h-4 w-4 mr-2" />
               {t('sla.businessHours.actions.createDefault', { defaultValue: 'Create default schedule' })}
             </Button>
-            <Button
+            <CreateButton
               id="create-custom-schedule"
               variant="outline"
               onClick={handleOpenCreateScheduleDialog}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              {t('sla.businessHours.actions.createCustom', { defaultValue: 'Create custom schedule' })}
-            </Button>
+              label={t('sla.businessHours.actions.addSchedule', { defaultValue: 'New schedule' })}
+            />
           </SettingsRow>
         </div>
       )}
@@ -632,13 +635,11 @@ export function BusinessHoursSettings() {
             onRowClick={(row) => fetchScheduleDetails(row.schedule_id)}
           />
           <SettingsRow>
-            <Button
+            <CreateButton
               id="add-schedule-button"
               onClick={handleOpenCreateScheduleDialog}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              {t('sla.businessHours.actions.addSchedule', { defaultValue: 'Add schedule' })}
-            </Button>
+              label={t('sla.businessHours.actions.addSchedule', { defaultValue: 'New schedule' })}
+            />
           </SettingsRow>
         </>
       )}
@@ -702,15 +703,13 @@ export function BusinessHoursSettings() {
           <div>
             <div className="flex items-center justify-between mb-3">
               <h5 className="text-sm font-medium text-foreground">{t('sla.businessHours.holidays', { defaultValue: 'Holidays' })}</h5>
-              <Button
+              <CreateButton
                 variant="outline"
                 size="sm"
                 onClick={handleOpenHolidayDialog}
                 id="add-holiday-button"
-              >
-                <Plus className="h-4 w-4 mr-1" />
-                {t('sla.businessHours.actions.addHoliday', { defaultValue: 'Add holiday' })}
-              </Button>
+                label={t('sla.businessHours.actions.addHoliday', { defaultValue: 'Add holiday' })}
+              />
             </div>
 
             {(!selectedSchedule.holidays || selectedSchedule.holidays.length === 0) ? (

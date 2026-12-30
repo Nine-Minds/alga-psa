@@ -16,6 +16,7 @@ import { groupContactTags, matchesContactListText } from '../../lib/contactListQ
 import { useContactsListPage } from '../../hooks/useContactsListPage';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ShareActionsMenu } from '@alga-psa/ui/components/ShareActionsMenu';
 import { usePrintAction } from '@alga-psa/ui/components/PrintButton';
@@ -27,8 +28,7 @@ import {
 import { PrintableTable } from '@alga-psa/ui/components/PrintableTable';
 import { AsyncClientPicker } from '@alga-psa/ui/components/AsyncClientPicker';
 import { useClientPickerSearch } from '@alga-psa/ui/context';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
-import { Pen, Eye, CloudDownload, MoreVertical, Upload, Trash2, XCircle, ExternalLink, Power, RotateCcw, Printer, Settings2 } from 'lucide-react';
+import { Pen, Eye, CloudDownload, MoreVertical, Upload, Trash2, ExternalLink, Power, RotateCcw, Printer, Settings2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
   handleError,
@@ -41,13 +41,11 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import ClientNameCell from '@alga-psa/ui/components/ClientNameCell';
 import { ColumnDefinition } from '@alga-psa/types';
 import { contactLocationCell } from '../../lib/contactLocationDisplay';
-import { TagFilter } from '@alga-psa/ui/components';
 import { TagManager } from '@alga-psa/tags/components';
 import { useListTagChoices } from '../../hooks/useListTagChoices';
 import { useListTagPermissions } from '../../hooks/useListTagPermissions';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { EntraContactBadge } from './EntraContactBadge';
 import { getCurrentUserAsync } from '../../lib/usersHelpers';
 import { preCheckDeletion } from '@alga-psa/auth/lib/preCheckDeletion';
@@ -55,7 +53,7 @@ import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContai
 import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
 import { isPlainLeftClick } from '@alga-psa/ui/lib/plainLeftClick';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import ContactsSkeleton from './ContactsSkeleton';
 import { useUserPreference } from '@alga-psa/user-composition/hooks';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -67,16 +65,24 @@ import {
   ListPage,
   ListPageActions,
   ListPageHeading,
-  ListToolbarEnd,
-  ListToolbarRow,
   ListToolbarSurface,
 } from '@alga-psa/ui/components/ListToolbar';
-import { useListViews } from '@alga-psa/list-views/hooks';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { customFilter, selectFilter, tagsFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { pickListAddress, textListParam } from '@alga-psa/ui/lib/listAddress';
+import { keepSavedViewsInAddress, LIST_VIEW_URL_PARAM, listViewParam, listViewsAtAddress, NO_LIST_VIEW } from '@alga-psa/list-views';
+import { useListViews, writeViewParam } from '@alga-psa/list-views/hooks';
 import { ListViewPicker } from '@alga-psa/list-views/components';
+import { ListColumnChooser } from '../ListColumnChooser';
+import { CONTACT_LIST_COLUMNS, normalizeListColumns } from '../../lib/clientListColumns';
 import {
   createContactListViewAdapter,
+  DEFAULT_CONTACT_LIST_FILTERS,
+  DEFAULT_CONTACT_LIST_SORT,
   type ContactListLiveState,
 } from '../../lib/clientListViewAdapters';
+import { CONTACT_LIST_ADDRESS, CONTACT_LIST_PARAMS, contactListValues } from '../../lib/contactListAddress';
 
 import { CONTACTS_PAGE_SIZE_SETTING, DEFAULT_CONTACTS_PAGE_SIZE } from '../../lib/contactListPreferences';
 
@@ -98,6 +104,21 @@ function initialKnownClientIds({ listViews, verifiedClientIds }: ContactsPageDat
   return known;
 }
 
+/** The first load, changed to the view the address names now. The rows follow by themselves. */
+function openAtAddress(initial: ContactsPageData | undefined, address: URLSearchParams): ContactsPageData | undefined {
+  if (!initial) return initial;
+  const listViews = listViewsAtAddress(initial.listViews, address, CONTACT_LIST_PARAMS, CONTACT_LIST_ADDRESS);
+  if (listViews === initial.listViews) return initial;
+  const start = { filters: DEFAULT_CONTACT_LIST_FILTERS, sort: DEFAULT_CONTACT_LIST_SORT, pageSize: initial.pageSize ?? DEFAULT_CONTACTS_PAGE_SIZE };
+  const view = listViews?.view;
+  const adapter = createContactListViewAdapter({ defaultPageSize: DEFAULT_CONTACTS_PAGE_SIZE });
+  return {
+    ...initial,
+    listViews: listViews ?? { ...initial.listViews, view: null },
+    live: view ? adapter.apply(adapter.sanitize(view.settings).settings, start) : start,
+  };
+}
+
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
 
@@ -108,7 +129,9 @@ interface ContactsProps {
   preSelectedClientId?: string;
 }
 
-const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clientId, preSelectedClientId }) => {
+const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initialPageProp, clientId, preSelectedClientId }) => {
+  const searchParams = useSearchParams();
+  const [initialPage] = useState(() => openAtAddress(initialPageProp, new URLSearchParams(searchParams?.toString())));
   const { t } = useTranslation('msp/contacts');
   const { formatDate } = useFormatters();
   const tagPermissions = useListTagPermissions('contact', initialPage?.tagPermissions);
@@ -132,24 +155,14 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
   const [contacts, setContacts] = useState<IContact[]>(initialContacts);
 
   const currentUserId = useRef(initialPage?.userId);
-  const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'inactive'>(initialPage?.live.filters.status ?? 'active');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [printResult, setPrintResult] = useState<Awaited<ReturnType<typeof getContactListOutput>> | null>(null);
   const [indexedSearchContactIds, setIndexedSearchContactIds] = useState<Set<string> | null>(null);
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
-  const [selectedTags, setSelectedTags] = useState<string[]>(initialPage?.live.filters.tags ?? []);
-  const [selectedClientIds, setSelectedClientIds] = useState<string[]>(initialPage?.live.filters.clientIds ?? []);
-  const [currentPage, setCurrentPage] = useState(1);
-  const isFiltered = searchTerm !== '' || selectedTags.length > 0 || selectedClientIds.length > 0 || filterStatus !== 'active';
-  const [sortBy, setSortBy] = useState<string>(initialPage?.live.sort.by ?? 'full_name');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>(initialPage?.live.sort.direction ?? 'asc');
   const openQuickAddContact = useCallback(() => setIsQuickAddOpen(true), []);
   usePageCreateShortcut(openQuickAddContact);
   const { openDrawer } = useDrawer();
   const clientDrawer = useClientDrawer();
-  const router = useRouter();
   const [contactTags, setContactTags] = useState<Record<string, ITag[]>>(initialPage?.page.tags ?? {});
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [contactToDelete, setContactToDelete] = useState<IContact | null>(null);
@@ -161,17 +174,66 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
   const [refreshKey, setRefreshKey] = useState(0);
 
   const paginated = !!initialPage && !clientId;
+  const list = useListController({
+    id: 'contacts',
+    search: {
+      placeholder: t('contactsPage.searchPlaceholder', { defaultValue: 'Search contacts, notes, and interactions' }),
+    },
+    filters: [
+      tagsFilter({
+        key: 'tags',
+        name: t('contactsPage.table.tags', { defaultValue: 'Tags' }),
+        tags: tagChoices.tags ?? [],
+        onOpen: tagChoices.load,
+      }),
+      customFilter({
+        ...textListParam,
+        key: 'clientIds',
+        name: t('contactsPage.table.client', { defaultValue: 'Client' }),
+        defaultValue: [],
+        valueText: (clientIds: string[], { clientName }) => clientIds.map((id) => clientName(id) || '…').join(', '),
+        clientIds: (clientIds) => clientIds,
+        texts: [t('contactsPage.table.client', { defaultValue: 'Client' }), '0000000000000000'],
+        render: ({ id, name, value, onChange }) => (
+          <AsyncClientPicker id={id} selectedClientIds={value} onSelectedClientIdsChange={onChange} placeholder={name} />
+        ),
+      }),
+      selectFilter({
+        key: 'status',
+        name: t('contactsPage.print.columns.status', { defaultValue: 'Status' }),
+        options: [
+          { value: 'all', label: t('contactsPage.statusOptions.all', { defaultValue: 'All contacts' }) },
+          { value: 'active', label: t('contactsPage.statusOptions.active', { defaultValue: 'Active contacts' }) },
+          { value: 'inactive', label: t('contactsPage.statusOptions.inactive', { defaultValue: 'Inactive contacts' }) },
+        ],
+        defaultValue: 'active',
+      }),
+    ],
+    defaultSort: DEFAULT_CONTACT_LIST_SORT,
+    pageSize,
+    // The page size is kept as a preference.
+    onPageSizeChange: setPageSize,
+    preset: initialPage && { values: contactListValues(initialPage.live.filters), sort: initialPage.live.sort },
+    address: { keep: [LIST_VIEW_URL_PARAM] },
+  });
+  const {
+    search: searchTerm,
+    values: { status: filterStatus, tags: selectedTags, clientIds: selectedClientIds },
+    sort: { by: sortBy, direction: sortDirection } = DEFAULT_CONTACT_LIST_SORT,
+    page: currentPage,
+  } = list.query;
+  const { setPage: setCurrentPage } = list;
   const currentFilters = {
     status: filterStatus,
     sortBy,
     sortDirection,
-    search: searchTerm.trim(),
+    search: (list.search?.draft ?? '').trim(),
     tags: selectedTags,
     clientIds: selectedClientIds,
   };
   const { result, current: pageResultCurrent, loading: pageLoading, loadError } = useContactsListPage(
     paginated ? initialPage : undefined,
-    { ...currentFilters, search: debouncedSearch, page: currentPage, pageSize: Math.min(pageSize, 100) },
+    { ...currentFilters, search: searchTerm.trim(), page: currentPage, pageSize: Math.min(pageSize, 100) },
     refreshKey,
   );
   useEffect(() => {
@@ -185,26 +247,11 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
   // request past the last page (e.g. after the last row of the last page was deleted).
   useEffect(() => {
     if (paginated && pageResultCurrent && result && result.page !== currentPage) setCurrentPage(result.page);
-  }, [paginated, pageResultCurrent, result, currentPage]);
+  }, [paginated, pageResultCurrent, result, currentPage, setCurrentPage]);
 
   useEffect(() => {
     if (!paginated) setContacts(initialContacts);
   }, [initialContacts, paginated]);
-
-  const statusOptions = useMemo(() => [
-    {
-      value: 'all',
-      label: t('contactsPage.statusOptions.all', { defaultValue: 'All contacts' })
-    },
-    {
-      value: 'active',
-      label: t('contactsPage.statusOptions.active', { defaultValue: 'Active contacts' })
-    },
-    {
-      value: 'inactive',
-      label: t('contactsPage.statusOptions.inactive', { defaultValue: 'Inactive contacts' })
-    }
-  ], [t]);
 
   const refreshContacts = async () => {
     // Force refresh by changing a key to trigger re-render
@@ -224,12 +271,6 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     window.addEventListener('alga:quick-create:created', onCreated);
     return () => window.removeEventListener('alga:quick-create:created', onCreated);
   }, []);
-
-  const handleSortChange = (newSortBy: string, newSortDirection: 'asc' | 'desc') => {
-    setSortBy(newSortBy);
-    setSortDirection(newSortDirection);
-    setCurrentPage(1); // Reset to first page when sorting changes
-  };
 
   useEffect(() => {
     if (paginated) return;
@@ -290,7 +331,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
 
   const handleEditContact = (contact: IContact) => {
     // Navigate directly to the contact page for editing
-    router.push(`/msp/contacts/${contact.contact_name_id}`);
+    list.openRecord(`/msp/contacts/${contact.contact_name_id}`);
   };
 
   const handleQuickView = async (contact: IContact) => {
@@ -487,24 +528,17 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     tagChoices.invalidate();
   };
 
-  const handlePageChange = (page: number) => {
-    setCurrentPage(page);
-  };
-
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1); // Reset to first page when page size changes
-  };
-
   // ── Named list views ──────────────────────────────────────────────────────
   const [columnSizing, setColumnSizing] = useState<Record<string, number> | undefined>(initialPage?.live.columnSizing);
+  const [tableColumns, setTableColumns] = useState(() => normalizeListColumns(CONTACT_LIST_COLUMNS, initialPage?.live));
 
   const listViewLive = useMemo<ContactListLiveState>(() => ({
     filters: { status: filterStatus, tags: selectedTags, clientIds: selectedClientIds },
     sort: { by: sortBy, direction: sortDirection },
     pageSize: pageSize ?? DEFAULT_CONTACTS_PAGE_SIZE,
     columnSizing,
-  }), [filterStatus, selectedTags, selectedClientIds, sortBy, sortDirection, pageSize, columnSizing]);
+    ...tableColumns,
+  }), [filterStatus, selectedTags, selectedClientIds, sortBy, sortDirection, pageSize, columnSizing, tableColumns]);
 
   const { searchClients } = useClientPickerSearch();
   /** Undefined until checked: nothing is dropped. */
@@ -520,28 +554,32 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     knownClientIds,
   }), [tagChoices.tags, knownClientIds]);
 
-  const handleListViewApply = useCallback((next: ContactListLiveState) => {
-    const status = next.filters.status ?? 'active';
-    const tags = next.filters.tags ?? [];
-    // A view replaces the whole filter set; search text is not part of it.
-    setSearchTerm('');
-    setFilterStatus(status);
-    setSelectedTags(tags);
-    setSelectedClientIds(next.filters.clientIds ?? []);
-    setSortBy(next.sort.by);
-    setSortDirection(next.sort.direction);
+  const handleListViewApply = (next: ContactListLiveState, { viewId }: { viewId: string | null }) => {
+    list.applyView(
+      { values: contactListValues(next.filters), sort: next.sort },
+      listViewParam(viewId, listViews.defaultViewId ?? loadedViews?.collection.defaultViewId),
+    );
     setPageSize(paginated ? Math.min(next.pageSize, 100) : next.pageSize);
     setColumnSizing(next.columnSizing);
-    setCurrentPage(1);
-  }, [paginated, setPageSize]);
+    setTableColumns(normalizeListColumns(CONTACT_LIST_COLUMNS, next));
+  };
 
+  const loadedViews = initialPage?.listViews;
   const listViews = useListViews({
     adapter: contactListViewAdapter,
     live: listViewLive,
-    searchText: searchTerm,
+    searchText: list.search?.draft ?? '',
     onApply: handleListViewApply,
-    initial: initialPage?.listViews,
+    // The list writes the address, `?view=` included, so a view and its filters go there in one step.
+    ownsUrl: true,
+    urlHasExplicitState: pickListAddress(searchParams ?? new URLSearchParams(), CONTACT_LIST_PARAMS, CONTACT_LIST_ADDRESS) !== '',
+    initial: loadedViews,
   });
+  // Opened by a link with filters: once they are cleared, the default must not return in their place.
+  const withoutDefault = Boolean(loadedViews?.collection.defaultViewId && !loadedViews.view && !loadedViews.invalidView);
+  useEffect(() => {
+    if (withoutDefault) writeViewParam(NO_LIST_VIEW);
+  }, [withoutDefault]);
 
   // Saved views name clients by id. Look up only those ids, so a view that points at a deleted or
   // unreadable client drops it when applied.
@@ -576,17 +614,16 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     return () => { cancelled = true; };
   }, [listViews.isLoading, listViews.views, searchClients]);
 
-  const handleClientFilterChange = (clientIds: string[]) => {
-    setSelectedClientIds(clientIds);
-    setCurrentPage(1);
-    setKnownClientIds((previous) => previous && new Set([...previous, ...clientIds]));
-  };
-
+  // A client that was just chosen exists.
+  useEffect(() => {
+    if (selectedClientIds.length > 0) setKnownClientIds((previous) => previous && new Set([...previous, ...selectedClientIds]));
+  }, [selectedClientIds]);
 
   const columns: ColumnDefinition<IContact>[] = [
     {
       title: t('contactsPage.table.name', { defaultValue: 'Name' }),
       dataIndex: 'full_name',
+      keep: 'always',
       width: '20%',
       render: (value, record): React.ReactNode => (
         <div className="flex min-w-0 items-center gap-2">
@@ -601,7 +638,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
               new tab" reach the contact page the way a plain click does. */}
           <Link
             id={`contact-name-link-${record.contact_name_id}`}
-            href={`/msp/contacts/${record.contact_name_id}`}
+            href={list.recordHref(`/msp/contacts/${record.contact_name_id}`)}
             prefetch={false}
             className="min-w-0 truncate text-blue-600 hover:underline cursor-pointer"
           >
@@ -616,6 +653,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     {
       title: t('contactsPage.table.created', { defaultValue: 'Created' }),
       dataIndex: 'created_at',
+      keep: 6,
       width: '12%',
       render: (value, record): React.ReactNode => {
         if (!record.created_at) {
@@ -627,6 +665,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     {
       title: t('contactsPage.table.email', { defaultValue: 'Email' }),
       dataIndex: 'email',
+      keep: 2,
       width: '18%',
       render: (value, record): React.ReactNode =>
         record.email || t('common.states.na', { defaultValue: 'N/A' }),
@@ -634,6 +673,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     {
       title: t('contactsPage.table.phoneNumber', { defaultValue: 'Phone number' }),
       dataIndex: 'default_phone_number',
+      keep: 3,
       sortable: false,
       width: '15%',
       render: (value, record): React.ReactNode => {
@@ -650,6 +690,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     {
       title: t('contactsPage.table.location', { defaultValue: 'Location' }),
       dataIndex: 'primaryLocation',
+      keep: 4,
       width: '12%',
       render: (value, record): React.ReactNode => {
         const cell = contactLocationCell(record);
@@ -674,6 +715,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     {
       title: t('contactsPage.table.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      keep: 1,
       width: '13%',
       render: (value, record): React.ReactNode => {
         const clientId = record.client_id;
@@ -720,6 +762,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     {
       title: t('contactsPage.table.tags', { defaultValue: 'Tags' }),
       dataIndex: 'tags',
+      keep: 5,
       sortable: false,
       width: '15%',
       render: (value, record): React.ReactNode => {
@@ -795,45 +838,26 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
   ];
 
   useEffect(() => {
+    if (paginated) return;
     const query = searchTerm.trim();
-    if (paginated) {
-      if (!query) {
-        setCurrentPage((page) => page === 1 ? page : 1);
-        setDebouncedSearch('');
-        return;
-      }
-      const timeout = setTimeout(() => {
-        setDebouncedSearch(query);
-        setCurrentPage(1);
-      }, 300);
-      return () => clearTimeout(timeout);
-    }
-    if (!query) {
-      setIndexedSearchContactIds(null);
-      return;
-    }
-
     setIndexedSearchContactIds(null);
-    let isCancelled = false;
-    const timeout = setTimeout(() => {
-      searchContactListIds(query)
-        .then((contactIds) => {
-          if (!isCancelled) {
-            setIndexedSearchContactIds(new Set(contactIds));
-          }
-        })
-        .catch((error) => {
-          console.error('Error searching contacts:', error);
-          if (!isCancelled) {
-            setIndexedSearchContactIds(new Set());
-          }
-        });
-    }, 300);
+    if (!query) return;
 
-    return () => {
-      isCancelled = true;
-      clearTimeout(timeout);
-    };
+    let isCancelled = false;
+    searchContactListIds(query)
+      .then((contactIds) => {
+        if (!isCancelled) {
+          setIndexedSearchContactIds(new Set(contactIds));
+        }
+      })
+      .catch((error) => {
+        console.error('Error searching contacts:', error);
+        if (!isCancelled) {
+          setIndexedSearchContactIds(new Set());
+        }
+      });
+
+    return () => { isCancelled = true; };
   }, [paginated, searchTerm]);
 
   const filteredContacts = useMemo(() => {
@@ -998,83 +1022,32 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
                 ]}
               />
             } primary={
-              <Button
+              <CreateButton
                 id="new-contact-dialog-button"
                 onClick={openQuickAddContact}
-              >
-                {t('contactsPage.addContact', { defaultValue: '+ Add contact' })}
-              </Button>
+                label={t('contactsPage.addContact', { defaultValue: 'New contact' })}
+              />
             } />
           }
         />
         <ListCard>
           <ListToolbarSurface>
           <ReflectionContainer id='filters'>
-            <ListToolbarRow>
-                <SearchInput
-                  id='filter-contacts'
-                  placeholder={t('contactsPage.searchPlaceholder', {
-                    defaultValue: 'Search contacts, notes, and interactions'
-                  })}
-                  className="w-64"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  onClear={() => setSearchTerm('')}
-                />
-
-                <TagFilter
-                  tags={tagChoices.tags ?? []}
-                  onOpen={tagChoices.load}
-                  selectedTags={selectedTags}
-                  onToggleTag={(tag: string) => {
-                    setCurrentPage(1);
-                    setSelectedTags(prev => prev.includes(tag)
-                      ? prev.filter(t => t !== tag)
-                      : [...prev, tag]);
-                  }}
-                  onClearTags={() => { setSelectedTags([]); setCurrentPage(1); }}
-                />
-
-                <AsyncClientPicker
-                  id="contacts-client-filter"
-                  selectedClientIds={selectedClientIds}
-                  onSelectedClientIdsChange={handleClientFilterChange}
-                  placeholder={t('contactsPage.clientFilter.placeholder', { defaultValue: 'All clients' })}
-                  fitContent
-                  triggerButtonClassName="max-w-[16rem]"
-                />
-
-                <CustomSelect
-                  id='filter-status'
-                  value={filterStatus}
-                  onValueChange={(value) => {
-                    setCurrentPage(1);
-                    setFilterStatus(value as 'all' | 'active' | 'inactive');
-                  }}
-                  options={statusOptions}
-                  className="min-w-[180px]"
-                />
-                <Button
-                  id="reset-filters-button"
-                  variant="ghost"
-                  size="sm"
-                  className={`shrink-0 flex items-center gap-1 ${isFiltered ? 'text-gray-500 hover:text-gray-700' : 'invisible'}`}
-                  onClick={() => {
-                    setSearchTerm('');
-                    setSelectedTags([]);
-                    setSelectedClientIds([]);
-                    setCurrentPage(1);
-                    setFilterStatus('active');
-                  }}
-                  disabled={!isFiltered}
-                >
-                  <XCircle className="h-4 w-4" />
-                  {t('contactsPage.resetFilters', { defaultValue: 'Reset' })}
-                </Button>
-                <ListToolbarEnd>
-                  <ListViewPicker id="contacts-view-picker" controller={listViews} />
-                </ListToolbarEnd>
-            </ListToolbarRow>
+            <ListFilterToolbar
+              controller={list}
+              end={
+                <>
+                  <ListColumnChooser
+                    id="contacts-column-chooser"
+                    namespace="msp/contacts"
+                    catalog={CONTACT_LIST_COLUMNS}
+                    columns={tableColumns}
+                    onChange={setTableColumns}
+                  />
+                  <ListViewPicker id="contacts-view-picker" controller={keepSavedViewsInAddress(listViews, list)} />
+                </>
+              }
+            />
           </ReflectionContainer>
           </ListToolbarSurface>
           <ListCardBody>
@@ -1088,23 +1061,17 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
           <ShortcutActiveRegion id="contacts-shortcut-region" className="outline-none">
             <div aria-busy={pageLoading}>
               <DataTable
-                key={paginated ? 'server-pagination' : `${currentPage}-${pageSize}`}
                 id="contacts-table"
                 persistPageSize={false}
                 data={tableData}
                 columns={columns}
                 pagination={true}
-                currentPage={currentPage}
-                onPageChange={handlePageChange}
+                {...list.table}
                 pageSize={paginated ? Math.min(pageSize, 100) : pageSize}
                 totalItems={paginated ? result?.totalCount : undefined}
-                onItemsPerPageChange={handlePageSizeChange}
-                sortBy={sortBy}
-                sortDirection={sortDirection}
-                onSortChange={handleSortChange}
-                manualSorting={true}
                 columnSizing={columnSizing}
                 onColumnSizingChange={setColumnSizing}
+                {...tableColumns}
               />
             </div>
           </ShortcutActiveRegion>

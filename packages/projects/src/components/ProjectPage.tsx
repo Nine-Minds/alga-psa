@@ -114,6 +114,8 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
       // Refresh project metadata after update
       const updatedMetadata = await projectSource.project.metadata(projectId);
       if (isReturnedActionError(updatedMetadata)) {
+        setProjectMetadata(null);
+        setMetadataAccess({ projectId, status: 'denied' });
         handleError(getErrorMessage(updatedMetadata));
         return;
       }
@@ -137,6 +139,8 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
       // Refresh project metadata after update
       const updatedMetadata = await projectSource.project.metadata(projectId);
       if (isReturnedActionError(updatedMetadata)) {
+        setProjectMetadata(null);
+        setMetadataAccess({ projectId, status: 'denied' });
         handleError(getErrorMessage(updatedMetadata));
         return;
       }
@@ -146,18 +150,14 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
     }
   };
 
-  const handleProjectUpdate = async (updatedProject: IProject) => {
+  const handleProjectUpdate = async () => {
     if (!projectId) return;
 
     try {
-      const result = await projectSource.project.update(projectId, updatedProject);
-      if (isReturnedActionError(result)) {
-        handleError(getErrorMessage(result));
-        return;
-      }
-      // Refresh project metadata after update
       const updatedMetadata = await projectSource.project.metadata(projectId);
       if (isReturnedActionError(updatedMetadata)) {
+        setProjectMetadata(null);
+        setMetadataAccess({ projectId, status: 'denied' });
         handleError(getErrorMessage(updatedMetadata));
         return;
       }
@@ -180,7 +180,9 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
   // Uses history.replaceState to avoid triggering a Next.js soft navigation
   // (which would re-fetch the RSC payload and potentially block state updates)
   const handleUrlUpdate = useCallback((phaseId: string | null, taskId: string | null) => {
-    const params = new URLSearchParams();
+    // The other parameters stay: the task filters, and the way back to the project list.
+    const params = new URLSearchParams(window.location.search);
+    ['phaseId', 'taskId', 'view'].forEach((name) => params.delete(name));
     if (phaseId) {
       params.set('phaseId', phaseId);
     }

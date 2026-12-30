@@ -73,12 +73,14 @@ export default function ErroredSyncOpsDialog({ isOpen, onClose, adapterType, rea
     {
       title: t('integrations.qbo.sync.erroredOpsColOperation', { defaultValue: 'Operation' }),
       dataIndex: 'operation',
+      keep: 2,
       width: '13%',
       render: (value: string) => t(`integrations.qbo.sync.erroredOpsOperation.${value}`, { defaultValue: value })
     },
     {
       title: t('integrations.qbo.sync.erroredOpsColError', { defaultValue: 'Error' }),
       dataIndex: 'lastError',
+      keep: 1,
       // The error is what the user opened this list for: give it the room.
       width: '39%',
       render: (value: string | null) => value || t('integrations.qbo.sync.erroredOpsNoError', { defaultValue: 'No error details were recorded.' })
@@ -86,12 +88,14 @@ export default function ErroredSyncOpsDialog({ isOpen, onClose, adapterType, rea
     {
       title: t('integrations.qbo.sync.erroredOpsColWhen', { defaultValue: 'When' }),
       dataIndex: 'timestamp',
+      keep: 3,
       width: '15%',
       render: (value: string) => formatDate(value, { dateStyle: 'medium', timeStyle: 'short' })
     },
     {
       title: t('integrations.qbo.sync.erroredOpsColBatch', { defaultValue: 'Export batch' }),
       dataIndex: 'batchId',
+      keep: 4,
       width: '13%',
       render: (_: unknown, row: ErroredSyncOperationRow) =>
         row.batchId ? (

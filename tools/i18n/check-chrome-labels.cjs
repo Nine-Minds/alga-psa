@@ -7,6 +7,10 @@
  * chrome-labels-baseline.json, but may not gain any. A count below its ceiling
  * fails too, so the ceiling follows every cleanup down.
  *
+ * Buttons that start something new read "New ticket" or "Add line"
+ * (docs/ui/design_guidelines.md#create-buttons). A typed "+", "Add new …",
+ * "Create new …" and "Create a …" are counted the same way, common.json included.
+ *
  *   node tools/i18n/check-chrome-labels.cjs
  *   node tools/i18n/check-chrome-labels.cjs --write-baseline   # deliberate, reviewed
  */
@@ -25,6 +29,10 @@ const CLASSES = {
   // "Back" as a whole word: "Background color" is not a back label.
   back: { test: (value) => /^back(?![\p{L}\p{N}])/u.test(value), use: 'common:actions.back or common:backTo.*' },
   arrow: { test: (value) => value.includes('←'), use: 'the arrow icon of the shared back control' },
+  typedPlus: { test: (value) => /^\+\s/.test(value), use: 'the plus icon of CreateButton', common: true },
+  addNew: { test: (value) => /^add new\b/.test(value), use: '"New <thing>" or "Add <thing>"', common: true },
+  createNew: { test: (value) => /^create new\b/.test(value), use: '"New <thing>"', common: true },
+  createA: { test: (value) => /^create an?\b/.test(value), use: '"New <thing>"', common: true },
 };
 
 function classify(value) {
@@ -42,17 +50,18 @@ function* leaves(node, prefix = '') {
   }
 }
 
-/** namespace -> class -> [{ key, value }], for every namespace except common. */
+/** namespace -> class -> [{ key, value }]; common only for the classes that read it. */
 function collectLabels(localeDir = LOCALE_DIR) {
   const labels = {};
   const files = fs.readdirSync(localeDir, { recursive: true })
     .map((file) => file.split(path.sep).join('/'))
-    .filter((file) => file.endsWith('.json') && file !== 'common.json')
+    .filter((file) => file.endsWith('.json'))
     .sort();
   for (const file of files) {
     const namespace = file.slice(0, -'.json'.length);
     for (const [key, value] of leaves(JSON.parse(fs.readFileSync(path.join(localeDir, file), 'utf8')))) {
       for (const name of classify(value)) {
+        if (namespace === 'common' && !CLASSES[name].common) continue;
         ((labels[namespace] ??= {})[name] ??= []).push({ key, value });
       }
     }

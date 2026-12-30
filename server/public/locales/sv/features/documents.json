@@ -14,7 +14,8 @@
     "visibleInPortal": "Synlig i kundportalen",
     "hiddenFromPortal": "Dold i kundportalen",
     "folderPathPlaceholder": "{{folder}} eller {{nested}}",
-    "unsaved": "osparat"
+    "unsaved": "osparat",
+    "addFolder": "Lägg till mapp"
   },
   "title": "Dokument",
   "noDocuments": "Inga bifogade dokument",
@@ -267,9 +268,9 @@
     "no": "Nej",
     "feedbackThanks": "Tack för dina synpunkter.",
     "feedbackError": "Det gick inte att skicka in synpunkterna",
-    "filterByTags": "Filtrera efter taggar…",
     "showCategories": "Visa kategorier",
-    "collapseCategories": "Dölj kategorier"
+    "collapseCategories": "Dölj kategorier",
+    "tags": "Taggar"
   },
   "visibility": {
     "cascadeTitle": "Uppdatera dokumentens synlighet",
@@ -436,7 +437,7 @@
     "limitDownloads": "Begränsa nedladdningar",
     "maxDownloadsPlaceholder": "Max antal nedladdningar",
     "create": "Skapa länk",
-    "createNew": "Skapa ny delningslänk"
+    "createNew": "Lägg till delningslänk"
   },
   "skeleton": {
     "cardLabel": "Platshållare för dokumentkort"

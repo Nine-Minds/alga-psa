@@ -3,12 +3,13 @@
 import React from 'react';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { Loader2 } from 'lucide-react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import type { ColumnDefinition } from '@alga-psa/types';
-import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getEntraSyncRunDetail,
@@ -40,7 +41,6 @@ import {
   entraClientHealth,
   matchesEntraClientFilter,
   sortEntraClientsWorstFirst,
-  type EntraClientFilter,
 } from './entraClientHealth';
 import { RelativeTime } from './RelativeTime';
 import { ManagedTenantUserFilterPanel } from './ManagedTenantUserFilterPanel';
@@ -133,8 +133,6 @@ export function EntraClientsTab({
 }: EntraClientsTabProps): React.JSX.Element {
   const { t } = useTranslation('msp/integrations');
   const unnamedDirectoryLabel = t('integrations.entra.tenantMapping.unnamedDirectory');
-  const [search, setSearch] = React.useState('');
-  const [filter, setFilter] = React.useState<EntraClientFilter>('all');
   const [expanded, setExpanded] = React.useState<string | null>(null);
   /**
    * Which row is working, and at what. Tracking only the row made every button
@@ -183,17 +181,29 @@ export function EntraClientsTab({
   }, [mappings]);
 
   const filterCounts = countEntraClientsByFilter(mappings);
-  const visible = sortEntraClientsWorstFirst(
-    mappings
-      .filter((mapping) => matchesEntraClientFilter(mapping, filter))
-      .filter((mapping) => {
-        const needle = search.trim().toLowerCase();
-        if (!needle) return true;
-        return [mapping.clientName, mapping.displayName, mapping.primaryDomain]
-          .filter(Boolean)
-          .some((value) => String(value).toLowerCase().includes(needle));
-      })
-  );
+  const worstFirst = React.useMemo(() => sortEntraClientsWorstFirst(mappings), [mappings]);
+  const list = useListController({
+    id: 'entra-clients',
+    search: { placeholder: t('integrations.entra.console.clients.searchPlaceholder') },
+    filters: [
+      selectFilter({
+        key: 'state',
+        name: t('integrations.entra.console.lastRun.columns.result'),
+        // The counts say whether a state is worth a look: "Failing" alone answers nothing.
+        options: ENTRA_CLIENT_FILTERS.map((state) => ({
+          value: state,
+          label: `${t(`integrations.entra.console.clients.filters.${state}`)} (${filterCounts[state]})`,
+        })),
+        all: 'all',
+      }),
+    ],
+    pageSize: CLIENTS_PAGE_SIZE,
+    address: { prefix: 'entraClients.' },
+    rows: worstFirst,
+    match: (mapping, { search, values }) => matchesEntraClientFilter(mapping, values.state)
+      && `${mapping.clientName ?? ''}\n${mapping.displayName ?? ''}\n${mapping.primaryDomain ?? ''}`.toLowerCase()
+        .includes(search.trim().toLowerCase()),
+  });
 
   /**
    * Read the directory and classify it. This is a live call to Microsoft — the
@@ -388,6 +398,7 @@ export function EntraClientsTab({
     {
       title: t('integrations.entra.console.clients.columns.users'),
       dataIndex: 'userCount',
+      keep: 3,
       width: '96px',
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
@@ -409,6 +420,7 @@ export function EntraClientsTab({
     {
       title: t('integrations.entra.console.clients.columns.lastSync'),
       dataIndex: 'lastSyncedAt',
+      keep: 2,
       width: '140px',
       render: (_value, mapping) =>
         // The badge beside this already says "Never synced"; repeating it here
@@ -422,6 +434,7 @@ export function EntraClientsTab({
     {
       title: t('integrations.entra.console.lastRun.columns.result'),
       dataIndex: 'lastRunStatus',
+      keep: 1,
       width: '130px',
       render: (_value, mapping) => {
         const health = entraClientHealth(mapping);
@@ -435,6 +448,7 @@ export function EntraClientsTab({
     {
       title: t('integrations.entra.tenantMapping.columns.actions'),
       dataIndex: 'managedTenantId',
+      keep: 'always',
       width: sharedDirectoryWrites ? '310px' : '250px',
       sortable: false,
       headerClassName: 'sr-only',
@@ -515,46 +529,7 @@ export function EntraClientsTab({
         description={t('integrations.entra.console.clients.description')}
         wide
       >
-        <SettingsRow>
-          {/* SearchInput's own input has no width rule, so without w-full it
-              renders at the browser's default size, overflows this wrapper, and
-              the filter group draws on top of it. */}
-          <div className="min-w-[14rem] max-w-sm flex-1">
-            <SearchInput
-              id="entra-clients-search"
-              className="w-full"
-              placeholder={t('integrations.entra.console.clients.searchPlaceholder')}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              onClear={() => setSearch('')}
-            />
-          </div>
-          {/* A segmented set, not four buttons: the chrome lives on the
-              container so the neutral "All" state stops being the loudest
-              control on the screen. Counts say whether a filter is worth a
-              click — "Failing" alone answers nothing. */}
-          <div
-            className="flex min-w-0 flex-wrap items-center gap-0.5 rounded-md border border-border/70 p-0.5"
-            role="group"
-          >
-            {ENTRA_CLIENT_FILTERS.map((candidate) => (
-              <Button
-                key={candidate}
-                id={`entra-clients-filter-${candidate}`}
-                type="button"
-                size="xs"
-                variant={filter === candidate ? 'soft' : 'ghost'}
-                aria-pressed={filter === candidate}
-                onClick={() => setFilter(candidate)}
-              >
-                {t(`integrations.entra.console.clients.filters.${candidate}`)}
-                <span className="ml-1.5 tabular-nums text-muted-foreground">
-                  {filterCounts[candidate]}
-                </span>
-              </Button>
-            ))}
-          </div>
-        </SettingsRow>
+        <ListFilterToolbar controller={list} />
 
         {message ? (
           <p className="text-sm text-muted-foreground" id="entra-clients-message">{message}</p>
@@ -586,7 +561,7 @@ export function EntraClientsTab({
             }
           />
           </div>
-        ) : visible.length === 0 ? (
+        ) : list.rows.length === 0 ? (
           <div className="flex flex-col items-start gap-2 py-6" id="entra-clients-empty">
             <p className="text-sm text-muted-foreground">
               {t('integrations.entra.console.clients.empty')}
@@ -596,10 +571,7 @@ export function EntraClientsTab({
               type="button"
               size="xs"
               variant="outline"
-              onClick={() => {
-                setSearch('');
-                setFilter('all');
-              }}
+              onClick={list.reset}
             >
               {t('integrations.entra.console.clients.clearFilters')}
             </Button>
@@ -607,10 +579,9 @@ export function EntraClientsTab({
         ) : (
           <DataTable
             id="entra-clients-table"
-            data={visible}
             columns={columns}
-            pagination={visible.length > CLIENTS_PAGE_SIZE}
-            pageSize={CLIENTS_PAGE_SIZE}
+            pagination={list.rows.length > CLIENTS_PAGE_SIZE}
+            {...list.table}
             expandedRowRender={(mapping) => {
               const key = getRowKey(mapping);
               if (expanded !== key) return null;

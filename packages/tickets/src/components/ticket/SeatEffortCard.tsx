@@ -35,8 +35,10 @@ export function SeatEffortCard({ effort }: { effort: SeatEffortCardData }) {
     { title: t('seatEffort.columns.date', { defaultValue: 'Date' }), dataIndex: 'start_time',
       render: (value: string) => new Date(value).toLocaleString() },
     { title: t('seatEffort.columns.duration', { defaultValue: 'Duration' }), dataIndex: 'minutes',
+    keep: 1,
       render: (value: number) => duration(value) },
     { title: t('seatEffort.columns.notes', { defaultValue: 'Notes' }), dataIndex: 'notes',
+    keep: 2,
       render: (value: string | null) => value ?? '' },
   ];
 

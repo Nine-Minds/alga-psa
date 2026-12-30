@@ -14,7 +14,6 @@
       "select": "Wybierz",
       "getStarted": "Rozpocznij",
       "addItem": "Dodaj element",
-      "addEntry": "Wpis",
       "addComment": "Dodaj komentarz",
       "adding": "Dodawanie...",
       "approve": "Zatwierdź",
@@ -165,7 +164,7 @@
   },
   "workItemPicker": {
     "actions": {
-      "createAdHocEntry": "Utwórz wpis ad hoc"
+      "createAdHocEntry": "Dodaj wpis ad hoc"
     },
     "placeholders": {
       "search": "Szukaj zadań...",

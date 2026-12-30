@@ -57,6 +57,7 @@ export interface IContractLineMapping extends TenantEntity {
   billing_timing?: 'arrears' | 'advance';
   cadence_owner?: CadenceOwner;
   location_id?: string | null;
+  billing_profile_id?: string | null;
   created_at?: ISO8601String;
 }
 

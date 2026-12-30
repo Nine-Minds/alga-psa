@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
-import { Input } from '@alga-psa/ui/components/Input';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { textFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { ListDetailLayout } from '@alga-psa/ui/components/ListDetailLayout';
@@ -67,12 +69,30 @@ const WorkflowDeadLetterQueue: React.FC<WorkflowDeadLetterQueueProps> = ({ isAct
   const [nextCursor, setNextCursor] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
-  const [minRetries, setMinRetries] = useState('3');
   const limit = 25;
+  const minimumRetries = t('deadLetter.filters.minimumRetriesLabel', { defaultValue: 'Minimum retries' });
+  const list = useListController({
+    id: 'workflow-dead-letter',
+    filters: [
+      textFilter({
+        key: 'minRetries',
+        name: minimumRetries,
+        number: true,
+        min: 0,
+        // An empty field means the usual number.
+        placeholder: `${minimumRetries}: ${t('deadLetter.filters.minimumRetriesPlaceholder', { defaultValue: '3' })}`,
+      }),
+    ],
+    address: { prefix: 'deadLetter.' },
+  });
+  const { minRetries } = list.query.values;
+  const latestRequest = useRef(0);
   const handleRunDetailsClose = useCallback(() => setSelectedRunId(null), []);
 
   const fetchDeadLetter = useCallback(
     async (cursor = 0, append = false) => {
+      // The filter stays usable while runs load, so an older answer must not replace a newer one.
+      const request = ++latestRequest.current;
       setIsLoading(true);
       try {
         const data = (await listWorkflowDeadLetterRunsAction({
@@ -80,6 +100,7 @@ const WorkflowDeadLetterQueue: React.FC<WorkflowDeadLetterQueueProps> = ({ isAct
           cursor,
           minRetries: minRetries || undefined
         })) as DeadLetterResponse;
+        if (request !== latestRequest.current) return;
         setRuns((prev) => (append ? [...prev, ...data.runs] : data.runs));
         setNextCursor(data.nextCursor ?? null);
       } catch (error) {
@@ -87,7 +108,7 @@ const WorkflowDeadLetterQueue: React.FC<WorkflowDeadLetterQueueProps> = ({ isAct
           defaultValue: 'Failed to load dead-letter runs',
         })));
       } finally {
-        setIsLoading(false);
+        if (request === latestRequest.current) setIsLoading(false);
       }
     },
     [minRetries, t]
@@ -107,22 +128,15 @@ const WorkflowDeadLetterQueue: React.FC<WorkflowDeadLetterQueueProps> = ({ isAct
       backTo="deadLetter"
       list={
       <div className="flex-1 min-w-0 space-y-3 overflow-hidden">
-        <Card className="p-4 space-y-3">
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="flex-1 min-w-[220px]">
-              <Input
-                id="workflow-dead-letter-min-retries"
-                label={t('deadLetter.filters.minimumRetriesLabel', { defaultValue: 'Minimum retries' })}
-                type="number"
-                value={minRetries}
-                onChange={(event) => setMinRetries(event.target.value)}
-                placeholder={t('deadLetter.filters.minimumRetriesPlaceholder', { defaultValue: '3' })}
-              />
-            </div>
-            <Button id="workflow-dead-letter-refresh" variant="outline" onClick={() => fetchDeadLetter(0, false)}>
-              {t('deadLetter.actions.refresh', { defaultValue: 'Refresh' })}
-            </Button>
-          </div>
+        <Card className="p-4">
+          <ListFilterToolbar
+            controller={list}
+            end={
+              <Button id="workflow-dead-letter-refresh" variant="outline" onClick={() => fetchDeadLetter(0, false)}>
+                {t('deadLetter.actions.refresh', { defaultValue: 'Refresh' })}
+              </Button>
+            }
+          />
         </Card>
 
         <Card className="p-4 overflow-hidden">

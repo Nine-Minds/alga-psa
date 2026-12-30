@@ -216,8 +216,7 @@
     "filter": {
       "all": "Wszyscy użytkownicy",
       "active": "Aktywni użytkownicy",
-      "inactive": "Nieaktywni użytkownicy",
-      "selectStatus": "Wybierz status"
+      "inactive": "Nieaktywni użytkownicy"
     },
     "tabs": {
       "list": "Lista",
@@ -226,8 +225,8 @@
       "structureDescription": "Wizualizacja i zarządzanie hierarchią raportowania w organizacji."
     },
     "actions": {
-      "createNewUser": "Utwórz nowego użytkownika",
-      "createNewClientUser": "Utwórz nowego użytkownika portalu klienta",
+      "createNewUser": "Nowy użytkownik",
+      "createNewClientUser": "Nowy użytkownik portalu klienta",
       "copyPortalLink": "Kopiuj link logowania do portalu",
       "copying": "Kopiowanie...",
       "createUser": "Utwórz użytkownika",
@@ -434,7 +433,6 @@
       },
       "weeklyCapacity": {
         "label": "Tygodniowa wydajność (godziny)",
-        "placeholder": "np. 40",
         "help": "Używane tylko wtedy, gdy powyżej nie ustawiono godzin pracy."
       },
       "lastLogin": "Ostatnie logowanie",
@@ -495,7 +493,7 @@
     "emptyState": "Wybierz zespół, aby zarządzać członkami",
     "list": {
       "title": "Zespoły",
-      "addNewTeam": "Dodaj nowy zespół",
+      "addNewTeam": "Nowy zespół",
       "createTeam": "Utwórz zespół",
       "cancel": "Anuluj",
       "delete": "Usuń",
@@ -587,7 +585,6 @@
         },
         "initialValue": {
           "label": "Wartość początkowa",
-          "placeholder": "Wprowadź wartość",
           "help": "Ustaw numer początkowy dla sekwencji. Można go ustawić tylko raz."
         },
         "lastUsedNumber": {
@@ -678,7 +675,7 @@
         "hiddenFromPortal": "Ukryta w portalu"
       },
       "actions": {
-        "addBoard": "Dodaj tablicę",
+        "addBoard": "Nowa tablica",
         "importStandard": "Importuj ze standardowych tablic",
         "edit": "Edytuj",
         "delete": "Usuń",
@@ -704,7 +701,6 @@
         },
         "displayOrder": {
           "label": "Kolejność wyświetlania",
-          "placeholder": "Wprowadź kolejność wyświetlania",
           "help": "Kontroluje kolejność wyświetlania tablic na liście"
         },
         "inactive": "Oznacz jako nieaktywną",
@@ -1170,7 +1166,7 @@
         "projectTask": "Zadanie projektu"
       },
       "actions": {
-        "addPriority": "Dodaj priorytet",
+        "addPriority": "Nowy priorytet",
         "importStandard": "Importuj ze standardowych priorytetów",
         "openMenu": "Otwórz menu",
         "edit": "Edytuj",
@@ -1241,7 +1237,7 @@
         "inactive": "Nieaktywny"
       },
       "actions": {
-        "addTemplate": "Dodaj szablon",
+        "addTemplate": "Nowy szablon",
         "edit": "Edytuj",
         "delete": "Usuń",
         "cancel": "Anuluj",
@@ -1354,9 +1350,7 @@
         "unknownClient": "Nieznany klient"
       },
       "filter": {
-        "client": "Klient",
-        "allClients": "Wszyscy klienci",
-        "clear": "Wyczyść filtr"
+        "client": "Klient"
       },
       "predicate": {
         "fields": {
@@ -1466,7 +1460,7 @@
         "actions": "Akcje"
       },
       "actions": {
-        "addType": "Dodaj typ interakcji",
+        "addType": "Nowy typ interakcji",
         "importStandard": "Importuj ze standardowych typów interakcji",
         "edit": "Edytuj",
         "delete": "Usuń",
@@ -1524,7 +1518,7 @@
         "openHelp": "Interakcje z tym statusem pozostaną otwarte"
       },
       "actions": {
-        "addStatus": "Dodaj status",
+        "addStatus": "Nowy status",
         "importStandard": "Importuj ze standardowych",
         "edit": "Edytuj",
         "delete": "Usuń"
@@ -1565,8 +1559,7 @@
           "placeholder": "np. 'Rozmowa wdrożeniowa z klientem', 'Prezentacja sprzedażowa', 'Przegląd projektu'"
         },
         "displayOrder": {
-          "label": "Kolejność wyświetlania:",
-          "placeholder": "np. 1, 2, 3..."
+          "label": "Kolejność wyświetlania:"
         },
         "icon": {
           "label": "Wybierz ikonę:"
@@ -2134,8 +2127,7 @@
       },
       "description": "Każdy typ zdarzenia ma standardowy szablon, który można dostosować. Możesz użyć standardowego szablonu lub utworzyć wersję niestandardową.",
       "filter": {
-        "languages": "Języki",
-        "reset": "Resetuj"
+        "languages": "Języki"
       },
       "test": {
         "sentTo": "Testowy e-mail wysłany do {{recipient}}",
@@ -2439,7 +2431,7 @@
       "title": "Ustawienia okresów rozliczeniowych",
       "description": "Skonfiguruj okresy rozliczeniowe",
       "loading": "Ładowanie ustawień okresów rozliczeniowych...",
-      "addNew": "Dodaj nowe ustawienie okresu",
+      "addNew": "Nowe ustawienie okresu",
       "help": {
         "title": "Jak działają ustawienia okresów",
         "intro": "Możesz zdefiniować wiele aktywnych ustawień, aby tworzyć złożone cykle rozliczeniowe. Dzień końcowy to ostatni dzień wchodzący w skład okresu.",
@@ -2528,7 +2520,7 @@
       "title": "Okresy",
       "description": "Przeglądaj okresy wpisów czasu używane do rejestrowania czasu i zarządzaj nimi",
       "loading": "Wczytywanie okresów...",
-      "create": "Utwórz nowy okres",
+      "create": "Nowy okres",
       "openMenu": "Otwórz menu",
       "columns": {
         "startDate": "Data początkowa",
@@ -2579,7 +2571,7 @@
       "title": "Sekrety",
       "description": "Zarządzanie sekretami do użycia w workflow. Sekrety są szyfrowane i mogą być odwoływane za pomocą { $secret: \"SECRET_NAME\" }",
       "search": "Szukaj sekretów...",
-      "createSecret": "Utwórz sekret",
+      "createSecret": "Nowy sekret",
       "table": {
         "name": "Nazwa",
         "description": "Opis",
@@ -2820,6 +2812,7 @@
         "CONVERSATION_FILE_PRIVATE": "Pominięto załącznik rozmowy prywatny dla obsługującego MSP.",
         "CONVERSATION_FILE_UNLINKED": "Pominięto załącznik rozmowy, którego wiadomości nie ma w tym eksporcie.",
         "CONVERSATION_FILE_UNREADABLE": "Nie udało się odczytać załącznika rozmowy albo przekroczył on limit rozmiaru.",
+        "PROTECTED_FILES_HELD_BACK": "Pliki z nazwanych konwersacji w zgłoszeniach ({{count}}): pakiet je zawiera, a import je wstrzymuje, ponieważ konwersacje nie są przenoszone.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: ta instalacja nie ma tego typu rekordu.",
         "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: format nie obejmuje tych rekordów rozliczeniowych. Pozostają w wyeksportowanym obszarze roboczym.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: ta instalacja nie przechowuje niektórych szczegółów tego typu rekordów, więc zostały pominięte.",
@@ -2894,6 +2887,7 @@
         "ticket_followers": "Obserwatorzy, powiązania i grupy zgłoszeń",
         "comment_time": "Powiązania komentarzy do zgłoszeń z wpisami czasu",
         "ticket_conversations": "Nazwane konwersacje w zgłoszeniach",
+        "ticket_conversation_files": "Pliki w nazwanych konwersacjach w zgłoszeniach",
         "board_rules": "Reguły zamykania, powiadamiania i eskalacji zgłoszeń",
         "canned_responses": "Gotowe odpowiedzi",
         "surveys": "Ankiety i odpowiedzi",
@@ -3071,6 +3065,12 @@
         "sizeMismatch": "Przesyłanie nie zostało ukończone. Spróbuj ponownie.",
         "noRecognizedHeaders": "Nie rozpoznano żadnej z kolumn tego arkusza. Sprawdź wiersz nagłówka i spróbuj ponownie.",
         "storageRejected": "Serwer odrzucił to przesłanie. Poproś administratora o sprawdzenie konfiguracji typów plików magazynu.",
+        "spreadsheetRowWidth": "Wiersz {{row}} ma {{actual}} kolumn, a wiersz nagłówka ma ich {{expected}}. Sprawdź, czy brakuje separatora lub czy jest o jeden za dużo.",
+        "spreadsheetMalformedQuotes": "Sprawdź cudzysłowy w wierszu {{row}}. Aby wstawić znak cudzysłowu w polu ujętym w cudzysłowy, wpisz go dwukrotnie.",
+        "spreadsheetNoHeader": "Arkusz nie ma wiersza nagłówka. Umieść nazwy kolumn w pierwszym wierszu.",
+        "spreadsheetUndetectableDelimiter": "Nie udało się rozpoznać separatora kolumn. Zapisz plik z przecinkami, średnikami lub tabulatorami między kolumnami.",
+        "spreadsheetUnreadableWorkbook": "Nie udało się otworzyć skoroszytu. Zapisz nową, niezabezpieczoną kopię XLSX i prześlij ją ponownie.",
+        "spreadsheetNoWorksheet": "Skoroszyt nie zawiera arkusza. Dodaj arkusz z nazwami kolumn w pierwszym wierszu.",
         "spreadsheetFailed": "Nie udało się zaimportować arkusza. Spróbuj ponownie.",
         "uploadFailed": "Nie udało się przesłać pakietu. Spróbuj ponownie.",
         "unknown": "Przesyłanie nie powiodło się. Spróbuj ponownie.",
@@ -3707,6 +3707,7 @@
         "tooLarge": "Wartość przekroczyła dozwolony rozmiar i została pominięta.",
         "excludedReference": "Usunięto powiązania w kolumnie {{column}}, ponieważ wykluczono typ docelowy. Liczba wierszy: {{count}}.",
         "ambiguousValue": "Wartość w kolumnie {{column}} może oznaczać liczbę dziesiętną lub tysiące. Została pominięta.",
+        "encodingAssumed": "Plik CSV odczytano przy założeniu kodowania {{encoding}}.",
         "fileFormat": "Sposób odczytania pliku CSV: kodowanie tekstu {{encoding}}, separator kolumn {{delimiter}}, separator dziesiętny {{decimalMark}}",
         "tab": "tabulator"
       },
@@ -3854,6 +3855,7 @@
         "package_diagnostics": "Uwagi do paczki",
         "attachments": "Załączniki",
         "exclusions": "Wykluczenia",
+        "protected_files": "Pliki z nazwanych konwersacji",
         "billing_profiles": "Profile rozliczeniowe",
         "invoice_payments": "Płatności faktur",
         "financial_transactions": "Transakcje finansowe",
@@ -4040,6 +4042,7 @@
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Rekordy zasobów bez wymaganych pól niestandardowych: {{count}}. Uzupełnij te pola podczas edycji zasobów.",
         "CATALOG_PRICES_DEFERRED": "Pobierz przygotowane ceny i zaimportuj je w cennikach, aby sprawdzić ich datę wejścia w życie. Ta migracja pomija zmiany cen.",
         "ATTACHMENT_FILES_EXCLUDED": "Pliki załączników do zgłoszeń są niedostępne. Pobierz listę wykluczeń z nazwami plików, rozmiarami i zgłoszeniami.",
+        "PROTECTED_FILES_HELD_BACK": "Pliki z nazwanych konwersacji w zgłoszeniach są wstrzymywane. Konwersacje nie są częścią pakietu, więc pliki nie są importowane.",
         "AMP_23_REQUIRED": "Ta tabela wymaga AMP w wersji 2.3.0 lub nowszej.",
         "AMP_27_REQUIRED": "Ta tabela wymaga AMP w wersji 2.7.0 lub nowszej.",
         "AMP_28_REQUIRED": "Ta tabela wymaga AMP w wersji 2.8.0 lub nowszej.",
@@ -4048,6 +4051,7 @@
         "AMP_211_REQUIRED": "Ta tabela wymaga AMP w wersji 2.11.0 lub nowszej.",
         "AMP_212_REQUIRED": "Ta tabela wymaga AMP w wersji 2.12.0 lub nowszej.",
         "AMP_213_REQUIRED": "Ta tabela wymaga AMP w wersji 2.13.0 lub nowszej.",
+        "AMP_214_REQUIRED": "Ta tabela wymaga AMP 2.14.0 lub nowszego.",
         "CONTRACT_DATE_INVALID": "Użyj prawidłowych dat umowy w formacie YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Data zakończenia umowy jest wcześniejsza niż data jej rozpoczęcia.",
         "TIME_ENTRY_DURATION_INVALID": "Czas trwania wpisu musi być całkowitą liczbą minut od 0 do 2147483647.",
@@ -4073,6 +4077,9 @@
         "packageTooLarge": "Przekonwertowany pakiet jest większy, niż dopuszcza ta instalacja. Podziel eksport na mniejsze importy.",
         "sourceUnreadable": "Nie udało się odczytać jednego z przesłanych plików. Wyeksportuj go ponownie i spróbuj jeszcze raz.",
         "sourceMissing": "Przesłane pliki nie są już dostępne. Prześlij je ponownie.",
+        "spreadsheetUnreadableWorkbook": "Nie udało się otworzyć skoroszytu. Zapisz nową, niezabezpieczoną kopię XLSX i prześlij ją ponownie.",
+        "spreadsheetNoWorksheet": "Skoroszyt nie zawiera arkusza. Dodaj arkusz z nazwami kolumn w pierwszym wierszu.",
+        "spreadsheetUndetectableDelimiter": "Nie udało się rozpoznać separatora kolumn. Zapisz plik z przecinkami, średnikami lub tabulatorami między kolumnami.",
         "spreadsheetUnrecognized": "Nie rozpoznano żadnej kolumny w tym arkuszu. Sprawdź wiersz nagłówka i prześlij go ponownie.",
         "unsupportedFormat": "Ten pakiet używa starszego formatu AMP (zwykłego pliku SQLite, AMP 1.x), który nie jest już obsługiwany. Wyeksportuj go ponownie jako pakiet AMP 2.",
         "noImportableRecords": "Ten import nie zawierał rekordów, które można przygotować.",
@@ -4633,7 +4640,7 @@
       "required": "Rola musi mieć dostęp do co najmniej jednego portalu"
     },
     "actions": {
-      "addRole": "Dodaj rolę",
+      "addRole": "Nowa rola",
       "createRole": "Utwórz rolę"
     },
     "createDialog": {
@@ -4800,7 +4807,6 @@
       "unlinkSelected": "Odłącz wybranych użytkowników",
       "actionPlaceholder": "Wybierz akcję masową SSO",
       "actionDescription": "Powiązanie dodaje dostawcę do każdego wybranego użytkownika. Odłączenie usuwa dostawcę, więc użytkownik wraca do logowania hasłem/TOTP, dopóki ponownie nie połączy konta.",
-      "searchLabel": "Znajdź użytkowników wewnętrznych",
       "searchPlaceholder": "Szukaj po email lub nazwisku",
       "noneSelected": "Nie wybrano jeszcze żadnych użytkowników.",
       "selected_one": "Wybrano {{count}} użytkownika.",
@@ -5348,9 +5354,7 @@
     },
     "filters": {
       "allResources": "Wszystkie zasoby",
-      "allRoles": "Wszystkie role",
-      "selectRole": "Wybierz rolę",
-      "filterByResource": "Filtruj według zasobu"
+      "allRoles": "Wszystkie role"
     },
     "columns": {
       "resource": "Zasób",
@@ -5562,7 +5566,6 @@
         "level1": "Poziom 1 (%)",
         "level2": "Poziom 2 (%)",
         "level3": "Poziom 3 (%)",
-        "minutesPlaceholder": "Minuty",
         "minutesUnit": "minuty",
         "noTarget": "Brak celu",
         "notConfigured": "Nie skonfigurowano",
@@ -5629,7 +5632,7 @@
         "openMenu": "Otwórz menu",
         "setDefault": "Ustaw jako domyślną"
       },
-      "addPolicy": "Dodaj politykę",
+      "addPolicy": "Nowa polityka",
       "columns": {
         "actions": "Działania",
         "description": "Opis",
@@ -5657,7 +5660,7 @@
         "usageTickets_many": "{{count}} zgłoszeń"
       },
       "description": "Zarządzaj politykami umów o gwarantowanym poziomie usług, które określają cele czasu odpowiedzi i rozwiązania",
-      "empty": "Nie znaleziono polityk SLA. Kliknij \"Dodaj politykę\", aby utworzyć pierwszą.",
+      "empty": "Nie znaleziono polityk SLA. Kliknij \"Nowa polityka\", aby utworzyć pierwszą.",
       "errors": {
         "deleteFailed": "Nie udało się usunąć polityki. Spróbuj ponownie.",
         "loadFailed": "Nie udało się wczytać polityk SLA. Spróbuj ponownie.",
@@ -5731,8 +5734,7 @@
         "update": "Zaktualizuj",
         "adding": "Dodawanie...",
         "createDefault": "Utwórz domyślny harmonogram",
-        "createCustom": "Utwórz niestandardowy harmonogram",
-        "addSchedule": "Dodaj harmonogram",
+        "addSchedule": "Nowy harmonogram",
         "addHoliday": "Dodaj dzień wolny"
       },
       "fields": {
@@ -5810,7 +5812,7 @@
         "searchPlaceholder": "Szukaj typów zasobów…"
       },
       "actions": {
-        "addType": "Dodaj typ zasobu",
+        "addType": "Nowy typ zasobu",
         "edit": "Edytuj",
         "delete": "Usuń",
         "cancel": "Anuluj",
@@ -5970,7 +5972,7 @@
         "hide": "Ukryj ręczne wprowadzanie"
       },
       "actions": {
-        "add": "Dodaj agenta",
+        "add": "Nowy agent",
         "change": "Zmień",
         "connectWith": "Połącz przez {{provider}}",
         "openMenu": "Otwórz działania agenta",

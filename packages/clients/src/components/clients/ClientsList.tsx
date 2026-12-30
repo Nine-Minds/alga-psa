@@ -3,7 +3,6 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ColumnDefinition } from '@alga-psa/types';
 import type { IClient, IClientWithLocation } from '@alga-psa/types';
 import { ITag } from '@alga-psa/types';
-import { useRouter } from 'next/navigation';
 import { MoreVertical, Pencil, Trash2, ExternalLink, Shield, ShieldOff } from "lucide-react";
 import { ReflectedDropdownMenu } from '@alga-psa/ui/components/ReflectedDropdownMenu';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
@@ -18,6 +17,7 @@ import { FormFieldComponent, ButtonComponent } from '@alga-psa/ui/ui-reflection/
 import { CommonActions } from '@alga-psa/ui/ui-reflection/actionBuilders';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
+import { OPTIONAL_CLIENT_COLUMNS, type ListColumnPreferences } from '../../lib/clientListColumns';
 
 
 interface ClientsListProps {
@@ -42,6 +42,10 @@ interface ClientsListProps {
     onSortChange?: (sortBy: string, sortDirection: 'asc' | 'desc') => void;
     columnSizing?: Record<string, number>;
     onColumnSizingChange?: (columnSizing: Record<string, number>) => void;
+    /** From the list: a link to a client, and opening it, with the way back to this list. */
+    recordHref: (href: string) => string;
+    openRecord: (href: string) => void;
+    tableColumns: ListColumnPreferences;
 }
 
 // Component for client selection checkbox
@@ -81,10 +85,11 @@ const ClientCheckbox: React.FC<ClientCheckboxProps> = ({ clientId, checked, onCl
 // Component for client name link
 interface ClientLinkProps {
   client: IClient;
+  href: string;
   onClick: (e: React.MouseEvent) => void;
 }
 
-const ClientLink: React.FC<ClientLinkProps> = ({ client, onClick }) => {
+const ClientLink: React.FC<ClientLinkProps> = ({ client, href, onClick }) => {
   const linkId = `client-link-${client.client_id}`;
   const { t } = useTranslation('msp/clients');
   const isDefault = (client as any).is_default;
@@ -100,7 +105,7 @@ const ClientLink: React.FC<ClientLinkProps> = ({ client, onClick }) => {
     <div className="flex items-center gap-2">
       <a
         data-automation-id={linkId}
-        href={`/msp/clients/${client.client_id}`}
+        href={href}
         onClick={onClick}
         className="text-[rgb(var(--color-primary-600))] dark:text-[rgb(var(--color-primary-300))] hover:underline font-medium whitespace-normal break-words"
         title={client.client_name}
@@ -147,8 +152,10 @@ const ClientsList = ({
   onSortChange,
   columnSizing,
   onColumnSizingChange,
+  recordHref,
+  openRecord,
+  tableColumns,
 }: ClientsListProps) => {
-  const router = useRouter(); // Get router instance
   const { t } = useTranslation('msp/clients');
   const { t: tCommon } = useTranslation('common');
   const { formatDate } = useFormatters();
@@ -162,7 +169,7 @@ const ClientsList = ({
 
 
   const handleRowClick = (client: IClient) => {
-    router.push(`/msp/clients/${client.client_id}`);
+    openRecord(`/msp/clients/${client.client_id}`);
   };
 
     const columns: ColumnDefinition<IClientWithLocation>[] = [
@@ -178,6 +185,7 @@ const ClientsList = ({
                 </div>
             ),
             dataIndex: 'checkbox',
+            keep: 'always',
             width: '5%',
             sortable: false,
             render: (value: string, record: IClient) => {
@@ -202,6 +210,7 @@ const ClientsList = ({
         {
             title: t('clientsList.name', { defaultValue: 'Name' }),
             dataIndex: 'client_name',
+            keep: 'always',
             width: '22%',
             render: (text: string, record: IClient) => (
                 <div className="flex items-center">
@@ -214,6 +223,7 @@ const ClientsList = ({
                     />
                     <ClientLink
                       client={record}
+                      href={recordHref(`/msp/clients/${record.client_id}`)}
                       onClick={(e) => e.stopPropagation()}
                     />
                 </div>
@@ -222,6 +232,7 @@ const ClientsList = ({
         {
             title: t('clientsList.created', { defaultValue: 'Created' }),
             dataIndex: 'created_at',
+            keep: 7,
             width: '12%',
             render: (text: string | null, record: IClient) => {
                 if (!record.created_at) return t('common.states.na', { defaultValue: 'N/A' });
@@ -231,6 +242,7 @@ const ClientsList = ({
         {
             title: t('clientsList.type', { defaultValue: 'Type' }),
             dataIndex: 'client_type',
+            keep: 5,
             width: '8%',
             render: (text: string | null, record: IClient) => record.client_type
                 ? t(`clientsPage.clientTypes.${record.client_type}`, { defaultValue: record.client_type })
@@ -239,6 +251,7 @@ const ClientsList = ({
         {
             title: t('clientsList.phone', { defaultValue: 'Phone' }),
             dataIndex: 'phone_no',
+            keep: 1,
             width: '10%',
             render: (text: string | null, record: IClientWithLocation) => (
                 <PhoneText
@@ -252,6 +265,7 @@ const ClientsList = ({
         {
             title: t('clientsList.address', { defaultValue: 'Address' }),
             dataIndex: 'address',
+            keep: 4,
             width: '15%',
             render: (text: string | null, record: IClient) => {
                 const client = record as any;
@@ -268,6 +282,7 @@ const ClientsList = ({
         {
             title: t('clientsList.accountManager', { defaultValue: 'Account manager' }),
             dataIndex: 'account_manager_full_name',
+            keep: 2,
             width: '8%',
             render: (text: string | undefined, record: IClient) =>
                 <span className="break-words" title={record.account_manager_full_name ?? ''}>{record.account_manager_full_name || t('common.states.na', { defaultValue: 'N/A' })}</span>,
@@ -275,6 +290,7 @@ const ClientsList = ({
         {
             title: t('clientsList.url', { defaultValue: 'URL' }),
             dataIndex: 'url',
+            keep: 6,
             width: '8%',
             render: (text: string | null, record: IClient) => (
                 record.url && record.url.trim() !== '' ? (
@@ -287,6 +303,7 @@ const ClientsList = ({
         {
             title: t('clientsList.tags', { defaultValue: 'Tags' }),
             dataIndex: 'tags',
+            keep: 3,
             width: '17%',
             render: (value: string, record: IClient) => {
                 if (!record.client_id || !onTagsChange) return null;
@@ -307,9 +324,17 @@ const ClientsList = ({
                 );
             },
         },
+        ...OPTIONAL_CLIENT_COLUMNS.map(({ id, labelKey, label }): ColumnDefinition<IClientWithLocation> => ({
+            title: t(labelKey, { defaultValue: label }),
+            dataIndex: id,
+            width: '12%',
+            sortable: false,
+            render: (value: string | null | undefined) => value || t('common.states.na', { defaultValue: 'N/A' }),
+        })),
         {
             title: t('clientsList.actions', { defaultValue: 'Actions' }),
             dataIndex: 'actions',
+            keep: 'always',
             width: '5%',
             render: (value: string, record: IClient) => (
                 // Wrap DropdownMenu in a div and stop propagation on its click
@@ -365,7 +390,6 @@ const ClientsList = ({
     return (
         <div className="w-full">
             <DataTable
-                key={`${currentPage}-${pageSize}`}
                 id="clients-table"
                 persistPageSize={false}
                 data={filteredClients}
@@ -386,6 +410,7 @@ const ClientsList = ({
                 onSortChange={onSortChange}
                 columnSizing={columnSizing}
                 onColumnSizingChange={onColumnSizingChange}
+                {...tableColumns}
             />
         </div>
     );

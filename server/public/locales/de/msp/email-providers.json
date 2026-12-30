@@ -62,7 +62,8 @@
     },
     "filters": {
       "searchPlaceholder": "Anbieter suchen...",
-      "allProviders": "Alle Anbieter"
+      "allProviders": "Alle Anbieter",
+      "providerType": "Anbietertyp"
     },
     "actions": {
       "refresh": "Aktualisieren"
@@ -981,7 +982,7 @@
   },
   "inboundRules": {
     "actions": {
-      "addRule": "Regel hinzufügen",
+      "addRule": "Neue Regel",
       "aiClassify": "Mit KI klassifizieren",
       "aiClassifyUpsell": "Erfordert das KI-Assistent-Add-on",
       "extractAssign": "Kunden aus extrahiertem Text zuweisen",
@@ -1217,8 +1218,7 @@
       "allMailboxes": "Alle Postfächer",
       "allReasons": "Alle Gründe",
       "allStatuses": "Alle Status",
-      "ticket": "Auf ein Ticket gefiltert",
-      "clearTicket": "Alle Tickets anzeigen"
+      "ticket": "Auf ein Ticket gefiltert"
     },
     "status": {
       "open": "Offen",

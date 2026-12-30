@@ -108,7 +108,7 @@ describe('MspSsoLoginDomainsSettings', () => {
     });
 
     await user.type(screen.getByDisplayValue(''), 'beta.com');
-    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.click(screen.getByRole('button', { name: 'Add domain' }));
     await user.click(screen.getByRole('button', { name: 'Save domains' }));
 
     expect(saveMspSsoLoginDomainsMock).toHaveBeenCalledWith({
@@ -215,7 +215,7 @@ describe('MspSsoLoginDomainsSettings', () => {
 
     await user.click(screen.getByLabelText('Remove domain 2'));
     await user.type(screen.getByDisplayValue(''), 'beta.com');
-    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.click(screen.getByRole('button', { name: 'Add domain' }));
     await user.click(screen.getByRole('button', { name: 'Save domains' }));
 
     expect(saveMspSsoLoginDomainsMock).toHaveBeenCalledWith({

@@ -43,7 +43,7 @@ import { allocateIncludedQuoteDiscounts } from '../../../../billingClients/quote
 import { deriveServiceTaxTreatment } from '../../../../billingClients/serviceTaxTreatment';
 import { getEffectiveTaxSourceForClient } from '../../../../billingClients/taxSettings';
 import { resolveConvertedRecurringLineCadence } from '../../../../billingClients/convertedRecurringLineCadence';
-import { getClientBillingCycle } from '../../../../billingClients/clientCadenceLineFrequency';
+import { getClientLineBillingCycle } from '../../../../billingClients/clientCadenceLineFrequency';
 import { prepareQuoteTermsForDb } from '../../../../lib/quoteTerms';
 import { SharedNumberingService } from '../../../../services/numberingService';
 
@@ -1278,7 +1278,7 @@ async function convertQuoteToDraftContractRecords(
 
   // Resolve every item before the first write, including hourly and usage items.
   // A divergent item must not move matching siblings off the client's schedule.
-  const clientBillingCycle = await getClientBillingCycle(knexOrTrx, tenant, quote.client_id);
+  const clientBillingCycle = await getClientLineBillingCycle(knexOrTrx, tenant, quote.client_id);
   const convertedCadences = recurringItems.map((item) => resolveConvertedRecurringLineCadence({
     clientBillingCycle,
     quotedBillingFrequency: item.billing_frequency || billingFrequency,

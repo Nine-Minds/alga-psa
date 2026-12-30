@@ -214,8 +214,7 @@
     "filter": {
       "all": "All users",
       "active": "Active users",
-      "inactive": "Inactive users",
-      "selectStatus": "Select status"
+      "inactive": "Inactive users"
     },
     "tabs": {
       "list": "List",
@@ -224,8 +223,8 @@
       "structureDescription": "Visualize and manage the organizational reporting hierarchy."
     },
     "actions": {
-      "createNewUser": "Create new user",
-      "createNewClientUser": "Create new client user",
+      "createNewUser": "New user",
+      "createNewClientUser": "New client user",
       "copyPortalLink": "Copy portal login link",
       "copying": "Copying...",
       "createUser": "Create user",
@@ -428,7 +427,6 @@
       },
       "weeklyCapacity": {
         "label": "Weekly capacity (hours)",
-        "placeholder": "e.g. 40",
         "help": "Fallback used only when no working hours are set above."
       },
       "lastLogin": "Last login",
@@ -489,7 +487,7 @@
     "emptyState": "Please select a team to manage members",
     "list": {
       "title": "Teams",
-      "addNewTeam": "Add new team",
+      "addNewTeam": "New team",
       "createTeam": "Create team",
       "cancel": "Cancel",
       "delete": "Delete",
@@ -581,7 +579,6 @@
         },
         "initialValue": {
           "label": "Initial value",
-          "placeholder": "Enter value",
           "help": "Set the starting number for the sequence. This can only be set once."
         },
         "lastUsedNumber": {
@@ -672,7 +669,7 @@
         "hiddenFromPortal": "Hidden from portal"
       },
       "actions": {
-        "addBoard": "Add board",
+        "addBoard": "New board",
         "importStandard": "Import from standard boards",
         "edit": "Edit",
         "delete": "Delete",
@@ -698,7 +695,6 @@
         },
         "displayOrder": {
           "label": "Display order",
-          "placeholder": "Enter display order",
           "help": "Controls the order boards appear in the list"
         },
         "inactive": "Mark as inactive",
@@ -1164,7 +1160,7 @@
         "projectTask": "Project task"
       },
       "actions": {
-        "addPriority": "Add priority",
+        "addPriority": "New priority",
         "importStandard": "Import from standard priorities",
         "openMenu": "Open menu",
         "edit": "Edit",
@@ -1235,7 +1231,7 @@
         "inactive": "Inactive"
       },
       "actions": {
-        "addTemplate": "Add template",
+        "addTemplate": "New template",
         "edit": "Edit",
         "delete": "Delete",
         "cancel": "Cancel",
@@ -1348,9 +1344,7 @@
         "unknownClient": "Unknown client"
       },
       "filter": {
-        "client": "Client",
-        "allClients": "All clients",
-        "clear": "Clear filter"
+        "client": "Client"
       },
       "predicate": {
         "fields": {
@@ -1460,7 +1454,7 @@
         "actions": "Actions"
       },
       "actions": {
-        "addType": "Add interaction type",
+        "addType": "New interaction type",
         "importStandard": "Import from standard interaction types",
         "edit": "Edit",
         "delete": "Delete",
@@ -1518,7 +1512,7 @@
         "openHelp": "Interactions with this status will remain open"
       },
       "actions": {
-        "addStatus": "Add status",
+        "addStatus": "New status",
         "importStandard": "Import from standard",
         "edit": "Edit",
         "delete": "Delete"
@@ -1559,8 +1553,7 @@
           "placeholder": "e.g., 'Client Onboarding Call', 'Sales Demo', 'Project Review'"
         },
         "displayOrder": {
-          "label": "Display order:",
-          "placeholder": "e.g., 1, 2, 3..."
+          "label": "Display order:"
         },
         "icon": {
           "label": "Choose an icon:"
@@ -2128,8 +2121,7 @@
       },
       "description": "Each event type has a standard template that can be customized. You can either use the standard template or create a custom version.",
       "filter": {
-        "languages": "Languages",
-        "reset": "Reset"
+        "languages": "Languages"
       },
       "test": {
         "sentTo": "Test email sent to {{recipient}}",
@@ -2433,7 +2425,7 @@
       "title": "Time period settings",
       "description": "Configure billing time period settings",
       "loading": "Loading time period settings...",
-      "addNew": "Add new time period setting",
+      "addNew": "New time period setting",
       "help": {
         "title": "Understanding time period settings",
         "intro": "You can define multiple active settings to create complex billing cycles. End day is the last day included in the period.",
@@ -2522,7 +2514,7 @@
       "title": "Time periods",
       "description": "View and manage time entry periods for time tracking",
       "loading": "Loading time periods...",
-      "create": "Create new time period",
+      "create": "New time period",
       "openMenu": "Open menu",
       "columns": {
         "startDate": "Start date",
@@ -2573,7 +2565,7 @@
       "title": "Secrets",
       "description": "Manage secrets for use in workflows. Secrets are encrypted and can be referenced using { $secret: \"SECRET_NAME\" }",
       "search": "Search secrets...",
-      "createSecret": "Create secret",
+      "createSecret": "New secret",
       "table": {
         "name": "Name",
         "description": "Description",
@@ -2814,6 +2806,7 @@
         "CONVERSATION_FILE_PRIVATE": "A conversation attachment private to the managing MSP was left out.",
         "CONVERSATION_FILE_UNLINKED": "A conversation attachment whose message is not in this export was left out.",
         "CONVERSATION_FILE_UNREADABLE": "A conversation attachment could not be read or was over a size limit.",
+        "PROTECTED_FILES_HELD_BACK": "{{count}} file(s) from named ticket conversations: the package carries them, and an import holds them back because their conversations do not travel.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: this installation does not have this record type.",
         "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: the format does not carry these billing records. They stay in the exported workspace.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: this installation does not store some details of this record type, so they were left out.",
@@ -2888,6 +2881,7 @@
         "ticket_followers": "Ticket watchers, links and bundles",
         "comment_time": "Links between ticket comments and time entries",
         "ticket_conversations": "Named ticket conversations",
+        "ticket_conversation_files": "Files in named ticket conversations",
         "board_rules": "Ticket closing, notification and escalation rules",
         "canned_responses": "Canned responses",
         "surveys": "Surveys and responses",
@@ -3069,6 +3063,12 @@
         "sizeMismatch": "The upload did not complete. Please try again.",
         "noRecognizedHeaders": "None of the columns in that spreadsheet were recognized. Check the header row and try again.",
         "storageRejected": "The server rejected this upload. Ask your administrator to check the storage file-type configuration.",
+        "spreadsheetRowWidth": "Row {{row}} has {{actual}} columns but the header row has {{expected}}. Check for a missing or extra separator.",
+        "spreadsheetMalformedQuotes": "Check the quotation marks in row {{row}}. Use two quotation marks for a literal quotation mark inside a quoted field.",
+        "spreadsheetNoHeader": "The spreadsheet has no header row. Put the column names in the first row.",
+        "spreadsheetUndetectableDelimiter": "The column separator could not be determined. Save the file with commas, semicolons or tabs between columns.",
+        "spreadsheetUnreadableWorkbook": "The workbook could not be opened. Save a new, unprotected XLSX copy and upload it again.",
+        "spreadsheetNoWorksheet": "The workbook has no worksheet. Add a worksheet with column names in the first row.",
         "spreadsheetFailed": "The spreadsheet could not be imported. Please try again.",
         "uploadFailed": "The package could not be uploaded. Please try again.",
         "unknown": "The upload failed. Please try again.",
@@ -3693,6 +3693,7 @@
         "tooLarge": "A value exceeded the allowed size and was omitted.",
         "excludedReference": "The links in {{column}} were removed because the target type was excluded. Rows affected: {{count}}.",
         "ambiguousValue": "The value in {{column}} can mean a decimal number or thousands. It was omitted.",
+        "encodingAssumed": "The CSV was read using an assumed encoding of {{encoding}}.",
         "fileFormat": "How the CSV file was read: text encoding {{encoding}}, column separator {{delimiter}}, decimal mark {{decimalMark}}",
         "tab": "tab"
       },
@@ -3840,6 +3841,7 @@
         "package_diagnostics": "Package notes",
         "attachments": "Attachments",
         "exclusions": "Exclusions",
+        "protected_files": "Files from named conversations",
         "billing_profiles": "Billing profiles",
         "invoice_payments": "Invoice payments",
         "financial_transactions": "Financial transactions",
@@ -4026,6 +4028,7 @@
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Asset records missing required custom fields: {{count}}. Complete these fields when editing the assets.",
         "CATALOG_PRICES_DEFERRED": "Download the staged prices and import them through Price books to review their effective date. This job skips price changes.",
         "ATTACHMENT_FILES_EXCLUDED": "Ticket attachment files are unavailable. Download the exclusion list for file names, sizes and tickets.",
+        "PROTECTED_FILES_HELD_BACK": "Files from named ticket conversations are held back. Their conversations are not part of the package, so they are not imported.",
         "AMP_23_REQUIRED": "This table requires AMP 2.3.0 or later.",
         "AMP_27_REQUIRED": "This table requires AMP 2.7.0 or later.",
         "AMP_28_REQUIRED": "This table requires AMP 2.8.0 or later.",
@@ -4034,6 +4037,7 @@
         "AMP_211_REQUIRED": "This table requires AMP 2.11.0 or later.",
         "AMP_212_REQUIRED": "This table requires AMP 2.12.0 or later.",
         "AMP_213_REQUIRED": "This table requires AMP 2.13.0 or later.",
+        "AMP_214_REQUIRED": "This table requires AMP 2.14.0 or later.",
         "CONTRACT_DATE_INVALID": "Use valid contract dates in YYYY-MM-DD format.",
         "CONTRACT_DATE_ORDER": "The contract ends before it starts.",
         "TIME_ENTRY_DURATION_INVALID": "The time entry duration must be a whole number of minutes from 0 to 2147483647.",
@@ -4059,6 +4063,9 @@
         "packageTooLarge": "The converted package is larger than this deployment accepts. Split the export into smaller imports.",
         "sourceUnreadable": "One of the uploaded files could not be read. Export it again and retry.",
         "sourceMissing": "The uploaded files are no longer available. Upload them again.",
+        "spreadsheetUnreadableWorkbook": "The workbook could not be opened. Save a new, unprotected XLSX copy and upload it again.",
+        "spreadsheetNoWorksheet": "The workbook has no worksheet. Add a worksheet with column names in the first row.",
+        "spreadsheetUndetectableDelimiter": "The column separator could not be determined. Save the file with commas, semicolons or tabs between columns.",
         "spreadsheetUnrecognized": "None of the columns in that spreadsheet were recognized. Check the header row and upload it again.",
         "unsupportedFormat": "This package uses an older AMP format (a bare SQLite file, AMP 1.x), which is no longer supported. Export it again as an AMP 2 package.",
         "noImportableRecords": "This import contained no records that could be staged.",
@@ -4619,7 +4626,7 @@
       "required": "A role must have access to at least one portal"
     },
     "actions": {
-      "addRole": "Add role",
+      "addRole": "New role",
       "createRole": "Create role"
     },
     "createDialog": {
@@ -4786,7 +4793,6 @@
       "unlinkSelected": "Unlink selected users",
       "actionPlaceholder": "Select SSO bulk action",
       "actionDescription": "Linking adds the provider to each selected user. Unlinking removes the provider so the user returns to password/TOTP sign-in until they link again.",
-      "searchLabel": "Find internal users",
       "searchPlaceholder": "Search by email or name",
       "noneSelected": "No users selected yet.",
       "selected_one": "{{count}} user selected.",
@@ -5320,9 +5326,7 @@
     },
     "filters": {
       "allResources": "All resources",
-      "allRoles": "All roles",
-      "selectRole": "Select a role",
-      "filterByResource": "Filter by resource"
+      "allRoles": "All roles"
     },
     "columns": {
       "resource": "Resource",
@@ -5532,7 +5536,6 @@
         "level1": "Level 1 (%)",
         "level2": "Level 2 (%)",
         "level3": "Level 3 (%)",
-        "minutesPlaceholder": "Minutes",
         "minutesUnit": "minutes",
         "noTarget": "No target",
         "notConfigured": "Not configured",
@@ -5599,7 +5602,7 @@
         "openMenu": "Open menu",
         "setDefault": "Set as default"
       },
-      "addPolicy": "Add policy",
+      "addPolicy": "New policy",
       "columns": {
         "actions": "Actions",
         "description": "Description",
@@ -5627,7 +5630,7 @@
         "usageTickets_many": "{{count}} tickets"
       },
       "description": "Manage service level agreement policies that define response and resolution time targets",
-      "empty": "No SLA policies found. Click \"Add policy\" to create your first policy.",
+      "empty": "No SLA policies found. Click \"New policy\" to create your first policy.",
       "errors": {
         "deleteFailed": "Failed to delete policy. Please try again.",
         "loadFailed": "Failed to load SLA policies. Please try again.",
@@ -5701,8 +5704,7 @@
         "update": "Update",
         "adding": "Adding...",
         "createDefault": "Create default schedule",
-        "createCustom": "Create custom schedule",
-        "addSchedule": "Add schedule",
+        "addSchedule": "New schedule",
         "addHoliday": "Add holiday"
       },
       "fields": {
@@ -5780,7 +5782,7 @@
         "searchPlaceholder": "Search asset types…"
       },
       "actions": {
-        "addType": "Add asset type",
+        "addType": "New asset type",
         "edit": "Edit",
         "delete": "Delete",
         "cancel": "Cancel",
@@ -5940,7 +5942,7 @@
         "hide": "Hide manual entry"
       },
       "actions": {
-        "add": "Add agent",
+        "add": "New agent",
         "change": "Change",
         "connectWith": "Connect with {{provider}}",
         "openMenu": "Open agent actions",

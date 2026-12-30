@@ -168,6 +168,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
   // Core state
   const [step, setStep] = useState<ImportStep>('upload');
   const [file, setFile] = useState<File | null>(null);
+  // LEVERAGE: Adopt decodeSpreadsheetBytes from @alga-psa/core/csvFile for automatic encoding detection.
   const csv = useCsvFile();
   const { contents, clear: clearCsv } = csv;
   // LEVERAGE: pattern spreadsheet-column-mapping — hand-rolled header-to-field mapping step; see SpreadsheetColumnMappingStep (packages/ui), used first by the price book import.
@@ -1244,6 +1245,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                   {
                     title: '',
                     dataIndex: 'status',
+                    keep: 1,
                     render: (value: boolean) =>
                       value ? (
                         <div className="flex justify-center">
@@ -1259,12 +1261,13 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                         </div>
                       ),
                   },
-                  { title: t('importDialog.preview.columns.row', { defaultValue: 'Row' }), dataIndex: 'rowNumber' },
-                  { title: t('fields.title', { defaultValue: 'Title' }), dataIndex: 'title' },
-                  { title: t('fields.client', { defaultValue: 'Client' }), dataIndex: 'client' },
+                  { title: t('importDialog.preview.columns.row', { defaultValue: 'Row' }), dataIndex: 'rowNumber', keep: 4 },
+                  { title: t('fields.title', { defaultValue: 'Title' }), dataIndex: 'title', keep: 'always' },
+                  { title: t('fields.client', { defaultValue: 'Client' }), dataIndex: 'client', keep: 3 },
                   {
                     title: t('importDialog.preview.columns.issues', { defaultValue: 'Issues' }),
                     dataIndex: 'issues',
+                    keep: 2,
                     width: '35%',
                     render: (_value: unknown, record: Record<string, unknown>) => {
                       const recordErrors = (record.errors || []) as string[];

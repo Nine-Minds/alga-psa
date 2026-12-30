@@ -860,7 +860,8 @@
             "scheduled": "Gepland"
           },
           "title": "Synchronisatiegeschiedenis",
-          "description": "Elke synchronisatierun en wat die heeft gewijzigd. Filter de lijst en exporteer deze als CSV."
+          "description": "Elke synchronisatierun en wat die heeft gewijzigd. Filter de lijst en exporteer deze als CSV.",
+          "previewsHidden": "Previews verborgen"
         },
         "lastRun": {
           "columns": {
@@ -1510,7 +1511,7 @@
       },
       "setup": {
         "appRegistration": {
-          "addButton": "App-registratie toevoegen",
+          "addButton": "Nieuwe app-registratie",
           "bindFailed": "De gekozen Microsoft-app voor Entra kon niet worden opgeslagen.",
           "emptyBody": "De directe verbinding draait op de Microsoft-app-registratie van uw eigen organisatie. Registreer een multitenant-app in uw partnertenant, voeg de Entra-redirect URI toe en verleen beheerderstoestemming voor ManagedTenants.Read.All en Directory.Read.All.",
           "label": "Microsoft-app-registratie",
@@ -2555,7 +2556,7 @@
         },
         "actions": {
           "entraLink": "Microsoft Entra",
-          "newProfile": "Nieuw profiel",
+          "newProfile": "Nieuwe app-registratie",
           "openTeamsSetup": "Teams-installatie openen",
           "refresh": "Vernieuwen",
           "resetProviders": "Microsoft-providers resetten",
@@ -4098,7 +4099,7 @@
           "labelPlaceholder": "Bijvoorbeeld: Acme-fabric",
           "keyField": "API-sleutel",
           "addKey": "Sleutel toevoegen",
-          "addAnother": "Nog een sleutel toevoegen",
+          "addAnother": "Sleutel toevoegen",
           "cancel": "Annuleren",
           "replaceKey": "Sleutel vervangen",
           "replaceTitle": "Sleutel vervangen: {{label}}",
@@ -4554,7 +4555,7 @@
       },
       "msp": {
         "actions": {
-          "add": "Toevoegen",
+          "add": "Domein toevoegen",
           "refresh": "Vernieuwen",
           "request": "Aanvragen",
           "resetChallenge": "Challenge resetten",
@@ -4863,7 +4864,11 @@
             "botProfileManifest": "Genereer het Teams-app-pakket opnieuw zodat de bot-ID overeenkomt met het voor Teams geselecteerde Microsoft-profiel.",
             "userLinkage": "Koppel uw Microsoft-account in uw profielinstellingen.",
             "conversationReference": "Open de AlgaPSA-bot in Teams en stuur er eerst een willekeurig bericht naartoe, en probeer het daarna opnieuw.",
-            "deliveryFailure": "Bekijk de meest recente Teams-leveringsfout en probeer het opnieuw nadat u de oorzaak heeft verholpen."
+            "deliveryFailure": "Bekijk de meest recente Teams-leveringsfout en probeer het opnieuw nadat u de oorzaak heeft verholpen.",
+            "transcriptAccess": "Open in het Teams-beheercentrum Meetings > Meeting settings > Transcript API access en schakel \"Microsoft Graph access\" in.",
+            "speakerAttribution": "Open in het Teams-beheercentrum Meetings > Meeting settings > Transcript API access, selecteer Configure en schakel \"Include speaker attribution\" in.",
+            "transcriptConsent": "Verleen in Microsoft Entra beheerderstoestemming voor OnlineMeetingTranscript.Read.All en controleer het Teams-toepassingstoegangsbeleid voor de organisator van de vergadering.",
+            "recordingConsent": "Verleen in Microsoft Entra beheerderstoestemming voor OnlineMeetingRecording.Read.All en controleer het Teams-toepassingstoegangsbeleid voor de organisator van de vergadering."
           },
           "channelReadiness": {
             "title": "Kanaalgereedheid & test-ticketkaart",
@@ -4906,6 +4911,13 @@
               "eeUnavailable": "Microsoft Teams-integratie is alleen beschikbaar in Enterprise Edition.",
               "skipped": "Teams test-ticketkaart is overgeslagen."
             }
+          },
+          "recordingCapture": {
+            "transcriptAccessDisabled": "Microsoft weigert vergadertranscripties omdat \"Microsoft Graph access\" is uitgeschakeld in het Teams-beheercentrum. Opnamen worden nog steeds opgeslagen.",
+            "speakerAttributionDisabled": "Vergadertranscripties worden zonder sprekersnamen opgeslagen omdat \"Include speaker attribution\" is uitgeschakeld in het Teams-beheercentrum.",
+            "transcriptPermissionDenied": "Microsoft weigert AlgaPSA toegang tot vergadertranscripties.",
+            "recordingPermissionDenied": "Microsoft weigert AlgaPSA toegang tot vergaderopnamen.",
+            "affected": "Getroffen vergaderingen in de afgelopen 7 dagen: {{total}}."
           }
         },
         "meetings": {
@@ -5044,8 +5056,7 @@
           "filter": {
             "surfaceLabel": "Oppervlak",
             "surfaceAll": "Alle oppervlakken",
-            "actionLabel": "Actie-id",
-            "actionPlaceholder": "bijv. assign_ticket"
+            "actionLabel": "Actie-id"
           },
           "surface": {
             "bot": "Bot",

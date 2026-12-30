@@ -2,13 +2,14 @@
  * Server-only entry of the conversation engine (knex). Client code imports
  * `@alga-psa/conversations`, which carries types and constants only.
  *
- * Importing it registers the Community conversation kind and `ticket-conversations`
- * participation. It opens no connection. The owner's access provider is registered by the owning
+ * Importing it registers the Community conversation kind, the conversation file owner and
+ * `ticket-conversations` participation. It opens no connection. The owner's access provider is registered by the owning
  * package (`@alga-psa/tickets/lib/conversations/registerTicketConversationAccess`); without one
  * every record is denied.
  */
 import { INTERNAL_CONVERSATION_KIND, registerConversationKind } from './kinds';
 import './participation';
+import './files/conversationOwner';
 
 registerConversationKind(INTERNAL_CONVERSATION_KIND);
 
@@ -22,6 +23,9 @@ export {
   TICKET_CONVERSATIONS_CAPABILITY, ticketConversationParticipants, registerTicketConversationsParticipation,
 } from './participation';
 export { assertMentionsReadable, publishConversationMessage } from './messages';
+export { prepareConversationMessageFiles } from './messageFiles';
+export { registerConversationFileOwnerAccess } from './files/conversationOwner';
+export { ConversationFileError, isConversationFileError, type ConversationFileErrorCode } from './files/errors';
 export { recordConversationMessageAttention, type ConversationMessageAttention } from './attention';
 export {
   listConversationAttention, acknowledgeConversationMessages, setConversationFollowing, setConversationStatus,
@@ -31,3 +35,4 @@ export {
   registerConversationDraftExtensionField, saveConversationDraft, savePreparedConversationDraft,
 } from './drafts';
 export { reconcileConversationMessageEvents } from './messageWorkflowDelivery';
+export { registerConversationNotificationDispatcher, type ConversationNotificationKey } from './messageNotificationDispatch';

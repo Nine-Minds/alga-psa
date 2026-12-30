@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useState } from 'react';
 import type { IProjectPhase } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Upload } from 'lucide-react';
 import PhaseListItem from './PhaseListItem';
 import { getServices } from '../actions/serviceCatalogActions';
@@ -201,22 +202,21 @@ export const ProjectPhases: React.FC<ProjectPhasesProps> = ({
       <div className={styles.phasesPanelHeader}>
         <h2 className="text-xl font-bold mb-2">{t('projectPhases.title', 'Project phases')}</h2>
         <div className="flex gap-2 flex-wrap">
-          {!createHidden && <Button
+          {!createHidden && <CreateButton
             id="add-task-button"
             onClick={onAddTask}
             size="sm"
-            disabled={!selectedPhase || isAddingTask}
-          >
-            {isAddingTask ? t('projectPhases.adding', 'Adding...') : t('projectPhases.addTask', 'Add task')}
-          </Button>}
+            disabled={!selectedPhase}
+            busy={isAddingTask}
+            label={t('projectPhases.addTask', 'Add task')}
+          />}
           {viewMode !== 'billing' && !createHidden && (
-            <Button
+            <CreateButton
               id="add-phase-button"
               onClick={onAddPhase}
               size="sm"
-            >
-              {t('projectPhases.addPhase', 'Add phase')}
-            </Button>
+              label={t('projectPhases.addPhase', 'Add phase')}
+            />
           )}
           {viewMode !== 'billing' && !createHidden && onImport && (
             <Button

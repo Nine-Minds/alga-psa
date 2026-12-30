@@ -41,7 +41,6 @@ describe('FixedFeeServicesStep i18n wiring contract', () => {
       'wizardFixed.explainer.title',
       'wizardFixed.explainer.description',
       'wizardFixed.baseRate.label',
-      'wizardFixed.baseRate.placeholder',
       'wizardFixed.baseRate.hint',
       'wizardFixed.proration.label',
       'wizardFixed.proration.tooltip',

@@ -44,13 +44,10 @@
     "all": "Alla livscykelfaser"
   },
   "clientsPage": {
-    "filterByLifecycle": "Filtrera efter livscykel",
-    "lifecycleFilterLabel": "Livscykelfilter",
     "title": "Kundsida",
     "description": "Huvudsida för kundhantering med sökning, filter och kort- eller listvy över kunder",
     "searchPlaceholder": "Sök bland kunder, anteckningar, dokument och interaktioner",
-    "createClient": "Skapa kund",
-    "createClientShort": "+ Skapa kund",
+    "newClient": "Ny kund",
     "allClients": "Alla kunder",
     "activeClients": "Aktiva kunder",
     "inactiveClients": "Inaktiva kunder",
@@ -59,8 +56,6 @@
     "individuals": "Privatpersoner",
     "filterByStatus": "Filtrera efter status",
     "filterByType": "Filtrera efter typ",
-    "statusFilterLabel": "Statusfilter",
-    "clientTypeFilterLabel": "Kundtypsfilter",
     "cardsView": "Kort",
     "tableView": "Tabell",
     "loadingClients": "Läser in kunder…",
@@ -70,7 +65,6 @@
     "deleteSelectedClients": "Radera markerade kunder",
     "markAsInactive": "Markera som inaktiv",
     "markShort": "Markera",
-    "reset": "Återställ",
     "deleteResults": "Raderingsresultat",
     "associatedRecords": "Kopplade poster",
     "deleteBlockedSingle": "Det går inte att radera kunden på grund av följande kopplade poster:",
@@ -293,6 +287,7 @@
       "deleteForms": "Gruppen tas bort från följande formulär för tjänstebegäran:",
       "deleteFormNobody": "{{name}} (erbjuds inte längre till någon)",
       "create": "Skapa grupp",
+      "add": "Lägg till grupp",
       "edit": "Redigera",
       "delete": "Radera",
       "save": "Spara grupp",
@@ -604,7 +599,7 @@
       "unset": "inte angivet"
     },
     "service": {
-      "newTicket": "Nytt ärende",
+      "newTicket": "Lägg till ärende",
       "none": "Inga öppna ärenden.",
       "oldest": "äldsta öppna",
       "open": "öppna ärenden",
@@ -727,7 +722,6 @@
     "title": "Hantera kundplatser",
     "listTitle": "Platser",
     "addLocation": "Lägg till plats",
-    "addNewLocation": "Lägg till ny plats",
     "editLocation": "Redigera plats",
     "deleteLocation": "Radera plats",
     "emptyTitle": "Inga platser ännu",
@@ -904,6 +898,12 @@
     "reviewing": "Kontrollerar påverkan…",
     "confirmSave": "Bekräfta och spara",
     "reviewChanges": "Granska ändringar",
+    "profileCycles": {
+      "default": "Standardfaktureringsprofilen faktureras enligt sin egen cykel ({{cycle}}). Det här schemat gäller faktureringsprofiler utan egen cykel.",
+      "separate": "Debiteringar på fakturan för faktureringsprofilen ”{{name}}” följer den profilens cykel ({{cycle}}).",
+      "others": "Övriga återkommande debiteringar faktureras enligt det här schemat.",
+      "contractAnniversary": "Debiteringar enligt avtalets årsdag faktureras på sina egna datum."
+    },
     "impact": {
       "title": "Granska innan du tillämpar",
       "periods": "Kommande debiteringsperioder som återskapas enligt det nya schemat: {{count}} (antal berörda avtalsrader: {{lines}}).",
@@ -942,7 +942,7 @@
     "addError": "Det gick inte att lägga till avtalet för kunden",
     "deactivateError": "Det gick inte att inaktivera avtalet",
     "updateError": "Det gick inte att uppdatera avtalet",
-    "createContract": "Skapa avtal",
+    "createContract": "Lägg till avtal",
     "quickAdd": "Lägg till snabbt",
     "billingProfile": "Faktureringsprofil",
     "billingProfileUnassigned": "Inte tilldelad",
@@ -971,10 +971,8 @@
     "endDateAfterStart": "Slutdatumet måste infalla efter startdatumet",
     "endDateRequired": "Slutdatum krävs om avtalet inte löper tills vidare",
     "noticePeriodInvalid": "Uppsägningstiden i dagar måste vara ett heltal som är noll eller större",
-    "noticePeriodPlaceholder": "T.ex. 30",
     "renewalMode": "Förnyelsemetod",
     "renewalTermInvalid": "Förnyelseperioden i månader måste vara ett positivt heltal för avtal med automatisk förnyelse",
-    "renewalTermPlaceholder": "T.ex. 12",
     "startDate": "Startdatum",
     "startDateRequired": "Startdatum krävs",
     "updateAssignment": "Uppdatera tilldelning",
@@ -1244,7 +1242,7 @@
   "clientTaxRates": {
     "title": "Kundens standardskattesats",
     "assignDefaultRate": "Tilldela standardskattesats",
-    "createNewRate": "Skapa ny skattesats",
+    "createNewRate": "Ny skattesats",
     "selectAssign": "Välj skattesats att tilldela",
     "selectChange": "Välj ny standardskattesats",
     "description": "Beskrivning:",
@@ -1423,7 +1421,6 @@
   },
   "contractLines": {
     "title": "Avtalsrader",
-    "addNewPlan": "Lägg till ny avtalsrad",
     "plan": "Avtalsrad",
     "category": "Kategori",
     "startDate": "Startdatum",
@@ -1441,7 +1438,7 @@
   },
   "serviceCatalog": {
     "title": "Tjänstekatalog",
-    "addNewService": "Lägg till ny tjänst",
+    "addNewService": "Ny tjänst",
     "serviceName": "Tjänstenamn",
     "category": "Kategori",
     "defaultRate": "Standardtaxa",
@@ -1472,7 +1469,6 @@
     "loadingRegions": "Läser in regioner…",
     "loadTaxRegionsError": "Det gick inte att läsa in skatteregioner.",
     "percentageLabel": "Procent (%) *",
-    "percentagePlaceholder": "T.ex. 8,25 *",
     "regionLabel": "Skatteregion *",
     "selectRegion": "Välj skatteregion *",
     "startDateLabel": "Startdatum *",
@@ -1566,6 +1562,7 @@
       "msp": "MSP"
     },
     "attemptStatus": {
+      "returned": "Bankdebitering returnerad",
       "scheduled": "Schemalagt",
       "processing": "Behandlas",
       "succeeded": "Lyckades",
@@ -1575,7 +1572,10 @@
     },
     "cardStatus": {
       "active": "Aktivt"
-    }
+    },
+    "noticeReview": "Kontrollera e-postleveransen i leverantörens logg innan du skickar igen",
+    "bankAccount": "Amerikanskt bankkonto",
+    "changeBankAccount": "Använd det här bankkontot för automatiska betalningar"
   },
   "actions": {
     "cancel": "Avbryt",
@@ -1720,7 +1720,9 @@
         "cancelled": "Avbokat",
         "failed": "Inspelningen är inte tillgänglig",
         "recordingPending": "Väntar på inspelning"
-      }
+      },
+      "transcriptAccessDisabled": "Transkriptioner är avstängda i Microsoft Teams. Be din Teams-administratör att aktivera dem.",
+      "transcriptPermissionDenied": "Microsoft nekade åtkomst till transkriptionen. Be din Teams-administratör att kontrollera behörigheterna."
     },
     "quickAdd": {
       "clientRequired": "Välj en kund för interaktionen",
@@ -1865,12 +1867,9 @@
     },
     "feed": {
       "addInteraction": "Lägg till interaktion",
+      "newInteraction": "Ny interaktion",
       "allTypes": "Alla typer",
-      "applyFilters": "Tillämpa filter",
       "endDate": "Slutdatum",
-      "filter": "Filter",
-      "filterDialogTitle": "Filtrera interaktioner",
-      "reset": "Återställ",
       "searchPlaceholder": "Sök interaktioner",
       "startDate": "Startdatum",
       "title": "Interaktioner",
@@ -1879,7 +1878,6 @@
       "typesLoadFailed": "Det gick inte att läsa in interaktionstyperna. Försök igen."
     },
     "overall": {
-      "allContacts": "Alla kontakter",
       "allStatuses": "Alla statusar",
       "allUsers": "Alla användare",
       "columns": {
@@ -1900,15 +1898,9 @@
       "openUser": "Öppna användaren {{name}}",
       "byUser": "Av {{name}}",
       "collapse": "Fäll ihop senaste interaktioner",
-      "contactsFromClient": "Kontakter från vald kund",
-      "endTime": "Sluttid",
       "endTimeLabel": "Interaktionens sluttid",
-      "endTimePlaceholder": "Filtrera till denna sluttid",
       "expand": "Fäll ut senaste interaktioner",
-      "startTime": "Starttid",
       "startTimeLabel": "Interaktionens starttid",
-      "startTimePlaceholder": "Filtrera från denna starttid",
-      "statusPlaceholder": "Status",
       "title": "Senaste interaktioner",
       "statusesLoadFailed": "Det gick inte att läsa in interaktionsstatusarna. Försök igen."
     },
@@ -2006,7 +1998,6 @@
       },
       "drawerLoadError": "Det går inte att läsa in tillgångsuppgifterna just nu. Försök igen.",
       "expiredSuffix": "(Utgången)",
-      "filterByType": "Filtrera efter typ",
       "inventory": {
         "subtitle": "Hantera och spåra kundens alla tillgångar",
         "title": "Tillgångar"
@@ -2033,7 +2024,6 @@
         "totalAssets": "Totalt antal tillgångar",
         "upcomingMaintenance": "Kommande underhåll"
       },
-      "typePlaceholder": "Alla tillgångstyper…",
       "types": {
         "all": "Alla tillgångstyper",
         "mobileDevice": "Mobil enhet",
@@ -2050,6 +2040,7 @@
       },
       "groups": {
         "newGroup": "Ny grupp",
+        "addGroup": "Lägg till grupp",
         "drawerTitle": "Tillgångsgrupp",
         "name": "Namn",
         "kind": "Typ",
@@ -2070,12 +2061,7 @@
     "tickets": {
       "addTicket": "Lägg till ärende",
       "filters": {
-        "allAssignees": "Alla ansvariga",
-        "allPriorities": "Alla prioriteter",
-        "categoryPlaceholder": "Alla kategorier",
-        "reset": "Återställ",
-        "searchPlaceholder": "Sök ärenden…",
-        "statusPlaceholder": "Välj status"
+        "searchPlaceholder": "Sök ärenden…"
       },
       "loadMore": {
         "label": "Ladda fler ärenden",
@@ -2182,11 +2168,18 @@
     },
     "cardExpiry": ", giltigt t.o.m. {{month}}/{{year}}",
     "legacyPaymentTerms": "”{{value}}” är inte ett känt betalningsvillkor och har aldrig tillämpats. Det rensas när du sparar.",
+    "billingCycleHint": "Avtalsrader som faktureras på den här profilen debiterar sitt pris en gång per cykel. Gäller när profilen faktureras separat eller är standardprofilen.",
+    "legacyBillingCycle": "”{{value}}” är inte en känd faktureringscykel och har aldrig tillämpats. Den rensas när du sparar.",
     "cardOnFile": "{{type}} som slutar på {{last4}}{{expiry}}",
     "tenantDefaultValue": "Hyresgästens standard: {{value}}",
     "usingClientCopyList": "Kundens lista används. Lägg till någon här om profilen ska ha en egen lista.",
     "noInvoiceCopies": "Skicka inga kopior för den här profilen",
-    "noInvoiceCopiesHint": "Fakturor på den här profilen går bara till huvudmottagaren. När du sparar töms profilens lista."
+    "noInvoiceCopiesHint": "Fakturor på den här profilen går bara till huvudmottagaren. När du sparar töms profilens lista.",
+    "cadenceImpact": {
+      "lines": "Faktureringscykeln ändras för {{count}} avtalsrad(er): tidigare {{previousCycle}}, nu {{cycle}}.",
+      "perPeriodRates": "{{count}} av dem debiterar ett pris per period. Priset räknas inte om: varje rad debiterar nu hela beloppet varje {{cycle}} period.",
+      "shortFirstPeriod": "{{count}} avtalsrad(er) får en kortare första period till fullt pris. Den första är {{start}} – {{end}}."
+    }
   },
   "invoiceCopyRecipients": {
     "label": "Skicka även fakturor till",
@@ -2246,14 +2239,12 @@
     "creditSwitch": "Aviseringar om förbetalda tillgodohavanden",
     "creditSwitchHelp": "Avisera när tillgängliga förbetalda tillgodohavanden understiger det angivna tröskelvärdet",
     "creditThreshold": "Tröskelvärde för tillgodohavande",
-    "creditThresholdPlaceholder": "T.ex. 500,00",
     "creditThresholdHelp": "Återstående förbetalt tillgodohavande som utlöser en avisering",
     "creditCurrency": "Valuta",
     "creditAmountError": "Ange ett positivt tröskelvärde för tillgodohavandet",
     "bucketSwitch": "Aviseringar om timpottförbrukning",
     "bucketSwitchHelp": "Avisera när förbrukningen av en förbetald timpott når den angivna nivån",
     "bucketPercent": "Förbrukningströskel (%)",
-    "bucketPercentPlaceholder": "T.ex. 80",
     "bucketPercentHelp": "Procentandel av timpottens kapacitet som utlöser en avisering",
     "percentRangeError": "Ange ett heltal från 1 till 100",
     "notifyClient": "Skicka även e-post till kundens fakturamottagare",
@@ -2394,7 +2385,12 @@
       "selectionNotThisClient": "En av de valda faktureringsprofilerna tillhör inte kunden.",
       "ignoredPaymentTerm": "Det okända betalningsvillkoret ”{{value}}” ignorerades.",
       "invalidPaymentTerms": "Välj ett av de listade betalningsvillkoren.",
-      "invalidPaymentMethod": "Välj en av de listade betalningsmetoderna."
+      "invalidPaymentMethod": "Välj en av de listade betalningsmetoderna.",
+      "invalidBillToLocation": "Faktureringsplatsen tillhör inte kunden.",
+      "invalidBillingContact": "Faktureringskontakten tillhör inte kunden.",
+      "invalidInvoiceTemplate": "Fakturamallen finns inte.",
+      "defaultCannotBeUnset": "En kund måste alltid ha en standardfaktureringsprofil. Ange en annan profil som standard i stället.",
+      "invalidBillingCycle": "Välj en av de listade faktureringscyklerna."
     },
     "clientMerge": {
       "blocked": "Den här sammanslagningen kan inte genomföras.",
@@ -2474,7 +2470,7 @@
     "seesTicketsColumn": "Ser profilens ärenden",
     "noContacts": "Kunden har inga kontakter.",
     "noProfile": "Ingen profil",
-    "contractsDescription": "Om ett avtal flyttas med sina ursprungliga datum ändras ingen faktureringsperiod. En övergång avslutar avtalet hos den gamla kunden och startar en kopia hos målkunden från det datum du väljer.",
+    "contractsDescription": "En övergång avslutar avtalet hos den gamla kunden och startar en kopia hos målkunden från det datum du väljer. Faktureringsperioderna ändras inte, om inte en avtalsrad byter faktureringscykel, vilket visas här.",
     "noContracts": "Kunden har inga avtal.",
     "unnamedContract": "Avtal",
     "openEnded": "löpande",

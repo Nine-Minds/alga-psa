@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CurrencyPicker from '@alga-psa/ui/components/CurrencyPicker';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
@@ -13,8 +15,8 @@ import {
   deleteContractTemplatePriceSet,
   type ContractTemplatePricing,
 } from '@alga-psa/billing/actions/contractTemplatePriceSetActions';
-import { TemplateAmountInput } from './TemplateAmountInput';
 import { useTemplateMoney } from './useTemplateMoney';
+import { minorUnitsToTypedAmount, typedAmountToMinorUnits } from '../../../lib/typedAmount';
 
 interface TemplatePricingSectionProps {
   templateId: string;
@@ -189,13 +191,18 @@ export function TemplatePricingSection({ templateId, reloadToken }: TemplatePric
                     <td className="px-2 py-2 text-muted-foreground">{baseMoney(slot.base_amount)}</td>
                     {currencies.map((currency) => (
                       <td key={currency} className="px-2 py-2">
-                        <TemplateAmountInput
+                        <CurrencyInput
                           id={`template-pricing-${currency}-${slot.slot_key}`}
-                          currency={currency}
-                          valueCents={drafts[currency]?.[slot.slot_key]}
+                          currencyCode={currency}
+                          min={0}
+                          value={minorUnitsToTypedAmount(drafts[currency]?.[slot.slot_key], currency)}
                           disabled={!canEdit || busy}
                           aria-label={`${slot.label} ${currency}`}
-                          onCommit={(cents) => setAmount(currency, slot.slot_key, cents)}
+                          onChange={(amount) => {
+                            const minor = amount === undefined ? undefined : typedAmountToMinorUnits(amount, currency);
+                            // More decimals than the currency has: not taken, never rounded.
+                            if (amount === undefined || minor !== undefined) setAmount(currency, slot.slot_key, minor);
+                          }}
                         />
                       </td>
                     ))}
@@ -215,9 +222,13 @@ export function TemplatePricingSection({ templateId, reloadToken }: TemplatePric
                 placeholder={t('templateDetail.pricing.addCurrency', { defaultValue: 'Add currency' })}
               />
             </div>
-            <Button id="template-pricing-add-btn" variant="outline" disabled={!newCurrency || busy} onClick={addCurrency}>
-              {t('templateDetail.pricing.addCurrency', { defaultValue: 'Add currency' })}
-            </Button>
+            <CreateButton
+              id="template-pricing-add-btn"
+              variant="outline"
+              disabled={!newCurrency || busy}
+              onClick={addCurrency}
+              label={t('templateDetail.pricing.addCurrency', { defaultValue: 'Add currency' })}
+            />
           </div>
         )}
       </CardContent>

@@ -107,6 +107,7 @@ export default function KBImportDialog({ isOpen, onClose, onImportComplete }: KB
         }));
         continue;
       }
+      // LEVERAGE: Adopt decodeSpreadsheetBytes from @alga-psa/core/csvFile for automatic encoding detection.
       const content = await file.text();
       newFiles.push({ name: file.name, content, size: file.size });
     }

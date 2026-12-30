@@ -15,6 +15,14 @@ export interface BaseColumnDefinition<T> {
    * It also replaces the default 96px floor for that column.
    */
   minWidth?: string;
+  /**
+   * Which columns stay when the table is too narrow for all of them.
+   * `'always'`: never hidden (row actions, selection, the column that names the record).
+   * A number: place in the keep order; 1 stays longest, the highest number leaves first.
+   * Unset: leaves before every numbered column, rightmost first. A selection column, the
+   * first data column and a trailing actions column are kept without a mark.
+   */
+  keep?: 'always' | number;
   /** Optional class for header th */
   headerClassName?: string;
   /** Optional class for body td */
@@ -43,9 +51,15 @@ export interface DataTableProps<T> {
   columns: ColumnDefinition<T>[];
   pagination?: boolean;
   onRowClick?: (record: T) => void;
+  /**
+   * The page, held by the caller (server paging). Leave it out and the table owns page and size:
+   * it goes to page 1 on a size or sort change and never stays past the last row.
+   */
   currentPage?: number;
   onPageChange?: (page: number) => void;
   pageSize?: number;
+  /** A table that owns its page goes to page 1 when this changes, e.g. the filter of the rows. */
+  resetPageKey?: string | number;
   totalItems?: number;
   editableConfig?: EditableConfig;
   /** Custom class name for table rows */
@@ -79,9 +93,9 @@ export interface DataTableProps<T> {
   columnSizing?: Record<string, number>;
   /** Reports every column width change, controlled or not. */
   onColumnSizingChange?: (columnSizing: Record<string, number>) => void;
-  /** Controlled "Show all" columns state. Wins over the saved per-id value while passed. */
+  /** Controlled state of the hidden-columns button ("Show all"). Wins over the saved per-id value while passed. */
   showAllColumns?: boolean;
-  /** Called when the user clicks "Show all" / "Show less". */
+  /** Called when the user clicks the hidden-columns button in the header row. */
   onShowAllColumnsChange?: (showAll: boolean) => void;
   /**
    * Controlled column visibility by column id. `false` removes the column

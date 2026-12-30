@@ -12,3 +12,4 @@ export * from './publication';
 export * from './descriptors';
 export * from './retention';
 export * from './cleanup';
+export * from './ownerDeletion';

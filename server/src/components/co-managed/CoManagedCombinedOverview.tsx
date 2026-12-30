@@ -52,20 +52,20 @@ export default function CoManagedCombinedOverview({ search, admitted, showPool =
       render: (_value, row) => admitted
         ? <Link id={`co-managed-overview-client-${row.key}`} className="font-semibold text-[rgb(var(--color-primary-700))] hover:underline" href={hrefFor(row)}>{name(row)}</Link>
         : <span className="font-semibold">{name(row)}</span> },
-    { title: t('coManaged.overview.accessType', { defaultValue: 'Access type' }), dataIndex: 'shape', sortable: false,
+    { title: t('coManaged.overview.accessType', { defaultValue: 'Access type' }), dataIndex: 'shape', keep: 2, sortable: false,
       render: (_value, row) => <span className="inline-flex items-center gap-2">
         {row.shape === 'seat'
           ? t('coManaged.seat.chooser.seat', { defaultValue: 'Seat' })
           : t('coManaged.seat.chooser.workspace', { defaultValue: 'Workspace' })}
         {row.trial && <Badge variant="info" size="sm">{t('coManaged.overview.trialBadge', { defaultValue: 'Free trial' })}</Badge>}
       </span> },
-    { title: t('coManaged.overview.state', { defaultValue: 'State' }), dataIndex: 'state', sortable: false,
+    { title: t('coManaged.overview.state', { defaultValue: 'State' }), dataIndex: 'state', keep: 1, sortable: false,
       render: (_value, row) => row.shape === 'seat'
         ? t(`coManaged.seat.states.${row.state}`, { defaultValue: row.state })
         : t(`coManaged.provisioning.states.${row.state}`, { defaultValue: row.state }) },
-    { title: t('coManaged.overview.seatsUsed', { defaultValue: 'Seats used' }), dataIndex: 'usedSeats', sortable: false,
+    { title: t('coManaged.overview.seatsUsed', { defaultValue: 'Seats used' }), dataIndex: 'usedSeats', keep: 3, sortable: false,
       render: (_value, row) => row.usedSeats ?? '—' },
-    { title: t('coManaged.overview.seatsAllocated', { defaultValue: 'Seats allocated' }), dataIndex: 'seats', sortable: false,
+    { title: t('coManaged.overview.seatsAllocated', { defaultValue: 'Seats allocated' }), dataIndex: 'seats', keep: 4, sortable: false,
       render: (_value, row) => row.trial
         ? t('coManaged.overview.trialSeats', { total: row.seats, defaultValue: '{{total}} (trial)' })
         : row.seats },

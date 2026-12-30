@@ -306,6 +306,7 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
     {
       title: t('integrations.rmm.ninjaone.columns.company', { defaultValue: 'Alga company' }),
       dataIndex: 'client_id',
+      keep: 1,
       minWidth: '220px',
       sortable: false,
       render: (_v, mapping) => {
@@ -332,6 +333,7 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
     {
       title: t('integrations.rmm.ninjaone.columns.defaultContact', { defaultValue: 'Default contact' }),
       dataIndex: 'default_contact_id',
+      keep: 5,
       minWidth: '220px',
       sortable: false,
       render: (_v, mapping) => {
@@ -359,6 +361,7 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
       // FR-D8: what sync does with the device's signed-in user.
       title: t('integrations.rmm.peopleMode.label', { defaultValue: 'People' }),
       dataIndex: 'contact_assignment_mode',
+      keep: 4,
       minWidth: '150px',
       sortable: false,
       render: (_v, mapping) => (
@@ -374,6 +377,7 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
       // F090: which profile this organization's alert tickets bill to.
       title: t('integrations.rmm.billingProfile.label', { defaultValue: 'Billing profile' }),
       dataIndex: 'billing_profile_id',
+      keep: 6,
       minWidth: '150px',
       sortable: false,
       render: (_v, mapping) => (
@@ -388,6 +392,7 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
     {
       title: t('integrations.rmm.ninjaone.columns.autoSync', { defaultValue: 'Auto-sync' }),
       dataIndex: 'auto_sync_assets',
+      keep: 2,
       minWidth: '80px',
       sortable: false,
       headerClassName: 'text-center',
@@ -411,6 +416,7 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
       title: t('integrations.rmm.ninjaone.columns.status', { defaultValue: 'Status' }),
       id: 'mapping_status',
       dataIndex: 'client_id',
+      keep: 3,
       minWidth: '90px',
       sortable: false,
       width: '4rem',
