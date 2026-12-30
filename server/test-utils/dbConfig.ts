@@ -515,6 +515,17 @@ async function ensureAppRole(admin: Knex, appUser: string, appPassword: string):
   $$;`);
 }
 
+/**
+ * For suites that create a database of their own and migrate it. The role is
+ * server-wide, so without this they pass only after some other suite created it.
+ * An existing role, and its password, is left alone.
+ */
+export async function ensureTestAppRole(admin: Knex, appUser = process.env.DB_USER_SERVER || 'app_user'): Promise<void> {
+  const existing = await admin.raw('SELECT 1 FROM pg_roles WHERE rolname = ?', [appUser]);
+  if (existing.rows.length > 0) return;
+  await ensureAppRole(admin, appUser, await resolveDbSecret('db_password_server', 'DB_PASSWORD_SERVER', 'postpass123'));
+}
+
 async function databaseExists(admin: Knex, name: string): Promise<boolean> {
   const result = await admin.raw('SELECT 1 FROM pg_database WHERE datname = ?', [name]);
   return result.rows.length > 0;
