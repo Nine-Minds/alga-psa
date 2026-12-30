@@ -36,23 +36,6 @@ export interface PortalNotice {
 }
 
 /**
- * The session user's client: user -> contact_id -> contacts.client_id. Takes no client id from
- * anyone. Internal users, users without a contact, and contacts without a client all give null.
- */
-export async function resolveSessionClientId(
-  conn: Conn,
-  tenant: string,
-  user: { user_type?: string; contact_id?: string | null },
-): Promise<string | null> {
-  if (user.user_type !== 'client' || !user.contact_id) return null;
-  const contact = await tenantDb(conn, tenant)
-    .table('contacts')
-    .where({ contact_name_id: user.contact_id })
-    .first('client_id');
-  return (contact?.client_id as string | null | undefined) ?? null;
-}
-
-/**
  * Constrains a query over `client_portal_notices as n` to notices live at `now` whose audience
  * includes `clientId`: audience_type 'all', OR a client target for it, OR a tag target whose
  * tag is mapped to it. Tenant is applied to every table involved.

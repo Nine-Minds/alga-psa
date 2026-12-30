@@ -6,6 +6,7 @@ import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import { permissionError, type ActionPermissionErrorShape } from '@alga-psa/ui/lib/errorHandling';
 import { isUuidShaped } from '@alga-psa/validation';
 import type { Knex } from 'knex';
+import { canAccessClientPortal, getClientIdFromPortalSession } from '../../lib/clientAuth';
 import type { IUserWithRoles } from '@alga-psa/types';
 import {
   NOTICE_AUDIENCE_TYPES,
@@ -32,7 +33,6 @@ import {
 import {
   dismissPortalNotice,
   listPortalNotices,
-  resolveSessionClientId,
   type PortalNotice,
 } from '../../lib/clientPortalNoticesPortalDb';
 
@@ -227,8 +227,9 @@ export type DismissClientPortalNoticeResult =
  * resolveNoticeContent(content, userLocale). Users with no client get [].
  */
 export const getActiveClientPortalNotices = withAuth(async (user, { tenant }): Promise<PortalNotice[]> => {
+  if (!canAccessClientPortal(user)) return [];
   const { knex } = await createTenantKnex();
-  const clientId = await resolveSessionClientId(knex, tenant, user);
+  const clientId = await getClientIdFromPortalSession(knex, user, tenant);
   if (!clientId) return [];
   return listPortalNotices(knex, tenant, user.user_id, clientId, new Date());
 });
@@ -240,8 +241,9 @@ export const getActiveClientPortalNotices = withAuth(async (user, { tenant }): P
  */
 export const dismissClientPortalNotice = withAuth(async (user, { tenant }, noticeId: string): Promise<DismissClientPortalNoticeResult> => {
   if (!isUuidShaped(noticeId)) return { success: false, code: 'not_found' };
+  if (!canAccessClientPortal(user)) return { success: false, code: 'not_found' };
   const { knex } = await createTenantKnex();
-  const clientId = await resolveSessionClientId(knex, tenant, user);
+  const clientId = await getClientIdFromPortalSession(knex, user, tenant);
   if (!clientId) return { success: false, code: 'not_found' };
   const outcome = await dismissPortalNotice(knex, tenant, user.user_id, clientId, noticeId, new Date());
   if (outcome === 'dismissed') return { success: true };
