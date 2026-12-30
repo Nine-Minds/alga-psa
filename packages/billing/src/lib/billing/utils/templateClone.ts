@@ -6,6 +6,7 @@ import { tenantDb } from '@alga-psa/db';
 import type { IContractTemplateLine } from '@alga-psa/types';
 import { cloneTemplateLinePools, cloneTemplateLinePrepaidBlock, cloneTemplateServiceFixedConfig } from '@alga-psa/shared/billingClients/templateClone';
 import { legacyCloneAmountReader, type ResolvedTemplateAmounts } from '@alga-psa/shared/billingClients/templateAmounts';
+import { assertBundledServiceRatesAreBilled } from '@alga-psa/shared/billingClients/bundledServiceRateRule';
 import { DEFAULT_HOURLY_MINUTES } from '../../../constants/billing';
 
 // LEVERAGE: pattern template-clone-substrate — older, divergent template->contract clone. The faithful one is cloneTemplateLineToContract in packages/billing/src/repositories/contractLineRepository.ts (alga-2026-0002371).
@@ -100,6 +101,9 @@ export async function cloneTemplateContractLine(
         updated_at: trx.fn.now()
       });
   }
+
+  // Judged against the line rate just written.
+  await assertBundledServiceRatesAreBilled(trx, tenant, contractLineId);
 
   return { appliedCustomRate };
 }

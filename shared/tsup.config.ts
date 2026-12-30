@@ -160,6 +160,7 @@ export default defineConfig({
     'billingClients/weightedBurn': 'billingClients/weightedBurn.ts',
     'billingClients/drawAdjustments': 'billingClients/drawAdjustments.ts',
     'billingClients/templateClone': 'billingClients/templateClone.ts',
+    'billingClients/bundledServiceRateRule': 'billingClients/bundledServiceRateRule.ts',
     'billingClients/templateAmounts': 'billingClients/templateAmounts.ts',
     'billingClients/ticketProjectAttribution': 'billingClients/ticketProjectAttribution.ts',
     'billingClients/renewalTicket': 'billingClients/renewalTicket.ts',
