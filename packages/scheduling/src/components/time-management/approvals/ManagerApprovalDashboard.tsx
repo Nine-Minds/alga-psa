@@ -295,7 +295,7 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
             title: t('managerDashboard.columns.status', { defaultValue: 'Status' }),
             dataIndex: 'approval_status',
             keep: 2,
-            width: '20%',
+            kind: 'status',
             // Badge variants align with TimeSheetApproval.tsx statusConfig
             render: (status) => {
               const badgeMap: Record<string, { variant: 'secondary' | 'success' | 'warning' | 'outline'; label: string }> = {
@@ -310,7 +310,8 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
           {
             title: t('managerDashboard.columns.actions', { defaultValue: 'Actions' }),
             dataIndex: 'actions',
-            width: '15%',
+            // Row buttons cannot end in "…": wide enough for them in every language.
+            minWidth: '250px',
             sortable: false, // Non-data column, sorting disabled
             render: (_, record) => (
               <div className="flex gap-2">

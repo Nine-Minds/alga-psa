@@ -807,9 +807,8 @@ function InboundWebhooksListView() {
       title: t('security.webhooks.inbound.list.columns.actions'),
       dataIndex: 'inboundWebhookId',
       keep: 'always',
+      kind: 'actions',
       sortable: false,
-      width: '64px',
-      minWidth: '64px',
       render: (_value, webhook) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -1000,7 +999,6 @@ function InboundWebhooksListView() {
       dataIndex: 'deliveryId',
       keep: 'always',
       sortable: false,
-      width: '80px',
       minWidth: '80px',
       render: (_value, delivery) => (
         <Button
@@ -2565,9 +2563,8 @@ function OutboundWebhooksSetup() {
       title: t('security.webhooks.list.columns.actions'),
       dataIndex: 'webhookId',
       keep: 'always',
+      kind: 'actions',
       sortable: false,
-      width: '64px',
-      minWidth: '64px',
       render: (_value, webhook) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

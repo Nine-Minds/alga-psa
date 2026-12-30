@@ -314,6 +314,7 @@ export function StockLocationsManager({
     {
       title: t('common.name', 'Name'),
       dataIndex: 'name',
+      kind: 'name',
       // The row's identity — give it weight so it out-ranks the data beside it (matches siblings).
       // The single default is marked here as a badge rather than burning a near-empty column on it,
       // and the address (where to drive) sits beneath as a muted second line when present.
@@ -377,6 +378,7 @@ export function StockLocationsManager({
     {
       title: t('common.status', 'Status'),
       dataIndex: 'is_active',
+      kind: 'status',
       keep: 2,
       render: (v: any) => (
         <Badge variant={(v ? 'success' : 'secondary') as BadgeVariant} size="sm">
@@ -388,9 +390,9 @@ export function StockLocationsManager({
       title: t('common.actions', 'Actions'),
       dataIndex: 'location_id',
       keep: 'always',
-      // Width matches the sibling managers (PO 230 / SO 260) so the action cluster aligns and labels
-      // never clip — here sized for the three-verb active row (Edit · Set default · Deactivate).
-      width: '260px',
+      // Row buttons cannot end in "…": wide enough in every language for the three-verb active
+      // row (Edit · Set default · Deactivate).
+      minWidth: '460px',
       render: (_: any, rec: IStockLocation) => (
         <div className="flex gap-2">
           <Button id={`edit-location-${rec.location_id}`} variant="outline" size="sm" onClick={() => openEdit(rec)}>

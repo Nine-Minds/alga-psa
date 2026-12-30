@@ -131,12 +131,14 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
       {
         title: t('recurring.list.columns.nextDue', 'Next due'),
         dataIndex: 'next_due_at',
+        kind: 'date',
         keep: 1,
         render: (value, row) => (row.is_client_active ? formatInstant(value, i18n.language, row.time_zone) || '—' : '—'),
       },
       {
         title: t('recurring.list.columns.status', 'Status'),
         dataIndex: 'status',
+        kind: 'status',
         keep: 3,
         render: (_value, row) => (
           row.is_client_active
@@ -163,7 +165,7 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
         dataIndex: 'definition_client_id',
         keep: 'always',
         sortable: false,
-        width: '56px',
+        kind: 'actions',
         render: (_value, row) => (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

@@ -53,8 +53,8 @@ interface TicketActivityTimelineProps {
 
 const TIMELINE_NS = 'features/tickets';
 
-// DataTable's responsive fit hides any column it cannot shrink, and only a column
-// that declares `minWidth` is shrinkable (dataTableColumnFit). With a width on the
+// DataTable's responsive fit hides any column it cannot shrink, and a column with a px
+// width is shrinkable only if it declares `minWidth` (dataTableColumnFit). With a width on the
 // fixed columns and none on Event, the 620px of fixed columns left too little room
 // in the drawer and Event — the one column carrying each row's description and its
 // notification annotation — was the column dropped. Declaring a minimum on every
