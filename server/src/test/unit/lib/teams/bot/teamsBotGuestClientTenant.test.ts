@@ -535,6 +535,8 @@ describe('createTeamsGuestTicket with a client-level sender', () => {
     const [ticketInput] = createTicketWithRetryMock.mock.calls[0];
     expect(ticketInput.contact_id).toBeUndefined();
     expect(ticketInput.client_id).toBe('client-1');
+    // Not undefined: a guest's ticket never takes the client's default contact group.
+    expect(ticketInput.contact_group_id).toBeNull();
     expect(ticketInput.attributes.teams_guest_intake).toEqual({
       matched_by: 'client_entra_tenant',
       microsoft_account_id: CUSTOMER_OID,

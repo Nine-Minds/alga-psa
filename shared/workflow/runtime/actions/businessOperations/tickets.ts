@@ -459,7 +459,7 @@ export function registerTicketActions(): void {
       fields: input => [
         'title', 'description', 'client_id', 'board_id',
         ...(input.contact_id || input.use_client_default_contact ? ['contact_id'] : []),
-        ...(input.contact_group_id ? ['contact_group_id'] : []),
+        ...(input.contact_group_id || input.use_client_default_contact_group ? ['contact_group_id'] : []),
         ...(input.location_id ? ['location_id'] : []),
         // createTicketWithSideEffects supplies the board's default when omitted.
         // The default is still persisted and later returned, so it is always a write.
@@ -502,6 +502,8 @@ export function registerTicketActions(): void {
         'contact-group',
         ['client_id']
       ),
+      use_client_default_contact_group: z.boolean().default(false)
+        .describe("Share the ticket with the client's default contact group when no group is set (skipped when the client has none or the board does not share with it)"),
       title: z.string().min(1).describe('Ticket subject/title'),
       description: z.string().default('').describe('Ticket description/body'),
       board_id: withWorkflowPicker(uuidSchema, 'Board id', 'board'),
@@ -636,7 +638,9 @@ export function registerTicketActions(): void {
             description: input.description ?? '',
             client_id: input.client_id,
             contact_id: contactId ?? undefined,
-            contact_group_id: input.contact_group_id,
+            // Undefined asks for the client's default, null for none: an author opts in.
+            contact_group_id: input.contact_group_id
+              ?? (input.use_client_default_contact_group ? undefined : null),
             board_id: input.board_id,
             location_id: input.location_id ?? undefined,
             status_id: input.status_id,
