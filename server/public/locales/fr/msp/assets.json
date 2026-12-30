@@ -483,7 +483,6 @@
     "assetTag": "Numéro d'actif : {{tag}}",
     "actions": {
       "createTicket": "Ajouter un ticket",
-      "menu": "Actes",
       "refreshing": "Rafraîchissant...",
       "refreshData": "Actualiser les données",
       "rebootDevice": "Redémarrer l'appareil",

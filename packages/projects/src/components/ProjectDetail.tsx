@@ -955,7 +955,7 @@ export default function ProjectDetail({
 
     const update = () => {
       const top = el.getBoundingClientRect().top + window.scrollY;
-      el.style.minHeight = `calc(100dvh - ${top}px)`;
+      el.style.minHeight = `calc(100dvh - ${top}px - var(--ui-space-page-edge))`;
     };
 
     update();
@@ -3550,8 +3550,8 @@ export default function ProjectDetail({
           })
           : t('billing.header.tmChip', 'Time & materials');
       return (
-        <div className="mb-4 flex-shrink-0">
-          <div className="flex flex-wrap items-center gap-3">
+        <div className="mb-block flex-shrink-0">
+          <div className="flex flex-wrap items-center gap-toolbar">
             <h2 className="text-xl font-bold">{t('billing.header.title', 'Billing')}</h2>
             <span className="inline-flex items-center rounded-full bg-[rgb(var(--color-border-100))] px-2.5 py-0.5 text-xs font-semibold text-[rgb(var(--color-text-600))]">
               {modelChipLabel}
@@ -3577,7 +3577,7 @@ export default function ProjectDetail({
     // Kanban, list and timeline share one row: search, filters, the view button and the switcher.
     // It stays in place when the view changes. How the open view looks is behind the view button.
     return (
-      <div className="mb-4 space-y-3 flex-shrink-0">
+      <div className="mb-block space-y-head flex-shrink-0">
         <ListFilterToolbar
           controller={taskFilterList}
           end={<>
@@ -3601,7 +3601,7 @@ export default function ProjectDetail({
         {/* Kanban only: the selected phase, above its board */}
         {viewMode === 'kanban' && selectedPhase && (
           <div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div className="flex flex-wrap items-center gap-x-block gap-y-head">
               <h3
                 className="min-w-28 flex-[1_1_10rem] text-lg font-semibold line-clamp-2 break-words"
                 title={selectedPhase.phase_name}
@@ -3883,7 +3883,7 @@ export default function ProjectDetail({
         onDragOver={handleDragOver}
       >
         {billingIntegration && (
-          <billingIntegration.PaymentWarningBanner projectId={project.project_id} className="mb-3 flex-shrink-0" />
+          <billingIntegration.PaymentWarningBanner projectId={project.project_id} className="mb-block flex-shrink-0" />
         )}
         <div className={styles.contentWrapper}>
           {/* Phases panel - collapsible in kanban view */}

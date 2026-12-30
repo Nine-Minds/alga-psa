@@ -14,6 +14,7 @@ export const UI_CHROME_RATCHETS = [
   "ui-page-heading",
   "ui-raw-button",
   "ui-raw-label",
+  "ui-record-spacing",
   "ui-required-mark",
   "ui-settings-group",
   "ui-settings-spacing",

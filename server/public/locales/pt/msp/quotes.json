@@ -155,7 +155,6 @@
       "pdf": "PDF",
       "duplicate": "Duplicado",
       "back": "Voltar",
-      "moreActions": "Mais ações",
       "cancel": "Cancelar",
       "previewPdf": "Visualizar PDF",
       "convertToSalesOrder": "Converter em pedido de venda",
@@ -164,7 +163,6 @@
     },
     "headings": {
       "editQuote": "Editar cotação",
-      "editTemplate": "Editar modelo de cotação",
       "newQuote": "Nova cotação",
       "newTemplate": "Novo modelo de cotação",
       "quote": "Cotação",
@@ -278,16 +276,13 @@
       "newTemplate": "Novo modelo de cotação",
       "editQuote": "Editar cotação",
       "newQuote": "Nova cotação",
-      "version": "v{{version}}",
-      "quoteTotalLabel": "Cotação total",
-      "totalsError": "O imposto e o total não estão atualizados: edite os itens novamente ou recarregue a página."
+      "version": "v{{version}}"
     },
     "breadcrumb": {
       "newQuote": "Nova cotação",
       "newQuoteTemplate": "Novo modelo de cotação"
     },
     "subtitle": {
-      "template": "Modelo · {{description}}",
       "forClient": "Para {{clientName}}",
       "expires": "Expira {{date}}"
     },

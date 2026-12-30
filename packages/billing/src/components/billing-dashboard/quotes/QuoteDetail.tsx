@@ -178,7 +178,8 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
   const formatBillingFrequency = useFormatBillingFrequency();
   const router = useRouter();
   const [quote, setQuote] = useState<IQuote | null>(null);
-  useRecordCrumb(quote && (quote.is_template ? quote.title : formatQuoteNumber(quote, quote.title)), {
+  useRecordCrumb(quote && (quote.title || quote.quote_number), {
+    number: quote?.title && quote.quote_number ? formatQuoteNumber(quote, quote.title) : null,
     under: quote?.is_template ? '/msp/billing?tab=quote-business-templates' : undefined,
   });
   const [clientLocations, setClientLocations] = useState<BillingLocationSummary[]>([]);

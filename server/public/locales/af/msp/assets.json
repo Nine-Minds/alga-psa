@@ -483,7 +483,6 @@
     "assetTag": "Bate-etiket: {{tag}}",
     "actions": {
       "createTicket": "Voeg ondersteuningskaartjie by",
-      "menu": "Aksies",
       "refreshing": "Verfris tans...",
       "refreshData": "Verfris data",
       "rebootDevice": "Herbegin toestel",

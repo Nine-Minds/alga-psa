@@ -155,7 +155,6 @@
       "pdf": "PDF",
       "duplicate": "Duplikuj",
       "back": "Wstecz",
-      "moreActions": "Więcej akcji",
       "cancel": "Anuluj",
       "previewPdf": "Podgląd PDF",
       "convertToSalesOrder": "Konwertuj na zamówienie sprzedaży",
@@ -164,7 +163,6 @@
     },
     "headings": {
       "editQuote": "Edytuj wycenę",
-      "editTemplate": "Edytuj szablon wyceny",
       "newQuote": "Nowa wycena",
       "newTemplate": "Nowy szablon wyceny",
       "quote": "Wycena",
@@ -278,16 +276,13 @@
       "newTemplate": "Nowy szablon oferty",
       "editQuote": "Edytuj ofertę",
       "newQuote": "Nowa oferta",
-      "version": "v{{version}}",
-      "quoteTotalLabel": "Suma oferty",
-      "totalsError": "Podatek i suma są nieaktualne – edytuj pozycje ponownie lub odśwież stronę."
+      "version": "v{{version}}"
     },
     "breadcrumb": {
       "newQuote": "Nowa oferta",
       "newQuoteTemplate": "Nowy szablon oferty"
     },
     "subtitle": {
-      "template": "Szablon · {{description}}",
       "forClient": "Dla {{clientName}}",
       "expires": "Wygasa {{date}}"
     },

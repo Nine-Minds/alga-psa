@@ -32,6 +32,7 @@ import { warnAboutImagesLeftOut } from './quoteImagesLeftOut';
 import { getQuoteDocumentTemplates } from '../../../actions/quoteDocumentTemplates';
 import QuoteApprovalDashboard from './QuoteApprovalDashboard';
 import QuoteForm from './QuoteForm';
+import { isQuoteFormOpen } from '../openBillingRecord';
 import QuotePreviewPanel from './QuotePreviewPanel';
 import { QuoteSendDialog, type QuoteSendDialogPayload } from './QuoteSendDialog';
 import QuoteStatusBadge from './QuoteStatusBadge';
@@ -331,7 +332,6 @@ const QuotesTab: React.FC = () => {
   const [quoteEffectiveSenderAddress, setQuoteEffectiveSenderAddress] = useState('');
   const [quoteSenderId, setQuoteSenderId] = useState(DEFAULT_SENDER_SELECTION);
   const selectedQuoteId = searchParams?.get('quoteId');
-  const selectedMode = searchParams?.get('mode');
   const requestedSubtab = searchParams?.get('subtab');
   const isTemplateParam = searchParams?.get('isTemplate') === 'true';
   const opportunityId = searchParams?.get('opportunityId') ?? undefined;
@@ -344,8 +344,7 @@ const QuotesTab: React.FC = () => {
     ? (requestedSubtab as QuoteSubTab)
     : 'active';
 
-  const isQuoteFormOpen = selectedQuoteId === 'new'
-    || Boolean(selectedQuoteId && (selectedMode === 'edit' || selectedMode === 'detail'));
+  const formOpen = isQuoteFormOpen(searchParams);
 
   // Plain text for the top bar: the tabs themselves carry counts.
   const tabCrumbs: Record<QuoteSubTab, string> = {
@@ -354,13 +353,13 @@ const QuotesTab: React.FC = () => {
     closed: t('quotesTab.tabCrumbs.closed', { defaultValue: 'Closed' }),
     approval: t('quotesTab.tabs.approval', { defaultValue: 'Approval queue' }),
   };
-  useTabCrumb(isQuoteFormOpen ? null : tabCrumbs[activeSubTab]);
+  useTabCrumb(formOpen ? null : tabCrumbs[activeSubTab]);
 
   useEffect(() => {
-    if (!isQuoteFormOpen) {
+    if (!formOpen) {
       void loadData();
     }
-  }, [isQuoteFormOpen]);
+  }, [formOpen]);
 
   useEffect(() => {
     if (!sendDialogState.isOpen) return;
@@ -600,7 +599,7 @@ const QuotesTab: React.FC = () => {
     return counts;
   }, [quotes]);
 
-  if (isQuoteFormOpen) {
+  if (formOpen) {
     return (
       <QuoteForm
         quoteId={selectedQuoteId}

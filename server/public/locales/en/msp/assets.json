@@ -483,7 +483,6 @@
     "assetTag": "Asset tag: {{tag}}",
     "actions": {
       "createTicket": "Add ticket",
-      "menu": "Actions",
       "refreshing": "Refreshing...",
       "refreshData": "Refresh data",
       "rebootDevice": "Reboot device",

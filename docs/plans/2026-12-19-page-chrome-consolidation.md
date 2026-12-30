@@ -214,10 +214,11 @@ Knowledge Base article opens All Documents.
 
 | Page | Label | How |
 |---|---|---|
-| Ticket, also a shared customer ticket | Number, "#TIC001047" | `useRecordCrumb` |
+| Ticket, also a shared customer ticket | Number and title, "TIC001047 Printer is down" | `useRecordCrumb` |
 | Client, contact, project, opportunity | Name or title | `useRecordCrumb` |
 | Contract, contract template | Name | `useRecordCrumb` |
-| Quote, quote template | Number, or the template's title; "New quote" or "New quote template" until saved | `useRecordCrumb` |
+| Invoice | Number | `useRecordCrumb` |
+| Quote, quote template | Number and title, or the template's title; "New quote" or "New quote template" until saved | `useRecordCrumb` |
 | Knowledge base article, contact activity, report, workflow, workflow run, co-managed archive record | Name | `crumb` on `PageHeader` |
 | Asset, license, site audit, service request, recurring ticket, ticket template, canned response, project template, extension | Name | `PageHeader` title, no change on the page |
 
@@ -235,7 +236,7 @@ Their trail still ends at the list, or at the page's heading where the menu name
 | Service request form builder | `ServiceRequestFormBuilderPage` |
 | Platform update | `PlatformUpdateDetail` |
 | Survey response, survey template form | `/msp/surveys/responses/[id]`, `/msp/surveys/settings/[templateId]/form` |
-| Invoice, tax rate, contract line preset | Billing tabs |
+| Tax rate, contract line preset | Billing tabs |
 | Invoice, quote and document layouts | `InvoiceTemplateEditor`, `QuoteDocumentTemplateEditor`, `DocumentTemplateEditor` |
 | Records inside a settings page: boards, webhooks, migrations, exports, policies | Their settings components |
 
@@ -287,10 +288,10 @@ The trail follows the width of the top bar, not of the screen. On the ticket pag
 
 | Screen | Sidebar | Trail |
 |---|---|---|
-| 1440 px | Open | Home > Tickets > All tickets > #TIC001047 |
-| 1280 px | Open | Home > All tickets > #TIC001047 |
-| 390 px | Collapsed | Home > All tickets > #TIC001047 |
-| 390 px | Open | #TIC001047 |
+| 1440 px | Open | Home > Tickets > All tickets > TIC001047 and its title |
+| 1280 px | Open | Home > Tickets > All tickets > TIC001047 and its title; the list names are cut first |
+| 390 px | Collapsed | Home > All tickets > TIC001047 |
+| 390 px | Open | TIC001047 |
 
 ## After card 8
 
@@ -820,6 +821,7 @@ data on a screen. The rules and values are in
 | Settings layout C | Profile, account, Security and License in the MSP app; company settings, profile and account in the client portal | Implemented |
 | Tables 1 | Which columns stay in a narrow table, and the hidden-columns notice in the header row | Implemented |
 | Tables 2 | Column widths and how spare space is shared | Implemented |
+| Record pages | One arrangement of the first row, sections and side column on nine record pages; the breadcrumb names every one of them | Implemented |
 | Others | Remaining screens, and the burn-down of sizes that screens set themselves | Planned |
 
 ### Chosen values
@@ -841,8 +843,8 @@ data on a screen. The rules and values are in
   delete the width classes on such controls when they move a screen.
 - A settings page has no card around all its groups. The title and the sentence of that card
   are the page title and subtitle (operator, 2026-12-26).
-- The ticket title that appears on scroll stands in the top row, not on a line of its own. It
-  takes the width that is left, and a narrow row does not show it.
+- The ticket title that appeared on scroll is gone (operator, 2026-12-30; before that it stood in
+  the top row). The breadcrumb names the ticket at every scroll position, so nothing else has to.
 - Client cards stand in `CardColumns`, 12, 24, 36 or 48 to a page. The other card grids take it
   in the list pages card.
 - The side menus of the MSP app and the client portal have identical paddings (operator,
@@ -867,6 +869,36 @@ data on a screen. The rules and values are in
 | Card grids with holes under short cards | Every grid of cards but the client list. In Firefox the client list too |
 | Documents still offers 9, 18, 27 or 36 cards to a page | `Documents` |
 | Own control sizes | Extension iframes |
+
+### Record pages
+
+The rules are in [Record pages](../ui/design_guidelines.md#record-pages). Arrangement "name in the
+row" was chosen by the operator on 2026-12-30 among three built on the real pages.
+
+44 pages show one record. Two followed the rules before (the ticket and the shared customer ticket),
+nine moved, 33 are left.
+
+| Moved | What changed beside the first row and the gaps |
+|---|---|
+| Client | "Edit details" is the last button; the timeline is the side column |
+| Contact, and its quick view | Name and buttons left the first tile; three `p-6` wrappers gone |
+| Contract | Figures, description and PO notice in one box under the row; tabs on the page |
+| Project, shared project | Seven buttons fold; the bar of billed hours stays under the row |
+| Asset | Grey band gone; the "Actions" menu became buttons of the row; two columns at 1440 px where there were three |
+| Invoice panel | Gaps only: it is a panel beside a list and has no first row |
+| Quote | The total stands once, in the side column |
+| Quote template | No list heading above it, no box around the form, its own name as heading |
+
+| Left | Pages |
+|---|---|
+| MSP, on `PageHeader` with gaps of their own (12) | Contact activity, project staging, project template, asset edit, site audit, license, knowledge base article, ticket template, recurring ticket, canned response, service request definition, workflow run |
+| MSP, with a header of their own (13) | Contract template, contract line preset, quote awaiting approval, quote layout, invoice layout, document layout, opportunity, equipment sheet, service request form builder, survey template form, time sheet, workflow editor, platform update |
+| Client portal (8) | Ticket, project, quote, appointment request, audit report, service request form, my request, knowledge base article |
+
+Not counted: extension pages, records inside settings, report views, the portal's invoice dialog.
+
+`ui-record-spacing` holds what is left on the moved pages: 53 classes in five files, 21 of them on
+the ticket board and 21 in `ClientDetails`, almost all in the heading of the client drawer.
 
 ### Settings screens and tabs
 
