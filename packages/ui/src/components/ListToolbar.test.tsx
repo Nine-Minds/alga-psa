@@ -79,6 +79,21 @@ describe('ListPage', () => {
 });
 
 describe('ListPageActions', () => {
+  it('puts a destructive action first in the row and last in the menu', async () => {
+    render(
+      <ListPageActions
+        id="client"
+        secondary={[{ id: 'merge', label: 'Merge', onSelect: vi.fn() }, { id: 'delete', label: 'Delete', onSelect: vi.fn(), destructive: true }]}
+        primary={<button>Edit details</button>}
+      />,
+    );
+    expect(screen.getAllByRole('button').map((button) => button.textContent || button.getAttribute('aria-label'))).toEqual([
+      'Delete', 'Merge', 'More actions', 'Edit details',
+    ]);
+    fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
+    expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual(['Merge', 'Delete']);
+  });
+
   it('keeps the primary button last and offers the secondary ones in a menu for a narrow row', () => {
     const onSelect = vi.fn();
     render(

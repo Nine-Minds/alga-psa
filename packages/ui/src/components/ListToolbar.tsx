@@ -160,6 +160,10 @@ export type ListPageAction = {
   onSelect?: () => void;
   href?: string;
   disabled?: boolean;
+  /** One sentence shown on hover, where the label alone does not say what happens. */
+  title?: string;
+  /** It deletes the record: the first button of the row, and the last line of the menu. */
+  destructive?: boolean;
 } & (
   | { label: React.ReactNode; icon?: LucideIcon; create?: false }
   /** It starts something new, "New from template": a `CreateButton`, which never goes into the menu. */
@@ -167,9 +171,9 @@ export type ListPageAction = {
 );
 
 /**
- * The actions of a list page, for `ListPageHeading`: view controls and the share menu, secondary
- * buttons, the primary button last. Where the heading row is under 768 px wide the secondary buttons
- * go into one menu beside the primary button; a `create` action stays outside it.
+ * The actions of a list or record page, for its heading row: view controls and the share menu,
+ * secondary buttons, the primary button last. Where the heading row is under 768 px wide the
+ * secondary buttons go into one menu beside the primary button; a `create` action stays outside it.
  */
 export function ListPageActions({ id, controls, secondary: actions = [], primary }: {
   id: string;
@@ -179,17 +183,21 @@ export function ListPageActions({ id, controls, secondary: actions = [], primary
 }) {
   const { t } = useTranslation('common');
   const moreLabel = t('actions.moreActions', { defaultValue: 'More actions' });
-  const secondary = actions.filter((action) => !action.create);
+  const folding = actions.filter((action) => !action.create);
+  const destructive = folding.filter((action) => action.destructive);
+  const plain = folding.filter((action) => !action.destructive);
+  const secondary = [...destructive, ...plain];
+  const menu = [...plain, ...destructive];
   return (
     <>
       {controls}
       {secondary.length > 0 && (
         <>
           <div className="hidden @3xl:contents">
-            {secondary.map(({ id: actionId, label, icon: Icon, onSelect, href, disabled }) => {
+            {secondary.map(({ id: actionId, label, icon: Icon, onSelect, href, disabled, destructive: isDestructive, title }) => {
               const content = <>{Icon ? <Icon className="mr-2 h-4 w-4" /> : null}{label}</>;
               return (
-                <Button key={actionId} id={actionId} variant="outline" onClick={onSelect} disabled={disabled} asChild={!!href}>
+                <Button key={actionId} id={actionId} variant={isDestructive ? 'destructive' : 'outline'} onClick={onSelect} disabled={disabled} title={title} asChild={!!href}>
                   {href ? <Link href={href}>{content}</Link> : content}
                 </Button>
               );
@@ -203,10 +211,10 @@ export function ListPageActions({ id, controls, secondary: actions = [], primary
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                {secondary.map(({ id: actionId, label, icon: Icon, onSelect, href, disabled }) => {
-                  const content = <>{Icon ? <Icon className="h-4 w-4 text-[rgb(var(--color-text-500))]" /> : null}{label}</>;
+                {menu.map(({ id: actionId, label, icon: Icon, onSelect, href, disabled, destructive: isDestructive, title }) => {
+                  const content = <>{Icon ? <Icon className={cn('h-4 w-4', !isDestructive && 'text-[rgb(var(--color-text-500))]')} /> : null}{label}</>;
                   return (
-                    <DropdownMenuItem key={actionId} id={`${actionId}-menu-item`} onSelect={onSelect} disabled={disabled} className="gap-2" asChild={!!href}>
+                    <DropdownMenuItem key={actionId} id={`${actionId}-menu-item`} onSelect={onSelect} disabled={disabled} title={title} className={cn('gap-2', isDestructive && 'text-destructive focus:text-destructive')} asChild={!!href}>
                       {href ? <Link href={href}>{content}</Link> : content}
                     </DropdownMenuItem>
                   );
