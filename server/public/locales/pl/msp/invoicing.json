@@ -1392,6 +1392,7 @@
     },
     "toasts": {
       "noValidRecipients": "Nie znaleziono prawidłowych odbiorców",
+      "pdfPublicationFailed": "Wysłano e-mail. Portal klienta nie mógł opublikować pliku PDF dla {{invoices}}.",
       "sentSuccess_one": "Faktura {{count}} została wysłana pomyślnie",
       "sentSuccess_other": "Faktury {{count}} zostały wysłane pomyślnie",
       "sentFailure_one": "Nie udało się wysłać faktury {{count}}",

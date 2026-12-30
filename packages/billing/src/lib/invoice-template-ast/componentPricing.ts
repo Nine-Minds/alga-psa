@@ -1,4 +1,4 @@
-import type { TemplateAst } from '@alga-psa/types';
+import type { TemplateAst, TemplateDynamicTableNode } from '@alga-psa/types';
 import { decodeTemplatePathExpression } from './templateInterpolationFilters';
 
 import { resolveInvoiceTemplateBindingAlias } from './bindingAliases';
@@ -49,13 +49,16 @@ export function templateComponentAmountFields(ast: TemplateAst | null | undefine
       }
       return;
     }
-    for (const [key, child] of Object.entries(record)) {
-      if (key === 'childRows' && child && typeof child === 'object') {
-        const binding = (child as Record<string, unknown>).itemBinding;
-        walk(child, typeof binding === 'string' ? binding : itemBinding);
-      } else {
-        walk(child, itemBinding);
+    if (record.type === 'dynamic-table') {
+      const { childRows, columns } = record as unknown as TemplateDynamicTableNode;
+      if (childRows?.cells && Array.isArray(columns)) {
+        for (const { id } of columns) {
+          if (Object.hasOwn(childRows.cells, id)) walk(childRows.cells[id], childRows.itemBinding);
+        }
       }
+    }
+    for (const [key, child] of Object.entries(record)) {
+      if (key !== 'childRows') walk(child, itemBinding);
     }
   };
   walk(ast?.layout, null);

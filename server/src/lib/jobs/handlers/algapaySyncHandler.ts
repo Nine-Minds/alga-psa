@@ -66,8 +66,8 @@ export async function algapaySyncHandler(
     ? await deps.createEngine(tenantId)
     : await createServerAlgaPaySyncEngine({
         tenant: tenantId,
-        publishInvoiceDocuments: (trx, t, invoiceId) =>
-          publishGeneratedDocumentsToClientWithDb(trx, t, 'invoice', invoiceId),
+        publishInvoiceDocuments: (trx, t, invoiceId, attachment) =>
+          publishGeneratedDocumentsToClientWithDb(trx, t, 'invoice', invoiceId, attachment),
       });
 
   const result: AlgaPayTenantSyncResult = await engine.runTenantSync(tenantId);

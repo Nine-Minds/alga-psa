@@ -430,8 +430,9 @@ export const addDocument = withAuth(async (user, { tenant }, data: DocumentInput
       const {
         generation_key: _generationKey,
         generation_sha256: _generationHash,
+        invoice_delivery_reserved: _deliveryReservation,
         ...input
-      } = data as DocumentInput & { generation_key?: unknown; generation_sha256?: unknown };
+      } = data as DocumentInput & { generation_key?: unknown; generation_sha256?: unknown; invoice_delivery_reserved?: unknown };
       // Clean up the data - replace empty strings with proper values
       const cleanedData = {
         ...input,

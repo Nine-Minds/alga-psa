@@ -1,3 +1,4 @@
+import type { InvoiceDeliveryAttachmentIdentity } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import {
   algapayTables,
@@ -167,6 +168,7 @@ export interface AlgapayDeliveryRecordPatch {
   provider_message_id?: string | null;
   bounce_reason?: string | null;
   delay_reason?: string | null;
+  invoice_attachment?: AlgapayDeliveryRecordRow['invoice_attachment'];
 }
 export interface AlgaPaySyncReads extends AlgaPayConnectionReads {
   findCommandById(
@@ -372,7 +374,7 @@ export interface AlgaPaySyncTx extends AlgaPayConnectionTx, Omit<AlgaPaySyncRead
     delegationId: string,
     reason: string,
   ): Promise<number>;
-  publishInvoiceDocuments?(tenant: string, invoiceId: string): Promise<number>;
+  publishInvoiceDocuments?(tenant: string, invoiceId: string, attachment?: InvoiceDeliveryAttachmentIdentity | null): Promise<number>;
 }
 
 export interface CreateKnexAlgaPaySyncStoreOptions {
@@ -384,6 +386,7 @@ export interface CreateKnexAlgaPaySyncStoreOptions {
     trx: Knex.Transaction,
     tenant: string,
     invoiceId: string,
+    attachment?: InvoiceDeliveryAttachmentIdentity | null,
   ) => Promise<number>;
 }
 
@@ -1074,6 +1077,7 @@ function buildSyncTx(
       if (patch.remote_delivery_id !== undefined) updatePayload.remote_delivery_id = patch.remote_delivery_id;
       if (patch.provider_message_id !== undefined) updatePayload.provider_message_id = patch.provider_message_id;
       if (patch.bounce_reason !== undefined) updatePayload.bounce_reason = patch.bounce_reason;
+      if (patch.invoice_attachment !== undefined) updatePayload.invoice_attachment = patch.invoice_attachment;
       if (patch.delay_reason !== undefined) updatePayload.delay_reason = patch.delay_reason;
 
       const [row] = await algapayTables(trx, tenant)
@@ -1139,8 +1143,8 @@ function buildSyncTx(
 
     ...(options?.publishInvoiceDocuments
       ? {
-          publishInvoiceDocuments(tenant: string, invoiceId: string) {
-            return options.publishInvoiceDocuments!(trx, tenant, invoiceId);
+          publishInvoiceDocuments(tenant: string, invoiceId: string, attachment?: InvoiceDeliveryAttachmentIdentity | null) {
+            return options.publishInvoiceDocuments!(trx, tenant, invoiceId, attachment);
           },
         }
       : {}),

@@ -1342,6 +1342,7 @@
     },
     "toasts": {
       "noValidRecipients": "⟦Ƞȯ ṽȧŀīḓ řḗƈīƥīḗƞŧş ƒȯŭƞḓ⟧",
+      "pdfPublicationFailed": "⟦Ḗḿȧīŀ şḗƞŧ. Ŧħḗ ƈŀīḗƞŧ ƥȯřŧȧŀ ƈȯŭŀḓ ƞȯŧ ƥŭƀŀīşħ ŧħḗ ƤḒƑ ƒȯř {{invoices}}.⟧",
       "sentSuccess_one": "⟦{{count}} īƞṽȯīƈḗ şḗƞŧ şŭƈƈḗşşƒŭŀŀẏ⟧",
       "sentSuccess_other": "⟦{{count}} īƞṽȯīƈḗş şḗƞŧ şŭƈƈḗşşƒŭŀŀẏ⟧",
       "sentFailure_one": "⟦Ƒȧīŀḗḓ ŧȯ şḗƞḓ {{count}} īƞṽȯīƈḗ⟧",

@@ -1342,6 +1342,7 @@
     },
     "toasts": {
       "noValidRecipients": "Geen geldige ontvangers gevonden",
+      "pdfPublicationFailed": "E-mail verzonden. Het klantportaal kon de pdf voor {{invoices}} niet publiceren.",
       "sentSuccess_one": "{{count}}-factuur succesvol verzonden",
       "sentSuccess_other": "{{count}} facturen succesvol verzonden",
       "sentFailure_one": "Kan {{count}}-factuur niet verzenden",

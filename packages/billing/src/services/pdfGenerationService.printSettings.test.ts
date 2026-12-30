@@ -206,7 +206,7 @@ describe('billing PDFGenerationService print settings', () => {
     expect(page.setRequestInterception).toHaveBeenCalledWith(true);
     const renderedHtml = page.setContent.mock.calls[0][0];
     expect(renderedHtml).toContain('Invoice');
-    expect(page.setContent).toHaveBeenCalledWith(renderedHtml, { waitUntil: 'load' });
+    expect(page.setContent).toHaveBeenCalledWith(renderedHtml, { waitUntil: 'load', timeout: 10000 });
     expect(page.pdf).toHaveBeenCalledWith({
       format: 'Legal',
       printBackground: true,

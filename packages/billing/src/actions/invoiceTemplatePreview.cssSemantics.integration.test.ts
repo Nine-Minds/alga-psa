@@ -76,7 +76,7 @@ const workspace: DesignerWorkspaceSnapshot = {
         size: { width: 600, height: 240 },
         position: { x: 24, y: 24 },
       },
-      children: ['text-1', 'image-1'],
+      children: ['text-1', 'image-1', 'image-unresolved'],
     },
     'text-1': {
       id: 'text-1',
@@ -95,13 +95,24 @@ const workspace: DesignerWorkspaceSnapshot = {
       type: 'image',
       props: {
         name: 'Image',
-        metadata: { src: 'https://example.com/test.png', alt: 'Test' },
+        metadata: { src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jKz0AAAAASUVORK5CYII=', alt: 'Test' },
         style: {
           width: '320px',
           height: '180px',
           aspectRatio: '16 / 9',
           objectFit: 'cover',
         },
+        size: { width: 320, height: 180 },
+        position: { x: 0, y: 0 },
+      },
+      children: [],
+    },
+    'image-unresolved': {
+      id: 'image-unresolved',
+      type: 'image',
+      props: {
+        name: 'Missing document image',
+        metadata: { src: '/api/documents/view/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', alt: 'Missing' },
         size: { width: 320, height: 180 },
         position: { x: 0, y: 0 },
       },
@@ -165,5 +176,6 @@ describe('invoiceTemplatePreview (CSS semantics parity)', () => {
     expect(html).toContain('id="image-1"');
     expect(html).toContain('object-fit:cover');
     expect(html).toContain('aspect-ratio');
+    expect(html).not.toContain('image-unresolved');
   });
 });

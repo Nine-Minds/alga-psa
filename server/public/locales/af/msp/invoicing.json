@@ -1342,6 +1342,7 @@
     },
     "toasts": {
       "noValidRecipients": "Geen geldige ontvangers gevind nie.",
+      "pdfPublicationFailed": "E-pos gestuur. Die kliënteportaal kon nie die PDF vir {{invoices}} publiseer nie.",
       "sentSuccess_one": "{{count}} faktuur is suksesvol gestuur.",
       "sentSuccess_other": "{{count}} fakture is suksesvol gestuur.",
       "sentFailure_one": "{{count}} faktuur kon nie gestuur word nie.",

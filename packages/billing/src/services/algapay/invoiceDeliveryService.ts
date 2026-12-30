@@ -587,6 +587,7 @@ export async function finalizeLocalInvoiceDeliveryOutcome(input: {
   reportToAlgaPay: boolean;
   outcome: 'acknowledged' | 'delayed' | 'failed';
   providerMessageId?: string | null;
+  invoiceAttachment?: AlgapayDeliveryRecordRow['invoice_attachment'];
   locale?: string;
   reason?: string | null;
   now?: Date;
@@ -623,6 +624,7 @@ export async function finalizeLocalInvoiceDeliveryOutcome(input: {
         {
           status: 'delayed',
           delay_reason: delayReason,
+          ...(input.invoiceAttachment ? { invoice_attachment: input.invoiceAttachment } : {}),
           ...(input.providerMessageId ? { provider_message_id: input.providerMessageId } : {}),
         },
       );
@@ -669,6 +671,7 @@ export async function finalizeLocalInvoiceDeliveryOutcome(input: {
         status: 'sent',
         acknowledged_at: input.record.acknowledged_at ?? now,
         provider_message_id: input.providerMessageId ?? input.record.provider_message_id ?? null,
+        ...(input.invoiceAttachment ? { invoice_attachment: input.invoiceAttachment } : {}),
         bounce_reason: null,
         delay_reason: null,
       },

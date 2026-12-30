@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { EmulatorHost } from '@alga-psa/emulator-host';
@@ -52,9 +52,12 @@ vi.mock('@alga-psa/email', () => ({
   },
 }));
 
+const fixturePdf = Buffer.from('%PDF-1.4 synthetic-t003');
+const fixtureHash = createHash('sha256').update(fixturePdf).digest('hex');
+
 vi.mock('@alga-psa/storage/StorageService', () => ({
   StorageService: {
-    downloadFile: vi.fn(async () => ({ buffer: Buffer.from('%PDF-1.4 synthetic-t003') })),
+    downloadFile: vi.fn(async () => ({ buffer: fixturePdf, metadata: { mime_type: 'application/pdf' } })),
   },
 }));
 
@@ -87,20 +90,28 @@ vi.mock('@alga-psa/billing/services/pdfGenerationService', async (importOriginal
         const existingAssoc = await db('document_associations')
           .where({ tenant, entity_id: invoiceId, entity_type: 'invoice' })
           .first();
+        const generation_key = JSON.stringify(['v1', tenant, 'invoice', invoiceId, 'invoice', null]);
         if (existingAssoc) {
-          return { file_id: randomUUID(), document_id: existingAssoc.document_id };
+          return db('documents').where({ tenant, document_id: existingAssoc.document_id }).first();
         }
         const docId = randomUUID();
+        const fileId = randomUUID();
         const actorUserId =
           userId && userId !== 'system' ? userId : testRuntime.userId;
-        await db('documents').insert({
+        const name = `Invoice_${invoiceNumber}.pdf`;
+        await db('external_files').insert({
+          tenant, file_id: fileId, file_name: name, original_name: name,
+          storage_path: name, mime_type: 'application/pdf', file_size: fixturePdf.length, uploaded_by_id: actorUserId,
+        });
+        const [document] = await db('documents').insert({
           tenant,
           document_id: docId,
-          document_name: `Invoice_${invoiceNumber}.pdf`,
+          document_name: name,
+          file_id: fileId, mime_type: 'application/pdf', generation_key, generation_sha256: fixtureHash,
           user_id: actorUserId,
           created_by: actorUserId,
           is_client_visible: false,
-        });
+        }).returning('*');
         await db('document_associations').insert({
           tenant,
           association_id: randomUUID(),
@@ -108,7 +119,7 @@ vi.mock('@alga-psa/billing/services/pdfGenerationService', async (importOriginal
           entity_id: invoiceId,
           entity_type: 'invoice',
         });
-        return { file_id: randomUUID(), document_id: docId };
+        return document;
       },
     }),
   };
@@ -436,8 +447,8 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     await destroyTenantConnection();
 
     syncStore = createKnexAlgaPaySyncStore(db, () => host.clock.now(), {
-      publishInvoiceDocuments: (trx, t, invoiceId) =>
-        publishGeneratedDocumentsToClientWithDb(trx, t, 'invoice', invoiceId),
+      publishInvoiceDocuments: (trx, t, invoiceId, attachment) =>
+        publishGeneratedDocumentsToClientWithDb(trx, t, 'invoice', invoiceId, attachment),
     });
     connService = new AlgaPayConnectionService({
       store: createKnexAlgaPayConnectionStore(db, () => host.clock.now()),
@@ -565,6 +576,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       owner: 'psa',
       status: 'sent',
       provider_message_id: 're_local_single_1',
+      invoice_attachment: { tenant, invoiceId: single.invoiceId, sha256: fixtureHash },
       resend_count: 0,
     });
     expect(singleDeliveryRow.acknowledged_at).toBeTruthy();

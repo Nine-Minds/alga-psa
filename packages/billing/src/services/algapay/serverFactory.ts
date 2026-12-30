@@ -1,3 +1,4 @@
+import type { InvoiceDeliveryAttachmentIdentity } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import type { AlgapayInvoiceDelegationRow } from '@alga-psa/db';
 import { createTenantKnex } from '@alga-psa/db';
@@ -76,6 +77,7 @@ export async function createServerAlgaPaySyncEngine(options?: {
     trx: Knex.Transaction,
     tenant: string,
     invoiceId: string,
+    attachment?: InvoiceDeliveryAttachmentIdentity | null,
   ) => Promise<number>;
 }): Promise<AlgaPaySyncEngine> {
   return createServerAlgaPaySyncEngineWithRegistry(getAlgaPaySyncHandlerRegistry, options);

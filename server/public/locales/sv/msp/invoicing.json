@@ -1342,6 +1342,7 @@
     },
     "toasts": {
       "noValidRecipients": "Inga giltiga mottagare hittades",
+      "pdfPublicationFailed": "E-postmeddelandet skickades. Kundportalen kunde inte publicera PDF-filen för {{invoices}}.",
       "sentSuccess_one": "{{count}} faktura har skickats",
       "sentSuccess_other": "{{count}} fakturor har skickats",
       "sentFailure_one": "Det gick inte att skicka {{count}} faktura",

@@ -200,7 +200,7 @@ function filedDocument(row: {
 }) {
   tableResults.documents = (wheres: any[][]) => {
     const filter = wheres[0]?.[0];
-    return filter?.is_client_visible === row.is_client_visible ? {
+    return !filter?.invoice_delivery_reserved && filter?.is_client_visible === row.is_client_visible ? {
       ...row,
       generation_sha256: createHash('sha256').update('%PDF-filing-test').digest('hex'),
     } : undefined;
@@ -547,6 +547,7 @@ describe('generated document filing', () => {
       }
       return tableChains[table];
     }) as any;
+    fakeTrx.raw = rawMock;
 
     const updated = await publishGeneratedDocumentsToClientWithDb(
       fakeTrx,

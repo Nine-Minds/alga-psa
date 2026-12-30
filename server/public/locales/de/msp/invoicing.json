@@ -1342,6 +1342,7 @@
     },
     "toasts": {
       "noValidRecipients": "Keine gültigen Empfänger gefunden",
+      "pdfPublicationFailed": "E-Mail gesendet. Das Kundenportal konnte die PDF-Datei für {{invoices}} nicht veröffentlichen.",
       "sentSuccess_one": "{{count}}-Rechnung erfolgreich gesendet",
       "sentSuccess_other": "{{count}}-Rechnungen erfolgreich gesendet",
       "sentFailure_one": "{{count}}-Rechnung konnte nicht gesendet werden",

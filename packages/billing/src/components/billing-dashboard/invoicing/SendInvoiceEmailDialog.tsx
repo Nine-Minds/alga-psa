@@ -208,6 +208,14 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
             || recipient.copies.some((copy) => copy.status === 'send'))));
       if (copiesNotSent) toast(algaPayCopiesNote);
 
+      const unpublishedInvoices = result.results.filter((sent) => sent.publicationError);
+      if (unpublishedInvoices.length > 0) {
+        toast.warning(t('sendEmail.toasts.pdfPublicationFailed', {
+          invoices: unpublishedInvoices.map(({ invoiceNumber }) => invoiceNumber).join(', '),
+          defaultValue: 'Email sent. The client portal could not publish the PDF for {{invoices}}.',
+        }));
+      }
+
       if (result.failureCount === 0) {
         toast.success(t('sendEmail.toasts.sentSuccess', {
           count: result.successCount,

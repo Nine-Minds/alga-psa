@@ -58,7 +58,7 @@ describe('preview polyfill lookup in a production bundle', () => {
       // pagedjs stays external exactly as it does in server/next.config.mjs.
       externals: [({ request }, callback) => {
         if (request === 'pagedjs') return callback(null, 'commonjs pagedjs');
-        if (request?.startsWith('.')) return callback(null, `commonjs ${unusedDependencies}`);
+        if (request === '@alga-psa/core/rendering/isolatedRendering' || request?.startsWith('.')) return callback(null, `commonjs ${unusedDependencies}`);
         callback();
       }],
     };
@@ -77,15 +77,25 @@ describe('preview polyfill lookup in a production bundle', () => {
 
   afterAll(() => rmSync(directory, { recursive: true, force: true }));
 
-  it.each(['.', 'server'])('resolves the installed file when started from %s', (cwd) => {
-    // The build tree has no pagedjs. Resolution must use the relocated runtime
-    // installation, including the hoisted node_modules above server/.
+  const resolveFromBundle = (cwd: string) => {
     const output = execFileSync(process.execPath, ['-e', `
       const fs = require('node:fs');
       const { resolvePagedPolyfillPath } = require(${JSON.stringify(bundlePath)});
       const file = resolvePagedPolyfillPath();
       console.log(JSON.stringify({ file, contents: fs.readFileSync(file, 'utf8') }));
-    `], { cwd: path.join(runtimeRoot, cwd), encoding: 'utf8' });
-    expect(JSON.parse(output)).toEqual({ file: polyfillPath, contents: '/* runtime polyfill fixture */' });
+    `], { cwd, encoding: 'utf8' });
+    return JSON.parse(output);
+  };
+
+  it.each(['.', 'server'])('resolves the repository installation when started from %s', (cwd) => {
+    const repoRoot = path.resolve(__dirname, '../../..');
+    const installed = path.resolve(path.dirname(nodeRequire.resolve('pagedjs')), '../dist/paged.polyfill.min.js');
+    expect(resolveFromBundle(path.join(repoRoot, cwd))).toEqual({
+      file: realpathSync(installed), contents: readFileSync(installed, 'utf8'),
+    });
+  });
+
+  it.each(['.', 'server'])('resolves the relocated runtime installation when started from %s', (cwd) => {
+    expect(resolveFromBundle(path.join(runtimeRoot, cwd))).toEqual({ file: polyfillPath, contents: '/* runtime polyfill fixture */' });
   });
 });

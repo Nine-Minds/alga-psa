@@ -94,11 +94,11 @@ describe('PDFGenerationService recipient locale', () => {
   it('threads the recipient locale into quote and sales-order renders', async () => {
     stubBrowser();
     const service = buildService('fr', 'GB');
-    const getQuoteHtml = vi.fn().mockResolvedValue({
-      htmlContent: '<html><body>Devis</body></html>',
-      templateAst: null,
+    const renderQuotePdf = vi.fn().mockResolvedValue({
+      buffer: Buffer.from('pdf'),
       templateId: null,
       templateVersion: null,
+      renderedLocale: 'fr',
     });
     const getSalesOrderHtml = vi.fn().mockResolvedValue({
       htmlContent: '<html><body>Commande</body></html>',
@@ -106,16 +106,16 @@ describe('PDFGenerationService recipient locale', () => {
       templateId: null,
       templateVersion: null,
     });
-    (service as any).getQuoteHtml = getQuoteHtml;
+    (service as any).renderQuotePdf = renderQuotePdf;
     (service as any).getSalesOrderHtml = getSalesOrderHtml;
 
     await (service as any).renderPdf({ quoteId: 'quote-1', userId: 'user-1' });
     await (service as any).renderPdf({ salesOrderId: 'so-1', userId: 'user-1' });
 
-    expect(getQuoteHtml.mock.calls[0]?.[1]).toBe('fr');
+    expect(renderQuotePdf.mock.calls[0]?.[1]).toBe('fr');
     expect(getSalesOrderHtml.mock.calls[0]?.[1]).toBe('fr');
     // Quotes and sales orders are dated by country like invoices are.
-    expect(getQuoteHtml.mock.calls[0]?.[2]).toEqual(countryDateFormat('GB'));
+    expect(renderQuotePdf.mock.calls[0]?.[2]).toEqual(countryDateFormat('GB'));
     expect(getSalesOrderHtml.mock.calls[0]?.[2]).toEqual(countryDateFormat('GB'));
   });
 

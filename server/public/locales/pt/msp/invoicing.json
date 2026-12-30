@@ -1342,6 +1342,7 @@
     },
     "toasts": {
       "noValidRecipients": "Nenhum destinatário válido encontrado",
+      "pdfPublicationFailed": "E-mail enviado. O portal do cliente não conseguiu publicar o PDF de {{invoices}}.",
       "sentSuccess_one": "Fatura {{count}} enviada com sucesso",
       "sentSuccess_other": "Faturas {{count}} enviadas com sucesso",
       "sentFailure_one": "Falha ao enviar fatura {{count}}",

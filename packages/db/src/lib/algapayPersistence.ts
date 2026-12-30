@@ -342,6 +342,15 @@ export interface AlgapayEventCursorRow {
 
 export type AlgapayCommunicationKind = 'original' | 'revision' | 'reminder' | 'receipt';
 
+export interface InvoiceDeliveryAttachmentIdentity {
+  tenant: string;
+  invoiceId: string;
+  documentId: string;
+  fileId: string;
+  generationKey: string;
+  sha256: string;
+}
+
 export interface AlgapayDeliveryRecordRow {
   tenant: string;
   connection_id: string;
@@ -359,6 +368,7 @@ export interface AlgapayDeliveryRecordRow {
   provider_message_id?: string | null;
   bounce_reason?: string | null;
   delay_reason?: string | null;
+  invoice_attachment?: InvoiceDeliveryAttachmentIdentity | null;
   created_at: Date;
   updated_at: Date;
 }

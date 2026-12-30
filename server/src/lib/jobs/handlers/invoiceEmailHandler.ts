@@ -1,6 +1,6 @@
 import { JobService, JobStepResult } from 'server/src/services/job.service';
 import { runAsJobActingUser } from './jobActingUser';
-import { createPDFGenerationService, publishGeneratedDocumentsToClient, readGeneratedPdfForDelivery } from '@alga-psa/billing/services';
+import { createPDFGenerationService, prepareInvoicePdfAttachment, publishGeneratedDocumentsToClient, publishInvoicePdfAttachment } from '@alga-psa/billing/services';
 import { resolveInvoiceBillingRecipient } from '@alga-psa/billing/services';
 import type { InvoiceCopyOptions } from '@alga-psa/billing/lib/invoiceEmailJobPayload';
 import { buildInvoiceCc, resolveInvoiceCopyRecipients } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
@@ -439,17 +439,22 @@ export class InvoiceEmailHandler {
 
             // Idempotent retry of an already-acknowledged local send: skip duplicate email.
             if (isAlreadyAcknowledgedDeliveryRetry(prepared)) {
-              await publishGeneratedDocumentsToClient(tenantId, 'invoice', invoiceId).catch((visibilityError) => {
+              const priorAttachment = prepared.record.invoice_attachment;
+              const publicationError = await (priorAttachment
+                ? publishInvoicePdfAttachment(priorAttachment)
+                : publishGeneratedDocumentsToClient(tenantId, 'invoice', invoiceId)).catch((visibilityError) => {
                 logger.warn('[InvoiceEmailHandler] Failed to publish invoice document to client', {
                   tenantId,
                   invoiceId,
                   error: visibilityError instanceof Error ? visibilityError.message : 'Unknown error',
                 });
+                return 'The invoice email was sent, but its PDF could not be published.';
               });
 
               const emailCompleteDetails = {
                 invoiceId,
                 recipientEmail,
+                ...(publicationError ? { publicationError } : {}),
                 deliveryOwner: 'psa',
                 sendReference: prepared.record.send_reference,
                 deliveryStatus: prepared.record.status,
@@ -477,7 +482,7 @@ export class InvoiceEmailHandler {
           }
 
           // Get the PDF content and send email
-          const buffer = await readGeneratedPdfForDelivery(filedPdf);
+          const { buffer, identity } = await prepareInvoicePdfAttachment(tenantId, invoiceId, filedPdf);
           {
             // Build the shared invoice-email link context (payment + portal
             // URLs). Link failures never fail the email; the retained error is
@@ -544,6 +549,7 @@ export class InvoiceEmailHandler {
                   delegation: activeDeliveryPlan.delegation,
                   reportToAlgaPay: activeDeliveryPlan.decision.reportToAlgaPay,
                   outcome: sendResult.queued ? 'delayed' : 'failed',
+                  invoiceAttachment: sendResult.queued ? identity : undefined,
                   providerMessageId: sendResult.providerMessageId ?? sendResult.messageId ?? null,
                   locale: amountLocale,
                   reason: sendResult.queued ? 'local_rate_limited_queued' : sendResult.error,
@@ -567,6 +573,7 @@ export class InvoiceEmailHandler {
                 delegation: activeDeliveryPlan.delegation,
                 reportToAlgaPay: activeDeliveryPlan.decision.reportToAlgaPay,
                 outcome: 'acknowledged',
+                invoiceAttachment: identity,
                 providerMessageId: sendResult.providerMessageId ?? sendResult.messageId ?? null,
                 locale: amountLocale,
               });
@@ -575,17 +582,19 @@ export class InvoiceEmailHandler {
 
             // The invoice has reached the client, so the filed document may now
             // be shown in the client portal.
-            await publishGeneratedDocumentsToClient(tenantId, 'invoice', invoiceId).catch((visibilityError) => {
+            const publicationError = await publishInvoicePdfAttachment(identity).catch((visibilityError) => {
               logger.warn('[InvoiceEmailHandler] Failed to publish invoice document to client', {
                 tenantId,
                 invoiceId,
                 error: visibilityError instanceof Error ? visibilityError.message : 'Unknown error',
               });
+              return 'The invoice email was sent, but its PDF could not be published.';
             });
 
             const emailCompleteDetails = {
               invoiceId,
               recipientEmail,
+              ...(publicationError ? { publicationError } : {}),
               ...(cc.length ? { ccEmails: cc.map((copy) => copy.email) } : {}),
               ...(localDeliveryRecord
                 ? {

@@ -48,7 +48,11 @@ vi.mock('server/src/services/job.service', () => ({
 }));
 
 vi.mock('@alga-psa/billing/services', async () => ({
-  readGeneratedPdfForDelivery: (await import('../../../../../packages/billing/src/services/pdfGenerationService')).readGeneratedPdfForDelivery,
+  prepareInvoicePdfAttachment: async (tenant: string, invoiceId: string, stored: import('@alga-psa/billing/services').StoredPdfResult) => ({
+    buffer: await (await import('../../../../../packages/billing/src/services/pdfGenerationService')).readGeneratedPdfForDelivery(stored),
+    identity: { tenant, invoiceId, documentId: stored.document_id, fileId: stored.file_id, sha256: stored.generation_sha256 },
+  }),
+  publishInvoicePdfAttachment: mocks.publishGeneratedDocumentsToClient,
   createPDFGenerationService: mocks.createPDFGenerationService,
   publishGeneratedDocumentsToClient: mocks.publishGeneratedDocumentsToClient,
   PDFGenerationService: class {},
@@ -382,10 +386,21 @@ describe('InvoiceEmailHandler', () => {
       expect(mocks.generateAndStore.mock.calls[0][0]).not.toHaveProperty('regenerate', true);
       expect(mocks.downloadFile).toHaveBeenCalledWith('file-1');
 
-      expect(mocks.publishGeneratedDocumentsToClient).toHaveBeenCalledWith(TENANT, 'invoice', 'invoice-1');
+      expect(mocks.publishGeneratedDocumentsToClient).toHaveBeenCalledWith(expect.objectContaining({ tenant: TENANT, invoiceId: 'invoice-1', fileId: 'file-1' }));
       const publishOrder = mocks.publishGeneratedDocumentsToClient.mock.invocationCallOrder[0];
       const sendOrder = mocks.sendInvoiceEmail.mock.invocationCallOrder[0];
       expect(publishOrder).toBeGreaterThan(sendOrder);
+    });
+
+    it('records a publication failure as part of an acknowledged email', async () => {
+      mocks.publishGeneratedDocumentsToClient.mockRejectedValueOnce(new Error('Invoice attachment mismatch'));
+
+      await InvoiceEmailHandler.handle('pg-1', buildJobData());
+
+      expect(mocks.sendInvoiceEmail).toHaveBeenCalledOnce();
+      expect(mocks.updateJobDetailRecord).toHaveBeenCalledWith(expect.anything(), 'completed', expect.objectContaining({
+        publicationError: 'The invoice email was sent, but its PDF could not be published.',
+      }));
     });
 
     it.each(['changed bytes', 'non-PDF storage MIME', 'missing file', 'filing failure'])(

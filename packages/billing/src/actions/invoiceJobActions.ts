@@ -4,7 +4,7 @@ import logger from '@alga-psa/core/logger';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
 import { getInvoiceForRendering } from './invoiceQueries';
-import { createPDFGenerationService, publishGeneratedDocumentsToClient, readGeneratedPdfForDelivery } from '../services/pdfGenerationService';
+import { createPDFGenerationService, prepareInvoicePdfAttachment, publishGeneratedDocumentsToClient, publishInvoicePdfAttachment } from '../services/pdfGenerationService';
 import { StaticTemplateProcessor, TenantEmailService } from '@alga-psa/email';
 import { formatCurrency, formatLocalizedCalendarDate, isValidEmail, enqueueImmediateJob } from '@alga-psa/core';
 import { resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
@@ -447,6 +447,8 @@ export interface SendInvoiceEmailResult {
   recipientEmail: string;
   /** Addresses that got a copy of the same message; absent when nobody did. */
   ccEmails?: string[];
+  /** Acknowledged email with a separate portal publication failure. */
+  publicationError?: 'invoice-pdf-publication-failed';
   error?: string;
   messageKey?: string;
   /** Set (with `ok: false`) when the server refused to send; `error` is the sentence to show. */
@@ -817,16 +819,21 @@ export const sendInvoiceEmailAction = withAuth(async (
 
           // Idempotent retry of an already-acknowledged local send: do not send a duplicate email.
           if (isAlreadyAcknowledgedDeliveryRetry(prepared)) {
-            await publishGeneratedDocumentsToClient(tenant, 'invoice', invoiceId).catch((error) => {
+            const priorAttachment = prepared.record.invoice_attachment;
+            const publicationError = await (priorAttachment
+              ? publishInvoicePdfAttachment(priorAttachment)
+              : publishGeneratedDocumentsToClient(tenant, 'invoice', invoiceId)).catch((error) => {
               logger.warn('[sendInvoiceEmailAction] Failed to publish invoice document to client', {
                 error,
                 invoiceId,
               });
+              return 'invoice-pdf-publication-failed' as const;
             });
             results.push({
               success: true,
               invoiceNumber: invoice.invoice_number,
               recipientEmail,
+              ...(publicationError ? { publicationError } : {}),
               deliveryOwner: 'psa',
               sendReference: prepared.record.send_reference,
               deliveryStatus: prepared.record.status,
@@ -862,7 +869,7 @@ export const sendInvoiceEmailAction = withAuth(async (
         userId: user.user_id,
       });
 
-      const buffer = await readGeneratedPdfForDelivery(filedPdf);
+      const { buffer, identity } = await prepareInvoicePdfAttachment(tenant, invoiceId, filedPdf);
 
       const currencyCode = (invoice as any).currencyCode || 'USD';
       // Currency decision: amounts follow the RECIPIENT's locale (as quote emails
@@ -974,6 +981,7 @@ export const sendInvoiceEmailAction = withAuth(async (
             delegation: activeDeliveryPlan.delegation,
             reportToAlgaPay: activeDeliveryPlan.decision.reportToAlgaPay,
             outcome: result.queued ? 'delayed' : 'failed',
+            invoiceAttachment: result.queued ? identity : undefined,
             providerMessageId: result.providerMessageId ?? result.messageId ?? null,
             locale: recipientLocale,
             reason: result.queued ? 'local_rate_limited_queued' : result.error,
@@ -996,6 +1004,7 @@ export const sendInvoiceEmailAction = withAuth(async (
           delegation: activeDeliveryPlan.delegation,
           reportToAlgaPay: activeDeliveryPlan.decision.reportToAlgaPay,
           outcome: 'acknowledged',
+          invoiceAttachment: identity,
           providerMessageId: result.providerMessageId ?? result.messageId ?? null,
           locale: recipientLocale,
         });
@@ -1004,17 +1013,19 @@ export const sendInvoiceEmailAction = withAuth(async (
 
       // The invoice has now reached the client, so the filed document may be
       // shown in the client portal.
-      await publishGeneratedDocumentsToClient(tenant, 'invoice', invoiceId).catch((error) => {
+      const publicationError = await publishInvoicePdfAttachment(identity).catch((error) => {
         logger.warn('[sendInvoiceEmailAction] Failed to publish invoice document to client', {
           error,
           invoiceId,
         });
+        return 'invoice-pdf-publication-failed' as const;
       });
 
       results.push({
         success: true,
         invoiceNumber: invoice.invoice_number,
         recipientEmail,
+        ...(publicationError ? { publicationError } : {}),
         ...(cc.length ? { ccEmails: cc.map((copy) => copy.email) } : {}),
         ...(localDeliveryRecord
           ? {

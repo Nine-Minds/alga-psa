@@ -35,6 +35,8 @@ export {
   readGeneratedPdfForDelivery,
   GeneratedPdfIntegrityError,
   publishGeneratedDocumentsToClient,
+  prepareInvoicePdfAttachment,
+  publishInvoicePdfAttachment,
   publishGeneratedDocumentsToClientWithDb,
   type StoredPdfResult,
 } from './pdfGenerationService';

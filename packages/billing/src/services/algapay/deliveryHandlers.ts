@@ -1,3 +1,4 @@
+import type { InvoiceDeliveryAttachmentIdentity } from '@alga-psa/db';
 import { z } from 'zod';
 import {
   AlgaPayConflictError,
@@ -96,7 +97,7 @@ export interface AlgaPayDeliveryHandlersDeps {
    * to publish generated invoice documents to the client portal. Defaults to
    * `tx.publishInvoiceDocuments` when running inside a Knex sync transaction.
    */
-  publishInvoiceDocuments?: (tenant: string, invoiceId: string) => Promise<number | void>;
+  publishInvoiceDocuments?: (tenant: string, invoiceId: string, attachment?: InvoiceDeliveryAttachmentIdentity | null) => Promise<number | void>;
   /**
    * Optional resolver mapping a local delegation row to its remote `external_reference`
    * (used during snapshot/event reconciliation when `remote_request_id` is not yet set).
@@ -241,14 +242,17 @@ async function publishDocsIfAcknowledged(
   invoiceId: string,
   status: string,
   deps: AlgaPayDeliveryHandlersDeps,
+  attachment?: InvoiceDeliveryAttachmentIdentity | null,
 ): Promise<void> {
   if (!isAcknowledgedDeliveryStatus(status)) return;
   if (deps.publishInvoiceDocuments) {
-    await deps.publishInvoiceDocuments(tenant, invoiceId);
+    if (attachment) await deps.publishInvoiceDocuments(tenant, invoiceId, attachment);
+    else await deps.publishInvoiceDocuments(tenant, invoiceId);
     return;
   }
   if (tx.publishInvoiceDocuments) {
-    await tx.publishInvoiceDocuments(tenant, invoiceId);
+    if (attachment) await tx.publishInvoiceDocuments(tenant, invoiceId, attachment);
+    else await tx.publishInvoiceDocuments(tenant, invoiceId);
   }
 }
 
@@ -278,7 +282,7 @@ async function applyRemoteDeliveryRecordInTx(
     delay_reason: sanitizeOptionalReason(record.delay_reason),
   });
 
-  await publishDocsIfAcknowledged(tx, tenant, invoiceId, record.status, deps);
+  await publishDocsIfAcknowledged(tx, tenant, invoiceId, record.status, deps, existing?.invoice_attachment);
 }
 
 /**
@@ -613,6 +617,7 @@ export function createAlgaPayDeliveryEventHandler(
           delegation.invoice_id,
           payload.status,
           deps,
+          existing.invoice_attachment,
         );
       }
       return { status: 'applied' };
@@ -717,6 +722,7 @@ export function createAlgaPayDeliverySnapshotReconciler(
           delegation.invoice_id,
           deliveryStatus.original,
           deps,
+          existing.invoice_attachment,
         );
         continue;
       }

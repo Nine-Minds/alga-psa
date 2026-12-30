@@ -1342,6 +1342,7 @@
     },
     "toasts": {
       "noValidRecipients": "No valid recipients found",
+      "pdfPublicationFailed": "Email sent. The client portal could not publish the PDF for {{invoices}}.",
       "sentSuccess_one": "{{count}} invoice sent successfully",
       "sentSuccess_other": "{{count}} invoices sent successfully",
       "sentFailure_one": "Failed to send {{count}} invoice",

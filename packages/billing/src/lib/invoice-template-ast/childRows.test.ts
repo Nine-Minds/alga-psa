@@ -155,6 +155,36 @@ describe('templateComponentAmountFields', () => {
     }))).toEqual(['allocated_amount']);
   });
 
+  it('authorizes orphaned cell mappings only after their owning columns return', () => {
+    const ast = buildAst({
+      ...quantitiesOnly,
+      cells: {
+        ...pricedCells,
+        rate: { value: { type: 'path', path: 'component.unitPrice' }, format: 'currency' },
+      },
+    });
+    if (ast.layout.type !== 'document') throw new Error('Expected a document');
+    const table = ast.layout.children[0];
+    if (table?.type !== 'dynamic-table') throw new Error('Expected a dynamic table');
+    const [description, quantity, rate, total] = table.columns;
+    table.columns = [description, quantity];
+    expect(templateComponentAmountFields(ast)).toEqual([]);
+    table.columns.push(total);
+    expect(templateComponentAmountFields(ast)).toEqual(['allocated_amount']);
+    table.columns = [description, quantity, rate];
+    expect(templateComponentAmountFields(ast)).toEqual(['rate']);
+    table.columns.push(total);
+    expect(templateComponentAmountFields(ast)).toEqual(['allocated_amount', 'rate']);
+    expect(decideBundleLoad('client', null)).toEqual({
+      includeBundlePresentation: false,
+      bundleComponentAmountFields: [],
+    });
+    expect(decideBundleLoad('msp', null)).toEqual({
+      includeBundlePresentation: true,
+      bundleComponentAmountFields: ['allocated_amount', 'rate'],
+    });
+  });
+
   it('finds a price under a renamed child-row scope and interpolated argument', () => {
     const ast = buildAst({
       ...quantitiesOnly,

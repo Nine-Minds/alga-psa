@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { JSDOM } from 'jsdom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -14,6 +15,7 @@ const createFileStoreMock = vi.fn();
 const getBrowserMock = vi.fn();
 const releaseBrowserMock = vi.fn();
 const documentInsertMock = vi.fn();
+const softDeleteMock = vi.fn();
 const documentAssociationCreateMock = vi.fn();
 const publishWorkflowEventMock = vi.fn();
 
@@ -21,12 +23,19 @@ vi.mock('@alga-psa/db', () => ({
   createTenantKnex: (...args: any[]) => createTenantKnex(...args),
   runWithTenant: async (_tenant: string, fn: () => Promise<unknown>) => fn(),
   withTransaction: (conn: any, handler: (trx: any) => Promise<unknown>) => handler(conn),
-  tenantDb: () => ({
+  tenantDb: (_conn: unknown, tenant: string) => ({
     table: (table: string) => {
-      if (table === 'quotes') {
-        const query: any = {};
-        query.where = vi.fn(() => query);
-        query.first = vi.fn(async () => ({ title: 'Proposal', quote_number: 'Q-0042' }));
+      if (table === 'documents') {
+        return { insert: (row: { tenant: string }) => {
+          expect(row.tenant).toBe(tenant);
+          return documentInsertMock(row);
+        } };
+      }
+      if (['quotes', 'document_types', 'shared_document_types'].includes(table)) {
+        const query = {
+          where: vi.fn(() => query),
+          first: vi.fn(async () => table === 'quotes' ? { title: 'Proposal', quote_number: 'Q-0042' } : undefined),
+        };
         return query;
       }
       throw new Error(`Unexpected tenantDb table access: ${table}`);
@@ -36,7 +45,6 @@ vi.mock('@alga-psa/db', () => ({
 }));
 
 vi.mock('@alga-psa/documents/models', () => ({
-  Document: { insert: (...args: any[]) => documentInsertMock(...args) },
   DocumentAssociation: { create: (...args: any[]) => documentAssociationCreateMock(...args) },
 }));
 
@@ -83,6 +91,7 @@ vi.mock('@alga-psa/storage', () => ({
   FileStoreModel: {
     create: (...args: any[]) => createFileStoreMock(...args),
     findById: vi.fn().mockResolvedValue(null),
+    softDelete: (...args: unknown[]) => softDeleteMock(...args),
   },
 }));
 
@@ -180,7 +189,8 @@ describe('quotePdfGenerationService', () => {
     quoteGetById.mockResolvedValue({ quote_id: QUOTE_ID, quote_number: 'Q-0042' });
     uploadMock.mockResolvedValue({ path: 'stored/pdfs/Q-0042.pdf' });
     createFileStoreMock.mockResolvedValue({ file_id: 'file-1', storage_path: 'stored/pdfs/Q-0042.pdf', file_size: 15 });
-    documentInsertMock.mockResolvedValue({ document_id: 'doc-1' });
+    documentInsertMock.mockResolvedValue(undefined);
+    softDeleteMock.mockResolvedValue(undefined);
     documentAssociationCreateMock.mockResolvedValue({ association_id: 'assoc-1' });
     publishWorkflowEventMock.mockResolvedValue(undefined);
   });
@@ -195,7 +205,7 @@ describe('quotePdfGenerationService', () => {
     const context = await browser.createBrowserContext.mock.results[0].value;
     const page = await context.newPage.mock.results[0].value;
     expect(context.close).toHaveBeenCalledOnce();
-    expect(page.setContent).toHaveBeenCalledWith(expect.any(String), { waitUntil: 'load' });
+    expect(page.setContent).toHaveBeenCalledWith(expect.any(String), { waitUntil: 'load', timeout: 10000 });
     const document = new JSDOM(page.setContent.mock.calls[0][0]).window.document;
     expect(document.doctype?.name).toBe('html');
     expect(document.body.textContent).toContain('Q-0042');
@@ -223,8 +233,10 @@ describe('quotePdfGenerationService', () => {
     const result = await service.generateAndStore({ quoteId: QUOTE_ID, quoteNumber: 'Q-0042', userId: USER_ID });
 
     expect(documentInsertMock).toHaveBeenCalledWith(
-      expect.anything(),
       expect.objectContaining({
+        document_id: result.document_id,
+        generation_key: expect.any(String),
+        generation_sha256: createHash('sha256').update('%PDF-quote-test').digest('hex'),
         document_name: 'Proposal.pdf',
         mime_type: 'application/pdf',
         file_id: 'file-1',
@@ -239,9 +251,27 @@ describe('quotePdfGenerationService', () => {
     expect(documentAssociationCreateMock).toHaveBeenCalledTimes(1);
     expect(documentAssociationCreateMock).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ entity_id: QUOTE_ID, entity_type: 'quote', tenant: TENANT_ID })
+      expect.objectContaining({ document_id: result.document_id, entity_id: QUOTE_ID, entity_type: 'quote', tenant: TENANT_ID })
     );
     expect(result.document_id).toBeDefined();
+  });
+
+  it('retires the staged file if document filing fails', async () => {
+    const failure = new Error('document insert failed');
+    documentInsertMock.mockRejectedValueOnce(failure);
+    const service = createPDFGenerationService(TENANT_ID);
+
+    await expect(service.generateAndStore({ quoteId: QUOTE_ID, userId: USER_ID })).rejects.toThrow(failure.message);
+
+    expect(softDeleteMock).toHaveBeenCalledWith(expect.anything(), 'file-1', USER_ID);
+    expect(documentAssociationCreateMock).not.toHaveBeenCalled();
+    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
+    const browser = await getBrowserMock.mock.results[0].value;
+    const context = await browser.createBrowserContext.mock.results[0].value;
+    const page = await context.newPage.mock.results[0].value;
+    expect(page.close).toHaveBeenCalledOnce();
+    expect(context.close).toHaveBeenCalledOnce();
+    expect(releaseBrowserMock).toHaveBeenCalledWith(browser);
   });
 
   // alga-2026-0002902: the editor fixes are worth nothing if the exported

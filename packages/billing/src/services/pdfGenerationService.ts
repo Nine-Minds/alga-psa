@@ -4,7 +4,7 @@ import { isProductArtifact } from '@alga-psa/storage/productArtifacts';
 import { v4 as uuidv4 } from 'uuid';
 import type { Knex } from 'knex';
 
-import { createTenantKnex, runWithTenant, tenantDb, withTransaction } from '@alga-psa/db';
+import { createTenantKnex, runWithTenant, tenantDb, withTransaction, type InvoiceDeliveryAttachmentIdentity } from '@alga-psa/db';
 import { countryDateFormat, type CountryDateFormat } from '@alga-psa/core/i18n/countryDateFormat';
 import { buildDocumentFileName } from '@alga-psa/core/fileNames';
 import {
@@ -230,6 +230,7 @@ export type StoredPdfResult = FileStore & {
   is_client_visible?: boolean;
   source_template_id?: string | null;
   generation_sha256?: string;
+  generation_key?: string;
 };
 
 /**
@@ -261,6 +262,12 @@ interface FilingTarget {
 
 function generationKey(tenant: string, source: string, id: string, variant: string, decision: string | null): string {
   return JSON.stringify(['v1', tenant, source, id, variant, decision]);
+}
+
+function lockGeneratedDocumentFiling(trx: Knex.Transaction, key: string) {
+  return trx.raw('SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))', [
+    'alga:generated-document-filing', key,
+  ]);
 }
 
 const PDF_MIME_TYPE = 'application/pdf';
@@ -300,6 +307,70 @@ export async function readGeneratedPdfForDelivery(stored: StoredPdfResult): Prom
   if (metadata.mime_type !== PDF_MIME_TYPE) throw new GeneratedPdfIntegrityError();
   verifyPdfDigest(buffer, stored.generation_sha256);
   return buffer;
+}
+
+/** Pin verified bytes before crossing the mail transport boundary. */
+export async function prepareInvoicePdfAttachment(
+  tenant: string,
+  invoiceId: string,
+  stored: StoredPdfResult,
+): Promise<{ identity: InvoiceDeliveryAttachmentIdentity; buffer: Buffer }> {
+  const key = generationKey(tenant, 'invoice', invoiceId, 'invoice', null);
+  if (stored.tenant !== tenant || stored.generation_key !== key || !stored.document_id || !stored.generation_sha256) {
+    throw new GeneratedPdfIntegrityError();
+  }
+  const identity = {
+    tenant, invoiceId, documentId: stored.document_id, fileId: stored.file_id,
+    generationKey: key, sha256: stored.generation_sha256,
+  };
+  const buffer = await readGeneratedPdfForDelivery(stored);
+  await runWithTenant(tenant, async () => {
+    const { knex } = await createTenantKnex();
+    await withTransaction(knex, async (trx) => {
+      await lockGeneratedDocumentFiling(trx, key);
+      const query = invoiceAttachmentDocument(trx, identity);
+      const reserved = await query.where({ generation_key: key }).update({ invoice_delivery_reserved: true });
+      if (reserved !== 1) {
+        throw new GeneratedPdfIntegrityError(undefined, 'The filed invoice PDF changed before delivery. Try again.');
+      }
+    });
+  });
+  return { identity, buffer };
+}
+
+function invoiceAttachmentDocument(conn: Knex | Knex.Transaction, identity: InvoiceDeliveryAttachmentIdentity) {
+  const db = tenantDb(conn, identity.tenant);
+  const association = db.table('document_associations').where({
+    entity_type: 'invoice', entity_id: identity.invoiceId, document_id: identity.documentId,
+  }).select('document_id');
+  return db.table('documents').where({
+    document_id: identity.documentId, file_id: identity.fileId, generation_sha256: identity.sha256,
+    mime_type: PDF_MIME_TYPE,
+  }).whereIn('document_id', association);
+}
+
+/** Acknowledge the exact attachment, including replay after a later re-render. */
+export async function publishInvoicePdfAttachment(identity: InvoiceDeliveryAttachmentIdentity): Promise<void> {
+  await publishGeneratedDocumentsToClient(identity.tenant, 'invoice', identity.invoiceId, identity);
+}
+
+async function publishReservedInvoicePdf(
+  trx: Knex.Transaction,
+  identity: InvoiceDeliveryAttachmentIdentity,
+  key: string,
+): Promise<number> {
+  if (identity.generationKey !== key || !PDF_DIGEST.test(identity.sha256)) {
+    throw new GeneratedPdfIntegrityError();
+  }
+  const published = await invoiceAttachmentDocument(trx, identity)
+    .where({ invoice_delivery_reserved: true })
+    .where((document) => document.where({ generation_key: key })
+      .orWhere({ generation_key: null, is_client_visible: true }))
+    .update({ is_client_visible: true });
+  if (published !== 1) {
+    throw new GeneratedPdfIntegrityError(undefined, 'The emailed invoice PDF could not be matched for publication.');
+  }
+  return published;
 }
 
 interface RenderedPdf {
@@ -524,7 +595,7 @@ export class PDFGenerationService {
           documentId = filed.document_id;
           // Lost a filing race: the document was published while we rendered, so
           // return the issued artifact rather than a second copy of it.
-          result = filed.issuedFile ?? { ...fileRecord, document_id: filed.document_id, generation_sha256: generationHash };
+          result = filed.issuedFile ?? { ...fileRecord, document_id: filed.document_id, generation_sha256: generationHash, generation_key: target.generationKey };
           // Outside the filing transaction on purpose: retiring the superseded PDF
           // is housekeeping, and a failure here must not roll the filing back.
           await this.discardStoredFile(knex, filed.supersededFileId, options.userId);
@@ -765,27 +836,42 @@ export class PDFGenerationService {
     knexOrTrx: Knex | Knex.Transaction,
     target: FilingTarget,
     clientVisible: boolean,
+    reservedOnly = false,
   ): Promise<StoredPdfResult | null> {
     const db = tenantDb(knexOrTrx, this.tenant);
-    const existing = await db.table('documents')
-      .where({ generation_key: target.generationKey, is_client_visible: clientVisible, mime_type: 'application/pdf' })
-      .first('document_id', 'file_id', 'generation_sha256', 'source_template_id');
+    const query = db.table('documents').where({
+      generation_key: target.generationKey, is_client_visible: clientVisible,
+      ...(reservedOnly ? { invoice_delivery_reserved: true } : { mime_type: PDF_MIME_TYPE }),
+    });
+    const existing = await query.first('document_id', 'file_id', 'generation_sha256', 'source_template_id', 'mime_type');
+    if (existing && reservedOnly && (existing.mime_type !== PDF_MIME_TYPE ||
+        !existing.file_id || !PDF_DIGEST.test(existing.generation_sha256 ?? ''))) {
+      throw new GeneratedPdfIntegrityError();
+    }
     if (!existing?.file_id || !PDF_DIGEST.test(existing.generation_sha256 ?? '')) return null;
 
     const file = await FileStoreModel.findById(knexOrTrx, existing.file_id);
-    if (!file || file.tenant !== this.tenant || file.mime_type !== 'application/pdf' || isProductArtifact(file)) return null;
+    if (!file || file.tenant !== this.tenant || file.mime_type !== PDF_MIME_TYPE || isProductArtifact(file)) {
+      if (reservedOnly) throw new GeneratedPdfIntegrityError();
+      return null;
+    }
     try {
       const provider = await StorageProviderFactory.createProvider();
       const stream = await provider.getReadStream(file.storage_path);
       const hash = createHash('sha256');
       for await (const chunk of stream) hash.update(chunk);
-      if (hash.digest('hex') !== existing.generation_sha256) return null;
+      if (hash.digest('hex') !== existing.generation_sha256) {
+        if (reservedOnly) throw new GeneratedPdfIntegrityError();
+        return null;
+      }
     } catch (error) {
       const failure = error as (NodeJS.ErrnoException & { cause?: Error }) | undefined;
       const missing = failure?.code === 'ENOENT' || failure?.code === 'NOT_FOUND' ||
         failure?.code === 'NoSuchKey' || failure?.name === 'NoSuchKey' ||
         failure?.cause?.name === 'NoSuchKey';
-      if (clientVisible && !missing) throw new GeneratedPdfVerificationUnavailableError(error);
+      if (error instanceof GeneratedPdfIntegrityError) throw error;
+      if ((clientVisible || reservedOnly) && !missing) throw new GeneratedPdfVerificationUnavailableError(error);
+      if (reservedOnly) throw new GeneratedPdfIntegrityError(error);
       return null;
     }
     return {
@@ -794,6 +880,7 @@ export class PDFGenerationService {
       is_client_visible: clientVisible,
       source_template_id: existing.source_template_id ?? null,
       generation_sha256: existing.generation_sha256,
+      generation_key: target.generationKey,
     };
   }
 
@@ -823,10 +910,16 @@ export class PDFGenerationService {
       if (target.mode === 'refresh') {
         // Serialize filing per source entity so two concurrent generations do not
         // both file the same artifact.
-        await trx.raw('SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))', [
-          'alga:generated-document-filing',
-          target.generationKey,
-        ]);
+        await lockGeneratedDocumentFiling(trx, target.generationKey);
+
+        if (target.sourceType === 'invoice') {
+          // A send may still be pending or have an ambiguous transport outcome.
+          // Keep its sealed bytes available until acknowledgement publishes them.
+          const reserved = await this.findStoredPdf(trx, target, false, true);
+          if (reserved?.document_id) {
+            return { document_id: reserved.document_id, issuedFile: reserved, supersededFileId: fileRecord.file_id };
+          }
+        }
 
         if (!options.regenerate) {
           const issued = await this.findStoredPdf(trx, target, true);
@@ -1807,38 +1900,43 @@ export async function publishGeneratedDocumentsToClientWithDb(
   conn: Knex | Knex.Transaction,
   tenant: string,
   sourceType: 'invoice' | 'sales_order',
-  entityId: string
+  entityId: string,
+  attachment?: InvoiceDeliveryAttachmentIdentity | null,
 ): Promise<number> {
-  const db = tenantDb(conn, tenant);
-
-  const associations = await db.table('document_associations')
-    .where({ entity_id: entityId, entity_type: sourceType })
-    .pluck<string[]>('document_id');
-
-  if (associations.length === 0) {
-    return 0;
-  }
-
   const variants = sourceType === 'invoice' ? ['invoice'] : Object.keys(SALES_ORDER_DOCUMENT_PREFIX);
   const keys = variants.map((variant) => generationKey(tenant, sourceType, entityId, variant, null));
-  return db.table('documents')
-    .whereIn('document_id', associations)
-    .whereIn('generation_key', keys)
-    .update({ is_client_visible: true });
+
+  const publish = async (dbConn: Knex | Knex.Transaction) => {
+    const db = tenantDb(dbConn, tenant);
+    const associations = await db.table('document_associations')
+      .where({ entity_id: entityId, entity_type: sourceType })
+      .pluck<string[]>('document_id');
+    if (associations.length === 0) return 0;
+    return db.table('documents')
+      .whereIn('document_id', associations)
+      .whereIn('generation_key', keys)
+      .update({ is_client_visible: true });
+  };
+
+  if (attachment && (sourceType !== 'invoice' || attachment.tenant !== tenant || attachment.invoiceId !== entityId)) {
+    throw new GeneratedPdfIntegrityError();
+  }
+  if (sourceType === 'sales_order') return publish(conn);
+  return withTransaction(conn, async (trx) => {
+    await lockGeneratedDocumentFiling(trx, keys[0]);
+    return attachment ? publishReservedInvoicePdf(trx, attachment, keys[0]) : publish(trx);
+  });
 }
 
-/**
- * Publish generated documents for an entity to the client portal. Generated
- * invoice/sales-order documents are filed MSP-only; they become client-visible
- * at send time, not at generation time.
- */
+/** Publish the filed document at acknowledgement time. */
 export async function publishGeneratedDocumentsToClient(
   tenant: string,
   sourceType: 'invoice' | 'sales_order',
-  entityId: string
+  entityId: string,
+  attachment?: InvoiceDeliveryAttachmentIdentity | null,
 ): Promise<number> {
   return runWithTenant(tenant, async () => {
     const { knex } = await createTenantKnex();
-    return publishGeneratedDocumentsToClientWithDb(knex, tenant, sourceType, entityId);
+    return publishGeneratedDocumentsToClientWithDb(knex, tenant, sourceType, entityId, attachment);
   });
 }

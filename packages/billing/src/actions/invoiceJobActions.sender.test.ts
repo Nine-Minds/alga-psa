@@ -73,6 +73,11 @@ vi.mock('../services/invoiceBillingRecipientService', () => ({
 vi.mock('../services/pdfGenerationService', async (original) => ({
   ...await original<typeof import('../services/pdfGenerationService')>(),
   createPDFGenerationService: () => ({ generateAndStore: mocks.generateAndStore }),
+  prepareInvoicePdfAttachment: async (tenant: string, invoiceId: string, stored: import('@alga-psa/billing/services').StoredPdfResult) => ({
+    buffer: await (await original<typeof import('../services/pdfGenerationService')>()).readGeneratedPdfForDelivery(stored),
+    identity: { tenant, invoiceId, documentId: stored.document_id, fileId: stored.file_id, sha256: stored.generation_sha256 },
+  }),
+  publishInvoicePdfAttachment: mocks.publish,
   publishGeneratedDocumentsToClient: mocks.publish,
 }));
 vi.mock('./invoiceQueries', () => ({
@@ -97,6 +102,19 @@ describe('sendInvoiceEmailAction sender plumbing', () => {
     vi.clearAllMocks();
     mocks.hasPermission.mockResolvedValue(true);
     mocks.enqueueImmediateJob.mockResolvedValue({ jobId: 'job-1', scheduledJobId: 'scheduled-1' });
+  });
+
+  it('reports a publication mismatch without treating an acknowledged email as unsent', async () => {
+    mocks.publish.mockRejectedValueOnce(new Error('The emailed invoice PDF could not be matched for publication.'));
+
+    const result = await sendInvoiceEmailAction(['invoice-1']);
+
+    expect(result).toMatchObject({
+      successCount: 1,
+      failureCount: 0,
+      results: [{ success: true, publicationError: 'invoice-pdf-publication-failed' }],
+    });
+    expect(mocks.sendEmail).toHaveBeenCalledOnce();
   });
 
   it('sends the billing class and selected sender with only the PDF attachment', async () => {

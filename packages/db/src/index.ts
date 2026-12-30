@@ -53,6 +53,7 @@ export type {
   AlgapayDelegationPendingAction,
   AlgapayDeliveryMode,
   AlgapayDeliveryRecordRow,
+  InvoiceDeliveryAttachmentIdentity,
   AlgapayDiscrepancyConflictKind,
   AlgapayDiscrepancyHistoryEntry,
   AlgapayDiscrepancyStatus,

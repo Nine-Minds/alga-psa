@@ -11,7 +11,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import knexFactory, { type Knex } from 'knex';
-import { TEMPLATE_AST_VERSION, type IUser, type TemplateAst } from '@alga-psa/types';
+import { TEMPLATE_AST_VERSION, type IUser, type TemplateAst, type TemplateDynamicTableNode } from '@alga-psa/types';
 import { evaluateTemplateAst } from '../src/lib/invoice-template-ast/evaluator';
 import * as templateRenderer from '../src/lib/invoice-template-ast/server-render';
 import { FileStoreModel, generateStoragePath, StorageProviderFactory, StorageService } from '@alga-psa/storage';
@@ -28,6 +28,8 @@ import { downloadClientInvoicePdf, downloadClientQuotePdf, getClientInvoicePrevi
 import { renderTemplateOnServer } from '../src/actions/invoiceTemplates';
 import { mapDbInvoiceToWasmViewModel } from '../src/lib/adapters/invoiceAdapters';
 import { DocumentAssociation } from '@alga-psa/documents/models';
+import { sendInvoiceEmailAction } from '../src/actions/invoiceJobActions';
+import { InvoiceEmailHandler } from '../../../server/src/lib/jobs/handlers/invoiceEmailHandler';
 import { emailSalesOrderConfirmation } from '../src/actions/salesOrderDocumentActions';
 import { createPDFGenerationService, PDFGenerationService, publishGeneratedDocumentsToClient, readGeneratedPdfForDelivery } from '../src/services/pdfGenerationService';
 
@@ -38,6 +40,8 @@ const QUOTE = randomUUID();
 const DECISION = randomUUID();
 const CLIENT = randomUUID();
 const sendEmail = vi.fn();
+const updateJobStatus = vi.fn();
+
 const fixtureBrand = 'Fixture Tenant';
 const fixtureHeading = 'Server rendered artifact';
 let storage: LocalStorageProvider;
@@ -53,6 +57,7 @@ const distributed = process.env.TEST_DB_BACKEND === 'citus';
 const require = createRequire(import.meta.url);
 const { PDFDocument } = require('pdf-lib') as typeof import('pdf-lib');
 const migration = require('../../../server/migrations/20261227214212_add_document_generation_provenance.cjs');
+const deliveryMigration = require('../../../server/migrations/20261230190000_reserve_invoice_delivery_pdf.cjs');
 const indexName = 'documents_tenant_generation_key_unique';
 const legacy = {
   tenant: TENANT,
@@ -114,9 +119,6 @@ vi.mock('../src/services/quoteDecisionNotificationJob', () => ({
 vi.mock('../src/lib/quoteEmailRendering', () => ({
   renderQuoteEmail: async () => ({ subject: 'Accepted', html: '<p>Accepted</p>', text: 'Accepted' }),
 }));
-vi.mock('@alga-psa/notifications/notifications/emailLocaleResolver', () => ({
-  resolveEmailLocale: async () => 'en',
-}));
 vi.mock('@alga-psa/email', async (original) => ({
   ...await original<typeof import('@alga-psa/email')>(),
   TenantEmailService: { getInstance: () => ({ sendEmail }) },
@@ -154,6 +156,30 @@ vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
 }));
 vi.mock('../src/services/invoiceBillingRecipientService', () => ({
   resolveInvoiceBillingRecipient: async () => ({ recipientEmail: 'billing@example.test', clientName: fixtureBrand }),
+}));
+
+vi.mock('server/src/lib/jobs/handlers/jobActingUser', () => ({ runAsJobActingUser: (_identity: unknown, run: () => unknown) => run() }));
+vi.mock('server/src/lib/db/db', () => ({ getConnection: async () => db }));
+vi.mock('server/src/services/job.service', () => ({
+  JobService: { create: async () => ({
+    createJobDetail: async () => randomUUID(),
+    updateJobDetailRecord: async () => undefined,
+    updateJobStatus,
+  }) },
+}));
+vi.mock('../src/actions/invoiceEmailLinkContext', () => ({
+  getInvoiceEmailLinkContext: async () => ({}),
+}));
+vi.mock('@alga-psa/billing/actions/invoiceEmailLinkContext', () => ({
+  getInvoiceEmailLinkContext: async () => ({}),
+}));
+vi.mock('@alga-psa/shared/billingClients/invoiceCopyRecipients', async (original) => ({
+  ...await original<typeof import('@alga-psa/shared/billingClients/invoiceCopyRecipients')>(),
+  resolveInvoiceCopyRecipients: async () => ({ copies: [] }),
+}));
+vi.mock('@alga-psa/notifications/notifications/emailLocaleResolver', () => ({
+  resolveEmailLocale: async () => 'en',
+  getTenantDefaultLocale: async () => 'en',
 }));
 
 vi.mock('@alga-psa/billing/services', async (original) => ({
@@ -367,7 +393,7 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       CREATE TABLE documents (
         tenant uuid NOT NULL, document_id uuid NOT NULL, document_name text,
         type_id uuid, user_id uuid, created_by uuid, order_number integer,
-        file_id uuid, storage_path text, mime_type text, file_size integer,
+        file_id uuid, storage_path text, mime_type text, file_size integer, edited_by uuid, updated_at timestamptz,
         folder_path text, is_client_visible boolean, source_template_id text,
         source_template_version integer, rendered_locale text,
         PRIMARY KEY (tenant, document_id)
@@ -385,10 +411,13 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       CREATE TABLE quote_activities (tenant uuid, quote_id uuid, activity_id uuid DEFAULT gen_random_uuid(),
         activity_type text, description text, performed_by uuid, metadata jsonb, created_at timestamptz DEFAULT now());
       CREATE TABLE clients (tenant uuid, client_id uuid, client_name text, properties jsonb, locale text, invoice_template_id uuid);
+      CREATE TABLE algapay_delivery_records (tenant uuid);
+      CREATE TABLE tenant_email_templates (tenant uuid, name text, language_code text);
+      CREATE TABLE system_email_templates (tenant uuid, name text, language_code text);
       CREATE TABLE tenant_settings (tenant uuid, settings jsonb);
       CREATE TABLE invoices (tenant uuid, invoice_id uuid, invoice_number text, client_id uuid, status text,
         invoice_date date, due_date date, currency_code text, subtotal bigint, tax bigint, total_amount bigint,
-        credit_applied bigint, project_id uuid);
+        credit_applied bigint, project_id uuid, payment_method text);
       CREATE TABLE client_locations (tenant uuid, client_id uuid, location_id uuid, address_line1 text,
         address_line2 text, address_line3 text, city text, state_province text, postal_code text,
         country_name text, is_billing_address boolean, is_default boolean);
@@ -434,6 +463,7 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       await db.raw('CREATE EXTENSION IF NOT EXISTS citus');
       await db.raw("SELECT create_distributed_table('documents', 'tenant', shard_count => 4)");
       await db.raw("SELECT create_distributed_table('document_associations', 'tenant', colocate_with => 'documents')");
+      await db.raw("SELECT create_distributed_table('algapay_delivery_records', 'tenant', colocate_with => 'documents')");
       const { rows } = await db.raw(`
         SELECT citus_version() AS version, distribution_column, shard_count::integer
         FROM citus_tables WHERE table_name = 'documents'::regclass AND citus_table_type = 'distributed'
@@ -452,6 +482,18 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     await db('documents').insert(legacy);
     await db('document_associations').insert(legacyAssociation);
     await migration.up(db);
+    await deliveryMigration.up(db);
+  });
+
+  it('replays and rolls back the invoice delivery migration without changing historical documents', async () => {
+    await deliveryMigration.up(db);
+    expect(await db.schema.hasColumn('documents', 'invoice_delivery_reserved')).toBe(true);
+    expect(await db.schema.hasColumn('algapay_delivery_records', 'invoice_attachment')).toBe(true);
+    await deliveryMigration.down(db);
+    expect(await db.schema.hasColumn('documents', 'invoice_delivery_reserved')).toBe(false);
+    expect(await db.schema.hasColumn('algapay_delivery_records', 'invoice_attachment')).toBe(false);
+    await expectLegacyIntact();
+    await deliveryMigration.up(db);
   });
 
   describe('rollout and rollback', () => {
@@ -702,6 +744,95 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     expect(loadHtml).toHaveBeenCalledOnce();
     await expectUploadIntact(upload);
   }, 30_000);
+
+  it.each(['immediate', 'background'] as const)('retains the exact %s invoice attachment during refresh', async (path) => {
+    const invoiceId = randomUUID();
+    const invoiceNumber = path === 'immediate' ? 'RACE-101' : 'RACE-102';
+    const numberBefore = 'Attachment PDF A';
+    const numberAfter = 'Concurrent PDF B';
+    const options = { invoiceId, invoiceNumber, userId: USER };
+    await db('clients').insert({ tenant: TENANT, client_id: CLIENT, client_name: 'Race fixture' });
+    onTestFinished(async () => { await db('clients').where({ tenant: TENANT, client_id: CLIENT, client_name: 'Race fixture' }).delete(); });
+    await db('invoices').insert({
+      tenant: TENANT, invoice_id: invoiceId, invoice_number: invoiceNumber, client_id: CLIENT,
+      status: 'sent', currency_code: 'USD', subtotal: 10000, tax: 0, total_amount: 10000,
+    });
+    let marker = numberBefore;
+    const render = vi.spyOn(PDFGenerationService.prototype as unknown as Record<'getInvoiceHtml', () => Promise<unknown>>, 'getInvoiceHtml')
+      .mockImplementation(async () => {
+        const ast = template({ id: 'marker', type: 'text', content: { type: 'literal', value: marker } });
+        return { htmlContent: await renderTemplateAstHtmlDocument(ast, evaluateTemplateAst(ast, {})),
+          templateAst: ast, templateId: null, templateVersion: null };
+      });
+    onTestFinished(() => { render.mockRestore(); });
+
+    const service = createPDFGenerationService(TENANT);
+    const attachmentReady = Promise.withResolvers<Buffer>();
+    const resume = Promise.withResolvers<void>();
+    sendEmail.mockImplementationOnce(async (message) => {
+      attachmentReady.resolve(message.attachments[0].content);
+      await resume.promise;
+      return { success: true };
+    });
+    const delivery = path === 'immediate'
+      ? sendInvoiceEmailAction([invoiceId])
+      : InvoiceEmailHandler.handle('worker-job', {
+        jobServiceId: 'job', tenantId: TENANT, invoiceIds: [invoiceId], includeCopies: false,
+        metadata: { tenantId: TENANT, user_id: USER },
+        steps: ['pdf', 'email'].map((type) => ({ stepName: type, type, metadata: { invoiceId } })),
+      });
+    const doc = () => db('documents').where({ tenant: TENANT, document_name: `Invoice_${invoiceNumber}.pdf` }).first();
+    let attached: Buffer;
+    let original: { document_id: string; file_id: string; generation_key: string; generation_sha256: string; storage_path: string };
+    try {
+      attached = await Promise.race([
+        attachmentReady.promise,
+        delivery.then((outcome) => { throw new Error(`Delivery ended before attachment: ${JSON.stringify(outcome)}`); }),
+      ]);
+      expect(await pdfText(attached)).toContain(numberBefore);
+      original = await doc();
+      expect(original).toMatchObject({ is_client_visible: false, generation_sha256: sha256(attached) });
+      marker = numberAfter;
+      const upload = storage.upload.bind(storage);
+      const refreshedBytes = Promise.withResolvers<Buffer>();
+      const capture = vi.spyOn(storage, 'upload').mockImplementationOnce(async (bytes, ...args) => {
+        if (!Buffer.isBuffer(bytes)) throw new Error('Expected a PDF buffer');
+        refreshedBytes.resolve(bytes);
+        return upload(bytes, ...args);
+      });
+      try {
+        await service.generateAndStore({ ...options, version: 2, regenerate: true });
+        const bytes = await refreshedBytes.promise;
+        expect(await pdfText(bytes)).toContain(numberAfter);
+        expect(sha256(bytes)).not.toBe(sha256(attached));
+      } finally {
+        capture.mockRestore();
+      }
+    } finally {
+      resume.resolve();
+      await delivery;
+    }
+
+    if (path === 'immediate') expect(await delivery).toMatchObject({ successCount: 1, failureCount: 0 });
+    else expect(updateJobStatus).toHaveBeenCalledWith('job', 'completed', expect.anything());
+    expect(sendEmail).toHaveBeenCalledOnce();
+    const issued = await doc();
+    expect(issued).toMatchObject({
+      document_id: original.document_id, file_id: original.file_id, generation_key: original.generation_key,
+      generation_sha256: sha256(attached), is_client_visible: true,
+    });
+    const stored = await FileStoreModel.findById(db, issued.file_id);
+    expect(stored).toMatchObject({ file_id: original.file_id, storage_path: original.storage_path });
+    const retained = await storage.download(stored!.storage_path);
+    expect(retained).toEqual(attached);
+    expect(sha256(retained)).toBe(issued.generation_sha256);
+    clientViewer = true;
+    const portal = await downloadClientInvoicePdf(invoiceId);
+    expect(portal).toEqual({
+      success: true, documentId: issued.document_id, pdfData: Array.from(attached), invoiceNumber,
+    });
+    if ('pdfData' in portal && portal.pdfData) expect(sha256(Buffer.from(portal.pdfData))).toBe(issued.generation_sha256);
+  }, 45_000);
 
   it('downloads the issued invoice by identity and fails closed on changed bytes or MIME', async () => {
     const invoiceId = randomUUID();
@@ -1150,7 +1281,11 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     { name: 'both prices', bindings: ['componentTotal', 'componentRate'], total: true, rate: true },
     { name: 'unpriced', bindings: [], total: false, rate: false },
     { name: 'unresolved binding', bindings: ['missing'], total: false, rate: false },
-  ])('renders ordinary named invoice fields and selects only referenced amounts ($name)', async ({ bindings, total, rate }) => {
+    { name: 'orphaned price cells', bindings: [], childRows: true, total: false, rate: false },
+    { name: 'restored total column', bindings: [], childRows: true, total: true, rate: false },
+    { name: 'restored rate column', bindings: [], childRows: true, total: false, rate: true },
+    { name: 'both restored columns', bindings: [], childRows: true, total: true, rate: true },
+  ])('renders only visible component amounts ($name)', async ({ bindings, childRows, total, rate }) => {
     const invoiceId = randomUUID();
     const templateId = randomUUID();
     const itemId = randomUUID();
@@ -1170,6 +1305,32 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     await db('invoice_templates').insert({
       tenant: TENANT, template_id: templateId, name: 'Component pricing', version: 1, templateAst: ast,
     });
+    if (childRows) {
+      ast.bindings.collections = { items: { id: 'items', kind: 'collection', path: 'items' } };
+      const column = (id: string, label: string): TemplateDynamicTableNode['columns'][number] => ({
+        id, header: { i18nKey: id, defaultValue: label }, value: { type: 'literal', value: '' },
+      });
+      const table: TemplateDynamicTableNode = {
+        id: 'charges', type: 'dynamic-table',
+        repeat: { sourceBinding: { bindingId: 'items' }, itemBinding: 'item' },
+        columns: [column('quantity', 'Quantity')],
+        childRows: {
+          sourcePath: 'item.components', itemBinding: 'component',
+          cells: {
+            quantity: { value: { type: 'path', path: 'component.quantity' }, format: 'number' },
+            total: { value: { type: 'path', path: 'component.total' }, format: 'currency' },
+            rate: { value: { type: 'path', path: 'component.unitPrice' }, format: 'currency' },
+          },
+        },
+      };
+      if (ast.layout.type !== 'document') throw new Error('Expected a document');
+      ast.layout.children.push(table);
+      const saved = db('invoice_templates').where({ tenant: TENANT, template_id: templateId });
+      await saved.clone().update({ templateAst: ast });
+      if (total) table.columns.push(column('total', 'Total'));
+      if (rate) table.columns.push(column('rate', 'Rate'));
+      await saved.update({ templateAst: ast });
+    }
     await db('invoice_template_assignments').insert({
       tenant: TENANT, scope_type: 'tenant', template_source: 'custom', invoice_template_id: templateId,
     });
@@ -1217,11 +1378,11 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     expect(serialized).not.toContain('bundle_component_amounts');
     const charge = JSON.parse(JSON.stringify(payload.invoice.invoice_charges[0]));
     const component = charge.bundle_components?.components[0];
-    if (total || rate) expect.soft(component).toMatchObject({ name: 'Backup' });
+    if (childRows || total || rate) expect.soft(component).toMatchObject({ name: 'Backup', quantity: 3 });
     if (total) expect.soft(component?.total).toBe(allocatedTotal);
-    else expect(component ?? {}).not.toHaveProperty('total');
+    else expect.soft(component ?? {}).not.toHaveProperty('total');
     if (rate) expect.soft(component?.unitPrice).toBe(unitPrice);
-    else expect(component ?? {}).not.toHaveProperty('unitPrice');
+    else expect.soft(component ?? {}).not.toHaveProperty('unitPrice');
 
     const preview = await renderTemplateOnServer(templateId, mapDbInvoiceToWasmViewModel(payload.invoice), {
       invoiceId, paginate: true, includeLicenceBreakdownAppendix: false,
