@@ -14,7 +14,7 @@ import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Label } from '@alga-psa/ui/components/Label';
 import { SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
-import Spinner from '@alga-psa/ui/components/Spinner';
+import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
@@ -342,7 +342,7 @@ export default function CostRatesSettings(): React.JSX.Element {
       keep: 'always',
       sortable: false,
       render: (_value: string, row: CostRateRow) => (
-        <div className="flex justify-end gap-1">
+        <div className="flex justify-end gap-toolbar">
           <Button id={`edit-cost-rate-${row.rate_id}`} size="sm" variant="ghost" onClick={() => openEditDialog(row)}>
             <Pencil className="h-4 w-4" />
             <span className="sr-only">{t('costRates.actions.edit', { defaultValue: 'Edit' })}</span>
@@ -364,10 +364,7 @@ export default function CostRatesSettings(): React.JSX.Element {
   // A reload after a save keeps the tables on screen.
   const firstLoad = loading && !data;
   const loadingLine = (
-    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-      <Spinner size="sm" />
-      {t('costRates.loading', { defaultValue: 'Loading cost rates...' })}
-    </div>
+    <LoadingIndicator spinnerProps={{ size: 'sm' }} text={t('costRates.loading', { defaultValue: 'Loading cost rates...' })} />
   );
 
   return (

@@ -276,7 +276,7 @@ const MigrationStepper = ({
               onClick={() => isSelectable && onSelectStep(step)}
               disabled={!isSelectable && !isActive}
               aria-current={isActive ? 'step' : undefined}
-              className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm transition-colors ${stateClasses} ${
+              className={`inline-flex min-h-control items-center gap-toolbar rounded-full border px-control-x text-sm transition-colors ${stateClasses} ${
                 isSelectable ? 'cursor-pointer hover:bg-muted/60' : 'cursor-default'
               }`}
             >

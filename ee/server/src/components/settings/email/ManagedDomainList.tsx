@@ -62,7 +62,7 @@ function StatusBadge({ status }: { status: string }) {
     } as const);
 
   return (
-    <Badge className={`gap-1 ${config.className}`} data-automation-id="managed-domain-status">
+    <Badge className={`gap-fact ${config.className}`} data-automation-id="managed-domain-status">
       {config.icon}
       {status}
     </Badge>
@@ -103,7 +103,7 @@ export default function ManagedDomainList({
             data-automation-id="managed-domain-card"
             data-domain={domain.domain}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-toolbar">
               <div>
                 <div className="break-words font-semibold">{domain.domain}</div>
                 <div className="text-sm text-muted-foreground">

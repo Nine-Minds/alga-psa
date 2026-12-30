@@ -17,6 +17,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
@@ -279,14 +280,14 @@ export function TaxRegionsAndRates() {
     }
     const combined = summary.applicable.length > 1;
     return (
-      <span className="inline-flex items-center gap-1.5" id={`tax-region-current-rate-${row.region_code}`}>
+      <span className="inline-flex items-center gap-toolbar" id={`tax-region-current-rate-${row.region_code}`}>
         <span className="font-medium tabular-nums">{formatTaxPercentage(summary.effectivePercentage)}</span>
         {combined && (
           <Tooltip content={t('tax.regions.rateSummary.combinedHint', {
             count: summary.applicable.length,
             defaultValue: '{{count}} active rates apply today and are added together on invoices.',
           })}>
-            <span className="inline-flex items-center gap-1 text-xs text-[rgb(var(--badge-warning-text))]">
+            <span className="inline-flex items-center gap-fact text-xs text-[rgb(var(--badge-warning-text))]">
               <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
               {t('tax.regions.rateSummary.combined', {
                 count: summary.applicable.length,
@@ -339,7 +340,7 @@ export function TaxRegionsAndRates() {
       keep: 'always',
       render: (_, row) => (
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <span className="truncate font-medium">{row.region_name}</span>
             {!row.is_active && (
               <Badge variant="warning" size="sm">
@@ -448,131 +449,133 @@ export function TaxRegionsAndRates() {
 
     if (regionRates.length === 0) {
       return (
-        <div className="flex flex-wrap items-center justify-between gap-3" id={`tax-region-rates-${row.region_code}`}>
+        <div className="space-y-field" id={`tax-region-rates-${row.region_code}`}>
           <p className="text-sm text-[rgb(var(--badge-warning-text))]">
             {t('tax.regions.rates.empty', {
               defaultValue: 'This region has no rates. Invoices taxed here will fail until one is added.',
             })}
           </p>
-          {addButton}
+          <SettingsRow>{addButton}</SettingsRow>
         </div>
       );
     }
 
     return (
-      <div className="space-y-3" id={`tax-region-rates-${row.region_code}`}>
-        <table className="w-full text-[13px]">
-          <thead>
-            <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
-              <th className="py-1 pr-3 font-medium">{t('tax.regions.rates.columns.rate', { defaultValue: 'Rate' })}</th>
-              <th className="py-1 pr-3 font-medium">{t('msp/service-catalog:taxRates.cap.title')}</th>
-              <th className="py-1 pr-3 font-medium">{t('tax.regions.rates.columns.description', { defaultValue: 'Description' })}</th>
-              <th className="py-1 pr-3 font-medium">{t('tax.regions.rates.columns.effective', { defaultValue: 'Effective' })}</th>
-              <th className="py-1 pr-3 font-medium">{t('common.columns.status', { defaultValue: 'Status' })}</th>
-              <th className="py-1 font-medium"><span className="sr-only">{t('common.columns.actions', { defaultValue: 'Actions' })}</span></th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[rgb(var(--color-border-200)/0.7)]">
-            {regionRates.map((rate) => {
-              const status = taxRateStatusOn(rate, today);
-              return (
-                <tr
-                  key={rate.tax_rate_id}
-                  id={`tax-rate-row-${rate.tax_rate_id}`}
-                  className="cursor-pointer hover:bg-[rgb(var(--color-border-50)/0.82)]"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    openRateEditor(row, rate);
-                  }}
-                >
-                  <td className="py-2 pr-3 font-medium tabular-nums">{formatTaxPercentage(rate.tax_percentage)}</td>
-                  <td className="py-2 pr-3">
-                    <TaxCapReadout rate={rate} compact />
-                  </td>
-                  <td className="py-2 pr-3">
-                    <span className="inline-flex items-center gap-2">
-                      {rate.description || <span className="text-muted-foreground">&mdash;</span>}
-                      {rate.is_composite && (
-                        <Badge variant="outline" size="sm">
-                          <Layers className="mr-1 h-3 w-3" />
-                          {t('tax.regions.rates.composite', { defaultValue: 'Composite' })}
-                        </Badge>
-                      )}
-                    </span>
-                  </td>
-                  <td className="py-2 pr-3 tabular-nums">
-                    {rate.end_date
-                      ? t('tax.regions.rates.effectiveRange', {
-                          start: formatRateDate(rate.start_date),
-                          end: formatRateDate(rate.end_date),
-                          defaultValue: '{{start}} to {{end}}',
-                        })
-                      : t('tax.regions.rates.effectiveFrom', {
-                          start: formatRateDate(rate.start_date),
-                          defaultValue: '{{start}} onward',
+      <div className="space-y-field" id={`tax-region-rates-${row.region_code}`}>
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t('tax.regions.rates.columns.rate', { defaultValue: 'Rate' })}</TableHead>
+                <TableHead>{t('msp/service-catalog:taxRates.cap.title')}</TableHead>
+                <TableHead>{t('tax.regions.rates.columns.description', { defaultValue: 'Description' })}</TableHead>
+                <TableHead>{t('tax.regions.rates.columns.effective', { defaultValue: 'Effective' })}</TableHead>
+                <TableHead>{t('common.columns.status', { defaultValue: 'Status' })}</TableHead>
+                <TableHead><span className="sr-only">{t('common.columns.actions', { defaultValue: 'Actions' })}</span></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {regionRates.map((rate) => {
+                const status = taxRateStatusOn(rate, today);
+                return (
+                  <TableRow
+                    key={rate.tax_rate_id}
+                    id={`tax-rate-row-${rate.tax_rate_id}`}
+                    className="cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openRateEditor(row, rate);
+                    }}
+                  >
+                    <TableCell className="font-medium tabular-nums">{formatTaxPercentage(rate.tax_percentage)}</TableCell>
+                    <TableCell>
+                      <TaxCapReadout rate={rate} compact />
+                    </TableCell>
+                    <TableCell>
+                      <span className="inline-flex flex-wrap items-center gap-toolbar">
+                        {rate.description || <span className="text-muted-foreground">&mdash;</span>}
+                        {rate.is_composite && (
+                          <Badge variant="outline" size="sm" className="gap-fact">
+                            <Layers className="h-3 w-3" />
+                            {t('tax.regions.rates.composite', { defaultValue: 'Composite' })}
+                          </Badge>
+                        )}
+                      </span>
+                    </TableCell>
+                    <TableCell className="tabular-nums">
+                      {rate.end_date
+                        ? t('tax.regions.rates.effectiveRange', {
+                            start: formatRateDate(rate.start_date),
+                            end: formatRateDate(rate.end_date),
+                            defaultValue: '{{start}} to {{end}}',
+                          })
+                        : t('tax.regions.rates.effectiveFrom', {
+                            start: formatRateDate(rate.start_date),
+                            defaultValue: '{{start}} onward',
+                          })}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={rateStatusBadge[status]} size="sm">
+                        {t(`tax.regions.rates.status.${status}`, {
+                          defaultValue: status.charAt(0).toUpperCase() + status.slice(1),
                         })}
-                  </td>
-                  <td className="py-2 pr-3">
-                    <Badge variant={rateStatusBadge[status]} size="sm">
-                      {t(`tax.regions.rates.status.${status}`, {
-                        defaultValue: status.charAt(0).toUpperCase() + status.slice(1),
-                      })}
-                    </Badge>
-                  </td>
-                  <td className="py-2 text-right">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8"
-                          id={`tax-rate-actions-menu-${rate.tax_rate_id}`}
-                          onClick={(e: React.MouseEvent) => e.stopPropagation()}
-                        >
-                          <span className="sr-only">{t('common.a11y.openMenu', { defaultValue: 'Open menu' })}</span>
-                          <MoreVertical className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem
-                          id={`edit-tax-rate-${rate.tax_rate_id}`}
-                          onClick={(e: React.MouseEvent) => {
-                            e.stopPropagation();
-                            openRateEditor(row, rate);
-                          }}
-                        >
-                          {t('tax.regions.rates.actions.edit', { defaultValue: 'Edit' })}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          id={`view-tax-rate-details-${rate.tax_rate_id}`}
-                          onClick={(e: React.MouseEvent) => {
-                            e.stopPropagation();
-                            setViewingRate(rate);
-                          }}
-                        >
-                          <Settings className="mr-2 h-4 w-4" />
-                          {t('tax.regions.rates.actions.advanced', { defaultValue: 'Advanced settings' })}
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          id={`delete-tax-rate-${rate.tax_rate_id}`}
-                          onClick={(e: React.MouseEvent) => {
-                            e.stopPropagation();
-                            requestDelete(rate);
-                          }}
-                          disabled={!permissions.canDelete}
-                        >
-                          {t('tax.regions.rates.actions.delete', { defaultValue: 'Delete' })}
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        <div className="flex justify-end">{addButton}</div>
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                            id={`tax-rate-actions-menu-${rate.tax_rate_id}`}
+                            onClick={(e: React.MouseEvent) => e.stopPropagation()}
+                          >
+                            <span className="sr-only">{t('common.a11y.openMenu', { defaultValue: 'Open menu' })}</span>
+                            <MoreVertical className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem
+                            id={`edit-tax-rate-${rate.tax_rate_id}`}
+                            onClick={(e: React.MouseEvent) => {
+                              e.stopPropagation();
+                              openRateEditor(row, rate);
+                            }}
+                          >
+                            {t('tax.regions.rates.actions.edit', { defaultValue: 'Edit' })}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            id={`view-tax-rate-details-${rate.tax_rate_id}`}
+                            onClick={(e: React.MouseEvent) => {
+                              e.stopPropagation();
+                              setViewingRate(rate);
+                            }}
+                          >
+                            <Settings className="mr-2 h-4 w-4" />
+                            {t('tax.regions.rates.actions.advanced', { defaultValue: 'Advanced settings' })}
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            id={`delete-tax-rate-${rate.tax_rate_id}`}
+                            onClick={(e: React.MouseEvent) => {
+                              e.stopPropagation();
+                              requestDelete(rate);
+                            }}
+                            disabled={!permissions.canDelete}
+                          >
+                            {t('tax.regions.rates.actions.delete', { defaultValue: 'Delete' })}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
+        <SettingsRow>{addButton}</SettingsRow>
       </div>
     );
   };

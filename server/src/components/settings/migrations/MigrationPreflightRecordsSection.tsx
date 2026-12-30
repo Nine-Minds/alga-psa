@@ -340,14 +340,14 @@ const MigrationPreflightRecordsSection = ({
               defaultValue: 'No staged records in this group.',
             });
       return (
-        <p className="rounded-md border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           {emptyCopy}
         </p>
       );
     }
 
     return (
-      <div className="space-y-3">
+      <div className="space-y-field">
         <div className="overflow-x-auto rounded-md border border-border bg-[rgb(var(--color-card))]">
           <Table>
             <TableHeader>
@@ -395,8 +395,8 @@ const MigrationPreflightRecordsSection = ({
                   <Fragment key={recordId}>
                     <TableRow>
                       <TableCell className="align-top">
-                        <div className="space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
+                        <div className="space-y-title">
+                          <div className="flex flex-wrap items-center gap-toolbar">
                             <span className="font-medium text-foreground">{displayLabel(record.recordLabel)}</span>
                             <Badge variant="outline" size="sm">
                               {migrationEntityLabel(record.entityType, t)}
@@ -425,13 +425,13 @@ const MigrationPreflightRecordsSection = ({
 
                       <TableCell className="align-top">
                         {record.plannedOutcome === 'conflict' ? (
-                          <ul className="space-y-1.5">
+                          <ul className="space-y-fact">
                             {record.conflictCandidates.map((candidate, idx) => (
                               <li
                                 key={`${candidate.entityType}-${candidate.entityId}-${idx}`}
                                 className="text-sm"
                               >
-                                <div className="flex flex-wrap items-center gap-1.5">
+                                <div className="flex flex-wrap items-center gap-toolbar">
                                   <span className="font-medium text-foreground">
                                     {candidate.displayName}
                                   </span>
@@ -454,7 +454,7 @@ const MigrationPreflightRecordsSection = ({
                             ))}
                           </ul>
                         ) : record.targetDisplayName ? (
-                          <div className="space-y-0.5">
+                          <div className="space-y-title">
                             <div className="text-sm font-medium text-foreground">
                               {displayLabel(record.targetDisplayName)}
                             </div>
@@ -468,12 +468,12 @@ const MigrationPreflightRecordsSection = ({
                       </TableCell>
 
                       <TableCell className="align-top text-right">
-                        <div className="flex flex-col items-end gap-2">
+                        <div className="flex flex-col items-end gap-toolbar">
                           {record.plannedOutcome === 'conflict' && canEdit && (
-                            <div className="flex flex-wrap items-center justify-end gap-2">
+                            <SettingsRow className="justify-end">
                               {selectableCandidates.length > 0 && (
                                 <>
-                                  <div className="min-w-[200px] text-left">
+                                  <div className="text-left">
                                     <CustomSelect
                                       id={`amp-conflict-target-select-${recordId}`}
                                       size="sm"
@@ -547,10 +547,10 @@ const MigrationPreflightRecordsSection = ({
                                   defaultValue: 'Skip',
                                 })}
                               </Button>
-                            </div>
+                            </SettingsRow>
                           )}
 
-                          <div className="flex flex-wrap items-center justify-end gap-2">
+                          <SettingsRow className="justify-end">
                             {hasDiffs && (
                               <Button
                                 id={`amp-toggle-diffs-button-${recordId}`}
@@ -587,14 +587,14 @@ const MigrationPreflightRecordsSection = ({
                                   })}
                                 </Button>
                               )}
-                          </div>
+                          </SettingsRow>
                         </div>
                       </TableCell>
                     </TableRow>
 
                     {hasDiffs && isDiffsExpanded && (
                       <TableRow className="bg-muted/30">
-                        <TableCell colSpan={4} className="p-3">
+                        <TableCell colSpan={4}>
                           <div className="overflow-x-auto rounded-md border border-border bg-[rgb(var(--color-card))]">
                             <Table>
                               <TableHeader>
@@ -730,7 +730,7 @@ const MigrationPreflightRecordsSection = ({
           </Table>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-toolbar text-xs text-muted-foreground">
           <span>
             {t('importExport.migration.preflight.records.showingCount', {
               defaultValue: 'Showing {{shown}} of {{total}}',

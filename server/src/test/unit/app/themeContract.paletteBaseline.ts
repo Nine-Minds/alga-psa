@@ -43,7 +43,7 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['ee/server/src/components/service-principals/ServicePrincipalsSettingsTab.tsx', 1],
   ['ee/server/src/components/settings/account/AccountManagement.tsx', 63],
   ['ee/server/src/components/settings/account/AiUsageSection.tsx', 14],
-  ['ee/server/src/components/settings/email/DnsRecordInstructions.tsx', 28],
+  ['ee/server/src/components/settings/email/DnsRecordInstructions.tsx', 13],
   ['ee/server/src/components/settings/email/ManagedEmailSettings.tsx', 4],
   ['ee/server/src/components/settings/extensions/ExtensionDetailsModal.tsx', 29],
   ['ee/server/src/components/settings/extensions/InstallExtensionSimple.tsx', 2],

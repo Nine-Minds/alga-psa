@@ -437,7 +437,7 @@ export function BusinessHoursSettings() {
       dataIndex: 'schedule_name',
       kind: 'name',
       render: (value: string, record: IBusinessHoursSchedule) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Clock className="h-4 w-4 text-muted-foreground" />
           <span className="font-medium">{value}</span>
           {record.is_default && (
@@ -523,7 +523,7 @@ export function BusinessHoursSettings() {
       dataIndex: 'holiday_name',
       kind: 'name',
       render: (value: string, record: IHoliday) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Calendar className="h-4 w-4 text-muted-foreground" />
           <span>{value}</span>
           {record.is_recurring && (

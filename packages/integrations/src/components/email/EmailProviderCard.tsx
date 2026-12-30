@@ -227,7 +227,7 @@ export function EmailProviderCard({
           <div className="text-2xl">{getProviderIcon(provider.providerType)}</div>
           <div>
             <div className="font-semibold">{provider.providerName}</div>
-            <div className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-x-fact text-sm text-muted-foreground">
               <span>{provider.mailbox}</span>
               <span>•</span>
               <span>{t(`providerCard.types.${provider.providerType}`, { defaultValue: provider.providerType })}</span>
