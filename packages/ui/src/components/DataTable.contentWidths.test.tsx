@@ -6,7 +6,7 @@ import { Card } from './Card';
 import { CustomTabs } from './CustomTabs';
 import { DataTable } from './DataTable';
 import { ListCard, ListCardBody, ListToolbarRow, ListToolbarSurface } from './ListToolbar';
-import { SettingsSection } from './SettingsSection';
+import { SettingsList, SettingsSection } from './SettingsSection';
 import { Tabs, TabsContent } from './Tabs';
 import type { ColumnDefinition } from '@alga-psa/types';
 
@@ -147,6 +147,18 @@ describe('DataTable content widths', () => {
     render(<SettingsSection title="Cost rates">{ui()}</SettingsSection>);
     expect(askedWidth(frame())).toBe('700px');
     expect(document.querySelector('[data-card]')).toBeNull();
+  });
+
+  it('ends the filter row of a settings list with its table', () => {
+    toolbar = 300;
+    render(
+      <SettingsSection title="Boards">
+        <SettingsList><ListToolbarRow><div data-testid="search" /></ListToolbarRow>{ui()}</SettingsList>
+      </SettingsSection>
+    );
+    expect(askedWidth(card())).toBe('700px');
+    expect(card().querySelector('[data-testid="search"]')).not.toBeNull();
+    expect(tableWidth()).toBe(700);
   });
 
   it('keeps the card as wide as its toolbar row, and the columns fill it', () => {

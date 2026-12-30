@@ -14,6 +14,7 @@ import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import {
   SettingsField,
+  SettingsList,
   SettingsRow,
   SettingsSection,
   SettingsSections,
@@ -196,18 +197,20 @@ export default function XcitiumIntegrationSettings({ onConnectionChange }: { onC
           </Button>
         )}
       >
-        <ListFilterToolbar
-          controller={list}
-          end={(
-            <span className="text-sm text-muted-foreground">{t('integrations.rmm.xcitium.mappingCount', {
-              defaultValue: '{{mapped}} of {{total}} companies mapped', mapped: mappings.filter(mapping => mapping.client_id).length, total: mappings.length,
-            })}</span>
-          )}
-        />
-        {!settings ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.xcitium.loading', { defaultValue: 'Loading companies…' })}</p>
-          : mappings.length === 0 ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.xcitium.emptyCompanies', { defaultValue: 'No companies found. Click Sync companies to load them from Xcitium.' })}</p>
-          : list.rows.length === 0 ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.xcitium.noMatches', { defaultValue: 'No companies match your search or filter.' })}</p>
-          : <DataTable id="xcitium-company-mappings" columns={columns} pagination {...list.table} />}
+        <SettingsList>
+          <ListFilterToolbar
+            controller={list}
+            end={(
+              <span className="text-sm text-muted-foreground">{t('integrations.rmm.xcitium.mappingCount', {
+                defaultValue: '{{mapped}} of {{total}} companies mapped', mapped: mappings.filter(mapping => mapping.client_id).length, total: mappings.length,
+              })}</span>
+            )}
+          />
+          {!settings ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.xcitium.loading', { defaultValue: 'Loading companies…' })}</p>
+            : mappings.length === 0 ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.xcitium.emptyCompanies', { defaultValue: 'No companies found. Click Sync companies to load them from Xcitium.' })}</p>
+            : list.rows.length === 0 ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.xcitium.noMatches', { defaultValue: 'No companies match your search or filter.' })}</p>
+            : <DataTable id="xcitium-company-mappings" columns={columns} pagination {...list.table} />}
+        </SettingsList>
         <p className="text-sm text-muted-foreground">{t('integrations.rmm.xcitium.ownerHelp', { defaultValue: 'Match the Xcitium enrollment owner’s email to an existing Alga contact. This is not the Windows logged-in user. Leave off if owners are admin accounts; manual assignments are preserved.' })}</p>
       </SettingsSection>
       {settings?.hasToken && settings.isActive && <RmmDeviceSyncSettings provider="xcitium" onSaved={() => void load()} />}

@@ -11,6 +11,7 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { selectFilter } from '@alga-psa/ui/components/ListFilters';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { SettingsList } from '@alga-psa/ui/components/SettingsSection';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useClientNames } from '@alga-psa/ui/hooks/useClientNames';
@@ -109,20 +110,22 @@ export default function XcitiumDeviceBrowser({ mapping, onClose, onImported }: {
         {mappingChanged && <Alert variant="destructive"><AlertDescription>{label('mappingChanged', 'The company mapping changed. Close this list and reopen it before importing.')}</AlertDescription></Alert>}
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
         {message && <Alert variant="success" role="status"><AlertDescription>{message}</AlertDescription></Alert>}
-        <ListFilterToolbar controller={list} end={(
-          <Button id="xcitium-refresh-devices" variant="outline" disabled={loading || importing} onClick={() => void load()}>
-            <RefreshCw className="h-4 w-4 mr-2" />{label('refresh', 'Refresh list')}</Button>
-        )} />
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <Button id="xcitium-select-filtered" size="sm" variant="outline" disabled={!canImport || !list.rows.some(selectable)} onClick={() => {
-            setSelected(new Set(list.rows.filter(selectable).slice(0, XCITIUM_IMPORT_BATCH_LIMIT).map(device => device.id)));
-          }}>{label('selectFiltered', 'Select filtered devices (up to {{limit}})', { limit: XCITIUM_IMPORT_BATCH_LIMIT })}</Button>
-          <Button id="xcitium-clear-device-selection" size="sm" variant="ghost" disabled={importing || selected.size === 0} onClick={() => setSelected(new Set())}>{label('clear', 'Clear selection')}</Button>
-          <span>{label('selectedCount', '{{selected}} selected · {{devices}}', { selected: selected.size, devices: t('integrations.rmm.xcitium.devices.total', { count: inventory?.devices.length ?? 0, defaultValue: '{{count}} devices', defaultValue_one: '{{count}} device' }) })}</span>
-        </div>
-        {loading ? <p role="status">{label('loading', 'Loading devices…')}</p>
-          : inventory && list.rows.length === 0 ? <p>{label('empty', 'No devices match this view.')}</p>
-          : inventory && <DataTable id="xcitium-devices-table" columns={columns} pagination {...list.table} />}
+        <SettingsList>
+          <ListFilterToolbar controller={list} end={(
+            <Button id="xcitium-refresh-devices" variant="outline" disabled={loading || importing} onClick={() => void load()}>
+              <RefreshCw className="h-4 w-4 mr-2" />{label('refresh', 'Refresh list')}</Button>
+          )} />
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <Button id="xcitium-select-filtered" size="sm" variant="outline" disabled={!canImport || !list.rows.some(selectable)} onClick={() => {
+              setSelected(new Set(list.rows.filter(selectable).slice(0, XCITIUM_IMPORT_BATCH_LIMIT).map(device => device.id)));
+            }}>{label('selectFiltered', 'Select filtered devices (up to {{limit}})', { limit: XCITIUM_IMPORT_BATCH_LIMIT })}</Button>
+            <Button id="xcitium-clear-device-selection" size="sm" variant="ghost" disabled={importing || selected.size === 0} onClick={() => setSelected(new Set())}>{label('clear', 'Clear selection')}</Button>
+            <span>{label('selectedCount', '{{selected}} selected · {{devices}}', { selected: selected.size, devices: t('integrations.rmm.xcitium.devices.total', { count: inventory?.devices.length ?? 0, defaultValue: '{{count}} devices', defaultValue_one: '{{count}} device' }) })}</span>
+          </div>
+          {loading ? <p role="status">{label('loading', 'Loading devices…')}</p>
+            : inventory && list.rows.length === 0 ? <p>{label('empty', 'No devices match this view.')}</p>
+            : inventory && <DataTable id="xcitium-devices-table" columns={columns} pagination {...list.table} />}
+        </SettingsList>
         <p className="text-xs text-muted-foreground">{label('help', 'Importing an existing device refreshes its asset. Contact assignments follow the company’s owner-matching setting; you can manage assignments from View asset.')}</p>
         <DialogFooter>
           <Button id="xcitium-close-devices" variant="outline" disabled={importing} onClick={onClose}>{label('close', 'Close')}</Button>

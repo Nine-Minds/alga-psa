@@ -15,7 +15,7 @@ import { selectFilter } from '@alga-psa/ui/components/ListFilters';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { useAddressView } from '@alga-psa/ui/hooks/useAddressView';
 import { useListController, type ListRows } from '@alga-psa/ui/hooks/useListController';
-import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
+import { SettingsList, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   confirmSalesbuildrMatches,
@@ -298,26 +298,28 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
           {t('integrations.salesbuildr.records.counts', counts)}
         </p>
       )}
-      <ListFilterToolbar
-        controller={list}
-        end={(counts?.review ?? 0) > 0 && (
-          <Button id={`salesbuildr-confirm-all-${entity}`} variant="outline" disabled={busy} onClick={() => void confirmAll()}>
-            {t('integrations.salesbuildr.records.confirmAll')}
-          </Button>
-        )}
-      />
-      {entity === 'client' && <p className="text-xs text-muted-foreground">{t('integrations.salesbuildr.records.companyNumberNote')}</p>}
-      {!list.loading && !loadError && list.rows.length === 0 && (
-        <p className="py-6 text-center text-sm text-muted-foreground">{t('integrations.salesbuildr.records.empty')}</p>
-      )}
-      {list.rows.length > 0 && (
-        <DataTable
-          id={`salesbuildr-records-${entity}`}
-          columns={columns}
-          pagination
-          {...list.table}
+      <SettingsList>
+        <ListFilterToolbar
+          controller={list}
+          end={(counts?.review ?? 0) > 0 && (
+            <Button id={`salesbuildr-confirm-all-${entity}`} variant="outline" disabled={busy} onClick={() => void confirmAll()}>
+              {t('integrations.salesbuildr.records.confirmAll')}
+            </Button>
+          )}
         />
-      )}
+        {entity === 'client' && <p className="text-xs text-muted-foreground">{t('integrations.salesbuildr.records.companyNumberNote')}</p>}
+        {!list.loading && !loadError && list.rows.length === 0 && (
+          <p className="py-6 text-center text-sm text-muted-foreground">{t('integrations.salesbuildr.records.empty')}</p>
+        )}
+        {list.rows.length > 0 && (
+          <DataTable
+            id={`salesbuildr-records-${entity}`}
+            columns={columns}
+            pagination
+            {...list.table}
+          />
+        )}
+      </SettingsList>
       {review && (
         <SalesbuildrOpportunityConflictDialog
           linkId={review.linkId}
