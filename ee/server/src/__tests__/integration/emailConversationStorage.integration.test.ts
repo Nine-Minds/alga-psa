@@ -1932,6 +1932,88 @@ describe('S25 inbound email conversations', () => {
     });
   }
 
+  it('keys legacy Gmail conversation receipts by the Message-ID header and keeps the API ID for the queue', async () => {
+    const { GmailAdapter } = await import('@alga-psa/shared/services/email/providers/GmailAdapter');
+    const f = await world();
+    await f.table('email_providers').where({ id: f.sender.providerId }).update({ provider_type: 'google' });
+    const adapter = new GmailAdapter({
+      id: f.sender.providerId, tenant: f.tenant, name: 'Gmail', provider_type: 'google',
+      mailbox: f.address, active: true, provider_config: {},
+    } as ConstructorParameters<typeof GmailAdapter>[0]);
+    const apiId = '18fb753acc29a4b1';
+    const nextApiId = '18fb753acc29a4b2';
+    const wireId = 'Vendor.First@Vendor.Example.Test';
+    const nextWireId = 'Vendor.Second@Vendor.Example.Test';
+    const response = (id: string, headerId: string, reference: string) => ({ data: {
+      id, threadId: '18fb753acc29a4b0', labelIds: ['INBOX'],
+      payload: {
+        headers: [
+          { name: 'From', value: 'Colleague <colleague@vendor.example.test>' },
+          { name: 'To', value: f.address },
+          { name: 'mEsSaGe-Id', value: `<${headerId}>` },
+          { name: 'References', value: `<${reference}>` },
+          { name: 'Authentication-Results', value: 'mx.google.com; dmarc=pass header.from=vendor.example.test' },
+        ],
+        body: { data: Buffer.from('A Gmail reply').toString('base64url') },
+      },
+    } });
+    Object.assign(adapter, { gmail: { users: { messages: {
+      get: async ({ id }: { id: string }) => id === apiId
+        ? response(apiId, wireId, f.a.alias) : response(nextApiId, nextWireId, wireId),
+    } } } });
+
+    const processGmail = async (id: string, digest: string) => {
+      const emailData = await adapter.getMessageDetails(id);
+      expect(emailData.id).toBe(id);
+      expect(emailData.sourceSha256).toBeUndefined();
+      const loadSourceSha256 = vi.fn(async () => digest);
+      expect(await processInboundEmailInApp({ tenantId: f.tenant, providerId: f.sender.providerId, emailData },
+        { loadSourceSha256 })).toEqual(enabled);
+      expect(loadSourceSha256).toHaveBeenCalledOnce();
+    };
+    await processGmail(apiId, 'a'.repeat(64));
+    await processGmail(apiId, 'a'.repeat(64));
+    await processGmail(nextApiId, 'b'.repeat(64));
+    expect(await f.table(receipts).orderBy('message_id').select('message_id', 'conversation_id')).toEqual([
+      { message_id: 'Vendor.First@vendor.example.test', conversation_id: f.a.conversationId },
+      { message_id: 'Vendor.Second@vendor.example.test', conversation_id: f.a.conversationId },
+    ]);
+    expect(await f.table('comments')).toHaveLength(2);
+  });
+
+  it.each(['unregistered', 'downgraded', 'killed'])(
+    'admits ordinary mail after a send while holding alias-only replies under the %s gate',
+    async (gate) => {
+      const f = await sendFixture();
+      await f.save();
+      const review = await f.prepare();
+      await f.confirm(review);
+      expect(await deliverEmailConversationSend(app, f.tenant, review.operationId, f.storage)).toMatchObject({ status: 'sent' });
+      const provider = await f.table('email_providers').where({ id: f.sender.providerId }).first();
+      expect(provider.conversation_routes_issued_at).toBeInstanceOf(Date);
+      expect(provider.conversation_reply_accepted_at).toBeNull();
+      const issued = await f.table(routes).where({ operation_id: review.operationId, issued: true }).first();
+      const alias = `${randomUUID()}@relay.example.test`;
+      await f.table(routes).insert({ ...issued, message_id: alias, issued: false, reply_token_hash: null, token_expires_at: null });
+      if (gate !== 'unregistered') removeMatcher = registerEmailConversationInboundRuntime();
+      if (gate === 'downgraded') await db('tenants').where({ tenant: f.tenant }).update({ plan: 'essentials' });
+      if (gate === 'killed') vi.stubEnv('FORCE_CAPABILITIES', 'ticket-conversations:off');
+      invalidateCapability('ticket-conversations');
+
+      const { emailData } = await parseStagedMimeIntoEmailDetails({
+        tenant: f.tenant, providerId: f.sender.providerId, providerType: 'imap',
+        rawMime: Buffer.from('From: Vendor <vendor@example.test>\r\nMessage-ID: <ordinary@example.test>\r\n\r\nOrdinary mail'),
+      });
+      const admission = {
+        tenantId: f.tenant, providerId: f.sender.providerId, emailData, options: {},
+        mailbox: { address: provider.mailbox, conversationReplyAcceptedAt: null, hasConversationRoutes: true },
+      };
+      expect(await admitTicketConversationInbound(admission)).toEqual({ outcome: 'not_ours' });
+      expect(await admitTicketConversationInbound({ ...admission, emailData: { ...emailData, inReplyTo: `<${alias}>` } }))
+        .toEqual({ outcome: 'quarantined', reason: 'conversation_reply_unserved' });
+    },
+  );
+
   it('T023 accepts token, issued ID, alias, and accepted vendor references in their own conversations', async () => {
     const f = await world();
     const ticketBefore = await f.table('tickets').first();

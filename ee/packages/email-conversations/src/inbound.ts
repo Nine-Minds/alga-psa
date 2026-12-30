@@ -5,7 +5,7 @@ import type { bindInboundConversationPublisher } from '@alga-psa/conversations/s
 import { allowsInternalSenderAttribution, senderAuthResultsFromEvidence } from '@alga-psa/shared/lib/email/senderAuthVerification';
 import { parseEmailReply } from '@alga-psa/shared/lib/email/replyParser';
 import { normalizeRfc822MessageId, sha256Hex } from '@alga-psa/shared/services/email/inboundEmailIdentity';
-import { isConversationReference, type TicketConversationInboundMatcher } from '@alga-psa/shared/services/email/ticketConversationInboundAdmission';
+import { isConversationReference, isRfc822RoutingId, type TicketConversationInboundMatcher } from '@alga-psa/shared/services/email/ticketConversationInboundAdmission';
 import { addEmailConversationCorrespondents, CHANNELS, mailboxAddress, ROUTES } from './storage';
 
 const RECEIPTS = 'email_conversation_inbound_receipts';
@@ -36,10 +36,6 @@ function replay(receipt: Receipt, digest: string | undefined) {
   return digest === receipt.source_sha256 ? accepted : identityConflict;
 }
 
-function validMessageId(id: string | null): id is string {
-  return Boolean(id && id.length <= 998 && /^[^\s<>@:\x00-\x1f\x7f]+@[a-z0-9.-]+$/.test(id));
-}
-
 export function createInboundMatcher(
   publish: ReturnType<typeof bindInboundConversationPublisher>,
 ): TicketConversationInboundMatcher['match'] {
@@ -50,9 +46,13 @@ export function createInboundMatcher(
     }
     if (tokenCandidates.some((token) => !/^tc1:[0-9a-f]{64}$/.test(token))) return invalidEvidence;
 
-    const messageId = normalizeRfc822MessageId(emailData.id);
+    // Legacy Gmail keys queue work by the API ID. Conversation receipts and
+    // References use the RFC Message-ID, including across the durable path.
+    const gmailMessageId = emailData.provider === 'google' && Object.entries(emailData.headers ?? {})
+      .find(([name]) => name.toLowerCase() === 'message-id')?.[1];
+    const messageId = normalizeRfc822MessageId(gmailMessageId || emailData.id);
     const loadDigest = async () => emailData.sourceSha256 ?? await options.loadSourceSha256?.();
-    const references = referenceIds.filter(validMessageId);
+    const references = referenceIds.filter(isRfc822RoutingId);
     const tokenHashes = tokenCandidates.map(sha256Hex);
     const sender = mailboxAddress.safeParse(emailData.from?.email);
     const authResults = sender.success && emailData.senderAuth?.provider === emailData.provider
@@ -65,7 +65,7 @@ export function createInboundMatcher(
       const receipts = () => db.table<Receipt>(RECEIPTS).where({ provider_id: providerId });
       const readReceipt = (id: string) => receipts().where({ message_id: id }).first();
       // Check the inbound identity even when replayed with all routing headers removed.
-      const prior = validMessageId(messageId) ? await readReceipt(messageId) : undefined;
+      const prior = isRfc822RoutingId(messageId) ? await readReceipt(messageId) : undefined;
       if (prior) return auth ? replay(prior, await loadDigest()) : unauthenticated;
 
       const routes = await db.table<Route>(ROUTES).where({ receiving_provider_id: providerId })
@@ -95,7 +95,7 @@ export function createInboundMatcher(
         conversationId !== target.conversationId || mailboxId !== target.mailboxId)) return invalidEvidence;
       if (!sender.success || !auth) return unauthenticated;
       const digest = await loadDigest();
-      if (!validMessageId(messageId) || isConversationReference(messageId) || !digest || !/^[0-9a-f]{64}$/.test(digest)) {
+      if (!isRfc822RoutingId(messageId) || isConversationReference(messageId) || !digest || !/^[0-9a-f]{64}$/.test(digest)) {
         return invalidEvidence;
       }
 

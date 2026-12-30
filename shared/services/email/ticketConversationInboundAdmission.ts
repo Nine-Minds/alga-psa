@@ -48,6 +48,10 @@ export function isTicketConversationReplyToken(token: string | undefined): boole
 // Recognize the reserved local-part prefix across domains, even for forged IDs.
 export { TICKET_CONVERSATION_MESSAGE_ID_PREFIX };
 
+export function isRfc822RoutingId(id: string | null): id is string {
+  return Boolean(id && id.length <= 998 && /^[^\s<>@:\x00-\x1f\x7f]+@[a-z0-9.-]+$/.test(id));
+}
+
 export function isConversationReference(id: string): boolean {
   return id.toLowerCase().startsWith(TICKET_CONVERSATION_MESSAGE_ID_PREFIX) && id.includes('@');
 }
@@ -119,7 +123,8 @@ export async function admitTicketConversationInbound(input: AdmissionInput): Pro
     ...await htmlTokens(emailData.body?.html),
     ...(isTicketConversationReplyToken(replyToken) ? [replyToken!.trim()] : []),
   ])];
-  const hasEvidence = mailbox.conversationReplyAcceptedAt != null || mailbox.hasConversationRoutes
+  const hasEvidence = mailbox.conversationReplyAcceptedAt != null
+    || (mailbox.hasConversationRoutes && referenceIds.some(isRfc822RoutingId))
     || tokenCandidates.length > 0 || referenceIds.some(isConversationReference);
 
   if (!hasEvidence) return { outcome: 'not_ours' };
