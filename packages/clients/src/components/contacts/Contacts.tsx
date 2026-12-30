@@ -42,7 +42,7 @@ import { ColumnDefinition } from '@alga-psa/types';
 import { contactLocationCell } from '../../lib/contactLocationDisplay';
 import { TagManager } from '@alga-psa/tags/components';
 import { useListTagChoices } from '../../hooks/useListTagChoices';
-import { useListTagPermissions } from '../../hooks/useListTagPermissions';
+import { useListTagPermissions } from '@alga-psa/tags/hooks';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { EntraContactBadge } from './EntraContactBadge';
@@ -132,7 +132,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
   const [initialPage] = useState(() => openAtAddress(initialPageProp, new URLSearchParams(searchParams?.toString())));
   const { t } = useTranslation('msp/contacts');
   const { formatDate } = useFormatters();
-  const tagPermissions = useListTagPermissions('contact', initialPage?.tagPermissions);
+  const { permissions: tagPermissions } = useListTagPermissions('contact', initialPage?.tagPermissions);
   const tagChoices = useListTagChoices('contact');
 
   // Use user preference for page size

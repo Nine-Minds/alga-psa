@@ -236,7 +236,8 @@ export default function RoleManagement() {
       id: 'actions',
       dataIndex: 'role_id',
       sortable: false,
-      width: '64px',
+      // "View details" of a managed role cannot end in "…": wide enough for it in every language.
+      minWidth: roles.some(isManagedRole) ? '230px' : undefined,
       render: (roleId: string, role: IRole) => {
         const isAdminRole = role.role_name.toLowerCase() === 'admin';
         if (isManagedRole(role)) {

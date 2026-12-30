@@ -298,7 +298,6 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
     {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'actions',
-      width: '80px',
       render: (_: any, holiday: ITaxHoliday) => {
         if (isReadOnly) return null;
         return (

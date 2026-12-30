@@ -13,12 +13,12 @@ import { createTicketActionsColumn } from './ticketActionsColumn';
  * The column set is built the way TicketingDashboard builds it: the real
  * createTicketColumns (dashboard options) plus the real createTicketActionsColumn.
  * Only the selection column is stubbed (it is component-bound); it carries the
- * same dataIndex and width as the dashboard's.
+ * same dataIndex and kind as the dashboard's.
  */
 const selectionColumn: ColumnDefinition<ITicketListItem> = {
   title: '',
   dataIndex: 'selection',
-  width: '4%',
+  kind: 'selection',
 };
 
 const buildDashboardColumns = (columnOrder?: string[]) => [
@@ -61,7 +61,7 @@ describe('ticket list actions column fit', () => {
 
   it('follows the order a person arranged', () => {
     const arranged = ['board', 'priority', 'status', 'client'];
-    expect(visible(786, arranged)).toEqual(['selection', 'title', 'board_name', 'priority_name', 'actions']);
+    expect(visible(620, arranged)).toEqual(['selection', 'title', 'board_name', 'priority_name', 'actions']);
   });
 
   it('treats a stored order equal to the default as the default', () => {

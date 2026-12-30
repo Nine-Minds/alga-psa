@@ -78,6 +78,7 @@ function createColumns(
     {
       title: t('columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      kind: 'name',
       render: (value: string | undefined) => value || t('status.na', { defaultValue: 'N/A' }),
     },
     {
@@ -89,6 +90,8 @@ function createColumns(
     {
       title: t('columns.balance', { defaultValue: 'Balance' }),
       dataIndex: 'remaining_amount',
+      // Two amounts ("$8,750.00 of $12,500.00") need more than a number gets.
+      kind: 'status',
       keep: 1,
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
@@ -109,6 +112,7 @@ function createColumns(
     {
       title: t('columns.expires', { defaultValue: 'Expires' }),
       dataIndex: 'expiration_date',
+      kind: 'date',
       keep: 2,
       render: (value: string | undefined) => {
         if (!value) {
@@ -121,6 +125,7 @@ function createColumns(
     {
       title: t('columns.status', { defaultValue: 'Status' }),
       dataIndex: 'is_expired',
+      kind: 'status',
       keep: 3,
       render: (_value: boolean, record) => getStatusLabel(t, record),
     },
@@ -128,6 +133,8 @@ function createColumns(
       title: t('columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'credit_id',
       keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '380px',
       cellClassName: 'whitespace-nowrap',
       render: (value: string, record) => {
         const isExpired = record.is_expired;

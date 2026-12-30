@@ -679,7 +679,8 @@ function formatActivityPrintDate(dateString?: string): string {
 
   return (
     <>
-    <Card id={id} className="ua-print-hide">
+    {/* The groups take the whole width; only the table ends its card. */}
+    <Card data-card={listViewMode === 'grouped' ? undefined : ''} id={id} className="ua-print-hide">
       <CardHeader className="flex flex-row items-center justify-between pb-head">
         <CardTitle>{effectiveTitle}</CardTitle>
         <div className="flex items-center gap-toolbar">

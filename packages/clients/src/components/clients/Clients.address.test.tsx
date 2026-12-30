@@ -57,7 +57,7 @@ vi.mock('@alga-psa/list-views/components', () => ({
     return null;
   },
 }));
-vi.mock('../../hooks/useListTagPermissions', () => ({ useListTagPermissions: () => undefined }));
+vi.mock('@alga-psa/tags/hooks', () => ({ useListTagPermissions: () => ({ permissions: undefined, loading: false }) }));
 vi.mock('../../hooks/useListTagChoices', () => ({ useListTagChoices: () => ({ tags: [] }) }));
 vi.mock('./QuickAddClient', () => ({ default: () => null }));
 vi.mock('./ClientsGrid', () => ({ default: () => null }));

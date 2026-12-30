@@ -7,12 +7,14 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
 import {
+  ListCard,
   ListPage,
   ListPageActions,
   ListPageHeading,
   ListToolbarRow,
   ListToolbarSelectAll,
 } from '@alga-psa/ui/components/ListToolbar';
+import { cn } from '@alga-psa/ui/lib/utils';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { selectFilter, tagsFilter } from '@alga-psa/ui/components/ListFilters';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
@@ -50,7 +52,7 @@ import Drawer from '@alga-psa/ui/components/Drawer';
 import { useAutomationIdAndRegister } from '@alga-psa/ui/ui-reflection/useAutomationIdAndRegister';
 import toast from 'react-hot-toast';
 import { DeleteEntityDialog, handleError, useClientDrawer } from '@alga-psa/ui';
-import { useListTagPermissions } from '../../hooks/useListTagPermissions';
+import { useListTagPermissions } from '@alga-psa/tags/hooks';
 import type { SharedTagChoices, TagManagerPermissions } from '@alga-psa/tags/components';
 import { useListTagChoices } from '../../hooks/useListTagChoices';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
@@ -152,6 +154,7 @@ interface ClientResultsProps {
   clientTags: Record<string, ITag[]>;
   tagChoices: SharedTagChoices;
   tagPermissions: TagManagerPermissions;
+  tagPermissionsLoading: boolean;
   sortBy?: string;
   sortDirection?: 'asc' | 'desc';
   onSortChange?: (sortBy: string, sortDirection: 'asc' | 'desc') => void;
@@ -188,6 +191,7 @@ const ClientResults = memo(({
   clientTags,
   tagChoices,
   tagPermissions,
+  tagPermissionsLoading,
   sortBy,
   sortDirection,
   onSortChange,
@@ -203,6 +207,7 @@ const ClientResults = memo(({
   const totalCount = page?.totalCount ?? 0;
   const [isLoading, setIsLoading] = useState(!initial?.page);
   const [openTicketCounts, setOpenTicketCounts] = useState<Record<string, number>>({});
+  const [tagsLoading, setTagsLoading] = useState(true);
 
   const query = useMemo(() => ({
     page: currentPage,
@@ -250,6 +255,8 @@ const ClientResults = memo(({
       onClientTagsLoaded(byClient);
     }).catch((error) => {
       if (!cancelled) console.error('Error loading client tags:', error);
+    }).finally(() => {
+      if (!cancelled) setTagsLoading(false);
     });
     return () => { cancelled = true; };
   }, [page, onClientTagsLoaded]);
@@ -327,6 +334,7 @@ const ClientResults = memo(({
           onPageChange={onPageChange}
           onPageSizeChange={onPageSizeChange}
           clientTags={clientTags}
+          tagsLoading={tagsLoading || tagPermissionsLoading}
           tagChoices={tagChoices}
           tagPermissions={tagPermissions}
           onTagsChange={onTagsChange}
@@ -350,7 +358,7 @@ ClientResults.displayName = 'ClientResults';
 const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPageLoader }> = ({ initial: initialProp, loadPageAction = loadClientListPage }) => {
   const searchParams = useSearchParams();
   const [initial] = useState(() => openAtAddress(initialProp, new URLSearchParams(searchParams?.toString())));
-  const tagPermissions = useListTagPermissions('client', initial?.tagPermissions);
+  const { permissions: tagPermissions, loading: tagPermissionsLoading } = useListTagPermissions('client', initial?.tagPermissions);
   const { t } = useTranslation('msp/clients');
   const { formatDate } = useFormatters();
   
@@ -1479,7 +1487,10 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         {/* Grid view drops the card panel: the cards ARE card-surfaced, so a
             card-surfaced container behind them left nothing to see. The table
             keeps it — a table needs a surface to sit on. */}
-        <div className={`flex flex-col rounded-lg ${viewMode === 'grid' ? '' : 'bg-card shadow-sm p-card'}`}>
+        <ListCard
+          data-list-card={viewMode === 'grid' ? undefined : ''}
+          className={cn('flex flex-col', viewMode === 'grid' ? 'bg-transparent shadow-none' : 'p-card')}
+        >
         <ListFilterToolbar
           className="mb-head"
           controller={list}
@@ -1578,6 +1589,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         clientTags={clientTags}
         tagChoices={tagChoices}
         tagPermissions={tagPermissions}
+        tagPermissionsLoading={tagPermissionsLoading}
         sortBy={sortBy}
         sortDirection={sortDirection}
         onSortChange={list.table.onSortChange}
@@ -1587,7 +1599,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         openRecord={list.openRecord}
         tableColumns={tableColumns.value}
       />
-        </div>
+        </ListCard>
 
       {/* Multi-delete confirmation dialog */}
       <Dialog

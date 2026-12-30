@@ -78,7 +78,8 @@ export default function CoManagedSeatPanel({ panel, canManage, poolAvailable = 0
           : t('coManaged.seat.technicians.invited', { defaultValue: 'Invited' }) },
     ...(canManage ? [{ title: t('coManaged.overview.actions', { defaultValue: 'Actions' }), dataIndex: 'assignmentId', id: 'actions', sortable: false,
       // Two buttons side by side: without a floor the table squeezed them to "esen" and "ithdra".
-      minWidth: '200px',
+      // Wide enough for them in every language.
+      minWidth: '290px',
       render: (_value: unknown, row: CoManagedSeatTechnicianRow) => row.state === 'invited' ? (
         <div className="flex gap-2 whitespace-nowrap">
           <Button id={`${idPrefix}-resend-${row.assignmentId}`} size="sm" variant="outline" disabled={busy}
