@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { normalizeListColumns } from '@alga-psa/list-views';
 import { ActivityType, type Activity } from '@alga-psa/types';
 
@@ -55,5 +55,17 @@ describe('columns of the activities table', () => {
 
     rerender(<ActivitiesDataTable activities={activities} onViewDetails={vi.fn()} columnState={chosen({ ...others, clientName: true }, ['clientName', 'title'])} />);
     expect(headers(container)).toEqual(['Client', 'Title', 'Actions']);
+  });
+
+  it('shows no sort once the page is back in its own order', () => {
+    const onSortChange = vi.fn();
+    const table = (sort: { sortBy?: string; sortDirection?: 'asc' | 'desc' }) =>
+      <ActivitiesDataTable activities={activities} onViewDetails={vi.fn()} onSortChange={onSortChange} {...sort} />;
+    const { container, rerender } = render(table({ sortBy: 'title', sortDirection: 'asc' }));
+    expect(headers(container)[1]).toBe('Title↑');
+    rerender(table({ sortDirection: 'asc' }));
+    expect(headers(container)[1]).toBe('Title');
+    fireEvent.click([...container.querySelectorAll('thead th')][1]);
+    expect(onSortChange).toHaveBeenCalledWith('title', 'asc');
   });
 });

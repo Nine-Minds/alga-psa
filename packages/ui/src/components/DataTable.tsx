@@ -713,13 +713,17 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
 
   // Update sorting state when props change (for manual sorting)
   React.useEffect(() => {
-    if (manualSorting && sortBy) {
+    if (!manualSorting) return;
+    if (sortBy) {
       setSorting([
         {
           id: sortBy,
           desc: sortDirection === 'desc'
         }
       ]);
+    } else {
+      // The caller went back to its own order.
+      setSorting(prev => (prev.length > 0 ? [] : prev));
     }
   }, [manualSorting, sortBy, sortDirection]);
 
