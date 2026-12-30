@@ -515,6 +515,17 @@ async function ensureAppRole(admin: Knex, appUser: string, appPassword: string):
   $$;`);
 }
 
+/**
+ * For suites that create and migrate their own database instead of using
+ * createTestDbConnection. Roles belong to the whole server, so without this
+ * such a suite passes only when an earlier one has already created the role.
+ */
+export async function ensureTestAppRole(admin: Knex): Promise<void> {
+  const appUser = process.env.DB_USER_SERVER || 'app_user';
+  const appPassword = await resolveDbSecret('db_password_server', 'DB_PASSWORD_SERVER', 'postpass123');
+  await ensureAppRole(admin, appUser, appPassword);
+}
+
 async function databaseExists(admin: Knex, name: string): Promise<boolean> {
   const result = await admin.raw('SELECT 1 FROM pg_database WHERE datname = ?', [name]);
   return result.rows.length > 0;

@@ -59,7 +59,7 @@ import {
   applyMarketplaceContractItemQuantity,
   previewMarketplaceContractItemQuantity,
 } from '@ee/lib/integrations/marketplace/quantityApplicationService';
-import { wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
+import { ensureTestAppRole, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
 import { createClient, createTenant } from '../../../test-utils/testDataFactory';
 import {
@@ -740,6 +740,7 @@ describeDb('T011: Issued invoices stay protected from late evidence and concurre
     mergedMigrationsDir = buildMergedCeEeMigrationsDir();
     const adminDb = await createAdminKnex('postgres', 2);
     try {
+      await ensureTestAppRole(adminDb);
       await adminDb.raw(`CREATE DATABASE "${databaseName}"`);
     } finally {
       await adminDb.destroy();
