@@ -124,12 +124,14 @@ const ClientContractLineDashboard: React.FC<ClientContractLineDashboardProps> = 
   {
     title: t('clientContractLineDashboard.dueDate', { defaultValue: 'Due date' }),
     dataIndex: 'due_date',
+    kind: 'date',
     keep: 4,
     render: (value: string | Date) => value ? formatDateOnly(typeof value === 'string' ? parseISO(value) : value) : notAvailable,
   },
   {
     title: t('clientContractLineDashboard.invoiceDate', { defaultValue: 'Invoice date' }),
     dataIndex: 'invoice_date',
+    kind: 'date',
     keep: 5,
     render: (value: string | Date) => value ? formatDateOnly(typeof value === 'string' ? parseISO(value) : value) : notAvailable,
   },
@@ -137,7 +139,7 @@ const ClientContractLineDashboard: React.FC<ClientContractLineDashboardProps> = 
    title: t('clientContractLineDashboard.totalAmount', { defaultValue: 'Amount' }),
    dataIndex: 'total_amount',
    keep: 1,
-   width: '130px',
+   kind: 'number',
    render: (value: number, record: RecentInvoice) => (
      <div className="text-right">{money(value, record.currency_code || undefined)}</div>
    ),
@@ -149,7 +151,7 @@ const ClientContractLineDashboard: React.FC<ClientContractLineDashboardProps> = 
    title: t('clientContractLineDashboard.balanceDue', { defaultValue: 'Balance due' }),
    dataIndex: 'balance_due',
    keep: 2,
-   width: '130px',
+   kind: 'number',
    render: (value: number | null, record: RecentInvoice) => (
      <div className={`text-right ${value ? 'font-semibold text-[rgb(var(--color-text-900))]' : 'text-[rgb(var(--color-text-400))]'}`}>
        {value == null ? '—' : money(value, record.currency_code || undefined)}

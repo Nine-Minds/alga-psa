@@ -127,6 +127,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
     {
       title: t('common.columns.quoteNumber', { defaultValue: 'Quote #' }),
       dataIndex: 'display_quote_number',
+      kind: 'identifier',
     },
     {
       title: t('common.columns.client', { defaultValue: 'Client' }),
@@ -142,18 +143,21 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
     {
       title: t('common.columns.total', { defaultValue: 'Total' }),
       dataIndex: 'total_amount',
+      kind: 'number',
       keep: 2,
       render: (value: number, record: IQuoteListItem) => formatCurrency(Number(value ?? 0) / 100, record.currency_code || 'USD'),
     },
     {
       title: t('common.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
       keep: 3,
       render: (value: string | null | undefined) => <QuoteStatusBadge status={(value || 'draft') as QuoteStatus} />,
     },
     {
       title: t('common.columns.date', { defaultValue: 'Date' }),
       dataIndex: 'quote_date',
+      kind: 'date',
       keep: 5,
       render: (value: string | null | undefined) => value ? formatCalendarDate(value) : '—',
     },

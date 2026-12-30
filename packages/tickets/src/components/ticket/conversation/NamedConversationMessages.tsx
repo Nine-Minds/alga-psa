@@ -1,11 +1,12 @@
 'use client';
 
-import { lazy, Suspense, useCallback, useMemo, useState, type RefObject } from 'react';
+import { useCallback, useMemo, useState, type RefObject } from 'react';
 import type { PartialBlock } from '@blocknote/core';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { ReactionDisplay } from '@alga-psa/ui/components/ReactionDisplay';
 import { useRegisterUnsavedChanges } from '@alga-psa/ui/context';
+import { TextEditor } from '@alga-psa/ui/editor';
 import { hasEditorContent } from '@alga-psa/ui/editor/hasEditorContent';
 import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -14,9 +15,7 @@ import { extractTicketRichTextPlainText } from '../../../lib/ticketRichText';
 import { useTicketDataSource } from '../TicketDataSourceContext';
 import { ConversationFileList } from './ConversationFileList';
 import { ticketConversationMessageAnchorId } from '../ticketConversationLocation';
-
-// Only an edit needs the editor, so reading messages does not load it.
-const TextEditor = lazy(() => import('@alga-psa/ui/editor').then((module) => ({ default: module.TextEditor })));
+import { ConversationMessageBody } from './ConversationMessageBody';
 
 /** Edits in progress, so switching conversations and back does not lose one. */
 const editsInProgress = new Map<string, string>();
@@ -144,7 +143,7 @@ function Message({ id, message, parent, userNames, writable, onReply, searchMent
   return (
     <li id={ticketConversationMessageAnchorId(id, commentId, isInDrawer)} ref={focused ? anchor : undefined}
       tabIndex={focused ? -1 : undefined} aria-current={focused ? 'true' : undefined}
-      className={`space-y-line py-list-row focus:rounded focus:outline-none focus:ring-2 focus:ring-primary ${focused ? 'rounded ring-2 ring-primary' : ''}`}>
+      className={`space-y-line py-list-row focus:-mx-1 focus:rounded focus:px-1 focus:outline-none focus:ring-2 focus:ring-primary ${focused ? '-mx-1 rounded px-1 ring-2 ring-primary' : ''}`}>
       <div className="flex flex-wrap items-baseline gap-toolbar">
         <span className="text-sm font-medium">{message.authorName || t('navigator.messages.unknownAuthor')}</span>
         <time className="text-xs text-muted-foreground" dateTime={message.created_at}>
@@ -157,15 +156,13 @@ function Message({ id, message, parent, userNames, writable, onReply, searchMent
       )}
       {editing ? (
         <div className="space-y-line">
-          <Suspense fallback={null}>
-            <TextEditor
-              id={`${elementId}-editor`}
-              initialContent={draft || undefined}
-              onContentChange={onEditChange}
-              searchMentions={searchMentions}
-              allowEveryoneMention={false}
-            />
-          </Suspense>
+          <TextEditor
+            id={`${elementId}-editor`}
+            initialContent={draft || undefined}
+            onContentChange={onEditChange}
+            searchMentions={searchMentions}
+            allowEveryoneMention={false}
+          />
           <div className="flex flex-wrap gap-toolbar">
             <Button id={`${elementId}-save`} type="button" disabled={pending || !draft}
               onClick={() => void run('edit', () => comments.updateComment(commentId, { note: draft! }), stopEditing)}>
@@ -177,7 +174,7 @@ function Message({ id, message, parent, userNames, writable, onReply, searchMent
           </div>
         </div>
       ) : (
-        <p className="whitespace-pre-wrap break-words text-sm">{extractTicketRichTextPlainText(body)}</p>
+        <ConversationMessageBody content={body} />
       )}
 
       <ConversationFileList id={elementId} files={message.files} />

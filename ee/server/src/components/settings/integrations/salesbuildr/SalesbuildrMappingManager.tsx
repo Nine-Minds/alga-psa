@@ -249,7 +249,9 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
       },
     },
     {
-      title: t('integrations.salesbuildr.records.columns.actions'), dataIndex: 'algaId', keep: 'always', minWidth: '210px', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.actions'), dataIndex: 'algaId', keep: 'always', sortable: false,
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '430px',
       render: (_value, row) => (
         <div className="flex flex-wrap gap-1">
           {row.conflict && !row.conflict.applying && (

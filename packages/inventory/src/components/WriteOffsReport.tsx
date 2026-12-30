@@ -147,6 +147,7 @@ export function WriteOffsReport({
     {
       title: t('writeOffs.columns.when', 'When'),
       dataIndex: 'created_at',
+      kind: 'date',
       render: (v: any) => new Date(v).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
     },
     {
@@ -164,6 +165,7 @@ export function WriteOffsReport({
     {
       title: t('writeOffs.columns.type', 'Type'),
       dataIndex: 'movement_type',
+      kind: 'status',
       keep: 4,
       render: (v: any, rec) => (
         <Badge
@@ -177,6 +179,7 @@ export function WriteOffsReport({
     {
       title: t('writeOffs.columns.qty', 'Qty'),
       dataIndex: 'quantity_delta',
+      kind: 'number',
       keep: 2,
       render: (v: any) => (
         <span className={`tabular-nums ${Number(v) < 0 ? 'text-red-700' : 'text-green-700'}`}>
@@ -187,6 +190,7 @@ export function WriteOffsReport({
     {
       title: t('writeOffs.columns.value', 'Value'),
       dataIndex: 'value_cents',
+      kind: 'number',
       keep: 3,
       render: (v: any) => (
         <span className={`tabular-nums ${Number(v) < 0 ? 'text-red-700' : 'text-green-700'}`}>{money(Number(v), currencyCode)}</span>

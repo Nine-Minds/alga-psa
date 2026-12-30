@@ -314,7 +314,7 @@ const ProjectBillingReviewTab: React.FC<ProjectBillingReviewTabProps> = ({
       ),
       dataIndex: ['entry', 'schedule_entry_id'],
       keep: 'always',
-      width: '50px',
+      kind: 'selection',
       render: (_, record) => (
         <div className="flex items-center" onClick={(e) => e.stopPropagation()}>
           <Checkbox

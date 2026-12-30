@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { ClientMaintenanceSummary, Asset, AssetGroup, AssetGroupKind, AssetTypeRegistryEntry } from '@alga-psa/types';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { ListCard } from '@alga-psa/ui/components/ListToolbar';
 import { BentoStat, BentoTile, BENTO_TONE_TEXT, type BentoTone } from '@alga-psa/ui/components/bento';
 import { getClientMaintenanceSummary, listAssets } from '@alga-psa/assets/actions/assetActions';
 import { unwrapAssetActionResult } from '@alga-psa/assets/actions/assetActionErrors';
@@ -477,8 +478,8 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
       </div>
 
       {/* Assets Table - Enhanced container */}
-      <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] overflow-hidden">
-        <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-gray-100 dark:border-[rgb(var(--color-border-200))]">
+      <ListCard className="overflow-hidden border border-[rgb(var(--color-border-200))] shadow-none">
+        <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-gray-100 dark:border-[rgb(var(--color-border-200))]" data-list-toolbar>
           <h2 className="text-lg font-semibold text-gray-900 dark:text-[rgb(var(--color-text-900))]">{t('clientTabs.assets.inventory.title', { defaultValue: 'Assets' })}</h2>
           {/* F074: Assets | Groups. Groups are a different unit of the same
               inventory, not a filter over it, so they get their own view. */}
@@ -528,7 +529,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
             onRowClick={(group: AssetGroup) => setOpenGroupId(group.group_id)}
           />
         )}
-      </div>
+      </ListCard>
 
       <ClientStockPoolsSection clientId={clientId} />
 
