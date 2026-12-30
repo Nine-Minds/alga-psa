@@ -643,19 +643,28 @@ fall but never rise. The same check runs the rules' own tests.
 | `custom-rules/ui-raw-button` | `<button>` | `Button` | same file |
 | `custom-rules/ui-list-filter` | In a file that renders a `DataTable`: a search field, or a button that clears or resets the search or filters. A button that calls the reset, or empties the search, of a `useListController` in the same file is not counted | [`ListFilterToolbar`](#list-filters) with `useListController` | same file |
 | `custom-rules/ui-raw-number-field` | `<Input>` or `<input>` with `type="number"` or `inputMode="decimal"`, also as one side of a condition; `event.target.value` turned into a number with `Number`, `parseInt` or `parseFloat` | `NumericInput` or `CurrencyInput`, see [Number fields](#number-fields) | none: every occurrence is an error |
-| `custom-rules/ui-settings-group` | On settings, profile and account screens, and in any file that uses `SettingsSection` or another part of the settings layout ("Settings pages" above): `CardHeader`, `CardTitle`, `CardDescription`, `<h2>` to `<h6>`, and a `SettingsSection` without a `description`. `<h4>` to `<h6>` inside a dialog, drawer or alert are not judged here; they belong to the dialogs and forms rules | `SettingsSection` with a `description`, and `SettingsPart` for a sub-heading | same file |
+| `custom-rules/ui-settings-group` | On settings, profile and account screens, and in any file that uses `SettingsSection` or another part of the settings layout ("Settings pages" above): `CardHeader`, `CardTitle`, `CardDescription`, `<h2>` to `<h6>`, and a `SettingsSection` without a `description`. Headings and card headers inside a dialog, drawer or alert belong to `ui-dialog-heading` | `SettingsSection` with a `description`, and `SettingsPart` for a sub-heading | same file |
 | `custom-rules/ui-view-switcher-class` | A `<ViewSwitcher>` whose `className` sets a colour, border, height or text size | The shared look; see [View switcher](#view-switcher) | same file, no entries |
 | `custom-rules/ui-list-spacing` | In a file that renders `<ListPage>`: margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`) | The named steps, see [List pages](#list-pages) | same file |
 | `custom-rules/ui-create-button` | A button holding a plain plus icon (`Plus`, `PlusCircle`, …) or text that starts with "+ ". Icons like `UserPlus` don't count | `CreateButton`, see [Create buttons](#create-buttons) | same file |
+| `custom-rules/ui-error-text` | A `<p>`, `<span>`, `<div>`, `<small>`, `<ul>` or `<li>` with a red text class that speaks of an error: `role="alert"`, or the word error, invalid or validation in its `id`, in its condition or in its content | `error` on the field, or `Alert`; see [Dialogs and forms](#dialogs-and-forms) | same file |
+| `custom-rules/ui-required-mark` | A `*` typed as text in JSX | `required` on the field or on `Label` | same file |
+| `custom-rules/ui-dialog-footer` | A `DialogFooter`, or the `footer` of a dialog, without `FormActions`; a hand-made row with a Cancel or Close button in a dialog's body | `FormActions` in the dialog's `footer` | same file |
+| `custom-rules/ui-dialog-heading` | `<h1>` to `<h6>`, `CardHeader`, `CardTitle`, `CardDescription` and `DialogTitle` inside a dialog, drawer or alert, on every screen | The dialog's `title`, a section, `AlertTitle` | same file |
+| `custom-rules/ui-raw-label` | `<label>` | The field's `label`, or `Label` | same file |
+| `custom-rules/ui-native-date` | `type="date"`, `datetime-local`, `time`, `month` or `week`, also as one side of a condition | `DatePicker`, `DateTimePicker`, `TimePicker` | same file |
+| `custom-rules/ui-editor-look` | Each class that reaches into the editor through `.bn-editor` or `.editor-paper` | The look of `TextEditor` | same file |
 | `tools/i18n/check-chrome-labels.cjs` | English values outside `common.json` that read "Save", "Save changes", "Saving…" or "Cancel", start with the word "Back", or contain "←" (any letter case) | `common:actions.*` | per namespace, `tools/i18n/chrome-labels-baseline.json` |
 | Same script, `common.json` included | English values that start with "+ ", "Add new", "Create new" or "Create a" | "New <thing>" or "Add <thing>" | same file |
+| Same script, `common.json` included | English values that end with "*" | `required` on the field | same file |
 | `tools/i18n/sentence-case.cjs --check` | Title case in supported languages except German, and code fallbacks that differ from their English labels | See [Capitalisation](#capitalisation) | zero findings in every namespace |
 | `tools/i18n/find-untranslated-ui.cjs --fail-on-high` | English page text or a label written in a component instead of a translation key; runs in "Validate translations" | A key in `server/public/locales/en`, or an `i18n-literal` comment with the reason | none |
 
 For checks with a baseline, unlisted files and namespaces have a ceiling of zero. The lint
 rules skip `packages/ui`, `packages/ui-kit`, tests and stories. They read one file at a time:
 `ui-settings-group` misses a heading in a child component from another file, unless that file is in
-a settings folder or uses the settings layout itself.
+a settings folder or uses the settings layout itself. `ui-dialog-heading` and `ui-dialog-footer`
+miss a heading or a footer that a dialog takes from another file.
 
 - **You removed one.** If a check asks for a lower ceiling, run
   `npm run lint:ui-chrome:baseline` or
@@ -802,6 +811,130 @@ another file than its table, so check those in review. The
 [enforcement table](#how-the-rules-are-enforced) covers ceilings and exceptions, and the
 [tracking document](../plans/2026-12-19-page-chrome-consolidation.md#list-filters) lists
 the screens still to migrate.
+
+## Dialogs and forms
+
+Every form reads the same way: sections with their title at the left and their fields at the
+right, one mark for a required field, one place for help and one for errors. The rules hold for
+a dialog, a page and a settings screen. The operator chose the look on 2026-12-29 from five
+designs built on real screens. The
+[tracking document](../plans/2026-12-19-page-chrome-consolidation.md#dialogs-and-forms) shows
+where to find the pictures, lists the forms still to migrate and names what is still open.
+
+Some of the shared pieces do not exist yet. [Which piece draws what](#form-pieces) says what to
+use today. Do not build the missing ones by hand in a screen.
+
+**Sections.** The title and one sentence stand at the left, the fields at the right, with a line
+between two sections, as on [settings pages](#spacing-rules). The sentence says what the
+section is for. Under 900 px of room the title and the sentence stand above the fields. A form
+with only a few fields has no sections: it is one column of fields.
+
+**Dialog width.** A dialog takes one of two steps. Do not give a dialog a width of its own.
+
+| Step | Width | For |
+|---|---|---|
+| Ordinary | 768 px, what `Dialog` has without a `className` | A form without sections, such as Quick add ticket |
+| With sections | 1,024 px | A form with sections, such as Edit contract |
+
+A dialog with sections never keeps a narrower width, because its columns would stack on a
+desktop window. They stack only when the window itself is too narrow.
+
+**Label.** It stands above its field, also in a form whose placeholder says the same. A switch
+or a checkbox comes first, with its label at its right.
+
+**Required.** A star in the accent colour stands before the label. The field draws it. Do not
+type a star into JSX or into a translation. A field that is not required has no mark.
+
+**Help** stands behind an info icon after the label, in the shared `Tooltip`. Do not put a grey
+sentence under a field.
+
+**Errors.** The message stands under its field, in the shared style. It appears when the person
+leaves the field. Pressing Save shows the messages of all fields at once. The message says what
+to do: "Enter a contract name."
+
+<a id="needs-attention"></a>
+**After a failed save**, a red box says how many fields need attention and names each one:
+"3 fields need attention", then "Contract name", "End date", "PO number". A name is a link that
+takes the person to the field.
+
+The box is pinned. It is in view at the moment Save fails, wherever the person had scrolled to:
+
+- In a dialog it stays under the dialog's title while the body scrolls.
+- On a page it stays under the page's heading row while the page scrolls.
+- A field that is put right leaves the box. The box goes with the last one.
+
+The shared box has to do all of this itself, so that no screen places it. An error that belongs
+to no field, such as a lost connection, is an `Alert`.
+
+**Buttons** stand in the dialog's sticky `footer`, drawn by `FormActions`, with Cancel at the
+left of the primary button. It reads "Save" for a new record and "Save changes" for an edit. See
+[Save actions](#page-chrome). Extra buttons, such as "Save as draft", stand at the far left of
+the row, away from Cancel and Save.
+
+**A dialog with nothing to save** has no button row. The X in its corner closes it.
+
+**Titles.** "New \<thing\>" for a dialog that creates a record, "Edit \<thing\>" for one that changes
+it. "Add \<thing\>" only attaches something that already exists. A title never says "Create" or "Add
+new". Titles, labels and buttons are in [sentence case](#capitalisation).
+
+**Headings in a dialog.** The dialog's name goes into `title`. A group of fields is a section, as
+above. An alert takes `AlertTitle`. Do not write an `<h3>` or a card header inside a dialog.
+
+**Sizes.** A form uses the [named steps](#spacing-rules) and nothing else: `field` between
+fields, `label` between a label and its field, `title` between a section's title and its sentence,
+`dialog-x` and `dialog-y` around the dialog's content. Controls are 34 px high.
+
+**Dates and times** use `DatePicker`, `DateTimePicker` or `TimePicker`, never the browser's own
+field (`type="date"`, `datetime-local`, `time`, `month`, `week`). Numbers follow
+[Number fields](#number-fields).
+
+**Rich text.** The text and the placeholder of an editor start on the same line as the text of the
+inputs around it. The toolbar shows under the text while the person types. The look belongs to
+the shared `TextEditor`. A screen never reaches into it with `.bn-editor` or `.editor-paper`.
+
+<a id="forms-that-change"></a>
+**Forms that change while they are filled in: proposed, not decided yet.** Confirm it with the
+operator before you build on it.
+
+- A field that always applies but waits for another choice stays in its place. It is disabled,
+  with a hint inside: "Select a client first".
+- A field that applies only for some choices, such as a contact group or a field that a board
+  adds, appears directly after the field that brings it, in the same section. Nothing above the
+  field the person is working in moves. A field never appears in another section than the one
+  that brings it.
+- The pinned box counts and names only the fields that are on the form at that moment.
+
+<a id="form-pieces"></a>
+**Which piece draws what.** "Card 2" is the next card of the series.
+
+| Part | Today | Comes with card 2 |
+|---|---|---|
+| Label, required mark, error | `label`, `required`, `error` and `errors` of `Input`; `Label` with `required` for other controls. The star is grey and stands after the label | One frame for every control, with the star before the label and the error on leaving the field |
+| Help | `help` of `SettingsField` and `SettingsSwitchField` writes a sentence under the field. Elsewhere, an icon inside the shared `Tooltip` | The info icon, everywhere |
+| Section | `SettingsSection` from `@alga-psa/ui/components/SettingsSection`, with a `description` | The same layout inside a dialog |
+| Dialog width | `Dialog` without a `className` is the ordinary step | The two steps by name |
+| Pinned box | – | The shared box, as described [above](#needs-attention) |
+| Buttons | `FormActions` in `footer`. Its `children` stand directly left of Cancel | A place at the far left for extra buttons |
+| Dialog without a button row | `Dialog` without `footer`. It draws the X | – |
+| Editor | `TextEditor`. Its text starts 70 px from the edge, that of an `Input` 12 px | Aligned text, and the toolbar under it |
+
+```tsx
+<Dialog
+  isOpen={isOpen}
+  onClose={onClose}
+  title={location ? t('locations.edit') : t('locations.new')}
+  footer={<FormActions id="location" mode={location ? 'edit' : 'create'} onCancel={onClose} onSave={save} />}
+>
+  <div className="space-y-field">
+    <Input id="location-name" label={t('locations.name')} required error={errors.name} … />
+  </div>
+</Dialog>
+```
+
+Seven lint rules and a label check hold the hand-made parts at today's count. The
+[enforcement table](#how-the-rules-are-enforced) names them. They cannot see everything, so check
+these in review: a heading or a footer that another file draws, an error whose name and guard
+never say "error", and a message in a table cell.
 
 ## Number fields
 

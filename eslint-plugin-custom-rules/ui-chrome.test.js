@@ -7,11 +7,18 @@ import tsParser from '@typescript-eslint/parser';
 import { RuleTester } from 'eslint';
 import uiBackNav from './ui-back-nav.js';
 import uiCreateButton from './ui-create-button.js';
+import uiDialogFooter from './ui-dialog-footer.js';
+import uiDialogHeading from './ui-dialog-heading.js';
+import uiEditorLook from './ui-editor-look.js';
+import uiErrorText from './ui-error-text.js';
 import uiListSpacing from './ui-list-spacing.js';
 import uiListFilter from './ui-list-filter.js';
+import uiNativeDate from './ui-native-date.js';
 import uiPageHeading from './ui-page-heading.js';
 import uiRawButton from './ui-raw-button.js';
+import uiRawLabel from './ui-raw-label.js';
 import uiRawNumberField from './ui-raw-number-field.js';
+import uiRequiredMark from './ui-required-mark.js';
 import uiSettingsGroup from './ui-settings-group.js';
 import uiViewSwitcherClass from './ui-view-switcher-class.js';
 
@@ -31,10 +38,17 @@ const ruleTester = new RuleTester({
 for (const { name, rule, fixture, count, occurrence, dir = '.' } of [
   { name: 'ui-back-nav', rule: uiBackNav, fixture: 'back-nav', count: 11, occurrence: '<a href="/msp">← Home</a>' },
   { name: 'ui-create-button', rule: uiCreateButton, fixture: 'create-button', count: 11, occurrence: '<Button>+ Extra</Button>' },
+  { name: 'ui-dialog-footer', rule: uiDialogFooter, fixture: 'dialog-footer', count: 6, occurrence: '<DialogFooter />' },
+  { name: 'ui-dialog-heading', rule: uiDialogHeading, fixture: 'dialog-heading', count: 7, occurrence: '<Dialog><h3>Extra</h3></Dialog>' },
+  { name: 'ui-editor-look', rule: uiEditorLook, fixture: 'editor-look', count: 4, occurrence: '<TextEditor className="[&_.bn-editor]:p-0" />' },
+  { name: 'ui-error-text', rule: uiErrorText, fixture: 'error-text', count: 10, occurrence: '<p role="alert" className="text-red-600">Extra</p>' },
   { name: 'ui-list-spacing', rule: uiListSpacing, fixture: 'list-spacing', count: 10, occurrence: '<ListPage className="p-6" />' },
   { name: 'ui-list-filter', rule: uiListFilter, fixture: 'list-filter', count: 7, occurrence: '<SearchInput />' },
+  { name: 'ui-native-date', rule: uiNativeDate, fixture: 'native-date', count: 6, occurrence: '<input type="date" />' },
   { name: 'ui-page-heading', rule: uiPageHeading, fixture: 'page-heading', count: 2, occurrence: '<h1>Extra</h1>' },
   { name: 'ui-raw-button', rule: uiRawButton, fixture: 'raw-button', count: 2, occurrence: '<button>Extra</button>' },
+  { name: 'ui-raw-label', rule: uiRawLabel, fixture: 'raw-label', count: 3, occurrence: '<label>Extra</label>' },
+  { name: 'ui-required-mark', rule: uiRequiredMark, fixture: 'required-mark', count: 4, occurrence: '<b>*</b>' },
   { name: 'ui-settings-group', rule: uiSettingsGroup, fixture: 'settings-group', count: 10, occurrence: '<h2>Extra</h2>', dir: 'components/settings' },
   { name: 'ui-settings-group by SettingsSection', rule: uiSettingsGroup, fixture: 'uses-settings-section', count: 3, occurrence: '<h4>Extra</h4>', dir: 'elsewhere' },
   { name: 'ui-settings-group by SettingsPart', rule: uiSettingsGroup, fixture: 'uses-settings-part', count: 1, occurrence: '<h4>Extra</h4>', dir: 'elsewhere' },
@@ -157,8 +171,8 @@ ruleTester.run('ui-settings-group scope, sub-headings and descriptions', uiSetti
     { name: 'the UI kit test page', code: 'const a = <SettingsSection title="A"><h4>B</h4></SettingsSection>;', filename: '/repo/server/src/app/msp/test/ui-kit/page.tsx' },
     { name: 'the SLA dashboard', code: 'const a = <CardTitle>Breaches</CardTitle>;', filename: '/repo/packages/sla/src/components/dashboard/SlaDashboard.tsx' },
     ...['Dialog', 'DialogContent', 'ConfirmationDialog', 'Drawer', 'Alert', 'AlertDescription'].map((name) => ({
-      name: `a sub-heading inside <${name}>`,
-      code: `const a = <${name}><div><h4>A</h4><h5>B</h5><h6>C</h6></div></${name}>;`,
+      name: `headings inside <${name}>`,
+      code: `const a = <${name}><div><CardHeader><CardTitle>A</CardTitle></CardHeader><h2>A</h2><h3>A</h3><h4>A</h4></div></${name}>;`,
       filename: settingsFile,
     })),
   ].map((test) => ({ ...test, options })),
@@ -178,14 +192,59 @@ ruleTester.run('ui-settings-group scope, sub-headings and descriptions', uiSetti
       filename: settingsFile,
       errors: surplus(1),
     })),
-    ...['CardTitle', 'h2', 'h3'].map((tag) => ({
-      name: `<${tag}> inside a dialog`,
-      code: `const a = <Dialog><${tag}>A</${tag}></Dialog>;`,
-      filename: settingsFile,
-      errors: surplus(1),
-    })),
+    { name: 'a group without a description inside a dialog', code: 'const a = <Dialog><SettingsSection title="A" /></Dialog>;', filename: settingsFile, errors: surplus(1) },
     { name: 'a sub-heading inside a provider named after a drawer', code: 'const a = <DrawerProvider><h4>A</h4></DrawerProvider>;', filename: settingsFile, errors: surplus(1) },
   ].map((test) => ({ ...test, options })),
+});
+
+const cases = (rule, name, { counted = {}, notCounted = {} }) =>
+  ruleTester.run(name, rule, {
+    valid: Object.entries(notCounted).map(([title, code]) => ({ name: title, code, options })),
+    invalid: Object.entries(counted).map(([title, code]) => ({ name: title, code, options, errors: surplus(1) })),
+  });
+
+cases(uiErrorText, 'ui-error-text and what speaks of an error', {
+  counted: {
+    'a guard outside a .map callback': 'const a = errors && rows.map((row) => <li className="text-red-600">{row.text}</li>);',
+    'a guard in an if': 'function A() { if (loadError) { return <p className="text-destructive">{t("tryAgain")}</p>; } }',
+    'the second half of a condition': 'const a = isInvalid ? null : <p className="text-red-600">{text}</p>;',
+  },
+  notCounted: {
+    'red text about something else': 'const a = isOverdue && <span className="text-red-600">{days}</span>;',
+    'a guard of the component around it': 'const a = error && <Panel><p className="text-red-600">{days}</p></Panel>;',
+    'the word in a class name only': 'const a = <p className="text-red-600"><i className="error-icon" /></p>;',
+    'a foreground token': 'const a = <p className="bg-destructive text-destructive-foreground">{error}</p>;',
+    'a comment': 'const a = <p className="text-red-600">{/* not an error */}{days}</p>;',
+    'the shared alert': 'const a = error && <Alert variant="destructive">{error}</Alert>;',
+  },
+});
+
+cases(uiDialogFooter, 'ui-dialog-footer and where the footer comes from', {
+  counted: {
+    'a variable of the same file': 'function A() { const footer = <Button>Save</Button>; return <Dialog footer={footer} />; }',
+    'buttons in the body of a form': 'const a = <Dialog><form><div className={cn("flex", "justify-end")}><Button>{t("actions.cancel")}</Button></div></form></Dialog>;',
+  },
+  notCounted: {
+    'a variable that holds FormActions': 'function A() { const footer = <FormActions id="a" mode="edit" />; return <Dialog footer={footer} />; }',
+    'FormActions inside DialogFooter': 'const a = <Dialog><DialogFooter><FormActions id="a" mode="edit" /></DialogFooter></Dialog>;',
+    'a footer from a prop': 'function A({ footer }) { return <Dialog footer={footer} />; }',
+    'a footer from a call': 'const a = <Dialog footer={renderFooter()} />;',
+    'the shared confirmation dialog': 'const a = <ConfirmationDialog footer={<p>Note</p>} />;',
+    'the footer of a drawer': 'const a = <Drawer footer={<Button>Close</Button>} />;',
+    'a row without Cancel or Close': 'const a = <Dialog><div className="flex justify-between"><Button>Add line</Button></div></Dialog>;',
+  },
+});
+
+cases(uiDialogHeading, 'ui-dialog-heading and what is an overlay', {
+  counted: {
+    'a dialog of another name': 'const a = <ShareDialog><h3>A</h3></ShareDialog>;',
+    'a heading in a prop of a dialog': 'const a = <Dialog title={<h2>A</h2>} />;',
+  },
+  notCounted: {
+    'a heading outside an overlay': 'const a = <section><h3>A</h3></section>;',
+    'a provider named after a drawer': 'const a = <DrawerProvider><h3>A</h3></DrawerProvider>;',
+    'the shared alert title': 'const a = <Alert><AlertTitle>A</AlertTitle></Alert>;',
+  },
 });
 
 it('the failure message links to the guideline section of the rule', () => {
@@ -193,4 +252,7 @@ it('the failure message links to the guideline section of the rule', () => {
   assert.equal(link(uiRawButton), 'design_guidelines.md#page-chrome');
   assert.equal(link(uiRawNumberField), 'design_guidelines.md#number-fields');
   assert.equal(link(uiViewSwitcherClass), 'design_guidelines.md#view-switcher');
+  for (const rule of [uiDialogFooter, uiDialogHeading, uiEditorLook, uiErrorText, uiNativeDate, uiRawLabel, uiRequiredMark]) {
+    assert.equal(link(rule), 'design_guidelines.md#dialogs-and-forms');
+  }
 });

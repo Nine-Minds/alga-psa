@@ -42,6 +42,7 @@ test('finds every form of switching a page-chrome rule off', () => {
     '// eslint-disable-next-line custom-rules/ui-list-filter',
     '/* eslint custom-rules/ui-raw-button: "off" */',
     '// eslint-disable-next-line custom-rules/ui-raw-number-field',
+    '{/* eslint-disable-next-line custom-rules/ui-error-text */}',
     'const accept = "image/*"; // eslint-disable-line custom-rules/ui-raw-button',
   ]) {
     assert.equal(disablingComments(source).length, 1, source);

@@ -5,11 +5,18 @@ import migrationFilename from "./migration-filename.js";
 import noFeatureToFeatureImports from "./no-feature-to-feature-imports.js";
 import uiBackNav from "./ui-back-nav.js";
 import uiCreateButton from "./ui-create-button.js";
-import uiListSpacing from "./ui-list-spacing.js";
+import uiDialogFooter from "./ui-dialog-footer.js";
+import uiDialogHeading from "./ui-dialog-heading.js";
+import uiEditorLook from "./ui-editor-look.js";
+import uiErrorText from "./ui-error-text.js";
 import uiListFilter from "./ui-list-filter.js";
+import uiListSpacing from "./ui-list-spacing.js";
+import uiNativeDate from "./ui-native-date.js";
 import uiPageHeading from "./ui-page-heading.js";
 import uiRawButton from "./ui-raw-button.js";
+import uiRawLabel from "./ui-raw-label.js";
 import uiRawNumberField from "./ui-raw-number-field.js";
+import uiRequiredMark from "./ui-required-mark.js";
 import uiSettingsGroup from "./ui-settings-group.js";
 import uiViewSwitcherClass from "./ui-view-switcher-class.js";
 
@@ -22,11 +29,18 @@ export default {
     "migration-filename": migrationFilename,
     "ui-back-nav": uiBackNav,
     "ui-create-button": uiCreateButton,
-    "ui-list-spacing": uiListSpacing,
+    "ui-dialog-footer": uiDialogFooter,
+    "ui-dialog-heading": uiDialogHeading,
+    "ui-editor-look": uiEditorLook,
+    "ui-error-text": uiErrorText,
     "ui-list-filter": uiListFilter,
+    "ui-list-spacing": uiListSpacing,
+    "ui-native-date": uiNativeDate,
     "ui-page-heading": uiPageHeading,
     "ui-raw-button": uiRawButton,
+    "ui-raw-label": uiRawLabel,
     "ui-raw-number-field": uiRawNumberField,
+    "ui-required-mark": uiRequiredMark,
     "ui-settings-group": uiSettingsGroup,
     "ui-view-switcher-class": uiViewSwitcherClass,
   },
