@@ -81,13 +81,14 @@ export async function findConflictingFailedRefund(
   // and its settlement before attempting to bind the quarantine.
   if (prior.transaction_id !== evidence.transactionId && prior.allocation_id !== evidence.allocationId &&
     (!evidence.refundId || evidence.originalTransactionId !== originalTransactionId)) return;
-  // Snapshot reversals omit the refund ID and use the unique allocation claim
-  // above. For an amount mismatch, require the allocation, settlement and
-  // request to match the persisted failure.
-  const snapshotWithoutRefundId = evidence.refundId === null && Boolean(evidence.snapshotReversalId);
+  // An event can identify the failed refund by its refund ID even when it
+  // omits its route. Snapshot reversals omit the refund ID and need the
+  // request to corroborate the unique allocation claim above.
+  const routedSnapshotWithoutRefundId =
+    evidence.refundId === null && Boolean(evidence.snapshotReversalId && evidence.requestId);
   if (payload.data.amount !== evidence.amount &&
-    ((!snapshotWithoutRefundId && evidence.refundId !== attempt.remote_ref) || evidence.allocationId !== prior.allocation_id ||
-      evidence.originalTransactionId !== originalTransactionId || !evidence.requestId)) return;
+    ((!routedSnapshotWithoutRefundId && evidence.refundId !== attempt.remote_ref) ||
+      evidence.allocationId !== prior.allocation_id || evidence.originalTransactionId !== originalTransactionId)) return;
 
   const originalDelegation = await pay.invoiceDelegations().where({
     connection_id: connectionId, delegation_id: command.delegation_id,

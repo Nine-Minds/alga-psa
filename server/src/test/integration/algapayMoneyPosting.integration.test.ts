@@ -1416,15 +1416,17 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
   const refundIdentityMismatches = ['allocation', 'transaction', 'combined', 'settlement', 'transaction-and-amount'] as const;
   type RefundIdentityMismatch = typeof refundIdentityMismatches[number];
   const snapshotAmountMismatch = { mismatch: 'transaction-and-amount', path: 'snapshot' } as const;
+  const routeLessAmountMismatch = { mismatch: 'transaction-and-amount', path: 'route-less event' } as const;
   const refundIdentityCases = [
     ...refundIdentityMismatches.map(mismatch => ({ mismatch, path: 'event' as const })),
     snapshotAmountMismatch,
+    routeLessAmountMismatch,
   ];
 
   async function deliverConflictingRefund(
     f: AdjustmentFixture, refund: Refund, mismatch: RefundIdentityMismatch = 'allocation',
     { conflictingId, conflictingAllocationId, path = 'event' }: {
-      conflictingId?: string; conflictingAllocationId?: string; path?: 'event' | 'snapshot';
+      conflictingId?: string; conflictingAllocationId?: string; path?: typeof refundIdentityCases[number]['path'];
     } = {},
   ) {
     const changedIdentity = {
@@ -1449,7 +1451,10 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         code: 'identity', entityType: 'delegation', entityRef: refund.transaction_id,
       }));
     } else {
-      expect(await f.deliver(conflicting)).toMatchObject({
+      const envelope = path === 'route-less event'
+        ? { ...conflicting, request_id: null, external_reference: null }
+        : conflicting;
+      expect(await f.deliver(envelope)).toMatchObject({
         status: 'quarantined', discrepancyCode: 'refund_identity_conflict',
       });
     }
@@ -1460,7 +1465,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       status: 'open', conflict_kind: 'identity', transaction_id: refund.transaction_id,
       original_transaction_id: refund.original_transaction_id, allocation_id: refund.allocation_id,
       history: expect.arrayContaining([expect.objectContaining({ metadata: expect.objectContaining({
-        ...(path === 'event' ? { event_id: expect.any(String) } : {}),
+        ...(path !== 'snapshot' ? { event_id: expect.any(String) } : {}),
         bound_to_failed_refund: true,
         observed_transaction_id: /^\d{13,19}$/.test(conflicting.transaction_id) ? '[REDACTED]' : conflicting.transaction_id,
         observed_allocation_id: conflicting.allocation_id,
@@ -1530,6 +1535,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     ...refundIdentityCases.map(testCase => ({ ...testCase, lease: 'active' as const })),
     { mismatch: 'combined' as const, path: 'event' as const, lease: 'expired' as const },
     { ...snapshotAmountMismatch, lease: 'expired' as const },
+    { ...routeLessAmountMismatch, lease: 'expired' as const },
   ])('T019 $path identity conflict holds replacement credit ($mismatch mismatch, $lease lease)', async ({ mismatch, path, lease }) => {
     const f = await adjustmentFixture(50000, 10000, 'split', true);
     const refund = { ...await f.providerRefund(), transaction_id: numericRefundTransactionId };
@@ -1880,7 +1886,8 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     30_000,
   );
 
-  it('T019 quarantines a combined mismatch without binding an ambiguous refund command', async () => {
+  it.each(['combined identity', 'route-less transaction-and-amount'] as const)(
+    'T019 quarantines a %s mismatch without binding an ambiguous refund command', async mismatch => {
     const f = await adjustmentFixture(50000, 10000, 'refund', true);
     const refund = await failCash(f);
     expect(await retry(f)).toMatchObject({ kind: 'retry_accepted' });
@@ -1889,7 +1896,10 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     const queued = await command().first();
     await command().update({ payload: { ...queued.payload, remote_refund_id: refund.refund_id } });
 
-    const conflicting = {
+    const conflicting = mismatch === 'route-less transaction-and-amount' ? {
+      ...refund, transaction_id: 'ambiguous_refund_transaction', amount: refund.amount + 100,
+      request_id: null, external_reference: null,
+    } : {
       ...refund, transaction_id: 'ambiguous_refund_transaction', allocation_id: 'ambiguous_refund_allocation',
     };
     expect(await f.deliver(conflicting)).toMatchObject({
