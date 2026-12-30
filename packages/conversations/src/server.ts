@@ -23,7 +23,8 @@ export {
   TICKET_CONVERSATIONS_CAPABILITY, ticketConversationParticipants, registerTicketConversationsParticipation,
 } from './participation';
 export {
-  assertMentionsReadable, bindReviewedConversationPublisher, canReadConversation, publishConversationMessage,
+  assertMentionsReadable, bindReviewedConversationPublisher, canReadConversation, publishConversationAiExchange,
+  publishConversationMessage,
 } from './messages';
 export { prepareConversationMessageFiles } from './messageFiles';
 export { registerConversationFileOwnerAccess } from './files/conversationOwner';

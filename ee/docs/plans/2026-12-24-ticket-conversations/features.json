@@ -660,7 +660,7 @@
     "id": "F074",
     "area": "AI",
     "description": "Pro: a technician can ask AI in an internal conversation, narrow its sources, and get an attributed answer",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 9"
     ]
