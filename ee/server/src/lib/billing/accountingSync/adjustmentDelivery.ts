@@ -10,7 +10,7 @@ import {
 } from '@alga-psa/billing/services/accountingSync/accountingSyncSettings';
 import { isInvoiceEligibleForAutoExport } from '@alga-psa/billing/services/accountingSync/syncProducers';
 import { findInvoiceAccountingMapping } from '@alga-psa/billing/services/accountingSync/invoiceExportGuards';
-import { SyncOperationsRepository } from '@alga-psa/billing/services/accountingSync/syncOperationsRepository';
+import { collectAdjustmentOriginalHolds, SyncOperationsRepository } from '@alga-psa/billing/services/accountingSync/syncOperationsRepository';
 import { resolveXeroRealmAliasIds } from '@alga-psa/integrations/lib/xero/xeroRealmIdentity';
 import type { ExternalEntityMappingRow } from '@alga-psa/billing/services/accountingSync/syncMappingLedger';
 
@@ -49,11 +49,11 @@ function mappingLookup(scope: AdjustmentSyncScope, organisation: string, realms:
       .where({ alga_entity_type: entityType, alga_entity_id: id });
     const compatible = rows.filter(row =>
       row.integration_type === scope.adapterType && realms.includes(row.external_realm_id ?? '') &&
-      !row.deleted_at && row.external_entity_id?.trim() &&
+      !row.deleted_at && row.metadata?.deleted !== true && row.external_entity_id?.trim() &&
       (STEP_MAPPING_TYPES.includes(entityType)
         ? row.metadata?.organisationId === organisation
         : !row.metadata?.organisationId || row.metadata.organisationId === organisation) &&
-      !['voided', 'external_voided', 'unlinked', 'drift'].includes(row.sync_status ?? ''));
+      !['voided', 'external_voided', 'unlinked', 'drift', 'reversed'].includes(row.sync_status ?? ''));
     const remoteIds = new Set(compatible.map(row => row.external_entity_id));
     return {
       id: remoteIds.size === 1 ? compatible[0].external_entity_id : undefined,
@@ -269,13 +269,15 @@ export async function planDelivery(
         .whereIn('operation', includeCashNoteRefund
           ? ['algapay_spendable_credit', 'algapay_cash_correction'] : ['algapay_spendable_credit'])))
     .whereNotNull('target_realm');
-  const plan: AdjustmentSyncPlan = { work: [], heldInvoices: new Set(), heldPayments: new Set(), allowedOriginals: new Set() };
+  const inScope = (op: AccountingSyncOperation) =>
+    op.adapter_type === scope.adapterType && op.target_realm === scope.targetRealm;
+  const holds = collectAdjustmentOriginalHolds(operations
+    .filter(op => op.status === 'pending' && inScope(op)).map(op => op.payload));
+  const plan: AdjustmentSyncPlan = { ...holds, work: [], allowedOriginals: new Set() };
   if (!operations.length) return plan;
   const [settings, connections] = await Promise.all([
     getAccountingSyncSettings(scope.knex, scope.tenantId), readConnections(scope.tenantId),
   ]);
-  const inScope = (op: AccountingSyncOperation) =>
-    op.adapter_type === scope.adapterType && op.target_realm === scope.targetRealm;
   const matchesBinding = (op: AccountingSyncOperation) => {
     const organisation = op.target_organisation_id;
     return Boolean(organisation && connections.tenant === scope.tenantId &&
@@ -283,13 +285,6 @@ export async function planDelivery(
         candidate.targetRealm === op.target_realm && candidate.organisationId === organisation) &&
       (!settings.defaultRealm || [op.target_realm, organisation].includes(settings.defaultRealm)));
   };
-  for (const operation of operations.filter(inScope)) {
-    const source = operation.payload?.source as { invoiceId?: string; paymentId?: string } | undefined;
-    if (operation.status === 'pending') {
-      if (source?.invoiceId) plan.heldInvoices.add(source.invoiceId);
-      if (source?.paymentId) plan.heldPayments.add(source.paymentId);
-    }
-  }
   for (const operation of operations) {
     const organisation = operation.target_organisation_id;
     const compatible = organisation && matchesBinding(operation);
@@ -343,20 +338,31 @@ export async function planDelivery(
 export async function filterEchoes(
   scope: AdjustmentSyncScope, changes: AccountingExternalChange[], readConnections: ConnectionReader,
 ): Promise<AccountingExternalChange[]> {
-  const candidates = changes.filter(change => !change.deleted && change.syncToken &&
+  const candidates = changes.filter(change =>
     ['Payment', 'CreditMemo', 'RefundReceipt'].includes(change.entityType));
   if (!candidates.length) return changes;
   const db = tenantDb(scope.knex, scope.tenantId);
-  const mappings = await db.table<ExternalEntityMappingRow>('tenant_external_entity_mappings')
+  const query = db.table<ExternalEntityMappingRow>('tenant_external_entity_mappings')
     .where({ integration_type: scope.adapterType })
     .whereIn('alga_entity_type', STEP_MAPPING_TYPES)
     .whereIn('external_entity_id', [...new Set(candidates.map(change => change.externalId))])
     .whereNull('deleted_at');
+  // QBO has no historical alias. With Xero, either the connection ID
+  // or its organisation ID may have been stored on the step mapping.
+  if (scope.adapterType === 'quickbooks_online') query.where({ external_realm_id: scope.targetRealm });
+  const mappings = (await query).filter(row => candidates.some(change =>
+    row.external_entity_id === change.externalId &&
+    (!row.metadata?.entityType || row.metadata.entityType === change.entityType)));
   if (!mappings.length) return changes;
   const connections = await readConnections(scope.tenantId);
   const organisation = connections.candidates.find(candidate =>
     candidate.adapterType === scope.adapterType && candidate.targetRealm === scope.targetRealm)?.organisationId;
-  if (!organisation || connections.tenant !== scope.tenantId) return changes;
+  if (!organisation || connections.tenant !== scope.tenantId ||
+    connections.unavailableProviders.some(provider => provider === scope.adapterType)) {
+    // Fail before generic inbound application. The cycle retains its cursor
+    // so a later poll can verify ownership against the original destination.
+    throw new Error('Accounting destination identity unavailable for a potential AlgaPay adjustment echo');
+  }
   const realms = destinationRealms(scope, organisation, connections);
   const owned = mappings.filter(row => realms.includes(row.external_realm_id ?? '') &&
     row.metadata?.organisationId === organisation && isUuid(row.alga_entity_id));
@@ -373,6 +379,7 @@ export async function filterEchoes(
   const boundEffects = new Set(bindings.map(operation => operation.algapay_effect_id));
   const boundLegs = new Set(issuance.filter(effect => boundEffects.has(effect.effect_id)).map(effect => effect.leg_id));
   const echoes = new Set(candidates.filter(change => {
+    if (change.deleted || !change.syncToken) return false;
     const matches = owned.filter(row => row.external_entity_id === change.externalId &&
       row.metadata?.entityType === change.entityType);
     // Provider adapters persist the exact observed version alongside the

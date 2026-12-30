@@ -290,18 +290,24 @@ export async function runAccountingSyncCycle(params: RunCycleParams): Promise<Ru
   }
 
   const scope = { knex, tenantId, adapterType, targetRealm };
-  // Dependency reads are independent of polling and delivery. If verification
-  // fails, preserve bound work while the existing cycle can advance inbound.
   const plan = await planAdjustmentSync(scope).catch(error => {
     logger.error('[accountingSync] Adjustment dependency check failed', { tenantId, targetRealm, error });
     return null;
   });
+  // A planner failure cannot release an original export that still needs
+  // verification. Read the bound sources without running the planner again.
+  const originalHolds = plan === null
+    ? await ops.readAdjustmentOriginalHolds(tenantId, adapterType, targetRealm).catch(error => {
+        logger.error('[accountingSync] Could not identify adjustment-bound originals', { tenantId, targetRealm, error });
+        return null;
+      })
+    : plan;
 
   // ── Outbound ───────────────────────────────────────────────────────────
   try {
-    if (plan !== null) {
+    if (originalHolds !== null) {
       await drainExportInvoiceOps({ ...scope, ops, ledger, exceptions, stats, adapter: params.adapter,
-        heldInvoices: plan?.heldInvoices, allowedOriginals: plan?.allowedOriginals });
+        heldInvoices: originalHolds?.heldInvoices, allowedOriginals: plan?.allowedOriginals });
     }
     if (adapterSupportsExportType(adapterType, 'vendor_bill')) {
       await drainExportVendorBillOps({ knex, tenantId, adapterType, targetRealm, ops, ledger, exceptions, stats, adapter: params.adapter });
@@ -340,9 +346,9 @@ export async function runAccountingSyncCycle(params: RunCycleParams): Promise<Ru
 
   // ── Outbound payment push (Stripe → QBO) ────────────────────────────────
   try {
-    if (plan !== null) {
+    if (originalHolds !== null) {
       await drainRecordPaymentOps({ ...scope, ops, ledger, exceptions, stats, adapter: params.adapter,
-        heldPayments: plan?.heldPayments, allowedOriginals: plan?.allowedOriginals });
+        heldPayments: originalHolds?.heldPayments, allowedOriginals: plan?.allowedOriginals });
     }
   } catch (error) {
     logger.error('[accountingSync] Record-payment drain error', {

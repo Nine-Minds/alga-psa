@@ -12,6 +12,17 @@ export const MAX_OP_ATTEMPTS = 5;
 
 const TABLE = 'accounting_sync_operations';
 
+export function collectAdjustmentOriginalHolds(payloads: AccountingSyncOperation['payload'][]) {
+  const heldInvoices = new Set<string>();
+  const heldPayments = new Set<string>();
+  for (const payload of payloads) {
+    const source = payload?.source as { invoiceId?: unknown; paymentId?: unknown } | undefined;
+    if (typeof source?.invoiceId === 'string') heldInvoices.add(source.invoiceId);
+    if (typeof source?.paymentId === 'string') heldPayments.add(source.paymentId);
+  }
+  return { heldInvoices, heldPayments };
+}
+
 export class SyncOperationsRepository {
   constructor(private readonly knex: Knex) {}
 
@@ -154,6 +165,15 @@ export class SyncOperationsRepository {
       payload: input.payload ?? null,
     }).onConflict().ignore().returning('*');
     return inserted ?? this.findExistingPending(input);
+  }
+
+  /** Read the delivery fence without evaluating mappings or scheduling work. */
+  async readAdjustmentOriginalHolds(tenant: string, adapterType: string, targetRealm: string) {
+    const payloads = await this.table<AccountingSyncOperation>(tenant)
+      .where({ adapter_type: adapterType, target_realm: targetRealm, status: 'pending' })
+      .whereIn('operation', ALGAPAY_ACCOUNTING_OPERATIONS)
+      .pluck('payload') as AccountingSyncOperation['payload'][];
+    return collectAdjustmentOriginalHolds(payloads);
   }
 
   async setDependencyReason(tenant: string, opId: string, reason: string | null): Promise<void> {
