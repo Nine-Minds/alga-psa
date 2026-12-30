@@ -15,9 +15,9 @@ import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { TicketConversationViewDetail } from '../../actions/ticketConversationActions';
 import type { TicketConversationActivityEntry } from '../../lib/conversations/ticketConversationActivity';
 import type { TicketNamedConversationMethods } from '../../lib/ticketDataSource';
-import { extractTicketRichTextPlainText } from '../../lib/ticketRichText';
 import type { ConversationComposerHandle } from './conversation/composerTypes';
 import { conversationComposer } from './conversation/conversationComposers';
+import { ConversationMessageBody } from './conversation/ConversationMessageBody';
 import { NamedConversationMessages } from './conversation/NamedConversationMessages';
 import { NewTicketConversationDialog } from './NewTicketConversationDialog';
 import { useTicketDataSource } from './TicketDataSourceContext';
@@ -648,9 +648,7 @@ function ActivityEntries({ id, entries, commentId, isInDrawer, anchor, onSelect 
             <time className="text-xs text-muted-foreground" dateTime={message.createdAt}>
               {formatDate(message.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}
             </time>
-            <p className="whitespace-pre-wrap break-words text-sm">
-              {extractTicketRichTextPlainText(message.note ?? message.markdownContent)}
-            </p>
+            <ConversationMessageBody content={message.note ?? message.markdownContent} />
             <Button id={`${id}-reply-${message.commentId}`} type="button" variant="ghost" size="sm"
               onClick={() => onSelect(message.conversationId, message.commentId)}>
               {t('navigator.reply')}
