@@ -67,12 +67,15 @@ function AdjustmentEntry({
     try {
       const result = await discoverAdjustmentSettlements(invoiceId, transactionReference);
       if (discoveryVersion.current !== version) return;
+      const messageKey = getActionErrorMessageKey(result);
       if ('kind' in result && result.kind === 'settlements' && result.settlements.length) {
         setDiscovery(result);
         setWasOffered(true);
         openAfter?.(result);
-      } else if (getActionErrorMessageKey(result) === 'msp/billing:payments.adjustments.disabled') {
+      } else if (messageKey === 'msp/billing:payments.adjustments.disabled') {
         setDiscovery('closed');
+      } else if (messageKey === 'msp/billing:payments.adjustments.sourceUnavailable') {
+        setDiscovery('failed');
       } else {
         setDiscovery('unavailable');
       }

@@ -31,6 +31,7 @@ const paymentDisplayReferences = ['A2B4-C6D8-EC92', 'AC05-2346-E002', 'E923-AB72
 const occurredAt = '2026-12-20T12:00:00Z';
 const amountMinor = Number(params.get('paid') ?? 50000);
 const canRefund = params.get('legacy') !== 'denied';
+const trackPaymentRefresh = params.has('trackPaymentRefresh');
 
 export const usePathname = () => location.pathname;
 export const useSearchParams = () => params;
@@ -82,6 +83,7 @@ const refundablePayments = (params.has('matching') ? ['', '-other'] : ['']).map(
 }));
 
 export async function getAlgaPayInvoiceTimelineAction() {
+  const { refunded } = trackPaymentRefresh ? await bridge('payment-view') : { refunded: 0 };
   return {
     timeline: {
       invoiceId, invoiceNumber, clientName, currencyCode: currency,
@@ -89,7 +91,11 @@ export async function getAlgaPayInvoiceTimelineAction() {
         eventKey: payment.transactionId, kind: 'payment_settled', occurredAt,
         title: 'Payment settled', status: 'settled', amountMinor, currencyCode: currency,
         reference: payment.paymentId, paymentDisplayReference: payment.paymentDisplayReference,
-      })), fees: [], payouts: [], alerts: [], discrepancies: [], totalFeesMinor: 0,
+      })).concat(refunded > 0 ? [{
+        eventKey: 'fixture-refund', kind: 'refund_succeeded', occurredAt,
+        title: 'Refund succeeded', status: 'succeeded', amountMinor: refunded, currencyCode: currency,
+        reference: paymentReference, paymentDisplayReference: paymentDisplayReferences[0],
+      }] : []), fees: [], payouts: [], alerts: [], discrepancies: [], totalFeesMinor: 0,
       refundablePayments,
     },
     permissions: { canRefund },
@@ -115,7 +121,11 @@ const collections = params.has('multiple') ? [
 ] : [collection];
 
 const summaryCounts = {} as AlgaPayOperationsOverview['summaryCounts'];
-const refreshed = () => { document.documentElement.dataset.refreshed = 'true'; };
+function refreshed() {
+  const { dataset } = document.documentElement;
+  dataset.refreshed = 'true';
+  if (trackPaymentRefresh) dataset.refreshCount = String(Number(dataset.refreshCount ?? 0) + 1);
+}
 function StaffSurface() {
   const [refresh, setRefresh] = useState({ revision: 0, collections });
   useEffect(() => {
@@ -125,9 +135,21 @@ function StaffSurface() {
     window.addEventListener('fixture-parent-refresh', refreshParent);
     return () => window.removeEventListener('fixture-parent-refresh', refreshParent);
   }, []);
+  async function refreshCollections() {
+    refreshed();
+    if (trackPaymentRefresh) {
+      const { refunded } = await bridge('payment-view');
+      setRefresh(current => ({
+        ...current,
+        collections: current.collections.map(item => item.transactionReference === transactionReference
+          ? { ...item, refundedAmountMinor: refunded, remainingRefundableMinor: amountMinor - refunded }
+          : item),
+      }));
+    }
+  }
   return params.get('surface') === 'collections'
     ? <AlgaPayCollectionsPanel collections={refresh.collections} feeSummary={[]} summaryCounts={summaryCounts}
-        canRefund={canRefund} canWithdraw={false} locale={locale} onActionCompleted={refreshed} />
+        canRefund={canRefund} canWithdraw={false} locale={locale} onActionCompleted={refreshCollections} />
     : <AlgaPayInvoiceTimelinePanel invoiceId={invoiceId} isFinalized readOnly={params.has('readOnly')}
         refreshKey={refresh.revision} onUpdated={refreshed} />;
 }

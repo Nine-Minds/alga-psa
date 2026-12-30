@@ -73,7 +73,8 @@ async function mount(options: {
   surface: 'invoice' | 'collections';
   flag?: 'off' | 'unresolved';
   admission?: 'closed' | 'denied';
-  failInitialDiscovery?: boolean;
+  failInitialDiscovery?: true | 'typed';
+  trackPaymentRefresh?: boolean;
   legacy?: 'denied';
   readOnly?: boolean;
   reopenTab?: boolean;
@@ -111,6 +112,10 @@ async function mount(options: {
     policy: { autoApplyEnabled: !options.manualCredit, applicationOrder: 'oldest_first', eligibleServiceTypeIds: null, serviceTypeRestrictionMode: 'all' },
   };
   const acceptedSubmissions: Array<AdjustmentSubmission & { adjustmentId: string }> = [];
+  const unavailableDiscovery = {
+    actionError: 'This AlgaPay settlement is unavailable or needs review.',
+    messageKey: 'msp/billing:payments.adjustments.sourceUnavailable',
+  };
   let onlyFirstSettlement = false;
   let admission = options.admission;
   let originalUnavailable = false;
@@ -178,7 +183,9 @@ async function mount(options: {
     calls.push({ action, input });
     if (action === 'invoice' || action === 'collections') {
       if (failNextDiscovery) {
+        const failure = failNextDiscovery;
         failNextDiscovery = false;
+        if (failure === 'typed') return route.fulfill({ json: unavailableDiscovery });
         return route.abort();
       }
       if (admission === 'closed') return route.fulfill({ json: fixtureError('disabled') });
@@ -220,6 +227,12 @@ async function mount(options: {
         kind: 'settlements', actorId, invoiceNumber: 'INV-500', clientName: 'Northwind',
         settlements,
       } });
+    }
+    if (action === 'payment-view') {
+      const refunded = cashState === 'succeeded'
+        ? acceptedSubmissions.reduce((sum, submission) => sum + submission.cash, 0)
+        : 0;
+      return route.fulfill({ json: { refunded } });
     }
     if (action === 'quote') {
       const outcome = quote(input as Input);
@@ -323,6 +336,7 @@ async function mount(options: {
     close: () => context.close(),
     offerOnlyFirstSettlement() { onlyFirstSettlement = true; },
     closeAdmission() { admission = 'closed'; },
+    denyDiscovery() { admission = 'denied'; },
     setRemaining(value: number) { remaining = value; },
     reserveEligibility() {
       state.commitments = [
@@ -342,7 +356,7 @@ async function mount(options: {
       blockCash = true;
     },
     removeOriginalSettlement() { originalUnavailable = true; },
-    failDiscovery() { failNextDiscovery = true; },
+    failDiscovery(type: true | 'typed' = true) { failNextDiscovery = type; },
     acceptFirstSubmission() {
       return accept(calls.find(call => call.action === 'submit')!.input as AdjustmentSubmission);
     },
@@ -410,6 +424,124 @@ async function capture(page: Page, surface: string, scenario: string) {
 }
 
 describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
+  describe('reservation and typed discovery repair', () => {
+    it.each(['retry wins', 'delayed original wins'] as const)('refreshes payment and saved receipt after reload when %s', async winner => {
+      const late = winner === 'delayed original wins';
+      const fixture = await mount({ surface, trackPaymentRefresh: true, behavior: late ? ['timeout', 'late-original'] : ['timeout'] });
+      const { page, calls, acceptedSubmissions } = fixture;
+      const button = (name: string) => page.getByRole('button', { name, exact: true });
+      const saved = page.getByRole('button', { name: /^Adjustment receipt · A2B4-C6D8-EC92/ });
+      try {
+        await open(page);
+        await fillCustom(page, 'refund', 100);
+        await button('Preview adjustment').click();
+        await button('Confirm adjustment').click();
+        await browserExpect(page.getByRole('alert')).toContainText('No confirmation');
+        expect(acceptedSubmissions).toHaveLength(0);
+        await page.reload();
+        await browserExpect(saved).toHaveCount(0);
+        const dialog = await open(page);
+        await browserExpect(dialog.getByRole('status')).toContainText('The outcome is unknown');
+        fixture.resolveLegs('succeeded', 'reserved');
+
+        let retry = button('Retry same submission');
+        if (late) {
+          await button('Refresh receipt').click();
+          await button('Re-enter adjustment details').click();
+          await fillCustom(page, 'repayment', 75);
+          await button('Preview adjustment').click();
+          retry = button('Confirm refund and repayment request');
+        }
+        const beforeRetry = calls.length;
+        await retry.click();
+        const outcome = dialog.getByRole('status').filter({ hasText: 'Complete' });
+        await browserExpect(outcome).toContainText('Refund to original payment method · USD 100.00');
+        if (late) await browserExpect(outcome).toContainText('An earlier submission was already accepted');
+        const [first, second] = calls.filter(call => call.action === 'submit').map(call => call.input as AdjustmentSubmission);
+        expect(calls.filter(call => call.action === 'submit')).toHaveLength(2);
+        expect(second).toMatchObject({ submissionKey: first.submissionKey, gross: late ? 7500 : 10000, mode: late ? 'repayment' : 'refund' });
+        expect(acceptedSubmissions).toMatchObject([late ? first : second]);
+        await button('Refresh receipt').click();
+        await browserExpect(button('Refresh receipt')).toBeEnabled();
+        await page.keyboard.press('Escape');
+        await browserExpect(dialog).toBeHidden();
+        await capture(page, surface, `reload-${late ? 'original' : 'retry'}-wins`);
+        await browserExpect(saved).toHaveText(/Refund to original payment method · USD\s100\.00/);
+        const payment = surface === 'invoice'
+          ? page.getByRole('listitem').filter({ hasText: 'Refund succeeded' })
+          : page.getByRole('row').filter({ hasText: 'A2B4-C6D8-EC92' });
+        await browserExpect(payment).toContainText(surface === 'invoice' ? /100\.00/ : /Refunded:.*100\.00/);
+        await saved.click();
+        await browserExpect(page.getByRole('dialog', { name: 'Adjustment receipt' }))
+          .toContainText('Refund to original payment method · USD 100.00');
+        await page.keyboard.press('Escape');
+
+        // Reopening the allocation reads the same receipt again. Payment and
+        // saved-receipt refreshes should still account for just one acceptance.
+        const reopened = await open(page);
+        await browserExpect(reopened.getByRole('status').filter({ hasText: 'Complete' })).toContainText('USD 100.00');
+        await page.keyboard.press('Escape');
+        await browserExpect(page.locator('html')).toHaveAttribute('data-refresh-count', '1');
+        expect(calls.slice(beforeRetry).filter(call => call.action === 'payment-view')).toHaveLength(1);
+        expect(calls.slice(beforeRetry).filter(call => call.action === 'read')).toHaveLength(5);
+      } finally { await fixture.close(); }
+    });
+
+    describe.each(['initial', 'reopening'] as const)('typed source failure on %s discovery', phase => {
+      it.each(['eligible', 'closed', 'denied', 'out of scope'] as const)('retries and recovers to %s', async target => {
+        const german = target === 'eligible';
+        const fixture = await mount({
+          surface, locale: german ? 'de' : 'en', failInitialDiscovery: phase === 'initial' ? 'typed' : undefined,
+        });
+        const { page, calls } = fixture;
+        const title = german ? 'Rückerstattung oder Kontoguthaben' : 'Refund or Issue Credit';
+        const action = page.getByRole('button', { name: title, exact: true });
+        const legacy = page.getByRole('button', { name: surface === 'invoice' ? 'Issue refund' : 'Refund', exact: true });
+        const retry = page.getByRole('button', { name: german ? 'Zahlung erneut prüfen' : 'Retry payment eligibility check' });
+        try {
+          if (phase === 'reopening') {
+            await browserExpect(action).toBeVisible();
+            fixture.failDiscovery('typed');
+            await action.click();
+          }
+          await capture(page, surface, `typed-discovery-${phase}-${target.replaceAll(' ', '-')}`);
+          await browserExpect(page.getByRole('alert')).toHaveText(german
+            ? 'Die Zahlung konnte nicht auf ihre Eignung geprüft werden.'
+            : 'Payment eligibility could not be checked.');
+          await browserExpect(action).toHaveCount(0);
+          await browserExpect(legacy).toHaveCount(0);
+          await browserExpect(page.getByRole('dialog')).toHaveCount(0);
+          if (target === 'closed') fixture.closeAdmission();
+          if (target === 'denied') fixture.denyDiscovery();
+          if (target === 'out of scope') fixture.removeOriginalSettlement();
+          await retry.focus();
+          await page.keyboard.press('Enter');
+          await browserExpect(page.getByRole('alert')).toHaveCount(0);
+          if (target === 'eligible') {
+            await action.click();
+            await browserExpect(page.getByRole('dialog', { name: title })).toContainText('A2B4-C6D8-EC92');
+          } else if (target === 'closed') {
+            await legacy.click();
+            const dialog = page.getByRole('dialog', { name: 'Issue AlgaPay refund' });
+            await browserExpect(dialog).toContainText('A2B4-C6D8-EC92');
+            await dialog.getByLabel('Reason (audited)').fill('Fixture legacy refund');
+            await dialog.getByRole('button', { name: 'Confirm refund' }).click();
+            await browserExpect(dialog).toBeHidden();
+            expect(calls.find(call => call.action === 'legacy')?.input).toMatchObject({
+              invoiceId: source.invoiceId, paymentId: 'payment-500', transactionId: 'txn-500',
+            });
+          } else {
+            await browserExpect(page.getByRole('status').filter({ hasText: 'Checking payment eligibility' })).toHaveCount(0);
+            await browserExpect(action).toHaveCount(0);
+            await browserExpect(legacy).toHaveCount(0);
+            await browserExpect(page.getByRole('dialog')).toHaveCount(0);
+          }
+          expect(calls.filter(call => call.action === surface)).toHaveLength((phase === 'initial' ? 2 : 3) + Number(target === 'eligible'));
+        } finally { await fixture.close(); }
+      });
+    });
+  });
+
   it.each(['off', 'unresolved', 'closed'] as const)('preserves legacy behavior with flag/admission %s', async gate => {
     const { page, calls } = await mount(gate === 'closed' ? { surface, admission: gate } : { surface, flag: gate });
     try {

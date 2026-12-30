@@ -97,6 +97,7 @@ export function AlgaPayAdjustmentDialog({ isOpen, onClose, discovery: initialDis
   const { t } = useTranslation('msp/billing');
   const [selected, setSelected] = useState<string>();
   const [selectionBlocked, setSelectionBlocked] = useState(false);
+  const notifiedAdjustments = useRef(new Set<string>());
   const parentRevision = useRef(eligibilityRefresh);
   useLayoutEffect(() => { parentRevision.current = eligibilityRefresh; }, [eligibilityRefresh]);
   const [refreshed, setRefreshed] = useState<{ initial: AdjustmentDiscovery; result: AdjustmentDiscovery }>();
@@ -149,7 +150,11 @@ export function AlgaPayAdjustmentDialog({ isOpen, onClose, discovery: initialDis
             settlement={settlement}
             locale={locale}
             eligibilityRefresh={eligibilityRefresh}
-            onReserved={onReserved}
+            onReserved={adjustmentId => {
+              if (notifiedAdjustments.current.has(adjustmentId)) return;
+              notifiedAdjustments.current.add(adjustmentId);
+              onReserved();
+            }}
             transactionReference={transactionReference}
             onRefreshDiscovery={async signal => {
               const selectedKey = keyFor(settlement);
@@ -186,7 +191,7 @@ function AdjustmentAllocation({ id, slot, settlement, locale, eligibilityRefresh
   settlement: AdjustmentSettlement;
   transactionReference?: string;
   locale: string;
-  onReserved: () => void;
+  onReserved: (adjustmentId: string) => void;
 }) {
   const { t } = useTranslation('msp/billing');
   const [submissionKey, setSubmissionKey] = useState(() => activeSubmissionKey(slot));
@@ -202,7 +207,6 @@ function AdjustmentAllocation({ id, slot, settlement, locale, eligibilityRefresh
   const inFlight = useRef(false);
   const readVersion = useRef(0);
   const conflicted = useRef(false);
-  const notified = useRef(Boolean(submissionKey));
   const phaseHeading = useRef<HTMLHeadingElement>(null);
   const invoiceId = settlement.source.invoiceId;
   const showReceipt = Boolean(submissionKey && (!recovery || recovery.phase === 'blocked'));
@@ -230,12 +234,6 @@ function AdjustmentAllocation({ id, slot, settlement, locale, eligibilityRefresh
     setRecovery({ phase: failure ? 'blocked' : 'ready', restore });
   }
 
-  function notifyReservation() {
-    if (notified.current) return;
-    notified.current = true;
-    onReserved();
-  }
-
   async function checkReceipt(key: string, retrying = false) {
     const version = ++readVersion.current;
     setCheckingReceipt(true);
@@ -251,7 +249,7 @@ function AdjustmentAllocation({ id, slot, settlement, locale, eligibilityRefresh
         setMessage(undefined);
         if (retrying || conflicted.current) setRecoveredEarlier(true);
         setReceipt(result);
-        notifyReservation();
+        onReserved(result.adjustmentId);
         return true;
       }
     } catch {
@@ -308,7 +306,7 @@ function AdjustmentAllocation({ id, slot, settlement, locale, eligibilityRefresh
         setRecovery(undefined);
         setReservation(result);
         void checkReceipt(key);
-        notifyReservation();
+        onReserved(result.adjustmentId);
         return;
       }
       const errorKey = 'messageKey' in result ? result.messageKey : undefined;
@@ -480,7 +478,6 @@ function AdjustmentAllocation({ id, slot, settlement, locale, eligibilityRefresh
                 setReservation(undefined);
                 setRecoveredEarlier(false);
                 conflicted.current = false;
-                notified.current = false;
                 if (activeKey) void checkReceipt(activeKey);
               } catch {
                 setMessage(label('eligibilityRefreshFailed'));
