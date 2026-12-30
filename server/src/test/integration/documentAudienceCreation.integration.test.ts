@@ -50,7 +50,7 @@ describe('document audience at creation (integration)', () => {
     return folder_path;
   }
 
-  async function upload(user: any, extra: { folderPath?: string; audience?: any } = {}) {
+  async function upload(user: any, extra: { folderPath?: string; audience?: any; productId?: string } = {}) {
     const type = await knex('shared_document_types').first('type_id');
     const file = { file_id: randomUUID(), storage_path: `audience-test/${randomUUID()}` };
     // The committed object is already recorded in external_files (documents.file_id references it).
@@ -65,7 +65,7 @@ describe('document audience at creation (integration)', () => {
       file,
       name: 'audience.txt', mimeType: 'text/plain', size: 1,
       documentType: { typeId: type.type_id, isShared: true },
-      options: { clientId, ...(extra.folderPath ? { folder_path: extra.folderPath } : {}) },
+      options: { clientId, ...(extra.productId ? { productId: extra.productId } : {}), ...(extra.folderPath ? { folder_path: extra.folderPath } : {}) },
       ...(extra.audience ? { audience: extra.audience } : {}),
     }));
     if ('success' in result && result.success) {
@@ -177,5 +177,18 @@ describe('document audience at creation (integration)', () => {
     expect((await upload(staffUser, { audience: 'shared_it' })).result).toHaveProperty('permissionError');
     expect((await upload(staffUser)).row).toMatchObject({ audience: 'organization_private', is_client_visible: false });
     state.served = true;
+  });
+
+  it('staff with an explicit shared_it choice stores shared_it where co-managed is served', async () => {
+    state.served = true;
+    expect((await upload(staffUser, { audience: 'shared_it' })).row).toMatchObject({ audience: 'shared_it', is_client_visible: false });
+  });
+
+  it('a client author with a productId is refused and writes nothing client-visible', async () => {
+    const count = async () => Number((await t('documents').where({ created_by: portalUser.user_id, is_client_visible: true }).count('* as n').first() as any).n);
+    const before = await count();
+    const { result } = await upload(portalUser, { productId: randomUUID() });
+    expect(result).toHaveProperty('permissionError');
+    expect(await count()).toBe(before);
   });
 });

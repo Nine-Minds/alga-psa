@@ -321,16 +321,25 @@ export async function createDocumentFromCommittedFile(
         // Silent failure — best-effort, never fails the upload
       }
     }
-    // Only a seat author or a shared_it source can produce shared_it; ask the capability only then.
-    // shared_it is holdable where EITHER co-managed capability is served: 'co-managed' (relationship, entitlement or
-    // product) or 'co-managed-seat' (any seat arrangement; also admits hosted trial sponsors that have no
-    // entitlement row). Asking only 'co-managed' would refuse seat uploads in such a tenant.
-    const canHoldSharedIt = authorKind === 'seat' || folderAudience === 'shared_it'
+    // A client-portal user never files a product document: product files are internal, and the requester default
+    // would store them client-visible (main stores false). A comment-attachment draft keeps its requester precedence.
+    if (authorKind === 'requester' && options.productId && !options.commentAttachmentDraft) {
+      return permissionError('Permission denied: Client users cannot upload product documents');
+    }
+    // The explicit choice that actually reaches the rule: a forced-visible input or a product cancels the caller's.
+    const explicitAudience: ContentAudience | null = forcedVisible
+      ? 'requester'
+      : (options.productId ? null : input.audience ?? null);
+    // Ask the capability only when shared_it can be the result: a seat author (default), a shared_it folder, or an
+    // explicit shared_it choice (e.g. staff). shared_it is holdable where EITHER co-managed capability is served:
+    // 'co-managed' (relationship, entitlement or product) or 'co-managed-seat' (any seat arrangement; also admits
+    // hosted trial sponsors that have no entitlement row). A cancelled explicit choice does not ask.
+    const canHoldSharedIt = authorKind === 'seat' || folderAudience === 'shared_it' || explicitAudience === 'shared_it'
       ? (await serves('co-managed', tenant)).served || (await serves('co-managed-seat', tenant)).served
       : false;
     const resolved = resolveDocumentCreationAudience({
       author: authorKind,
-      explicit: forcedVisible ? 'requester' : (options.productId ? null : input.audience ?? null),
+      explicit: explicitAudience,
       folderAudience,
       canHoldSharedIt,
     });
