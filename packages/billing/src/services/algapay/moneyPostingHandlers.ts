@@ -2135,7 +2135,7 @@ async function applyRefundEvidence(
     const detail = 'Refund evidence conflicts with local command, settlement or prior reversal identity.';
     // A mismatched allocation can fail correlation before the invoice lock.
     // Use the persisted failure's route to serialize the hold with credit work.
-    const delegation = existing?.transaction_kind === 'refund_failed'
+    const delegation = existing?.transaction_kind === 'refund_failed' && existing.delegation_id
       ? await algapayTables(trx, tenant).invoiceDelegations().where({
         connection_id: connectionId, delegation_id: existing.delegation_id,
       }).first() : undefined;
