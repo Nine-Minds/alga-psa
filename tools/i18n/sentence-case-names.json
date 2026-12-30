@@ -307,6 +307,7 @@
       "marketplaceIssues.proFeature.description": ["Marketplace"]
     },
     "msp/contract-lines": {
+      "errors.line.bundledServiceRateNotAllowed": ["Unit"],
       "configuration.hourly.planWideSettings.afterHours.tooltip": ["Business"],
       "configuration.hourly.services.nonHourlyServiceMessage": ["Billing"],
       "forms.usageConfig.tooltips.unitOfMeasure": ["User", "Device"]

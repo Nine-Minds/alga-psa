@@ -15,7 +15,7 @@ export class BundledServiceRateNotAllowedError extends Error {
 
   constructor(readonly serviceName: string) {
     super(
-      `"${serviceName}" is part of a fixed-fee bundle, so it cannot have its own custom rate. The price of a bundle is set on the contract line.`,
+      `"${serviceName}" is part of a fixed-fee bundle, so it cannot have its own custom rate. The price of a bundle is set on the contract line. On an existing line, enter it in the service's Unit rate field.`,
     );
     this.name = 'BundledServiceRateNotAllowedError';
   }
