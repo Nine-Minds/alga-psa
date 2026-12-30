@@ -177,10 +177,7 @@
     "ui-settings-spacing": 9
   },
   "ee/server/src/components/settings/billing/PaymentSettings.tsx": {
-    "ui-settings-group": 6
-  },
-  "ee/server/src/components/settings/billing/PaymentSettingsConfig.tsx": {
-    "ui-settings-group": 1
+    "ui-settings-spacing": 2
   },
   "ee/server/src/components/settings/email/ManagedEmailSettings.tsx": {
     "ui-raw-button": 1,
@@ -517,6 +514,9 @@
     "ui-list-spacing": 15,
     "ui-raw-button": 3
   },
+  "packages/billing/src/components/billing-dashboard/TaxRateDetailPanel.tsx": {
+    "ui-settings-spacing": 4
+  },
   "packages/billing/src/components/billing-dashboard/UsageTracking.tsx": {
     "ui-list-spacing": 10
   },
@@ -690,27 +690,6 @@
   },
   "packages/billing/src/components/settings/billing/ServiceTypeSettings.tsx": {
     "ui-list-spacing": 23
-  },
-  "packages/billing/src/components/settings/tax/CatalogTaxRateBackfill.tsx": {
-    "ui-settings-group": 3
-  },
-  "packages/billing/src/components/settings/tax/DefaultTaxRateSettings.tsx": {
-    "ui-settings-group": 5
-  },
-  "packages/billing/src/components/settings/tax/TaxComponentEditor.tsx": {
-    "ui-settings-group": 2
-  },
-  "packages/billing/src/components/settings/tax/TaxHolidayManager.tsx": {
-    "ui-settings-group": 1
-  },
-  "packages/billing/src/components/settings/tax/TaxRegionsAndRates.tsx": {
-    "ui-settings-group": 2
-  },
-  "packages/billing/src/components/settings/tax/TaxSourceSettings.tsx": {
-    "ui-settings-group": 5
-  },
-  "packages/billing/src/components/settings/tax/TaxThresholdEditor.tsx": {
-    "ui-settings-group": 2
   },
   "packages/billing/src/components/tax/TaxSettingsForm.tsx": {
     "ui-raw-button": 2

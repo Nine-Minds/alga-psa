@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
-import { Card, CardHeader, CardTitle, CardContent } from '@alga-psa/ui/components/Card';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
@@ -593,67 +593,62 @@ export function TaxRegionsAndRates() {
   const addRegionButton = (
     <CreateButton
       id="add-tax-region-button"
-      size="sm"
       onClick={() => setRegionDialog({ open: true, region: null })}
       label={t('tax.regions.actions.add', { defaultValue: 'New tax region' })}
     />
   );
 
   return (
-    <Card id="tax-regions-and-rates-card">
-      <CardHeader>
-        <div className="flex items-center justify-between gap-4">
-          <CardTitle>{t('tax.regions.title', { defaultValue: 'Tax regions and rates' })}</CardTitle>
-          {regions.length > 0 && addRegionButton}
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {loadError && (
-          <Alert variant="destructive">
-            <AlertDescription>{loadError}</AlertDescription>
-          </Alert>
-        )}
-        {isLoading || isLoadingPermissions ? (
-          <LoadingIndicator
-            layout="stacked"
-            className="py-10 text-muted-foreground"
-            spinnerProps={{ size: 'md' }}
-            text={t('tax.regions.loading', { defaultValue: 'Loading regions...' })}
-          />
-        ) : regions.length === 0 ? (
-          <EmptyState
-            icon={<MapPin className="h-6 w-6" />}
-            title={t('tax.regions.empty.title', { defaultValue: 'No tax regions yet' })}
-            description={t('tax.regions.empty.description', {
-              defaultValue: 'Add a region for each place you charge tax, then give it a rate.',
-            })}
-            action={addRegionButton}
-          />
-        ) : (
-          <>
-            <ListFilterToolbar controller={list} />
-            {list.rows.length === 0 ? (
-              <EmptyState
-                title={t('tax.regions.empty.noMatch', {
-                  query: list.query.search.trim(),
-                  defaultValue: 'No regions match "{{query}}"',
-                })}
-                className="py-8"
-              />
-            ) : (
-              <DataTable
-                id="tax-regions-table"
-                columns={columns}
-                data={list.rows}
-                onRowClick={(row) => toggleExpanded(row.region_code)}
-                expandedRowRender={renderRatesPanel}
-                pagination={true}
-                {...list.paging}
-              />
-            )}
-          </>
-        )}
-      </CardContent>
+    <SettingsSection
+      id="tax-regions-and-rates-card"
+      title={t('tax.regions.title', { defaultValue: 'Tax regions and rates' })}
+      description={t('tax.regions.description', {
+        defaultValue: 'The places where you charge tax, and the rates that apply in each of them.',
+      })}
+    >
+      {loadError && (
+        <Alert variant="destructive">
+          <AlertDescription>{loadError}</AlertDescription>
+        </Alert>
+      )}
+      {isLoading || isLoadingPermissions ? (
+        <LoadingIndicator
+          spinnerProps={{ size: 'sm' }}
+          text={t('tax.regions.loading', { defaultValue: 'Loading regions...' })}
+        />
+      ) : regions.length === 0 ? (
+        <EmptyState
+          icon={<MapPin className="h-6 w-6" />}
+          title={t('tax.regions.empty.title', { defaultValue: 'No tax regions yet' })}
+          description={t('tax.regions.empty.description', {
+            defaultValue: 'Add a region for each place you charge tax, then give it a rate.',
+          })}
+          action={addRegionButton}
+        />
+      ) : (
+        <>
+          <ListFilterToolbar controller={list} />
+          {list.rows.length === 0 ? (
+            <EmptyState
+              title={t('tax.regions.empty.noMatch', {
+                query: list.query.search.trim(),
+                defaultValue: 'No regions match "{{query}}"',
+              })}
+            />
+          ) : (
+            <DataTable
+              id="tax-regions-table"
+              columns={columns}
+              data={list.rows}
+              onRowClick={(row) => toggleExpanded(row.region_code)}
+              expandedRowRender={renderRatesPanel}
+              pagination={true}
+              {...list.paging}
+            />
+          )}
+          <SettingsRow>{addRegionButton}</SettingsRow>
+        </>
+      )}
 
       <TaxRegionDialog
         isOpen={regionDialog.open}
@@ -695,6 +690,6 @@ export function TaxRegionsAndRates() {
         isValidating={isDeleteValidating}
         isDeleting={isDeleting}
       />
-    </Card>
+    </SettingsSection>
   );
 }

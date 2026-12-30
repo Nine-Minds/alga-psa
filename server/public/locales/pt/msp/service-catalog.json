@@ -126,7 +126,6 @@
       "enableCompositeMessage": "Para usar componentes fiscais, marque esta alíquota como composta ao editá-la."
     },
     "brackets": {
-      "intro": "As faixas de impostos progressivas aplicam taxas diferentes a diferentes porções de um valor.",
       "precedence": "Quando os colchetes são definidos, eles têm precedência sobre a taxa percentual fixa."
     }
   },
