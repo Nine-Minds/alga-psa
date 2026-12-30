@@ -4,7 +4,7 @@ let currentUser = { user_id: 'user-1', user_type: 'client', contact_id: 'contact
 
 const getConnectionMock = vi.fn();
 const readIssuedPdfMock = vi.fn();
-const getStoredInvoicePdfMock = vi.fn();
+const generatePdfMock = vi.fn();
 const enqueueImmediateJobMock = vi.fn();
 const getClientIdFromPortalUserMock = vi.fn(async (): Promise<string | null> => 'client-1');
 const hasClientBillingReadPermissionMock = vi.fn(async () => true);
@@ -44,8 +44,7 @@ vi.mock('@alga-psa/billing/models/quote', () => ({ default: {} }));
 vi.mock('@alga-psa/billing/models/quoteActivity', () => ({ default: {} }));
 vi.mock('@alga-psa/billing/services', () => ({
   recalculateQuoteFinancials: vi.fn(),
-  createPDFGenerationService: vi.fn(() => ({ readIssuedPdf: readIssuedPdfMock })),
-  getStoredInvoicePdf: (...args: any[]) => getStoredInvoicePdfMock(...args),
+  createPDFGenerationService: vi.fn(() => ({ readIssuedPdf: readIssuedPdfMock, generatePDF: generatePdfMock })),
 }));
 vi.mock('@alga-psa/billing/actions/invoiceQueries', () => ({
   fetchInvoicesByClient: vi.fn(),
@@ -173,19 +172,17 @@ describe('client billing actions', () => {
     const result = await downloadClientInvoicePdf('invoice-1');
 
     expect(result).toEqual({ success: true, documentId: 'stored-invoice-doc-1', invoiceNumber: 'INV-001', pdfData: [37, 80, 68, 70, 45] });
-    expect(getStoredInvoicePdfMock).not.toHaveBeenCalled();
+    expect(generatePdfMock).not.toHaveBeenCalled();
   });
 
   it('returns bytes, never a file id, when no published copy exists', async () => {
-    getStoredInvoicePdfMock.mockResolvedValue(Buffer.from([37, 80, 68, 70]));
+    generatePdfMock.mockResolvedValue(Buffer.from([37, 80, 68, 70]));
 
     const { downloadClientInvoicePdf } = await import('./client-billing');
     const result = await downloadClientInvoicePdf('invoice-1');
 
-    expect(getStoredInvoicePdfMock).toHaveBeenCalledWith({
-      tenant: 'tenant-1',
+    expect(generatePdfMock).toHaveBeenCalledWith({
       invoiceId: 'invoice-1',
-      invoiceNumber: 'INV-001',
       userId: 'user-1',
       actor: {
         user_id: 'user-1',
@@ -193,11 +190,8 @@ describe('client billing actions', () => {
         user_type: 'client',
         contact_id: 'contact-1',
       },
-      logLabel: '[downloadClientInvoicePdf]',
     });
-    // A freshly filed invoice document is is_client_visible=false, which the
-    // documents download route denies to portal users, so handing back its
-    // file id would 404. Bytes are unconditional.
+    // A portal fallback renders directly and has no filed document ID.
     expect(result).toEqual({
       success: true,
       pdfData: [37, 80, 68, 70],
@@ -207,7 +201,7 @@ describe('client billing actions', () => {
   });
 
   it('surfaces a typed error instead of throwing when the render fails', async () => {
-    getStoredInvoicePdfMock.mockRejectedValue(new Error('Failed to launch the browser process'));
+    generatePdfMock.mockRejectedValue(new Error('Failed to launch the browser process'));
 
     const { downloadClientInvoicePdf } = await import('./client-billing');
     const result = await downloadClientInvoicePdf('invoice-1');
@@ -228,6 +222,6 @@ describe('client billing actions', () => {
 
     expect(result).toEqual({ actionError: 'Invoice not found or access denied', messageKey: 'client-portal:errors.billing.invoiceNotFound' });
     expect(readIssuedPdfMock).not.toHaveBeenCalled();
-    expect(getStoredInvoicePdfMock).not.toHaveBeenCalled();
+    expect(generatePdfMock).not.toHaveBeenCalled();
   });
 });

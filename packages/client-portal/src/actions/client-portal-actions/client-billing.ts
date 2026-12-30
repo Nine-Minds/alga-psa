@@ -976,8 +976,9 @@ export const downloadClientInvoicePdf = withAuth(async (user, { tenant }, invoic
       .where({ invoice_id: invoiceId })
       .first<{ invoice_number?: string | null } | undefined>('invoice_number');
     const invoiceNumber = invoice?.invoice_number ?? invoiceId;
-    const { createPDFGenerationService, getStoredInvoicePdf } = await import('@alga-psa/billing/services');
-    const issued = await createPDFGenerationService(tenant).readIssuedPdf(
+    const { createPDFGenerationService } = await import('@alga-psa/billing/services');
+    const pdfService = createPDFGenerationService(tenant);
+    const issued = await pdfService.readIssuedPdf(
       knex, 'invoice', invoiceId, [`${invoiceNumber}.pdf`, `${invoiceId}.pdf`],
     );
     if (issued) {
@@ -985,10 +986,8 @@ export const downloadClientInvoicePdf = withAuth(async (user, { tenant }, invoic
     }
 
     // Render a fallback for the authorized client using their own permissions.
-    const pdfBuffer = await getStoredInvoicePdf({
-      tenant,
+    const pdfBuffer = await pdfService.generatePDF({
       invoiceId,
-      invoiceNumber,
       userId: user.user_id,
       actor: {
         user_id: user.user_id,
@@ -996,7 +995,6 @@ export const downloadClientInvoicePdf = withAuth(async (user, { tenant }, invoic
         user_type: user.user_type ?? 'client',
         contact_id: user.contact_id ?? null,
       },
-      logLabel: '[downloadClientInvoicePdf]',
     });
 
     return {
