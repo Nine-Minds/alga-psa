@@ -96,12 +96,12 @@ async function requireAccess(db: Db, actor: ConversationActor, owner: Conversati
  * written directly.
  */
 export async function assertConversationPostable(db: Db, actor: ConversationActor, owner: ConversationOwnerRef,
-  conversationId: string): Promise<{ conversation: Conversation; kind: ConversationKindDefinition }> {
-  const { conversation, canWrite } = await requireReadableConversation(db, actor, owner, conversationId);
+  conversationId: string): Promise<{ conversation: Conversation; kind: ConversationKindDefinition; reader: Allowed['reader'] }> {
+  const { conversation, canWrite, reader } = await requireReadableConversation(db, actor, owner, conversationId);
   if (!canWrite) throw new ConversationError('CONVERSATION_FORBIDDEN');
   const kind = requireConversationKind(conversation.kind);
   if (!conversation.kindRegistered) throw new ConversationError('CONVERSATION_KIND_UNAVAILABLE');
-  return { conversation, kind };
+  return { conversation, kind, reader };
 }
 
 /**
@@ -109,7 +109,7 @@ export async function assertConversationPostable(db: Db, actor: ConversationActo
  * unreadable one is reported exactly as a missing one.
  */
 export async function requireReadableConversation(db: Db, actor: ConversationActor, owner: ConversationOwnerRef,
-  conversationId: string): Promise<{ conversation: Conversation; canWrite: boolean }> {
+  conversationId: string): Promise<{ conversation: Conversation; canWrite: boolean; reader: Allowed['reader'] }> {
   if (!isConversationUuid(owner?.tenant)) throw new ConversationError('CONVERSATION_NOT_FOUND');
   await requireTicketConversations(owner.tenant, 'serve');
   const access = await requireAccess(db, actor, owner);
@@ -120,6 +120,7 @@ export async function requireReadableConversation(db: Db, actor: ConversationAct
   return {
     conversation: toConversation(row, access, await isKindAvailable(row.kind, owner.tenant)),
     canWrite: access.canWrite,
+    reader: access.reader,
   };
 }
 

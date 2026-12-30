@@ -37,6 +37,7 @@ const TENANT_TABLES_EXPORT_ORDER: string[] = [
   'tickets', // includes assigned_team_id
   'email_conversation_channels',
   'email_conversation_correspondents',
+  'email_conversation_send_operations',
   'ticket_resources',
   'ticket_watchers',
   'ticket_materials',
