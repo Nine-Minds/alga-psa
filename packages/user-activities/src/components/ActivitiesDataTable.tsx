@@ -39,6 +39,11 @@ interface ActivitiesDataTableProps {
   onSortChange?: (sortBy: string, sortDirection: 'asc' | 'desc') => void;
   /** Which columns are shown, in which order. The default columns when left out. */
   columnState?: ListColumnState;
+  /** The table remembers the widths itself when left out. */
+  columnSizing?: Record<string, number>;
+  onColumnSizingChange?: (sizing: Record<string, number>) => void;
+  /** False while a saved view sets the page size: the remembered one must not replace it. */
+  persistPageSize?: boolean;
 }
 
 const DEFAULT_COLUMNS = normalizeListColumns(ACTIVITY_LIST_COLUMNS.columns);
@@ -133,6 +138,9 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
   sortDirection,
   onSortChange,
   columnState = DEFAULT_COLUMNS,
+  columnSizing,
+  onColumnSizingChange,
+  persistPageSize = true,
 }: ActivitiesDataTableProps) {
   const { t } = useTranslation('msp/user-activities');
   const { formatDate: formatUserDate } = useFormatters();
@@ -318,6 +326,9 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
       sortDirection={sortDirection}
       onSortChange={onSortChange}
       {...columnState}
+      columnSizing={columnSizing}
+      onColumnSizingChange={onColumnSizingChange}
+      persistPageSize={persistPageSize}
     />
   ), [
     activities,
@@ -331,7 +342,10 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
     sortBy,
     sortDirection,
     onSortChange,
-    columnState
+    columnState,
+    columnSizing,
+    onColumnSizingChange,
+    persistPageSize
   ]);
   
   return MemoizedDataTable;
@@ -362,7 +376,9 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
   if (
     prevProps.sortBy !== nextProps.sortBy ||
     prevProps.sortDirection !== nextProps.sortDirection ||
-    prevProps.columnState !== nextProps.columnState
+    prevProps.columnState !== nextProps.columnState ||
+    prevProps.columnSizing !== nextProps.columnSizing ||
+    prevProps.persistPageSize !== nextProps.persistPageSize
   ) {
     return false;
   }
