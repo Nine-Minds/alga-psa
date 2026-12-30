@@ -298,6 +298,8 @@ export const AMP_WORKSPACE_FIELDS = {
     client_visible: { kind: 'flag' },
     file_package_record_id: { kind: 'reference', target: 'files' },
     locale: { kind: 'text' },
+    // Who may read it, where `client_visible` does not say it: one of AMP_DOCUMENT_AUDIENCES.
+    audience: { kind: 'text' },
   },
   document_revisions: {
     document_package_record_id: { kind: 'reference', target: 'documents', required: true },
@@ -514,6 +516,8 @@ export const AMP_WORKSPACE_FIELDS = {
     // The record the folder belongs to; empty on a folder of the whole workspace.
     target_type: { kind: 'text' },
     target_id: { kind: 'text' },
+    // As on a document.
+    audience: { kind: 'text' },
   },
   knowledge_reviewers: {
     article_package_record_id: { kind: 'reference', target: 'knowledge_articles', required: true },
@@ -1372,6 +1376,8 @@ export const AMP_WORKSPACE_FIELDS = {
     /** The picture as the quote shows it; it outlives the document it came from. */
     image_file_package_record_id: { kind: 'reference', target: 'files' },
     image_hidden: { kind: 'flag' },
+    /** Taxable row whose tax could not be resolved; conversion recomputes it. */
+    tax_unresolved: { kind: 'flag' },
   },
   billing_profiles: {
     organization_package_record_id: { kind: 'reference', target: 'organizations', required: true },

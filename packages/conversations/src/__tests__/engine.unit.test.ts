@@ -54,6 +54,13 @@ describe('owner registry', () => {
   });
 });
 
+it('keeps reviewed publication unavailable without an edition registration', async () => {
+  const { bindReviewedConversationPublisher, getConversationKind, INTERNAL_CONVERSATION_KIND } = await import('../server');
+  expect(getConversationKind('email')).toBeUndefined();
+  expect(() => bindReviewedConversationPublisher(INTERNAL_CONVERSATION_KIND))
+    .toThrowError(expect.objectContaining({ code: 'CONVERSATION_KIND_UNAVAILABLE' }));
+});
+
 describe('download route adapter', () => {
   const deps = (guard: () => Response | null) => {
     const getDb = vi.fn(); const resolveActor = vi.fn(async () => null); const storage = vi.fn();
@@ -115,8 +122,10 @@ describe('contracts', () => {
       expect(conventional, `${subpath} -> ${target.import}`).toContain(resolve(pkgDir, target.import));
     }
   });
-  it('no mounted route and no import from server/src/app', () => {
+  it('mounts one route, the session-only file download, and nothing else from server/src/app', () => {
     const files = walk(join(root, 'server/src/app')).filter(f => /route\.tsx?$/.test(f));
-    for (const f of files) expect(readFileSync(f, 'utf8'), f).not.toContain('@alga-psa/conversations');
+    const mounted = files.filter(f => readFileSync(f, 'utf8').includes('@alga-psa/conversations'));
+    expect(mounted).toEqual([join(root, 'server/src/app/api/conversation-files/[fileId]/route.ts')]);
+    expect(readFileSync(mounted[0], 'utf8')).toContain('createConversationFileDownloadHandler');
   });
 });

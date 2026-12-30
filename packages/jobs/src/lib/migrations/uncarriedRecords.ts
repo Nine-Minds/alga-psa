@@ -42,7 +42,8 @@ export const ACCEPTABLE_AREAS = {
   // The comment and its time entries travel, with their amounts; only which was logged with which stays behind.
   comment_time: { label: 'Links between ticket comments and time entries', tables: ['comment_time_entries'] },
   ticket_conversations: { label: 'Named ticket conversations', tables: [
-    'conversations', 'email_conversation_channels', 'email_conversation_correspondents'] },
+    'conversations', 'email_conversation_channels', 'email_conversation_correspondents', 'email_conversation_send_operations',
+    'email_conversation_outbound_routes'] },
   // No table: only a records-only export declares it. With files, a tenant-owner package carries them as protected files.
   ticket_conversation_files: { label: 'Files in named ticket conversations', tables: [] },
   board_rules: { label: 'Ticket closing, notification and escalation rules', tables: [
@@ -220,6 +221,7 @@ export const UNCARRIED_DETAIL_LABELS = {
   contact_group_sharing: 'the choice not to share new tickets with the client’s default contact group (these boards arrive with sharing on)',
   calendar: 'calendar they are on',
   document_template: 'document template they were made from',
+  shared_audience: 'sharing with the client’s IT (these documents arrive visible to your team only)',
   service_request: 'service request condition',
   additional_fields: 'additional fields',
 } as const;

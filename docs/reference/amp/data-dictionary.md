@@ -277,7 +277,7 @@ JSON text, not native serialized rows. See the shipped row schemas for required 
 | `appointments` | `organization_package_record_id`, `contact_package_record_id`, `ticket_package_record_id`, `calendar_entry_package_record_id`, `date`, `time`, `duration_minutes`, `state`, `description`, `requester_name`, `requester_email`, `timezone`, `service_package_record_id` |
 | `meetings` | `title`, `starts_at`, `ends_at`, `state`, `provider`, `appointment_package_record_id`, `interaction_package_record_id`, `calendar_entry_package_record_id` |
 | `document_types` | `name`, `icon` |
-| `documents` | `name`, `body`, `media_type`, `type_package_record_id`, `author_package_record_id`, `folder`, `client_visible`, `file_package_record_id` |
+| `documents` | `name`, `body`, `media_type`, `type_package_record_id`, `author_package_record_id`, `folder`, `client_visible`, `file_package_record_id`, `audience` (2.15) |
 | `document_revisions` | `document_package_record_id`, `revision`, `active`, `author_package_record_id` |
 | `document_text` | `document_package_record_id`, `body`, `author_package_record_id` |
 | `document_blocks` | `document_package_record_id`, `revision_package_record_id`, `blocks` |
@@ -303,7 +303,7 @@ JSON text, not native serialized rows. See the shipped row schemas for required 
 | `time_change_requests` | `sheet_package_record_id`, `time_record_package_record_id`, `author_package_record_id`, `body`, `handled_at` |
 | `availability` | `kind`, `person_package_record_id`, `weekday`, `starts_at`, `ends_at`, `available`, `buffer_before`, `buffer_after` |
 | `availability_exceptions` | `person_package_record_id`, `date`, `available`, `reason` |
-| `document_folders` | `path`, `name`, `parent_package_record_id`, `client_visible`, `target_type`, `target_id` |
+| `document_folders` | `path`, `name`, `parent_package_record_id`, `client_visible`, `target_type`, `target_id`, `audience` (2.15) |
 | `knowledge_reviewers` | `article_package_record_id`, `person_package_record_id`, `state`, `notes`, `assigned_at`, `reviewed_at` |
 | `knowledge_templates` | `name`, `description`, `kind`, `body`, `default` |
 | `files` | `name`, `media_type`, `size`, `uploader_package_record_id` |
@@ -896,6 +896,8 @@ co-managed export has none of them. Ordinary partial imports report them as carr
 2.11 also adds `client_contracts.template_package_record_id`, the template a contract was made from.
 The link of a contract whose template was deleted is left out.
 
+2.11 also adds `tax_unresolved` to `quote_items`. It marks a taxable row whose tax could not be resolved. Keep it, because invoice conversion recomputes that row's tax instead of trusting the stored figure.
+
 Rates, multipliers and amounts the template keeps with decimals travel as decimal text, in the unit
 of the native column. Fields that end in `_minor` are in minor units. A template line has the
 currency of its template, and a price in a price set the one it names. A preset names no currency,
@@ -995,6 +997,13 @@ A tenant-owner export carries the audit log of recorded changes. The co-managed 
 
 Ids inside `changes` and `details` stay the ids of the source. They match the `source_record_id` of other records in
 the package. The entries are in no particular order: sort them by `occurred_at`.
+
+### Audience of documents and folders (AMP 2.15)
+
+`audience` on `documents` and `document_folders` says who may read the record: `requester` (clients too), `shared_it`
+(the client's own IT) or `organization_private` (the workspace's own staff). The tenant-owner export writes it for
+`shared_it` only, because `client_visible` says the rest. The co-managed export leaves it out, and those records
+arrive as `organization_private`.
 
 An entry made by a workflow has the type `workflow_runs` and the id of the run. The client, quote, contract or invoice
 it changed is named in `changes`.

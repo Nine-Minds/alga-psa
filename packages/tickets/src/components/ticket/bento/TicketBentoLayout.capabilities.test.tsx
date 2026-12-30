@@ -324,7 +324,7 @@ describe('contact:create seed from the page bootstrap', () => {
   });
 });
 
-it('Grid shows attention and keeps the native composer mounted', async () => {
+it('Grid shows attention, records navigation and keeps the native composer mounted', async () => {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 700 } as DOMRect);
   const ticketId = baseProps().ticket.ticket_id ?? 'ticket-1';
   const row = {
@@ -352,6 +352,7 @@ it('Grid shows attention and keeps the native composer mounted', async () => {
   fireEvent.change(composer, { target: { value: 'Unsent native draft' } });
   fireEvent.click(await screen.findByRole('button', { name: /navigator.choice.*navigator.unread.*navigator.draft.*navigator.done/ }));
   expect(await screen.findByRole('heading', { name: 'Escalation' })).toBeVisible();
+  expect(new URL(window.location.href).searchParams.get('conversation')).toBe(row.conversationId);
   expect(await screen.findByRole('button', { name: 'navigator.unfollow' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'navigator.reopen' })).toBeVisible();
   expect(composer).not.toBeVisible();
@@ -359,6 +360,6 @@ it('Grid shows attention and keeps the native composer mounted', async () => {
   expect(screen.getByRole('textbox', { name: 'Grid draft' })).toBe(composer);
   expect(composer).toHaveValue('Unsent native draft');
   expect(window.location.href).toBe(url);
-  expect(window.history.length).toBe(historyLength);
+  expect(window.history.length).toBe(historyLength + 2);
   expect(listTicketConversations).toHaveBeenCalledWith(ticketId);
 });

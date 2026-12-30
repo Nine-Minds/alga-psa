@@ -42,6 +42,7 @@ const privateOrClientText = z.string().trim().min(1).max(maxTextLength).refine(e
 
 export const adjustmentDetailInput = z.object({ adjustmentId: uuid }).strict();
 export const adjustmentRetryInput = adjustmentDetailInput.extend({ legId: uuid, failedAttemptId: uuid }).strict();
+export const adjustmentConvertInput = adjustmentRetryInput;
 export type AdjustmentRetryInput = z.infer<typeof adjustmentRetryInput>;
 
 export const adjustmentInvoiceInput = z.object({ invoiceId: uuid }).strict();

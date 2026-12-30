@@ -22,7 +22,10 @@ export * from './conversations';
 export {
   TICKET_CONVERSATIONS_CAPABILITY, ticketConversationParticipants, registerTicketConversationsParticipation,
 } from './participation';
-export { assertMentionsReadable, publishConversationMessage } from './messages';
+export {
+  assertMentionsReadable, bindReviewedConversationPublisher, canReadConversation, publishConversationAiExchange,
+  publishConversationMessage,
+} from './messages';
 export { prepareConversationMessageFiles } from './messageFiles';
 export { registerConversationFileOwnerAccess } from './files/conversationOwner';
 export { ConversationFileError, isConversationFileError, type ConversationFileErrorCode } from './files/errors';
@@ -31,8 +34,10 @@ export {
   listConversationAttention, acknowledgeConversationMessages, setConversationFollowing, setConversationStatus,
 } from './viewerAttention';
 export {
-  consumePreparedConversationDraft, discardConversationDraft, getConversationDraft, publishConversationDraft,
+  consumePreparedConversationDraft, discardConversationDraft, getConversationDraft, lockConversationDraftRevision, publishConversationDraft,
   registerConversationDraftExtensionField, saveConversationDraft, savePreparedConversationDraft,
 } from './drafts';
 export { reconcileConversationMessageEvents } from './messageWorkflowDelivery';
 export { registerConversationNotificationDispatcher, type ConversationNotificationKey } from './messageNotificationDispatch';
+export { prepareConversationShare, type PrepareConversationShareInput } from './sharing';
+export { getConversationShareOrigin, type ConversationShareOrigin } from './shareLineage';

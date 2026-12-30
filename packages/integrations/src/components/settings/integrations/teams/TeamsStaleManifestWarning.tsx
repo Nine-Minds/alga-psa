@@ -10,10 +10,12 @@ export function TeamsStaleManifestWarning({
   onRegenerate,
   regenerating,
   canRegenerate = true,
+  reason = 'setup',
 }: {
   onRegenerate: () => void;
   regenerating: boolean;
   canRegenerate?: boolean;
+  reason?: 'setup' | 'branding';
 }) {
   const { t } = useTranslation('msp/integrations');
 
@@ -25,9 +27,13 @@ export function TeamsStaleManifestWarning({
       </AlertTitle>
       <AlertDescription className="space-y-3">
         <p>
-          {t('integrations.teams.settings.staleManifest.warning', {
-            defaultValue: 'Your Teams app package is out of date — regenerate and re-upload.',
-          })}
+          {reason === 'branding'
+            ? t('integrations.teams.settings.staleManifest.brandingWarning', {
+                defaultValue: 'The app branding changed after the last package was generated. Regenerate the package and upload it to Teams again, otherwise Teams keeps showing the old name, icon and color.',
+              })
+            : t('integrations.teams.settings.staleManifest.warning', {
+                defaultValue: 'Your Teams app package is out of date — regenerate and re-upload.',
+              })}
         </p>
         <Button
           id="teams-stale-manifest-regenerate"
