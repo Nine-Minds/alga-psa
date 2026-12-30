@@ -1874,7 +1874,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.table.name'),
       dataIndex: 'board_name',
-      minWidth: '240px',
+      kind: 'name',
       render: (_value: string, board: IBoard) => {
         const isItil = board.category_type === 'itil' && board.priority_type === 'itil';
         return (
@@ -1899,8 +1899,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.table.defaultAgent'),
       dataIndex: 'default_assigned_to',
+      kind: 'person',
       keep: 1,
-      minWidth: '150px',
       sortable: false,
       render: (_value: string, board: IBoard) => {
         const team = board.default_assigned_team_id ? teams.find((tm) => tm.team_id === board.default_assigned_team_id) : null;
@@ -1932,8 +1932,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.fields.slaPolicy.label', 'SLA policy'),
       dataIndex: 'sla_policy_id',
+      kind: 'status',
       keep: 3,
-      minWidth: '140px',
       sortable: false,
       render: (_value: string, board: IBoard) => {
         const sla = board.sla_policy_id ? slaPolicies.find((s) => s.sla_policy_id === board.sla_policy_id) : null;
@@ -1943,8 +1943,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.table.statuses', 'Statuses'),
       dataIndex: ['board_id', 'statusCount'],
+      kind: 'number',
       keep: 4,
-      minWidth: '100px',
       sortable: false,
       render: (_value: unknown, board: IBoard) => {
         const stats = boardStats[board.board_id || ''];
@@ -1958,8 +1958,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.table.ticketLoad', 'Ticket load'),
       dataIndex: ['board_id', 'ticketLoad'],
+      kind: 'status',
       keep: 2,
-      minWidth: '150px',
       sortable: false,
       render: (_value: unknown, board: IBoard) => {
         const stats = boardStats[board.board_id || ''];
@@ -1969,8 +1969,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.editor.sections.automation', 'Automation'),
       dataIndex: ['board_id', 'automation'],
+      kind: 'status',
       keep: 5,
-      minWidth: '170px',
       sortable: false,
       render: (_value: unknown, board: IBoard) => {
         const stats = boardStats[board.board_id || ''];
@@ -1988,7 +1988,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: '',
       dataIndex: 'actions',
-      width: '5%',
+      kind: 'actions',
       sortable: false,
       render: (_value: unknown, board: IBoard) => {
         const canDelete = boardPermissions.delete && !board.is_default;

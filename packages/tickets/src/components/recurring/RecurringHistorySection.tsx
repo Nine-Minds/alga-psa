@@ -95,12 +95,14 @@ export function RecurringHistorySection({ definitionId, clients, timeZone, refre
     {
       title: t('recurring.history.columns.due', 'Due'),
       dataIndex: 'due_at',
+      kind: 'date',
       sortable: false,
       render: (_value, row) => formatInstant(row.due_at, i18n.language, timeZone) || formatCalendarDate(row.due_date, i18n.language),
     },
     {
       title: t('recurring.history.columns.client', 'Client'),
       dataIndex: 'client_name',
+      kind: 'text',
       keep: 1,
       sortable: false,
       render: (value) => value ?? '—',
@@ -108,6 +110,7 @@ export function RecurringHistorySection({ definitionId, clients, timeZone, refre
     {
       title: t('recurring.history.columns.status', 'Status'),
       dataIndex: 'status',
+      kind: 'status',
       keep: 2,
       sortable: false,
       render: (value: RecurringOccurrenceListItem['status']) => (
@@ -117,6 +120,7 @@ export function RecurringHistorySection({ definitionId, clients, timeZone, refre
     {
       title: t('recurring.history.columns.ticket', 'Ticket'),
       dataIndex: 'ticket_id',
+      kind: 'identifier',
       keep: 3,
       sortable: false,
       render: (_value, row) => (row.ticket_id ? (
@@ -133,6 +137,7 @@ export function RecurringHistorySection({ definitionId, clients, timeZone, refre
     {
       title: t('recurring.history.columns.reason', 'Reason'),
       dataIndex: 'reason',
+      kind: 'longText',
       keep: 4,
       sortable: false,
       render: (value) => describeOccurrenceReason(value, t) || '—',
