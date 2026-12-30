@@ -11,6 +11,10 @@
  * client-callable server actions.
  */
 import { DESCRIPTION_SESSIONS, lockTaskDescriptionSession, type TaskDescriptionUploadScope } from '@shared/lib/taskDescriptionUploadSession';
+import { serves } from '@alga-psa/core/capability';
+import { isContentAudience, type ContentAudience } from '@shared/lib/contentAudience';
+import { resolveDocumentCreationAudience, type DocumentAuthorKind } from '@shared/lib/documentCreationAudience';
+import { liveSeatClientId } from '@shared/lib/humanWork/seatAssigneeAudience';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { isDocumentAssociationCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
@@ -145,6 +149,8 @@ export interface CreateDocumentFromCommittedFileInput {
   /** Result of the document-type lookup for `mimeType`. */
   documentType: { typeId: string; isShared: boolean };
   options: DocumentUploadOptions;
+  /** An explicit audience for the new document. No caller passes one yet; the rule refuses what the author may not choose. */
+  audience?: ContentAudience;
   /**
    * Runs inside the document transaction, after the document and its associations are written.
    * Throwing rolls the whole creation back (used to flip an upload session to `completed`
@@ -273,14 +279,23 @@ export async function createDocumentFromCommittedFile(
       }
     }
 
-    // Create document record
-    // Documents uploaded by client users are automatically client-visible.
-    // For internal users, inherit visibility from the target folder.
-    let isClientVisible = options.isClientVisible === true || user.user_type === 'client' || seatClientId !== null;
-    if (!isClientVisible && options.isClientVisible !== false && resolvedFolderPath) {
+    // Create document record. The audience comes from one rule (author kind, explicit choice, folder, capability);
+    // is_client_visible is derived from it. The legacy "force client-visible" inputs (the isClientVisible flag, a
+    // comment-attachment draft, a seat's unattached document) are an explicit `requester` choice, which every
+    // author may make, so today's values do not change.
+    const authorKind: DocumentAuthorKind = user.user_type === 'client'
+      ? 'requester'
+      : (seatClientId ?? await liveSeatClientId(trx, tenant, user)) ? 'seat' : 'staff';
+    // Product files are internal, whatever the caller or the target folder says.
+    const forcedVisible = !options.productId
+      && (options.isClientVisible === true || options.commentAttachmentDraft === true || seatClientId !== null);
+    let folderAudience: ContentAudience | null = null;
+    const readFolder = !forcedVisible && options.isClientVisible !== false && !options.productId
+      && authorKind !== 'requester' && resolvedFolderPath;
+    if (readFolder) {
       try {
-        const folderVisibilityQuery = tenantScopedTable(trx, 'document_folders', tenant)
-          .select('is_client_visible')
+        const folderQuery = tenantScopedTable(trx, 'document_folders', tenant)
+          .select('audience')
           .andWhere('folder_path', resolvedFolderPath);
 
         const entityId = options.ticketId || options.projectTaskId || options.contractId
@@ -295,19 +310,29 @@ export async function createDocumentFromCommittedFile(
           : null;
 
         if (entityId && entityType) {
-          folderVisibilityQuery.andWhere('entity_id', entityId).andWhere('entity_type', entityType);
+          folderQuery.andWhere('entity_id', entityId).andWhere('entity_type', entityType);
         }
 
-        const targetFolder = await folderVisibilityQuery.first();
-        if (targetFolder?.is_client_visible) {
-          isClientVisible = true;
-        }
+        const targetFolder = await folderQuery.first();
+        folderAudience = isContentAudience(targetFolder?.audience) ? targetFolder.audience : null;
       } catch {
         // Silent failure — best-effort, never fails the upload
       }
     }
-    // Product files are internal, whatever the caller or the target folder says.
-    if (options.productId) isClientVisible = false;
+    // Only a seat author or a shared_it source can produce shared_it; ask the capability only then.
+    const canHoldSharedIt = authorKind === 'seat' || folderAudience === 'shared_it'
+      ? (await serves('co-managed', tenant)).served
+      : false;
+    const resolved = resolveDocumentCreationAudience({
+      author: authorKind,
+      explicit: forcedVisible ? 'requester' : (options.productId ? null : input.audience ?? null),
+      folderAudience,
+      canHoldSharedIt,
+    });
+    if (!resolved.ok) {
+      return permissionError(`Permission denied: Cannot store this document's audience (${resolved.refusal})`);
+    }
+    const audience = resolved.audience;
     const document: IDocument = {
       document_id: uuidv4(),
       document_name: name,
@@ -322,7 +347,8 @@ export async function createDocumentFromCommittedFile(
       mime_type: mimeType,
       file_size: size,
       folder_path: resolvedFolderPath,
-      is_client_visible: options.commentAttachmentDraft ? true : isClientVisible,
+      audience,
+      is_client_visible: audience === 'requester',
     };
 
     await tenantScopedTable(trx, 'documents', tenant).insert(document);
