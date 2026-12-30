@@ -759,6 +759,7 @@ export class AlgaPaySyncEngine {
           client,
           route,
           store: this.deps.store,
+          referenceConfig: this.deps.config,
           clock: this.clock,
           externalReferenceResolver: this.deps.externalReferenceResolver,
         };

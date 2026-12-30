@@ -48,7 +48,7 @@ export async function releaseAlgaPayRepayment(
     await lockAlgaPayConnectionSync(trx, tenant, adjustment.connection_id);
     const tx = createKnexAlgaPaySyncTx(trx);
     const invoice = await tx.getLiveInvoiceState(tenant, adjustment.source_invoice_id);
-    if (!invoice || !isAlgaPayCollectibleInvoice(invoice)) return { status: 'unavailable' };
+    if (!invoice) return { status: 'unavailable' };
     if (!(await resolveAlgaPayAdjustmentPermissions(trx, user, tenant)).includes('repayment')) {
       return { status: 'unavailable' };
     }
@@ -64,24 +64,35 @@ export async function releaseAlgaPayRepayment(
     const coord = delegation?.coordination_state;
     if (!delegation) return { status: 'unavailable' };
     const tables = algapayTables(trx, tenant);
-    const idempotencyKey = repaymentReleaseKey(adjustmentId);
-    const existing = await tables.commandOutbox().where({
+    const releases = await tables.commandOutbox().where({
       connection_id: delegation.connection_id, delegation_id: delegation.delegation_id,
-      operation: ALGAPAY_REPAYMENT_RELEASE, idempotency_key: idempotencyKey,
-    }).first();
-    if (existing && existing.payload?.revision === expectedRevision &&
-        (!coord?.repayment_hold_adjustment_id || coord.repayment_hold_adjustment_id === adjustmentId)) {
-      if (coord?.repayment_release_command_id === existing.command_id && !coord.repayment_hold_adjustment_id) {
-        return { status: 'released', commandId: existing.command_id };
-      }
-      if (existing.last_error_code === 'repayment_replacement_unsupported') {
-        return { status: 'unsupported', reason: 'fresh_manual_request_contract_required',
-          amountMinor: Number(existing.payload?.amount), currency: adjustment.currency_code, revision: expectedRevision };
-      }
-      return existing.status === 'pending' || existing.status === 'in_flight'
-        ? { status: 'queued', commandId: existing.command_id } : { status: 'reconciliation_required' };
+      operation: ALGAPAY_REPAYMENT_RELEASE,
+    });
+    const priorIds = new Set(releases.map(row => row.payload?.previous_command_id));
+    const latest = releases.find(row => row.payload?.adjustment_id === adjustmentId && !priorIds.has(row.command_id));
+    const attached = releases.find(row => row.command_id === coord?.repayment_release_command_id);
+    if (!coord?.repayment_hold_adjustment_id && attached?.payload?.adjustment_id === adjustmentId &&
+        attached.payload.revision === expectedRevision) {
+      return { status: 'released', commandId: attached.command_id };
     }
-    if (!delegation || !coord?.repayment_hold_adjustment_id) return { status: 'unavailable' };
+    const unresolved = releases.find(row => row.status === 'pending' || row.status === 'in_flight' ||
+      ((row.status === 'failed' || row.status === 'cancelled') && row.payload?.body && !row.payload.issuance_resolution));
+    if (unresolved) {
+      if (unresolved.payload?.adjustment_id !== adjustmentId ||
+          (unresolved.payload.revision !== expectedRevision && delegation.revision !== expectedRevision)) {
+        return { status: 'reconciliation_required' };
+      }
+      if (unresolved.status === 'failed' || unresolved.status === 'cancelled') {
+        // Resume cleanup or replay under the original key and frozen body.
+        const resumed = await tx.updateCommand(tenant, delegation.connection_id, unresolved.command_id, {
+          status: 'pending', next_attempt_at: new Date(), last_error_code: null,
+        });
+        return resumed?.status === 'pending'
+          ? { status: 'queued', commandId: unresolved.command_id } : { status: 'reconciliation_required' };
+      }
+      return { status: 'queued', commandId: unresolved.command_id };
+    }
+    if (!coord?.repayment_hold_adjustment_id || !isAlgaPayCollectibleInvoice(invoice)) return { status: 'unavailable' };
     if (coord.repayment_hold_adjustment_id !== adjustmentId || delegation.revision !== expectedRevision) {
       return { status: 'stale' };
     }
@@ -126,18 +137,28 @@ export async function releaseAlgaPayRepayment(
       return { status: 'unsupported', reason: 'fresh_manual_request_contract_required',
         amountMinor, currency: adjustment.currency_code, revision: delegation.revision };
     }
+    if (latest?.last_error_code === 'repayment_replacement_unsupported' &&
+        latest.payload?.revision === expectedRevision && latest.payload.amount === amountMinor &&
+        latest.payload.reconciled_at === (coord.last_reconciled_at ?? null)) {
+      return { status: 'unsupported', reason: 'fresh_manual_request_contract_required',
+        amountMinor, currency: adjustment.currency_code, revision: delegation.revision };
+    }
+
     const { command } = await tx.insertCommand(tenant, {
       connectionId: delegation.connection_id,
       delegationId: delegation.delegation_id,
       operation: ALGAPAY_REPAYMENT_RELEASE,
-      idempotencyKey,
+      idempotencyKey: repaymentReleaseKey(adjustmentId, latest?.command_id),
       payload: {
         adjustment_id: adjustmentId, invoice_id: invoice.invoice_id, actor_user_id: user.user_id,
         request_id: delegation.remote_request_id, revision: delegation.revision,
         amount: amountMinor, currency: adjustment.currency_code,
         state: remote.state, amount_paid: remote.amount_paid,
+        ...(latest ? { previous_command_id: latest.command_id } : {}),
+        reconciled_at: coord.last_reconciled_at ?? null,
       },
     });
-    return { status: 'queued', commandId: command.command_id };
+    return command.status === 'pending' || command.status === 'in_flight'
+      ? { status: 'queued', commandId: command.command_id } : { status: 'reconciliation_required' };
   });
 }
