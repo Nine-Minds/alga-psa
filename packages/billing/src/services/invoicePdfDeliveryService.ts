@@ -1,13 +1,12 @@
 /**
  * Delivery of invoice PDF bytes to a downloader — MSP-side or client-portal.
  *
- * Extracted from invoiceGeneration.downloadInvoicePDF so the client portal can
- * share the same "file it, but never let filing break the download" behaviour
- * instead of re-deriving it. The two callers differ only in who is asking; the
- * rules about what bytes they get are the same, so they live here.
+ * The portal checks for an issued copy first. Its fallback renders for the
+ * client without accessing the staff filing and delivery path.
  */
 import { createPDFGenerationService, readGeneratedPdfForDelivery, GeneratedPdfIntegrityError } from './pdfGenerationService';
 import type { MarketplaceInvoiceEvidenceActorBridge } from './enterpriseMarketplaceBridge';
+import { isClientUserType } from '@alga-psa/types';
 
 /**
  * The stage a delivery attempt was in when it failed. Callers use this to log
@@ -53,6 +52,21 @@ export interface InvoicePdfDeliveryOptions {
 export async function getStoredInvoicePdf(options: InvoicePdfDeliveryOptions): Promise<Buffer> {
   const label = options.logLabel ?? '[getStoredInvoicePdf]';
   const pdfGenerationService = createPDFGenerationService(options.tenant);
+  const renderOptions = {
+    invoiceId: options.invoiceId,
+    userId: options.userId,
+    templateId: options.templateId,
+    actor: options.actor,
+    includeLicenceBreakdownAppendix: options.includeLicenceBreakdownAppendix,
+  };
+
+  if (isClientUserType(options.actor?.user_type)) {
+    try {
+      return await pdfGenerationService.generatePDF(renderOptions);
+    } catch (error) {
+      throw new InvoicePdfDeliveryError('render', error);
+    }
+  }
 
   try {
     const stored = await pdfGenerationService.generateAndStore({
@@ -76,15 +90,7 @@ export async function getStoredInvoicePdf(options: InvoicePdfDeliveryOptions): P
     );
 
     try {
-      return await pdfGenerationService.generatePDF({
-        invoiceId: options.invoiceId,
-        userId: options.userId,
-        templateId: options.templateId,
-        ...(options.actor ? { actor: options.actor } : {}),
-        ...(options.includeLicenceBreakdownAppendix !== undefined
-          ? { includeLicenceBreakdownAppendix: options.includeLicenceBreakdownAppendix }
-          : {}),
-      });
+      return await pdfGenerationService.generatePDF(renderOptions);
     } catch (renderError) {
       // The render is the last resort; if it fails there are no bytes to hand
       // back. Log both errors — the filing failure is often the more diagnostic

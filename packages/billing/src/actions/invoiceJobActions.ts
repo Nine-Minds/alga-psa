@@ -4,7 +4,7 @@ import logger from '@alga-psa/core/logger';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
 import { getInvoiceForRendering } from './invoiceQueries';
-import { createPDFGenerationService, prepareInvoicePdfAttachment, publishGeneratedDocumentsToClient, publishInvoicePdfAttachment, publishInvoicePdfAttachmentForRetry } from '../services/pdfGenerationService';
+import { createPDFGenerationService, prepareInvoicePdfAttachment, publishGeneratedDocumentsToClient, publishInvoicePdfAttachment, publishInvoicePdfAttachmentForRetry, sendPreparedInvoicePdf } from '../services/pdfGenerationService';
 import { StaticTemplateProcessor, TenantEmailService } from '@alga-psa/email';
 import { formatCurrency, formatLocalizedCalendarDate, isValidEmail, enqueueImmediateJob } from '@alga-psa/core';
 import { resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
@@ -867,8 +867,6 @@ export const sendInvoiceEmailAction = withAuth(async (
         userId: user.user_id,
       });
 
-      const { buffer, identity } = await prepareInvoicePdfAttachment(tenant, invoiceId, filedPdf);
-
       const currencyCode = (invoice as any).currencyCode || 'USD';
       // Currency decision: amounts follow the RECIPIENT's locale (as quote emails
       // do), so only separators/symbol placement change. The currency code stays
@@ -941,7 +939,11 @@ export const sendInvoiceEmailAction = withAuth(async (
         portalUrl: linkContext.portalUrl,
       });
 
-      const result = await TenantEmailService.getInstance(tenant).sendEmail({
+      const emailService = TenantEmailService.getInstance(tenant);
+      const templateProcessor = new StaticTemplateProcessor(subject, html, text);
+      const attachment = await prepareInvoicePdfAttachment(tenant, invoiceId, filedPdf);
+      const { identity } = attachment;
+      const result = await sendPreparedInvoicePdf(attachment, (buffer) => emailService.sendEmail({
         tenantId: tenant,
         mailClass: 'billing',
         senderId,
@@ -950,7 +952,7 @@ export const sendInvoiceEmailAction = withAuth(async (
         subject,
         html,
         text,
-        templateProcessor: new StaticTemplateProcessor(subject, html, text),
+        templateProcessor,
         attachments: [
           {
             filename: `Invoice_${invoice.invoice_number}.pdf`,
@@ -961,7 +963,7 @@ export const sendInvoiceEmailAction = withAuth(async (
         entityType: 'invoice',
         entityId: invoiceId,
         userId: user.user_id,
-      });
+      }));
 
       logger.info('[sendInvoiceEmailAction] Sending email', {
         invoiceId,

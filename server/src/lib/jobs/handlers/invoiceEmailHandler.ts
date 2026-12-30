@@ -1,6 +1,6 @@
 import { JobService, JobStepResult } from 'server/src/services/job.service';
 import { runAsJobActingUser } from './jobActingUser';
-import { createPDFGenerationService, prepareInvoicePdfAttachment, publishGeneratedDocumentsToClient, publishInvoicePdfAttachment, publishInvoicePdfAttachmentForRetry } from '@alga-psa/billing/services';
+import { createPDFGenerationService, prepareInvoicePdfAttachment, publishGeneratedDocumentsToClient, publishInvoicePdfAttachment, publishInvoicePdfAttachmentForRetry, sendPreparedInvoicePdf } from '@alga-psa/billing/services';
 import { resolveInvoiceBillingRecipient } from '@alga-psa/billing/services';
 import type { InvoiceCopyOptions } from '@alga-psa/billing/lib/invoiceEmailJobPayload';
 import { buildInvoiceCc, resolveInvoiceCopyRecipients } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
@@ -479,8 +479,6 @@ export class InvoiceEmailHandler {
             }
           }
 
-          // Get the PDF content and send email
-          const { buffer, identity } = await prepareInvoicePdfAttachment(tenantId, invoiceId, filedPdf);
           {
             // Build the shared invoice-email link context (payment + portal
             // URLs). Link failures never fail the email; the retained error is
@@ -525,18 +523,22 @@ export class InvoiceEmailHandler {
             const subject = `Invoice ${invoice.invoice_number} from ${companyName}`;
             const html = `<p>Dear ${client.client_name},</p><p>Please find attached your invoice ${invoice.invoice_number} for ${amount}.</p>${linkContext.paymentUrl ? `<p><a href="${linkContext.paymentUrl}">Pay invoice</a></p>` : ''}${linkContext.portalUrl ? `<p><a href="${linkContext.portalUrl}">View invoice in the client portal</a></p>` : ''}<p>Thank you for your business!</p><p>Best regards,<br>${companyName}</p>`;
             const text = html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-            const sendResult = await TenantEmailService.getInstance(tenantId).sendEmail({
+            const emailService = TenantEmailService.getInstance(tenantId);
+            const templateProcessor = new StaticTemplateProcessor(subject, html, text);
+            const attachment = await prepareInvoicePdfAttachment(tenantId, invoiceId, filedPdf);
+            const { identity } = attachment;
+            const sendResult = await sendPreparedInvoicePdf(attachment, (buffer) => emailService.sendEmail({
               tenantId,
               mailClass: 'billing',
               senderId: data.senderId,
               to: { email: recipientEmail, name: recipientName },
               ...(cc.length ? { cc } : {}),
-              templateProcessor: new StaticTemplateProcessor(subject, html, text),
+              templateProcessor,
               attachments: [{ filename: `invoice_${invoice.invoice_number}.pdf`, content: buffer, contentType: 'application/pdf' }],
               entityType: 'invoice',
               entityId: invoiceId,
               userId: data.metadata?.user_id,
-            });
+            }));
             if (!sendResult.success || sendResult.queued) {
               if (localDeliveryRecord && activeDeliveryPlan && activeDeliveryPlan.delegation) {
                 await finalizeLocalInvoiceDeliveryOutcome({

@@ -66,6 +66,14 @@ interface TenantProviderSnapshot {
   settings: TenantEmailSettings | null;
 }
 
+function tenantEmailPreflightError(error: unknown): EmailProviderError {
+  return new EmailProviderError(
+    error instanceof Error ? error.message : String(error),
+    'tenant-email', 'tenant-email', false, 'TENANT_EMAIL_PREFLIGHT_FAILED',
+    { definitelyNotSent: true },
+  );
+}
+
 function isValidEmailAddress(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
@@ -133,11 +141,13 @@ export class TenantEmailService extends BaseEmailService {
     // (cancelled, pending deletion) even if some generator was missed by the
     // job/event gates. System emails (win-back, reactivation) go through
     // SystemEmailService and are unaffected. isTenantSuspended fails open.
-    const suspensionKnex = await getConnection(this.tenantId);
+    const suspensionKnex = await getConnection(this.tenantId).catch((error: unknown) => {
+      throw tenantEmailPreflightError(error);
+    });
     const [tenantSuspended, resolvedTenantCompanyName] = await Promise.all([
       isTenantSuspended(suspensionKnex, this.tenantId),
       resolveTenantCompanyName(suspensionKnex, this.tenantId),
-    ]);
+    ]).catch((error: unknown) => { throw tenantEmailPreflightError(error); });
     if (tenantSuspended) {
       logger.info(`[${this.getServiceName()}] Dropping email for suspended tenant`, {
         tenantId: this.tenantId,
@@ -152,7 +162,9 @@ export class TenantEmailService extends BaseEmailService {
     }
 
     // Check rate limits before sending
-    const rateLimitResult = await this.checkRateLimits(params);
+    const rateLimitResult = await this.checkRateLimits(params).catch((error: unknown) => {
+      throw tenantEmailPreflightError(error);
+    });
     if (!rateLimitResult.allowed) {
       // Scheduled reports contain ephemeral attachments and must record actual delivery.
       if (params.rateLimitBehavior === 'fail') return {
@@ -178,13 +190,15 @@ export class TenantEmailService extends BaseEmailService {
         });
         return {
           success: false,
-          error: `Rate limit exceeded after ${retryCount} retries`
+          error: `Rate limit exceeded after ${retryCount} retries`,
+          metadata: { definitelyNotSent: true },
         };
       }
 
       // Try to queue for retry if the queue is initialized
       const queue = DelayedEmailQueue.getInstance();
-      if (queue.isReady()) {
+      const queueReady = queue.isReady();
+      if (queueReady) {
         try {
           await queue.enqueue(this.tenantId, params, retryCount);
 
@@ -220,10 +234,34 @@ export class TenantEmailService extends BaseEmailService {
 
       return {
         success: false,
-        error: `Rate limit exceeded: ${rateLimitResult.reason}`
+        error: `Rate limit exceeded: ${rateLimitResult.reason}`,
+        ...(!queueReady ? { metadata: { definitelyNotSent: true } } : {}),
       };
     }
 
+    const providerSnapshot = await this.prepareEmailProvider(params, suspensionKnex, resolvedTenantCompanyName)
+      .catch((error: unknown) => {
+        // Sender and settings validation run before calling the transport.
+        throw tenantEmailPreflightError(error);
+      });
+    return super.sendEmail({
+      ...params,
+      resolvedTenantCompanyName,
+      resolvedTenantFromAddress: providerSnapshot.fromAddress,
+      resolvedEmailProvider: providerSnapshot.emailProvider,
+      resolvedProviderInitError: providerSnapshot.providerInitError,
+      ...(providerSnapshot.systemFallbackFromAddress ? {
+        resolvedSystemFallbackFromAddress: providerSnapshot.systemFallbackFromAddress,
+        resolvedSystemFallbackReplyTo: providerSnapshot.fromAddress,
+      } : {}),
+    });
+  }
+
+  private async prepareEmailProvider(
+    params: BaseEmailParams,
+    suspensionKnex: Knex,
+    resolvedTenantCompanyName: string | null,
+  ): Promise<TenantProviderSnapshot> {
     // Settings actions invalidate this cache in-process for an immediate
     // refresh. The database check on every actual send also covers saves made
     // by another server process and direct settings updates outside that action.
@@ -289,17 +327,7 @@ export class TenantEmailService extends BaseEmailService {
       }
     }
 
-    return super.sendEmail({
-      ...params,
-      resolvedTenantCompanyName,
-      resolvedTenantFromAddress: providerSnapshot.fromAddress,
-      resolvedEmailProvider: providerSnapshot.emailProvider,
-      resolvedProviderInitError: providerSnapshot.providerInitError,
-      ...(providerSnapshot.systemFallbackFromAddress ? {
-        resolvedSystemFallbackFromAddress: providerSnapshot.systemFallbackFromAddress,
-        resolvedSystemFallbackReplyTo: providerSnapshot.fromAddress,
-      } : {}),
-    });
+    return providerSnapshot;
   }
 
   private async logSenderValidationFailure(params: BaseEmailParams, settings: TenantEmailSettings, error: string): Promise<void> {

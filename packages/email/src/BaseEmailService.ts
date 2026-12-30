@@ -705,6 +705,7 @@ export abstract class BaseEmailService {
     }
 
     let emailMessage: ProviderEmailMessage | null = null;
+    let dispatchStarted = false;
 
     try {
       let subject: string;
@@ -862,6 +863,7 @@ export abstract class BaseEmailService {
       }
 
       // Send via provider
+      dispatchStarted = true;
       const result = await emailProvider.sendEmail(emailMessage, params.tenantId || 'system');
 
       // Best-effort: persist provider-level send result for auditing/debugging.
@@ -1014,7 +1016,8 @@ export abstract class BaseEmailService {
         error: error instanceof Error ? error.message : 'Unknown error',
         providerId: emailProvider.providerId,
         providerType: emailProvider.providerType,
-        metadata: error && typeof error === 'object' && (error as any).name === 'EmailProviderError' ? {
+        metadata: !dispatchStarted ? { definitelyNotSent: true }
+          : error && typeof error === 'object' && (error as any).name === 'EmailProviderError' ? {
           retryable: (error as any).isRetryable, errorCode: (error as any).errorCode,
           ...((error as any).metadata || {}),
         } : undefined,

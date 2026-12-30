@@ -36,6 +36,7 @@ export {
   GeneratedPdfIntegrityError,
   publishGeneratedDocumentsToClient,
   prepareInvoicePdfAttachment,
+  sendPreparedInvoicePdf,
   publishInvoicePdfAttachment,
   publishInvoicePdfAttachmentForRetry,
   publishGeneratedDocumentsToClientWithDb,

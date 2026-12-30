@@ -51,7 +51,10 @@ vi.mock('@alga-psa/billing/services', async () => ({
   prepareInvoicePdfAttachment: async (tenant: string, invoiceId: string, stored: import('@alga-psa/billing/services').StoredPdfResult) => ({
     buffer: await (await import('../../../../../packages/billing/src/services/pdfGenerationService')).readGeneratedPdfForDelivery(stored),
     identity: { tenant, invoiceId, documentId: stored.document_id, fileId: stored.file_id, sha256: stored.generation_sha256 },
+    release: async () => {},
   }),
+  sendPreparedInvoicePdf: (...args: Parameters<typeof import('@alga-psa/billing/services').sendPreparedInvoicePdf>) =>
+    import('../../../../../packages/billing/src/services/pdfGenerationService').then((service) => service.sendPreparedInvoicePdf(...args)),
   publishInvoicePdfAttachment: mocks.publishGeneratedDocumentsToClient,
   publishInvoicePdfAttachmentForRetry: mocks.publishGeneratedDocumentsToClient,
   createPDFGenerationService: mocks.createPDFGenerationService,

@@ -984,7 +984,7 @@ export const downloadClientInvoicePdf = withAuth(async (user, { tenant }, invoic
       return { success: true, documentId: issued.documentId, pdfData: Array.from(issued.bytes), invoiceNumber };
     }
 
-    // A new render may be filed MSP-only. Return its bytes without publishing it.
+    // Render a fallback for the authorized client using their own permissions.
     const pdfBuffer = await getStoredInvoicePdf({
       tenant,
       invoiceId,

@@ -31,7 +31,7 @@ import { DocumentAssociation } from '@alga-psa/documents/models';
 import { sendInvoiceEmailAction } from '../src/actions/invoiceJobActions';
 import { InvoiceEmailHandler } from '../../../server/src/lib/jobs/handlers/invoiceEmailHandler';
 import { emailSalesOrderConfirmation } from '../src/actions/salesOrderDocumentActions';
-import { createPDFGenerationService, PDFGenerationService, publishGeneratedDocumentsToClient, readGeneratedPdfForDelivery } from '../src/services/pdfGenerationService';
+import { createPDFGenerationService, PDFGenerationService, prepareInvoicePdfAttachment, publishGeneratedDocumentsToClient, publishInvoicePdfAttachment, readGeneratedPdfForDelivery } from '../src/services/pdfGenerationService';
 
 const { renderTemplateAstHtmlDocument } = templateRenderer;
 const TENANT = randomUUID();
@@ -58,6 +58,7 @@ const require = createRequire(import.meta.url);
 const { PDFDocument } = require('pdf-lib') as typeof import('pdf-lib');
 const migration = require('../../../server/migrations/20261227214212_add_document_generation_provenance.cjs');
 const deliveryMigration = require('../../../server/migrations/20261230190000_reserve_invoice_delivery_pdf.cjs');
+const deliveryAttemptsMigration = require('../../../server/migrations/20261230234000_track_invoice_pdf_delivery_attempts.cjs');
 const indexName = 'documents_tenant_generation_key_unique';
 const legacy = {
   tenant: TENANT,
@@ -483,6 +484,7 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     await db('document_associations').insert(legacyAssociation);
     await migration.up(db);
     await deliveryMigration.up(db);
+    await deliveryAttemptsMigration.up(db);
   });
 
   it('replays and rolls back the invoice delivery migration without changing historical documents', async () => {
@@ -494,6 +496,25 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     expect(await db.schema.hasColumn('algapay_delivery_records', 'invoice_attachment')).toBe(false);
     await expectLegacyIntact();
     await deliveryMigration.up(db);
+  });
+
+  it('preserves pending delivery protection when rolling back attempt tracking', async () => {
+    await deliveryAttemptsMigration.up(db);
+    const documentId = randomUUID();
+    await db('documents').insert({
+      tenant: TENANT, document_id: documentId, invoice_delivery_attempts: [randomUUID()],
+    });
+    const document = db('documents').where({ tenant: TENANT, document_id: documentId });
+    try {
+      await deliveryAttemptsMigration.down(db);
+      await deliveryAttemptsMigration.down(db);
+      expect(await db.schema.hasColumn('documents', 'invoice_delivery_attempts')).toBe(false);
+      expect(await document.clone().first()).toMatchObject({ invoice_delivery_reserved: true });
+      await expectLegacyIntact();
+    } finally {
+      await deliveryAttemptsMigration.up(db);
+      await document.delete();
+    }
   });
 
   describe('rollout and rollback', () => {
@@ -745,11 +766,8 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     await expectUploadIntact(upload);
   }, 30_000);
 
-  it.each(['immediate', 'background'] as const)('retains the exact %s invoice attachment during refresh', async (path) => {
+  async function invoiceDeliveryFixture(invoiceNumber: string) {
     const invoiceId = randomUUID();
-    const invoiceNumber = path === 'immediate' ? 'RACE-101' : 'RACE-102';
-    const numberBefore = 'Attachment PDF A';
-    const numberAfter = 'Concurrent PDF B';
     const options = { invoiceId, invoiceNumber, userId: USER };
     await db('clients').insert({ tenant: TENANT, client_id: CLIENT, client_name: 'Race fixture' });
     onTestFinished(async () => { await db('clients').where({ tenant: TENANT, client_id: CLIENT, client_name: 'Race fixture' }).delete(); });
@@ -757,14 +775,151 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       tenant: TENANT, invoice_id: invoiceId, invoice_number: invoiceNumber, client_id: CLIENT,
       status: 'sent', currency_code: 'USD', subtotal: 10000, tax: 0, total_amount: 10000,
     });
-    let marker = numberBefore;
-    const render = vi.spyOn(PDFGenerationService.prototype as unknown as Record<'getInvoiceHtml', () => Promise<unknown>>, 'getInvoiceHtml')
-      .mockImplementation(async () => {
-        const ast = template({ id: 'marker', type: 'text', content: { type: 'literal', value: marker } });
-        return { htmlContent: await renderTemplateAstHtmlDocument(ast, evaluateTemplateAst(ast, {})),
-          templateAst: ast, templateId: null, templateVersion: null };
-      });
+    return {
+      options,
+      doc: () => db('documents').where({ tenant: TENANT, document_name: `Invoice_${invoiceNumber}.pdf` }).first(),
+      deliver: (path: 'immediate' | 'background') => path === 'immediate'
+        ? sendInvoiceEmailAction([invoiceId])
+        : InvoiceEmailHandler.handle('worker-job', {
+          jobServiceId: 'job', tenantId: TENANT, invoiceIds: [invoiceId], includeCopies: false,
+          metadata: { tenantId: TENANT, user_id: USER },
+          steps: ['pdf', 'email'].map((type) => ({ stepName: type, type, metadata: { invoiceId } })),
+        }),
+    };
+  }
+
+  function mockInvoiceDeliveryRender(text: (actorType?: string | null) => string | Promise<string>) {
+    const render = vi.spyOn(PDFGenerationService.prototype as unknown as Record<
+      'getInvoiceHtml',
+      (invoiceId: string, templateId: unknown, locale: unknown, dateFormat: unknown,
+        options?: { actor?: { user_type?: string | null } }) => Promise<unknown>
+    >, 'getInvoiceHtml').mockImplementation(async (_id, _templateId, _locale, _dateFormat, options) => {
+      const ast = template({ id: 'marker', type: 'text', content: { type: 'literal', value: await text(options?.actor?.user_type) } });
+      return { htmlContent: await renderTemplateAstHtmlDocument(ast, evaluateTemplateAst(ast, {})),
+        templateAst: ast, templateId: null, templateVersion: null };
+    });
     onTestFinished(() => { render.mockRestore(); });
+  }
+
+  async function expectFailedInvoiceDelivery(
+    fixture: Awaited<ReturnType<typeof invoiceDeliveryFixture>>,
+    path: 'immediate' | 'background',
+    message: string,
+  ) {
+    const result = fixture.deliver(path);
+    if (path === 'immediate') await expect(result).resolves.toMatchObject({ failureCount: 1 });
+    else await expect(result).rejects.toThrow(message);
+  }
+
+  it.each([
+    ['immediate', 'refusal'], ['background', 'refusal'],
+    ['immediate', 'cancelled'], ['background', 'cancelled'],
+  ] as const)('refreshes after an %s delivery %s and issues the retry attachment', async (path, outcome) => {
+    const fixture = await invoiceDeliveryFixture(`FAIL-${path}-${outcome}`);
+    const { options, doc, deliver } = fixture;
+    const invoice = () => db('invoices').where({ tenant: TENANT, invoice_id: options.invoiceId });
+    mockInvoiceDeliveryRender(async (actorType) => {
+      const { total_amount } = await invoice().first('total_amount');
+      return `${actorType === 'client' ? 'Client' : 'Staff'} render ${total_amount}`;
+    });
+    const metadata = { definitelyNotSent: true };
+    const reason = outcome === 'cancelled' ? 'Sender cancelled before dispatch' : 'Sender refused the message';
+    if (outcome === 'cancelled') {
+      sendEmail.mockRejectedValueOnce(Object.assign(new Error(reason), { metadata }));
+    } else {
+      sendEmail.mockResolvedValueOnce({ success: false, queued: false, error: reason, metadata });
+    }
+    await expectFailedInvoiceDelivery(fixture, path, reason);
+    expect(sendEmail).toHaveBeenCalledOnce();
+    const original = await doc();
+    expect(original).toMatchObject({ is_client_visible: false, invoice_delivery_attempts: [] });
+    const rejectedBytes = sendEmail.mock.calls[0][0].attachments[0].content;
+    expect(await pdfText(rejectedBytes)).toContain('Staff render 10000');
+
+    await invoice().update({ total_amount: 20000 });
+    const fresh = await createPDFGenerationService(TENANT).generateAndStore({
+      ...options, regenerate: true,
+    });
+    expect(await pdfText(await readGeneratedPdfForDelivery(fresh))).toContain('Staff render 20000');
+    expect(fresh.file_id).not.toBe(original.file_id);
+
+    clientViewer = true;
+    const download = await downloadClientInvoicePdf(options.invoiceId);
+    expect(download).toMatchObject({ success: true });
+    if (!('pdfData' in download) || !download.pdfData) throw new Error('Expected a client PDF');
+    expect(await pdfText(Buffer.from(download.pdfData))).toContain('Client render 20000');
+    expect(await doc()).toMatchObject({ file_id: fresh.file_id, is_client_visible: false });
+
+    clientViewer = false;
+    sendEmail.mockResolvedValueOnce({ success: true });
+    await deliver(path);
+    expect(sendEmail).toHaveBeenCalledTimes(2);
+    const attachments = sendEmail.mock.calls[1][0].attachments;
+    expect(attachments).toHaveLength(1);
+    const retryBytes = attachments[0].content;
+    expect(await pdfText(retryBytes)).toContain('Staff render 20000');
+    const issued = await doc();
+    expect(issued).toMatchObject({ is_client_visible: true, generation_sha256: sha256(retryBytes) });
+    clientViewer = true;
+    expect(await downloadClientInvoicePdf(options.invoiceId)).toMatchObject({
+      success: true, documentId: issued.document_id, pdfData: Array.from(retryBytes),
+    });
+  }, 45_000);
+
+  it.each([
+    ['immediate', 'queued'], ['background', 'ambiguous'],
+  ] as const)('keeps %s %s PDF protection while a separate failed send releases its own attempt', async (path, outcome) => {
+    const fixture = await invoiceDeliveryFixture(`PIN-${path}`);
+    const { options, doc } = fixture;
+    let marker = 'Original staff render';
+    mockInvoiceDeliveryRender((actorType) => actorType === 'client' ? 'Fresh client render' : marker);
+    if (outcome === 'queued') sendEmail.mockResolvedValueOnce({ success: true, queued: true });
+    else sendEmail.mockRejectedValueOnce(new Error('Connection lost during delivery'));
+    await expectFailedInvoiceDelivery(fixture, path, 'Connection lost during delivery');
+    const original = await doc();
+    expect(original.invoice_delivery_attempts).toHaveLength(1);
+
+    sendEmail.mockResolvedValueOnce({ success: false, metadata: { definitelyNotSent: true } });
+    await expectFailedInvoiceDelivery(fixture, path, 'Failed to send invoice email');
+    expect(sendEmail).toHaveBeenCalledTimes(2);
+    expect(await doc()).toMatchObject({
+      invoice_delivery_attempts: original.invoice_delivery_attempts,
+      is_client_visible: false,
+    });
+    marker = 'Changed staff render';
+    const service = createPDFGenerationService(TENANT);
+    expect(await service.generateAndStore({ ...options, regenerate: true })).toMatchObject({ file_id: original.file_id });
+    clientViewer = true;
+    const download = await downloadClientInvoicePdf(options.invoiceId);
+    expect(download).toMatchObject({ success: true });
+    if (!('pdfData' in download) || !download.pdfData) throw new Error('Expected a client PDF');
+    expect(await pdfText(Buffer.from(download.pdfData))).toContain('Fresh client render');
+    expect(await doc()).toMatchObject({ file_id: original.file_id, is_client_visible: false });
+  }, 45_000);
+
+  it('releases only the cancelled attempt while another sender is still in flight', async () => {
+    const fixture = await invoiceDeliveryFixture('PIN-OVERLAP');
+    const { options, doc } = fixture;
+    mockInvoiceDeliveryRender(() => 'Concurrent staff render');
+    const service = createPDFGenerationService(TENANT);
+    const filed = await service.generateAndStore(options);
+    const active = await prepareInvoicePdfAttachment(TENANT, options.invoiceId, filed);
+    const before = await doc();
+    sendEmail.mockResolvedValueOnce({ success: false, queued: false, metadata: { definitelyNotSent: true } });
+    await expectFailedInvoiceDelivery(fixture, 'background', 'Failed to send invoice email');
+    expect(sendEmail).toHaveBeenCalledOnce();
+    expect(await doc()).toMatchObject({ invoice_delivery_attempts: before.invoice_delivery_attempts });
+    await publishInvoicePdfAttachment(active.identity);
+    expect(await doc()).toMatchObject({ is_client_visible: true, generation_sha256: sha256(active.buffer) });
+  }, 45_000);
+
+  it.each(['immediate', 'background'] as const)('retains the exact %s invoice attachment during refresh', async (path) => {
+    const { options, doc, deliver } = await invoiceDeliveryFixture(path === 'immediate' ? 'RACE-101' : 'RACE-102');
+    const { invoiceId, invoiceNumber } = options;
+    const numberBefore = 'Attachment PDF A';
+    const numberAfter = 'Concurrent PDF B';
+    let marker = numberBefore;
+    mockInvoiceDeliveryRender(() => marker);
 
     const service = createPDFGenerationService(TENANT);
     const attachmentReady = Promise.withResolvers<Buffer>();
@@ -774,14 +929,7 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       await resume.promise;
       return { success: true };
     });
-    const delivery = path === 'immediate'
-      ? sendInvoiceEmailAction([invoiceId])
-      : InvoiceEmailHandler.handle('worker-job', {
-        jobServiceId: 'job', tenantId: TENANT, invoiceIds: [invoiceId], includeCopies: false,
-        metadata: { tenantId: TENANT, user_id: USER },
-        steps: ['pdf', 'email'].map((type) => ({ stepName: type, type, metadata: { invoiceId } })),
-      });
-    const doc = () => db('documents').where({ tenant: TENANT, document_name: `Invoice_${invoiceNumber}.pdf` }).first();
+    const delivery = deliver(path);
     let attached: Buffer;
     let original: { document_id: string; file_id: string; generation_key: string; generation_sha256: string; storage_path: string };
     try {

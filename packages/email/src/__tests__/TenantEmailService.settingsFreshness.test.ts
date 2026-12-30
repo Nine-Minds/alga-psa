@@ -510,7 +510,10 @@ describe('TenantEmailService settings freshness', () => {
       to: 'client@example.test',
       subject: 'Ticket update',
       html: '<p>Ticket update</p>',
-    })).rejects.toThrow(/domain is no longer verified/);
+    })).rejects.toMatchObject({
+      message: expect.stringMatching(/domain is no longer verified/),
+      metadata: { definitelyNotSent: true },
+    });
 
     expect(runtime.senderUpdates).toContainEqual(expect.objectContaining({ verification_status: 'failed' }));
     expect(runtime.logged).toContainEqual(expect.objectContaining({ status: 'failed', provider_id: 'sender-validation' }));

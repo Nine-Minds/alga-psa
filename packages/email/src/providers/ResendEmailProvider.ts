@@ -466,8 +466,8 @@ export class ResendEmailProvider implements IEmailProvider {
       this.providerType,
       shouldRetry,
       status ? String(status) : String(error?.code || 'RESEND_OUTCOME_UNKNOWN'),
-      { definitelyNotSent: Boolean(status && status >= 400 && status < 500),
-        requiresReconciliation: !status || status >= 500,
+      { definitelyNotSent: Boolean(status && status >= 400 && status < 500 && status !== 408),
+        requiresReconciliation: !status || status === 408 || status >= 500,
         ...(status === 429 ? { retryAfterMs: Math.max(1000, Number(error?.response?.headers?.['retry-after'] || 30) * 1000) } : {}),
       }
     );

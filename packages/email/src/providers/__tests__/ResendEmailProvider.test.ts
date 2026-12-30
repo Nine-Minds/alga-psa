@@ -202,6 +202,16 @@ describe('ResendEmailProvider payload construction', () => {
     });
   });
 
+  it('treats a transport timeout response as an uncertain delivery', async () => {
+    const { provider, client } = await initializedProvider();
+    client.post.mockRejectedValueOnce({ response: { status: 408 } });
+
+    await expect(provider.sendEmail(baseMessage())).rejects.toMatchObject({
+      metadata: { definitelyNotSent: false, requiresReconciliation: true },
+    });
+    expect(client.post).toHaveBeenCalledOnce();
+  });
+
   it('rejects sends before initialize() with a non-retryable provider error', async () => {
     const provider = new ResendEmailProvider(`resend-test-${++providerCounter}`);
 
