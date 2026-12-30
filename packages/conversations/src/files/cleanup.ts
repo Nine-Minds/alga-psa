@@ -11,10 +11,12 @@ const DAY_MS = 86_400_000;
 export const conversationFileBackoffMs = (attempts: number): number => Math.min(3600, 2 ** Math.min(attempts, 10) * 60) * 1000;
 
 /** Trusted tenant maintenance, scheduled as the `conversation-file-cleanup` job. Spared: files a
- * retention hook claims (files selected in saved drafts) and every copy whose receipt is `published`
- * (accepted copies). Uploads are taken in `cleanup_next_attempt_at` order (creation time until first
- * examined); a claimed one moves to the back, so held files cannot occupy every batch. Its
- * `last_activity_at` stays, so it is removable as soon as the claim ends.
+ * retention hook claims (files selected in saved drafts), every copy whose receipt is `published`
+ * (accepted copies), and all the copies of a `prepared` receipt while a saved draft selects one of
+ * them, or names that share operation in its provenance and selects any file. Uploads are taken in
+ * `cleanup_next_attempt_at` order (creation time until first examined); a claimed one moves to the
+ * back, so held files cannot occupy every batch. Its `last_activity_at` stays, so it is removable as
+ * soon as the claim ends.
  * A draft save holds the rows it selects until it commits: they are skipped, never waited for.
  * Timestamps are bound, never `now()` inside UPDATE (Citus). */
 export async function cleanupConversationFiles(db: Knex, tenantInput: string, remove: (path: string) => Promise<void>, limit = 100, now: Date = new Date()) {
@@ -30,7 +32,14 @@ export async function cleanupConversationFiles(db: Knex, tenantInput: string, re
         .whereNotNull('draft.content')
         .whereRaw("draft.provenance->>'kind' = 'conversation-share-v1'")
         .whereRaw("draft.provenance->>'fileOperationId' = conversation_file_publications.operation_id::text")
-        .whereRaw("draft.selected_files <> '[]'::jsonb"));
+        .whereRaw("draft.selected_files <> '[]'::jsonb"))
+      // A discard clears the provenance for good, so a draft can select a copy without it.
+      .whereNotExists(owner.table(`${FILES} as copy`).select(trx.raw('1'))
+        .whereRaw('copy.publication_operation_id = conversation_file_publications.operation_id')
+        .whereExists(owner.table('conversation_drafts as draft').select(trx.raw('1'))
+          .crossJoin(trx.raw('jsonb_array_elements_text(draft.selected_files) as selected(id)'))
+          // Drafts store selected ids as the client sent them.
+          .whereRaw('lower(selected.id) = copy.file_id::text')));
     const stale = await unclaimedReceipts()
       .orderBy('last_activity_at').orderBy('operation_id').limit(limit).forUpdate().skipLocked();
     for (const receipt of stale) {

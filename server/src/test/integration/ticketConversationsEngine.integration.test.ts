@@ -4434,4 +4434,46 @@ describe('conversation file cleanup and saved drafts', () => {
     expect(await status(second.operationId)).toBe('prepared');
     await expectKept(tenant, second.copy);
   });
+
+  /** Discarding clears the draft's share provenance, which an ordinary save does not restore. */
+  async function reselectAfterDiscard(actor: ConversationActor, owner: ConversationOwnerRef,
+    share: { destination: string; revision: number }, selectedFileId: string) {
+    const discarded = await discardConversationDraft(appDb, actor, owner, share.destination, share.revision);
+    return saveSelecting(actor, owner, share.destination, [selectedFileId], discarded);
+  }
+
+  it.each([
+    ['as stored', (fileId: string) => fileId],
+    ['in uppercase', (fileId: string) => fileId.toUpperCase()],
+  ])('keeps a share copy that a draft without share provenance selects %s', async (_, spell) => {
+    const { tenant, owner, tech, shares: [share], status } = await deselectedShares(1);
+    const revision = await reselectAfterDiscard(tech, owner, share, spell(share.copy));
+    expect(await db('conversation_drafts').where({ tenant, conversation_id: share.destination })
+      .first('provenance', 'selected_files')).toEqual({ provenance: null, selected_files: [spell(share.copy)] });
+
+    const first = await clean(tenant);
+    await expectKept(tenant, share.copy);
+    expect(await status(share.operationId)).toBe('prepared');
+    expect(first).toMatchObject({ abandonedReceipts: 0, failedFiles: 0 });
+
+    await discardConversationDraft(appDb, tech, owner, share.destination, revision);
+    expect(await clean(tenant)).toMatchObject({ abandonedReceipts: 1, purgedFiles: 1, completedReceipts: 1 });
+    expect(await status(share.operationId)).toBe('abandoned');
+    await expectRemoved(tenant, share.copy);
+  });
+
+  it('reaches an abandoned share behind more held shares without provenance than one batch takes', async () => {
+    const { tenant, owner, tech, shares, status } = await deselectedShares(4);
+    const held = shares.slice(0, 3);
+    const abandoned = shares[3];
+    for (const share of held) await reselectAfterDiscard(tech, owner, share, share.copy);
+
+    expect(await clean(tenant, 2)).toMatchObject({ abandonedReceipts: 1, failedFiles: 0 });
+    expect(await status(abandoned.operationId)).toBe('abandoned');
+    await expectRemoved(tenant, abandoned.copy);
+    for (const share of held) {
+      expect(await status(share.operationId)).toBe('prepared');
+      await expectKept(tenant, share.copy);
+    }
+  });
 });
