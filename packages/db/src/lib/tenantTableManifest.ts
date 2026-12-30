@@ -581,6 +581,10 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'opportunity_settings', deletion: 'ordered' },
   { table: 'opportunities', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id' }, references: [{ table: 'opportunity_suggestions', column: 'suggestion_id', onDelete: 'NO ACTION', resolution: 'null-before-delete' }] },
   { table: 'invoice_adjustment_operations', deletion: 'ordered' },
+  { table: 'tax_provider_line_results', deletion: 'ordered', citus: 'distributed', clientKeyed: { by: 'parent', chain: [{ column: 'invoice_id', table: 'invoices' }] } },
+  { table: 'tax_provider_documents', deletion: 'ordered', citus: 'distributed', clientKeyed: { by: 'parent', chain: [{ column: 'invoice_id', table: 'invoices' }] } },
+  // The outbound queue has no foreign keys: a queued void outlives its invoice.
+  { table: 'tax_provider_operations', deletion: 'ordered', citus: 'distributed' },
   { table: 'invoice_charges', deletion: 'ordered', clientKeyed: { by: 'parent', chain: [{ column: 'invoice_id', table: 'invoices' }] } },
   { table: 'invoice_annotations', deletion: 'ordered', export: { rank: 18 } },
   { table: 'invoice_time_entries', deletion: 'ordered', export: { rank: 19 } },
