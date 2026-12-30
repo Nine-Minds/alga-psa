@@ -75,17 +75,18 @@ beforeEach(() => {
 
 describe('attachDocument client visibility', () => {
   it('stays internal by default and for an explicit false', async () => {
+    // S4: both columns are stored, and agree: the actor's default audience (staff: organization_private).
     await attach('ticket');
-    expect(documentRow()).not.toHaveProperty('is_client_visible');
+    expect(documentRow()).toMatchObject({ audience: 'organization_private', is_client_visible: false });
     inserted.rows.length = 0;
     await attach('ticket', { isClientVisible: false });
-    expect(documentRow()).not.toHaveProperty('is_client_visible');
+    expect(documentRow()).toMatchObject({ audience: 'organization_private', is_client_visible: false });
     expect(hasApiContextPermission).not.toHaveBeenCalled();
   });
 
   it.each(['ticket', 'project_task', 'client'] as const)('accepts true on %s and checks document:update', async (entityType) => {
     await attach(entityType, { isClientVisible: true });
-    expect(documentRow()).toMatchObject({ is_client_visible: true });
+    expect(documentRow()).toMatchObject({ audience: 'requester', is_client_visible: true });
     expect(hasApiContextPermission).toHaveBeenCalledWith(ctx, 'document', 'update', expect.anything());
   });
 
@@ -114,6 +115,7 @@ describe('attachDocument client visibility', () => {
 
   it('keeps a comment-attachment draft client-visible when isClientVisible is false', async () => {
     await attach('ticket', { commentAttachmentDraft: true, isClientVisible: false });
-    expect(documentRow()).toMatchObject({ is_client_visible: true });
+    // F022: a comment-attachment draft is requester; the comment gate, not this column, decides who reads it.
+    expect(documentRow()).toMatchObject({ audience: 'requester', is_client_visible: true });
   });
 });

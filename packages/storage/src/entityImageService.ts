@@ -2,9 +2,11 @@ import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { getEntityImageUrl, type EntityLogoVariant, type EntityType } from '@alga-psa/formatting/avatarUtils';
+import { visibilityAudienceColumns } from '@alga-psa/shared/lib/documentCreationAudience';
 import { StorageService } from './StorageService';
 import type { LogoCropRect } from './imageCrop';
 
+// LEVERAGE: pattern entity-image-service-twin — packages/documents/src/lib/entityImageService.ts is a near copy; both folder writers now call visibilityAudienceColumns.
 export type { EntityLogoVariant, EntityType };
 
 interface UploadResult {
@@ -83,7 +85,8 @@ async function ensureImageFolder(
       parent_folder_id: null,
       entity_id: entityId,
       entity_type: entityType,
-      is_client_visible: false,
+      // Entity image folders are internal.
+      ...visibilityAudienceColumns(false),
     });
   }
 

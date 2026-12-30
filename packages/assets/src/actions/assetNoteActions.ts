@@ -8,6 +8,7 @@
  * receive the same record-level protection.
  */
 
+import { resolveToggleAudience } from '@alga-psa/shared/lib/documentAudienceWriter';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { withAuth, hasPermission } from '@alga-psa/auth';
@@ -171,6 +172,11 @@ export const saveAssetNote = withAuth(async (
         return denied('Permission denied: Cannot create asset note document');
       }
       const documentId = uuidv4();
+      // Asset notes are internal (today's false): the author's own default, never client-visible.
+      const noteAudience = await resolveToggleAudience(trx, tenant, user, false);
+      if (noteAudience.ok === false) {
+        return denied(`Permission denied: Cannot store this document's audience (${noteAudience.refusal})`);
+      }
       await tenantScopedTable(trx, tenant, 'documents').insert({
         document_id: documentId,
         document_name: `${asset.name} Notes`,
@@ -179,6 +185,7 @@ export const saveAssetNote = withAuth(async (
         tenant,
         type_id: null,
         order_number: 0,
+        ...noteAudience.columns,
       });
       await tenantScopedTable(trx, tenant, 'document_block_content').insert({
         content_id: uuidv4(), document_id: documentId,

@@ -9,6 +9,7 @@ import {
   resolveCommentAudienceForRead,
   resolveCommentAudienceReader,
 } from '@alga-psa/shared/lib/commentAudience';
+import { audienceColumns } from '@alga-psa/shared/lib/documentCreationAudience';
 import { isContentAudienceVisible, type ContentAudienceReader } from '@alga-psa/shared/lib/contentAudience';
 import { registerCapabilityParticipation, serves } from '@alga-psa/core/capability';
 import { clearCapabilityCache, resetCapabilityRegistry } from '@alga-psa/core/capability/testing';
@@ -270,6 +271,29 @@ describe('comment audience in attachments, activity and search (integration)', (
         expect(await verifyResultVisibility(knex, acl, mine().map(id => ({ type: 'ticket_comment' as const, id })))).toEqual([]);
       } finally {
         await t('co_managed_seat_arrangements').where({ arrangement_id: arrangementId }).update({ state: 'active', ended_at: null });
+      }
+    });
+  });
+
+  describe('T011 a comment attachment is requester by audience and governed by its comment', () => {
+    // A comment-attachment document is stored `requester` (S4, F022). What hides it from a seat technician is the comment
+    // gate in canReadCommentAttachment, which this test leaves untouched: the document's own audience never widens it.
+    const stored = async (documentId: string) => t('documents').where({ document_id: documentId }).first('audience', 'is_client_visible');
+
+    it('a document attached to a private note stays hidden from the seat although its own audience is requester', async () => {
+      const documentId = attachments.get(privateNotes[0])!;
+      await t('documents').where({ document_id: documentId }).update({ ...audienceColumns('requester') });
+      expect(await stored(documentId)).toEqual({ audience: 'requester', is_client_visible: true });
+      expect(await canReadCommentAttachment(knex, tenant, seatUser, documentId)).toBe(false);
+      expect(await filterReadableCommentAttachments(knex, tenant, seatUser, [{ document_id: documentId }])).toEqual([]);
+      expect(await canReadCommentAttachment(knex, tenant, mspUser, documentId)).toBe(true);
+    });
+
+    it('the same requester audience on a document attached to a comment the seat can read is readable', async () => {
+      for (const commentId of [sharedNote, requesterComment]) {
+        const documentId = attachments.get(commentId)!;
+        await t('documents').where({ document_id: documentId }).update({ ...audienceColumns('requester') });
+        expect(await canReadCommentAttachment(knex, tenant, seatUser, documentId)).toBe(true);
       }
     });
   });

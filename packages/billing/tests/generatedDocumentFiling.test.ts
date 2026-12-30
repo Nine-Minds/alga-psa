@@ -519,7 +519,7 @@ describe('generated document filing', () => {
     const updated = await publishGeneratedDocumentsToClient(TENANT_ID, 'invoice', INVOICE_ID);
 
     expect(updated).toBe(2);
-    expect(tableChains.documents.calls.update[0]).toEqual({ is_client_visible: true });
+    expect(tableChains.documents.calls.update[0]).toEqual({ audience: 'requester', is_client_visible: true });
   });
 
   it('does not touch documents when the entity has none filed', async () => {
@@ -552,6 +552,6 @@ describe('generated document filing', () => {
 
     expect(createTenantKnex).not.toHaveBeenCalled();
     expect(updated).toBe(1);
-    expect(tableChains.documents.calls.update[0]).toEqual({ is_client_visible: true });
+    expect(tableChains.documents.calls.update[0]).toEqual({ audience: 'requester', is_client_visible: true });
   });
 });

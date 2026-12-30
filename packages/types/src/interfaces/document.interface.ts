@@ -1,5 +1,22 @@
 import { TenantEntity } from ".";
 
+/** Who may read a document or folder; see shared/lib/contentAudience.ts (same three values). */
+export type DocumentContentAudience = 'requester' | 'shared_it' | 'organization_private';
+
+/** Type-only brand: only `audienceColumns()` (shared/lib/documentCreationAudience.ts) produces this. */
+export declare const audienceColumnsBrand: unique symbol;
+
+/**
+ * The stored `{ audience, is_client_visible }` pair. It is minted by one helper from one audience, so the
+ * two columns cannot disagree. Writers spread it into their insert or update; a row shape that omits the
+ * two columns (`DocumentInsert`, `DocumentFolderInsert`, ...) makes writing either one by hand a compile error.
+ */
+export interface AudienceColumns {
+    readonly audience: DocumentContentAudience;
+    readonly is_client_visible: boolean;
+    readonly [audienceColumnsBrand]: true;
+}
+
 export interface IDocument extends TenantEntity {
     document_id: string;
     document_name: string;
@@ -25,9 +42,10 @@ export interface IDocument extends TenantEntity {
 
     // Folder organization
     folder_path?: string;
-    is_client_visible?: boolean;
+    /** Derived from `audience` (`=== 'requester'`); read-only so no writer sets it by hand. */
+    readonly is_client_visible?: boolean;
     /** Stored content audience: `organization_private`, `shared_it` or `requester`. */
-    audience?: string;
+    readonly audience?: DocumentContentAudience;
     /** Read-time comment lifecycle gate; does not replace the document visibility setting. */
     comment_attachment_is_public?: boolean;
 
@@ -118,7 +136,12 @@ export interface IDocumentContent extends TenantEntity {
     updated_at: Date;
 }
 
-export type DocumentInput = Omit<IDocument, 'document_id'>;
+/** The two audience columns are written only through `AudienceColumns`. */
+export type WithoutAudienceColumns<T> = Omit<T, 'audience' | 'is_client_visible'>;
+export type DocumentInput = WithoutAudienceColumns<Omit<IDocument, 'document_id'>>;
+/** A document row as written: every other column, plus the audience pair from `audienceColumns()`. */
+export type DocumentInsert = WithoutAudienceColumns<IDocument> & AudienceColumns;
+export type DocumentUpdate = Partial<WithoutAudienceColumns<IDocument>> & Partial<AudienceColumns>;
 export type DocumentContentInput = Omit<IDocumentContent, 'id'>;
 
 // Input type for updating document content
@@ -143,8 +166,12 @@ export interface IDocumentFolder extends TenantEntity {
   created_by?: string | null;
   entity_id?: string | null;
   entity_type?: string | null;
-  is_client_visible?: boolean;
+  /** Derived from `audience` (`=== 'requester'`); read-only so no writer sets it by hand. */
+  readonly is_client_visible?: boolean;
+  readonly audience?: DocumentContentAudience;
 }
+
+export type DocumentFolderInsert = WithoutAudienceColumns<IDocumentFolder> & AudienceColumns;
 
 export interface IFolderNode {
   path: string;

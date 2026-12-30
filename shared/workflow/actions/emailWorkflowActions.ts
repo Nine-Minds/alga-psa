@@ -4,6 +4,7 @@
  * using shared database patterns to avoid cross-package dependencies.
  */
 
+import { visibilityAudienceColumns } from '../../lib/documentCreationAudience';
 import { ticketCreationWithActor } from '../../lib/tickets/ticketLifecycleEvents';
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
@@ -947,6 +948,7 @@ export async function processEmailAttachment(
         file_size: input.attachmentData.size,
         content_type: input.attachmentData.contentType,
         source: 'email_attachment',
+        ...visibilityAudienceColumns(false),
         metadata: JSON.stringify({
           emailId: input.emailId,
           attachmentId: input.attachmentId,

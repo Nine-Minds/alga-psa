@@ -7,6 +7,7 @@ import { withFileUploadTransaction } from '@alga-psa/storage/fileUploadTransacti
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildDocumentAssociatedPayload } from '@alga-psa/workflow-streams';
 import type { IDocument, IDocumentAssociationInput, IUser } from '@alga-psa/types';
+import { resolveToggleAudience } from '@shared/lib/documentAudienceWriter';
 import { getDocumentTypeId } from '../actions/documentActions';
 import { scheduleDocumentPreviews } from './documentPreviewJob';
 
@@ -49,6 +50,8 @@ export async function withPrivateDocumentUploads<T>(
       const folder = target
         ? await db.table('document_folders').where(target).orderBy('folder_path').first('folder_path')
         : undefined;
+      const privateAudience = await resolveToggleAudience(trx, tenant, user, false);
+      if (privateAudience.ok === false) throw new Error(`Permission denied: Cannot store this document's audience (${privateAudience.refusal})`);
       const document = {
         tenant,
         document_id: randomUUID(),
@@ -63,8 +66,8 @@ export async function withPrivateDocumentUploads<T>(
         mime_type: file.type,
         file_size: file.size,
         folder_path: folder?.folder_path,
-        // Private uploads never inherit a target folder's client visibility.
-        is_client_visible: false,
+        // Private uploads never inherit a target folder's visibility: the author's own default (a toggle-off).
+        ...privateAudience.columns,
       } as UploadedDocument;
       await db.table('documents').insert(document);
       if (targets.length) {

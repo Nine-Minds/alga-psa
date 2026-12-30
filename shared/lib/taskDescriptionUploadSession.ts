@@ -1,4 +1,5 @@
 import type { Knex } from 'knex';
+import { visibilityAudienceColumns } from './documentCreationAudience';
 import type { IUser, IUserWithRoles } from '@alga-psa/types';
 import { tenantDb, registerAfterCommit } from '@alga-psa/db';
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
@@ -211,7 +212,7 @@ async function associateDescriptionImage(
     tenant, document_id: documentId, entity_id: taskId, entity_type: entityType,
   }).onConflict().ignore().returning('association_id');
   // Copies preserve the existing document visibility policy.
-  if (makeClientVisible) await db.table('documents').where({ document_id: documentId }).update({ is_client_visible: true });
+  if (makeClientVisible) await db.table('documents').where({ document_id: documentId }).update({ ...visibilityAudienceColumns(true) });
   if (association) {
     const occurredAt = new Date().toISOString();
     registerAfterCommit(trx, () => publishWorkflowEvent({

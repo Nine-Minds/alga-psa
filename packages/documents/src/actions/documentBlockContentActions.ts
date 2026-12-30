@@ -8,7 +8,7 @@ import { v4 as uuidv4 } from 'uuid';
 import Document from '../models/document';
 import DocumentAssociation from '@alga-psa/documents/models/documentAssociation';
 import { CacheFactory } from '../cache/CacheFactory';
-import type { IDocument, IDocumentAssociationInput } from '@alga-psa/types';
+import type { DocumentInsert, IDocument, IDocumentAssociationInput } from '@alga-psa/types';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildDocumentAssociatedPayload } from '@alga-psa/workflow-streams';
@@ -21,6 +21,7 @@ import {
 } from './documentActionErrors';
 import { assertEntityAssociationAllowed, type AssociationEntityType } from '../lib/entityAssociationPolicy';
 import { authorizeAssetAssociationWrite } from '../lib/assetAssociationAuthorization';
+import { resolveToggleAudience } from '@shared/lib/documentAudienceWriter';
 import { seatHomeClientForUnattachedDocument } from '../lib/seatDocumentHome';
 
 interface BlockContentInput {
@@ -146,7 +147,12 @@ export const createBlockDocument = withAuth(async (
       const documentId = uuidv4();
 
       // Create the document directly in the transaction
-      const documentData: IDocument = {
+      // Visible only for a seat technician's unattached document (main's behaviour); otherwise the author's default.
+      const audience = await resolveToggleAudience(trx, tenant, user, seatClientId !== null);
+      if (audience.ok === false) {
+        return permissionError(`Permission denied: Cannot store this document's audience (${audience.refusal})`, 'documents:errors.permissions.create');
+      }
+      const documentData: DocumentInsert = {
         document_id: documentId,
         document_name: input.document_name,
         user_id: user.user_id,
@@ -155,7 +161,7 @@ export const createBlockDocument = withAuth(async (
         type_id: input.type_id || null,
         folder_path: input.folder_path === null ? undefined : input.folder_path,
         order_number: 0,
-        ...(seatClientId ? { is_client_visible: true } : {}),
+        ...audience.columns,
       };
 
       const documentResult = await Document.insert(trx, documentData);

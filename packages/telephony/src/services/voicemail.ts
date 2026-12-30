@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { visibilityAudienceColumns } from '@alga-psa/shared/lib/documentCreationAudience';
 import { resolveCallJournal } from '../lib/callInteractions';
 import type { TenantDb } from '@alga-psa/db';
 import type { TelephonyCallRecordRow } from '../types';
@@ -11,7 +12,7 @@ export async function createVoicemailDocument(db: TenantDb, call: TelephonyCallR
   await db.table('documents').insert({
     tenant: call.tenant, document_id: documentId, document_name: file.original_name,
     file_id: fileId, file_size: file.file_size, mime_type: file.mime_type, storage_path: file.storage_path,
-    user_id: owner, created_by: owner, order_number: 0, is_client_visible: false,
+    user_id: owner, created_by: owner, order_number: 0, ...visibilityAudienceColumns(false),
     entered_at: new Date(), updated_at: new Date(),
   });
   if (call.interaction_id) {

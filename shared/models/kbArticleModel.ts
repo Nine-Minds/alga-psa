@@ -6,6 +6,7 @@
  * an explicit knex/tenant/user context instead of a request session.
  */
 
+import { visibilityAudienceColumns } from '../lib/documentCreationAudience';
 import { randomUUID } from 'crypto';
 import { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
@@ -109,7 +110,7 @@ export async function syncKbArticleClientVisibility(
   const updated = await tenantScopedTable(trx, 'documents', tenant)
     .where({ document_id: article.document_id })
     .whereRaw('is_client_visible is distinct from ?', [visible])
-    .update({ is_client_visible: visible, updated_at: trx.fn.now() });
+    .update({ ...visibilityAudienceColumns(visible), updated_at: trx.fn.now() });
   return updated > 0;
 }
 
@@ -236,7 +237,7 @@ export async function createKbArticle(
     created_by: userId,
     order_number: 0,
     folder_path: '/Knowledge Base',
-    is_client_visible: false,
+    ...visibilityAudienceColumns(false),
     entered_at: now,
     updated_at: now,
   });

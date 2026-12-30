@@ -16,6 +16,8 @@ import { scheduleDocumentPreviews } from '@alga-psa/documents/lib/documentPrevie
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildDocumentAssociatedPayload } from '@alga-psa/workflow-streams';
 import type { IDocument } from 'server/src/interfaces/document.interface';
+import type { DocumentInsert } from '@alga-psa/types';
+import { resolveToggleAudience } from '@alga-psa/shared/lib/documentAudienceWriter';
 import { isUploadContentTypeError, isUploadSizeLimitError } from '@alga-psa/storage/ingest/errors';
 import { ConflictError, ForbiddenError, PayloadTooLargeError, ValidationError } from '../../middleware/apiMiddleware';
 import { hasApiContextPermission } from '../../middleware/apiContextPermission';
@@ -224,11 +226,21 @@ async function attachDocumentOwningStream(input: AttachDocumentInput): Promise<I
 
   const documentId = uuidv4();
   const associationId = uuidv4();
-  let document: IDocument;
+  let document: DocumentInsert;
 
   try {
     const folderPath = await adapter.resolveFolder(knex, tenant, target.entityId);
     const typeResult = await resolveDocumentTypeId(knex, tenant, mimeType);
+    // The adapter's legacy "make it client-visible" override is an explicit `requester`; otherwise the actor's own
+    // default (staff organization_private, seat shared_it). Stored with is_client_visible from the one helper.
+    const { is_client_visible: wantsVisible, ...fieldOverrides } = adapter.documentOverrides?.(options) ?? {};
+    const actorUser = (input.permissionContext?.user ?? {}) as { user_type?: string | null; seat_reader?: boolean | null };
+    const audience = await resolveToggleAudience(
+      knex, tenant, { user_id: actorUserId, user_type: actorUser.user_type, seat_reader: actorUser.seat_reader }, wantsVisible === true,
+    );
+    if (audience.ok === false) {
+      throw new ForbiddenError(`Permission denied: Cannot store this document's audience (${audience.refusal})`);
+    }
     document = {
       document_id: documentId,
       document_name: file.fileName,
@@ -243,7 +255,8 @@ async function attachDocumentOwningStream(input: AttachDocumentInput): Promise<I
       mime_type: mimeType,
       file_size: uploadResult.file_size,
       folder_path: folderPath,
-      ...(adapter.documentOverrides?.(options) ?? {}),
+      ...fieldOverrides,
+      ...audience.columns,
     };
 
     await withTransaction(knex, async (trx) => {

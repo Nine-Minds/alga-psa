@@ -112,6 +112,8 @@ export const saveDefaultFolders = withAuth(async (
     };
   });
 
+  // LEVERAGE: friction default-folder-template-boolean — the defaults table (document_default_folders) still stores only
+  // `is_client_visible`; instantiated folders map it to requester/organization_private, so a template can never seed shared_it.
   return withTransaction(knex, async (trx) => {
     const tenantScopedTable = (table: string) => tenantDb(trx, tenant).table(table);
 

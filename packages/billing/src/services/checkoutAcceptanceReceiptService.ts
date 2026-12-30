@@ -1,4 +1,5 @@
 import { v4 as uuidv4 } from 'uuid';
+import { visibilityAudienceColumns } from '@alga-psa/shared/lib/documentCreationAudience';
 import type { Knex } from 'knex';
 import { createTenantKnex, runWithTenant, tenantDb, withTransaction } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
@@ -112,7 +113,7 @@ export interface StoreReceiptDeps {
   renderPdf?: (html: string) => Promise<Buffer>;
 }
 
-async function resolvePdfType(knex: Knex, tenant: string): Promise<Record<string, string> | null> {
+async function resolvePdfType(knex: Knex, tenant: string): Promise<{ type_id: string } | { shared_type_id: string } | null> {
   const db = tenantDb(knex, tenant);
   const tenantType = await db.table('document_types').where({ type_name: 'application/pdf' }).first('type_id');
   if (tenantType?.type_id) return { type_id: tenantType.type_id };
@@ -200,7 +201,8 @@ async function storeReceipt(knex: Knex, tenant: string, decisionId: string, deps
 
     const documentId = uuidv4();
     await DocumentModel.insert(trx, {
-      ...(type ?? { type_id: null }),
+      type_id: null,
+      ...type,
       document_id: documentId,
       document_name: fileName,
       user_id: actorUserId,
@@ -212,9 +214,9 @@ async function storeReceipt(knex: Knex, tenant: string, decisionId: string, deps
       mime_type: 'application/pdf',
       file_size: fileRecord.file_size,
       folder_path: FOLDER_PATH,
-      is_client_visible: false,
+      ...visibilityAudienceColumns(false),
       source_template_id: `${CHECKOUT_RECEIPT_TEMPLATE_PREFIX}${decisionId}`,
-    } as any);
+    });
     await DocumentAssociation.create(trx, { document_id: documentId, entity_id: asset.asset_id, entity_type: 'asset', tenant });
     if (request.contact_id) {
       await DocumentAssociation.create(trx, { document_id: documentId, entity_id: request.contact_id, entity_type: 'contact', tenant });

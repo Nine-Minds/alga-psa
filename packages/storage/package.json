@@ -78,6 +78,7 @@
     "@alga-psa/event-bus": "*",
     "@alga-psa/event-schemas": "*",
     "@alga-psa/formatting": "*",
+    "@alga-psa/shared": "*",
     "@alga-psa/types": "*",
     "@alga-psa/validation": "*",
     "file-type": "^21.3.2"

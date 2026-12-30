@@ -44,7 +44,9 @@ import {
     DeletionValidationResult,
     IContact
 } from '@alga-psa/types';
-import type { IDocumentAssociation, IDocumentAssociationInput, DocumentAssociationEntityType } from '@alga-psa/types';
+import type { IDocumentAssociation, IDocumentAssociationInput, DocumentAssociationEntityType, AudienceColumns, DocumentInsert } from '@alga-psa/types';
+import type { ContentAudience } from '@shared/lib/contentAudience';
+import { resolveToggleAudience, resolveWriterAudience } from '@shared/lib/documentAudienceWriter';
 import { v4 as uuidv4 } from 'uuid';
 import { deleteFile } from './file-actions/fileActions';
 import { NextResponse } from 'next/server';
@@ -442,9 +444,22 @@ export const addDocument = withAuth(async (user, { tenant }, data: DocumentInput
         cleanedData.created_by = user.user_id;
       }
 
-      const new_document: IDocument = {
-        ...cleanedData,
-        document_id: documentId
+      // `DocumentInput` has no audience columns. The legacy boolean on the wire (`is_client_visible: true`) is an
+      // explicit `requester` choice, which every author may make; anything else is the author's default.
+      const { is_client_visible: requestedVisible, audience: requestedAudience, ...documentFields } = cleanedData as typeof cleanedData & {
+        is_client_visible?: boolean;
+        audience?: ContentAudience;
+      };
+      const resolved = await resolveWriterAudience(trx, tenant, user, {
+        explicit: requestedAudience ?? (requestedVisible === true ? 'requester' : null),
+      });
+      if (resolved.ok === false) {
+        return permissionError(`Permission denied: Cannot store this document's audience (${resolved.refusal})`);
+      }
+      const new_document: DocumentInsert = {
+        ...documentFields,
+        document_id: documentId,
+        ...resolved.columns,
       };
 
       await assertFilesCanBackDocument(trx, tenant, [
@@ -543,10 +558,22 @@ export const updateDocument = withAuth(async (user, { tenant }, documentId: stri
         return permissionError('Permission denied: Cannot update redacted document content', 'documents:errors.permissions.update');
       }
 
+      // The boolean contract stays; it is stored as an audience (true: requester, false: the editor's own default).
+      const { is_client_visible: requestedVisible, ...pickedFields } = picked;
+      let toggledColumns: AudienceColumns | undefined;
+      if (typeof requestedVisible === 'boolean') {
+        const toggled = await resolveToggleAudience(trx, tenant, user, requestedVisible);
+        if (toggled.ok === false) {
+          return permissionError(`Permission denied: Cannot store this document's audience (${toggled.refusal})`);
+        }
+        toggledColumns = toggled.columns;
+      }
+
       await tenantScopedTable(trx, 'documents', tenant)
         .where('document_id', documentId)
         .update({
-          ...picked, // already allowlisted by pickUpdateDocumentCommand
+          ...pickedFields, // already allowlisted by pickUpdateDocumentCommand
+          ...toggledColumns,
           edited_by: user.user_id, // server-derived; never caller-supplied
           updated_at: new Date()
         });
@@ -3384,10 +3411,15 @@ export const toggleDocumentVisibility = withAuth(async (
         return authorizationResult;
       }
 
+      const toggled = await resolveToggleAudience(trx, tenant, user, isClientVisible);
+      if (toggled.ok === false) {
+        return permissionError(`Permission denied: Cannot store this document's audience (${toggled.refusal})`);
+      }
+
       const updatedCount = await tenantScopedTable(trx, 'documents', tenant)
         .whereIn('document_id', documentIds)
         .update({
-          is_client_visible: isClientVisible,
+          ...toggled.columns,
           updated_at: new Date(),
         });
 
@@ -3436,10 +3468,15 @@ export const toggleFolderVisibility = withAuth(async (
     return expectedDocumentActionError('Folder not found');
   }
 
+  const toggled = await resolveToggleAudience(knex, tenant, user, isClientVisible);
+  if (toggled.ok === false) {
+    return permissionError(`Permission denied: Cannot store this folder's audience (${toggled.refusal})`);
+  }
+
   const folderUpdatedCount = await tenantScopedTable(knex, 'document_folders', tenant)
     .andWhere('folder_id', folderId)
     .update({
-      is_client_visible: isClientVisible,
+      ...toggled.columns,
     });
 
   let updatedDocuments = 0;
@@ -3485,7 +3522,7 @@ export const toggleFolderVisibility = withAuth(async (
     }
 
     const documentUpdatedCount = await documentsQuery.update({
-      is_client_visible: isClientVisible,
+      ...toggled.columns,
       updated_at: new Date(),
     });
 
@@ -3538,10 +3575,15 @@ export const toggleFolderVisibilityByPath = withAuth(async (
     return expectedDocumentActionError('Folder not found');
   }
 
+  const toggled = await resolveToggleAudience(knex, tenant, user, isClientVisible);
+  if (toggled.ok === false) {
+    return permissionError(`Permission denied: Cannot store this folder's audience (${toggled.refusal})`);
+  }
+
   const folderUpdatedCount = await tenantScopedTable(knex, 'document_folders', tenant)
     .andWhere('folder_id', folder.folder_id)
     .update({
-      is_client_visible: isClientVisible,
+      ...toggled.columns,
     });
 
   let updatedDocuments = 0;
@@ -3586,7 +3628,7 @@ export const toggleFolderVisibilityByPath = withAuth(async (
     }
 
     const documentUpdatedCount = await documentsQuery.update({
-      is_client_visible: isClientVisible,
+      ...toggled.columns,
       updated_at: new Date(),
     });
 
@@ -3797,7 +3839,11 @@ export const createFolder = withAuth(async (
     return;
   }
 
-  // Create folder
+  // Create folder: `true` is requester, `false` the creator's own default (same mapping as the visibility toggles).
+  const folderAudience = await resolveToggleAudience(knex, tenant, user, isClientVisible);
+  if (folderAudience.ok === false) {
+    return permissionError(`Permission denied: Cannot store this folder's audience (${folderAudience.refusal})`);
+  }
   await tenantScopedTable(knex, 'document_folders', tenant).insert({
       tenant,
       folder_path: folderPath,
@@ -3805,8 +3851,8 @@ export const createFolder = withAuth(async (
       parent_folder_id: parentFolderId,
       entity_id: hasEntityScope ? entityId : null,
       entity_type: hasEntityScope ? entityType : null,
-      is_client_visible: isClientVisible,
       created_by: user.user_id,
+      ...folderAudience.columns,
     });
   } catch (error) {
     console.error('Error creating folder:', error);

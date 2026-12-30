@@ -3,6 +3,7 @@ import { v5 as uuidv5 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
 import { AMP_BILLING_TABLES, type AmpEntityType } from '@alga-psa/migration-spec';
 import { MIGRATION_PHASE_ORDER } from '../types';
+import { audienceColumns } from '@alga-psa/shared/lib/documentCreationAudience';
 import { narrowestAudience } from './documentAudience';
 import { linkedEntityType } from './documentTargetTypes';
 import { SET_ASIDE, importNote } from './seededRowMatching';
@@ -58,19 +59,18 @@ export async function settleFolder(trx: Knex.Transaction, context: ApplierContex
   if (native.parent_folder_id && !await folders().where({ folder_id: native.parent_folder_id }).first('folder_id')) native.parent_folder_id = null;
   // A package made before folders named their owner has one path many times. Those become one folder.
   const same = await folders().where({ folder_path: native.folder_path, entity_id: native.entity_id, entity_type: native.entity_type })
-    .first('folder_id', 'is_client_visible', ...(native.audience === undefined ? [] : ['audience']));
+    .first('folder_id', 'is_client_visible', 'audience');
   if (!same) return null;
-  // A combined folder is for those who saw each of them.
-  const audience = native.audience === undefined ? undefined : narrowestAudience(same.audience, native.audience);
-  const is_client_visible = audience === undefined
-    ? same.is_client_visible && native.is_client_visible === true
-    : audience === 'requester';
-  if ((audience !== same.audience || is_client_visible !== same.is_client_visible)
+  // A combined folder is for those who saw each of them. A package made before audiences carries only the flag:
+  // it can narrow `requester` to `organization_private`, and otherwise leaves the stored audience as it is.
+  const audience = native.audience === undefined
+    ? (same.is_client_visible && native.is_client_visible === true ? 'requester'
+      : same.is_client_visible ? 'organization_private' : same.audience)
+    : narrowestAudience(same.audience, native.audience);
+  const columns = audienceColumns(audience);
+  if ((columns.audience !== same.audience || columns.is_client_visible !== same.is_client_visible)
     && !await context.wasThereBefore(trx, 'document_folders', same.folder_id)) {
-    await folders().where({ folder_id: same.folder_id }).update({
-      is_client_visible,
-      ...(audience === undefined ? {} : { audience }),
-    });
+    await folders().where({ folder_id: same.folder_id }).update({ ...columns });
   }
   return { targetEntityType: 'document_folders', targetEntityId: same.folder_id, matchedExisting: true };
 }

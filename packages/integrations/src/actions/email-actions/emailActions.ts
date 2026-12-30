@@ -1,5 +1,6 @@
 'use server'
 
+import { visibilityAudienceColumns } from '@alga-psa/shared/lib/documentCreationAudience';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { publishTicketUpdate } from '@alga-psa/event-bus/ticket-live-updates';
@@ -249,6 +250,7 @@ export const processEmailAttachment = withAuth(async (
       file_size: input.attachmentData.size,
       content_type: input.attachmentData.contentType,
       source: 'email_attachment',
+      ...visibilityAudienceColumns(false),
       metadata: {
         emailId: input.emailId,
         attachmentId: input.attachmentId,

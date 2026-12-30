@@ -3,6 +3,7 @@
  * Business logic for knowledge base article API operations
  */
 
+import { visibilityAudienceColumns } from '@alga-psa/shared/lib/documentCreationAudience';
 import { randomUUID } from 'crypto';
 import { BaseService, ServiceContext, ListResult, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
@@ -386,7 +387,8 @@ export class KbArticleService extends BaseService<any> {
       created_by: context.userId,
       order_number: 0,
       folder_path: '/Knowledge Base',
-      is_client_visible: false,
+      // System writer: a KB document starts internal; syncKbArticleClientVisibility derives it on publish.
+      ...visibilityAudienceColumns(false),
       entered_at: now,
       updated_at: now,
     });

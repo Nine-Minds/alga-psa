@@ -1,3 +1,4 @@
+import type { AudienceColumns } from '@alga-psa/types';
 import { CONTENT_AUDIENCES, isContentAudience, type ContentAudience } from './contentAudience';
 
 /**
@@ -64,6 +65,9 @@ export type DocumentCreationAudienceResult =
  * requester case: a client-visible folder is `requester` even if its `audience` was never updated, and a hidden
  * folder is never `requester` even if a stale `audience` says so. `shared_it` and `organization_private` come
  * from `audience`. When both columns agree this is exactly `audience`.
+ *
+ * S4: every folder writer now stores both columns through `audienceColumns`, so for rows written from here on the
+ * two always agree and this reconciliation is redundant. It stays for rows written before S4 (S5 removes it).
  */
 export function folderAudienceForCreation(
   folder: { audience?: unknown; is_client_visible?: unknown } | null | undefined,
@@ -94,4 +98,24 @@ export function resolveDocumentCreationAudience(input: DocumentCreationAudienceI
 
   if (audience === 'shared_it' && !canHoldSharedIt) return { ok: false, refusal: 'shared_it_unavailable' };
   return { ok: true, audience };
+}
+
+/**
+ * The one place the two stored columns are paired: `is_client_visible === (audience === 'requester')`.
+ * Every document and folder writer (inserts and updates alike) spreads this instead of writing either
+ * column; `DocumentInsert`, `DocumentUpdate` and `DocumentFolderInsert` omit both columns from the row
+ * shape, so a hand-written `is_client_visible` does not compile. When `is_client_visible` becomes derived
+ * in the database (S5), deleting the second line is the whole change.
+ */
+export function audienceColumns(audience: ContentAudience): AudienceColumns {
+  return { audience, is_client_visible: audience === 'requester' } as AudienceColumns;
+}
+
+/**
+ * Audience columns for a writer with no human author (email, telephony, meeting artifacts, invoices, asset
+ * custody, KB sync) that today decides only "client-visible or not". `true` is `requester`, `false` is
+ * `organization_private`; such a writer never produces `shared_it`.
+ */
+export function visibilityAudienceColumns(clientVisible: boolean): AudienceColumns {
+  return audienceColumns(clientVisible ? 'requester' : 'organization_private');
 }

@@ -1,4 +1,4 @@
-import type { IDocument } from '@alga-psa/types';
+import type { DocumentInsert, DocumentUpdate, IDocument } from '@alga-psa/types';
 import { requireTenantId, tenantDb } from '@alga-psa/db';
 import type { Knex } from 'knex';
 
@@ -62,7 +62,7 @@ const Document = {
         }
     },
 
-    insert: async (knexOrTrx: Knex | Knex.Transaction, document: IDocument): Promise<Pick<IDocument, "document_id">> => {
+    insert: async (knexOrTrx: Knex | Knex.Transaction, document: DocumentInsert): Promise<Pick<IDocument, "document_id">> => {
         try {
             const tenant = document.tenant || await requireTenantId(knexOrTrx);
             const [document_id] = await tenantDb(knexOrTrx, tenant).table<IDocument>('documents')
@@ -75,7 +75,7 @@ const Document = {
         }
     },
 
-    update: async (knexOrTrx: Knex | Knex.Transaction, document_id: string, document: Partial<IDocument>): Promise<void> => {
+    update: async (knexOrTrx: Knex | Knex.Transaction, document_id: string, document: DocumentUpdate): Promise<void> => {
         try {
             const tenant = await requireTenantId(knexOrTrx);
             const { tenant: _, ...updateData } = document;
