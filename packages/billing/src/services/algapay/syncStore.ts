@@ -861,7 +861,7 @@ function buildSyncTx(
                 .andOn('paid.connection_id', '=', 'successor.connection_id');
             })
             .where({ 'successor.tenant': tenant, 'successor.connection_id': connectionId })
-            .whereColumn('successor.command_id', 'algapay_command_outbox.command_id')
+            .whereRaw('?? = ??', ['successor.command_id', 'algapay_command_outbox.command_id'])
             .whereRaw("paid.outcome_evidence->'contradictory_success' IS NOT NULL")
             .select(trx.raw('1')),
         );
