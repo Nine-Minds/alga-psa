@@ -2154,6 +2154,7 @@
     "columns": {
       "title": "Colonne",
       "hidden": "Nascoste",
+      "someHidden": "Alcune colonne sono nascoste",
       "alwaysShown": "Sempre visibile",
       "move": "Sposta {{column}}: trascina o usa i tasti freccia su e giù",
       "moved": "{{column}}, posizione {{position}} di {{total}}"

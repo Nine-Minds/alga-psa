@@ -1069,10 +1069,10 @@
         "pinLabel": "Fissa nella schermata dei ticket",
         "pinHelp": "Le bacheche fissate hanno una scheda permanente nella schermata dei ticket. Le bacheche non fissate restano raggiungibili da \"Tutti i ticket\" e dal filtro delle bacheche.",
         "savedView": "Visualizzazione salvata",
-        "inheritsTenant": "Eredita i valori predefiniti del tenant",
+        "inheritsTenant": "Vista predefinita per tutti",
         "openBoard": "Apri questa bacheca",
-        "resetToTenant": "Reimposta al valore predefinito del tenant",
-        "arrangeNote": "Organizza la visualizzazione di questa bacheca direttamente nella bacheca, quindi salvala dal menu \"Visualizzazione\".",
+        "resetToTenant": "Ripristina per questa bacheca la vista predefinita per tutti",
+        "arrangeNote": "Organizza la visualizzazione di questa bacheca direttamente nella bacheca, quindi apri lì il pulsante della vista e scegli \"Salva come vista predefinita di questa bacheca\".",
         "preview": "Anteprima",
         "summary": {
           "openOnly": "Solo aperti",

@@ -268,7 +268,7 @@ function getManagedTicketStatusValidationError(
  * One line describing what a board's stored view actually does, e.g.
  * "Open only \u00b7 sorted by Due date \u00b7 6 columns \u00b7 density 40".
  *
- * The explicit "Inherits tenant defaults" for a NULL document matters: an empty
+ * The explicit "Default for everyone" for a NULL document matters: an empty
  * summary would read as "this board has no view", which is indistinguishable to
  * a reader from "this board's view is empty". Inheriting is a decision, and the
  * summary says so.
@@ -285,7 +285,7 @@ function describeBoardSavedView(
   tTickets: TranslateWithOptions
 ): string {
   const inherits = () =>
-    t('ticketing.boards.appearance.inheritsTenant', { defaultValue: 'Inherits tenant defaults' });
+    t('ticketing.boards.appearance.inheritsTenant', { defaultValue: 'Default for everyone' });
 
   if (!view) {
     return inherits();
@@ -2418,7 +2418,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                   <p className="mt-2 text-xs text-muted-foreground">
                     {t(
                       'ticketing.boards.appearance.arrangeNote',
-                      "Arrange this board's view on the board itself, then save it from the View menu."
+                      "Arrange this board's view on the board itself, then open the view button there and choose \"Save as this board's default\"."
                     )}
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -2445,7 +2445,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                         await fetchBoards();
                       }}
                     >
-                      {t('ticketing.boards.appearance.resetToTenant', 'Reset to tenant default')}
+                      {t('ticketing.boards.appearance.resetToTenant', 'Reset this board to the default for everyone')}
                     </Button>
                   </div>
                 </div>

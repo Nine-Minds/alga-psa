@@ -17,10 +17,33 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
 }));
 
 import { useUserPreferencesBatch } from '@alga-psa/user-composition/hooks';
+import type { ProjectStatus } from '@alga-psa/types';
+import { getKanbanStatusIdentity, normalizeHiddenStatusIds, projectKanbanHiddenStatusesKey, toggleHiddenStatusId } from '../lib/kanbanPreferences';
 import { ProjectViewMenu, PROJECT_VIEW_MENU_PREFERENCES } from './ProjectViewMenu';
 
+const HIDDEN_KEY = projectKanbanHiddenStatusesKey('p1');
+const status = (id: string, more: Partial<ProjectStatus>) =>
+  ({ project_status_mapping_id: `map-${id}`, status_id: id, name: id, is_standard: false, ...more }) as ProjectStatus;
+const STATUSES = [
+  status('todo', { name: 'To do', color: '#123456' }),
+  status('doing', { name: 'Doing', custom_name: 'In progress' }),
+  status('done', { name: 'Done', is_standard: true, standard_status_id: 'std-done' }),
+];
+
 function Project({ viewMode }: { viewMode: 'kanban' | 'list' | 'gantt' }) {
-  return <ProjectViewMenu viewMode={viewMode} preferences={useUserPreferencesBatch(PROJECT_VIEW_MENU_PREFERENCES)} />;
+  const preferences = useUserPreferencesBatch([...PROJECT_VIEW_MENU_PREFERENCES, { key: HIDDEN_KEY, defaultValue: [] as string[], debounceMs: 300 }]);
+  const hidden = preferences[HIDDEN_KEY];
+  return (
+    <ProjectViewMenu
+      viewMode={viewMode}
+      preferences={preferences}
+      board={{
+        statuses: STATUSES,
+        hiddenStatusIdentities: new Set(normalizeHiddenStatusIds(hidden.value)),
+        onToggleStatus: (status) => hidden.setValue((prev: string[]) => toggleHiddenStatusId(prev, getKanbanStatusIdentity(status))),
+      }}
+    />
+  );
 }
 
 const byId = (id: string) => document.getElementById(`project-view-menu-${id}`)!;
@@ -68,14 +91,16 @@ describe('ProjectViewMenu', () => {
       'project_kanban_sticky_status_names',
       'project_list_density_level',
       'project_gantt_settings',
+      'project_kanban_hidden_statuses:p1',
     ]);
     await waitFor(() => expect((byId('density-increase') as HTMLButtonElement).disabled).toBe(true));
     expect(screen.getAllByRole('checkbox').every((option) => (option as HTMLInputElement).checked)).toBe(true);
+    expect(document.querySelector('[data-automation-id="project-view-menu-dirty-dot"]')).toBeNull();
   });
 
   it('kanban: sets the column width, the pinned header and the status names by keyboard', async () => {
     const user = await openAs('kanban');
-    expect(labels()).toEqual(['Pin header to top', 'Show sticky status names']);
+    expect(labels()).toEqual(['Pin header to top', 'Show sticky status names', 'To do', 'In progress', 'Done']);
 
     await tabTo(user, byId('density-increase'));
     await user.keyboard('{Enter}');
@@ -86,6 +111,25 @@ describe('ProjectViewMenu', () => {
     await tabTo(user, byId('sticky-status-names'));
     await user.keyboard(' ');
     await saved('project_kanban_sticky_status_names', true);
+  });
+
+  it('kanban: hides and shows a board column by keyboard, and keeps those hidden in other phases', async () => {
+    server.stored = { [HIDDEN_KEY]: ['other-phase', 'doing'] };
+    const user = await openAs('kanban');
+    await waitFor(() => expect(labels()).toEqual(['Pin header to top', 'Show sticky status names', 'To do', 'Done', 'In progress']));
+    expect(byId('trigger').title).toBe('Some columns are hidden');
+    // The project sets the order of the columns, so none can be moved.
+    expect(document.querySelector('[id$="-move"]')).toBeNull();
+
+    await tabTo(user, byId('column-map-done'));
+    await user.keyboard(' ');
+    // The stored id is the status, not the row that places it in a phase.
+    await saved(HIDDEN_KEY, ['other-phase', 'doing', 'std-done']);
+    expect(document.activeElement).toBe(byId('column-map-done'));
+    await user.keyboard(' ');
+    await user.click(byId('column-map-doing'));
+    await saved(HIDDEN_KEY, ['other-phase']);
+    expect(document.querySelector('[data-automation-id="project-view-menu-dirty-dot"]')).toBeNull();
   });
 
   it('list: sets the density', async () => {

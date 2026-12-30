@@ -2253,8 +2253,7 @@
     "ui-raw-label": 5
   },
   "packages/projects/src/components/ProjectDetail.tsx": {
-    "ui-list-view-control": 1,
-    "ui-raw-button": 2
+    "ui-raw-button": 1
   },
   "packages/projects/src/components/ProjectDetailsEdit.tsx": {
     "ui-dialog-footer": 2,

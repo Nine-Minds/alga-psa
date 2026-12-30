@@ -52,7 +52,7 @@ export const InternalConversationComposer = forwardRef<ConversationComposerHandl
     if (state.phase === 'loadFailed') {
       return (
         <div className="flex flex-wrap items-center gap-toolbar">
-          <Alert variant="destructive">
+          <Alert variant="destructive" className="w-auto">
             <AlertDescription>{t('navigator.composer.loadFailed')}</AlertDescription>
           </Alert>
           <Button id={`${id}-reload-draft`} type="button" variant="outline" onClick={() => void session.load()}>

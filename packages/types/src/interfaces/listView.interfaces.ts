@@ -35,10 +35,12 @@ export interface ListViewColumns {
 export interface ListColumn {
   /** The table's column id. Saved views store it, so it never changes. */
   id: string;
-  /** Translation key in the catalog's namespace. Empty for a `fixed` column, which is not listed. */
+  /** Translation key in the catalog's namespace. Empty for a `fixed` column, which is not listed, and for a name people gave. */
   labelKey: string;
-  /** English text behind `labelKey`. */
+  /** English text behind `labelKey`, or the name people gave. */
   label: string;
+  /** Colour people gave the column, such as the status of a board column. A dot before the name. */
+  color?: string;
   /** Names the record: listed and movable, but always shown. */
   required?: boolean;
   /** Keeps its end of the table and is not listed: the checkbox column, the row menu. */
@@ -53,6 +55,8 @@ export interface ListColumnCatalog {
   namespace: string;
   /** In default order. */
   columns: readonly ListColumn[];
+  /** The order is set elsewhere for everyone, as on a board: columns show and hide, but do not move. */
+  fixedOrder?: boolean;
 }
 
 export interface ListViewSettings<F = Record<string, unknown>> {

@@ -2154,6 +2154,7 @@
     "columns": {
       "title": "Kolomme",
       "hidden": "Versteek",
+      "someHidden": "Sommige kolomme is versteek",
       "alwaysShown": "Altyd sigbaar",
       "move": "Skuif {{column}}: sleep, of gebruik die op- en af-pyltjiesleutels",
       "moved": "{{column}}, posisie {{position}} van {{total}}"

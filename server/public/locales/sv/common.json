@@ -2143,6 +2143,7 @@
     "columns": {
       "title": "Kolumner",
       "hidden": "Dolda",
+      "someHidden": "Vissa kolumner är dolda",
       "alwaysShown": "Visas alltid",
       "move": "Flytta {{column}}: dra eller använd uppåt- och nedåtpilen",
       "moved": "{{column}}, plats {{position}} av {{total}}"

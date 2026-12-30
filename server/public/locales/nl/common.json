@@ -2154,6 +2154,7 @@
     "columns": {
       "title": "Kolommen",
       "hidden": "Verborgen",
+      "someHidden": "Sommige kolommen zijn verborgen",
       "alwaysShown": "Altijd zichtbaar",
       "move": "{{column}} verplaatsen: sleep of gebruik de pijltoetsen omhoog en omlaag",
       "moved": "{{column}}, positie {{position}} van {{total}}"

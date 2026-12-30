@@ -793,7 +793,9 @@ filter. A control is as wide as its longest text, up to a limit, so choosing a v
 nothing. The name stays available on hover and to a screen reader.
 
 **Reset** clears the search and every filter. It shows only while one of them is active,
-and keeps its place while hidden, so the toolbar does not jump.
+and keeps its place while hidden, so the toolbar does not jump. Behind the Filters button there is
+little room, so there a hidden Reset takes none, and search and the view controls stay on one line
+longer.
 
 **Chips.** While the filters are behind the button, one chip under the row stands for each
 active filter, with its own clear, because a closed panel hides what is set. A filter in
@@ -900,8 +902,9 @@ the screens still to migrate.
 ## List view control
 
 A list has one button for how it looks: saved views, columns and density. It is `ListViewMenu`
-from `@alga-psa/list-views/components`, and it stands last in the filter row. A list has no
-second button for any of these.
+from `@alga-psa/list-views/components`, and it stands last in the filter row. Only a
+[view switcher](#view-switcher) stands after it, on a page without a heading row for it, such as a
+project's page. A list has no second button for any of these.
 
 ```tsx
 const columns = useListColumns(INVOICE_LIST_COLUMNS, opened);       // optional
@@ -917,7 +920,8 @@ const listViews = useListViews({ adapter, live, onApply, … });
 Without saved views it says "View". A dot before the name means the list has changed since the view
 was saved, or, with no view applied, that it differs from the default view. Search text and the
 page never count as a change. The default view keeps no column widths, because the table remembers
-those per person, so a resized column counts only while a saved view is applied.
+those per person, so a resized column counts only while a saved view is applied. Without saved views
+the dot means that a column is hidden.
 
 **The panel**, in this order:
 
@@ -929,8 +933,8 @@ those per person, so a resized column counts only while a saved view is applied.
 | "Save changes to …", "Discard changes" | across the bottom | something has changed |
 | "Save as new view…" | across the bottom | the list has saved views |
 
-With only one half the panel is as wide as that half. In a narrow window the halves stand one under
-the other.
+Without saved views the display part takes the left side, beside the columns. With only one half the
+panel is as wide as that half. In a narrow window the halves stand one under the other.
 
 ### Columns in the panel
 
@@ -941,6 +945,8 @@ the other.
 - The column that names the record is `required`: listed and ticked, but it can't be hidden ("Always
   shown"). It moves like every other column, so another one can stand first.
 - The checkbox column and the row menu are `fixed`: not listed. They stay at the two ends.
+- The status columns of a board use the same rows. Their order belongs to the project, so the catalog
+  is `fixedOrder`: checkboxes without handles. A status with a colour shows it as a dot (`color`).
 
 ### Two kinds of default
 
@@ -968,8 +974,8 @@ for a board and for everyone (`defaults`).
 - If a list needs something the control lacks, add it to the control for every list.
 
 **A screen without saved views** leaves out `controller`. A project's page does: its panel holds the
-settings of the open view (Kanban, List or Timeline), and each is remembered for the person. The
-switcher between the views stays outside, because it chooses the view and the button says how the view
+settings of the open view (Kanban, List or Timeline), and each is remembered for the person. On
+Kanban that includes which status columns show. The switcher between the views stays outside, because it chooses the view and the button says how the view
 looks. The operator decided on 2026-12-30 that this page gets no saved views: "No, just the current
 buttons and remembering user's preference - the current".
 

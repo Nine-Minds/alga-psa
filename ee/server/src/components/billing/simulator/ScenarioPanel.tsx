@@ -7,10 +7,10 @@ import { ChevronRight } from "lucide-react";
 import { CurrencyInput } from "@alga-psa/ui/components/CurrencyInput";
 import { NumericInput } from "@alga-psa/ui/components/NumericInput";
 import { Badge } from "@alga-psa/ui/components/Badge";
+import { Label } from "@alga-psa/ui/components/Label";
 import { Button } from "@alga-psa/ui/components/Button";
 import { CreateButton } from "@alga-psa/ui/components/CreateButton";
 import { DatePicker } from "@alga-psa/ui/components/DatePicker";
-import { Label } from "@alga-psa/ui/components/Label";
 import { UnitOfMeasureInput } from "@alga-psa/ui/components/UnitOfMeasureInput";
 import { currencyFractionDigits, toCalendarDateString } from "@alga-psa/core";
 import { labelForUnitCode } from "@alga-psa/core/unitOfMeasure";
@@ -1318,10 +1318,15 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                             </select>
                           </label>
                           {offersPricingBasis && (
-                            <Label size="sm" className={cn(fieldLabelClass, "leading-normal")}>
-                              {tCatalog("fixedConfig.pricingBasis.label", {
-                                defaultValue: "How does this service price?",
-                              })}
+                            <div className={fieldLabelClass}>
+                              <Label
+                                htmlFor={`scenario-pricing-basis-${line.key}-${serviceIndex}`}
+                                className="!text-[11px] !leading-normal"
+                              >
+                                {tCatalog("fixedConfig.pricingBasis.label", {
+                                  defaultValue: "How does this service price?",
+                                })}
+                              </Label>
                               <select
                                 id={`scenario-pricing-basis-${line.key}-${serviceIndex}`}
                                 className={fieldClass}
@@ -1345,13 +1350,18 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                   })}
                                 </option>
                               </select>
-                            </Label>
+                            </div>
                           )}
                           {billsPerUnit && (
-                            <Label size="sm" className={cn(fieldLabelClass, "leading-normal")}>
-                              {t("wizardFixed.services.recurringQuantityLabel", {
-                                defaultValue: "Recurring quantity",
-                              })}
+                            <div className={fieldLabelClass}>
+                              <Label
+                                htmlFor={`scenario-unit-quantity-${line.key}-${serviceIndex}`}
+                                className="!text-[11px] !leading-normal"
+                              >
+                                {t("wizardFixed.services.recurringQuantityLabel", {
+                                  defaultValue: "Recurring quantity",
+                                })}
+                              </Label>
                               <NumericInput
                                 id={`scenario-unit-quantity-${line.key}-${serviceIndex}`}
                                 maxDecimals={0}
@@ -1371,7 +1381,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                   });
                                 }}
                               />
-                            </Label>
+                            </div>
                           )}
                           {service.item_kind === "product" && (
                             <label className="flex flex-col gap-1 text-[11px] text-[rgb(var(--color-text-500))]">

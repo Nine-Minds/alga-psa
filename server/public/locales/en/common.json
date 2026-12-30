@@ -2154,6 +2154,7 @@
     "columns": {
       "title": "Columns",
       "hidden": "Hidden",
+      "someHidden": "Some columns are hidden",
       "alwaysShown": "Always shown",
       "move": "Move {{column}}: drag, or use the up and down arrow keys",
       "moved": "{{column}}, position {{position}} of {{total}}"

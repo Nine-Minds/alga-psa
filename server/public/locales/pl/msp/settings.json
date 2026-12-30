@@ -1075,10 +1075,10 @@
         "pinLabel": "Przypnij do ekranu zgłoszeń",
         "pinHelp": "Przypięte tablice mają stałą kartę na ekranie zgłoszeń. Nieprzypięte tablice pozostają dostępne z widoku \"Wszystkie zgłoszenia\" oraz z filtra tablic.",
         "savedView": "Zapisany widok",
-        "inheritsTenant": "Dziedziczy domyślne ustawienia organizacji",
+        "inheritsTenant": "Domyślny dla wszystkich",
         "openBoard": "Otwórz tę tablicę",
-        "resetToTenant": "Przywróć domyślny widok organizacji",
-        "arrangeNote": "Ustaw widok tej tablicy bezpośrednio na tablicy, a następnie zapisz go w menu \"Widok\".",
+        "resetToTenant": "Przywróć tej tablicy widok domyślny dla wszystkich",
+        "arrangeNote": "Ustaw widok tej tablicy bezpośrednio na tablicy, a następnie otwórz tam przycisk widoku i wybierz \"Zapisz jako domyślny dla tej tablicy\".",
         "preview": "Podgląd",
         "summary": {
           "openOnly": "Tylko otwarte",

@@ -1069,10 +1069,10 @@
         "pinLabel": "Épingler à l'écran des tickets",
         "pinHelp": "Les tableaux épinglés disposent d'un onglet permanent sur l'écran des tickets. Les tableaux non épinglés restent accessibles depuis « Tous les tickets » et le filtre de tableaux.",
         "savedView": "Vue enregistrée",
-        "inheritsTenant": "Hérite des valeurs par défaut du locataire",
+        "inheritsTenant": "Vue par défaut pour tout le monde",
         "openBoard": "Ouvrir ce tableau",
-        "resetToTenant": "Réinitialiser à la valeur par défaut du locataire",
-        "arrangeNote": "Organisez la vue de ce tableau directement sur le tableau, puis enregistrez-la depuis le menu « Affichage ».",
+        "resetToTenant": "Rétablir pour ce tableau la vue par défaut pour tout le monde",
+        "arrangeNote": "Organisez la vue de ce tableau directement sur le tableau, puis ouvrez-y le bouton de la vue et choisissez « Enregistrer comme vue par défaut de ce tableau ».",
         "preview": "Aperçu",
         "summary": {
           "openOnly": "Ouverts uniquement",

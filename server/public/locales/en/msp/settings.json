@@ -1069,10 +1069,10 @@
         "pinLabel": "Pin to the tickets screen",
         "pinHelp": "Pinned boards get a permanent tab on the tickets screen. Unpinned boards stay reachable from All tickets and the board filter.",
         "savedView": "Saved view",
-        "inheritsTenant": "Inherits tenant defaults",
+        "inheritsTenant": "Default for everyone",
         "openBoard": "Open this board",
-        "resetToTenant": "Reset to tenant default",
-        "arrangeNote": "Arrange this board's view on the board itself, then save it from the View menu.",
+        "resetToTenant": "Reset this board to the default for everyone",
+        "arrangeNote": "Arrange this board's view on the board itself, then open the view button there and choose \"Save as this board's default\".",
         "preview": "Preview",
         "summary": {
           "openOnly": "Open only",

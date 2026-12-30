@@ -2024,6 +2024,9 @@ By the operator on 2026-12-29 and 2026-12-30:
   controls, pin headers, all those view controls."
 - A project's page gets no saved views: "No, just the current buttons and remembering user's
   preference - the current".
+- On a project's page the search, the filters, the view button and the view switcher share one row, in
+  that order. The menu that hides Kanban status columns moves into the panel, beside the other
+  settings, with the checkboxes the lists use.
 - The column that names the record can't be hidden, the checkbox and row menu columns stay at the
   ends, and a saved view is never rewritten.
 
@@ -2065,7 +2068,7 @@ By the operator on 2026-12-30, for the card that gave this screen saved views an
 | Project page, Kanban (`ProjectDetail`) | Loose zoom, pin header and sticky status names | `project_kanban_zoom_level`, `project_header_pinned`, `project_kanban_sticky_status_names` | Column width, display |
 | Project page, List | Loose spacing and pin header | `project_list_density_level`, `project_header_pinned` | Density, display |
 | Project page, Timeline (`ProjectGanttView`) | Loose pin header; scale and "Display options" in the chart toolbar | `project_gantt_settings`, `project_header_pinned` | Scale, display |
-| Project page, Kanban status columns | "Columns" popover over the board | A preference per project | Unchanged, open |
+| Project page, Kanban status columns | "Columns" popover over the board | `project_kanban_hidden_statuses:<project>` | Columns, without reordering |
 | Project page, phases panel | A handle on the edge of the panel | `project_phases_panel_visible` | Unchanged: not a view control |
 | Project template (`TemplateEditor`) | Loose zoom, pin header and sticky status names | Preferences | Unchanged, open |
 | Bucket usage report (`ContractReports`) | "Columns" with checkboxes and reset | A preference | Unchanged, open |
@@ -2077,7 +2080,6 @@ button beside the shared one. "Today", the legend and export act on the chart an
 
 | Question | Proposal |
 |---|---|
-| Kanban status columns: which show is about this board, but they have a button of their own | Move them into the panel |
 | Task list of a project: `TaskListView` hides columns by width and has "Show all" | Choose its columns in the panel, without moving it to `DataTable` |
 | Project templates show the same loose controls | Give the template editor the project page's panel |
 
@@ -2101,10 +2103,10 @@ every `ViewDensityControl`.
 | `TicketViewMenu` | 2 | – | Deleted |
 | `ListColumnChooser` | 1 | – | Deleted |
 | `AssetDashboardClient` | 1 | 0 | |
-| `ProjectDetail` | 2 | 1 | Kanban status columns. They are columns of a board, not of a table, so a false positive until the question above is answered |
+| `ProjectDetail` | 2 | 0 | |
 | `KanbanZoomControl` | 1 | 1 | Used by the template editor |
 | `ContractReports` | 1 | 1 | The bucket usage report |
-| **Total** | **8 in 6 files** | **3 in 3 files** | |
+| **Total** | **8 in 6 files** | **2 in 2 files** | |
 
 The rule can't see a button whose text comes from a prop or from another file.
 
@@ -2122,6 +2124,9 @@ counted.
   view applied. "Save changes" and "Discard changes" show only when there is something to save or
   discard.
 - **Wording:** "My default" is now "My start view". "Tenant default" is now "Default for everyone".
+- **Board settings, "Saved view" box:** the same words as in the panel. The help text names the view
+  button and "Save as this board's default" instead of the "View" menu, and the button says "Reset this
+  board to the default for everyone".
 - **Tickets:** columns also move by keyboard. Title is listed as always shown,
   and it can be moved.
 - **Clients and contacts:** a handle replaces the up and down buttons.
@@ -2129,7 +2134,12 @@ counted.
   names in the table's header, so they are translated.
 - **Project page:** zoom, spacing, pin header, sticky status names, and the timeline's scale and
   display options are in the panel. The pin and the sticky names are checkboxes with a text now, not
-  bare icons. The view switcher has the row above the filters to itself.
+  bare icons. The view switcher stands in the filter row, after the view button.
+- **Kanban status columns:** the eye button over the board is gone. The panel lists the columns with
+  checkboxes, hidden ones below. A dot on the view button replaces the number of hidden columns.
+  "Show all" is gone from the menu; the board still offers it when every column is hidden.
+- **Every list with its filters behind the Filters button:** Reset takes room only while it shows, and
+  search narrows to 150 px before the view controls go to a second line (260 px before).
 
 ## Dialogs and forms
 
