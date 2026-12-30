@@ -60,6 +60,11 @@ function audienceLabel(t: Translate, audience: Conversation['audience']) {
   return audience === 'organization_private' ? t('navigator.privateAudience') : t('navigator.sharedAudience');
 }
 
+function composerAudienceLabel(t: Translate, kind?: Conversation['kind'], audience?: Conversation['audience']) {
+  if (kind === 'internal' && audience !== undefined) return audienceLabel(t, audience);
+  return undefined;
+}
+
 interface NavigatorProps {
   id: string;
   ticketId: string;
@@ -614,7 +619,7 @@ function ConversationDestination({
             id={`${id}-composer`}
             ticketId={ticketId}
             conversationId={conversationId}
-            audienceLabel={conversation?.kind === 'internal' ? audienceLabel(t, conversation.audience) : undefined}
+            audienceLabel={composerAudienceLabel(t, conversation?.kind, conversation?.audience)}
             api={namedConversations}
             messages={view.messages}
             maxFileBytes={view.maxFileBytes ?? 0}
