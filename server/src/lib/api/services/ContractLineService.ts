@@ -2301,10 +2301,6 @@ export class ContractLineService extends BaseService<IContractLine> {
         .insert(await this.filterAuditFields(trx, contractLineData))
         .returning('*');
 
-      // Before the clone: a billing profile's cycle decides when the line is
-      // first billed, which dates any catalog price the clone saves.
-      await this.applyLineBillingProfile(trx, context, newContractLineId, data.billing_profile_id);
-
       // LEVERAGE: pattern template-clone-substrate — legacy clone path; see cloneTemplateLineToContract (alga-2026-0002371).
       // Clone services and configuration from template
       await cloneTemplateContractLine(trx, {
@@ -2316,6 +2312,7 @@ export class ContractLineService extends BaseService<IContractLine> {
         effectiveDate: data.start_date,
         amounts: templateAmounts,
       });
+      await this.applyLineBillingProfile(trx, context, newContractLineId, data.billing_profile_id);
 
       await syncRecurringServicePeriodsForContractLine(trx, {
         tenant: context.tenant,
