@@ -5424,7 +5424,25 @@
           "targetPending": "väntande",
           "failedPermanentDescription": "Rensningen i Xero stötte på ett permanent fel. Du kan försöka igen eller tvinga slutförande för att ta bort de lagrade autentiseringsuppgifterna och registrera åtgärden i granskningsloggen."
         },
-        "credentialsStoredDescription": "Klient-ID och klienthemlighet lagras säkert."
+        "credentialsStoredDescription": "Klient-ID och klienthemlighet lagras säkert.",
+        "ownApp": {
+          "description": "AlgaPSA ansluter via en Xero-app som tillhör ditt företag. Konfigurera den en gång och klicka sedan på ”Anslut Xero”.",
+          "stepsTitle": "Konfigurera din Xero-app",
+          "stepCreate": "Logga in på Xeros utvecklarportal, klicka på ”New app” och välj ”Web app”.",
+          "openPortal": "Öppna Xeros utvecklarportal",
+          "stepRedirect": "Ange företagets webbplats och omdirigerings-URI:n som visas nedan och skapa sedan appen.",
+          "stepCredentials": "Öppna appens sida ”Configuration”, kopiera klient-ID och generera en klienthemlighet. Xero visar hemligheten bara en gång.",
+          "stepSave": "Klistra in båda värdena i fälten nedan och spara dem.",
+          "redirectUriCopied": "Omdirigerings-URI kopierad",
+          "redirectUriCopyFailed": "Det gick inte att kopiera omdirigerings-URI:n."
+        },
+        "sharedApp": {
+          "title": "Delad AlgaPSA-app",
+          "optionDescription": "Du kan också ansluta utan en egen app. Xero begränsar hur många organisationer som kan länkas till den delade appen och kan därför neka anslutningen.",
+          "connect": "Anslut med den delade appen",
+          "connectedTitle": "Den delade AlgaPSA-appen används",
+          "connectedDescription": "Om du vill byta till din egen Xero-app kopplar du först från Xero och anger sedan dina autentiseringsuppgifter här. Den nya anslutningen behåller inte dina nuvarande mappningar."
+        }
       }
     },
     "stripe": {

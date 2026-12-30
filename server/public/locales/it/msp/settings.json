@@ -769,6 +769,10 @@
           "label": "Visibile nel portale clienti",
           "help": "Se disattivato, questa bacheca e i suoi ticket sono nascosti a tutti gli utenti del portale clienti, indipendentemente dai gruppi di contatti."
         },
+        "clientDefaultContactGroup": {
+          "label": "Condividi i nuovi ticket con il gruppo di contatti predefinito del cliente",
+          "help": "Se disattivato, i nuovi ticket di questa bacheca non vengono condivisi con il gruppo di contatti predefinito del cliente. Un gruppo scelto nel ticket si applica sempre."
+        },
         "defaultBoard": {
           "label": "Bacheca predefinita per i ticket del portale clienti",
           "help": "I nuovi ticket inviati dal portale clienti vengono assegnati a questa bacheca. Solo una bacheca può essere quella predefinita."
@@ -2961,6 +2965,7 @@
         "check_out": "collegamento al prestito o alla custodia dell’asset",
         "asset_holder": "chi li ha in uso",
         "inbound_defaults": "valori predefiniti dei ticket in entrata",
+        "contact_group_sharing": "la scelta di non condividere i nuovi ticket con il gruppo di contatti predefinito del cliente (queste bacheche arrivano con la condivisione attiva)",
         "calendar": "calendario in cui si trovano",
         "document_template": "modello di documento da cui sono stati creati",
         "service_request": "condizione della richiesta di servizio",

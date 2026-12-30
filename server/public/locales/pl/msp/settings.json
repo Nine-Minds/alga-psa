@@ -775,6 +775,10 @@
           "label": "Widoczna w portalu klienta",
           "help": "Gdy wyłączone, ta tablica i jej zgłoszenia są ukryte przed wszystkimi użytkownikami portalu klienta, niezależnie od grup kontaktów."
         },
+        "clientDefaultContactGroup": {
+          "label": "Udostępniaj nowe zgłoszenia domyślnej grupie kontaktów klienta",
+          "help": "Gdy wyłączone, nowe zgłoszenia na tej tablicy nie są udostępniane domyślnej grupie kontaktów klienta. Grupa wybrana w zgłoszeniu obowiązuje zawsze."
+        },
         "defaultBoard": {
           "label": "Domyślna tablica dla zgłoszeń z portalu klienta",
           "help": "Nowe zgłoszenia przesłane z portalu klienta trafiają na tę tablicę. Tylko jedna tablica może być domyślna."
@@ -2967,6 +2971,7 @@
         "check_out": "powiązanie z wydaniem lub przechowaniem zasobu",
         "asset_holder": "kto je ma",
         "inbound_defaults": "wartości domyślne zgłoszeń przychodzących",
+        "contact_group_sharing": "wybór, aby nie udostępniać nowych zgłoszeń domyślnej grupie kontaktów klienta (te tablice pojawią się z włączonym udostępnianiem)",
         "calendar": "kalendarz, w którym się znajdują",
         "document_template": "szablon dokumentu, z którego powstały",
         "service_request": "warunek dotyczący wniosku o usługę",

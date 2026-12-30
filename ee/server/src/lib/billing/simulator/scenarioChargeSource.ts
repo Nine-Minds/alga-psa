@@ -557,6 +557,8 @@ export class ScenarioChargeSource implements ContractChargeSource {
             ? (service.configuration_quantity ?? service.quantity)
             : service.quantity,
         service_base_rate: effective ? effective.rateCents : config.base_rate,
+        // A revision is authoritative, so the engine drops the custom rate too.
+        configuration_custom_rate: effective ? null : service.configuration_custom_rate,
         base_rate_basis: effective ? ("per_unit" as const) : (config.base_rate_basis ?? null),
         pricing_basis: isUnit(service) ? ("unit" as const) : null,
       }];
@@ -589,6 +591,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
           taxRateId: service.tax_rate_id,
           configurationId: service.config_id,
           configurationQuantity: service.configuration_quantity,
+          configurationCustomRate: service.configuration_custom_rate,
           baseRate: service.service_base_rate,
           baseRateBasis: service.base_rate_basis,
           pricingBasis: service.pricing_basis,

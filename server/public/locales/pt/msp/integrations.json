@@ -5424,7 +5424,25 @@
           "targetPending": "Pendente",
           "failedPermanentDescription": "A limpeza do provedor encontrou um erro permanente. Você pode tentar novamente ou finalizar à força para remover as credenciais armazenadas com um registro de auditoria."
         },
-        "credentialsStoredDescription": "O ID e o segredo do cliente são armazenados de forma segura."
+        "credentialsStoredDescription": "O ID e o segredo do cliente são armazenados de forma segura.",
+        "ownApp": {
+          "description": "O AlgaPSA se conecta por meio de um aplicativo Xero que pertence à sua empresa. Configure-o uma vez e clique em “Conecte o Xero”.",
+          "stepsTitle": "Configure seu aplicativo Xero",
+          "stepCreate": "Entre no portal do desenvolvedor da Xero, clique em “New app” e escolha “Web app”.",
+          "openPortal": "Abrir o portal do desenvolvedor da Xero",
+          "stepRedirect": "Informe o site da sua empresa e o URI de redirecionamento exibido abaixo e crie o aplicativo.",
+          "stepCredentials": "Abra a página “Configuration” do aplicativo, copie o ID do cliente e gere um segredo do cliente. O Xero mostra o segredo apenas uma vez.",
+          "stepSave": "Cole os dois valores nos campos abaixo e salve-os.",
+          "redirectUriCopied": "URI de redirecionamento copiado",
+          "redirectUriCopyFailed": "Não foi possível copiar o URI de redirecionamento."
+        },
+        "sharedApp": {
+          "title": "Aplicativo compartilhado do AlgaPSA",
+          "optionDescription": "Você também pode se conectar sem um aplicativo próprio. O Xero limita quantas organizações podem ser vinculadas ao aplicativo compartilhado e, por isso, pode recusar a conexão.",
+          "connect": "Conectar com o aplicativo compartilhado",
+          "connectedTitle": "Usando o aplicativo compartilhado do AlgaPSA",
+          "connectedDescription": "Para mudar para o seu próprio aplicativo Xero, desconecte o Xero primeiro e depois informe suas credenciais aqui. A nova conexão não mantém seus mapeamentos atuais."
+        }
       }
     },
     "stripe": {

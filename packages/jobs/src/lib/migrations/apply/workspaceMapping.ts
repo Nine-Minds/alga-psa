@@ -1295,6 +1295,7 @@ export const WORKSPACE_MAPPING = {
     image_document_package_record_id: 'image_document_id',
     image_file_package_record_id: 'image_file_id',
     image_hidden: 'image_hidden',
+    tax_unresolved: 'tax_unresolved',
   } },
   billing_profiles: { table: 'client_billing_profiles', key: 'billing_profile_id', columns: {
     organization_package_record_id: 'client_id',

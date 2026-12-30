@@ -711,7 +711,8 @@
       "prospectiveSeatHelp": "Användarlicenser debiteras med antal × enhetstaxa. Ändringar gäller från denna tjänsteperiodsgräns. Tidigare antal och prissättning bevaras.",
       "recurringUnits": "Återkommande användarlicenser/enheter",
       "semanticsEffectiveFrom": "Ändrad tjänsteprissättning och mätning gäller från",
-      "prospectiveSemanticsHelp": "Ändringar gäller från denna tjänsteperiodsgräns. Tidigare antal, mätning och prissättning bevaras. Om du ändrar datumet läses de tillämpliga inställningarna in på nytt för granskning."
+      "prospectiveSemanticsHelp": "Ändringar gäller från denna tjänsteperiodsgräns. Tidigare antal, mätning och prissättning bevaras. Om du ändrar datumet läses de tillämpliga inställningarna in på nytt för granskning.",
+      "upcomingRate": "{{rate}} gäller från {{date}}"
     },
     "title": "Avtalsrader",
     "rateProvenance": {

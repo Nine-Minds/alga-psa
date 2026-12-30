@@ -1372,6 +1372,8 @@ export const AMP_WORKSPACE_FIELDS = {
     /** The picture as the quote shows it; it outlives the document it came from. */
     image_file_package_record_id: { kind: 'reference', target: 'files' },
     image_hidden: { kind: 'flag' },
+    /** Taxable row whose tax could not be resolved; conversion recomputes it. */
+    tax_unresolved: { kind: 'flag' },
   },
   billing_profiles: {
     organization_package_record_id: { kind: 'reference', target: 'organizations', required: true },
