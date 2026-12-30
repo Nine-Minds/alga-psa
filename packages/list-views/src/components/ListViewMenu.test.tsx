@@ -430,6 +430,37 @@ describe('the columns, density and defaults in ListViewMenu', () => {
     expect(screen.getByLabelText('Pin header').getAttribute('aria-describedby')).toBe('project-view-menu-pin-header-hint');
   });
 
+  it('puts display beside the columns without saved views, and marks a hidden column', () => {
+    const onChange = vi.fn();
+    render(
+      <ListViewMenu
+        id="tickets-view-picker"
+        display={[{ id: 'pin-header', label: 'Pin header', checked: false, onChange: vi.fn() }]}
+        columns={{
+          catalog: {
+            namespace: 'common',
+            fixedOrder: true,
+            columns: [
+              { id: 'todo', labelKey: '', label: 'To do', color: '#123456' },
+              { id: 'done', labelKey: '', label: 'Done' },
+            ],
+          },
+          value: { columnVisibility: { todo: true, done: false }, columnOrder: ['todo', 'done'] },
+          onChange,
+        }}
+      />,
+    );
+    expect(dot()).not.toBeNull();
+    expect(byId('tickets-view-picker-trigger')?.title).toBe('Some columns are hidden');
+    openMenu();
+    const text = byId('tickets-view-picker-content')!.textContent!;
+    expect(text.indexOf('Display')).toBeLessThan(text.indexOf('Columns'));
+    expect(text.match(/Display/g)).toHaveLength(1);
+    expect(document.querySelector('[id$="-move"]')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Done'));
+    expect(onChange).toHaveBeenCalledWith({ columnVisibility: { todo: true, done: true }, columnOrder: ['todo', 'done'] });
+  });
+
   it('puts display options under the columns of a list that has both', () => {
     render(<List display={[{ id: 'totals', label: 'Totals row', checked: true, onChange: vi.fn() }]} />);
     openMenu();

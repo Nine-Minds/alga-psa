@@ -2180,6 +2180,7 @@
     "columns": {
       "title": "Kolumny",
       "hidden": "Ukryte",
+      "someHidden": "Niektóre kolumny są ukryte",
       "alwaysShown": "Zawsze widoczna",
       "move": "Przenieś kolumnę {{column}}: przeciągnij lub użyj klawiszy strzałek w górę i w dół",
       "moved": "{{column}}, pozycja {{position}} z {{total}}"

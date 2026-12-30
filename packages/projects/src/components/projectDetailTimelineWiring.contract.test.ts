@@ -95,9 +95,16 @@ describe('ProjectDetail timeline wiring', () => {
 
   it('gives the view menu the preferences it writes and the chart the settings among them', () => {
     expect(source).toContain('...PROJECT_VIEW_MENU_PREFERENCES,');
-    expect(source).toContain('<ProjectViewMenu viewMode={viewMode} preferences={prefs} />');
+    expect(source).toMatch(/<ProjectViewMenu\s+viewMode=\{viewMode\}\s+preferences=\{prefs\}/);
     expect(source).toContain('const { value: ganttSettings } = prefs[PROJECT_GANTT_SETTINGS_SETTING];');
     expect(source).toContain('settings={ganttSettings}');
+  });
+
+  it('keeps the filters, the view button and the switcher in one row, in that order', () => {
+    const row = source.slice(source.indexOf('<ListFilterToolbar\n          controller={taskFilterList}'));
+    const end = row.slice(0, row.indexOf('</>}'));
+    expect(end.indexOf('<ProjectViewMenu')).toBeGreaterThan(-1);
+    expect(end.indexOf('<ProjectViewMenu')).toBeLessThan(end.indexOf('<ViewSwitcher'));
   });
 
   it('accepts ?view=gantt as a deep link', () => {

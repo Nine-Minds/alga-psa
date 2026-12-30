@@ -8,6 +8,7 @@ import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ListViewSummary } from '@alga-psa/types';
 import type { ListViewsController } from '../hooks/useListViews';
+import { splitListColumns } from '../lib/listColumns';
 import { MENU_LINE, MENU_MUTED, MENU_ROW_BUTTON } from './listViewMenuClasses';
 import { ListViewMenuLook, type ListViewLook } from './ListViewMenuLook';
 import { ListViewMenuViews, type ListViewDefaults } from './ListViewMenuViews';
@@ -29,7 +30,7 @@ type DialogState<F> =
 
 /**
  * The one view button of a list, at the end of its filter row: saved views at the left, columns,
- * density and display at the right, saving below. A list joins with its `useListViews` controller,
+ * density and display at the right, saving below. Without saved views display stands at the left. A list joins with its `useListViews` controller,
  * a column catalog (`useListColumns`), or both. See "List view control" in
  * docs/ui/design_guidelines.md.
  */
@@ -37,13 +38,19 @@ export function ListViewMenu<F>({ id, controller, defaults, ...look }: ListViewM
   const { t } = useTranslation('common');
   const [open, setOpen] = useState(false);
   const [dialog, setDialog] = useState<DialogState<F>>({ kind: 'none' });
-  const { activeView, isChanged = false, isSaving = false, currentSearch = '' } = controller ?? {};
+  const { activeView, isSaving = false, currentSearch = '' } = controller ?? {};
+  // Without saved views there is nothing to compare with, but a hidden column may hide records.
+  const hiddenColumns = !controller && look.columns
+    ? splitListColumns(look.columns.catalog.columns, look.columns.value).hidden.filter((column) => !column.hiddenByDefault)
+    : [];
+  const isChanged = controller ? controller.isChanged : hiddenColumns.length > 0;
   // The panel gives the focus back to the button once it is gone. A dialog opened before that would
   // lose the focus; opened after it, it keeps the focus and returns it to the button.
   const nextDialog = useRef<DialogState<F> | null>(null);
   const dialogView = 'view' in dialog ? dialog.view : null;
   const hasLook = Boolean(look.columns || look.density || look.scale || look.display?.length);
-  const isSplit = Boolean(controller) && hasLook;
+  const isDisplayBeside = !controller && Boolean(look.columns && look.display?.length);
+  const isSplit = controller ? hasLook : isDisplayBeside;
 
   const closeDialog = () => setDialog({ kind: 'none' });
   const closeAnd = (run: () => void) => () => {
@@ -55,9 +62,11 @@ export function ListViewMenu<F>({ id, controller, defaults, ...look }: ListViewM
     setOpen(false);
   };
 
-  const changedText = activeView
-    ? t('listViews.changed.view', 'Changed since this view was saved')
-    : t('listViews.changed.default', 'Changed from the default view');
+  const changedText = !controller
+    ? t('listViews.columns.someHidden', 'Some columns are hidden')
+    : activeView
+      ? t('listViews.changed.view', 'Changed since this view was saved')
+      : t('listViews.changed.default', 'Changed from the default view');
   const buttonText = controller
     ? activeView?.name ?? t('listViews.defaultView', 'Default view')
     : t('listViews.view', 'View');
@@ -102,7 +111,7 @@ export function ListViewMenu<F>({ id, controller, defaults, ...look }: ListViewM
           className={`flex max-h-[var(--radix-popover-content-available-height)] max-w-[calc(100vw-1rem)] flex-col overflow-hidden p-0 ${isSplit ? 'w-[42.5rem]' : hasLook ? 'w-[25.5rem]' : 'w-80'}`}
         >
           {/* Side by side, each with its own scroll. In a narrow window one under the other, with one scroll. */}
-          <div className={`min-h-0 flex-1 overflow-y-auto ${isSplit ? 'sm:grid sm:grid-cols-[17rem_minmax(0,1fr)] sm:grid-rows-[minmax(0,1fr)] sm:overflow-hidden' : ''}`}>
+          <div className={`min-h-0 flex-1 overflow-y-auto ${isSplit ? `sm:grid sm:grid-rows-[minmax(0,1fr)] sm:overflow-hidden ${controller ? 'sm:grid-cols-[17rem_minmax(0,1fr)]' : 'sm:grid-cols-[15rem_minmax(0,1fr)]'}` : ''}`}>
             {controller && (
               <div className={`pb-1 ${isSplit ? 'sm:min-h-0 sm:overflow-y-auto' : ''}`}>
                 <ListViewMenuViews
@@ -115,9 +124,14 @@ export function ListViewMenu<F>({ id, controller, defaults, ...look }: ListViewM
                 />
               </div>
             )}
+            {isDisplayBeside && (
+              <div className="sm:min-h-0 sm:overflow-y-auto">
+                <ListViewMenuLook id={id} display={look.display} />
+              </div>
+            )}
             {hasLook && (
               <div className={isSplit ? `border-t sm:min-h-0 sm:overflow-y-auto sm:border-l sm:border-t-0 ${MENU_LINE}` : undefined}>
-                <ListViewMenuLook id={id} {...look} />
+                <ListViewMenuLook id={id} {...look} display={isDisplayBeside ? undefined : look.display} />
               </div>
             )}
           </div>

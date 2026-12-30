@@ -2154,6 +2154,7 @@
     "columns": {
       "title": "Colunas",
       "hidden": "Ocultas",
+      "someHidden": "Algumas colunas estão ocultas",
       "alwaysShown": "Sempre visível",
       "move": "Mover {{column}}: arraste ou use as teclas de seta para cima e para baixo",
       "moved": "{{column}}, posição {{position}} de {{total}}"

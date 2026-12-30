@@ -79,7 +79,6 @@ import { projectScreenOffers } from '../lib/projectSurface';
 import { HelpCircle, LayoutGrid, List, EyeOff, Eye, Receipt, GanttChart } from 'lucide-react';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
-import { Popover, PopoverTrigger, PopoverContent } from '@alga-psa/ui/components/Popover';
 import { generateKeyBetween } from 'fractional-indexing';
 import KanbanBoardSkeleton from '@alga-psa/ui/components/skeletons/KanbanBoardSkeleton';
 import { useUserPreferencesBatch } from '@alga-psa/user-composition/hooks';
@@ -3575,138 +3574,65 @@ export default function ProjectDetail({
       );
     }
 
-    // Kanban, list and timeline share the title, the switcher and the filters, so these
-    // stay in place when the view changes. How the open view looks is behind the view button.
+    // Kanban, list and timeline share one row: search, filters, the view button and the switcher.
+    // It stays in place when the view changes. How the open view looks is behind the view button.
     return (
       <div className="mb-4 space-y-3 flex-shrink-0">
-        <div className="flex justify-end">
-          <ViewSwitcher
-            currentView={viewMode}
-            onChange={(v) => setViewMode(v as ProjectViewMode)}
-            options={viewSwitcherOptions}
-          />
-        </div>
-
-        <ListFilterToolbar controller={taskFilterList} end={<ProjectViewMenu viewMode={viewMode} preferences={prefs} />} />
+        <ListFilterToolbar
+          controller={taskFilterList}
+          end={<>
+            <ProjectViewMenu
+              viewMode={viewMode}
+              preferences={prefs}
+              board={{
+                statuses: visibleKanbanStatuses,
+                hiddenStatusIdentities: hiddenStatusIdentitySet,
+                onToggleStatus: toggleKanbanStatusHidden,
+              }}
+            />
+            <ViewSwitcher
+              currentView={viewMode}
+              onChange={(v) => setViewMode(v as ProjectViewMode)}
+              options={viewSwitcherOptions}
+            />
+          </>}
+        />
 
         {/* Kanban only: the selected phase, above its board */}
-        {viewMode === 'kanban' && (
+        {viewMode === 'kanban' && selectedPhase && (
           <div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              {selectedPhase && (
-                <h3
-                  className="min-w-28 flex-[1_1_10rem] text-lg font-semibold line-clamp-2 break-words"
-                  title={selectedPhase.phase_name}
-                >
-                  {selectedPhase.phase_name}
-                </h3>
-              )}
-              <div className="ml-auto flex items-center gap-4">
-                {selectedPhase && (
-                  <div className="flex items-center gap-2">
-                    <DonutChart
-                      percentage={completionPercentage}
-                      tooltipContent={t(
-                        'projectDetail.selectedPhaseCompletionHelp',
-                        'Shows the percentage of completed tasks for the selected phase "{{phaseName}}" only',
-                        { phaseName: selectedPhase.phase_name },
-                      )}
-                    />
-                    <span className="text-sm font-medium text-gray-600">
-                      {t('projectDetail.completionSummary', '{{completed}} / {{total}} done', {
-                        completed: completedTasksCount,
-                        total: filteredTasks.length,
-                      })}
-                    </span>
-                  </div>
-                )}
-                <Popover>
-                  <Tooltip content={t('projectDetail.showHideColumns', 'Show/hide columns')}>
-                    <PopoverTrigger asChild>
-                      <Button
-                        id="kanban-column-visibility-toggle"
-                        variant="ghost"
-                        size="sm"
-                        className={`relative p-1.5 h-auto w-auto transition-colors ${
-                          hiddenVisibleStatusCount > 0
-                            ? 'bg-primary-100 text-primary-600'
-                            : 'text-gray-400 hover:text-gray-600'
-                        }`}
-                        aria-label={t('projectDetail.showHideColumns', 'Show/hide columns')}
-                      >
-                        <EyeOff className="h-4 w-4" />
-                        {hiddenVisibleStatusCount > 0 && (
-                          <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary-500 px-1 text-[10px] font-semibold leading-none text-white">
-                            {hiddenVisibleStatusCount}
-                          </span>
-                        )}
-                      </Button>
-                    </PopoverTrigger>
-                  </Tooltip>
-                  <PopoverContent align="end" className="w-64 p-2">
-                    <div className="flex items-center justify-between px-1 pb-1.5">
-                      <span className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
-                        {t('projectDetail.columns', 'Columns')}
-                      </span>
-                      <Button
-                        id="kanban-show-all-columns"
-                        variant="ghost"
-                        size="xs"
-                        onClick={showAllKanbanStatuses}
-                        disabled={hiddenVisibleStatusCount === 0}
-                        className="text-xs"
-                      >
-                        {t('projectDetail.showAll', 'Show all')}
-                      </Button>
-                    </div>
-                    <div className="max-h-72 overflow-y-auto">
-                      {visibleKanbanStatuses.length === 0 ? (
-                        <p className="px-1 py-2 text-sm text-gray-500">
-                          {t('projectDetail.noColumns', 'No columns available')}
-                        </p>
-                      ) : (
-                        visibleKanbanStatuses.map((status) => {
-                          const isHidden = hiddenStatusIdentitySet.has(getKanbanStatusIdentity(status));
-                          return (
-                            <button
-                              key={status.project_status_mapping_id}
-                              type="button"
-                              onClick={() => toggleKanbanStatusHidden(status)}
-                              className="flex w-full items-center gap-2 rounded-sm px-1.5 py-1.5 text-left text-sm transition-colors hover:bg-muted"
-                            >
-                              {isHidden
-                                ? <EyeOff className="h-4 w-4 flex-shrink-0 text-gray-400" />
-                                : <Eye className="h-4 w-4 flex-shrink-0 text-primary-600" />}
-                              {status.color && (
-                                <span
-                                  className="h-2.5 w-2.5 flex-shrink-0 rounded-full"
-                                  style={{ backgroundColor: status.color }}
-                                />
-                              )}
-                              <span className={`min-w-0 flex-1 truncate ${isHidden ? 'text-gray-400' : 'text-[rgb(var(--color-text-900))]'}`}>
-                                {status.custom_name || status.name}
-                              </span>
-                            </button>
-                          );
-                        })
-                      )}
-                    </div>
-                  </PopoverContent>
-                </Popover>
+              <h3
+                className="min-w-28 flex-[1_1_10rem] text-lg font-semibold line-clamp-2 break-words"
+                title={selectedPhase.phase_name}
+              >
+                {selectedPhase.phase_name}
+              </h3>
+              <div className="ml-auto flex items-center gap-2">
+                <DonutChart
+                  percentage={completionPercentage}
+                  tooltipContent={t(
+                    'projectDetail.selectedPhaseCompletionHelp',
+                    'Shows the percentage of completed tasks for the selected phase "{{phaseName}}" only',
+                    { phaseName: selectedPhase.phase_name },
+                  )}
+                />
+                <span className="text-sm font-medium text-gray-600">
+                  {t('projectDetail.completionSummary', '{{completed}} / {{total}} done', {
+                    completed: completedTasksCount,
+                    total: filteredTasks.length,
+                  })}
+                </span>
               </div>
             </div>
-            {selectedPhase && (
-              <>
-                <PhaseStatusScopeChip
-                  customStatusCount={phaseCustomStatusCounts
-                    ? phaseCustomStatusCounts[selectedPhase.phase_id] ?? 0
-                    : undefined}
-                  id={`kanban-phase-status-scope-${selectedPhase.phase_id}`}
-                />
-                {selectedPhase.description && (
-                  <p className="text-sm text-gray-600 mt-0.5">{selectedPhase.description}</p>
-                )}
-              </>
+            <PhaseStatusScopeChip
+              customStatusCount={phaseCustomStatusCounts
+                ? phaseCustomStatusCounts[selectedPhase.phase_id] ?? 0
+                : undefined}
+              id={`kanban-phase-status-scope-${selectedPhase.phase_id}`}
+            />
+            {selectedPhase.description && (
+              <p className="text-sm text-gray-600 mt-0.5">{selectedPhase.description}</p>
             )}
           </div>
         )}

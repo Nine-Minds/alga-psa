@@ -31,15 +31,27 @@ interface ColumnRowProps {
   id: string;
   column: ListColumn;
   label: string;
+  canMove: boolean;
   onToggle: () => void;
   onStep: (offset: -1 | 1) => void;
 }
 
-function ShownColumnRow({ id, column, label, onToggle, onStep }: ColumnRowProps) {
+/** The name in the checkbox label, after the column's colour if it has one. */
+function columnName({ color }: ListColumn, label: string) {
+  if (!color) return label;
+  return (
+    <span className="flex items-center gap-2">
+      <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+      {label}
+    </span>
+  );
+}
+
+function ShownColumnRow({ id, column, label, canMove, onToggle, onStep }: ColumnRowProps) {
   const { t } = useTranslation('common');
   const { setNodeRef, setActivatorNodeRef, listeners, transform, transition, isDragging } = useSortable({
     id: column.id,
-    disabled: column.required,
+    disabled: column.required || !canMove,
   });
   const moveLabel = t('listViews.columns.move', {
     defaultValue: 'Move {{column}}: drag, or use the up and down arrow keys',
@@ -56,7 +68,7 @@ function ShownColumnRow({ id, column, label, onToggle, onStep }: ColumnRowProps)
         <span className="flex w-7 shrink-0 justify-center">
           <Lock className={`h-3.5 w-3.5 ${MENU_MUTED}`} aria-hidden />
         </span>
-      ) : (
+      ) : canMove && (
         <Button
           ref={setActivatorNodeRef}
           id={`${id}-move`}
@@ -77,7 +89,7 @@ function ShownColumnRow({ id, column, label, onToggle, onStep }: ColumnRowProps)
         </Button>
       )}
       <div className="min-w-0 flex-1">
-        <Checkbox id={id} label={label} checked disabled={column.required} onChange={onToggle} skipRegistration />
+        <Checkbox id={id} label={columnName(column, label)} checked disabled={column.required} onChange={onToggle} skipRegistration />
       </div>
       {column.required && (
         <span className={`shrink-0 pr-2 text-xs ${MENU_MUTED}`}>
@@ -106,7 +118,10 @@ export function ListViewColumns({ id, columns }: { id: string; columns: ListColu
     focusNext.current = null;
   });
 
-  const labelOf = (column: ListColumn) => String(translateColumn(column.labelKey, { defaultValue: column.label }));
+  const canMove = !catalog.fixedOrder;
+  // Without a handle the checkboxes stand under the heading.
+  const listClass = canMove ? 'px-1' : 'px-2';
+  const labelOf = ({ labelKey, label }: ListColumn) => (labelKey ? String(translateColumn(labelKey, { defaultValue: label })) : label);
   const idOf = (column: ListColumn) => `${id}-column-${column.id.replaceAll('_', '-').toLowerCase()}`;
 
   const toggle = (column: ListColumn, isShown: boolean) => {
@@ -140,13 +155,14 @@ export function ListViewColumns({ id, columns }: { id: string; columns: ListColu
         }}
       >
         <SortableContext items={movable.map((column) => column.id)} strategy={verticalListSortingStrategy}>
-          <ul className="px-1" data-automation-id={`${id}-columns-shown`}>
+          <ul className={listClass} data-automation-id={`${id}-columns-shown`}>
             {shown.map((column) => (
               <ShownColumnRow
                 key={column.id}
                 id={idOf(column)}
                 column={column}
                 label={labelOf(column)}
+                canMove={canMove}
                 onToggle={() => toggle(column, false)}
                 onStep={(offset) => moveTo(column, movable.indexOf(column) + offset)}
               />
@@ -157,13 +173,13 @@ export function ListViewColumns({ id, columns }: { id: string; columns: ListColu
       {hidden.length > 0 && (
         <>
           <ListViewMenuHeading>{t('listViews.columns.hidden', 'Hidden')}</ListViewMenuHeading>
-          <ul className="px-1 pb-1" data-automation-id={`${id}-columns-hidden`}>
+          <ul className={`${listClass} pb-1`} data-automation-id={`${id}-columns-hidden`}>
             {hidden.map((column) => (
               <li key={column.id} data-column-id={column.id} className={MENU_ROW}>
-                <span className="w-7 shrink-0" />
+                {canMove && <span className="w-7 shrink-0" />}
                 <Checkbox
                   id={idOf(column)}
-                  label={labelOf(column)}
+                  label={columnName(column, labelOf(column))}
                   checked={false}
                   onChange={() => toggle(column, true)}
                   skipRegistration

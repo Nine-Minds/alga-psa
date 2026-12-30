@@ -3,6 +3,8 @@
 import React from 'react';
 import { ListViewMenu, type ListViewMenuProps } from '@alga-psa/list-views/components';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import type { ProjectStatus } from '@alga-psa/types';
+import { getKanbanStatusIdentity } from '../lib/kanbanPreferences';
 import { DEFAULT_GANTT_SETTINGS, type GanttSettings, type GanttZoom } from './ProjectGanttView';
 
 /** Preferences of one person, for all projects. The keys are stored, so they never change. */
@@ -29,10 +31,42 @@ interface ProjectViewMenuProps {
   viewMode: 'kanban' | 'list' | 'gantt';
   /** From `useUserPreferencesBatch`. */
   preferences: Record<string, { value: any; setValue: (value: any) => void }>;
+  /** The columns of the board, in the order of the project, and those this person hides. */
+  board: {
+    statuses: ProjectStatus[];
+    hiddenStatusIdentities: ReadonlySet<string>;
+    onToggleStatus: (status: ProjectStatus) => void;
+  };
+}
+
+function boardColumns({ statuses, hiddenStatusIdentities, onToggleStatus }: ProjectViewMenuProps['board']): Look['columns'] {
+  if (statuses.length === 0) return undefined;
+  const idOf = (status: ProjectStatus) => status.project_status_mapping_id;
+  const isShown = (status: ProjectStatus) => !hiddenStatusIdentities.has(getKanbanStatusIdentity(status));
+  return {
+    catalog: {
+      namespace: 'features/projects',
+      fixedOrder: true,
+      columns: statuses.map((status) => ({
+        id: idOf(status),
+        labelKey: '',
+        label: status.custom_name || status.name,
+        color: status.color ?? undefined,
+      })),
+    },
+    value: {
+      columnVisibility: Object.fromEntries(statuses.map((status) => [idOf(status), isShown(status)])),
+      columnOrder: statuses.map(idOf),
+    },
+    onChange: (next) => {
+      const toggled = statuses.find((status) => (next?.columnVisibility?.[idOf(status)] ?? true) !== isShown(status));
+      if (toggled) onToggleStatus(toggled);
+    },
+  };
 }
 
 /** How the open view of a project looks. Which view is open is up to the switcher beside it. */
-export function ProjectViewMenu({ viewMode, preferences }: ProjectViewMenuProps) {
+export function ProjectViewMenu({ viewMode, preferences, board }: ProjectViewMenuProps) {
   const { t } = useTranslation('features/projects');
   const zoom = preferences[PROJECT_KANBAN_ZOOM_LEVEL_SETTING];
   const stickyStatusNames = preferences[PROJECT_KANBAN_STICKY_STATUS_NAMES_SETTING];
@@ -58,6 +92,7 @@ export function ProjectViewMenu({ viewMode, preferences }: ProjectViewMenuProps)
 
   const looks: Record<ProjectViewMenuProps['viewMode'], () => Look> = {
     kanban: () => ({
+      columns: boardColumns(board),
       density: {
         label: t('kanbanZoom.label', 'Column width'),
         decreaseTitle: t('kanbanZoom.decrease.title', 'Decrease column width'),

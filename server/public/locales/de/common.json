@@ -2152,6 +2152,7 @@
     "columns": {
       "title": "Spalten",
       "hidden": "Ausgeblendet",
+      "someHidden": "Einige Spalten sind ausgeblendet",
       "alwaysShown": "Immer sichtbar",
       "move": "{{column}} verschieben: ziehen oder die Pfeiltasten nach oben und unten verwenden",
       "moved": "{{column}}, Position {{position}} von {{total}}"
