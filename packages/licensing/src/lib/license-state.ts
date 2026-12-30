@@ -245,8 +245,8 @@ function resolveActiveTrial(row: SelfHostLicenseInput, now: number): ResolvedLic
  * carries an `aud` (audience) claim it is bound to that tenant: if the caller
  * supplies a tenant that doesn't match, the license resolves to
  * `license_wrong_tenant`/essentials rather than granting its tier — unless the
- * installation's trial is still running, which such a license must not switch
- * off (`licenseForOtherTenant` then marks the result). Unbound
+ * installation's trial is still running, which such a license, expired or not,
+ * must not switch off (`licenseForOtherTenant` marks the result). Unbound
  * licenses (no `aud`, every license issued to date) are accepted on any
  * appliance, so this is forward-compatible — binding only takes effect once the
  * issuer starts stamping `aud`. Callers that have no tenant in scope omit the
@@ -264,6 +264,17 @@ export function resolveSelfHostTier(
   // 1. Check for a valid license.
   if (row.license_token) {
     const result = verifyLicense(row.license_token);
+    // A license bound to another tenant never outranks the installation's running
+    // trial. A tenant-scoped claim has no trial to fall back to.
+    const otherTenant = licenseTenantMismatch(
+      { aud: isLicenseVerifyFailure(result) ? result.aud : result.claims.aud },
+      expectedTenantId,
+    );
+    const settle = (resolved: ResolvedLicenseState): ResolvedLicenseState => {
+      if (!otherTenant) return resolved;
+      const trial = row.license_scope === 'tenant' ? null : resolveActiveTrial(row, now);
+      return { ...(trial ?? resolved), licenseForOtherTenant: true };
+    };
     if (result.valid) {
       const expMs = result.claims.exp * 1000;
       if (expMs > now) {
@@ -271,14 +282,8 @@ export function resolveSelfHostTier(
         // the appliance whose tenant matches. We only block when we actually
         // have a tenant to compare against — an unbound token, or a missing
         // expectedTenantId, falls through to the normal licensed result.
-        const otherTenant = licenseTenantMismatch(result.claims, expectedTenantId);
         if ((row.license_scope === 'tenant' && (!expectedTenantId || result.claims.aud !== expectedTenantId)) || otherTenant) {
-          // A tenant-scoped claim never falls back to the installation's trial.
-          const trial = row.license_scope === 'tenant' ? null : resolveActiveTrial(row, now);
-          return {
-            ...(trial ?? { state: 'license_wrong_tenant', tier: 'essentials', expiresAt: null, daysRemaining: null, subscription: null }),
-            ...(otherTenant ? { licenseForOtherTenant: true } : {}),
-          };
+          return settle({ state: 'license_wrong_tenant', tier: 'essentials', expiresAt: null, daysRemaining: null, subscription: null });
         }
         const daysRemaining = Math.ceil((expMs - now) / (24 * 60 * 60 * 1000));
         return {
@@ -291,7 +296,7 @@ export function resolveSelfHostTier(
       }
       // Claims valid but exp in the past (shouldn't reach here — verifyLicense
       // already checks expiry, but guard for clock-skew edge cases).
-      return licenseExpired(row, new Date(expMs), now);
+      return settle(licenseExpired(row, new Date(expMs), now));
     }
     // Expired token: surface as license_expired, not trial_expired.
     //
@@ -302,7 +307,7 @@ export function resolveSelfHostTier(
     // deleted; reactivation stores a fresh token on the next `ok` check-in and
     // this resolver returns `licensed` again.
     if (isLicenseVerifyFailure(result) && result.reason === 'expired') {
-      return licenseExpired(row, result.expiredAt ? new Date(result.expiredAt * 1000) : null, now);
+      return settle(licenseExpired(row, result.expiredAt ? new Date(result.expiredAt * 1000) : null, now));
     }
     // Malformed/bad_signature/unknown_kid — treat as if no token stored.
   }
