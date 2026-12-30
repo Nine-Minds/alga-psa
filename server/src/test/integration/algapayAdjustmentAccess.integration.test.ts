@@ -312,7 +312,10 @@ describeDb('AlgaPay adjustment staff action access (T003)', () => {
     for (const mode of ['refund', 'credit', 'split', 'repayment'] as const) {
       const result = await quoteAlgaPayAdjustmentAction(quoteInput(fixture, mode));
       if ((modes as readonly Mode[]).includes(mode)) {
-        expect(result).toMatchObject({ kind: 'quoted', quote: { mode } });
+        expect(result).toMatchObject({
+          kind: 'quoted', quote: { mode },
+          choices: modes.map(choice => ({ mode: choice, maximumGross: 50000, unavailableMessageKey: null })),
+        });
       } else {
         expect(result).toEqual(denial);
       }
@@ -488,6 +491,17 @@ describeDb('AlgaPay adjustment staff action access (T003)', () => {
       version: s3.quote.version, policy: s3.quote.policy, capacity: s3.quote.capacity,
       current: s3.quote.current, projected: s3.quote.projected, amounts: s3.quote.amounts,
     } });
+    for (const discovery of await Promise.all(discover(fixture))) {
+      expect(discovery).toMatchObject({ kind: 'settlements' });
+      if (!('kind' in discovery) || discovery.kind !== 'settlements') throw new Error('Expected settlement discovery');
+      const [{ choices, lineLimits }] = discovery.settlements;
+      expect(choices).toHaveLength(4);
+      expect(choices.every(choice => choice.maximumGross === 45000)).toBe(true);
+      expect(result).toMatchObject({ choices, quote: {
+        lineLimits: lineLimits.map(({ lineId, gross, quantity }) => ({ lineId, gross, quantity })),
+        projectedLineLimits: [{ gross: 35000 }],
+      } });
+    }
     expect(s3.quote.capacity.allocation).toMatchObject({ pending: 5000, remaining: 45000 });
     expect(s3.quote.projected).toMatchObject({ netPaid: 40000, amountDue: 0, availableFutureCredit: 5000 });
     for (const privateValue of [input.reason, staffNotes, clientSafeText, fixture.remotePaymentId, fixture.transactionReference]) {

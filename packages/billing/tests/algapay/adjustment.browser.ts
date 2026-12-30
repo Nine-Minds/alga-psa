@@ -185,6 +185,16 @@ async function mount(options: {
   let mapping = true;
   let remaining = sourceLine.gross;
 
+  function choices() {
+    return modes.map(value => ({
+      mode: value, maximumGross: Math.min(remaining, calculateSettlementCapacity(state, value).maximumGross),
+      unavailableMessageKey: value === 'split' && remaining === 1
+        ? 'msp/billing:payments.adjustments.splitMinimum'
+        : blockCash && value !== 'credit' ? 'msp/billing:payments.adjustments.refundsDisabled'
+          : remaining === 0 ? 'msp/billing:payments.adjustments.noCapacity' : null,
+    }));
+  }
+
   function quote(input: Input) {
     if (admission === 'closed') return fixtureError('disabled');
     if (originalUnavailable && input.source.allocationId === source.allocationId) return fixtureError('sourceUnavailable');
@@ -207,7 +217,7 @@ async function mount(options: {
       } });
     if (result.kind === 'unavailable' && result.code === 'capacity_exceeded') return fixtureError('capacityExceeded');
     if (result.kind !== 'quoted') return fixtureError('invalidInput');
-    return { ...result, quote: { ...result.quote, version: `v1:${String(revision).padStart(64, '0')}` } };
+    return { ...result, choices: choices(), quote: { ...result.quote, version: `v1:${String(revision).padStart(64, '0')}` } };
   }
 
   await context.route('http://adjustment.test/**', async route => {
@@ -236,13 +246,7 @@ async function mount(options: {
           lineLimits: limits.lines.map(line => ({
             ...line, gross: Math.min(remaining, line.gross), description: 'Managed services',
           })),
-          choices: modes.map(value => ({
-            mode: value, maximumGross: Math.min(remaining, calculateSettlementCapacity(state, value).maximumGross),
-            unavailableMessageKey: value === 'split' && remaining === 1
-              ? 'msp/billing:payments.adjustments.splitMinimum'
-              : blockCash && value !== 'credit' ? 'msp/billing:payments.adjustments.refundsDisabled'
-                : remaining === 0 ? 'msp/billing:payments.adjustments.noCapacity' : null,
-          })),
+          choices: choices(),
       };
       const alternate = { ...eligible, source: {
         ...eligible.source, paymentId: '22222222-2222-4222-8222-222222222223', allocationId: 'allocation-other',
@@ -395,7 +399,7 @@ async function mount(options: {
         { id: 'competing-legacy', kind: 'legacy_command', source: state.source, amount: 35000, restoresReceivable: false },
       ];
     },
-    consumeEligibility() {
+    consumeEligibility({ blockCash: blocksCash = true } = {}) {
       // Another adjustment consumed USD 350 and 3.5 units on the same settlement.
       state.commitments = [
         { id: 'competing-credit', kind: 'issued_credit', source: state.source, amount: 35000, restoresReceivable: false },
@@ -405,7 +409,7 @@ async function mount(options: {
         gross: 35000, revenue: 31500, discount: 0, taxes: [{ taxId: 'original-tax', amount: 3500 }],
       }];
       remaining = 15000;
-      blockCash = true;
+      blockCash = blocksCash;
     },
     removeOriginalSettlement() { originalUnavailable = true; },
     failDiscovery(type: true | 'typed' = true) { failNextDiscovery = type; },
@@ -967,7 +971,7 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
   });
 
   it('selects whole lines, quantities and partial gross and ignores an obsolete preview', async () => {
-    const { page, calls, holdQuote, acceptedSubmissions } = await mount({ surface });
+    const { page, calls, holdQuote, consumeEligibility, acceptedSubmissions } = await mount({ surface });
     try {
       await open(page);
       await page.getByLabel('Reason for adjustment').fill('Service adjustment');
@@ -984,13 +988,15 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
       const release = holdQuote();
       await page.getByRole('button', { name: 'Preview adjustment' }).click();
       await expect.poll(() => calls.filter(call => call.action === 'quote').length).toBe(2);
+      consumeEligibility({ blockCash: false });
       await changeLine('Partial gross amount');
       await page.getByLabel('Line gross amount').fill('100');
       await page.getByRole('button', { name: 'Preview adjustment' }).click();
       await expectAmount(page, 'Cash returned to original method', 'USD 100.00');
       const obsolete = page.waitForResponse(response => response.url().endsWith('/action/quote'));
       release();
-      await obsolete;
+      await (await obsolete).finished();
+      await browserExpect(page.getByText(/150\.00 remaining · Quantity 1\.5/)).toBeVisible();
       await expectAmount(page, 'Cash returned to original method', 'USD 100.00');
       await changeLine('Partial quantity');
       await page.getByLabel('Quantity to adjust').fill('1.5');
@@ -1049,6 +1055,66 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
       expect(calls.filter(call => call.action === surface).at(-1)?.input)
         .toEqual(surface === 'collections' ? { invoiceId: source.invoiceId, transactionReference: 'txn-500' }
           : { invoiceId: source.invoiceId });
+    } finally { await page.close(); }
+  });
+
+  it('refreshes eligibility on the first successful preview after external consumption', async () => {
+    const { page, calls, consumeEligibility, acceptedSubmissions } = await mount({ surface });
+    try {
+      const dialog = await open(page);
+      const chooseLine = async (option: string) => {
+        await dialog.getByRole('combobox', { name: 'Adjustment for Managed services' }).click();
+        await page.getByRole('option', { name: option, exact: true }).click();
+      };
+      const discoveryCount = calls.filter(call => call.action === surface).length;
+      await browserExpect(dialog.getByText(/500\.00 remaining · Quantity 5/)).toBeVisible();
+      await browserExpect(dialog.getByText(/Up to .*500\.00 eligible/)).toBeVisible();
+
+      consumeEligibility({ blockCash: false });
+      await chooseLine('Partial quantity');
+      const quantity = dialog.getByLabel('Quantity to adjust');
+      const reason = dialog.getByLabel('Reason for adjustment');
+      const preview = dialog.getByRole('button', { name: 'Preview adjustment', exact: true });
+      const confirm = dialog.getByRole('button', { name: 'Confirm adjustment', exact: true });
+      await reason.fill('Approved line adjustment');
+      await quantity.fill('1');
+      await preview.click();
+
+      await expectAmount(page, 'Cash returned to original method', 'USD 100.00');
+      await expectAmount(page, 'Remaining eligibility before this adjustment', 'USD 150.00');
+      await browserExpect(confirm).toBeEnabled();
+      expect(calls.filter(call => call.action === 'quote')).toHaveLength(1);
+      expect(calls.filter(call => call.action === surface)).toHaveLength(discoveryCount);
+      await browserExpect(dialog.getByText(/150\.00 remaining · Quantity 1\.5/)).toBeVisible();
+      await browserExpect(dialog.getByText(/Up to .*150\.00 eligible/)).toBeVisible();
+      await browserExpect(quantity).toHaveValue('1');
+      await browserExpect(reason).toHaveValue('Approved line adjustment');
+      await browserExpect(dialog.getByRole('radio', { name: modeLabel.refund, exact: true })).toBeChecked();
+      await capture(page, surface, 'successful-preview-refreshed-limits');
+
+      await quantity.fill('1.500001');
+      await preview.click();
+      await browserExpect(dialog.getByRole('alert')).toContainText('Check the remaining line quantities');
+      await browserExpect(confirm).toHaveCount(0);
+      await chooseLine('Partial gross amount');
+      await dialog.getByLabel('Line gross amount').fill('150.01');
+      await preview.click();
+      await browserExpect(dialog.getByRole('alert')).toContainText('Check the remaining line quantities');
+      await dialog.getByRole('radio', { name: 'Custom gross amount' }).check();
+      await dialog.getByLabel('Adjustment gross amount').fill('150.01');
+      await preview.click();
+      await browserExpect(dialog.getByRole('alert')).toContainText('within the eligible balance');
+      expect(calls.filter(call => call.action === 'quote')).toHaveLength(1);
+
+      await dialog.getByRole('radio', { name: 'Original invoice lines' }).check();
+      await chooseLine('Partial quantity');
+      await quantity.fill('1.5');
+      await preview.click();
+      await browserExpect(confirm).toHaveAccessibleDescription(/USD.*150\.00/);
+      expect(acceptedSubmissions).toHaveLength(0);
+      await confirm.click();
+      await browserExpect(dialog.getByText('Pending fulfillment')).toBeVisible();
+      expect(acceptedSubmissions).toMatchObject([{ mode: 'refund', gross: 15000, reason: 'Approved line adjustment' }]);
     } finally { await page.close(); }
   });
 

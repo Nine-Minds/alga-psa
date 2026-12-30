@@ -24,7 +24,7 @@ import { cashEligibilityError, quoteAlgaPayAdjustmentForInput, type CashEligibil
 import { convertAlgaPayAdjustmentLeg, readAlgaPayAdjustment, retryAlgaPayAdjustmentLeg } from '../services/algapay/adjustmentRecovery';
 import { algaPayPaymentDisplayReference } from '../services/algapay/paymentDisplayReference';
 import { submitAlgaPayAdjustment } from '../services/algapay/adjustmentSubmission';
-import { AdjustmentQuoteError, sumMinor, type AdjustmentQuoteState } from '../services/algapay/adjustmentQuoteCalculation';
+import { AdjustmentQuoteError, maximumSettlementGross, sumMinor, type AdjustmentQuoteState } from '../services/algapay/adjustmentQuoteCalculation';
 
 const keys = 'msp/billing:payments.adjustments';
 const denied = () => permissionError('You do not have permission for this AlgaPay adjustment.', `${keys}.permissionDenied`);
@@ -94,6 +94,27 @@ function withAdjustmentAdmission<Input extends ScopedInput, RawInput, Result>(
   });
 }
 
+async function adjustmentChoices(
+  trx: Knex.Transaction, tenant: string, modes: readonly AlgapayAdjustmentMode[],
+  source: AdjustmentQuoteState['source'], capacity: ReturnType<typeof calculateSettlementCapacity>,
+  lineLimits: readonly { gross: number }[],
+) {
+  const lineCapacity = sumMinor(lineLimits.map(line => line.gross));
+  const cashError = modes.includes('refund')
+    ? await cashEligibilityError(trx, tenant, { source, amounts: { cash: 1 } }, 'Adjustment', false)
+    : null;
+  return modes.map(mode => {
+    const modeCapacity = maximumSettlementGross(capacity, mode);
+    const maximumGross = mode === 'repayment' ? modeCapacity : Math.min(modeCapacity, lineCapacity);
+    const minimumReason = maximumGross === 0 ? 'noCapacity'
+      : mode === 'split' && maximumGross === 1 ? 'splitMinimum' : undefined;
+    const cashReason = mode !== 'credit' && cashError ? cashErrors[cashError][0] : undefined;
+    const reason = mode === 'split' ? minimumReason ?? cashReason : cashReason ?? minimumReason;
+    const unavailableMessageKey = reason ? `${keys}.${reason}` : null;
+    return { mode, capacity: { ...capacity, maximumGross: modeCapacity }, maximumGross, unavailableMessageKey };
+  });
+}
+
 async function discover(
   trx: Knex.Transaction, tenant: string, invoiceId: string, modes: readonly AlgapayAdjustmentMode[],
   transactionReference?: string,
@@ -107,10 +128,6 @@ async function discover(
     const { lines, priorCorrections, source } = state;
     const limits = getInvoiceAdjustmentLineLimits(lines, priorCorrections, source.currency);
     if (limits.kind !== 'limits') throw new AdjustmentQuoteError('unresolved_evidence', 'Invalid original line limits.');
-    const lineCapacity = sumMinor(limits.lines.map(line => line.gross));
-    const cashError = modes.includes('refund')
-      ? await cashEligibilityError(trx, tenant, { source, amounts: { cash: 1 } }, 'Adjustment', false)
-      : null;
     return {
       source: publicSource(source),
       settledAt,
@@ -122,16 +139,7 @@ async function discover(
       billingProfileName,
       currencyFractionDigits: currencyFractionDigits(source.currency, 'en'),
       lineLimits: limits.lines.map(line => ({ ...line, description: descriptions.get(line.lineId) ?? null })),
-      choices: modes.map(mode => {
-        const capacity = calculateSettlementCapacity(state, mode);
-        const maximumGross = mode === 'repayment' ? capacity.maximumGross : Math.min(capacity.maximumGross, lineCapacity);
-        const minimumReason = maximumGross === 0 ? 'noCapacity'
-          : mode === 'split' && maximumGross === 1 ? 'splitMinimum' : undefined;
-        const cashReason = mode !== 'credit' && cashError ? cashErrors[cashError][0] : undefined;
-        const reason = mode === 'split' ? minimumReason ?? cashReason : cashReason ?? minimumReason;
-        const unavailableMessageKey = reason ? `${keys}.${reason}` : null;
-        return { mode, capacity, maximumGross, unavailableMessageKey };
-      }),
+      choices: await adjustmentChoices(trx, tenant, modes, source, calculateSettlementCapacity(state, 'refund'), limits.lines),
     };
   }));
 }
@@ -160,7 +168,7 @@ export const discoverAlgaPayCollectionsAdjustmentsAction = withAdjustmentAdmissi
 
 export const quoteAlgaPayAdjustmentAction = withAdjustmentAdmission(
   adjustmentPreviewInput,
-  async (trx, tenant, preview, invoice) => {
+  async (trx, tenant, preview, invoice, modes) => {
     let input;
     if ('gross' in preview) {
       input = preview;
@@ -195,7 +203,9 @@ export const quoteAlgaPayAdjustmentAction = withAdjustmentAdmission(
         : inaccessible();
     }
     const { source, lines, ...quote } = result.quote;
-    return { kind: 'quoted' as const, quote: {
+    // Resolve every authorized mode against the same read snapshot as the quote.
+    const choices = await adjustmentChoices(trx, tenant, modes, source, quote.capacity, quote.lineLimits);
+    return { kind: 'quoted' as const, choices, quote: {
       ...quote,
       source: publicSource(source),
       lines: lines.map(({ lineId, quantity, currency, gross, revenue, discount, taxes, cash, futureCredit }) => ({

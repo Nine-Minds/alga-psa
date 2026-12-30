@@ -19,7 +19,8 @@ type Submission = Parameters<typeof submitAlgaPayAdjustmentAction>[0];
 export type ReviewedAdjustment = Omit<Extract<Submission, { mode: 'repayment' }>, 'submissionKey'>
   | Omit<Exclude<Submission, { mode: 'repayment' }>, 'submissionKey'>;
 type Preview = Parameters<typeof quoteAlgaPayAdjustmentAction>[0];
-type Quote = Extract<Awaited<ReturnType<typeof quoteAlgaPayAdjustmentAction>>, { kind: 'quoted' }>['quote'];
+type Quoted = Extract<Awaited<ReturnType<typeof quoteAlgaPayAdjustmentAction>>, { kind: 'quoted' }>;
+type Quote = Quoted['quote'];
 type Mode = Submission['mode'];
 type LineEdit = { kind: 'none' | AdjustmentLineSelection['kind']; quantity?: number; amount?: string };
 
@@ -41,9 +42,11 @@ interface Props {
   onConfirm: (reviewed: ReviewedAdjustment, projectedAmountDue: number) => void;
 }
 
-export function AlgaPayAdjustmentEditor({ id, settlement, locale, restore, eligibilityRefresh, onRefreshDiscovery, onConfirm }: Props) {
+export function AlgaPayAdjustmentEditor({ id, settlement: discoveredSettlement, locale, restore, eligibilityRefresh, onRefreshDiscovery, onConfirm }: Props) {
   const { t } = useTranslation('msp/billing');
   const label = (key: string) => t(`${namespace}.${key}`);
+  const [quotedEligibility, setQuotedEligibility] = useState<AdjustmentSettlement>();
+  const settlement = quotedEligibility ?? discoveredSettlement;
   const { currency, invoiceId, paymentId, allocationId, connectionId } = settlement.source;
   const money = (amount: number) => formatExactCurrencyFromMinorUnits(amount, currency, locale);
   function positiveMinor(text: string | undefined) {
@@ -167,6 +170,7 @@ export function AlgaPayAdjustmentEditor({ id, settlement, locale, restore, eligi
     discoveryRequest.current = controller;
     version.current++;
     setReview(undefined);
+    setQuotedEligibility(undefined);
     setLoading(false);
     setRefreshState('checking');
     let failure: DiscoveryFailure | undefined;
@@ -194,6 +198,14 @@ export function AlgaPayAdjustmentEditor({ id, settlement, locale, restore, eligi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eligibilityRefresh]);
 
+  useLayoutEffect(() => {
+    // Discovery can replace the settlement while a quote is in flight.
+    version.current++;
+    setQuotedEligibility(undefined);
+    setReview(undefined);
+    setLoading(false);
+  }, [discoveredSettlement]);
+
   async function preview() {
     if (refreshState) return;
     const requestVersion = ++version.current;
@@ -210,7 +222,17 @@ export function AlgaPayAdjustmentEditor({ id, settlement, locale, restore, eligi
         if (refreshablePreviewErrors.has(getActionErrorMessageKey(result) ?? '')) void refreshEligibility();
         return;
       }
-      const { quote } = result;
+      const { quote, choices } = result;
+      // Keep the pre-confirmation limits when later edits clear the preview.
+      setQuotedEligibility({
+        ...discoveredSettlement,
+        source: quote.source,
+        choices,
+        lineLimits: quote.lineLimits.map(line => ({
+          ...line,
+          description: discoveredSettlement.lineLimits.find(original => original.lineId === line.lineId)?.description ?? null,
+        })),
+      });
       const { gross, cash, futureCredit } = quote.amounts;
       setReview({
         quote,
@@ -383,7 +405,7 @@ function AdjustmentPreview({ quote, settlement, locale }: { quote: Quote; settle
   const rows = [
     ['originalGross', capacity.invoice.original], ['sourcePayment', capacity.payment.original],
     ['priorAdjustments', capacity.allocation.successful], ['pendingReservations', capacity.allocation.pending],
-    ['remainingEligibility', Math.min(capacity.maximumGross, settlement.choices.find(choice => choice.mode === quote.mode)?.maximumGross ?? 0)],
+    ['remainingEligibility', settlement.choices.find(choice => choice.mode === quote.mode)?.maximumGross ?? 0],
     ['currentDue', current.amountDue], ['cashReturned', amounts.cash], ['immediateOffset', amounts.immediateCorrection],
     ['futureCredit', amounts.futureCredit], ['availableCredit', projected.availableFutureCredit],
     ['netPaid', projected.netPaid], ['amountDue', projected.amountDue],
