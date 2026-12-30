@@ -211,10 +211,17 @@ const CONVERSATION_AWARE_READERS: Allowance[] = [
   },
   {
     file: 'ee/server/src/lib/conversationAi/context.ts',
-    scope: 'loadConversationAiContext',
-    reads: 5,
+    scope: 'readConversationAiSources',
+    reads: 3,
     guards: 0,
-    reason: 'Enumerates published membership by tenant, ticket, and selected conversation. Text is admitted through asker and destination audience checks, and whole-conversation synthesis requires every member to pass.',
+    reason: 'Reads published ticket-local candidates and admits text through asker and destination audience checks.',
+  },
+  {
+    file: 'ee/server/src/lib/conversationAi/context.ts',
+    scope: 'loadConversationAiContext',
+    reads: 2,
+    guards: 0,
+    reason: 'Enumerates published membership by tenant, ticket, and selected conversation. Whole-conversation synthesis requires every member to pass source admission.',
   },
   {
     file: 'ee/server/src/lib/conversationAi/context.ts',
