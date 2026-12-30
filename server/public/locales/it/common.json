@@ -1725,7 +1725,7 @@
     "teamsTab": {
       "signedInAs": "Connesso come {{name}}",
       "openInFullPsa": "Apri in PSA completo",
-      "iframeTitle": "Pagina {{destination}} in AlgaPSA",
+      "iframeTitle": "Pagina {{destination}} in {{appName}}",
       "fullPsaHint": "Usa «Apri in PSA completo» per più contesto di quanto possa mostrare una scheda Teams.",
       "fallback": {
         "label": "Record richiesto non disponibile:",

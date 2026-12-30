@@ -1506,7 +1506,8 @@
       "baseCurrency": "(devise de base)",
       "changeBaseCurrency": "Changer la devise de base",
       "changeBaseConfirm": "Changer la devise de base en {{currency}} ? Les montants existants ne sont PAS convertis : ils gardent leur valeur numérique et sont lus en {{currency}}.",
-      "noSlots": "Ce modèle n’a pas encore de montants à tarifer."
+      "noSlots": "Ce modèle n’a pas encore de montants à tarifer.",
+      "unitRateZero": "Saisissez un prix supérieur à zéro pour « {{service}} », ou laissez le champ vide et définissez le prix lors de la création du contrat."
     },
     "discounts": {
       "title": "Remises contractuelles par défaut",

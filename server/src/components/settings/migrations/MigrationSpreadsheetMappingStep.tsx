@@ -19,8 +19,11 @@ import { spreadsheetFieldLabel } from './spreadsheetMappingLabels';
 /** The answer of /api/migrations/jobs/inspect. */
 export interface SpreadsheetColumns {
   headers: string[];
+  sourceHeaders: string[];
   sampleRows: Array<Record<string, string>>;
   mapping: Record<string, string>;
+  proposalSource?: 'saved';
+  inferredMapping?: Record<string, string>;
   /** Absent for a workbook. */
   format?: CsvFormat;
   defaultCurrency?: string;
@@ -39,13 +42,14 @@ interface Props {
   columns: SpreadsheetColumns;
   mapping: Record<string, string>;
   onMappingChange: (mapping: Record<string, string>) => void;
+  onReset: () => void;
   disabled: boolean;
 }
 
 /** Which field each column of the chosen spreadsheet goes to: proposed by the server, and the user's to change. */
-export function MigrationSpreadsheetMappingStep({ entityType, columns, mapping, onMappingChange, disabled }: Props): React.JSX.Element {
+export function MigrationSpreadsheetMappingStep({ entityType, columns, mapping, onMappingChange, onReset, disabled }: Props): React.JSX.Element {
   const { t, i18n } = useTranslation('msp/settings');
-  const { headers, sampleRows, format, defaultCurrency } = columns;
+  const { headers, sampleRows, format, defaultCurrency, inferredMapping } = columns;
   const label = (target: string) => spreadsheetFieldLabel(entityType, target, t);
   const allTargets = useMemo(() => spreadsheetMappingTargets(entityType), [entityType]);
 
@@ -54,7 +58,7 @@ export function MigrationSpreadsheetMappingStep({ entityType, columns, mapping, 
   const required = new Set(validateSpreadsheetMapping(entityType, {}).missingRequired.allOf);
   // A link to another record type cannot find its record, so it is not offered unless the import insists on it or the
   // file has a column of exactly that name.
-  const proposed = new Set(Object.values(columns.mapping));
+  const proposed = new Set(Object.values(inferredMapping ?? columns.mapping));
   const targets = allTargets
     .filter((target) => !target.link || required.has(target.value) || proposed.has(target.value))
     .map((target) => ({ value: target.value, label: label(target.value) }));
@@ -111,6 +115,11 @@ export function MigrationSpreadsheetMappingStep({ entityType, columns, mapping, 
       <SpreadsheetColumnMappingStep
         id="amp-spreadsheet-mapping"
         headers={headers} sampleRows={sampleRows} targets={targets} mapping={mapping} onMappingChange={onMappingChange}
+        savedProposal={columns.proposalSource === 'saved' && inferredMapping ? {
+          label: t('importExport.migration.spreadsheet.mapping.savedProposal', { defaultValue: 'Saved mapping' }),
+          resetLabel: t('importExport.migration.spreadsheet.mapping.resetAutomatic', { defaultValue: 'Reset to automatic' }),
+          onReset,
+        } : undefined}
         labels={{
           sourceColumn: t('importExport.migration.spreadsheet.mapping.sourceColumn', { defaultValue: 'Column in file' }),
           sampleValues: t('importExport.migration.spreadsheet.mapping.sampleValues', { defaultValue: 'Sample values' }),

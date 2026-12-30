@@ -6,7 +6,9 @@ import { isConversationUuid, resolveConversationAccess } from './access';
 import { assertConversationPostable } from './conversations';
 import { ConversationError } from './errors';
 import { isTicketConversationsOpen, requireTicketConversations } from './gate';
+import { prepareConversationMessageFiles } from './messageFiles';
 import { publishConversationMessage } from './messages';
+import type { ConversationFileStorage, PublicationManifestEntry } from './files/types';
 import { publishShareFiles } from './shareFiles';
 import { recordConversationShare, shareProvenance } from './shareLineage';
 import { holdConversationTicket } from './shareMessageAccess';
@@ -220,12 +222,73 @@ export async function discardConversationDraft(
   return writeDraftRevision(db, actor, owner, conversationId, expectedRevision, CLEARED_PAYLOAD);
 }
 
+async function firstDraftPublication(
+  db: Db, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string, input: PublishConversationDraftInput,
+): Promise<ConversationMessagePublication | null> {
+  const first = await tenantDb(db, owner.tenant).table('conversation_message_publications').where({
+    ...destinationKey(actor, owner, conversationId), operation_id: input.operationId,
+  }).first('draft_revision', 'comment_id', 'thread_id');
+  if (!first) return null;
+  if (first.draft_revision !== input.revision) throw new ConversationError('CONVERSATION_OPERATION_CONFLICT');
+  if (!first.thread_id) throw new Error('Conversation publication receipt is incomplete');
+  return { commentId: first.comment_id, threadId: first.thread_id };
+}
+
+/**
+ * The share operation that holds this draft's selected files, when it selects any of the copies a
+ * share prepared. Those publish under that operation; the author's own uploads under the message's.
+ */
+async function sharedFileOperation(db: Db, owner: ConversationOwnerRef, draft: DraftRow): Promise<string | undefined> {
+  const operationId = shareProvenance(draft.provenance)?.fileOperationId;
+  if (!operationId || !draft.selected_files?.length) return undefined;
+  const receipt: { manifest: string | PublicationManifestEntry[] } | undefined = await tenantDb(db, owner.tenant)
+    .table('conversation_file_publications').where({ operation_id: operationId }).first('manifest');
+  if (!receipt) return undefined;
+  const manifest: PublicationManifestEntry[] = typeof receipt.manifest === 'string'
+    ? JSON.parse(receipt.manifest) : receipt.manifest;
+  return manifest.some((file) => draft.selected_files!.includes(file.fileId)) ? operationId : undefined;
+}
+
+/**
+ * Copies the selected files of the requested revision before the publish transaction opens. A
+ * revision is never reused, so the transaction's revision check also pins the files copied here.
+ * A published operation is left to the transaction's replay: its draft no longer names any file.
+ */
+async function prepareDraftFiles(
+  db: Knex, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string,
+  input: PublishConversationDraftInput, storage: ConversationFileStorage,
+): Promise<void> {
+  await authorize(db, actor, owner, conversationId);
+  const row: DraftRow | undefined = await drafts(db, owner).where(destinationKey(actor, owner, conversationId)).first();
+  if (!row || row.revision !== input.revision || row.content === null || !row.selected_files?.length) return;
+  // A share already copied its files to this destination.
+  if (await sharedFileOperation(db, owner, row)) return;
+  await prepareConversationMessageFiles(db, actor, owner, conversationId,
+    { operationId: input.operationId, content: row.content, fileIds: row.selected_files }, storage);
+}
+
+/**
+ * Publishes the stored revision, with its selected files. `storage` copies those files and is
+ * only used outside a transaction: a caller holding one prepares them beforehand with
+ * `prepareConversationMessageFiles`.
+ */
 export async function publishConversationDraft(
   db: Db, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string, input: PublishConversationDraftInput,
+  storage?: ConversationFileStorage,
 ): Promise<ConversationMessagePublication> {
   assertRevision(input?.revision);
   if (!isConversationUuid(conversationId) || !isConversationUuid(input?.operationId)) {
     throw new ConversationError('INVALID_CONVERSATION_DRAFT');
+  }
+
+  if (storage && !db.isTransaction) {
+    try {
+      await prepareDraftFiles(db as Knex, actor, owner, conversationId, input, storage);
+    } catch (error) {
+      // A concurrent retry may have published while this one was copying.
+      await authorize(db, actor, owner, conversationId);
+      if (!await firstDraftPublication(db, actor, owner, conversationId, input)) throw error;
+    }
   }
 
   const write = async (trx: Knex.Transaction): Promise<ConversationMessagePublication> => {
@@ -239,25 +302,17 @@ export async function publishConversationDraft(
     if (kind?.kind !== 'internal' || kind.publish !== 'post') {
       throw new ConversationError('CONVERSATION_KIND_UNAVAILABLE');
     }
-    const first = await tenantDb(trx, owner.tenant).table('conversation_message_publications').where({
-      ...key, operation_id: input.operationId,
-    }).first('draft_revision', 'comment_id', 'thread_id');
-    if (first) {
-      if (first.draft_revision !== input.revision) throw new ConversationError('CONVERSATION_OPERATION_CONFLICT');
-      if (!first.thread_id) throw new Error('Conversation publication receipt is incomplete');
-      return { commentId: first.comment_id, threadId: first.thread_id };
-    }
+    const first = await firstDraftPublication(trx, actor, owner, conversationId, input);
+    if (first) return first;
 
     const draft = requireActive(row, input.revision);
     const origin = shareProvenance(draft.provenance);
     const fileIds = draft.selected_files ?? [];
-    if (fileIds.length && !origin?.fileOperationId) {
-      throw new ConversationError('CONVERSATION_DRAFT_FILES_UNSUPPORTED');
-    }
+    const shared = await sharedFileOperation(trx, owner, draft);
     const publication = await publishConversationMessage(trx, actor, owner, conversationId, {
       operationId: input.operationId, content: draft.content, fileIds,
-    }, draft.parent_comment_id, draft.revision, fileIds.length ? origin?.fileOperationId : undefined);
-    if (origin) await recordConversationShare(trx, owner, publication.commentId, conversationId, origin, fileIds.length > 0);
+    }, draft.parent_comment_id, draft.revision, shared);
+    if (origin) await recordConversationShare(trx, owner, publication.commentId, conversationId, origin, Boolean(shared));
     await drafts(trx, owner).where(key).update({ ...CLEARED_PAYLOAD, ...nextRevision(draft.revision) });
     return publication;
   };

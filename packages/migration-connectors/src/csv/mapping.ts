@@ -584,7 +584,7 @@ export async function inferPriceBookMapping(
   path: string,
   options: PriceBookMappingOptions = {}
 ): Promise<Record<string, string>> {
-  const { headers, rows } = await streamSpreadsheet(path, options.format);
+  const { headers, rows } = await streamSpreadsheet(path, options.format, 'named-feed');
   for await (const _row of rows) { /* validate widths without retaining rows */ }
   return inferPriceBookMappingFromHeaders(headers, options);
 }
