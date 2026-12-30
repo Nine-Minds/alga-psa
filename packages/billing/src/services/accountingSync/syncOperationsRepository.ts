@@ -129,6 +129,46 @@ export class SyncOperationsRepository {
     return query.first();
   }
 
+  /**
+   * A prerequisite is an original financial export. Keep its history as
+   * evidence even after a terminal outcome. Callers serialize scheduling
+   * on the original invoice row.
+   */
+  async ensureOriginalExport(input: EnqueueSyncOperationInput, schedule: boolean): Promise<AccountingSyncOperation | undefined> {
+    const identity = {
+      adapter_type: input.adapterType,
+      target_realm: input.targetRealm,
+      operation: input.operation,
+      alga_entity_type: input.algaEntityType,
+      alga_entity_id: input.algaEntityId,
+    };
+    const existing = await this.table<AccountingSyncOperation>(input.tenant)
+      .where(identity).orderBy('created_at', 'desc').first();
+    if (existing || !schedule) return existing;
+
+    const [inserted] = await this.table<AccountingSyncOperation>(input.tenant).insert({
+      tenant: input.tenant,
+      ...identity,
+      status: 'pending',
+      attempts: 0,
+      payload: input.payload ?? null,
+    }).onConflict().ignore().returning('*');
+    return inserted ?? this.findExistingPending(input);
+  }
+
+  async setDependencyReason(tenant: string, opId: string, reason: string | null): Promise<void> {
+    await this.table(tenant).where({ op_id: opId, status: 'pending' })
+      .update({ last_error: reason });
+  }
+
+  async skipRepresentedOperation(tenant: string, opId: string): Promise<void> {
+    await this.table(tenant).where({ op_id: opId, status: 'pending' })
+      .update({
+        status: 'skipped', processed_at: this.knex.fn.now(),
+        last_error: 'Owned by an AlgaPay adjustment accounting effect',
+      });
+  }
+
   async listPending(
     tenant: string,
     adapterType: string,
@@ -154,10 +194,11 @@ export class SyncOperationsRepository {
     return query;
   }
 
-  async markInProgress(tenant: string, opId: string): Promise<void> {
-    await this.table(tenant)
-      .where({ op_id: opId })
+  async markInProgress(tenant: string, opId: string): Promise<boolean> {
+    const claimed = await this.table(tenant)
+      .where({ op_id: opId, status: 'pending' })
       .update({ status: 'in_progress' });
+    return claimed > 0;
   }
 
   async markDone(tenant: string, opId: string): Promise<void> {
