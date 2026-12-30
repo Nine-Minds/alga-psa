@@ -1,14 +1,17 @@
 #!/usr/bin/env node
 // Merge-time migration freshness check (alga-2026-0003907). A PR's CI can be weeks
 // old, so this asks again, against current main: would any migration the PR adds
-// break the age half of migration-lint rule 6 if it merged now?
+// break the age half of migration-lint rule 6 if it merged now? It also refuses a
+// PR that gives a merged migration a different timestamp, however new, because
+// databases that ran the old name would break. A rename that keeps the timestamp
+// is exempt, and `allow 6` does not waive the refusal.
 //
 //   node scripts/ci/check-migration-freshness.mjs [--base <ref>] [--head <ref>] [--repo <path>]
 //
 // Reads git objects only, never the working tree, and does not fetch: the caller
 // fetches the base and head first. Base defaults to origin/main, head to HEAD.
 //
-// Exit 0 clean or no new migrations, 1 stale or duplicate, 2 could not decide.
+// Exit 0 clean or no new migrations, 1 stale, duplicate or renamed, 2 could not decide.
 //
 // Needs node_modules next to this script (scripts/lib/migration-lint.mjs imports
 // typescript). The lint is imported lazily so that a missing dependency exits 2,
@@ -59,11 +62,13 @@ function parseChanges(output) {
 
 /**
  * Judge the migrations `head` adds (since its merge base with `base`) against the
- * newest migration at the tip of `base`. Throws when it cannot decide.
+ * newest migration at the tip of `base`, and refuse renames of migrations the
+ * merge base already has. Throws when it cannot decide.
  *
  * Returns { base: {ref, sha}, head: {ref, sha}, newestOnBase: {file, timestamp} | null,
  *           checked: [file], problems: [...], allowed: [...] }
- * where a problem is { kind: 'stale' | 'duplicate', file, timestamp, renamedFrom, alsoUsedBy? }.
+ * where a problem is { kind: 'stale' | 'duplicate', file, timestamp, alsoUsedBy? }
+ * or { kind: 'rename', file, timestamp, renamedFrom }.
  */
 export async function checkMigrationFreshness({ repo = DEFAULT_REPO, base = 'origin/main', head = 'HEAD' } = {}) {
   const { R6_GRACE_DAYS, parseAnnotations, shiftTimestamp, timestampOf } = await import('../lib/migration-lint.mjs');
@@ -92,17 +97,21 @@ export async function checkMigrationFreshness({ repo = DEFAULT_REPO, base = 'ori
   const deleted = changes.filter((c) => c.status === 'D' && isMigration(c.file)).map((c) => c.file);
 
   const added = [];
+  const renamed = [];
   for (const { status, from, file } of changes) {
     if (status === 'D' || !isMigration(file) || onBase.has(file)) continue;
     const timestamp = timestampOf(file);
     if (status === 'R' && isMigration(from)) {
-      if (timestampOf(from) !== timestamp) added.push({ file, timestamp, renamedFrom: from });
+      if (timestampOf(from) !== timestamp) renamed.push({ file, timestamp, renamedFrom: from });
       continue;
     }
-    // A rename rewritten too heavily for git to pair shows up as delete + add. The
-    // old name has still run on main, so it gets the same advice as a rename.
-    const renamedFrom = deleted.find((old) => description(old) === description(file)) ?? null;
-    added.push({ file, timestamp, renamedFrom });
+    // A rename rewritten too heavily for git to pair shows up as delete + add with
+    // the same description. Keeping the timestamp too (a move between the CE and EE
+    // folders) is exempt, like a rename git did pair.
+    const originals = deleted.filter((old) => description(old) === description(file));
+    if (originals.some((old) => timestampOf(old) === timestamp)) continue;
+    if (originals.length) renamed.push({ file, timestamp, renamedFrom: originals[0] });
+    else added.push({ file, timestamp });
   }
 
   const floor = newestOnBase && shiftTimestamp(newestOnBase.timestamp, -R6_GRACE_DAYS);
@@ -116,7 +125,8 @@ export async function checkMigrationFreshness({ repo = DEFAULT_REPO, base = 'ori
   }
 
   // Same suppression as the lint: a rule 6 finding sits on line 1.
-  const problems = [];
+  // Renames are refused outright: the annotation waives timestamp order only.
+  const problems = renamed.map((m) => ({ kind: 'rename', ...m }));
   const allowed = [];
   for (const finding of findings) {
     const annotation = parseAnnotations(git(repo, ['cat-file', 'blob', `${headCommit.sha}:${finding.file}`]))
@@ -125,7 +135,7 @@ export async function checkMigrationFreshness({ repo = DEFAULT_REPO, base = 'ori
     else problems.push(finding);
   }
 
-  return { base: baseCommit, head: headCommit, newestOnBase, graceDays: R6_GRACE_DAYS, checked: added.map((m) => m.file), problems, allowed };
+  return { base: baseCommit, head: headCommit, newestOnBase, graceDays: R6_GRACE_DAYS, checked: [...added, ...renamed].map((m) => m.file), problems, allowed };
 }
 
 function toDate(ts) {
@@ -154,24 +164,25 @@ export function formatReport({ base, head, newestOnBase, graceDays, checked, pro
 
   for (const p of problems) {
     lines.push('', p.file);
+    if (p.kind === 'rename') {
+      lines.push(`  RENAMED: this PR renames ${p.renamedFrom}, a migration that is already on ${base.ref}.`);
+      lines.push(`  Fix: restore the original name, ${p.renamedFrom}, and put any further schema change in a new migration. Databases that already ran it would break.`);
+      continue;
+    }
     if (p.kind === 'stale') {
       lines.push(`  STALE: ${age(p.timestamp, newestOnBase.timestamp)} behind ${newestOnBase.file}, the newest migration on ${base.ref} (limit ${graceDays} days).`);
     } else {
       lines.push(`  DUPLICATE: timestamp ${p.timestamp} is also used by ${p.alsoUsedBy.file}, added by this same PR.`);
     }
-    if (p.renamedFrom) {
-      lines.push(`  Fix: restore the original name, ${p.renamedFrom}. This PR renames a migration that is already on main, and databases that ran it would break.`);
-    } else {
-      const target = newestOnBase ? `later than ${newestOnBase.timestamp} (${path.posix.basename(newestOnBase.file)}, the newest on ${base.ref})` : 'that no other migration in this PR uses';
-      lines.push(`  Fix: before merging, rename it to a timestamp ${target}. That is safe because it has not run on main yet. Update anything that refers to the old filename.`);
-    }
+    const target = newestOnBase ? `later than ${newestOnBase.timestamp} (${path.posix.basename(newestOnBase.file)}, the newest on ${base.ref})` : 'that no other migration in this PR uses';
+    lines.push(`  Fix: before merging, rename it to a timestamp ${target}. That is safe because it has not run on main yet. Update anything that refers to the old filename.`);
   }
 
   if (problems.length) {
     lines.push('', 'Never rename a migration that has already merged: databases that ran it would break.');
     lines.push(`${problems.length} problem(s) in ${checked.length} new migration(s). Do not merge.`);
   } else {
-    lines.push(checked.length ? `OK: ${checked.length} new migration(s), none stale or duplicated.` : 'OK: no new migrations.');
+    lines.push(checked.length ? `OK: ${checked.length} new migration(s), none stale, duplicated or renamed from a merged one.` : 'OK: no new migrations.');
   }
   return lines.join('\n');
 }

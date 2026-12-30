@@ -153,6 +153,64 @@ test('a rename rewritten too heavily for git to pair still advises restoring it'
   assert.ok(out.stdout.includes(`restore the original name, ${NEWEST}`), out.stdout);
 });
 
+const NEWER = 'server/migrations/20240401000000_newest_on_main.cjs';
+
+function assertRenameRefused(out) {
+  assert.equal(out.status, 1, out.stdout + out.stderr);
+  assert.ok(out.stdout.includes(`\n${NEWER}\n`), out.stdout);
+  assert.ok(out.stdout.includes(`restore the original name, ${NEWEST}, and put any further schema change in a new migration`), out.stdout);
+  assert.match(out.stdout, /Databases that already ran it would break/);
+  assert.doesNotMatch(out.stdout, /rename it to a timestamp/);
+  assert.match(out.stdout, /1 problem\(s\) in 1 new migration/);
+}
+
+test('renaming a migration on main to a newer, unique timestamp is refused', (t) => {
+  const r = scratchRepo(t);
+  r.git('mv', NEWEST, NEWER);
+  r.commit('rename');
+  assertRenameRefused(r.cli());
+});
+
+test('a newer rename rewritten too heavily for git to pair is refused', (t) => {
+  const r = scratchRepo(t);
+  r.git('rm', '-q', NEWEST);
+  r.write(NEWER, 'exports.up = async (knex) => knex.schema.dropTable("x");\n');
+  r.commit('rename and rewrite');
+  assert.match(r.git('diff', '--name-status', '-M', 'main', 'pr'), /^D\t/m);
+  assertRenameRefused(r.cli());
+});
+
+test('the rule 6 annotation does not excuse renaming a migration on main', (t) => {
+  const r = scratchRepo(t);
+  r.git('mv', NEWEST, NEWER);
+  r.write(NEWER, `// migration-lint: allow 6 - wanted a later slot\n// ${NEWEST}\nexports.up = async () => {};\n`);
+  r.commit('rename');
+  const out = r.cli();
+  assertRenameRefused(out);
+  assert.doesNotMatch(out.stdout, /ALLOWED/);
+});
+
+test('a PR may move its own unmerged migration to a newer timestamp', async (t) => {
+  const r = scratchRepo(t);
+  r.write('server/migrations/20240101000000_mine.cjs');
+  r.commit('pr adds a stale one');
+  r.git('mv', 'server/migrations/20240101000000_mine.cjs', 'server/migrations/20240316000000_mine.cjs');
+  r.commit('follow the advice');
+  const result = await r.check();
+  assert.deepEqual(result.checked, ['server/migrations/20240316000000_mine.cjs']);
+  assert.deepEqual(result.problems, []);
+});
+
+test('a heavily rewritten move between CE and EE that keeps the filename is not refused', async (t) => {
+  const r = scratchRepo(t);
+  r.git('rm', '-q', NEWEST);
+  r.write(`ee/${NEWEST}`, 'exports.up = async (knex) => knex.schema.dropTable("x");\n');
+  r.commit('move and rewrite');
+  assert.match(r.git('diff', '--name-status', '-M', 'main', 'pr'), /^D\t/m);
+  assert.deepEqual((await r.check()).problems, []);
+  assert.equal(r.cli().status, 0);
+});
+
 test('a rename that keeps the timestamp is exempt', async (t) => {
   const r = scratchRepo(t);
   r.write('server/migrations/20240101000000_old.cjs');
