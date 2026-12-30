@@ -210,7 +210,7 @@
   },
   {
     "id": "T023",
-    "description": "Stored invoice preview compatibility. The portal and staff previews select a tenant template by ID and run the real validation and render action in standalone Chromium. An invalid class rule or unsupported literal image source is omitted while invoice content, totals, valid classes and authorized images survive. Check no public fetch or extra storage read and zero unexpected browser requests. Designer save and preview still return field diagnostics, and malformed stored structure and bindings remain blocking.",
+    "description": "Stored invoice preview compatibility. The portal and staff previews select a tenant template by ID and run the real validation and render action in standalone Chromium. An invalid class rule and its node reference are omitted while a valid class on the same node still applies. The unsupported literal image source is omitted in a separate case. Invoice content, totals and authorized images survive both cases. Check no public fetch or extra storage read and zero unexpected browser requests. Designer save and preview still return field diagnostics, and malformed stored structure, non-string class references and invalid bindings remain blocking.",
     "implemented": true,
     "featureIds": [
       "F006",

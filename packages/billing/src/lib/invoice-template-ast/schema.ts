@@ -105,8 +105,15 @@ const styleDeclarationSchema = z.object({
   }
 });
 
+// Stored rendering already drops unsafe class references. Type errors still
+// block parsing because only the string identifier check is omittable.
+const styleClassReferenceSchema = z.string().refine((name) => TEMPLATE_CSS_IDENTIFIER.test(name), {
+  message: 'Invalid CSS identifier.',
+  params: optionalCssIssue,
+});
+
 const nodeStyleRefSchema = z.object({
-  tokenIds: z.array(cssIdentifierSchema).optional(),
+  tokenIds: z.array(styleClassReferenceSchema).optional(),
   inline: styleDeclarationSchema.optional(),
 }).strict();
 

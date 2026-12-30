@@ -32,6 +32,7 @@ it.each([
   [{ ...base, layout: { ...base.layout, style: { inline: { width: 'legacy-width', fontWeight: '700' } } } }, 'layout.style.inline.width'],
   [{ ...base, styles: { classes: { title: { color: '12px' } } } }, 'styles.classes.title.color'],
   [{ ...base, styles: { classes: { 'bad.class': { color: 'red' } } } }, 'styles.classes.bad.class'],
+  [{ ...base, layout: { ...base.layout, style: { tokenIds: ['total', 'bad.class'] } } }, 'layout.style.tokenIds.1'],
   [{ ...base, styles: { tokens: { main: { id: 'main', value: 'red; blue' } } } }, 'styles.tokens.main.value'],
   [{
     ...base,
@@ -61,6 +62,8 @@ it.each([
   [{ ...base, styles: { classes: { 'bad.class': { color: ['red'] } } } }, 'styles.classes.bad.class.color'],
   [{ ...base, layout: { id: 'logo', type: 'image', src: { type: 'binding', bindingId: '' } } }, 'layout.src.bindingId'],
   [{ ...base, layout: { id: 'logo', type: 'image', src: { type: 'literal', value: 'file:///sample.png', extra: true } } }, 'layout.src'],
+  [{ ...base, layout: { ...base.layout, style: { tokenIds: 'bad.class' } } }, 'layout.style.tokenIds'],
+  [{ ...base, layout: { ...base.layout, style: { tokenIds: ['bad.class', 42] } } }, 'layout.style.tokenIds.1'],
   [{ ...base, styles: { tokens: { 'bad.token': { id: 'valid', value: 'red' } } } }, 'styles.tokens.bad.token'],
 ])('blocks structural and unrelated schema errors in a stored AST', async (templateAst, path) => {
   mocks.getAllTemplates.mockResolvedValue([{ template_id: 'stored', templateAst }]);

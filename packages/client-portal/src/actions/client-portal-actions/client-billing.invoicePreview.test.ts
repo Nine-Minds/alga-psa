@@ -615,7 +615,8 @@ describe('client invoice preview in Chromium', () => {
     };
     template.templateAst.layout.children.push({
       id: 'invoice-total', type: 'field', format: 'currency',
-      binding: { bindingId: 'total' }, style: { tokenIds: ['total'] },
+      binding: { bindingId: 'total' },
+      style: { tokenIds: fault === 'class' ? ['total', 'bad.class'] : ['total'] },
     });
     if (fault === 'image') {
       template.templateAst.layout.children.push({
@@ -635,12 +636,13 @@ describe('client invoice preview in Chromium', () => {
           invoice: doc.getElementById('invoice-number')?.textContent,
           total: total.textContent,
           fontWeight: getComputedStyle(total).fontWeight,
+          invalidClass: total.classList.contains('ast-bad.class'),
           invalidRule: [...doc.querySelectorAll('style')].some((style) => style.textContent?.includes('magenta')),
           images: [...doc.querySelectorAll<HTMLImageElement>('img[id]')].map((image) => image.id).sort(),
         };
       });
       expect(rendered).toEqual({
-        invoice: 'INV-1', total: '$123.45', fontWeight: '700', invalidRule: false, images: ['image', 'logo'],
+        invoice: 'INV-1', total: '$123.45', fontWeight: '700', invalidClass: false, invalidRule: false, images: ['image', 'logo'],
       });
     });
     expect(mocks.getStoredTemplates).toHaveBeenCalled();

@@ -489,3 +489,9 @@ The build source is `22ebfdca8c620a29444ee21b5cd3720d66abf542`. The dependency b
 | Enterprise | Exit 0, 78 static pages, 20 build warnings. The Enterprise workflows output guard passed. |
 
 Both emitted server bundles contain the stored image-source compatibility and retryable PDF verification paths. Billing with its tooling tests, client portal, core, and storage typechecks passed. The server typecheck passed with `NODE_OPTIONS=--max-old-space-size=16384 npm -w server run typecheck`.
+
+### Stored class reference follow-up
+
+At `dc01c9ec0f9c`, both T023 Chromium cases failed at `layout.children.3.style.tokenIds.1` after the invoice total node was given both `total` and `bad.class`. A private bind mount kept that schema in the baseline run. Stored validation now treats string class identifier diagnostics as omittable, and the existing renderer filters the invalid reference and rule. Non-string entries and malformed arrays still block the action. Designer Save, submitted overrides and authoritative Preview report the invalid reference by its field path.
+
+The repaired portal and staff cases showed `INV-1`, `$123.45`, bold styling and both authorized images. The invalid class was absent from the node and its rule was absent from the stylesheet. The standalone browser observed zero unexpected HTTP requests. The focused runs passed 45 portal tests, 31 billing tests and four authoritative designer preview tests. Logs are under `/tmp/pr5143-class-reference`. The edition build results above cover the previous executable repair. This follow-up used offline regression tests and passed the billing typecheck, including tooling tests.

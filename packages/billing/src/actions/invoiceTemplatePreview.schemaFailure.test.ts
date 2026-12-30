@@ -51,8 +51,15 @@ describe('runAuthoritativeInvoiceTemplatePreview', () => {
     layout: { id: 'legacy-image', type: 'image', src: { type: 'literal', value: 'file:///sample.png' } },
   };
 
+  const invalidClassReferenceAst: TemplateAst = {
+    ...invalidClassAst,
+    styles: undefined,
+    layout: { ...invalidClassAst.layout, style: { tokenIds: ['total', 'bad.class'] } },
+  };
+
   it.each([
     [invalidClassAst, 'styles.classes.bad.class'],
+    [invalidClassReferenceAst, 'layout.style.tokenIds.1'],
     [invalidWidthAst, 'layout.style.inline.width'],
     [invalidImageAst, 'layout.src'],
   ])('returns field diagnostics and no HTML/CSS for an invalid designer AST', async (ast, path) => {
