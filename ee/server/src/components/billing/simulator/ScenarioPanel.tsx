@@ -10,6 +10,7 @@ import { Badge } from "@alga-psa/ui/components/Badge";
 import { Button } from "@alga-psa/ui/components/Button";
 import { CreateButton } from "@alga-psa/ui/components/CreateButton";
 import { DatePicker } from "@alga-psa/ui/components/DatePicker";
+import { Label } from "@alga-psa/ui/components/Label";
 import { UnitOfMeasureInput } from "@alga-psa/ui/components/UnitOfMeasureInput";
 import { currencyFractionDigits, toCalendarDateString } from "@alga-psa/core";
 import { labelForUnitCode } from "@alga-psa/core/unitOfMeasure";
@@ -1317,7 +1318,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                             </select>
                           </label>
                           {offersPricingBasis && (
-                            <label className={fieldLabelClass}>
+                            <Label size="sm" className={cn(fieldLabelClass, "leading-normal")}>
                               {tCatalog("fixedConfig.pricingBasis.label", {
                                 defaultValue: "How does this service price?",
                               })}
@@ -1344,10 +1345,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                   })}
                                 </option>
                               </select>
-                            </label>
+                            </Label>
                           )}
                           {billsPerUnit && (
-                            <label className={fieldLabelClass}>
+                            <Label size="sm" className={cn(fieldLabelClass, "leading-normal")}>
                               {t("wizardFixed.services.recurringQuantityLabel", {
                                 defaultValue: "Recurring quantity",
                               })}
@@ -1370,7 +1371,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                   });
                                 }}
                               />
-                            </label>
+                            </Label>
                           )}
                           {service.item_kind === "product" && (
                             <label className="flex flex-col gap-1 text-[11px] text-[rgb(var(--color-text-500))]">
