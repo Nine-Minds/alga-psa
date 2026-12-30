@@ -116,6 +116,9 @@
   },
   "assetDashboardClient": {
     "title": "Espaço de trabalho de ativos",
+    "maintenanceSummary": "Manutenção",
+    "noResults": "Nenhum ativo corresponde a esta visualização.",
+    "clearFilters": "Limpar filtros",
     "reflection": {
       "label": "Painel de ativos"
     },
@@ -148,6 +151,10 @@
       "fullAdd": "Adição completa"
     },
     "table": {
+      "serialNumber": "Número de série",
+      "os": "Sistema operacional",
+      "groupName": "Nome do grupo",
+      "agentStatus": "Status do agente",
       "name": "Nome",
       "tag": "Marcação",
       "type": "Tipo",
@@ -200,6 +207,14 @@
       }
     },
     "filters": {
+      "anyCoverage": "Qualquer status da garantia",
+      "covered": "Na garantia",
+      "expired": "Expirada",
+      "anyPatch": "Qualquer status dos patches",
+      "failed": "Com falha",
+      "pending": "Pendente",
+      "current": "Em dia",
+      "noPatchData": "Sem dados de patches",
       "searchPlaceholder": "Pesquise por nome, etiqueta, número de série ou ID de origem",
       "status": "Status",
       "type": "Tipo",

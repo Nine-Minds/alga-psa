@@ -1907,6 +1907,7 @@
     }
   },
   "dataTable": {
+    "filterColumn": "Filtreer {{name}}",
     "columnsHidden_one": "{{count}} kolom versteek.",
     "columnsHidden_other": "{{count}} kolomme versteek.",
     "showAll": "Wys alles",

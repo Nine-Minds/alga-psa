@@ -116,6 +116,9 @@
   },
   "assetDashboardClient": {
     "title": "Obszar roboczy zasobów",
+    "maintenanceSummary": "Konserwacja",
+    "noResults": "Żaden zasób nie pasuje do tego widoku.",
+    "clearFilters": "Wyczyść filtry",
     "reflection": {
       "label": "Panel zasobów"
     },
@@ -148,6 +151,10 @@
       "fullAdd": "Pełne dodawanie"
     },
     "table": {
+      "serialNumber": "Numer seryjny",
+      "os": "System operacyjny",
+      "groupName": "Nazwa grupy",
+      "agentStatus": "Stan agenta",
       "name": "Nazwa",
       "tag": "Etykietka",
       "type": "Typ",
@@ -200,6 +207,14 @@
       }
     },
     "filters": {
+      "anyCoverage": "Dowolny stan gwarancji",
+      "covered": "Na gwarancji",
+      "expired": "Wygasła",
+      "anyPatch": "Dowolny stan poprawek",
+      "failed": "Niepowodzenie",
+      "pending": "Oczekujące",
+      "current": "Aktualne",
+      "noPatchData": "Brak danych o poprawkach",
       "searchPlaceholder": "Szukaj według nazwy, znacznika, numeru seryjnego lub identyfikatora źródłowego",
       "status": "Status",
       "type": "Typ",

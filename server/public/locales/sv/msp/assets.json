@@ -116,6 +116,9 @@
   },
   "assetDashboardClient": {
     "title": "Arbetsyta för tillgångar",
+    "maintenanceSummary": "Underhåll",
+    "noResults": "Inga tillgångar matchar den här vyn.",
+    "clearFilters": "Rensa filter",
     "reflection": {
       "label": "Tillgångsöversikt"
     },
@@ -148,6 +151,10 @@
       "fullAdd": "Fullständig registrering"
     },
     "table": {
+      "serialNumber": "Serienummer",
+      "os": "Operativsystem",
+      "groupName": "Gruppnamn",
+      "agentStatus": "Agentstatus",
       "name": "Namn",
       "tag": "Inventarienummer",
       "type": "Typ",
@@ -200,6 +207,14 @@
       }
     },
     "filters": {
+      "anyCoverage": "Alla garantistatusar",
+      "covered": "Giltig garanti",
+      "expired": "Utgången",
+      "anyPatch": "Alla patchstatusar",
+      "failed": "Misslyckades",
+      "pending": "Väntande",
+      "current": "Uppdaterad",
+      "noPatchData": "Inga patchdata",
       "searchPlaceholder": "Sök efter namn, inventarienummer, serienummer eller käll-ID",
       "status": "Status",
       "type": "Typ",

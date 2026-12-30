@@ -1931,6 +1931,7 @@
     }
   },
   "dataTable": {
+    "filterColumn": "Filtruj według pola „{{name}}”",
     "columnsHidden_one": "Ukryto {{count}} kolumnę z powodu ograniczonego miejsca.",
     "columnsHidden_other": "Ukryto {{count}} kolumn z powodu ograniczonego miejsca.",
     "showAll": "Pokaż wszystko",

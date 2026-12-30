@@ -1907,6 +1907,7 @@
     }
   },
   "dataTable": {
+    "filterColumn": "Filtrar por {{name}}",
     "columnsHidden_one": "{{count}} columna oculta por falta de espacio.",
     "columnsHidden_other": "{{count}} columnas ocultas por falta de espacio.",
     "showAll": "Mostrar todo",

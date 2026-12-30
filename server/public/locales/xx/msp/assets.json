@@ -116,6 +116,9 @@
   },
   "assetDashboardClient": {
     "title": "⟦Ȧşşḗŧ ẇȯřķşƥȧƈḗ⟧",
+    "maintenanceSummary": "⟦Ḿȧīƞŧḗƞȧƞƈḗ⟧",
+    "noResults": "⟦Ƞȯ ȧşşḗŧş ḿȧŧƈħ ŧħīş ṽīḗẇ.⟧",
+    "clearFilters": "⟦Ƈŀḗȧř ƒīŀŧḗřş⟧",
     "reflection": {
       "label": "⟦Ȧşşḗŧ ḓȧşħƀȯȧřḓ⟧"
     },
@@ -148,6 +151,10 @@
       "fullAdd": "⟦Ƒŭŀŀ ȧḓḓ⟧"
     },
     "table": {
+      "serialNumber": "⟦Şḗřīȧŀ ƞŭḿƀḗř⟧",
+      "os": "⟦Ȯƥḗřȧŧīƞɠ şẏşŧḗḿ⟧",
+      "groupName": "⟦Ɠřȯŭƥ ƞȧḿḗ⟧",
+      "agentStatus": "⟦Ȧɠḗƞŧ şŧȧŧŭş⟧",
       "name": "⟦Ƞȧḿḗ⟧",
       "tag": "⟦Ŧȧɠ⟧",
       "type": "⟦Ŧẏƥḗ⟧",
@@ -200,6 +207,14 @@
       }
     },
     "filters": {
+      "anyCoverage": "⟦Ȧƞẏ ƈȯṽḗřȧɠḗ⟧",
+      "covered": "⟦Ŭƞḓḗř ẇȧřřȧƞŧẏ⟧",
+      "expired": "⟦Ḗẋƥīřḗḓ⟧",
+      "anyPatch": "⟦Ȧƞẏ ƥȧŧƈħ şŧȧŧḗ⟧",
+      "failed": "⟦Ƒȧīŀḗḓ⟧",
+      "pending": "⟦Ƥḗƞḓīƞɠ⟧",
+      "current": "⟦Ŭƥ ŧȯ ḓȧŧḗ⟧",
+      "noPatchData": "⟦Ƞȯ ƥȧŧƈħ ḓȧŧȧ⟧",
       "searchPlaceholder": "⟦Şḗȧřƈħ ƀẏ ƞȧḿḗ, ŧȧɠ, şḗřīȧŀ ƞŭḿƀḗř, ȯř şȯŭřƈḗ ĪḒ⟧",
       "status": "⟦Şŧȧŧŭş⟧",
       "type": "⟦Ŧẏƥḗ⟧",

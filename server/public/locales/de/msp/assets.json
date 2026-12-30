@@ -116,6 +116,9 @@
   },
   "assetDashboardClient": {
     "title": "Asset-Arbeitsbereich",
+    "maintenanceSummary": "Wartung",
+    "noResults": "Keine Assets entsprechen dieser Ansicht.",
+    "clearFilters": "Filter löschen",
     "reflection": {
       "label": "Asset-Dashboard"
     },
@@ -148,6 +151,10 @@
       "fullAdd": "Vollständig hinzufügen"
     },
     "table": {
+      "serialNumber": "Seriennummer",
+      "os": "Betriebssystem",
+      "groupName": "Gruppenname",
+      "agentStatus": "Agentenstatus",
       "name": "Name",
       "tag": "Tag",
       "type": "Typ",
@@ -200,6 +207,14 @@
       }
     },
     "filters": {
+      "anyCoverage": "Alle Garantiestatus",
+      "covered": "Unter Garantie",
+      "expired": "Abgelaufen",
+      "anyPatch": "Alle Patch-Status",
+      "failed": "Fehlgeschlagen",
+      "pending": "Ausstehend",
+      "current": "Aktuell",
+      "noPatchData": "Keine Patch-Daten",
       "searchPlaceholder": "Suchen Sie nach Name, Tag, Seriennummer oder Quell-ID",
       "status": "Status",
       "type": "Typ",

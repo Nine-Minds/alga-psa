@@ -116,6 +116,9 @@
   },
   "assetDashboardClient": {
     "title": "Batewerkruimte",
+    "maintenanceSummary": "Instandhouding",
+    "noResults": "Geen bates pas by hierdie aansig nie.",
+    "clearFilters": "Vee filters uit",
     "reflection": {
       "label": "Batekontrolepaneel"
     },
@@ -148,6 +151,10 @@
       "fullAdd": "Maak volledige vorm oop"
     },
     "table": {
+      "serialNumber": "Reeksnommer",
+      "os": "Bedryfstelsel",
+      "groupName": "Groepnaam",
+      "agentStatus": "Agentstatus",
       "name": "Naam",
       "tag": "Etiket",
       "type": "Tipe",
@@ -200,6 +207,14 @@
       }
     },
     "filters": {
+      "anyCoverage": "Enige waarborgstatus",
+      "covered": "Onder waarborg",
+      "expired": "Verstryk",
+      "anyPatch": "Enige regstellingstatus",
+      "failed": "Misluk",
+      "pending": "Hangende",
+      "current": "Op datum",
+      "noPatchData": "Geen regstellingdata nie",
       "searchPlaceholder": "Soek volgens naam, etiket, reeksnommer of bron-ID",
       "status": "Status",
       "type": "Tipe",
