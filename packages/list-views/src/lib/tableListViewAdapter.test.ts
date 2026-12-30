@@ -89,7 +89,15 @@ describe('createTableListViewAdapter', () => {
     expect(baseline.columnOrder).toEqual(['name', 'email']);
     expect(adapter.differs(baseline, null)).toBe(false);
     expect(adapter.differs({ ...baseline, columnOrder: ['email', 'name'] }, null)).toBe(true);
-    expect(adapter.differs({ ...baseline, columnSizing: { name: 240 } }, null)).toBe(true);
+  });
+
+  it('does not count a resized column as a change from the default view, which keeps no widths', () => {
+    const resized = { ...adapter.apply(null, live()), columnSizing: { name: 240 } };
+    expect(adapter.differs(resized, null)).toBe(false);
+    // Saving that list as a view still keeps the widths, and there they count.
+    const captured = adapter.capture(resized);
+    expect(captured.columns?.sizing).toEqual({ name: 240 });
+    expect(adapter.differs({ ...resized, columnSizing: { name: 300 } }, captured)).toBe(true);
   });
 
   it('drops dead references and reports them', () => {

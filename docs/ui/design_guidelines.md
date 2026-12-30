@@ -832,7 +832,8 @@ const listViews = useListViews({ adapter, live, onApply, … });
 **The button** has the `Settings2` icon and shows the name of the applied view, or "Default view".
 Without saved views it says "View". A dot before the name means the list has changed since the view
 was saved, or, with no view applied, that it differs from the default view. Search text and the
-page never count as a change.
+page never count as a change. The default view keeps no column widths, because the table remembers
+those per person, so a resized column counts only while a saved view is applied.
 
 **The panel**, in this order:
 

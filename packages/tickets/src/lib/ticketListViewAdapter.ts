@@ -247,7 +247,6 @@ export function createTicketListViewAdapter(
     capture: captureTicketListView,
     apply,
     sanitize: (settings) => sanitizeTicketListView(settings, context.known),
-    // A board's or everyone's default does not keep column widths, so they do not differ from it.
-    differs: (live, settings) => differsByCapture(captureTicketListView, apply, settings ? live : { ...live, columnSizing: undefined }, settings),
+    differs: (live, settings) => differsByCapture(captureTicketListView, apply, live, settings),
   };
 }

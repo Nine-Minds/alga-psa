@@ -34,6 +34,9 @@ function sortKeysDeep(value: unknown): unknown {
  * The search rule, for every list: search text is never view state. No adapter
  * captures it, applying a view clears it, and the view menu and save dialog tell
  * the user so (`searchText` on useListViews).
+ *
+ * The width rule, for every list: the default view (null) keeps no column widths.
+ * The table remembers those per person, so a resized column does not differ from it.
  */
 export function differsByCapture<TLive, F>(
   capture: (live: TLive) => ListViewSettings<F>,
@@ -41,7 +44,11 @@ export function differsByCapture<TLive, F>(
   live: TLive,
   settings: ListViewSettings<F> | null,
 ): boolean {
-  return stableStringify(capture(live)) !== stableStringify(capture(apply(settings, live)));
+  const project = (state: TLive) => {
+    const captured = capture(state);
+    return stableStringify(settings ? captured : { ...captured, columns: { ...captured.columns, sizing: undefined } });
+  };
+  return project(live) !== project(apply(settings, live));
 }
 
 /**
