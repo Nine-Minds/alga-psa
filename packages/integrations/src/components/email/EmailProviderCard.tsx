@@ -2,6 +2,7 @@ import React from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
+import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -221,20 +222,20 @@ export function EmailProviderCard({
 
   return (
     <div className={`space-y-field rounded-md border border-border p-tile transition-all ${!provider.isActive ? 'opacity-60' : ''}`}>
-      <div className="flex items-center justify-between">
-        <div className="flex items-center space-x-3">
-          <div className="text-2xl">{getProviderIcon(provider.providerType)}</div>
-          <div>
-            <div className="font-semibold">{provider.providerName}</div>
-            <div className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-              <span>{provider.mailbox}</span>
+      <div className="flex flex-wrap items-center justify-between gap-toolbar">
+        <div className="flex min-w-0 items-center gap-toolbar">
+          <div className="shrink-0 text-2xl">{getProviderIcon(provider.providerType)}</div>
+          <div className="min-w-0">
+            <div className="break-words font-semibold">{provider.providerName}</div>
+            <div className="flex flex-wrap items-center gap-x-fact text-sm text-muted-foreground">
+              <span className="min-w-0 break-words">{provider.mailbox}</span>
               <span>•</span>
               <span>{t(`providerCard.types.${provider.providerType}`, { defaultValue: provider.providerType })}</span>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex items-center gap-toolbar">
           {getStatusBadge(provider.status, provider.isActive, Boolean(provider.inboundPausedAt))}
 
           <DropdownMenu>
@@ -329,7 +330,7 @@ export function EmailProviderCard({
 
       <div className="grid grid-cols-2 gap-field text-sm lg:grid-cols-4">
         <div>
-          <div className="flex items-center space-x-1 text-muted-foreground mb-label">
+          <div className="mb-label flex items-center gap-fact text-muted-foreground">
             {getStatusIcon(provider.status)}
             <span>{t('providerCard.fields.status', { defaultValue: 'Status' })}</span>
           </div>
@@ -494,7 +495,7 @@ export function EmailProviderCard({
         </Alert>
       )}
 
-        <div className="text-sm text-muted-foreground space-x-4 empty:hidden">
+        <div className="text-sm text-muted-foreground empty:hidden">
           {provider.providerType === 'microsoft' && provider.microsoftConfig && (
             <>
               {provider.microsoftConfig.folder_filters && provider.microsoftConfig.folder_filters.length > 0 && (
@@ -555,15 +556,14 @@ export function EmptyProviderPlaceholder({ onAddClick }: { onAddClick?: () => vo
   const { t } = useTranslation('msp/email-providers');
 
   return (
-    <div className="flex flex-col items-center justify-center rounded-md border border-border py-12">
-      <Mail className="h-12 w-12 text-muted-foreground mb-4" />
-      <p className="mb-2 font-medium">{t('providerCard.empty.title', { defaultValue: 'No email providers configured' })}</p>
-      <p className="text-muted-foreground text-center mb-4">
-        {t('providerCard.empty.description', { defaultValue: 'Add an email provider to start receiving and processing inbound emails as tickets.' })}
-      </p>
-      {onAddClick && (
+    <EmptyState
+      className="rounded-md border border-border"
+      icon={<Mail className="h-6 w-6" />}
+      title={t('providerCard.empty.title', { defaultValue: 'No email providers configured' })}
+      description={t('providerCard.empty.description', { defaultValue: 'Add an email provider to start receiving and processing inbound emails as tickets.' })}
+      action={onAddClick && (
         <CreateButton id="empty-add-provider-btn" onClick={onAddClick} label={t('providerCard.empty.action', { defaultValue: 'Add email provider' })} />
       )}
-    </div>
+    />
   );
 }

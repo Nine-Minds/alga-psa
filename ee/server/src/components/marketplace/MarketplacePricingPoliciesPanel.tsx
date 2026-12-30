@@ -509,7 +509,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {loading ? (
         <LoadingIndicator
           layout="stacked"
-          className="py-8"
+          className="py-card"
           text={t('marketplace.policies.loading', { defaultValue: 'Loading pricing policies...' })}
           spinnerProps={{ size: 'sm' }}
         />

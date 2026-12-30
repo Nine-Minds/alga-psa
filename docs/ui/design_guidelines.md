@@ -168,12 +168,17 @@ subject inside a section, under a line; directly at the top of a section it has 
   column, and so does the time zone picker: its value names the zone and its current time, and its
   list opens in place. A text field for a short value, such as "30, 7, 1", takes `w-short-control`;
   a narrow group shrinks it.
-- **Saving.** A group's own Save stands at the right, under its fields: `FormActions` with
-  `className="justify-start"`, or a `SettingsRow` when the button has its own label.
+- **Saving.** A group's own Save stands under its fields and starts at their left edge:
+  `FormActions`, or a `SettingsRow` when the button has its own label. One Save for several groups
+  is a `FormActions` after them, straight in `SettingsSections`. The group places the row
+  (`styles/settings-section.css`), so a caller passes no alignment class. A dialog declared inside a
+  group keeps the row of a dialog, at the right.
 - **`actions`** puts a control for the whole group, such as "Refresh", beside its title.
 - **Narrow windows.** A group is never wider than a 390 px window. A `grid` names its columns at
   every width (`grid-cols-1 sm:grid-cols-2`), because a grid without them is as wide as its
   longest label. A plain `Table` stands in an `overflow-x-auto` block; `DataTable` does this itself.
+  A word too long for the heading breaks by itself. A domain or an address in the text of a group
+  gets `break-words`, and in a flex row `min-w-0` too.
 - **`badges`** puts the state of a group ("Connected", "Default") beside its title.
 - **A place to choose a provider** (accounting, RMM, telephony) is a list on the page, not a group:
   `ProviderList` and `ProviderListRow` from `@alga-psa/ui/components/ProviderList`, one row per
@@ -733,6 +738,7 @@ fall but never rise. The same check runs the rules' own tests.
 | `custom-rules/ui-settings-group` | On settings, profile and account screens, and in any file that uses `SettingsSection` or another part of the settings layout ("Settings pages" above): `CardHeader`, `CardTitle`, `CardDescription`, `<h2>` to `<h6>`, and a `SettingsSection` without a `description`. `<h4>` to `<h6>` inside a dialog, drawer or alert are not judged here; they belong to the dialogs and forms rules | `SettingsSection` with a `description`, and `SettingsPart` for a sub-heading | same file |
 | `custom-rules/ui-view-switcher-class` | A `<ViewSwitcher>` whose `className` sets a colour, border, height or text size | The shared look; see [View switcher](#view-switcher) | same file, no entries |
 | `custom-rules/ui-list-spacing` | In a file that renders `<ListPage>`: margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`) | The named steps, see [List pages](#list-pages) | same file |
+| `custom-rules/ui-settings-spacing` | Inside a `SettingsSection`, its `className` and `actions` included: the same classes. Not inside a dialog, drawer or alert | The named steps, or no class where the group already gives the distance, see [Spacing rules](#spacing-rules) | same file |
 | `custom-rules/ui-create-button` | A button holding a plain plus icon (`Plus`, `PlusCircle`, …) or text that starts with "+ ". Icons like `UserPlus` don't count | `CreateButton`, see [Create buttons](#create-buttons) | same file |
 | `custom-rules/ui-table-column-kind` | A column of a `DataTable` (an object with a `title` and a `dataIndex`) without a `kind` of its own | The kind, see [Tables: column widths](#tables-column-widths) | none: every occurrence is an error |
 | `custom-rules/ui-table-column-percent` | A percent in the `width` or `minWidth` of a column, also as one side of a condition | Same | none: every occurrence is an error |

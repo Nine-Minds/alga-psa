@@ -57,7 +57,7 @@
     "createA": 1
   },
   "msp/billing-settings": {
-    "cancel": 13,
+    "cancel": 12,
     "back": 1,
     "addNew": 2,
     "createNew": 1,
@@ -114,7 +114,7 @@
     "cancel": 1
   },
   "msp/email-providers": {
-    "cancel": 8,
+    "cancel": 7,
     "back": 2,
     "createA": 2
   },
@@ -189,7 +189,7 @@
     "cancel": 1
   },
   "msp/settings": {
-    "cancel": 25,
+    "cancel": 24,
     "addNew": 1,
     "createNew": 5,
     "createA": 1

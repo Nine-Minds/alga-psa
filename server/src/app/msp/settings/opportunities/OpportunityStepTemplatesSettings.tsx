@@ -181,7 +181,6 @@ export default function OpportunityStepTemplatesSettings() {
           mode="edit"
           isSaving={saving}
           onSave={save}
-          className="justify-start"
         />
         {showBlankErrors && blankRowCount > 0 ? (
           <p id="opportunity-step-template-blank-warning" className="text-sm text-destructive">

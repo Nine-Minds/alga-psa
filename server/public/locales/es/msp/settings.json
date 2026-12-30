@@ -2771,6 +2771,8 @@
       },
       "detail": {
         "title": "Exportación del {{started}}",
+        "about": "Acerca de esta exportación",
+        "aboutDescription": "Quién la inició, qué contiene y durante cuánto tiempo se pueden descargar sus archivos.",
         "startedBy": "Iniciada por {{name}}",
         "formats": "Formatos: {{formats}}",
         "withFiles": "con archivos",
@@ -2778,13 +2780,18 @@
         "expires": "Las descargas vencen el {{expires}}",
         "expired": "Los artefactos de esta exportación se eliminaron; se conserva el registro de lo que se exportó.",
         "artifacts": "Artefactos",
+        "artifactsDescription": "Los archivos que creó esta exportación. El valor SHA-256 muestra si un archivo descargado está completo y sin cambios.",
         "counts": "Registros exportados",
+        "countsDescription": "Cuántos registros de cada tipo contiene la exportación.",
         "exclusions": "Excluido de esta exportación",
+        "exclusionsDescription": "Qué no contiene la exportación y por qué.",
         "downloads": "Historial de descargas",
+        "downloadsDescription": "Quién descargó archivos de esta exportación y cuándo.",
         "noDownloads": "Nadie ha descargado esta exportación todavía."
       },
       "invoicePdfs": {
         "title": "PDF de facturas y notas de crédito finalizadas",
+        "description": "De dónde procede el PDF de cada factura y nota de crédito finalizada de esta exportación.",
         "stored": "El PDF guardado con la factura, sin cambios",
         "rendered": "Creado para esta exportación el {{date}}, porque no se pudo confirmar ningún PDF guardado como el emitido. Puede diferir de lo que recibió el cliente, y el nombre del archivo lo indica.",
         "missing": "Sin PDF: no se pudo confirmar ningún PDF guardado como el emitido y no se pudo crear uno. Ejecute de nuevo la exportación para volver a intentarlo.",
@@ -3014,6 +3021,7 @@
       },
       "restore": {
         "title": "Importar en otro espacio de trabajo",
+        "description": "Si esta exportación se puede volver a importar y qué no se recuperaría.",
         "noneText": "Esta exportación no tiene un paquete AMP, así que no se puede volver a importar. Para ello, ejecute una exportación con un paquete AMP.",
         "fullText": "Un administrador puede importar el paquete AMP en un espacio de trabajo nuevo y recuperar todo, excepto las credenciales y las conexiones.",
         "partialText": "Un administrador puede importar el paquete AMP en un espacio de trabajo nuevo, pero no todo vuelve tal como estaba. Conserve este espacio de trabajo mientras lo necesite.",
@@ -3030,7 +3038,6 @@
       "customFields": {
         "required": "obligatorio",
         "title": "Campos de {{name}}",
-        "mapping": "Asignación de campos personalizados",
         "description": "Asigne las columnas CSV conservadas a los campos de este tipo de activo.",
         "empty": "No se conservaron columnas personalizadas para este tipo de activo.",
         "samples_one": "{{sample}} · {{count}} registro",
@@ -3525,9 +3532,6 @@
           "description": "Cada nombre de prioridad del paquete debe corresponder a una prioridad de este inquilino.",
           "empty": "Los tickets del paquete no contienen nombres de prioridades."
         },
-        "assets": {
-          "title": "Activos"
-        },
         "assetTypeMapping": {
           "title": "Asignación de tipos de activos",
           "description": "Cada nombre de tipo de activo del paquete debe corresponder a un tipo de activo de este inquilino.",
@@ -3559,7 +3563,6 @@
         },
         "checkouts": {
           "title": "Asignaciones (personal MSP)",
-          "userMappingTitle": "Asignación de usuarios MSP",
           "userMappingDescription": "Confirme qué usuario MSP activo posee cada asignación del personal (emparejado automáticamente por correo electrónico cuando es posible).",
           "userMappingEmpty": "No hay personal MSP en las asignaciones preparadas."
         }
@@ -3614,7 +3617,13 @@
         "findings": "Lo que encontró la validación",
         "failureDetails": "Detalles del fallo",
         "conversionNotes": "Lo que la conversión omitió o cambió",
-        "conversionNotesMore": "No se muestran {{notes}} más."
+        "conversionNotesMore": "No se muestran {{notes}} más.",
+        "steps": "Pasos de la migración",
+        "stepsDescription": "Cada paso se abre cuando termina el anterior. Seleccione un paso abierto para ir a él.",
+        "failed": "Error en la preparación",
+        "failedDescription": "No se pudo preparar el origen para la importación. No se importó nada.",
+        "rejected": "Paquete rechazado",
+        "rejectedDescription": "La inspección encontró problemas en este paquete."
       },
       "connectWise": {
         "instructions": "Seleccione juntos los seis archivos CSV exportados de ConnectWise: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Use los encabezados de columna documentados. Se conservan las fechas y los números originales de los tickets, las fechas de los comentarios, las referencias a contactos y la visibilidad. También puede incluir products.csv, agreements.csv, time_entries.csv, attachments.csv.",
@@ -4197,7 +4206,8 @@
           "changed": "Los recuentos de arriba corresponden a la selección anterior. Actualícelos para ver qué traería esta.",
           "since": "Registros modificados a partir del {{date}}",
           "sinceNone": "Todas las fechas",
-          "excluded": "Tableros excluidos: {{count}}"
+          "excluded": "Tableros excluidos: {{count}}",
+          "title": "Qué copiar"
         },
         "limit": {
           "entity": "{{feed}}: {{selected}} registros seleccionados, y una importación puede convertir {{limit}}.",
@@ -4570,7 +4580,9 @@
         "confirm": "Pendiente de su confirmación",
         "partial": "Importado en parte",
         "complete": "Importado"
-      }
+      },
+      "title": "Importación del espacio de trabajo",
+      "description": "Lea qué se traslada y qué no, inicie la importación y luego confirme el resultado."
     }
   },
   "email": {
@@ -5497,10 +5509,6 @@
       "retry": "Volver a intentar"
     },
     "policyForm": {
-      "actions": {
-        "cancel": "Cancelar",
-        "create": "Crear política"
-      },
       "basics": {
         "assignBoards": "Asignar a tableros",
         "assignClients": "Asignar a clientes",
@@ -5515,7 +5523,8 @@
         "searchBoards": "Buscar tableros...",
         "searchClients": "Buscar clientes...",
         "setAsDefault": "Establecer como política predeterminada",
-        "title": "Información básica"
+        "title": "Información básica",
+        "groupDescription": "Asigne un nombre a la política, elija el horario en el que cuenta su tiempo y seleccione los tableros y clientes que la usan."
       },
       "errors": {
         "loadFailed": "No se pudieron cargar los datos",

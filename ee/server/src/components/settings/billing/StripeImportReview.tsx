@@ -276,10 +276,11 @@ const StripeImportReview: React.FC = () => {
       {method.last4 ? `•••• ${method.last4}` : ''} &middot; {t(`payment.import.methodActions.${method.action}`, { defaultValue: method.action })}
       {method.reason ? ` (${t(`payment.import.methodReasons.${method.reason}`, { defaultValue: method.reason })})` : ''}
       {method.usdRequiredForAutopay && (method.action === 'import' || method.action === 'already-imported') &&
-        <span className="ml-1">{t('payment.import.bankUsdOnly', { defaultValue: 'USD billing is required for default selection and auto-pay.' })}</span>}
+        <span>{' '}{t('payment.import.bankUsdOnly', { defaultValue: 'USD billing is required for default selection and auto-pay.' })}</span>}
       {method.setAsDefault ? ` · ${t('payment.import.default', { defaultValue: 'default' })}` : ''}
       {method.scaRisk && (method.action === 'import' || method.action === 'already-imported') && (
-        <span className="ml-1 text-[rgb(var(--badge-warning-text))]">
+        <span className="text-[rgb(var(--badge-warning-text))]">
+          {' '}
           {t('payment.import.scaRisk', { defaultValue: 'SCA risk: no proof it was saved for off-session use' })}
         </span>
       )}
@@ -348,7 +349,7 @@ const StripeImportReview: React.FC = () => {
         if (row.read?.state === 'reading') return <span className="text-xs">{statusLabel('reading')}</span>;
         if (row.read?.state === 'failed') {
           return (
-            <div className="text-xs space-y-1 whitespace-normal">
+            <div className="text-xs space-y-help whitespace-normal">
               <div>{row.read.error || t('payment.import.errors.read', { defaultValue: 'This customer could not be read from Stripe' })}</div>
               <Button id={`stripe-import-retry-${row.id}`} variant="outline" size="sm" onClick={() => void readBatch([row.id])}>
                 {t('payment.import.retry', { defaultValue: 'Retry' })}
@@ -422,7 +423,7 @@ const StripeImportReview: React.FC = () => {
   );
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-field">
       {listing.truncated && (
         <Alert>
           <AlertDescription>
@@ -485,7 +486,7 @@ const StripeImportReview: React.FC = () => {
         </Alert>
       )}
 
-      <div className="space-y-2">
+      <div className="space-y-field">
         <TextArea
           id="stripe-import-csv"
           label={t('payment.import.csv.label', { defaultValue: 'Or fill in choices from a file (client, billing profile, Stripe customer id)' })}
@@ -495,7 +496,7 @@ const StripeImportReview: React.FC = () => {
           rows={4}
         />
         <SettingsRow>
-          <label className="inline-flex items-center gap-2 text-sm cursor-pointer">
+          <label className="inline-flex min-h-control items-center gap-toolbar text-sm cursor-pointer">
             <Upload className="h-4 w-4" />
             <span>{t('payment.import.csv.upload', { defaultValue: 'Upload CSV' })}</span>
             <input id="stripe-import-file" type="file" accept=".csv,text/csv" className="hidden"

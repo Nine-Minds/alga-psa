@@ -25,7 +25,7 @@ const LAYOUT = "/^Settings(Sections?|PageFrame|Field|SwitchField|Part|Row|Facts?
 // advice. The end of the name is matched, so that a <DrawerProvider> around a screen is not one.
 const OVERLAY = /(Dialog|Drawer|Alert)(Content|Description)?$/;
 
-const isInOverlay = (context, node) =>
+export const isInOverlay = (context, node) =>
   context.sourceCode
     .getAncestors(node)
     .some((ancestor) => ancestor.type === "JSXElement" && OVERLAY.test(ancestor.openingElement.name.name));

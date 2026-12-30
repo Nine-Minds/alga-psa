@@ -276,9 +276,9 @@ export const EscalationManagerSettings: React.FC = () => {
       )}
 
       {configs.length === 0 ? (
-        <div className="text-center py-8 text-gray-500">
+        <p className="text-sm text-muted-foreground">
           {t('escalationManager.noBoards', { defaultValue: 'No boards found. Create a board first to configure escalation managers.' })}
-        </div>
+        </p>
       ) : (
         <DataTable
           data={configs}
