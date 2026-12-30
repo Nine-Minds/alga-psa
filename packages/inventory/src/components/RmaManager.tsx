@@ -460,12 +460,14 @@ export function RmaManager({
     {
       title: t('rma.columns.rmaNumber', 'RMA #'),
       dataIndex: 'rma_reference',
+      kind: 'identifier',
       render: (_: any, rec: IRmaCase) => rec.rma_number || rec.rma_reference || t('common.emptyValue', '—'),
     },
     { title: t('rma.columns.type', 'Type'), dataIndex: 'rma_type', keep: 7, render: (v: any) => typeLabel(v) },
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
+      kind: 'status',
       keep: 1,
       render: (v: any, rec: IRmaCase) => <Badge variant={STATUS_VARIANT[v] ?? 'secondary'} size="sm">{caseStatusLabel(rec)}</Badge>,
     },
@@ -476,6 +478,7 @@ export function RmaManager({
     {
       title: t('rma.columns.returnBy', 'Return by'),
       dataIndex: 'return_by',
+      kind: 'date',
       keep: 3,
       render: (_: any, rec: IRmaCase) => {
         if (!rec.return_by) return t('common.emptyValue', '—');
@@ -486,6 +489,7 @@ export function RmaManager({
     {
       title: t('rma.columns.creditAtStake', 'Credit at stake'),
       dataIndex: 'returned_unit_cost',
+      kind: 'number',
       keep: 6,
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
@@ -507,7 +511,8 @@ export function RmaManager({
       title: t('common.actions', 'Actions'),
       dataIndex: 'rma_id',
       keep: 'always',
-      width: '230px',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '450px',
       render: (_: any, rec: IRmaCase) => isAssetTracked(rec) ? (
         <div className="flex gap-2">
           <Button
@@ -548,6 +553,7 @@ export function RmaManager({
     {
       title: t('rma.columns.rmaNumber', 'RMA #'),
       dataIndex: 'rma_reference',
+      kind: 'identifier',
       render: (_: any, rec: DeadUnitOwedRow) => rec.rma_number || rec.rma_reference || t('common.emptyValue', '—'),
     },
     { title: t('rma.columns.returnedUnit', 'Returned unit'), dataIndex: 'returned_unit_id', keep: 5, render: (_: any, rec: DeadUnitOwedRow) => unitLabel(rec) },
@@ -556,6 +562,7 @@ export function RmaManager({
     {
       title: t('rma.columns.creditAtStake', 'Credit at stake'),
       dataIndex: 'returned_unit_cost',
+      kind: 'number',
       keep: 2,
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
@@ -564,6 +571,7 @@ export function RmaManager({
     {
       title: t('rma.columns.dueDate', 'Due date'),
       dataIndex: 'dead_unit_due_date',
+      kind: 'date',
       keep: 3,
       render: (v: any) => (v ? new Date(v).toLocaleDateString() : t('common.emptyValue', '—')),
     },

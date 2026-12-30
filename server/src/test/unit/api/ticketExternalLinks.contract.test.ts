@@ -71,6 +71,9 @@ describe('Ticket external links REST API contract', () => {
       system: 'jira',
       external_id: 'OPS-1',
     });
+    expect(externalLinkLookupQuerySchema.parse({ system: 'jira', external_id: 'OPS-1', realm: ' acme.atlassian.net ' }).realm)
+      .toBe('acme.atlassian.net');
+    expect(externalLinkLookupQuerySchema.parse({ system: 'jira', external_id: 'OPS-1', realm: '' }).realm).toBe('');
     expect(externalLinkLookupQuerySchema.safeParse({ system: 'jira' }).success).toBe(false);
     expect(externalLinkLookupQuerySchema.safeParse({ external_id: 'x' }).success).toBe(false);
   });
@@ -123,29 +126,33 @@ describe('Ticket external links REST API contract', () => {
 
   it('authorizes the resolved ticket before returning by-external-link data', () => {
     const source = readSource('../../../lib/api/controllers/ApiTicketController.ts');
-    const lookupStart = source.indexOf('findByExternalLink()');
-    const authCall = source.indexOf(
-      'await this.assertTicketReadAllowed(apiRequest, result.ticket_id, knex);',
+    const lookup = source.slice(source.indexOf('  findByExternalLink() {'));
+    const authCall = lookup.indexOf(
+      'await this.assertTicketReadAllowed(apiRequest, match.ticket_id, knex);',
     );
-    const returnLine = source.indexOf(
-      'return createSuccessResponse(result, 200, undefined, apiRequest);',
-      lookupStart,
+    const projectCall = lookup.indexOf(
+      'reprojectUnderDecision(ticketGate, match, TICKET_EXTERNAL_LINK_LOOKUP_SOURCE)',
+    );
+    const returnLine = lookup.indexOf(
+      'return createSuccessResponse(visible[0], 200, undefined, apiRequest);',
     );
 
-    expect(lookupStart).toBeGreaterThan(-1);
-    expect(authCall).toBeGreaterThan(lookupStart);
-    expect(authCall).toBeLessThan(returnLine);
+    expect(authCall).toBeGreaterThan(-1);
+    expect(projectCall).toBeGreaterThan(authCall);
+    expect(returnLine).toBeGreaterThan(projectCall);
   });
 
-  it('matches external_system and external_id against the same link row', () => {
+  it('matches external_system, external_id and external_realm against the same link row', () => {
     const source = readSource('../../../lib/api/services/TicketService.ts');
 
     expect(source).toContain('handledExternalFilters');
     expect(source).toContain("externalLinkSubquery.andWhere('eel.system', externalSystem)");
     expect(source).toContain("externalLinkSubquery.andWhere('eel.external_id', externalId)");
-    // The two predicates are never applied as separate EXISTS queries.
+    expect(source).toContain("externalLinkSubquery.andWhere('eel.realm', externalRealm)");
+    // The predicates are never applied as separate EXISTS queries.
     expect(source).not.toContain("case 'external_system':");
     expect(source).not.toContain("case 'external_id':");
+    expect(source).not.toContain("case 'external_realm':");
   });
 
   it('binds a link to the authorized ticket before mutating it', () => {

@@ -209,7 +209,8 @@ export function ServicePrincipalsSettingsTab() {
         title: t('servicePrincipals.columns.actions', { defaultValue: 'Actions' }),
         dataIndex: 'user_id',
         keep: 'always',
-        minWidth: '215px',
+        // Row buttons cannot end in "…": wide enough for them in every language.
+        minWidth: '330px',
         sortable: false,
         render: (_: string, record) => (
           <div className="flex gap-2">

@@ -34,6 +34,8 @@ interface ClientsListProps {
     onPageChange?: (page: number) => void;
     onPageSizeChange?: (size: number) => void;
     clientTags?: Record<string, ITag[]>;
+    /** True until the tags of the first rows are there, with their buttons. */
+    tagsLoading?: boolean;
     tagChoices?: SharedTagChoices;
     tagPermissions?: TagManagerPermissions;
     onTagsChange?: (clientId: string, tags: ITag[]) => void;
@@ -144,6 +146,7 @@ const ClientsList = ({
   onPageChange,
   onPageSizeChange,
   clientTags = {},
+  tagsLoading,
   tagChoices,
     tagPermissions,
   onTagsChange,
@@ -185,8 +188,8 @@ const ClientsList = ({
                 </div>
             ),
             dataIndex: 'checkbox',
+            kind: 'selection',
             keep: 'always',
-            width: '5%',
             sortable: false,
             render: (value: string, record: IClient) => {
                 const isChecked = rangeSelect.isSelected(record.client_id);
@@ -210,8 +213,8 @@ const ClientsList = ({
         {
             title: t('clientsList.name', { defaultValue: 'Name' }),
             dataIndex: 'client_name',
+            kind: 'name',
             keep: 'always',
-            width: '22%',
             render: (text: string, record: IClient) => (
                 <div className="flex items-center">
                     <ClientAvatar
@@ -232,8 +235,8 @@ const ClientsList = ({
         {
             title: t('clientsList.created', { defaultValue: 'Created' }),
             dataIndex: 'created_at',
+            kind: 'date',
             keep: 7,
-            width: '12%',
             render: (text: string | null, record: IClient) => {
                 if (!record.created_at) return t('common.states.na', { defaultValue: 'N/A' });
                 return formatDate(record.created_at, { month: 'short', day: 'numeric', year: 'numeric' });
@@ -242,8 +245,8 @@ const ClientsList = ({
         {
             title: t('clientsList.type', { defaultValue: 'Type' }),
             dataIndex: 'client_type',
+            kind: 'text',
             keep: 5,
-            width: '8%',
             render: (text: string | null, record: IClient) => record.client_type
                 ? t(`clientsPage.clientTypes.${record.client_type}`, { defaultValue: record.client_type })
                 : t('common.states.na', { defaultValue: 'N/A' }),
@@ -251,8 +254,8 @@ const ClientsList = ({
         {
             title: t('clientsList.phone', { defaultValue: 'Phone' }),
             dataIndex: 'phone_no',
+            kind: 'identifier',
             keep: 1,
-            width: '10%',
             render: (text: string | null, record: IClientWithLocation) => (
                 <PhoneText
                     value={record.location_phone}
@@ -265,8 +268,8 @@ const ClientsList = ({
         {
             title: t('clientsList.address', { defaultValue: 'Address' }),
             dataIndex: 'address',
+            kind: 'longText',
             keep: 4,
-            width: '15%',
             render: (text: string | null, record: IClient) => {
                 const client = record as any;
                 const addressParts = [
@@ -282,16 +285,16 @@ const ClientsList = ({
         {
             title: t('clientsList.accountManager', { defaultValue: 'Account manager' }),
             dataIndex: 'account_manager_full_name',
+            kind: 'person',
             keep: 2,
-            width: '8%',
             render: (text: string | undefined, record: IClient) =>
                 <span className="break-words" title={record.account_manager_full_name ?? ''}>{record.account_manager_full_name || t('common.states.na', { defaultValue: 'N/A' })}</span>,
         },
         {
             title: t('clientsList.url', { defaultValue: 'URL' }),
             dataIndex: 'url',
+            kind: 'text',
             keep: 6,
-            width: '8%',
             render: (text: string | null, record: IClient) => (
                 record.url && record.url.trim() !== '' ? (
                     <a href={record.url.startsWith('http') ? record.url : `https://${record.url}`} target="_blank" rel="noopener noreferrer" className="text-[rgb(var(--color-primary-600))] dark:text-[rgb(var(--color-primary-300))] hover:underline whitespace-normal break-words block" title={record.url}>
@@ -303,8 +306,8 @@ const ClientsList = ({
         {
             title: t('clientsList.tags', { defaultValue: 'Tags' }),
             dataIndex: 'tags',
+            kind: 'tags',
             keep: 3,
-            width: '17%',
             render: (value: string, record: IClient) => {
                 if (!record.client_id || !onTagsChange) return null;
                 
@@ -327,15 +330,15 @@ const ClientsList = ({
         ...OPTIONAL_CLIENT_COLUMNS.map(({ id, labelKey, label }): ColumnDefinition<IClientWithLocation> => ({
             title: t(labelKey, { defaultValue: label }),
             dataIndex: id,
-            width: '12%',
+            kind: 'text',
             sortable: false,
             render: (value: string | null | undefined) => value || t('common.states.na', { defaultValue: 'N/A' }),
         })),
         {
             title: t('clientsList.actions', { defaultValue: 'Actions' }),
             dataIndex: 'actions',
+            kind: 'actions',
             keep: 'always',
-            width: '5%',
             render: (value: string, record: IClient) => (
                 // Wrap DropdownMenu in a div and stop propagation on its click
                 <div onClick={(e) => e.stopPropagation()}>
@@ -394,6 +397,7 @@ const ClientsList = ({
                 persistPageSize={false}
                 data={filteredClients}
                 columns={columns}
+                cellsLoading={tagsLoading}
                 onRowClick={handleRowClick}
                 pagination={true}
                 currentPage={currentPage}

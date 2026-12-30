@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { Card } from '@alga-psa/ui/components/Card';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
@@ -156,7 +157,7 @@ export const ClientEquipmentTab: React.FC<ClientEquipmentTabProps> = ({ clientId
       title: t('clientEquipmentTab.asset', { defaultValue: 'Asset' }),
       dataIndex: 'asset_id',
       keep: 'always',
-      width: '110px',
+      kind: 'actions',
       render: (v: string | null) =>
         v ? (
           <Link href={`/msp/assets/${v}`} className="text-primary-600 hover:underline">
@@ -201,7 +202,7 @@ export const ClientEquipmentTab: React.FC<ClientEquipmentTabProps> = ({ clientId
   ];
 
   return (
-    <div className="bg-white p-6 rounded-lg shadow-sm space-y-8" id="client-equipment-tab">
+    <Card className="p-6 space-y-8" id="client-equipment-tab">
       <section className="space-y-2" id="client-equipment-sales-orders">
         <h3 className="text-lg font-medium">
           {t('clientEquipmentTab.salesOrders', { defaultValue: 'Sales orders' })}
@@ -261,7 +262,7 @@ export const ClientEquipmentTab: React.FC<ClientEquipmentTabProps> = ({ clientId
           <DataTable id="client-rmas-table" data={rmas} columns={rmaColumns} />
         )}
       </section>
-    </div>
+    </Card>
   );
 };
 

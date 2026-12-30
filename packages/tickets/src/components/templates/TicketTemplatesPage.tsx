@@ -123,6 +123,7 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
       {
         title: t('templates.list.columns.status', 'Status'),
         dataIndex: 'is_active',
+        kind: 'status',
         keep: 1,
         render: (value: boolean, record: TicketTemplateListItem) => (
           <div className="flex flex-wrap gap-1">

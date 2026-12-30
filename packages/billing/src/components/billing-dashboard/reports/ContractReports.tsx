@@ -262,6 +262,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.table.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
       keep: 4,
       render: (value: string) => (
         <Badge
@@ -293,6 +294,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.table.endDate', { defaultValue: 'End date' }),
       dataIndex: 'end_date',
+      kind: 'date',
       keep: 2,
       render: (value: string) => formatDate(value)
     },
@@ -539,12 +541,14 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.table.validFrom', { defaultValue: 'Valid from' }),
       dataIndex: 'valid_from',
+      kind: 'date',
       keep: 12,
       render: (value: string | null | undefined, record) => record.row_kind !== 'block' || !value ? dash : formatDate(value)
     },
     {
       title: t('contractReports.table.expirationDate', { defaultValue: 'Expires' }),
       dataIndex: 'expiration_date',
+      kind: 'date',
       keep: 8,
       render: (value: string | null | undefined, record) => record.row_kind !== 'block'
         ? dash
@@ -555,6 +559,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.table.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
       keep: 11,
       render: (value: string | undefined, record) => record.row_kind === 'block' && value ? blockStatusBadge(value) : dash
     }
@@ -959,7 +964,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
 
         <TabsContent value="bucket-usage" className="mt-4">
           <Card className="p-6">
-            <div className="flex items-center gap-2 mb-4">
+            <div className="flex items-center gap-2 mb-4" data-action-row>
               <Clock className="h-5 w-5 text-blue-600" />
               <h3 className="text-lg font-semibold">
                 {t('contractReports.sections.bucketUsage.title', { defaultValue: 'Bucket hours utilization' })}

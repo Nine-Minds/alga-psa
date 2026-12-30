@@ -52,8 +52,9 @@ vi.mock('react-hot-toast', () => {
 // The real staging hook is exercised on purpose: the point of the flow is that a
 // paste writes nothing to the server until the ticket exists.
 vi.mock('@alga-psa/ui/editor', () => ({
-  TextEditor: ({ onContentChange, uploadFile }: any) => (
+  TextEditor: ({ initialContent, onContentChange, uploadFile }: any) => (
     <div>
+      <output data-testid="description-content">{JSON.stringify(initialContent)}</output>
       <button
         type="button"
         data-testid="paste-image"
@@ -161,6 +162,15 @@ function pickAttachment(file: File) {
   fireEvent.change(input, { target: { files: [file] } });
 }
 
+// The pasted image reaches the form state after the upload promise resolves, so
+// submitting has to wait until the form has rendered with it.
+async function pasteImage() {
+  fireEvent.click(screen.getByTestId('paste-image'));
+  await waitFor(() =>
+    expect(screen.getByTestId('description-content')).toHaveTextContent('blob:portal-')
+  );
+}
+
 function submitForm() {
   const form = document.getElementById('client-add-ticket-form') as HTMLFormElement;
   fireEvent.submit(form);
@@ -203,8 +213,7 @@ describe('ClientAddTicket image paste and attachments', () => {
     fireEvent.change(document.getElementById('client-ticket-title') as HTMLInputElement, {
       target: { value: 'Printer error' },
     });
-    fireEvent.click(screen.getByTestId('paste-image'));
-    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalledTimes(1));
+    await pasteImage();
 
     submitForm();
 
@@ -220,8 +229,7 @@ describe('ClientAddTicket image paste and attachments', () => {
     fireEvent.change(document.getElementById('client-ticket-title') as HTMLInputElement, {
       target: { value: 'Printer error' },
     });
-    fireEvent.click(screen.getByTestId('paste-image'));
-    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalledTimes(1));
+    await pasteImage();
     pickAttachment(new File(['log-bytes'], 'error-log.txt', { type: 'text/plain' }));
 
     submitForm();
@@ -253,8 +261,7 @@ describe('ClientAddTicket image paste and attachments', () => {
 
   it('asks before discarding staged images when the dialog is closed', async () => {
     const { onOpenChange } = await renderDialog();
-    fireEvent.click(screen.getByTestId('paste-image'));
-    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalledTimes(1));
+    await pasteImage();
 
     fireEvent.click(document.getElementById('cancel-ticket-button') as HTMLButtonElement);
 
@@ -276,8 +283,7 @@ describe('ClientAddTicket image paste and attachments', () => {
     fireEvent.change(document.getElementById('client-ticket-title') as HTMLInputElement, {
       target: { value: 'Printer error' },
     });
-    fireEvent.click(screen.getByTestId('paste-image'));
-    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalledTimes(1));
+    await pasteImage();
     pickAttachment(new File(['log-bytes'], 'error-log.txt', { type: 'text/plain' }));
 
     submitForm();
@@ -294,8 +300,7 @@ describe('ClientAddTicket image paste and attachments', () => {
     fireEvent.change(document.getElementById('client-ticket-title') as HTMLInputElement, {
       target: { value: 'Printer error' },
     });
-    fireEvent.click(screen.getByTestId('paste-image'));
-    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalledTimes(1));
+    await pasteImage();
     pickAttachment(new File(['log-bytes'], 'error-log.txt', { type: 'text/plain' }));
 
     submitForm();

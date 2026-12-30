@@ -451,7 +451,6 @@ export function AnswerMappingSection({
       // DataTable keys columns by dataIndex; a second 'ruleId' column would
       // collide with the selector column and render its cell instead.
       dataIndex: 'actions',
-      width: '72px',
       sortable: false,
       render: (_value: unknown, record) => (
         <DropdownMenu>
