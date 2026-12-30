@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { IUserWithRoles } from '@alga-psa/types';
@@ -1225,11 +1225,59 @@ describeDb('AlgaPay adjustment submission (T004, T008, T009)', () => {
     expect((await rows()).adjustments).toEqual([]);
   });
 
-  it('T021 keeps new repayment admission closed even with the general adjustment flag enabled', async () => {
+  it('T021 blocks new repayment submissions and conversion while replaying a previously accepted key', async () => {
     const original = await request(quoteInput(fixture, 'repayment'));
     const before = await rows();
     expect(await submitAlgaPayAdjustmentAction(original)).toHaveProperty('messageKey', `${key}.disabled`);
     expect(await rows()).toEqual(before);
+
+    // Represent a repayment accepted before admission closed. Its v1
+    // fingerprint and original work identity remain stable on a replay.
+    const { tenant, clientId, profileId, transactionReference, delegationId, remotePaymentId } = fixture;
+    const { invoiceId, connectionId, paymentId, allocationId } = original.source;
+    const digest = createHash('sha256').update(JSON.stringify([
+      invoiceId, connectionId, paymentId, allocationId, 'repayment', original.gross, original.cash,
+      0, original.reason, null, null, original.expectedQuoteRevision, null,
+    ])).digest('hex');
+    const ledger = algapayAdjustmentTables(db, tenant);
+    const [{ adjustment_id }] = await ledger.adjustments().insert({
+      connection_id: connectionId, source_invoice_id: invoiceId, source_payment_id: paymentId,
+      source_transaction_id: transactionReference, source_allocation_id: allocationId,
+      client_id: clientId, billing_profile_id: profileId, currency_code: 'USD', mode: 'repayment',
+      reason: original.reason, actor_user_id: user.user_id, gross_minor: original.gross,
+      cash_minor: original.cash, credit_minor: 0, discounted_base_minor: 0, discount_minor: 0, tax_minor: 0,
+      quote_version: original.expectedQuoteRevision, submission_key: original.submissionKey, payload_fingerprint: `v1:${digest}`,
+    });
+    const [{ leg_id }] = await ledger.legs().insert({
+      adjustment_id, connection_id: connectionId, billing_profile_id: profileId,
+      kind: 'cash', state: 'failed', reserved_minor: original.cash,
+    });
+    const commandId = randomUUID();
+    await algapayTables(db, tenant).commandOutbox().insert({
+      tenant, command_id: commandId, connection_id: connectionId, delegation_id: delegationId,
+      operation: 'refund.create', idempotency_key: leg_id, status: 'failed',
+      payload: {
+        version: 1, invoice_id: invoiceId, payment_id: remotePaymentId,
+        original_transaction_id: transactionReference, initiator_reference: leg_id,
+        amount: original.cash, currency: 'USD', reason: original.reason,
+      },
+    });
+    const [{ attempt_id }] = await ledger.attempts().insert({
+      adjustment_id, connection_id: connectionId, leg_id, attempt_number: 1,
+      command_id: commandId, state: 'failed',
+    });
+    const accepted = await rows();
+    expect(await submitAlgaPayAdjustmentAction(original)).toEqual({
+      kind: 'reserved', adjustmentId: adjustment_id, currency: 'USD', gross: original.gross,
+      legs: [{ legId: leg_id, kind: 'cash', amount: original.cash, workId: attempt_id }],
+    });
+    expect(await submitAlgaPayAdjustmentAction({ ...original, reason: 'Changed reason' }))
+      .toHaveProperty('messageKey', `${key}.submissionConflict`);
+    expect(await authorizeAlgaPayAdjustmentOperation(db, user, tenant, {
+      kind: 'convert', adjustmentId: adjustment_id, legId: leg_id,
+    })).toBe(false);
+    expect(await rows()).toEqual(accepted);
+    expectInert();
   });
 
   it('rejects invalid gross, over-precision, inconsistent or zero split legs and stale refund authority', async () => {
