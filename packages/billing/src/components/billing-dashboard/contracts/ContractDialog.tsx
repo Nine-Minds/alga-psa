@@ -101,6 +101,9 @@ export function ContractDialog({
   const [poNumber, setPoNumber] = useState<string>('');
   const [poAmount, setPoAmount] = useState<number | undefined>(undefined);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
+  // Why a complete form was not saved; shown without the "required fields" heading.
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   // One save per click: the second submit of a double-click used to create a
   // second contract. The ref holds within a single tick, before React re-renders
@@ -170,9 +173,15 @@ export function ContractDialog({
     }
   }, [editingContract]);
 
+  // The reason sits at the top of a form that scrolls; presets are at the bottom.
+  useEffect(() => {
+    if (saveError) formRef.current?.scrollIntoView?.({ block: 'start' });
+  }, [saveError]);
+
   const clearErrorIfSubmitted = () => {
     if (hasAttemptedSubmit) {
       setValidationErrors([]);
+      setSaveError(null);
     }
   };
 
@@ -232,6 +241,7 @@ export function ContractDialog({
       }
     }
 
+    setSaveError(null);
     if (errors.length > 0) {
       setValidationErrors(errors);
       return;
@@ -279,7 +289,7 @@ export function ContractDialog({
         save_as_active: saveAsActive,
       });
       if (isReturnedActionError(saved)) {
-        setValidationErrors([getErrorMessage(saved)]);
+        setSaveError(getErrorMessage(saved));
         return;
       }
 
@@ -294,7 +304,7 @@ export function ContractDialog({
       const errorMessage = error instanceof Error
         ? error.message
         : t('contractDialog.validation.failedToSave', { defaultValue: 'Failed to save contract' });
-      setValidationErrors([errorMessage]);
+      setSaveError(errorMessage);
     } finally {
       savingRef.current = false;
       setIsSaving(false);
@@ -319,6 +329,7 @@ export function ContractDialog({
     resetPresetSelection();
     setHasAttemptedSubmit(false);
     setValidationErrors([]);
+    setSaveError(null);
   };
 
   const handleClose = () => {
@@ -401,7 +412,7 @@ export function ContractDialog({
         )}
       >
         <DialogContent>
-          <form id="contract-dialog-form" onSubmit={handleSubmit} className="space-y-4" noValidate>
+          <form ref={formRef} id="contract-dialog-form" onSubmit={handleSubmit} className="space-y-4" noValidate>
             {hasAttemptedSubmit && validationErrors.length > 0 && (
               <Alert variant="destructive" className="mb-4">
                 <AlertDescription>
@@ -416,6 +427,11 @@ export function ContractDialog({
                     ))}
                   </ul>
                 </AlertDescription>
+              </Alert>
+            )}
+            {saveError && (
+              <Alert variant="destructive" className="mb-4">
+                <AlertDescription>{saveError}</AlertDescription>
               </Alert>
             )}
 
