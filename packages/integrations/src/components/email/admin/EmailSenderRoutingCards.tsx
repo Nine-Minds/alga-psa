@@ -157,7 +157,7 @@ export function EmailSenderAddressesCard({
       description={t('email.senderIdentities.addresses.description', 'Create named addresses to use across your outbound email.')}
     >
       {senders.length > 0 && <div className="divide-y divide-border rounded-md border border-border">
-        {senders.map((sender) => <div key={sender.sender_id} className="flex flex-wrap items-center justify-between gap-toolbar p-3">
+        {senders.map((sender) => <div key={sender.sender_id} className="flex flex-wrap items-center justify-between gap-toolbar p-tile">
           <div className="min-w-0 flex-1">
             {editingSenderId === sender.sender_id ? <div className="grid grid-cols-1 gap-toolbar md:grid-cols-2">
               <Input aria-label={t('email.senderIdentities.fields.address', 'Email address')} value={editAddress} onChange={event => setEditAddress(event.target.value)} />

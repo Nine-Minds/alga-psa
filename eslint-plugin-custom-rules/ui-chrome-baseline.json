@@ -184,8 +184,7 @@
   },
   "ee/server/src/components/settings/email/ManagedEmailSettings.tsx": {
     "ui-raw-button": 1,
-    "ui-settings-group": 1,
-    "ui-settings-spacing": 5
+    "ui-settings-spacing": 1
   },
   "ee/server/src/components/settings/extensions/ExtensionDetails.tsx": {
     "ui-settings-group": 4,
@@ -952,15 +951,6 @@
   "packages/ee/src/components/licensing/ReduceLicensesModal.tsx": {
     "ui-raw-button": 1
   },
-  "packages/ee/src/components/settings/email/DnsRecordInstructions.tsx": {
-    "ui-settings-group": 1
-  },
-  "packages/ee/src/components/settings/email/ManagedDomainList.tsx": {
-    "ui-settings-group": 1
-  },
-  "packages/ee/src/components/settings/email/ManagedEmailSettings.tsx": {
-    "ui-settings-group": 1
-  },
   "packages/ee/src/components/settings/extensions/ExtensionSettings.tsx": {
     "ui-settings-group": 1
   },
@@ -989,46 +979,24 @@
     "ui-raw-button": 1
   },
   "packages/integrations/src/components/email/EmailProviderConfiguration.tsx": {
-    "ui-settings-group": 4,
-    "ui-settings-spacing": 2
-  },
-  "packages/integrations/src/components/email/EmailProviderSelector.tsx": {
-    "ui-settings-group": 10
+    "ui-settings-group": 1
   },
   "packages/integrations/src/components/email/GmailProviderForm.tsx": {
-    "ui-settings-group": 6
+    "ui-settings-spacing": 1
   },
   "packages/integrations/src/components/email/ImapProviderForm.tsx": {
-    "ui-raw-button": 2,
-    "ui-settings-group": 9
+    "ui-raw-button": 2
   },
   "packages/integrations/src/components/email/MicrosoftProviderForm.tsx": {
     "ui-raw-button": 2,
-    "ui-settings-group": 11
-  },
-  "packages/integrations/src/components/email/admin/EmailSenderRoutingCards.tsx": {
     "ui-settings-spacing": 1
   },
   "packages/integrations/src/components/email/admin/EmailSettings.tsx": {
     "ui-raw-button": 2,
     "ui-settings-spacing": 1
   },
-  "packages/integrations/src/components/email/admin/InboundEmailRulesManager.tsx": {
-    "ui-settings-group": 2,
-    "ui-settings-spacing": 12
-  },
   "packages/integrations/src/components/email/admin/InboundTicketDefaultsManager.tsx": {
-    "ui-settings-group": 2,
-    "ui-settings-spacing": 10
-  },
-  "packages/integrations/src/components/email/providers/gmail/BasicConfigCard.tsx": {
-    "ui-settings-group": 3
-  },
-  "packages/integrations/src/components/email/providers/gmail/OAuthSection.tsx": {
-    "ui-settings-group": 1
-  },
-  "packages/integrations/src/components/email/providers/gmail/ProcessingSettingsCard.tsx": {
-    "ui-settings-group": 3
+    "ui-settings-spacing": 2
   },
   "packages/integrations/src/components/settings/integrations/CSVIntegrationSettings.tsx": {
     "ui-settings-spacing": 4

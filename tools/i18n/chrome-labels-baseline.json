@@ -114,7 +114,7 @@
     "cancel": 1
   },
   "msp/email-providers": {
-    "cancel": 8,
+    "cancel": 7,
     "back": 2,
     "createA": 2
   },
