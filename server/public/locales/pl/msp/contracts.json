@@ -1506,7 +1506,8 @@
       "baseCurrency": "(bazowa)",
       "changeBaseCurrency": "Zmień walutę bazową",
       "changeBaseConfirm": "Zmienić walutę bazową na {{currency}}? Istniejące kwoty NIE są przeliczane: zachowują wartość liczbową i są odczytywane jako {{currency}}.",
-      "noSlots": "Ten szablon nie ma jeszcze kwot do wycenienia."
+      "noSlots": "Ten szablon nie ma jeszcze kwot do wycenienia.",
+      "unitRateZero": "Podaj dla „{{service}}” cenę większą niż zero lub pozostaw pole puste i ustaw cenę podczas tworzenia umowy."
     },
     "discounts": {
       "title": "Domyślne rabaty umowy",
