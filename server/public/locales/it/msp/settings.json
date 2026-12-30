@@ -3387,6 +3387,8 @@
           "sourceColumn": "Colonna nel file",
           "sampleValues": "Valori di esempio",
           "mapsTo": "Corrisponde a",
+          "savedProposal": "Mappatura salvata",
+          "resetAutomatic": "Ripristina la mappatura automatica",
           "extraField": "Conserva come campo aggiuntivo",
           "links": "Un foglio di calcolo contiene un solo tipo di record, quindi questi collegamenti non possono essere trovati: {{fields}}. Un’importazione con valori in una colonna di questo tipo viene rifiutata.",
           "shared": "Più colonne sono associate allo stesso campo: {{fields}}. Ogni record conserva solo uno dei loro valori.",

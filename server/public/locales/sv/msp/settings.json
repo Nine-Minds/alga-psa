@@ -3387,6 +3387,8 @@
           "sourceColumn": "Kolumn i filen",
           "sampleValues": "Exempelvärden",
           "mapsTo": "Mappas till",
+          "savedProposal": "Sparad mappning",
+          "resetAutomatic": "Återställ automatisk mappning",
           "extraField": "Spara som extra fält",
           "links": "Ett kalkylblad innehåller bara en typ av poster, så dessa kopplingar går inte att hitta: {{fields}}. En import med värden i en sådan kolumn avvisas.",
           "shared": "Flera kolumner hör till samma fält: {{fields}}. Varje post behåller bara ett av deras värden.",

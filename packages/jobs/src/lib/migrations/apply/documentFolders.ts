@@ -58,12 +58,19 @@ export async function settleFolder(trx: Knex.Transaction, context: ApplierContex
   if (native.parent_folder_id && !await folders().where({ folder_id: native.parent_folder_id }).first('folder_id')) native.parent_folder_id = null;
   // A package made before folders named their owner has one path many times. Those become one folder.
   const same = await folders().where({ folder_path: native.folder_path, entity_id: native.entity_id, entity_type: native.entity_type })
-    .first('folder_id', 'audience');
+    .first('folder_id', 'is_client_visible', ...(native.audience === undefined ? [] : ['audience']));
   if (!same) return null;
   // A combined folder is for those who saw each of them.
-  const audience = narrowestAudience(same.audience, native.audience);
-  if (audience !== same.audience && !await context.wasThereBefore(trx, 'document_folders', same.folder_id)) {
-    await folders().where({ folder_id: same.folder_id }).update({ audience, is_client_visible: audience === 'requester' });
+  const audience = native.audience === undefined ? undefined : narrowestAudience(same.audience, native.audience);
+  const is_client_visible = audience === undefined
+    ? same.is_client_visible && native.is_client_visible === true
+    : audience === 'requester';
+  if ((audience !== same.audience || is_client_visible !== same.is_client_visible)
+    && !await context.wasThereBefore(trx, 'document_folders', same.folder_id)) {
+    await folders().where({ folder_id: same.folder_id }).update({
+      is_client_visible,
+      ...(audience === undefined ? {} : { audience }),
+    });
   }
   return { targetEntityType: 'document_folders', targetEntityId: same.folder_id, matchedExisting: true };
 }

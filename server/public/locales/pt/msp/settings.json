@@ -3387,6 +3387,8 @@
           "sourceColumn": "Coluna no arquivo",
           "sampleValues": "Valores de exemplo",
           "mapsTo": "Corresponde a",
+          "savedProposal": "Mapeamento salvo",
+          "resetAutomatic": "Restaurar o mapeamento automático",
           "extraField": "Manter como campo adicional",
           "links": "Uma planilha contém apenas um tipo de registro, por isso estes vínculos não podem ser encontrados: {{fields}}. Uma importação com valores em uma coluna assim é recusada.",
           "shared": "Várias colunas correspondem ao mesmo campo: {{fields}}. Cada registro mantém apenas um dos valores.",

@@ -1725,7 +1725,7 @@
     "teamsTab": {
       "signedInAs": "Signed in as {{name}}",
       "openInFullPsa": "Open in full PSA",
-      "iframeTitle": "{{destination}} in AlgaPSA",
+      "iframeTitle": "{{destination}} in {{appName}}",
       "fullPsaHint": "Use \"Open in full PSA\" for richer context than a Teams card can show.",
       "fallback": {
         "label": "Requested record unavailable:",

@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
 import { Temporal } from '@js-temporal/polyfill';
 import { signEntraIdToken } from './entraOidc';
+import {
+  TeamsAppPackageError,
+  inspectTeamsAppPackage,
+  isHigherVersion,
+  type InstalledTeamsApp,
+} from './teamsAppPackage';
 import type { EmulatorCore, HostEnv } from '@alga-psa/emulator-host';
 
 /** Microsoft identity platform sign-in audience of an app registration. */
@@ -537,6 +543,8 @@ export class MsGraphCore implements EmulatorCore {
   readonly applications = new Map<string, GraphApplication>();
   readonly servicePrincipals = new Map<string, GraphServicePrincipal>();
   readonly teams = new Map<string, GraphTeam>();
+  /** Apps uploaded to Teams, one per Microsoft tenant and manifest id. */
+  readonly installedTeamsApps = new Map<string, InstalledTeamsApp>();
   readonly chats = new Map<string, GraphChat>();
   readonly chatMessages = new Map<string, GraphChatMessage[]>();
   readonly masterCategories = new Map<string, { id: string; displayName: string; color: string }>();
@@ -600,6 +608,7 @@ export class MsGraphCore implements EmulatorCore {
     this.applications.clear();
     this.servicePrincipals.clear();
     this.teams.clear();
+    this.installedTeamsApps.clear();
     this.chats.clear();
     this.chatMessages.clear();
     this.calendarEvents.clear();
@@ -1151,6 +1160,21 @@ export class MsGraphCore implements EmulatorCore {
     return [...this.subscriptions.values()].filter(
       (subscription) => new Date(subscription.expirationDateTime).getTime() > this.nowMs(),
     );
+  }
+
+  // --- Teams app upload ---
+
+  /** Like the upload in Teams: checks the package, and updates an installed app only to a higher version. */
+  installTeamsApp(zip: Buffer, tenantId = this.botConfig.tenantId): InstalledTeamsApp {
+    const app = inspectTeamsAppPackage(zip);
+    const key = `${tenantId}:${app.id}`;
+    const current = this.installedTeamsApps.get(key);
+    if (current && !isHigherVersion(app.version, current.version)) {
+      throw new TeamsAppPackageError([`version ${app.version} is not higher than the installed ${current.version}`]);
+    }
+    const installed = { ...app, tenantId, uploads: (current?.uploads ?? 0) + 1, updatedAt: new Date(this.nowMs()).toISOString() };
+    this.installedTeamsApps.set(key, installed);
+    return installed;
   }
 
   // --- Teams directory (teams, channels, chats) ---
@@ -1817,6 +1841,7 @@ export class MsGraphCore implements EmulatorCore {
       applications: [...this.applications.values()],
       servicePrincipals: [...this.servicePrincipals.values()],
       teams: [...this.teams.values()],
+      installedTeamsApps: [...this.installedTeamsApps.entries()],
       chats: [...this.chats.values()],
       chatMessages: [...this.chatMessages.entries()],
       calendarEvents: [...this.calendarEvents.values()],
@@ -1868,6 +1893,7 @@ export class MsGraphCore implements EmulatorCore {
     load(this.applications, snapshot.applications, (row) => row.id);
     load(this.servicePrincipals, snapshot.servicePrincipals, (row) => row.id);
     load(this.teams, snapshot.teams, (row) => row.id);
+    loadEntries(this.installedTeamsApps, snapshot.installedTeamsApps);
     load(this.chats, snapshot.chats, (row) => row.id);
     loadEntries(this.chatMessages, snapshot.chatMessages);
     load(this.calendarEvents, snapshot.calendarEvents, (row) => row.id);

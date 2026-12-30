@@ -3387,6 +3387,8 @@
           "sourceColumn": "Kolom in lêer",
           "sampleValues": "Voorbeeldwaardes",
           "mapsTo": "Karteer na",
+          "savedProposal": "Gestoorde kolomkoppeling",
+          "resetAutomatic": "Herstel outomatiese kolomkoppeling",
           "extraField": "Behou as ekstra veld",
           "links": "’n Sigblad bevat net een soort rekord, daarom kan hierdie skakels nie gevind word nie: {{fields}}. ’n Invoer met waardes in so ’n kolom word geweier.",
           "shared": "Verskeie kolomme gaan na dieselfde veld: {{fields}}. Elke rekord behou net een van die waardes.",
