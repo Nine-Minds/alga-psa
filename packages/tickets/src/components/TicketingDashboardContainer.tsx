@@ -1222,7 +1222,9 @@ export default function TicketingDashboardContainer({
         : live.filters.boardId ?? null;
       const resolved = resolveViewForBoard(boardId);
       const filters = buildBoardArrivalFilters({
-        baseline: neutralListFilters(),
+        // Arriving at a board keeps "Bundled" as it is; the default view does not, or
+        // switching it would never read as a change.
+        baseline: { ...neutralListFilters(), bundleView: 'bundled' },
         boardSelection,
         viewFilters: validateCapturedFilters(resolved.filters, knownFilterIds, [TICKET_STATUS_FILTER_OPEN, 'all']),
       });
