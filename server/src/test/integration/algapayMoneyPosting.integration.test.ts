@@ -635,7 +635,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       db('algapay_reconciliation_discrepancies').where({ tenant: f.tenant, connection_id: f.connectionId })
         .andWhere(query => query.where({ invoice_id: f.invoiceId })
           .orWhere({ original_transaction_id: f.sourceAllocation.transaction_id }))
-        .select('dedupe_key', 'status', 'transaction_id', 'allocation_id', 'history'),
+        .select('dedupe_key', 'status', 'transaction_id', 'original_transaction_id', 'allocation_id', 'history'),
       db('algapay_connections').where({ tenant: f.tenant, connection_id: f.connectionId }).first('status'),
     ]);
     const netPaid = payments.reduce((sum, row) => sum + Number(row.amount), 0);
@@ -1241,16 +1241,19 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     })).toBe(0);
   }
 
-  const refundIdentityMismatches = ['allocation', 'transaction'] as const;
+  const refundIdentityMismatches = ['allocation', 'transaction', 'settlement'] as const;
   type RefundIdentityMismatch = typeof refundIdentityMismatches[number];
 
   async function deliverConflictingRefund(
     f: AdjustmentFixture, refund: Refund, mismatch: RefundIdentityMismatch = 'allocation',
-    conflictingTransactionId = 'conflicting_refund_transaction',
+    conflictingId?: string,
   ) {
-    const conflicting = mismatch === 'allocation'
-      ? { ...refund, allocation_id: 'conflicting_refund_allocation' }
-      : { ...refund, transaction_id: conflictingTransactionId };
+    const changedIdentity = {
+      allocation: { allocation_id: 'conflicting_refund_allocation' },
+      transaction: { transaction_id: conflictingId ?? 'conflicting_refund_transaction' },
+      settlement: { original_transaction_id: conflictingId ?? 'mismatched_original_settlement' },
+    }[mismatch];
+    const conflicting = { ...refund, ...changedIdentity };
     expect(await f.deliver(conflicting)).toMatchObject({
       status: 'quarantined', discrepancyCode: 'refund_identity_conflict',
     });
@@ -1265,6 +1268,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         bound_to_failed_refund: true,
         observed_transaction_id: /^\d{13,19}$/.test(conflicting.transaction_id) ? '[REDACTED]' : conflicting.transaction_id,
         observed_allocation_id: conflicting.allocation_id,
+        observed_original_transaction_id: conflicting.original_transaction_id,
       } })]),
     });
     expect(await f.payments()).toEqual([f.source]);
@@ -1433,7 +1437,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       tenant: f.tenant, discrepancy_id: review!.discrepancy_id,
     }).first();
     expect(confirmed.history.map((entry: { action: string }) => entry.action)).toEqual([
-      ...Array(mismatch === 'allocation' ? 1 : 2).fill('detected'), 'staff_resolved', 'refund_identity_verified',
+      ...Array(mismatch === 'transaction' ? 2 : 1).fill('detected'), 'staff_resolved', 'refund_identity_verified',
     ]);
     const [{ state }] = await db.transaction(trx => inspectAlgaPayAdjustmentSettlements(trx, f.tenant, f.invoiceId));
     expect(calculateSettlementCapacity(state, 'credit')).toMatchObject({
@@ -1469,6 +1473,8 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(await retry(first)).toMatchObject({ kind: 'retry_accepted' });
 
     const firstConflict = await deliverConflictingRefund(first, firstRefund, 'transaction', secondRefund.transaction_id);
+    const wrongSettlement = await deliverConflictingRefund(first, firstRefund, 'settlement', secondRefund.original_transaction_id);
+    expect(wrongSettlement.discrepancy_id).toBe(firstConflict.discrepancy_id);
     expect(await retry(first)).toMatchObject({ code: 'source_unavailable' });
     const secondRetry = await retry(second);
     expect(secondRetry).toMatchObject({ kind: 'retry_accepted' });

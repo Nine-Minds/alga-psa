@@ -2152,6 +2152,7 @@ async function applyRefundEvidence(
       trx, tenant, connectionId, incoming, route.ok ? route.delegation : null, ctx.externalReferenceResolver,
     );
     const transactionId = failure?.transaction.transaction_id ?? incoming.transactionId;
+    const originalTransactionId = failure?.originalTransactionId ?? incoming.originalTransactionId;
     // A mismatched allocation can fail correlation before the invoice lock.
     // Use the persisted failure's route to serialize the hold with credit work.
     const owner = failure?.transaction ?? (existing?.transaction_kind === 'refund_failed' &&
@@ -2163,19 +2164,20 @@ async function applyRefundEvidence(
       }).first() : undefined;
     if (delegation) await loadLockedInvoiceInTx(trx, tenant, delegation.invoice_id);
     await recordBothDiscrepancies(ctx, {
-      dedupeKey: refundIdentityDedupeKey(transactionId, incoming.originalTransactionId),
+      dedupeKey: refundIdentityDedupeKey(transactionId, originalTransactionId),
       conflictKind: 'identity',
       delegationId: delegation?.delegation_id,
       invoiceId: delegation?.invoice_id,
       eventId: ctx.eventId ?? deferred?.eventId,
       transactionId,
       allocationId: failure?.allocationId ?? incoming.allocationId,
-      originalTransactionId: incoming.originalTransactionId,
+      originalTransactionId,
       detail,
       historyMetadata: {
         event_id: ctx.eventId ?? deferred?.eventId,
         bound_to_failed_refund: Boolean(failure),
         observed_transaction_id: sanitizeSyncDetail(incoming.transactionId, 128),
+        observed_original_transaction_id: sanitizeSyncDetail(incoming.originalTransactionId, 128),
         observed_allocation_id: sanitizeSyncDetail(incoming.allocationId, 128),
       },
     });

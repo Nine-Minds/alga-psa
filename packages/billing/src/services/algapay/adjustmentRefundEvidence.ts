@@ -55,8 +55,7 @@ export async function findConflictingFailedRefund(
   const pay = algapayTables(trx, tenant);
   const commands = await pay.commandOutbox()
     .where({ connection_id: connectionId, operation: ALGAPAY_OPERATION_REFUND_CREATE })
-    .whereRaw("payload->>'original_transaction_id' = ? AND payload->>'payment_id' = ?",
-      [evidence.originalTransactionId, evidence.paymentId])
+    .whereRaw("payload->>'payment_id' = ?", [evidence.paymentId])
     .andWhere(query => {
       if (evidence.refundId) query.whereRaw("payload->>'remote_refund_id' = ?", [evidence.refundId]);
       else query.whereRaw("payload->>'remote_allocation_id' = ?", [evidence.allocationId]);
@@ -75,9 +74,12 @@ export async function findConflictingFailedRefund(
     typeof prior.allocation_id !== 'string' ||
     (prior.transaction_id !== evidence.transactionId && prior.allocation_id !== evidence.allocationId)) return;
 
+  // The incoming original transaction can itself be the conflicting field.
+  // Validate the command's settlement before attaching the hold to it.
+  const originalTransactionId = payload.data.original_transaction_id;
   const failure = await pay.transactionIdentities().where({
     connection_id: connectionId, transaction_id: prior.transaction_id, transaction_kind: 'refund_failed',
-    original_transaction_id: evidence.originalTransactionId, delegation_id: command.delegation_id,
+    original_transaction_id: originalTransactionId, delegation_id: command.delegation_id,
     currency_code: evidence.currency, amount_minor: evidence.amount,
   }).first();
   if (!failure?.applied_at || failure.metadata?.refund_id !== attempt.remote_ref ||
@@ -86,11 +88,11 @@ export async function findConflictingFailedRefund(
   // Correlation validates the canonical identities against the tenant's applied settlement.
   // Only the association is returned here. The incoming evidence stays quarantined.
   const correlation = await correlateAdjustmentRefund(trx, tenant, connectionId, {
-    ...evidence, transactionId: prior.transaction_id, allocationId: prior.allocation_id,
+    ...evidence, originalTransactionId, transactionId: prior.transaction_id, allocationId: prior.allocation_id,
   }, delegation, externalReferenceResolver);
   if ((correlation.kind === 'matched' && correlation.match.attempt.attempt_id === attempt.attempt_id) ||
     (correlation.kind === 'awaiting_identity' && correlation.pinnedAttempt?.attempt_id === attempt.attempt_id)) {
-    return { transaction: failure, allocationId: prior.allocation_id };
+    return { transaction: failure, originalTransactionId, allocationId: prior.allocation_id };
   }
 }
 
