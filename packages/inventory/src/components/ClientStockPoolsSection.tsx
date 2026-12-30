@@ -7,6 +7,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
+import { ListCard } from '@alga-psa/ui/components/ListToolbar';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import {
@@ -378,9 +379,9 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
   };
 
   return (
-    <div
+    <ListCard
       id="client-stock-pools-section"
-      className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] overflow-hidden"
+      className="overflow-hidden border border-[rgb(var(--color-border-200))] shadow-none"
     >
       <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-[rgb(var(--color-border-200))]">
         <div>
@@ -554,6 +555,6 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
           onConfirm={handleConfirm}
         />
       ) : null}
-    </div>
+    </ListCard>
   );
 }

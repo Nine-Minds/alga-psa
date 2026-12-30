@@ -4092,6 +4092,58 @@ describe('S16: what the named composer reads', () => {
     expect(await getTicketConversation(ticketId, shared)).toBeNull();
   });
 
+  it('lists each named message’s own files in All activity, within the reader’s audience', async () => {
+    const { tenant, owner, ticketId, tech, seat, secret, shared } = await composerWorld();
+    signIn(tech);
+    // What the composer posts when a message has attachments and no text.
+    const noText = JSON.stringify([{ type: 'paragraph', content: [] }]);
+    const attach = async (conversationId: string, name: string, content = noText) => {
+      const request = { ...messageInput(content), fileIds: [await stageFile(tech, conversationId, name)] };
+      const { commentId } = published(await postTicketConversationMessage(ticketId, conversationId, request));
+      return { commentId, operationId: request.operationId,
+        fileId: (await copiesOf(tenant, request.operationId))[0].file_id as string };
+    };
+    const hidden = await attach(secret, 'private-notes');
+    const visible = await attach(shared, 'shared-notes');
+    const file = (fileId: string, name: string) => ({ fileId, fileName: `${name}.txt`, size: name.length });
+    const activityFiles = async () => Object.fromEntries(
+      (await getTicketConversationActivity(ticketId))!.map((entry) => [entry.commentId, entry.files]));
+    const expected = {
+      [hidden.commentId]: [file(hidden.fileId, 'private-notes')],
+      [visible.commentId]: [file(visible.fileId, 'shared-notes')],
+    };
+
+    expect(await activityFiles()).toEqual(expected);
+    for (const [conversationId, { commentId }] of [[secret, hidden], [shared, visible]] as const) {
+      expect((await getTicketConversation(ticketId, conversationId))!.messages)
+        .toEqual([expect.objectContaining({ comment_id: commentId, note: noText, files: expected[commentId] })]);
+    }
+
+    // A manifest naming another conversation's file does not move that file onto this message.
+    await db('conversation_file_publications').where({ tenant, operation_id: visible.operationId })
+      .update({ manifest: JSON.stringify([{ fileId: hidden.fileId }, { fileId: visible.fileId }]) });
+    expect(await activityFiles()).toEqual(expected);
+
+    signIn(seat);
+    expect(await activityFiles()).toEqual({ [visible.commentId]: expected[visible.commentId] });
+    expect(JSON.stringify(await getTicketConversationActivity(ticketId))).not.toContain('private-notes');
+
+    // A file that arrived through a share is listed on the destination message.
+    signIn(tech);
+    const source = await attach(secret, 'handover', 'Handover note');
+    const revision = await prepareConversationShare(appDb, tech, owner, {
+      sourceCommentId: source.commentId, destinationConversationId: shared,
+      expectedRevision: 0, selectedFileIds: [source.fileId],
+    }, memory);
+    const [copyId] = (await getConversationDraft(appDb, tech, owner, shared)).payload!.selectedFileIds;
+    const copy = await publishConversationDraft(appDb, tech, owner, shared, { revision, operationId: randomUUID() }, memory);
+    signIn(seat);
+    expect(await activityFiles()).toEqual({
+      [visible.commentId]: expected[visible.commentId],
+      [copy.commentId]: [file(copyId, 'handover')],
+    });
+  });
+
   it('returns the same 404 from the mounted download route for denied and missing files', async () => {
     const { tenant, ticketId, tech, seat, otherSeat, secret, shared } = await composerWorld();
     signIn(tech);

@@ -2,7 +2,6 @@
 
 import { useCallback, useState, type RefObject } from 'react';
 import type { PartialBlock } from '@blocknote/core';
-import { formatBytes } from '@alga-psa/core/formatters';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { ReactionDisplay } from '@alga-psa/ui/components/ReactionDisplay';
@@ -13,6 +12,7 @@ import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { TicketConversationViewMessage } from '../../../actions/ticketConversationActions';
 import { useTicketDataSource } from '../TicketDataSourceContext';
+import { ConversationFileList } from './ConversationFileList';
 import { ConversationMessageBody } from './ConversationMessageBody';
 
 /** Edits in progress, so switching conversations and back does not lose one. */
@@ -126,18 +126,7 @@ function Message({ id, message, userNames, writable, onReply, searchMentions, on
         <ConversationMessageBody content={body} />
       )}
 
-      {message.files && message.files.length > 0 && (
-        <ul className="space-y-line">
-          {message.files.map((file) => (
-            <li key={file.fileId}>
-              <a id={`${elementId}-file-${file.fileId}`} className="break-all text-sm text-[rgb(var(--badge-info-text))] underline"
-                href={`/api/conversation-files/${file.fileId}`} download={file.fileName}>
-                {file.fileName} ({formatBytes(file.size)})
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ConversationFileList id={elementId} files={message.files} />
 
       {writable ? (
         <ReactionDisplay id={elementId} reactions={reactions} userNames={userNames} onToggle={react} onAdd={react} />

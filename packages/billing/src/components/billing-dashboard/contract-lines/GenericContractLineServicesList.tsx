@@ -367,6 +367,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
       title: t('services.generic.columns.derivedConfigType', { defaultValue: 'Derived config type' }), // Changed title slightly for clarity
       id: 'derived_config_type',
       dataIndex: 'billing_method',
+      kind: 'status',
       keep: 6, // Use billing_method and unit_of_measure from record
       sortable: false,
       render: (_, record) => { // Use record instead of value
@@ -401,6 +402,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
     {
       title: t('services.generic.columns.customRate', { defaultValue: 'Custom rate' }),
       dataIndex: 'custom_rate',
+      kind: 'status',
       keep: 2,
       render: (value, record) => {
         if (isTemplate && record.configurationType === 'Fixed' && record.typeConfig?.pricing_basis === 'unit') {

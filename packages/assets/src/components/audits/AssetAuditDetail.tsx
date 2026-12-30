@@ -352,10 +352,11 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
         dataIndex: 'asset_id',
         keep: 'always',
         sortable: false,
-        width: '18%',
-        minWidth: '180px',
+        // Row buttons cannot end in "…": wide enough for "Mark present" in every language. Where "Undo"
+        // and "Add ticket" are longer they do not shrink, so "Add ticket" shows its plus alone.
+        minWidth: '260px',
         render: (_value: unknown, row: AssetAuditItemRecord) => (
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-1 [&>*]:shrink-0">
             {mayAct && row.result === 'expected' ? (
               <Button
                 id={`${id}-mark-present-button-${row.asset_id}`}

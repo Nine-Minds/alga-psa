@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { ListDetailLayout } from '@alga-psa/ui/components/ListDetailLayout';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
+import { ListCard, ListCardBody, ListToolbarSurface } from '@alga-psa/ui/components/ListToolbar';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { dateRangeFilter, selectFilter, textFilter } from '@alga-psa/ui/components/ListFilters';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
@@ -329,7 +330,6 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
         dataIndex: 'correlation_key',
         keep: 4,
         sortable: true,
-        width: '160px',
         render: (value: unknown, record: WorkflowEventRecord) => (
           <div className="font-mono text-xs truncate">{record.correlation_key ?? t('eventList.common.emptyValue', { defaultValue: '—' })}</div>
         )
@@ -339,7 +339,6 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
         dataIndex: 'payload_schema_ref',
         keep: 5,
         sortable: false,
-        width: '220px',
         render: (value: unknown, record: WorkflowEventRecord) => (
             <div className="text-[11px] text-[rgb(var(--color-text-600))] max-w-[260px]">
               <div className="font-mono truncate">{record.payload_schema_ref ?? t('eventList.common.emptyValue', { defaultValue: '—' })}</div>
@@ -356,7 +355,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
         dataIndex: 'status',
         keep: 1,
         sortable: true,
-        width: '120px',
+        kind: 'status',
         render: (value: unknown, record: WorkflowEventRecord) => (
           <Badge variant={EVENT_STATUS_VARIANTS[record.status]}>
             {formatWorkflowEventStatus(record.status)}
@@ -368,7 +367,6 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
         dataIndex: 'matched_run_id',
         keep: 3,
         sortable: false,
-        width: '160px',
         render: (value: unknown, record: WorkflowEventRecord) => (
           <div className="font-mono text-xs truncate">{record.matched_run_id ?? t('eventList.common.emptyValue', { defaultValue: '—' })}</div>
         )
@@ -379,7 +377,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
         keep: 6,
         sortable: false,
         render: (value: unknown, record: WorkflowEventRecord) => (
-          <div className="text-xs text-[rgb(var(--color-text-600))] max-w-[220px] truncate">
+          <div className="text-xs text-[rgb(var(--color-text-600))] truncate">
             {payloadPreview(record.payload)}
           </div>
         )
@@ -389,7 +387,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
         dataIndex: 'created_at',
         keep: 2,
         sortable: true,
-        width: '180px',
+        kind: 'date',
         render: (value: unknown, record: WorkflowEventRecord) => (
           <div className="truncate">{formatDateTime(record.created_at)}</div>
         )
@@ -403,8 +401,8 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
       onBack={() => selectEvent(null)}
       backTo="workflowEvents"
       list={
-      <div className="flex-1 min-h-0 flex flex-col gap-3">
-        <Card className="p-3 space-y-2">
+      <ListCard className="flex min-h-0 flex-col">
+        <ListToolbarSurface>
           <ListFilterToolbar
             controller={list}
             end={
@@ -419,16 +417,16 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
             }
           />
           {summary && (
-            <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
+            <div className="mt-head flex flex-wrap items-center gap-2 text-xs text-gray-500">
               <span>{t('eventList.summary.total', { defaultValue: 'Total' })}: {summary.total}</span>
               <Badge variant="success">{t('eventList.summary.matched', { defaultValue: 'Matched' })}: {summary.matched}</Badge>
               <Badge variant="warning">{t('eventList.summary.unmatched', { defaultValue: 'Unmatched' })}: {summary.unmatched}</Badge>
               <Badge variant="error">{t('eventList.summary.errors', { defaultValue: 'Errors' })}: {summary.error}</Badge>
             </div>
           )}
-        </Card>
+        </ListToolbarSurface>
 
-        <Card className="p-4 flex-1 min-h-0 overflow-y-auto">
+        <ListCardBody className="min-h-0 overflow-y-auto">
           {isLoading && <div className="text-sm text-gray-500 py-2">{t('eventList.states.loading', { defaultValue: 'Loading events...' })}</div>}
 
           {!isLoading && events.length === 0 && (
@@ -450,8 +448,8 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
                 : ''
             }
           />
-        </Card>
-      </div>
+        </ListCardBody>
+      </ListCard>
       }
       detail={selectedEventId ? (
         <>

@@ -335,12 +335,14 @@ const ClientContractAssignment: React.FC<ClientContractAssignmentProps> = ({ cli
     {
       title: t('clientContractAssignment.startDate', { defaultValue: 'Start date' }),
       dataIndex: 'start_date',
+      kind: 'date',
       keep: 4,
       render: (value) => formatDateOrOngoing(value),
     },
     {
       title: t('clientContractAssignment.endDate', { defaultValue: 'End date' }),
       dataIndex: 'end_date',
+      kind: 'date',
       keep: 2,
       render: (value) => formatDateOrOngoing(value),
     },
@@ -353,6 +355,7 @@ const ClientContractAssignment: React.FC<ClientContractAssignmentProps> = ({ cli
     {
       title: t('clientContractAssignment.status', { defaultValue: 'Status' }),
       dataIndex: 'assignment_status',
+      kind: 'status',
       keep: 1,
       render: (_value, record) => {
         const rec = record as any;
