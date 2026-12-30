@@ -15,6 +15,7 @@ export const conversationFileBackoffMs = (attempts: number): number => Math.min(
  * (accepted copies). Uploads are taken in `cleanup_next_attempt_at` order (creation time until first
  * examined); a claimed one moves to the back, so held files cannot occupy every batch. Its
  * `last_activity_at` stays, so it is removable as soon as the claim ends.
+ * A draft save holds the rows it selects until it commits: they are skipped, never waited for.
  * Timestamps are bound, never `now()` inside UPDATE (Citus). */
 export async function cleanupConversationFiles(db: Knex, tenantInput: string, remove: (path: string) => Promise<void>, limit = 100, now: Date = new Date()) {
   if ((db as Knex.Transaction).isTransaction || !isConversationFileUuid(tenantInput) || !Number.isInteger(limit) || limit < 1 || limit > CONVERSATION_FILE_CLEANUP_MAX_BATCH) throw new Error('Invalid conversation file cleanup request');
@@ -24,14 +25,21 @@ export async function cleanupConversationFiles(db: Knex, tenantInput: string, re
 
   await db.transaction(async trx => {
     const owner = tenantDb(trx, tenant);
-    const stale = await owner.table(PUBLICATIONS).where('status', 'prepared').where('last_activity_at', '<=', cutoff)
+    const unclaimedReceipts = () => owner.table(PUBLICATIONS).where('status', 'prepared').where('last_activity_at', '<=', cutoff)
       .whereNotExists(owner.table('conversation_drafts as draft').select(trx.raw('1'))
         .whereNotNull('draft.content')
         .whereRaw("draft.provenance->>'kind' = 'conversation-share-v1'")
         .whereRaw("draft.provenance->>'fileOperationId' = conversation_file_publications.operation_id::text")
-        .whereRaw("draft.selected_files <> '[]'::jsonb"))
+        .whereRaw("draft.selected_files <> '[]'::jsonb"));
+    const stale = await unclaimedReceipts()
       .orderBy('last_activity_at').orderBy('operation_id').limit(limit).forUpdate().skipLocked();
     for (const receipt of stale) {
+      // Waiting could deadlock with a share, which saves its copies and then locks the receipt.
+      const copies = () => owner.table(FILES).where('publication_operation_id', receipt.operation_id).select('file_id');
+      const locked = await copies().forUpdate().skipLocked();
+      if (locked.length !== (await copies()).length) continue;
+      // A save may have selected a copy again since the receipts were read.
+      if (!await unclaimedReceipts().where('operation_id', receipt.operation_id).first('operation_id')) continue;
       await owner.table(PUBLICATIONS).where('operation_id', receipt.operation_id).update({ status: 'abandoned', abandoned_at: now, last_activity_at: now });
       await owner.table(FILES).where('publication_operation_id', receipt.operation_id).whereNull('discarded_at').update({ discarded_at: now, cleanup_next_attempt_at: now });
       result.abandonedReceipts++;
