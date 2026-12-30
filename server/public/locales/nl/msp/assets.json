@@ -498,7 +498,6 @@
     "assetTag": "Itemtag: {{tag}}",
     "actions": {
       "createTicket": "Ticket toevoegen",
-      "menu": "Acties",
       "refreshing": "Verfrissend...",
       "refreshData": "Gegevens vernieuwen",
       "rebootDevice": "Apparaat opnieuw opstarten",

@@ -85,7 +85,6 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/assets/src/components/AssetCommandPalette.tsx', 25],
   ['packages/assets/src/components/AssetDashboardClient.tsx', 28],
   ['packages/assets/src/components/AssetDetailDrawerClient.tsx', 48],
-  ['packages/assets/src/components/AssetDetailHeader.tsx', 10],
   ['packages/assets/src/components/AssetDetails.tsx', 8],
   ['packages/assets/src/components/AssetForm.tsx', 7],
   ['packages/assets/src/components/AssetMetricsBanner.tsx', 7],
