@@ -160,7 +160,7 @@ export function TicketConversationNavigator({ id, ticketId, readOnly, isInDrawer
           </p>
           {consumption.state === 'failed' && (
             <Button id={`${id}-retry-draft-consumption`} type="button" variant="outline" onClick={share.retryConsumption}>
-              {t('sharing.retryConsumption')}
+              {t(consumption.fileCount > 0 ? 'sharing.retryFilePublication' : 'sharing.retryConsumption')}
             </Button>
           )}
         </div>

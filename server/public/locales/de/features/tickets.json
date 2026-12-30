@@ -25,7 +25,8 @@
     "consumeFailedFiles": "Der Text wurde veröffentlicht. Die Veröffentlichung der ausgewählten Dateien konnte nicht bestätigt werden.",
     "consumeConflict": "Der Text wurde veröffentlicht. Der gespeicherte Entwurf wurde geändert und blieb erhalten.",
     "consumeConflictFiles": "Der Text wurde veröffentlicht. Die ausgewählten Dateien wurden nicht veröffentlicht. Der geänderte Entwurf blieb erhalten.",
-    "retryConsumption": "Entwurf erneut leeren"
+    "retryConsumption": "Entwurf erneut leeren",
+    "retryFilePublication": "Dateien erneut veröffentlichen"
   },
   "importDialog": {
     "unmatchedPriorities_one": "{{count}} Priorität",

@@ -25,7 +25,8 @@
     "consumeFailedFiles": "Die teks is geplaas. Dit kon nie bevestig word dat die gekose lêers gepubliseer is nie.",
     "consumeConflict": "Die teks is geplaas. Die gestoorde konsep het verander en is behou.",
     "consumeConflictFiles": "Die teks is geplaas. Die gekose lêers is nie gepubliseer nie en die gewysigde konsep is behou.",
-    "retryConsumption": "Probeer weer om die konsep skoon te maak"
+    "retryConsumption": "Probeer weer om die konsep skoon te maak",
+    "retryFilePublication": "Probeer weer om lêers te publiseer"
   },
   "importDialog": {
     "unmatchedPriorities_one": "{{count}} prioriteit",

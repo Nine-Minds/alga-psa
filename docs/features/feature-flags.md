@@ -376,7 +376,9 @@ the first tenant; until then the capability stays closed.
   before replacing unsent editor text. After an immediate Post or Send, the composer consumes the
   inserted revision and publishes its selected files. Scheduling queues only the text and keeps
   the prepared draft and its files private.
-  Source links appear only when the technician can read the source.
+  With rollout admitted, readers can download a published copy from a main-stream comment they
+  can read. Source links appear only when the technician can also read the source. Disabling
+  rollout hides sharing and prepared-draft controls and skips share-detail requests.
 - **Named conversation composer:** selecting an `internal` named conversation shows its messages
   under a heading that names it, its audience and its kind. Technicians who may post there can post,
   reply, mention people who can read it, attach and download files, and edit, delete and react to

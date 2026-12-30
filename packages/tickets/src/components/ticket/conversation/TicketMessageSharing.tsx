@@ -6,16 +6,18 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ConversationShareDetails } from '@alga-psa/conversations/server';
 import { TicketConversationViewContext } from '../TicketConversationViewContext';
 
-export function TicketMessageSharing({ id, commentId, conversationId = null, readOnly }: {
+export function TicketMessageSharing({ id, commentId, conversationId = null, publishedShareTicketId, readOnly }: {
   id: string;
   commentId: string;
   conversationId?: string | null;
+  publishedShareTicketId?: string;
   readOnly?: boolean;
 }) {
   const view = useContext(TicketConversationViewContext);
   const sharing = conversationId === null && view.hidden ? undefined : view.sharing;
   const { t } = useTranslation('features/tickets');
-  const readDetails = sharing?.readDetails;
+  const readDetails = sharing && (sharing.hasNamedConversations || sharing.ticketId === publishedShareTicketId)
+    ? sharing.readDetails : undefined;
   const [result, setResult] = useState<{
     read: typeof readDetails; commentId: string; details: ConversationShareDetails | null;
   }>();

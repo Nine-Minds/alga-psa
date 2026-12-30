@@ -25,7 +25,8 @@
     "consumeFailedFiles": "The text was posted. Publication of the selected files could not be confirmed.",
     "consumeConflict": "The text was posted. The saved draft changed and was kept.",
     "consumeConflictFiles": "The text was posted. The selected files were not published, and the changed draft was kept.",
-    "retryConsumption": "Retry clearing draft"
+    "retryConsumption": "Retry clearing draft",
+    "retryFilePublication": "Retry publishing files"
   },
   "importDialog": {
     "unmatchedPriorities_one": "{{count}} priority",

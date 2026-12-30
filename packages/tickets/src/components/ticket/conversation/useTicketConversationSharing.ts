@@ -26,9 +26,9 @@ export function useTicketConversationSharing({
   select: SelectConversation;
   ticketLabel: string;
 }) {
-  // Until there is a named conversation to share with, leave the native stream hot path alone.
-  const sharing = admitted && rows.length > 0 ? api?.sharing : undefined;
-  const writable = Boolean(sharing && !readOnly);
+  const sharing = admitted ? api?.sharing : undefined;
+  const hasNamedConversations = rows.length > 0;
+  const writable = Boolean(sharing && hasNamedConversations && !readOnly);
   const [draft, setDraft] = useState<{ ticketId: string; value: ConversationDraft } | null>(null);
   const [source, setSource] = useState<{ ticketId: string; locationKey: string; value: ShareSource } | null>(null);
   const [originVersion, setOriginVersion] = useState(0);
@@ -149,7 +149,7 @@ export function useTicketConversationSharing({
   const close = useCallback(() => setSource(null), []);
   return {
     view: readDetails && {
-      readDetails, select, destinations,
+      ticketId, hasNamedConversations, readDetails, select, destinations,
       open: (value: ShareSource) => setSource({ ticketId, locationKey, value }),
     },
     dialog: activeSource && api && sharing ? {

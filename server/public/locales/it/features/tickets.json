@@ -25,7 +25,8 @@
     "consumeFailedFiles": "Il testo è stato pubblicato. Non è stato possibile confermare la pubblicazione dei file selezionati.",
     "consumeConflict": "Il testo è stato pubblicato. La bozza salvata è cambiata ed è stata conservata.",
     "consumeConflictFiles": "Il testo è stato pubblicato. I file selezionati non sono stati pubblicati e la bozza modificata è stata conservata.",
-    "retryConsumption": "Riprova a svuotare la bozza"
+    "retryConsumption": "Riprova a svuotare la bozza",
+    "retryFilePublication": "Riprova a pubblicare i file"
   },
   "importDialog": {
     "unmatchedPriorities_one": "{{count}} priorità",

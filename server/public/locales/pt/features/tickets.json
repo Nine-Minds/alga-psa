@@ -25,7 +25,8 @@
     "consumeFailedFiles": "O texto foi publicado. Não foi possível confirmar a publicação dos arquivos selecionados.",
     "consumeConflict": "O texto foi publicado. O rascunho salvo foi alterado e preservado.",
     "consumeConflictFiles": "O texto foi publicado. Os arquivos selecionados não foram publicados e o rascunho alterado foi preservado.",
-    "retryConsumption": "Tentar limpar o rascunho novamente"
+    "retryConsumption": "Tentar limpar o rascunho novamente",
+    "retryFilePublication": "Tentar publicar os arquivos novamente"
   },
   "importDialog": {
     "unmatchedPriorities_one": "Prioridade {{count}}",

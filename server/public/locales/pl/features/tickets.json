@@ -26,6 +26,7 @@
     "consumeConflict": "Tekst został opublikowany. Zapisana wersja robocza uległa zmianie i została zachowana.",
     "consumeConflictFiles": "Tekst został opublikowany. Wybrane pliki nie zostały opublikowane, a zmieniona wersja robocza została zachowana.",
     "retryConsumption": "Spróbuj ponownie wyczyścić wersję roboczą",
+    "retryFilePublication": "Spróbuj ponownie opublikować pliki",
     "insertedFiles_few": "Po publikacji w historii zgłoszenia będą dostępne {{count}} wybrane pliki.",
     "insertedFiles_many": "Po publikacji w historii zgłoszenia będzie dostępnych {{count}} wybranych plików."
   },

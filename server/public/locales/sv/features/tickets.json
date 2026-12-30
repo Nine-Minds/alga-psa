@@ -25,7 +25,8 @@
     "consumeFailedFiles": "Texten har publicerats. Det gick inte att bekräfta att de valda filerna publicerades.",
     "consumeConflict": "Texten har publicerats. Det sparade utkastet hade ändrats och behölls.",
     "consumeConflictFiles": "Texten har publicerats. De valda filerna publicerades inte och det ändrade utkastet behölls.",
-    "retryConsumption": "Försök tömma utkastet igen"
+    "retryConsumption": "Försök tömma utkastet igen",
+    "retryFilePublication": "Försök publicera filerna igen"
   },
   "importDialog": {
     "unmatchedPriorities_one": "{{count}} prioritet",

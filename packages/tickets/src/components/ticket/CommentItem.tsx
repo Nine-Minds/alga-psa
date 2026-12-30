@@ -588,9 +588,12 @@ const CommentItem: React.FC<CommentItemProps> = ({
   }, [commentId, conversation.comment_id, managesAnchors]);
 
   const isOpenerComment = useMemo(() => isTicketOpenerComment(conversation), [conversation]);
-  const sharing = canViewSharing && !hideInternalTab && !isDeleted && !conversation.is_system_generated &&
+  const publishedShareTicketId = conversation.has_published_share_files ? conversation.ticket_id : undefined;
+  const sharing = canViewSharing && (canViewSharing.hasNamedConversations || canViewSharing.ticketId === publishedShareTicketId) &&
+    !hideInternalTab && !isDeleted && !conversation.is_system_generated &&
     (!conversation.publish_state || conversation.publish_state === 'published') && conversation.comment_id ? (
-      <TicketMessageSharing id={commentId} commentId={conversation.comment_id} readOnly={dataSource.screen.readOnly} />
+      <TicketMessageSharing id={commentId} commentId={conversation.comment_id} publishedShareTicketId={publishedShareTicketId}
+        readOnly={dataSource.screen.readOnly} />
     ) : null;
   if (isOpenerComment && !linked && !openerExpanded && !isEditingThisComment) {
     // metadata.email is stripped for client principals, so its presence is what makes the

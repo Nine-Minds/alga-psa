@@ -202,7 +202,7 @@ const payload = (content: string): ConversationDraftPayload => ({
   content, parentCommentId: null, selectedFileIds: [], extensionFields: {},
 });
 
-function MainShareTestControls() {
+function MainShareTestControls({ ticketId, hasPublishedShareFiles }: { ticketId: string; hasPublishedShareFiles?: boolean }) {
   const { prefill } = useContext(TicketConversationViewContext);
   return (
     <>
@@ -210,8 +210,9 @@ function MainShareTestControls() {
         conversation={{
           comment_id: 'main-reply', note: 'Main reply', created_at: '2026-12-24T12:00:00.000Z',
           user_id: 'technician-a', author_type: 'internal', tenant: 'tenant-a', publish_state: 'published', parent_comment_id: 'main-root',
+          ticket_id: ticketId, has_published_share_files: hasPublishedShareFiles,
         }}
-        ticketId="ticket-a" userMap={{}} contactMap={{}} isEditing={false} currentComment={null}
+        ticketId={ticketId} userMap={{}} contactMap={{}} isEditing={false} currentComment={null}
         onSave={() => {}} onClose={() => {}} onContentChange={() => {}}
       />
       {prefill && <button type="button" onClick={() => prefill.onPublished('native-publication')}>Confirm native publication</button>}
@@ -220,12 +221,12 @@ function MainShareTestControls() {
 }
 
 function view(flags: Record<string, boolean> = serving, readOnly = false, {
-  ticketId = 'ticket-a', extra = null,
-}: { ticketId?: string; extra?: React.ReactNode } = {}) {
+  ticketId = 'ticket-a', extra = null, hasPublishedShareFiles,
+}: { ticketId?: string; extra?: React.ReactNode; hasPublishedShareFiles?: boolean } = {}) {
   return (
     <FeatureFlagBootstrapProvider initialFeatureFlags={flags}>
       <TicketConversationNavigator id="navigator" ticketId={ticketId} readOnly={readOnly}>
-        <MainShareTestControls />
+        <MainShareTestControls ticketId={ticketId} hasPublishedShareFiles={hasPublishedShareFiles} />
         {extra}
         <textarea aria-label="Native ticket composer" defaultValue="Unsent ticket reply" />
       </TicketConversationNavigator>
@@ -718,6 +719,8 @@ describe('native composers', () => {
 
 
 describe('T013 sharing and prepared draft lifecycle', () => {
+  const sharedFile = { fileId: 'published-copy', fileName: 'published.txt', size: 9 };
+  const fileDetails = { files: [sharedFile], origin: null };
   const selectDestination = (conversationId: string) => fireEvent.change(screen.getByRole('combobox', { name: 'Destination' }),
     { target: { value: conversationId } });
   const press = async (name: string) => fireEvent.click(await screen.findByRole('button', { name }));
@@ -730,7 +733,8 @@ describe('T013 sharing and prepared draft lifecycle', () => {
   it('keeps S20 controls and requests off for served tenants when admission is disabled', async () => {
     store.set(null, { revision: 1, payload: payload('Earlier share') });
     published.set('previous', { commentId: 'named-reply', content: 'Named reply' });
-    render(view(serving));
+    render(view(serving, false, { hasPublishedShareFiles: true }));
+    expect(screen.queryByRole('link', { name: sharedFile.fileName })).not.toBeInTheDocument();
     await choose('Escalation');
     expect(await screen.findByText('Named reply')).toBeVisible();
     expect(await editor()).toBeVisible();
@@ -738,6 +742,54 @@ describe('T013 sharing and prepared draft lifecycle', () => {
     expect(screen.queryByRole('button', { name: 'Confirm native publication' })).not.toBeInTheDocument();
     expect(get.mock.calls.every(([, destination]) => destination !== null)).toBe(true);
     for (const action of [prepareShare, shareFiles, shareDetails, consume]) expect(action).not.toHaveBeenCalled();
+  });
+
+  it.each(['staff', 'seat'])('shows the same published copy with authorized origin for %s', async (viewer) => {
+    const origin = {
+      sourceCommentId: 'private-reply', sourceConversationId: rows[0].conversationId,
+      sourceRevision: '1', sourceContentHash: 'hash',
+    };
+    if (viewer === 'seat') rows = [];
+    shareDetails.mockResolvedValue({
+      ok: true, result: { 'main-reply': { ...fileDetails, origin: viewer === 'staff' ? origin : null } },
+    });
+    render(view(admitted, false, { hasPublishedShareFiles: true }));
+    expect(await screen.findByRole('link', { name: sharedFile.fileName }))
+      .toHaveAttribute('href', '/api/conversation-files/published-copy');
+    expect(shareDetails).toHaveBeenCalledExactlyOnceWith('ticket-a', ['main-reply']);
+    if (viewer === 'staff') {
+      expect(screen.getByRole('button', { name: 'Shared from a conversation' })).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Share' })).toBeVisible();
+    } else {
+      expect(screen.queryByRole('button', { name: /^Shared from/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Share' })).not.toBeInTheDocument();
+      expect(screen.queryByText('Escalation')).not.toBeInTheDocument();
+      expect(get).not.toHaveBeenCalled();
+    }
+  });
+
+  it('drops in-flight copy details when switching to an ordinary ticket and reloads them on return', async () => {
+    rows = [];
+    const late = deferred<Awaited<ReturnType<typeof draftActions.listTicketConversationShareDetails>>>();
+    shareDetails.mockReturnValueOnce(late.promise).mockResolvedValue({
+      ok: true, result: { 'main-reply': fileDetails },
+    });
+    const sharedTicket = view(admitted, false, { hasPublishedShareFiles: true });
+    const ordinaryTicket = view(admitted, false, { ticketId: 'ordinary' });
+    const page = render(sharedTicket);
+    await waitFor(() => expect(shareDetails).toHaveBeenCalledTimes(1));
+    await act(async () => page.rerender(ordinaryTicket));
+    await act(async () => late.resolve({ ok: true, result: { 'main-reply': fileDetails } }));
+    expect(shareDetails).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('link', { name: sharedFile.fileName })).not.toBeInTheDocument();
+
+    page.rerender(sharedTicket);
+    expect(await screen.findByRole('link', { name: sharedFile.fileName })).toBeVisible();
+    await act(async () => page.rerender(ordinaryTicket));
+    expect(screen.queryByRole('link', { name: sharedFile.fileName })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Share' })).not.toBeInTheDocument();
+    expect(shareDetails.mock.calls).toEqual([['ticket-a', ['main-reply']], ['ticket-a', ['main-reply']]]);
+    expect(get).not.toHaveBeenCalled();
   });
 
   it('does not offer share or insertion on a read-only screen even with admission on', async () => {
@@ -888,15 +940,22 @@ describe('T013 sharing and prepared draft lifecycle', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(consume).not.toHaveBeenCalled();
     page.unmount();
-    render(view(admitted));
-    await press('Confirm native publication');
+    const publishText = vi.fn(async () => 'native-publication');
+    render(view(admitted, false, { extra: <NativePublicationControls publishText={publishText} /> }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Capture inserted revision' })).toBeEnabled());
+    await press('Capture inserted revision');
+    await press('Publish inserted text');
     expect(await screen.findByRole('alert')).toHaveTextContent('Clearing the prepared draft could not be confirmed');
+    expect(screen.queryByRole('button', { name: 'Retry publishing files' })).not.toBeInTheDocument();
+    const readCount = shareDetails.mock.calls.length;
     await press('Retry clearing draft');
     await waitFor(() => expect(consume.mock.calls).toEqual([
       ['ticket-a', { revision: 1, commentId: 'native-publication' }],
       ['ticket-a', { revision: 1, commentId: 'native-publication' }],
     ]));
     await waitFor(() => expect(current(null).payload).toBeNull());
+    await waitFor(() => expect(shareDetails.mock.calls.length).toBeGreaterThan(readCount));
+    expect(publishText).toHaveBeenCalledTimes(1);
     expect(prepareShare).toHaveBeenCalledTimes(1);
   });
 
@@ -940,7 +999,8 @@ describe('T013 sharing and prepared draft lifecycle', () => {
         expect(await screen.findByRole('alert')).toHaveTextContent(
           'The text was posted. Publication of the selected files could not be confirmed.',
         );
-        await press('Retry clearing draft');
+        expect(screen.queryByRole('button', { name: 'Retry clearing draft' })).not.toBeInTheDocument();
+        await press('Retry publishing files');
       }
       const expectConflict = outcome === 'conflict' || outcome === 'conflict on retry';
       if (expectConflict) {
@@ -958,7 +1018,7 @@ describe('T013 sharing and prepared draft lifecycle', () => {
       }
       expect(consume.mock.calls).toEqual(outcome === 'conflict' ? [originalRequest] : [originalRequest, originalRequest]);
       expect(publishText).toHaveBeenCalledTimes(1);
-      expect(screen.queryByRole('button', { name: 'Retry clearing draft' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Retry publishing files' })).not.toBeInTheDocument();
     },
   );
 });

@@ -267,12 +267,12 @@ function renderTimeline(overrides: Partial<BentoTimelineTileProps> = {}) {
 }
 
 describe('Grid prepared draft prefill', () => {
-  it('preserves typed text on cancel, replaces after confirmation and sends the inserted revision', async () => {
+  it.each([0, 1])('preserves typed text on cancel and sends the inserted revision with %s selected files', async (fileCount) => {
     const consume = vi.fn();
     const onAddNewComment = vi.fn<BentoTimelineTileProps['onAddNewComment']>()
       .mockResolvedValueOnce(false)
       .mockImplementation(async (...args) => { args[8]?.('grid-comment-id'); return true; });
-    const prefill = { content: 'Prepared for Grid', fileCount: 1, revision: 5, onPublished: (commentId: string) => consume(5, commentId) };
+    const prefill = { content: 'Prepared for Grid', fileCount, revision: 5, onPublished: (commentId: string) => consume(5, commentId) };
     const page = renderTimeline({ prefill, onAddNewComment });
     const editor = () => screen.getByRole('textbox', { name: 'Native editor' });
     fireEvent.change(editor(), { target: { value: 'Unsent Grid text' } });
@@ -296,6 +296,7 @@ describe('Grid prepared draft prefill', () => {
     expect(editor()).toHaveValue('Prepared for Grid');
     fireEvent.click(send);
     await waitFor(() => expect(consume).toHaveBeenCalledExactlyOnceWith(5, 'grid-comment-id'));
+    expect(onAddNewComment).toHaveBeenCalledTimes(2);
   });
 
   it.each([1, 0, undefined])('schedules the Grid editor text with prepared file count %s', async (fileCount) => {

@@ -236,13 +236,13 @@ describe('TicketConversation comment submission', () => {
     vi.clearAllMocks();
   });
 
-  it('inserts into an empty Entry editor and associates only that submission with the draft', async () => {
+  it.each([0, 1])('consumes only the successful Entry submission with %s selected files', async (fileCount) => {
     const consume = vi.fn();
     const onAddNewComment = vi.fn<TicketConversationProps['onAddNewComment']>()
       .mockResolvedValueOnce(false)
       .mockImplementationOnce(async (...args) => { args[8]?.('published-id'); return true; });
     const { container } = renderConversation({
-      prefill: { content: 'A prepared\nanswer', fileCount: 0, revision: 2, onPublished: (commentId) => consume(2, commentId) },
+      prefill: { content: 'A prepared\nanswer', fileCount, revision: 2, onPublished: (commentId) => consume(2, commentId) },
       onAddNewComment,
     });
     fireEvent.click(screen.getByRole('button', { name: 'sharing.insert' }));
@@ -256,7 +256,7 @@ describe('TicketConversation comment submission', () => {
     expect(screen.getByRole('textbox', { name: 'Native editor' })).toHaveValue('A prepared\nanswer');
 
     fireEvent.click(container.querySelector('#ticket-conversation-add-comment-btn')!);
-    await waitFor(() => expect(consume).toHaveBeenCalledWith(2, 'published-id'));
+    await waitFor(() => expect(consume).toHaveBeenCalledExactlyOnceWith(2, 'published-id'));
     expect(onAddNewComment).toHaveBeenCalledTimes(2);
   });
 

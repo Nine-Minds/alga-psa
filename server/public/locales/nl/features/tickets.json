@@ -25,7 +25,8 @@
     "consumeFailedFiles": "De tekst is geplaatst. Het kon niet worden bevestigd dat de geselecteerde bestanden zijn gepubliceerd.",
     "consumeConflict": "De tekst is geplaatst. Het opgeslagen concept is gewijzigd en behouden.",
     "consumeConflictFiles": "De tekst is geplaatst. De geselecteerde bestanden zijn niet gepubliceerd en het gewijzigde concept is behouden.",
-    "retryConsumption": "Opnieuw proberen het concept leeg te maken"
+    "retryConsumption": "Opnieuw proberen het concept leeg te maken",
+    "retryFilePublication": "Opnieuw proberen de bestanden te publiceren"
   },
   "importDialog": {
     "unmatchedPriorities_one": "{{count}} prioriteit",

@@ -43,7 +43,7 @@ import {
 } from '@alga-psa/conversations/files';
 import { deleteConversationFileRows, removeDeletedConversationFiles } from '@alga-psa/conversations/files/ownerDeletion';
 import { createConversationFileDownloadHandler } from '@alga-psa/conversations/files/download';
-import { updateComment, deleteComment } from '@alga-psa/tickets/actions/comment-actions/commentActions';
+import { updateComment, deleteComment, findCommentById, findCommentsByTicketId } from '@alga-psa/tickets/actions/comment-actions/commentActions';
 import { getCommentsReactionsBatch, toggleCommentReaction } from '@alga-psa/tickets/actions/comment-actions/commentReactionActions';
 import Comment from '@alga-psa/tickets/models/comment';
 import { deleteTicket } from '@alga-psa/tickets/actions/ticketActions';
@@ -2893,6 +2893,68 @@ const documentRows = (tenant: string) => Promise.all(documentTables.map((table) 
 
 describe('T020: sharing into a private prepared draft', () => {
   const lineage = (tenant: string) => db('conversation_lineage').where({ tenant });
+
+  it('discovers and downloads a main-stream copy for a seat with no readable named conversations', async () => {
+    const { tenant, clientId, tech } = await world();
+    const boardId = await createBoard(tenant);
+    const owner = await createTicket(tenant, clientId, boardId);
+    const seat = await makeSeat(tenant, clientId, boardId);
+    const privateConversation = await storeRow(owner);
+    const ticketId = owner.ownerId;
+    signIn(tech);
+    const request = { ...messageInput('Private source'), fileIds: [await stageFile(tech, privateConversation, 'published bytes')] };
+    const { commentId: sourceCommentId } = published(await postTicketConversationMessage(ticketId, privateConversation, request));
+    const [original] = await copiesOf(tenant, request.operationId);
+    const revision = await prepareConversationShare(appDb, tech, owner, {
+      sourceCommentId, destinationConversationId: null, selectedFileIds: [original.file_id], expectedRevision: 0,
+    }, memory);
+    const [copyId] = (await getConversationDraft(appDb, tech, owner, null)).payload!.selectedFileIds;
+    const nativeComment = { ticket_id: ticketId, user_id: tech.userId, author_type: 'internal' as const,
+      is_internal: false, is_resolution: false, note: 'Public reply' };
+    const ordinary = await Comment.insert(db, tenant, { ...nativeComment, note: 'Ordinary comment' });
+    const reply = await Comment.insert(db, tenant, nativeComment);
+    expect(await findCommentById(reply)).toMatchObject({ has_published_share_files: false });
+    expect(await consumePreparedTicketConversationDraft(ticketId, { revision, commentId: reply }))
+      .toEqual({ ok: true, result: null });
+
+    const files = [{ fileId: copyId, fileName: 'published bytes.txt', size: 15 }];
+    const expectHints = async () => {
+      expect(await findCommentsByTicketId(ticketId)).toEqual([
+        expect.objectContaining({ comment_id: ordinary, has_published_share_files: false }),
+        expect.objectContaining({ comment_id: reply, has_published_share_files: true }),
+      ]);
+      expect(await findCommentById(reply)).toMatchObject({ has_published_share_files: true });
+    };
+    await expectHints();
+    expect(await listTicketConversationShareDetails(ticketId, [ordinary, reply])).toEqual({
+      ok: true, result: { [reply]: { files, origin: expect.objectContaining({ sourceCommentId, sourceConversationId: privateConversation }) } },
+    });
+
+    signIn(seat);
+    expect(await listTicketConversations(ticketId)).toEqual([]);
+    await expectHints();
+    const details = await listTicketConversationShareDetails(ticketId, [ordinary, reply, sourceCommentId]);
+    expect(details).toEqual({ ok: true, result: { [reply]: { files, origin: null } } });
+    const readFile = (fileId: string) => downloadConversationFile(new Request('http://localhost/file'),
+      { params: Promise.resolve({ fileId }) });
+    const download = await readFile(copyId);
+    expect(download.status).toBe(200);
+    expect(await download.text()).toBe('published bytes');
+    expect((await readFile(original.file_id)).status).toBe(404);
+
+    signIn(await makeSeat(tenant, await createClient(tenant), boardId));
+    expect(await listTicketConversationShareDetails(ticketId, [reply])).toEqual({ ok: true, result: {} });
+    expect((await readFile(copyId)).status).toBe(404);
+
+    signIn(tech);
+    setFlag(false);
+    expect(await listTicketConversations(ticketId)).toHaveLength(1);
+    expect(await findCommentById(reply)).not.toHaveProperty('has_published_share_files');
+    expect(await listTicketConversationShareDetails(ticketId, [reply]))
+      .toEqual({ ok: false, code: 'CONVERSATION_UNAVAILABLE' });
+    process.env.FORCE_CAPABILITIES = 'ticket-conversations:off';
+    expect((await readFile(copyId)).status).toBe(404);
+  });
 
   it('preserves ordinary JSON and prose while extracting text from rich messages', async () => {
     const { owner, tech } = await world();

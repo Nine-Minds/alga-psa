@@ -25,7 +25,8 @@
     "consumeFailedFiles": "Le texte a été publié. La publication des fichiers sélectionnés n’a pas pu être confirmée.",
     "consumeConflict": "Le texte a été publié. Le brouillon enregistré a changé et a été conservé.",
     "consumeConflictFiles": "Le texte a été publié. Les fichiers sélectionnés n’ont pas été publiés et le brouillon modifié a été conservé.",
-    "retryConsumption": "Réessayer de vider le brouillon"
+    "retryConsumption": "Réessayer de vider le brouillon",
+    "retryFilePublication": "Réessayer de publier les fichiers"
   },
   "importDialog": {
     "unmatchedPriorities_one": "{{count}} priorité",

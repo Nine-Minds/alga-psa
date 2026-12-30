@@ -25,7 +25,8 @@
     "consumeFailedFiles": "Se publicó el texto. No se pudo confirmar la publicación de los archivos seleccionados.",
     "consumeConflict": "Se publicó el texto. El borrador guardado cambió y se conservó.",
     "consumeConflictFiles": "Se publicó el texto. Los archivos seleccionados no se publicaron y se conservó el borrador modificado.",
-    "retryConsumption": "Volver a intentar vaciar el borrador"
+    "retryConsumption": "Volver a intentar vaciar el borrador",
+    "retryFilePublication": "Volver a intentar publicar los archivos"
   },
   "importDialog": {
     "unmatchedPriorities_one": "{{count}} prioridad",
