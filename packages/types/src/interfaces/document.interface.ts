@@ -141,7 +141,14 @@ export type WithoutAudienceColumns<T> = Omit<T, 'audience' | 'is_client_visible'
 export type DocumentInput = WithoutAudienceColumns<Omit<IDocument, 'document_id'>>;
 /** A document row as written: every other column, plus the audience pair from `audienceColumns()`. */
 export type DocumentInsert = WithoutAudienceColumns<IDocument> & AudienceColumns;
-export type DocumentUpdate = Partial<WithoutAudienceColumns<IDocument>> & Partial<AudienceColumns>;
+/**
+ * An update writes either no audience column or the complete branded pair (`...audienceColumns(a)`). A bare
+ * `Partial<AudienceColumns>` would let `{ is_client_visible: true }` through (Partial drops the brand), so the
+ * alternatives are spelled out and the half-pair is a compile error.
+ */
+export type NoAudienceColumns = { audience?: never; is_client_visible?: never };
+export type AudienceColumnsOrNone = AudienceColumns | NoAudienceColumns;
+export type DocumentUpdate = Partial<WithoutAudienceColumns<IDocument>> & AudienceColumnsOrNone;
 export type DocumentContentInput = Omit<IDocumentContent, 'id'>;
 
 // Input type for updating document content

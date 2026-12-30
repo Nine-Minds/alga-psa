@@ -45,7 +45,7 @@ import {
     IContact
 } from '@alga-psa/types';
 import type { IDocumentAssociation, IDocumentAssociationInput, DocumentAssociationEntityType, AudienceColumns, DocumentInsert } from '@alga-psa/types';
-import { resolveToggleAudience, resolveWriterAudience } from '@shared/lib/documentAudienceWriter';
+import { resolveToggleAudience } from '@shared/lib/documentAudienceWriter';
 import { v4 as uuidv4 } from 'uuid';
 import { deleteFile } from './file-actions/fileActions';
 import { NextResponse } from 'next/server';
@@ -450,9 +450,9 @@ export const addDocument = withAuth(async (user, { tenant }, data: DocumentInput
         is_client_visible?: boolean;
         audience?: unknown;
       };
-      const resolved = await resolveWriterAudience(trx, tenant, user, {
-        explicit: requestedVisible === true ? 'requester' : null,
-      });
+      // Toggle rule, not the creation default: without `is_client_visible: true` main stored `false` for every
+      // author, so a portal author (default `requester`) gets `organization_private`, not `requester`.
+      const resolved = await resolveToggleAudience(trx, tenant, user, requestedVisible === true);
       if (resolved.ok === false) {
         return permissionError(`Permission denied: Cannot store this document's audience (${resolved.refusal})`);
       }
