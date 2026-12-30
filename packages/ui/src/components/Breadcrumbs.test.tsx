@@ -66,7 +66,8 @@ describe('Breadcrumbs', () => {
     expect(tickets).toHaveClass('hidden', '@sm:flex');
     [homeCrumb, allTickets].forEach((crumb) => expect(crumb).toHaveClass('hidden', '@[14rem]:flex'));
     expect(record).not.toHaveClass('hidden');
-    expect(allTickets).toHaveClass('shrink-[50]');
+    // A wide trail keeps the list's name whole and cuts only the record's.
+    expect(allTickets).toHaveClass('shrink-[50]', '@2xl:shrink-0');
   });
 
   it('runs onClick crumbs as buttons', () => {
