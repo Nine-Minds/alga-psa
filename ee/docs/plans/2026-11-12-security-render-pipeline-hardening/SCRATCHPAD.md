@@ -457,3 +457,35 @@ The baseline command and outputs are in `/tmp/pr5143/base`. Standalone and build
 | Enterprise | `npm -w server run build:enterprise:turbo` exited zero, with 78 static pages and 20 existing build warnings. | `guard-ee-workflows-next-build.mjs` passed against the Enterprise output. |
 
 GitHub reported conflicts with `main` at the start of the repair. The implementation carries forward the repository plan, original findings, test flags and source-card mapping. The repository's `source-findings.md` matches the immutable board copy byte for byte.
+
+## Review repair from `c3baddbaddf7bef641d25bb681a1189ea269518d`
+
+- Stored invoice validation classifies invalid class rule names and unsupported literal image URLs as omittable. Classes still validate their declarations, including under invalid keys. The stylesheet builder discards the invalid rule. The schema and renderer share the image-source grammar, so a rejected source never reaches the asset resolver. Accepted document references still run through authorization and byte validation. Save, submitted overrides and authoritative designer preview continue to report the offending fields.
+- An issued PDF whose bytes cannot be read now raises a retryable verification failure. The invoice delivery helper propagates this failure through its existing integrity guard. A failed verification inside the filing transaction rolls back filing and retires the staged upload through the existing cleanup path. Confirmed missing objects, digest mismatch and wrong MIME still permit replacement. The explicit regeneration bypass remains in place.
+- New T023 and T024 cases run against the original production modules in private bind mounts. All four stored-preview cases hit the invalid class or image diagnostic before producing a frame. All three outage calls returned replacement output. The starting branch remained checked out throughout.
+- PostgreSQL and Citus each passed all 34 provenance and rendering cases. The outage fixture covers a stream-open error, a partial stream followed by an error, and publication during upload before the locked lookup. It checks original document and file identity, key, digest, associations, visibility and byte-for-byte recovery even after changing source data. The locked lookup case also checks that the staged file is retired and has no document.
+
+| Verification | Result |
+| --- | --- |
+| Full billing | 5,348 passed in 687 files. Six tests failed in three files. The Webpack fixture failed setup and skipped its two cases. |
+| Billing package preview, schema and renderer selection | 54 passed in nine files. |
+| Server rendering and delivery selection | 72 passed in six files, including PDF pagination, PNG preview and invoice email. The CSS semantics suite still fails on the missing `image-1` assertion. The identical failure reproduced at the starting SHA. |
+| Full client portal | 899 passed in 134 files, including 24 standalone Chromium cases across the portal and staff preview renderers. The new cases retained `INV-1`, `$123.45`, the valid class and both authorized images. The asset fixtures observed zero public fetches for the unsupported source and the frame observed zero unexpected HTTP requests. |
+| Full core | 942 passed and two skipped in 58 files. |
+| Full storage | 103 passed in 14 files. |
+| PostgreSQL and Citus provenance | 34 passed on each database engine using disposable databases and real Chromium PDF output. |
+
+The six full-billing failures match the starting revision by suite, test name and error. Four are in the quote service fixtures, one checks PDF print options, and one encounters local PostgreSQL authentication in the locale fixture. The fourth suite fails before its tests run because the temporary Webpack project cannot resolve the core renderer module. The full run mounted the label evidence directory privately to keep generated PDFs out of the checkout.
+
+Baseline and repaired logs are under `/tmp/pr5143-review`. The workspace source reconciliation hold stayed engaged. Standalone Chromium and direct action and service calls used synthetic data. Prepare Human Review can start with both authenticated stored invoice previews and then check invoice and signed quote recovery across an issued-file read outage.
+
+### Offline builds and typechecks
+
+The build source is `22ebfdca8c620a29444ee21b5cd3720d66abf542`. The dependency build completed all 74 Nx tasks. Both edition commands use the established private output mounts and a mounted copy of the Next config with build-cache persistence disabled. The tenant-secrets directory is masked only within the private mounts. The schema annotation corrected after the first typecheck emits byte-identical JavaScript. The tracked Next config and host secret permissions were preserved.
+
+| Edition | Turbopack result |
+| --- | --- |
+| Community | Exit 0, 78 static pages, 19 build warnings. The Community workflows output guard passed. |
+| Enterprise | Exit 0, 78 static pages, 20 build warnings. The Enterprise workflows output guard passed. |
+
+Both emitted server bundles contain the stored image-source compatibility and retryable PDF verification paths. Billing with its tooling tests, client portal, core, and storage typechecks passed. The server typecheck passed with `NODE_OPTIONS=--max-old-space-size=16384 npm -w server run typecheck`.
