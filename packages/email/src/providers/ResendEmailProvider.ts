@@ -154,14 +154,18 @@ export class ResendEmailProvider implements IEmailProvider {
 
         // Resend relays through Amazon SES, which replaces our Message-ID. Record the on-wire id
         // under the shared contract (onWireMessageId.ts). Never throws and never retries the POST.
-        const actualId = await this.resolveOnWireMessageId(response.data, message.singleAttempt);
+        const receipt = response.data.id;
+        // A prepared send can use only an actual receipt that names an email resource.
+        const providerMessageId = !message.singleAttempt || (typeof receipt === 'string' && /^[a-z0-9_-]+$/i.test(receipt))
+          ? receipt : undefined;
+        const actualId = await this.resolveOnWireMessageId(response.data, providerMessageId, message.singleAttempt);
         const onWire = onWireMessageIdFields(getMessageIdHeader(message.headers), actualId);
         const rfcMessageId = message.singleAttempt ? toBracketedMessageId(actualId) : onWire.rfcMessageId;
 
         return {
-          success: true,
-          messageId: response.data.id,
-          providerMessageId: response.data.id,
+          success: !message.singleAttempt || Boolean(providerMessageId || rfcMessageId),
+          messageId: providerMessageId,
+          providerMessageId,
           ...(rfcMessageId ? { rfcMessageId } : {}),
           providerId: this.providerId,
           providerType: this.providerType,
@@ -197,14 +201,17 @@ export class ResendEmailProvider implements IEmailProvider {
    * present, otherwise one `GET /emails/:id`. A missing/null id or any error is logged and swallowed;
    * the `email.sent` webhook (or the backfill) records it later.
    */
-  private async resolveOnWireMessageId(sent: ResendEmailResponse, singleAttempt?: boolean): Promise<string | null> {
+  private async resolveOnWireMessageId(
+    sent: ResendEmailResponse, receipt: string | undefined, singleAttempt?: boolean,
+  ): Promise<string | null> {
     try {
-      if (typeof sent.message_id === 'string' && sent.message_id.trim()) {
+      if (typeof sent.message_id === 'string' &&
+          (singleAttempt ? toBracketedMessageId(sent.message_id) : sent.message_id.trim())) {
         return sent.message_id;
       }
-      if (!sent.id) return null;
+      if (!receipt) return null;
       const retrieved = await this.client!.get<{ message_id?: string | null }>(
-        `/emails/${encodeURIComponent(sent.id)}`
+        `/emails/${encodeURIComponent(receipt)}`
       );
       const id = retrieved.data?.message_id;
       if (typeof id === 'string' && id.trim()) {

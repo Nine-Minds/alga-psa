@@ -121,12 +121,12 @@ async function fixture(plan = 'pro') {
   }
   await db('user_roles').insert({ tenant, user_id: userId, role_id: roleId });
 
-  async function transport(type: 'smtp' | 'microsoft', enabled = true) {
+  async function transport(type: 'smtp' | 'microsoft', enabled = true, endpoint = smtp) {
     const settings = {
       email_provider: type,
       provider_configs: JSON.stringify([{
         providerId: randomUUID(), providerType: type, isEnabled: enabled,
-        config: { host: smtp.host, port: smtp.port, secure: false, from: 'support@example.test' },
+        config: { host: endpoint.host, port: endpoint.port, secure: false, from: 'support@example.test' },
       }]),
     };
     await db('tenant_email_settings').where({ tenant }).update(settings);
@@ -1365,6 +1365,13 @@ describe('T022 S22 synchronous email review and confirmation', () => {
 });
 
 describe('S23 committed email delivery', () => {
+  // Emit only selected fields from synthetic fixtures. Mail bodies and raw tokens stay in memory.
+  function capture(scenario: string, observed: object) {
+    if (process.env.S23_REVIEW_EVIDENCE === '1') {
+      console.info('S23_EVIDENCE ' + JSON.stringify({ scenario, observed }));
+    }
+  }
+
   const deliver = (f: Awaited<ReturnType<typeof sendFixture>>, review: EmailConversationSendReview) =>
     deliverEmailConversationSend(app, f.tenant, review.operationId, f.storage);
 
@@ -1375,6 +1382,115 @@ describe('S23 committed email delivery', () => {
     return review;
   }
 
+  it.each(['disconnect', 'reject'] as const)('T022 records SMTP %s after complete DATA without retransmission', async (acknowledgement) => {
+    const relay = await startSmtpCapture('127.0.0.1', acknowledgement);
+    try {
+      const f = await sendFixture();
+      await f.transport('smtp', true, relay);
+      const review = await confirmNew(f);
+      const unknown = acknowledgement === 'disconnect';
+      const expected = unknown ? { status: 'unknown' } : { status: 'failed', code: 'transport_rejected' };
+      expect(await deliver(f, review)).toEqual(expected);
+      const operation = () => f.table(operations).where({ operation_id: review.operationId }).first(
+        'state', 'outcome_unknown', 'failure_code', 'resend_wire_check_at',
+      );
+      const routeQuery = () => f.table(routes).where({ operation_id: review.operationId })
+        .select('mailbox_id', 'message_id', 'issued', 'reply_token_hash');
+      const persisted = await operation();
+      expect(persisted).toMatchObject({
+        state: unknown ? 'sending' : 'failed', outcome_unknown: unknown,
+        failure_code: unknown ? null : 'transport_rejected', resend_wire_check_at: null,
+      });
+      expect(relay.messages).toHaveLength(1);
+      const { parsed, text } = relay.messages[0];
+      const token = /\[ALGA-REPLY-TOKEN (tc1:[a-f0-9]{64})\]/.exec(text)?.[1];
+      expect(token).toBeDefined();
+      const keptRoutes = unknown ? [{
+        mailbox_id: f.sender.mailboxId, message_id: parsed.messageId!.slice(1, -1), issued: true,
+        reply_token_hash: createHash('sha256').update(token!).digest('hex'),
+      }] : [];
+      expect(await routeQuery()).toEqual(keptRoutes);
+      for (let replay = 0; replay < 2; replay++) {
+        expect(await deliver(f, review)).toEqual(expected);
+        await reconcileEmailConversationSends(app, () => f.storage, f.tenant);
+      }
+      expect(await operation()).toEqual(persisted);
+      expect(await routeQuery()).toEqual(keptRoutes);
+      expect(relay.messages).toHaveLength(1);
+      capture(`SMTP DATA ${acknowledgement}`, {
+        result: expected, persisted, routes: keptRoutes, receivedPayloads: relay.messages.length, recoveryPasses: 2,
+      });
+    } finally {
+      await relay.close();
+    }
+  });
+
+  it.each([
+    { name: 'empty successful Resend', body: {}, wireId: null },
+    { name: 'malformed Resend wire ID', body: { message_id: '<bad@@example.test>' }, wireId: null },
+    { name: 'Resend wire ID without a receipt', body: { message_id: '<wire@resend.example.test>' }, wireId: '<wire@resend.example.test>' },
+  ])('T022 resolves $name without a second POST or a receipt lookup', async ({ name, body, wireId }) => {
+    const f = await sendFixture();
+    const requests: string[] = [];
+    let token: string | undefined;
+    const relay = createServer(async (request, response) => {
+      const endpoint = `${request.method} ${request.url}`;
+      if (endpoint !== 'GET /domains') requests.push(endpoint);
+      if (endpoint === 'POST /emails') {
+        const chunks: Buffer[] = [];
+        for await (const chunk of request) chunks.push(chunk);
+        const payload = JSON.parse(Buffer.concat(chunks).toString());
+        token = /\[ALGA-REPLY-TOKEN (tc1:[a-f0-9]{64})\]/.exec(payload.text)?.[1];
+      }
+      response.setHeader('content-type', 'application/json');
+      response.end(endpoint === 'POST /emails' ? JSON.stringify(body) : '{}');
+    });
+    await new Promise<void>((resolve) => relay.listen(0, '127.0.0.1', resolve));
+    try {
+      await f.table('tenant_email_settings').update({
+        email_provider: 'resend',
+        provider_configs: JSON.stringify([{
+          providerId: randomUUID(), providerType: 'resend', isEnabled: true,
+          config: { baseUrl: `http://127.0.0.1:${(relay.address() as AddressInfo).port}`, apiKey: 're_test_s23' },
+        }]),
+      });
+      await f.table('email_domains').insert({ tenant: f.tenant, domain_name: 'example.test', status: 'verified' });
+      const review = await confirmNew(f);
+      const result = { status: wireId ? 'sent' : 'unknown' };
+      expect(await deliver(f, review)).toEqual(result);
+      const operation = () => f.table(operations).where({ operation_id: review.operationId }).first(
+        'state', 'outcome_unknown', 'resend_email_id', 'resend_wire_check_at',
+      );
+      const routeQuery = () => f.table(routes).where({ operation_id: review.operationId })
+        .select('mailbox_id', 'message_id', 'issued', 'reply_token_hash').orderBy('issued', 'desc');
+      const persisted = await operation();
+      expect(persisted).toMatchObject({
+        state: wireId ? 'sent' : 'sending', outcome_unknown: !wireId, resend_email_id: null, resend_wire_check_at: null,
+      });
+      expect(token).toBeDefined();
+      const keptRoutes = await routeQuery();
+      expect(keptRoutes).toEqual([{
+        mailbox_id: f.sender.mailboxId, message_id: expect.stringMatching(/^alga-tc1\./), issued: true,
+        reply_token_hash: createHash('sha256').update(token!).digest('hex'),
+      }, ...(wireId ? [{
+        mailbox_id: f.sender.mailboxId, message_id: wireId.slice(1, -1), issued: false, reply_token_hash: null,
+      }] : [])]);
+      const channel = await f.table(channels).where({ conversation_id: f.conversationId })
+        .first('root_message_id', 'reference_chain');
+      expect(channel).toEqual({ root_message_id: wireId, reference_chain: wireId ? [wireId] : [] });
+      for (let replay = 0; replay < 2; replay++) {
+        expect(await deliver(f, review)).toEqual(result);
+        await reconcileEmailConversationSends(app, () => f.storage, f.tenant);
+      }
+      expect(await operation()).toEqual(persisted);
+      expect(await routeQuery()).toEqual(keptRoutes);
+      expect(requests).toEqual(['POST /emails']);
+      capture(name, { result, persisted, routes: keptRoutes, channel, requests, recoveryPasses: 2 });
+    } finally {
+      await new Promise<void>((resolve, reject) => relay.close((error) => error ? reject(error) : resolve()));
+    }
+  });
+
   it('T021 captures two isolated threads with exact reviewed envelopes and tenant/mailbox-bound evidence', async () => {
     const f = await sendFixture();
     const otherTenant = await fixture();
@@ -1382,7 +1498,9 @@ describe('S23 committed email delivery', () => {
     removeMatcher = registerEmailConversationMatcherAvailability((id) => id === f.tenant);
     const second = await f.create(f.input(otherMailbox.mailboxId, 'Separate vendor matter'));
     removeMatcher();
-    await expect(f.create()).rejects.toMatchObject({ code: 'EMAIL_REPLY_MATCHER_UNAVAILABLE' });
+    const refused = await f.create().then(() => null, (error: { code: string }) => error.code);
+    expect(refused).toBe('EMAIL_REPLY_MATCHER_UNAVAILABLE');
+    capture('ordinary email conversation creation', { refusal: refused });
 
     const customer = randomUUID();
     await f.table('contacts').insert({
@@ -1456,6 +1574,17 @@ describe('S23 committed email delivery', () => {
       expect(await tenantDb(app, otherTenant.tenant).table(routes).where({ message_id: row.message_id })).toEqual([]);
       expect(JSON.stringify(await f.table(operations)).includes(token)).toBe(false);
       expect(JSON.stringify(await f.table(routes)).includes(token)).toBe(false);
+      capture('isolated SMTP message', {
+        ticketId: f.ticketId, conversationId, sender: review.envelope.from.email, subject: parsed.subject,
+        reviewedRecipients: { to: review.envelope.to, cc: review.envelope.cc }, capturedRecipients: recipients,
+        messageId, inReplyTo: parsed.inReplyTo ?? null, references: [parsed.references ?? []].flat(),
+        attachments: parsed.attachments.map(({ filename, content }) => ({
+          filename, bytes: content.length, sha256: createHash('sha256').update(content).digest('hex'),
+        })),
+        route: {
+          mailboxId: row.mailbox_id, messageId: row.message_id, issued: row.issued, tokenHash: row.reply_token_hash,
+        },
+      });
       if (index === 0) {
         await expect(app(routes).insert({ ...row, tenant: otherTenant.tenant })).rejects.toMatchObject({ code: '23503' });
         await expect(app(routes).insert({ ...row, mailbox_id: wrongMailbox, message_id: 'wrong@mail.test',
@@ -1471,6 +1600,7 @@ describe('S23 committed email delivery', () => {
       });
     }
     expect(await snapshot()).toEqual(before);
+    capture('native ticket state', { unchangedTables: protectedTables, customerCopies: 0, reviewedBodyOnly: true });
     expect((await exportTenantData({ tenantId: f.tenant, requestedBy: 'S23' })).success).toBe(true);
     expect(JSON.parse(harness.uploads[0]).tables[routes]).toHaveLength(4);
     await runWithTenant(f.tenant, () => db.transaction(async (trx) => {
@@ -1524,6 +1654,10 @@ describe('S23 committed email delivery', () => {
     await reconcileEmailConversationSends(app, () => f.storage, f.tenant);
     expect(transport).toHaveBeenCalledTimes(1);
     expect(smtp.messages).toHaveLength(1);
+    capture('concurrent replay', {
+      transportCalls: transport.mock.calls.length, receivedPayloads: smtp.messages.length,
+      state: await deliver(f, review),
+    });
   });
 
   it.each([200, 500])('reconciles a delayed Resend wire ID after an initial GET with HTTP %s', async (initialStatus) => {
@@ -1615,6 +1749,12 @@ describe('S23 committed email delivery', () => {
           issued: false, mailbox_id: f.sender.mailboxId, message_id: actual.slice(1, -1),
         }]);
       expect(await nativeState()).toEqual(before);
+      capture('delayed Resend wire ID', {
+        initialLookupStatus: initialStatus, acceptedReceipt: firstId,
+        recoveryGets: lookups.slice(1), postCountBeforeWireId: 1, postCountAfterFollowUp: posts.length,
+        followUpHeaders: posts[1].headers, channel: await channel(),
+        outstandingLookupCleared: true,
+      });
     } finally {
       await new Promise<void>((resolve, reject) => relay.close((error) => error ? reject(error) : resolve()));
     }

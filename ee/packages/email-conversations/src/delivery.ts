@@ -262,17 +262,18 @@ export async function deliverEmailConversationSend(
     const resend = envelope.transport === 'resend';
     const onWire = wireMessageId(result.rfcMessageId) ?? (resend ? null : issued);
     const recorded = onWire !== null && await appendWireReference(trx, route, current, onWire, now);
-    if (!resend && !recorded) {
+    const resendReceipt = resend ? result.providerMessageId || null : null;
+    if (!recorded && !resendReceipt) {
       await active(trx).update({ outcome_unknown: true, updated_at: now });
       return { status: 'unknown' };
     }
-    // Acceptance is final even if Resend has not published its wire ID yet.
-    // Hold follow-ups until recovery appends the real ID under the channel lock.
+    // A Resend receipt establishes acceptance. Hold follow-ups until recovery
+    // appends the wire ID under the channel lock.
     await active(trx).update({
       state: 'sent', outcome_unknown: false, updated_at: now,
       ...(resend ? {
         resend_provider_id: result.providerId,
-        resend_email_id: result.providerMessageId || null,
+        resend_email_id: resendReceipt,
         resend_wire_check_at: recorded ? null : new Date(now.getTime() + RESEND_WIRE_POLL_MS),
       } : {}),
     });
