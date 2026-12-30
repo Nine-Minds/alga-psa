@@ -11,7 +11,7 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { toCalendarDateString, toCalendarDisplayDate } from '@alga-psa/core';
 import { formatHolidayDate } from './holidayDateDisplay';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
+import { SettingsList, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -698,8 +698,8 @@ export function BusinessHoursSettings() {
           )}
 
           {/* Holidays */}
-          <div>
-            <div className="flex items-center justify-between mb-3">
+          <SettingsList>
+            <div className="flex items-center justify-between">
               <h5 className="text-sm font-medium text-foreground">{t('sla.businessHours.holidays', { defaultValue: 'Holidays' })}</h5>
               <CreateButton
                 variant="outline"
@@ -722,7 +722,7 @@ export function BusinessHoursSettings() {
                 pagination={false}
               />
             )}
-          </div>
+          </SettingsList>
         </div>
       )}
 

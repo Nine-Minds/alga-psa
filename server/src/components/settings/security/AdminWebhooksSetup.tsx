@@ -5,7 +5,7 @@ import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { SettingsPart, SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
+import { SettingsList, SettingsPart, SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
@@ -1883,40 +1883,42 @@ function InboundWebhooksListView() {
             )}
             {identityForm.inboundWebhookId ? (
               <div className="border-t border-gray-200 pt-4">
-                <div className="mb-3 flex items-center justify-between">
-                  <div>
-                    <h3 className="text-sm font-semibold text-gray-900">
-                      {t('security.webhooks.inbound.deliveryLog.title')}
-                    </h3>
-                    <p className="mt-1 text-sm text-gray-500">
-                      {t('security.webhooks.inbound.deliveryLog.help')}
-                    </p>
+                <SettingsList>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-sm font-semibold text-gray-900">
+                        {t('security.webhooks.inbound.deliveryLog.title')}
+                      </h3>
+                      <p className="mt-1 text-sm text-gray-500">
+                        {t('security.webhooks.inbound.deliveryLog.help')}
+                      </p>
+                    </div>
+                    <div className="text-xs text-gray-500">
+                      {inboundDeliveryPage
+                        ? t('security.webhooks.inbound.deliveryLog.pageSummary', {
+                          page: inboundDeliveryPage.page,
+                          total: Math.max(1, Math.ceil(inboundDeliveryPage.total / inboundDeliveryPage.limit)),
+                        })
+                        : null}
+                    </div>
                   </div>
-                  <div className="text-xs text-gray-500">
-                    {inboundDeliveryPage
-                      ? t('security.webhooks.inbound.deliveryLog.pageSummary', {
-                        page: inboundDeliveryPage.page,
-                        total: Math.max(1, Math.ceil(inboundDeliveryPage.total / inboundDeliveryPage.limit)),
-                      })
-                      : null}
-                  </div>
-                </div>
-                <ListFilterToolbar controller={deliveryList} className="mb-3" />
-                {inboundDeliveryPage && inboundDeliveryPage.data.length > 0 ? (
-                  <DataTable<InboundWebhookDelivery>
-                    id="inbound-webhook-deliveries-table"
-                    data={inboundDeliveryPage.data}
-                    columns={inboundDeliveryColumns}
-                    pagination
-                    currentPage={inboundDeliveryPageNumber}
-                    onPageChange={deliveryList.setPage}
-                    pageSize={inboundDeliveryPage.limit}
-                  />
-                ) : (
-                  <div className="rounded-lg border border-dashed border-gray-300 px-4 py-6 text-center text-sm text-gray-500">
-                    {t('security.webhooks.inbound.deliveryLog.empty')}
-                  </div>
-                )}
+                  <ListFilterToolbar controller={deliveryList} />
+                  {inboundDeliveryPage && inboundDeliveryPage.data.length > 0 ? (
+                    <DataTable<InboundWebhookDelivery>
+                      id="inbound-webhook-deliveries-table"
+                      data={inboundDeliveryPage.data}
+                      columns={inboundDeliveryColumns}
+                      pagination
+                      currentPage={inboundDeliveryPageNumber}
+                      onPageChange={deliveryList.setPage}
+                      pageSize={inboundDeliveryPage.limit}
+                    />
+                  ) : (
+                    <div className="rounded-lg border border-dashed border-gray-300 px-4 py-6 text-center text-sm text-gray-500">
+                      {t('security.webhooks.inbound.deliveryLog.empty')}
+                    </div>
+                  )}
+                </SettingsList>
               </div>
             ) : null}
           </div>
