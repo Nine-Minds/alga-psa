@@ -801,7 +801,7 @@ async function resolveInboundDocumentAudience(
 ): Promise<AudienceColumns> {
   if (override !== undefined) return visibilityAudienceColumns(override);
   const resolved = await resolveAudienceForAuthor(tenantId, 'staff', { folderAudience });
-  // A shared_it folder in a tenant that cannot hold it is refused, never coerced; the document stays internal.
+  // Deliberate system-writer deviation from the S3 rule (which refuses): ingestion must not fail, so a shared_it folder the tenant cannot hold files the document as organization_private.
   return resolved.ok === false ? visibilityAudienceColumns(false) : resolved.columns;
 }
 

@@ -45,7 +45,6 @@ import {
     IContact
 } from '@alga-psa/types';
 import type { IDocumentAssociation, IDocumentAssociationInput, DocumentAssociationEntityType, AudienceColumns, DocumentInsert } from '@alga-psa/types';
-import type { ContentAudience } from '@shared/lib/contentAudience';
 import { resolveToggleAudience, resolveWriterAudience } from '@shared/lib/documentAudienceWriter';
 import { v4 as uuidv4 } from 'uuid';
 import { deleteFile } from './file-actions/fileActions';
@@ -444,14 +443,15 @@ export const addDocument = withAuth(async (user, { tenant }, data: DocumentInput
         cleanedData.created_by = user.user_id;
       }
 
-      // `DocumentInput` has no audience columns. The legacy boolean on the wire (`is_client_visible: true`) is an
-      // explicit `requester` choice, which every author may make; anything else is the author's default.
-      const { is_client_visible: requestedVisible, audience: requestedAudience, ...documentFields } = cleanedData as typeof cleanedData & {
+      // `DocumentInput` has no audience columns. Only the legacy boolean on the wire (`is_client_visible: true`) is
+      // honoured, as an explicit `requester` choice every author may make; anything else is the author's default.
+      // A caller-supplied `audience` is stripped: choosing an audience is not a capability of this action (S8).
+      const { is_client_visible: requestedVisible, audience: _ignoredAudience, ...documentFields } = cleanedData as typeof cleanedData & {
         is_client_visible?: boolean;
-        audience?: ContentAudience;
+        audience?: unknown;
       };
       const resolved = await resolveWriterAudience(trx, tenant, user, {
-        explicit: requestedAudience ?? (requestedVisible === true ? 'requester' : null),
+        explicit: requestedVisible === true ? 'requester' : null,
       });
       if (resolved.ok === false) {
         return permissionError(`Permission denied: Cannot store this document's audience (${resolved.refusal})`);
