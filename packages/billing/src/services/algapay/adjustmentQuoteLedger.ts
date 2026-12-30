@@ -90,7 +90,7 @@ export async function readAdjustmentCommitments(
         if (!replacement) break;
         requireEvidence(leg.state === 'replaced' && !effects.some(row => row.leg_id === leg.leg_id)
           && minor(replacement.reserved_minor, 'replacement reservation', 1) === amount
-          && (mode !== 'repayment' || replacement.kind === 'cash'),
+          && mode !== 'repayment',
         'Reconcile conflicting financial evidence on a replaced leg.');
         leg = replacement;
       }
