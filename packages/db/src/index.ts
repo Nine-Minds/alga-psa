@@ -21,6 +21,11 @@ export { getConnection, withTransaction, createTenantKnex, runWithTenant, runWit
 export { isTenantScopedQuery } from './lib/tenantScopedQuery';
 export type { TenantScopedQuery } from './lib/tenantScopedQuery';
 export { tenantDb } from './lib/tenantDb';
+export type {
+  AdjustmentAccountingConnections,
+  AdjustmentAccountingResult,
+  ConfirmedAdjustmentPosting,
+} from './lib/algapayAccountingContract';
 export { ALGAPAY_ADJUSTMENT_TABLES, algapayAdjustmentTables } from './lib/algapayAdjustmentLedger';
 export type {
   AlgapayAdjustmentAttemptRow,

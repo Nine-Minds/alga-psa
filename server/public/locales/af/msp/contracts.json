@@ -1506,7 +1506,8 @@
       "baseCurrency": "(basis)",
       "changeBaseCurrency": "Verander basisgeldeenheid",
       "changeBaseConfirm": "Verander die basisgeldeenheid na {{currency}}? Bestaande bedrae word NIE omgereken nie. Hulle behou hul getalswaarde en word as {{currency}} gelees.",
-      "noSlots": "Daar is nog geen bedrae om vir hierdie sjabloon in te vul nie."
+      "noSlots": "Daar is nog geen bedrae om vir hierdie sjabloon in te vul nie.",
+      "unitRateZero": "Voer 'n prys hoër as nul vir \"{{service}}\" in, of laat dit leeg en stel die prys wanneer u die kontrak skep."
     },
     "discounts": {
       "title": "Verstekafslag vir kontrakte",
