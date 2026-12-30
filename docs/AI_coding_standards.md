@@ -453,6 +453,8 @@ Migrations should have a .cjs extension and should be located in the /server/mig
 
 Run migrations with the migration environment (env) flag.
 
+Before you push a change to a migration, commit it and run `npm run check:migrations`. It runs the same lint and Citus migration chain as CI (it needs Docker and takes several minutes), and returns at once when the branch changes no migration. Production runs on Citus, which rejects some statements plain Postgres accepts, so a migration that works on your own database is not yet checked.
+
 Every query must be tenant-scoped, including joins. Route queries through the `tenantDb` facade so the tenant predicates are applied structurally; raw SQL (`knex.raw`) must still carry tenant predicates by hand.
 
 **Inside migration files**, get the facade from the local CJS shim, never from the workspace package:
