@@ -1733,7 +1733,7 @@
     "teamsTab": {
       "signedInAs": "Zalogowany jako {{name}}",
       "openInFullPsa": "Otwórz w pełnym PSA",
-      "iframeTitle": "{{destination}} w AlgaPSA",
+      "iframeTitle": "{{destination}} w {{appName}}",
       "fullPsaHint": "Użyj „Otwórz w pełnym PSA”, aby zobaczyć więcej kontekstu niż karta Teams.",
       "fallback": {
         "label": "Żądany rekord niedostępny:",
@@ -2664,6 +2664,7 @@
   },
   "backTo": {
     "previous": "Wstecz",
+    "ticket": "Wróć do zgłoszenia",
     "tickets": "Wróć do zgłoszeń",
     "cannedResponses": "Wróć do gotowych odpowiedzi",
     "ticketTemplates": "Wróć do szablonów zgłoszeń",

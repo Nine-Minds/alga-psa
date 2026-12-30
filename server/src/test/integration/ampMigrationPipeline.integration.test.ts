@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
+import ExcelJS from 'exceljs';
 import { v4 as uuidv4 } from 'uuid';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -159,6 +160,7 @@ async function cleanupTenant(tenantId: string): Promise<void> {
   // rest of the migration_* rows cascade off migration_jobs.
   await tenantTable(tenantId, 'migration_identity_mappings').del();
   await tenantTable(tenantId, 'migration_jobs').del();
+  await tenantTable(tenantId, 'migration_mapping_profiles').del();
   await tenantTable(tenantId, 'asset_type_registry').del();
   await tenantTable(tenantId, 'vendor_products').del();
   await tenantTable(tenantId, 'product_inventory_settings').del();
@@ -692,6 +694,169 @@ describe('AMP migration pipeline integration', () => {
       }
     });
   }, 180_000);
+
+  it('remembers confirmed mappings at job start and reuses them for matching spreadsheets only', async () => {
+    const { tenantId, ownerUserId } = await createFixture();
+    const other = await createFixture();
+    const { POST: inspect } = await import('../../app/api/migrations/jobs/inspect/route');
+    const { POST: start } = await import('../../app/api/migrations/jobs/route');
+    const scheduleJob = vi.fn();
+    const testRunner = { scheduleJob } as unknown as Awaited<ReturnType<typeof import('../../lib/jobs/JobRunnerFactory').getJobRunner>>;
+    const initialize = vi.spyOn(await import('../../lib/jobs/initializeJobRunner'), 'initializeJobRunner').mockResolvedValue(testRunner);
+    const runner = vi.spyOn(await import('../../lib/jobs/JobRunnerFactory'), 'getJobRunner').mockResolvedValue(testRunner);
+    const previousPermissions = permissionGrants.allowed;
+    permissionGrants.allowed = new Set(['import_export:manage']);
+    sessionUser.value = { tenant: tenantId, user_id: ownerUserId };
+
+    const profiles = () => tenantTable(tenantId, 'migration_mapping_profiles');
+    const uploads = () => tenantTable(tenantId, 'document_upload_sessions');
+    const storedIds: string[] = [];
+    const spreadsheet = 'Name,Email,__proto__,Extra\nAlex,alex@example.invalid,555-1234,ignored\n';
+    const readColumns = async (body: string | Uint8Array<ArrayBuffer>, entityType = 'contacts') => {
+      const response = await inspect(new Request('http://test/api/migrations/jobs/inspect', {
+        method: 'POST', body,
+        headers: {
+          'x-amp-entity-type': entityType,
+          'x-amp-file-name': typeof body === 'string' ? 'contacts.csv' : 'contacts.xlsx',
+        },
+      }));
+      const result = await response.json();
+      expect(response.status, JSON.stringify(result)).toBe(200);
+      return result;
+    };
+    const confirm = async (
+      fileId: string,
+      columnMapping?: Record<string, string>,
+      columns?: { headers: string[]; sourceHeaders: string[] },
+    ) => {
+      const response = await start(new Request('http://test/api/migrations/jobs', {
+        method: 'POST',
+        body: JSON.stringify({
+          fileIds: [fileId], sourceType: 'generic', entityType: 'contacts', columnMapping,
+          spreadsheetHeaders: columns?.headers, spreadsheetSourceHeaders: columns?.sourceHeaders,
+        }),
+      }));
+      const result = await response.json();
+      expect(response.status, JSON.stringify(result)).toBe(201);
+      expect(scheduleJob).toHaveBeenLastCalledWith('migration_prepare', expect.objectContaining({
+        migrationJobId: result.migrationJobId, tenantId,
+      }));
+      return result.migrationJobId as string;
+    };
+    const completedUpload = async (fileName: string, body: string | Uint8Array<ArrayBuffer>) => {
+      const mime = typeof body === 'string' ? 'text/csv' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      const bytes = Buffer.from(body);
+      const source = path.join(packageDir, fileName);
+      fs.writeFileSync(source, bytes);
+      const stored = await runWithTenant(tenantId, () =>
+        StorageService.uploadStream(tenantId, fs.createReadStream(source), fileName, {
+          size: bytes.length, mime_type: mime, uploaded_by_id: ownerUserId, origin: 'system-artifact',
+        }));
+      storedIds.push(stored.file_id);
+      await uploads().insert({
+        tenant: tenantId, session_id: uuidv4(), uploaded_by: ownerUserId, file_id: stored.file_id,
+        file_name: fileName, mime_type: mime, declared_size: bytes.length, committed_offset: bytes.length,
+        chunk_size: bytes.length, write_handle: {}, storage_path: fileName,
+        status: 'completed', purpose: 'migration-source', expires_at: new Date(),
+      });
+      return stored.file_id;
+    };
+
+    try {
+      const inferred = { Name: 'full_name', Email: 'email' };
+      const inspection = await readColumns(spreadsheet);
+      expect(inspection.mapping).toEqual(inferred);
+      expect(await profiles()).toEqual([]);
+      const fileId = await completedUpload('contacts.csv', spreadsheet);
+      await confirm(fileId);
+      expect(await profiles()).toEqual([]);
+
+      const firstMapping = { Name: 'first_name', Email: 'email', ['__proto__']: 'phone' };
+      await confirm(fileId, firstMapping, inspection);
+      const [saved] = await profiles();
+      expect(saved).toMatchObject({ tenant: tenantId, entity_type: 'contacts' });
+      expect(await readColumns(spreadsheet)).toMatchObject({
+        proposalSource: 'saved', mapping: firstMapping, inferredMapping: inferred,
+      });
+      expect(await readColumns(spreadsheet.replace('Name,Email', ' name ,EMAIL'))).toMatchObject({
+        proposalSource: 'saved', mapping: { ' name ': 'first_name', EMAIL: 'email', ['__proto__']: 'phone' },
+      });
+      expect(await readColumns(spreadsheet, 'organizations')).not.toHaveProperty('proposalSource');
+      expect(await readColumns(spreadsheet.replace('Extra', 'Other'))).not.toHaveProperty('proposalSource');
+      expect(await readColumns(spreadsheet.replace('Name,Email', 'Email,Name'))).not.toHaveProperty('proposalSource');
+
+      sessionUser.value = { tenant: other.tenantId, user_id: other.ownerUserId };
+      expect(await readColumns(spreadsheet)).toMatchObject({ mapping: inferred });
+      expect(await readColumns(spreadsheet)).not.toHaveProperty('proposalSource');
+      sessionUser.value = { tenant: tenantId, user_id: ownerUserId };
+
+      const revised = { Name: 'last_name', Email: 'email' };
+      await confirm(fileId, revised, inspection);
+      expect(await profiles()).toEqual([expect.objectContaining({
+        migration_mapping_profile_id: saved.migration_mapping_profile_id,
+      })]);
+      expect(await readColumns(spreadsheet)).toMatchObject({ proposalSource: 'saved', mapping: revised });
+
+      const staleProfile = {
+        tenant: tenantId, entity_type: 'contacts', source_signature: saved.source_signature,
+        created_by: ownerUserId, updated_at: '2099-01-01T00:00:00Z',
+      };
+      await profiles().insert([
+        { ...staleProfile, name: 'stale headers', mapping: JSON.stringify({ Removed: 'phone' }) },
+        { ...staleProfile, name: 'malformed', mapping: JSON.stringify('not a mapping') },
+      ]);
+      expect(await readColumns(spreadsheet)).toMatchObject({ proposalSource: 'saved', mapping: revised });
+
+      await profiles().where({ name: saved.name }).update({ mapping: JSON.stringify({ '88': 'phone', '0': 'obsolete' }) });
+      expect(await readColumns(spreadsheet)).toMatchObject({ mapping: inferred });
+      expect(await readColumns(spreadsheet)).not.toHaveProperty('proposalSource');
+
+      const repeated = 'Name,Name,Email\nAlex,Sample,alex@example.invalid\n';
+      const repeatedColumns = await readColumns(repeated);
+      const repeatedId = await completedUpload('repeated.csv', repeated);
+      const workbookMapping = { Name: 'first_name', Name_1: 'last_name', Email: 'email' };
+      await confirm(repeatedId, workbookMapping, repeatedColumns);
+      expect(await readColumns(repeated.replace('Name,Name,Email', 'Name,name,Email'))).toMatchObject({
+        proposalSource: 'saved', mapping: { Name: 'first_name', name: 'last_name', Email: 'email' },
+      });
+      for (const literal of ['Name,Name_1,Email', 'Email,Name,Name']) {
+        expect(await readColumns(repeated.replace('Name,Name,Email', literal))).not.toHaveProperty('proposalSource');
+      }
+
+      const workbook = new ExcelJS.Workbook();
+      workbook.addWorksheet('Contacts').addRows([
+        ['Name', 'Name', 'Email'],
+        ['Alex', 'Sample', 'alex@example.invalid'],
+      ]);
+      const xlsx = new Uint8Array(await workbook.xlsx.writeBuffer());
+      const inspectedWorkbook = await readColumns(xlsx);
+      expect(inspectedWorkbook).toMatchObject({
+        headers: ['Name', 'Name_1', 'Email'], sourceHeaders: ['Name', 'Name', 'Email'],
+        sampleRows: [{ Name: 'Alex', Name_1: 'Sample', Email: 'alex@example.invalid' }],
+        proposalSource: 'saved', mapping: workbookMapping,
+      });
+      const workbookId = await completedUpload('contacts.xlsx', xlsx);
+      const migrationJobId = await confirm(workbookId, inspectedWorkbook.mapping, inspectedWorkbook);
+      await handleMigrationPrepareJob(uuidv4(), { tenantId, userId: ownerUserId, migrationJobId });
+      const prepared = await tenantTable(tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId }).first();
+      if (prepared.source_file_id) storedIds.push(prepared.source_file_id);
+      expect(prepared.state).toBe('needs_configuration');
+      expect(await tenantTable(tenantId, 'migration_staged_records')
+        .where({ migration_job_id: migrationJobId, entity_type: 'contacts' }).select('payload')).toEqual([
+        { payload: expect.objectContaining({ first_name: 'Alex', last_name: 'Sample', email: 'alex@example.invalid' }) },
+      ]);
+    } finally {
+      sessionUser.value = null;
+      permissionGrants.allowed = previousPermissions;
+      initialize.mockRestore();
+      runner.mockRestore();
+      await uploads().del();
+      await tenantTable(tenantId, 'migration_jobs').update({ source_file_id: null });
+      await runWithTenant(tenantId, async () => {
+        for (const id of storedIds) await StorageService.deleteFile(id, ownerUserId);
+      });
+    }
+  }, HOOK_TIMEOUT);
 
   it('T018 stores and stages a converted package beyond the former size and row caps', async () => {
     const fixture = await createFixture();

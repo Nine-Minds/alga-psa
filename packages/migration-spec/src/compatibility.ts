@@ -11,7 +11,7 @@ export const AMP_COMPATIBILITY = {
   /** Format major version this implementation understands. */
   supportedMajor: 2,
   /** Highest minor version this implementation understands within the major. */
-  supportedMinor: 14,
+  supportedMinor: 15,
 } as const;
 
 /**
@@ -25,6 +25,8 @@ export const AMP_FORMAT_VERSION = `${currentMinor}.0` as const;
 export const AMP_FORMAT_SERIES = `${currentMinor}.x` as const;
 /** Stamped on a package that holds `protected_files` rows, and on no other. */
 export const AMP_PROTECTED_FILES_VERSION = '2.14.0';
+/** Stamped on a package in which a document or a folder names its audience, and on no other. */
+export const AMP_DOCUMENT_AUDIENCE_VERSION = '2.15.0';
 
 /** Columns 2.1 to 2.7 added to tables of an earlier minor. */
 const EARLIER_ADDITIVE_COLUMNS: Readonly<Record<string, readonly string[]>> = {
@@ -126,7 +128,12 @@ export const AMP_211_COLUMNS: Readonly<Record<string, readonly string[]>> = {
 export const AMP_212_COLUMNS: Readonly<Record<string, readonly string[]>> = {};
 /** Columns 2.13 added to tables of an earlier minor. */
 export const AMP_213_COLUMNS: Readonly<Record<string, readonly string[]>> = {};
-const ADDITIVE_COLUMNS = [EARLIER_ADDITIVE_COLUMNS, AMP_28_COLUMNS, AMP_29_COLUMNS, AMP_210_COLUMNS, AMP_211_COLUMNS, AMP_212_COLUMNS, AMP_213_COLUMNS];
+/** Columns 2.15 added to tables of an earlier minor. */
+export const AMP_215_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  documents: ['audience'],
+  document_folders: ['audience'],
+};
+const ADDITIVE_COLUMNS = [EARLIER_ADDITIVE_COLUMNS, AMP_28_COLUMNS, AMP_29_COLUMNS, AMP_210_COLUMNS, AMP_211_COLUMNS, AMP_212_COLUMNS, AMP_213_COLUMNS, AMP_215_COLUMNS];
 
 /**
  * Columns added by a minor version after the one that introduced their table.
@@ -231,8 +238,15 @@ export function tablesRequiringAmp214(version: string): readonly 'protected_file
   return parsed?.major === 2 && parsed.minor < 14 ? ['protected_files'] : [];
 }
 
+export function columnsRequiringAmp215(version: string, table: string): readonly string[] {
+  const parsed = parseFormatVersion(version);
+  return parsed?.major === 2 && parsed.minor < 15 ? AMP_215_COLUMNS[table] ?? [] : [];
+}
+
 /** The version a producer stamps on these rows. */
-export function packageFormatVersion(rows: { protected_files?: readonly unknown[] }): string {
+export function packageFormatVersion(rows: { protected_files?: readonly unknown[]; documents?: readonly object[]; document_folders?: readonly object[] }): string {
+  const namesAudience = (row: { audience?: unknown }) => row.audience != null;
+  if (rows.documents?.some(namesAudience) || rows.document_folders?.some(namesAudience)) return AMP_DOCUMENT_AUDIENCE_VERSION;
   return rows.protected_files?.length ? AMP_PROTECTED_FILES_VERSION : AMP_FORMAT_VERSION;
 }
 

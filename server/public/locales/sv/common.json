@@ -1725,7 +1725,7 @@
     "teamsTab": {
       "signedInAs": "Inloggad som {{name}}",
       "openInFullPsa": "Öppna i AlgaPSA",
-      "iframeTitle": "{{destination}} i AlgaPSA",
+      "iframeTitle": "{{destination}} i {{appName}}",
       "fullPsaHint": "Välj ”Öppna i AlgaPSA” för mer information än vad som kan visas på ett Teams-kort.",
       "fallback": {
         "label": "Den begärda posten är inte tillgänglig:",
@@ -2638,6 +2638,7 @@
   },
   "backTo": {
     "previous": "Tillbaka",
+    "ticket": "Tillbaka till ärendet",
     "tickets": "Tillbaka till ärenden",
     "cannedResponses": "Tillbaka till färdiga svar",
     "ticketTemplates": "Tillbaka till ärendemallar",

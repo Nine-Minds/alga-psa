@@ -1434,6 +1434,8 @@
       "invoiceData": "Unauthorized to access invoice data",
       "billingData": "Unauthorized to access billing data",
       "settingsUpdate": "You do not have permission to update these settings.",
+      "settingsRead": "You do not have permission to view these settings.",
+      "mspOnly": "Client portal notices can only be managed by MSP users.",
       "billingSegment": "Unauthorized to access that billing segment",
       "warrantyReport": "Permission denied: The warranty report is not enabled for your account",
       "auditReport": "Permission denied: The site audit report is not enabled for your account",

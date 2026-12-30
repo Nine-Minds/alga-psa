@@ -23,11 +23,13 @@ export async function listPublishedConversationFilesForExport(db: Knex, tenant: 
     'file.publication_operation_id', 'receipt.operation_id');
   const posted = scoped.tenantJoin(published, 'conversation_message_publications as message',
     'receipt.operation_id', 'message.operation_id', { type: 'left' });
+  scoped.tenantJoin(posted, 'conversation_lineage as share', 'receipt.operation_id', 'share.file_operation_id', { type: 'left' });
   const rows: any[] = await scoped.tenantJoin(posted, 'conversations as conversation',
     'file.owner_id', 'conversation.conversation_id', { type: 'left' })
     .where('receipt.status', 'published')
     .select('file.tenant', 'file.file_id', 'file.file_name', 'file.mime_type', 'file.file_size', 'file.content_hash',
-      'file.storage_path', 'file.owner_type', 'message.comment_id', 'conversation.conversation_id',
+      'file.storage_path', 'file.owner_type', 'conversation.conversation_id',
+      db.raw('COALESCE(share.destination_comment_id, message.comment_id) AS comment_id'),
       'conversation.audience', 'conversation.owner_type as record_type', 'conversation.owner_id as record_id')
     .orderBy('file.created_at').orderBy('file.file_id')
     .limit(MAX_FILES + 1);
@@ -40,6 +42,7 @@ export async function listPublishedConversationFilesForExport(db: Knex, tenant: 
       size: Number(row.file_size), contentHash: row.content_hash, storagePath, projectTask: false,
       // Conservative for a reader that ignores `namedConversation`: never hand these to another organization.
       organizationPrivate: true,
+      // Main-stream shares also stay in the protected store, with no native document link.
       namedConversation: true,
       ...(row.owner_type === CONVERSATION_FILE_OWNER_TYPE && row.record_type === 'ticket' ? { protectedContext: {
         conversationId: row.conversation_id, audience: row.audience, ticketId: row.record_id, messageId: row.comment_id ?? null,

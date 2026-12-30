@@ -1506,7 +1506,8 @@
       "baseCurrency": "(Basis)",
       "changeBaseCurrency": "Basiswährung ändern",
       "changeBaseConfirm": "Basiswährung auf {{currency}} ändern? Bestehende Beträge werden NICHT umgerechnet: Sie behalten ihren Zahlenwert und werden als {{currency}} gelesen.",
-      "noSlots": "Diese Vorlage enthält noch keine Beträge, die bepreist werden müssen."
+      "noSlots": "Diese Vorlage enthält noch keine Beträge, die bepreist werden müssen.",
+      "unitRateZero": "Geben Sie für „{{service}}“ einen Preis über null ein oder lassen Sie das Feld leer und legen Sie den Preis beim Erstellen des Vertrags fest."
     },
     "discounts": {
       "title": "Standardvertragsrabatte",

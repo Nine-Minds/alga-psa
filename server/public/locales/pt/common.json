@@ -1725,7 +1725,7 @@
     "teamsTab": {
       "signedInAs": "Conectado como {{name}}",
       "openInFullPsa": "Aberto em PSA completo",
-      "iframeTitle": "{{destination}} em AlgaPSA",
+      "iframeTitle": "{{destination}} em {{appName}}",
       "fullPsaHint": "Use \"Abrir em PSA completo\" para obter um contexto mais rico do que um cartão do Teams pode mostrar.",
       "fallback": {
         "label": "Registro solicitado indisponível:",
@@ -2638,6 +2638,7 @@
   },
   "backTo": {
     "previous": "Voltar",
+    "ticket": "Voltar ao chamado",
     "tickets": "Voltar para tickets",
     "cannedResponses": "Voltar para respostas prontas",
     "ticketTemplates": "Voltar para modelos de tickets",

@@ -28,6 +28,7 @@ import { AMP_210_COLUMNS, AMP_210_TABLES, AMP_211_COLUMNS, AMP_211_TABLES, AMP_2
 // at. Shared with the estimate, which has to refuse what the runner refuses.
 import { STREAMED_EXPORT_ENTITIES, WORKSPACE_EXPORT_ROWS_PER_ENTITY } from './types';
 import { productArtifactFileIds } from '@alga-psa/storage/productArtifacts';
+import { DOCUMENT_AUDIENCE_ENTITIES, packagedAudience } from './apply/documentAudience';
 import { WORKSPACE_MAPPING } from './apply/workspaceMapping';
 import { LAYOUT_CHOICES, builtInLayoutCodes } from './layoutChoices';
 
@@ -274,7 +275,8 @@ const TENANT_OWNER_FIELDS: Readonly<Record<string, readonly string[]>> = {
   project_phases: ['service_package_record_id'],
   work_items: ['service_package_record_id'],
   project_ticket_links: ['bill_under_project'],
-  document_folders: ['target_type', 'target_id'],
+  documents: ['audience'],
+  document_folders: ['target_type', 'target_id', 'audience'],
 };
 
 export class WorkspaceExportCancelledError extends Error {
@@ -509,6 +511,7 @@ export async function exportWorkspaceRecords(
         if (entity === 'invoice_payments' && column === 'reversed_payment_package_record_id') continue;
         const field = fields[column];
         let value = source[nativeColumn];
+        if (column === 'audience' && DOCUMENT_AUDIENCE_ENTITIES.has(entity)) value = packagedAudience(source);
         if (!profile.includeBilling && (TENANT_OWNER_FIELDS[entity]?.includes(column) || AMP_210_COLUMNS[entity]?.includes(column))) value = null;
         if (entity === 'conversation_threads' && nativeColumn === 'root_comment_id' && (field.target === 'ticket_comments' && source.project_task_id || field.target === 'work_messages' && !source.project_task_id)) value = null;
         if ((entity === 'time_records' || entity === 'calendar_entries') && nativeColumn === 'work_item_id') {
