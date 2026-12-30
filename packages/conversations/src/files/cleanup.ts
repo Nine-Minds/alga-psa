@@ -10,9 +10,11 @@ const DAY_MS = 86_400_000;
 /** 2^attempts minutes, capped at one hour. */
 export const conversationFileBackoffMs = (attempts: number): number => Math.min(3600, 2 ** Math.min(attempts, 10) * 60) * 1000;
 
-/** Trusted tenant maintenance. Ships UNSCHEDULED (the co-managed job is capability-gated to
- * co-managed tenants); the ticket-conversations card registers it. Spared: files a retention hook
- * claims (selected editor files) and every copy whose receipt is `published` (accepted copies).
+/** Trusted tenant maintenance, scheduled as the `conversation-file-cleanup` job. Spared: files a
+ * retention hook claims (files selected in saved drafts) and every copy whose receipt is `published`
+ * (accepted copies). Uploads are taken in `cleanup_next_attempt_at` order (creation time until first
+ * examined); a claimed one moves to the back, so held files cannot occupy every batch. Its
+ * `last_activity_at` stays, so it is removable as soon as the claim ends.
  * Timestamps are bound, never `now()` inside UPDATE (Citus). */
 export async function cleanupConversationFiles(db: Knex, tenantInput: string, remove: (path: string) => Promise<void>, limit = 100, now: Date = new Date()) {
   if ((db as Knex.Transaction).isTransaction || !isConversationFileUuid(tenantInput) || !Number.isInteger(limit) || limit < 1 || limit > CONVERSATION_FILE_CLEANUP_MAX_BATCH) throw new Error('Invalid conversation file cleanup request');
@@ -35,12 +37,13 @@ export async function cleanupConversationFiles(db: Knex, tenantInput: string, re
       result.abandonedReceipts++;
     }
     const uploads = await owner.table(FILES).whereNull('publication_operation_id').whereNull('discarded_at').where('last_activity_at', '<=', cutoff)
-      .orderBy('last_activity_at').orderBy('file_id').limit(limit).forUpdate().skipLocked();
+      .orderBy('cleanup_next_attempt_at').orderBy('file_id').limit(limit).forUpdate().skipLocked();
     const claimed = await claimedConversationFileIds(trx, tenant, uploads.map((row: any) => row.file_id));
     for (const row of uploads) {
-      if (claimed.has(row.file_id)) continue;
-      await owner.table(FILES).where('file_id', row.file_id).update({ discarded_at: now, cleanup_next_attempt_at: now });
-      result.discardedFiles++;
+      const held = claimed.has(row.file_id);
+      await owner.table(FILES).where('file_id', row.file_id)
+        .update(held ? { cleanup_next_attempt_at: now } : { discarded_at: now, cleanup_next_attempt_at: now });
+      if (!held) result.discardedFiles++;
     }
   });
 
@@ -82,6 +85,6 @@ export async function cleanupConversationFiles(db: Knex, tenantInput: string, re
   return result;
 }
 
-/** Adapter factory for the job runner that L1 mounts: binds the storage delete once. */
+/** Adapter factory for the job runner: binds the storage delete once. */
 export const createConversationFileCleanupAdapter = (remove: (path: string) => Promise<void>) =>
   (db: Knex, tenant: string, limit?: number) => cleanupConversationFiles(db, tenant, remove, limit);
