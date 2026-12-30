@@ -9,9 +9,15 @@ export async function deleteCoManagedProvisioningRows(trx: Knex.Transaction, ope
   deletionOrder: readonly string[]): Promise<void> {
   if (!trx.isTransaction) throw new CoManagedProvisioningError('OPERATION_CLOSED');
   const customer = tenantDb(trx, operation.customer_tenant);
-  const columns = await trx('information_schema.columns as c')
-    .join('information_schema.tables as t', function () { this.on('t.table_schema', 'c.table_schema').andOn('t.table_name', 'c.table_name'); })
-    .where({ 'c.table_schema': 'public', 't.table_type': 'BASE TABLE' }).select('c.table_name', 'c.column_name', 'c.is_nullable');
+  // Read the catalog itself. Joining information_schema.columns to .tables gives
+  // these same rows, but the planner cannot see through the two views and spends
+  // seconds on a schema this wide, while this transaction holds its locks.
+  const { rows: columns } = await trx.raw<{ rows: Array<{ table_name: string; column_name: string; is_nullable: 'YES' | 'NO' }> }>(`
+    SELECT c.relname AS table_name, a.attname AS column_name, CASE WHEN a.attnotnull THEN 'NO' ELSE 'YES' END AS is_nullable
+      FROM pg_attribute a
+      JOIN pg_class c ON c.oid = a.attrelid
+     WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p') AND a.attnum > 0 AND NOT a.attisdropped
+       AND has_any_column_privilege(c.oid, 'SELECT, INSERT, UPDATE, REFERENCES')`);
   const tenantColumns = new Map<string, string>();
   for (const column of columns) if (column.column_name === 'tenant' || column.column_name === 'tenant_id' && !tenantColumns.has(column.table_name))
     tenantColumns.set(column.table_name, column.column_name);
