@@ -13,6 +13,7 @@ import uiEditorLook from './ui-editor-look.js';
 import uiErrorText from './ui-error-text.js';
 import uiListSpacing from './ui-list-spacing.js';
 import uiListFilter from './ui-list-filter.js';
+import uiListViewControl from './ui-list-view-control.js';
 import uiNativeDate from './ui-native-date.js';
 import uiPageHeading from './ui-page-heading.js';
 import uiRawButton from './ui-raw-button.js';
@@ -44,6 +45,7 @@ for (const { name, rule, fixture, count, occurrence, dir = '.' } of [
   { name: 'ui-error-text', rule: uiErrorText, fixture: 'error-text', count: 10, occurrence: '<p role="alert" className="text-red-600">Extra</p>' },
   { name: 'ui-list-spacing', rule: uiListSpacing, fixture: 'list-spacing', count: 10, occurrence: '<ListPage className="p-6" />' },
   { name: 'ui-list-filter', rule: uiListFilter, fixture: 'list-filter', count: 7, occurrence: '<SearchInput />' },
+  { name: 'ui-list-view-control', rule: uiListViewControl, fixture: 'list-view-control', count: 6, occurrence: '<ViewDensityControl />' },
   { name: 'ui-native-date', rule: uiNativeDate, fixture: 'native-date', count: 6, occurrence: '<input type="date" />' },
   { name: 'ui-page-heading', rule: uiPageHeading, fixture: 'page-heading', count: 2, occurrence: '<h1>Extra</h1>' },
   { name: 'ui-raw-button', rule: uiRawButton, fixture: 'raw-button', count: 2, occurrence: '<button>Extra</button>' },
@@ -126,6 +128,11 @@ ruleTester.run('ui-list-spacing outside list pages', uiListSpacing, {
       options,
     },
   ],
+  invalid: [],
+});
+
+ruleTester.run('ui-list-view-control in the shared control', uiListViewControl, {
+  valid: [{ name: 'density in the list-views package', code: '<ViewDensityControl />;', filename: '/repo/packages/list-views/src/components/ListViewMenuLook.tsx', options }],
   invalid: [],
 });
 
@@ -251,6 +258,7 @@ it('the failure message links to the guideline section of the rule', () => {
   const link = ({ meta: { messages } }) => (messages.overCeiling ?? messages.found).match(/design_guidelines\.md#[\w-]+/)[0];
   assert.equal(link(uiRawButton), 'design_guidelines.md#page-chrome');
   assert.equal(link(uiRawNumberField), 'design_guidelines.md#number-fields');
+  assert.equal(link(uiListViewControl), 'design_guidelines.md#list-view-control');
   assert.equal(link(uiViewSwitcherClass), 'design_guidelines.md#view-switcher');
   for (const rule of [uiDialogFooter, uiDialogHeading, uiEditorLook, uiErrorText, uiNativeDate, uiRawLabel, uiRequiredMark]) {
     assert.equal(link(rule), 'design_guidelines.md#dialogs-and-forms');

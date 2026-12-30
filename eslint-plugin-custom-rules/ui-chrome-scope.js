@@ -9,6 +9,7 @@ export const UI_CHROME_RATCHETS = [
   "ui-error-text",
   "ui-list-filter",
   "ui-list-spacing",
+  "ui-list-view-control",
   "ui-native-date",
   "ui-page-heading",
   "ui-raw-button",

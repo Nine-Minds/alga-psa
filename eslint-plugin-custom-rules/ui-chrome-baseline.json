@@ -514,7 +514,7 @@
   },
   "packages/assets/src/components/AssetDashboardClient.tsx": {
     "ui-dialog-footer": 4,
-    "ui-list-spacing": 24,
+    "ui-list-spacing": 22,
     "ui-raw-button": 2,
     "ui-raw-label": 2
   },
@@ -1051,6 +1051,7 @@
     "ui-list-spacing": 11
   },
   "packages/billing/src/components/billing-dashboard/reports/ContractReports.tsx": {
+    "ui-list-view-control": 1,
     "ui-raw-button": 1
   },
   "packages/billing/src/components/billing-dashboard/reports/ProfitabilityReport.tsx": {
@@ -2000,12 +2001,6 @@
   "packages/jobs/src/components/monitoring/JobDetailsDrawer.tsx": {
     "ui-dialog-heading": 4
   },
-  "packages/list-views/src/components/ListViewPicker.tsx": {
-    "ui-raw-button": 2
-  },
-  "packages/list-views/src/components/ListViewSaveDialog.tsx": {
-    "ui-error-text": 1
-  },
   "packages/marketing/src/components/CampaignDialog.tsx": {
     "ui-dialog-footer": 1
   },
@@ -2227,6 +2222,9 @@
   "packages/projects/src/components/DuplicateTaskDialog.tsx": {
     "ui-dialog-footer": 1
   },
+  "packages/projects/src/components/KanbanZoomControl.tsx": {
+    "ui-list-view-control": 1
+  },
   "packages/projects/src/components/LinkTicketToTaskDialog.tsx": {
     "ui-dialog-footer": 1,
     "ui-raw-label": 3
@@ -2255,6 +2253,7 @@
     "ui-raw-label": 5
   },
   "packages/projects/src/components/ProjectDetail.tsx": {
+    "ui-list-view-control": 1,
     "ui-raw-button": 2
   },
   "packages/projects/src/components/ProjectDetailsEdit.tsx": {
@@ -2263,8 +2262,7 @@
     "ui-raw-label": 11
   },
   "packages/projects/src/components/ProjectGanttView.tsx": {
-    "ui-raw-button": 3,
-    "ui-raw-label": 1
+    "ui-raw-button": 3
   },
   "packages/projects/src/components/ProjectInfo.tsx": {
     "ui-page-heading": 1
@@ -2575,9 +2573,6 @@
     "ui-error-text": 1,
     "ui-raw-button": 8,
     "ui-raw-label": 3
-  },
-  "packages/tickets/src/components/TicketViewMenu.tsx": {
-    "ui-raw-button": 2
   },
   "packages/tickets/src/components/TicketingDashboard.tsx": {
     "ui-dialog-footer": 2,

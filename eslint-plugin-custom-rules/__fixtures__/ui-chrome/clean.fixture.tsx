@@ -16,13 +16,14 @@ import {
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
-import { DropdownMenuItem } from '@alga-psa/ui/components/DropdownMenu';
+import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from '@alga-psa/ui/components/DropdownMenu';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { TextEditor } from '@alga-psa/ui/editor';
+import { ListViewMenu } from '@alga-psa/list-views/components';
 import { cn } from '@alga-psa/ui/lib/utils';
 import { SettingsPart, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { ArrowLeft, ChevronLeft, ListFilter, Plus, UserPlus } from 'lucide-react';
@@ -90,6 +91,10 @@ export function Clean({ t, dateNavigator, density, rows, columns, row, id, error
       </Dialog>
       <div className="flex justify-end"><Button id="cancel-import">{t('actions.cancel')}</Button></div>
       <XAxis type="time" />
+      <ListViewMenu id="tickets-view-picker" controller={row.views} columns={row.columns} density={density} />
+      <DropdownMenu><DropdownMenuTrigger asChild><Button id="row-menu">{t('projectList.columns.actions', 'Actions')}</Button></DropdownMenuTrigger></DropdownMenu>
+      <DropdownMenu><DropdownMenuTrigger asChild><Button aria-label="View background jobs" /></DropdownMenuTrigger></DropdownMenu>
+      <Button id="add-column">{t('addColumn', 'Add column')}</Button>
       <Input id="kind" type={row.type === 'date' ? 'text' : 'email'} />
     </>
   );

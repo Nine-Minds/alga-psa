@@ -11,6 +11,7 @@ import uiEditorLook from "./ui-editor-look.js";
 import uiErrorText from "./ui-error-text.js";
 import uiListFilter from "./ui-list-filter.js";
 import uiListSpacing from "./ui-list-spacing.js";
+import uiListViewControl from "./ui-list-view-control.js";
 import uiNativeDate from "./ui-native-date.js";
 import uiPageHeading from "./ui-page-heading.js";
 import uiRawButton from "./ui-raw-button.js";
@@ -35,6 +36,7 @@ export default {
     "ui-error-text": uiErrorText,
     "ui-list-filter": uiListFilter,
     "ui-list-spacing": uiListSpacing,
+    "ui-list-view-control": uiListViewControl,
     "ui-native-date": uiNativeDate,
     "ui-page-heading": uiPageHeading,
     "ui-raw-button": uiRawButton,
