@@ -22,7 +22,9 @@ export * from './conversations';
 export {
   TICKET_CONVERSATIONS_CAPABILITY, ticketConversationParticipants, registerTicketConversationsParticipation,
 } from './participation';
-export { assertMentionsReadable, bindReviewedConversationPublisher, publishConversationMessage } from './messages';
+export {
+  assertMentionsReadable, bindReviewedConversationPublisher, publishConversationMessage, publishConversationAiExchange,
+} from './messages';
 export { prepareConversationMessageFiles } from './messageFiles';
 export { registerConversationFileOwnerAccess } from './files/conversationOwner';
 export { ConversationFileError, isConversationFileError, type ConversationFileErrorCode } from './files/errors';

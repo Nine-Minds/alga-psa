@@ -3387,6 +3387,8 @@
           "sourceColumn": "Columna del archivo",
           "sampleValues": "Valores de ejemplo",
           "mapsTo": "Se asigna a",
+          "savedProposal": "Asignación guardada",
+          "resetAutomatic": "Restablecer la asignación automática",
           "extraField": "Conservar como campo adicional",
           "links": "Una hoja de cálculo contiene un solo tipo de registro, por lo que estos vínculos no se pueden encontrar: {{fields}}. Se rechaza toda importación con valores en una columna de este tipo.",
           "shared": "Varias columnas se asignan al mismo campo: {{fields}}. Cada registro conserva solo uno de sus valores.",

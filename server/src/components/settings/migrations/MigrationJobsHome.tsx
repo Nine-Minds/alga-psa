@@ -555,7 +555,11 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
           fileIds: uploaded.map((file) => file.file_id),
           ...(excludeRecordTypes.length ? { excludeRecordTypes } : {}),
           sourceType,
-          ...(sourceType === 'generic' ? { entityType, ...(columns ? { columnMapping: columns.mapping } : {}) }
+          ...(sourceType === 'generic' ? { entityType, ...(columns ? {
+            columnMapping: columns.mapping,
+            spreadsheetHeaders: columns.read.headers,
+            spreadsheetSourceHeaders: columns.read.sourceHeaders,
+          } : {}) }
             : sourceType === 'amp' ? {} : { sourceAccountKey: sourceAccount }),
         }),
       });
@@ -772,6 +776,13 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
               columns={columns.read}
               mapping={columns.mapping}
               onMappingChange={(mapping) => { setColumns({ ...columns, mapping }); setUploadError(null); }}
+              onReset={() => {
+                const mapping = columns.read.inferredMapping;
+                if (mapping) {
+                  setColumns({ read: { ...columns.read, proposalSource: undefined }, mapping });
+                  setUploadError(null);
+                }
+              }}
               disabled={isUploading}
             />
             {uploadProgress}

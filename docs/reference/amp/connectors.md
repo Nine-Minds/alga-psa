@@ -175,7 +175,8 @@ array to clear `excludeBoards` or `excludeRecordTypes`.
 For a generic spreadsheet (`sourceType: "generic"` with an `entityType`), the
 Settings dialog first calls `POST /api/migrations/jobs/inspect`. The request body
 is the file, with `x-amp-file-name` and `x-amp-entity-type` headers. The route
-writes nothing and returns `headers`, `sampleRows`, the proposed `mapping`, the
+writes nothing and returns display `headers`, physical `sourceHeaders`,
+`sampleRows`, the proposed `mapping`, the
 detected CSV `format` and the tenant `defaultCurrency`. Send the confirmed mapping
 (source header → field; omitted headers are kept in `extension_json`) as
 `columnMapping` on `POST /api/migrations/jobs`. It is checked against the entity
@@ -183,7 +184,13 @@ type's fields and required fields
 (`@alga-psa/migration-connectors/spreadsheetMapping`), refused with
 `AMP_SPREADSHEET_MAPPING_INVALID` when invalid or sent with a connection, and
 stored in `migration_jobs.column_mapping` so retries reuse it. Without it,
-header names decide. Both routes require `import_export:manage`.
+header names decide. Send inspection's `headers` as `spreadsheetHeaders` and
+its `sourceHeaders` as `spreadsheetSourceHeaders` alongside a confirmed
+`columnMapping` to remember it. Keep both arrays in their original order,
+including blank positions in `sourceHeaders`. When inspection
+finds a usable saved mapping, it returns that proposal as `mapping`,
+`proposalSource: "saved"`, and the original inference as `inferredMapping`.
+Both routes require `import_export:manage`.
 
 Downloading a source file that can contain rates requires `billing:read`, like
 the deferred prices CSV. This covers ConnectWise products and agreements, MSP

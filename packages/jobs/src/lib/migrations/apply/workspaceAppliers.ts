@@ -18,6 +18,7 @@ import { WORKSPACE_MAPPING } from './workspaceMapping';
 import { auditHistoryRow } from './auditHistory';
 import { TAG_REFERRER_TYPES, TAG_TARGET_TYPES, folderRuleEntityType, nativeTagOwner } from './documentTargetTypes';
 import { carriedSourceNumber, restoredProjectNumber } from './carriedHistory';
+import { DOCUMENT_AUDIENCE_ENTITIES, restoredAudience } from './documentAudience';
 import { nativeOwnerType, settleFolder } from './documentFolders';
 import { arrivingRule } from './marketplaceRules';
 import { freePosition, matchSeededRow } from './seededRowMatching';
@@ -82,10 +83,11 @@ class WorkspaceApplier implements EntityApplier {
     const warnings: string[] = [];
     const native: Record<string, unknown> = { [mapping.key]: id, tenant: context.tenant };
     const documents = jsonReferenceDocuments(this.entityType);
+    const restoresAudience = DOCUMENT_AUDIENCE_ENTITIES.has(this.entityType);
     for (const [column, nativeColumn] of Object.entries(mapping.columns)) {
       const field = workspaceFields(this.entityType)[column];
       const value = payload[column];
-      if (field.deferred) continue;
+      if (field.deferred || (restoresAudience && column === 'audience')) continue;
       if (value != null && documents.includes(column)) {
         // Names records that may not exist yet; written with the deferred references. A row nobody may change has them now.
         if (IMMUTABLE_ENTITIES.has(this.entityType)) native[nativeColumn] = JSON.stringify(await nativeJsonDocument(trx, context, column, value));
@@ -105,6 +107,11 @@ class WorkspaceApplier implements EntityApplier {
       } else if (field.kind === 'flag') native[nativeColumn] = value === 1;
       else if (field.kind === 'json') native[nativeColumn] = nativeJson(value, info[nativeColumn]?.type);
       else native[nativeColumn] = composedTexts(this.entityType).includes(column) ? await nativeText(trx, context, value) : value;
+    }
+    if (restoresAudience) {
+      const { audience, is_client_visible } = restoredAudience(payload);
+      native.is_client_visible = is_client_visible;
+      if (info.audience) native.audience = audience;
     }
     // Created/updated metadata is retained; operational clocks and provider identities are never inferred.
     if (payload.created_at != null) native.created_at = payload.created_at;
@@ -186,8 +193,6 @@ class WorkspaceApplier implements EntityApplier {
     if (this.entityType === 'work_items') native.wbs_code = id;
     if (this.entityType === 'document_text') { native.created_by_id ??= context.actorUserId; native.updated_by_id = native.created_by_id; }
     if (this.entityType === 'documents') { native.user_id = context.actorUserId; native.created_by ??= context.actorUserId; }
-    // The package says whether clients see it, and no more. Sharing a document with the client's own IT stays behind, declared.
-    if (this.entityType === 'documents' || this.entityType === 'document_folders') native.audience = native.is_client_visible ? 'requester' : 'organization_private';
     if (this.entityType === 'historical_people') { native.actor_tenant = randomUUID(); native.actor_user_id = randomUUID(); }
     if (this.entityType === 'document_folder_rules') {
       // A rule for content AMP has no entity for travels under the native

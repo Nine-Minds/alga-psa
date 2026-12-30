@@ -17,6 +17,9 @@ import {
 } from '@alga-psa/jobs/lib/migrations/migrationUploadErrors';
 import { isSpreadsheetEntityType, MAX_SPREADSHEET_INSPECT_BYTES } from '@/lib/migrations/spreadsheetInspection';
 
+import { listMigrationMappingProfiles } from '@/lib/migrations/migrationActions';
+import { findSavedSpreadsheetMapping, spreadsheetHeaderSignature } from '@/lib/migrations/spreadsheetMappingProfiles';
+
 export const runtime = 'nodejs';
 
 const refuse = (error: string, status = 400) => NextResponse.json({ error }, { status });
@@ -59,7 +62,13 @@ export async function POST(request: Request) {
       if ('error' in inspection) return NextResponse.json(inspection, { status: 400 });
       const { knex } = await createTenantKnex(tenant);
       const defaultCurrency = await resolveConfiguredTenantCurrency(knex, tenant);
-      return NextResponse.json({ ...inspection, ...(defaultCurrency ? { defaultCurrency } : {}) });
+      const profiles = await listMigrationMappingProfiles(entityType, spreadsheetHeaderSignature(inspection.sourceHeaders), 'manage');
+      const saved = findSavedSpreadsheetMapping(entityType, inspection, inspection.mapping, profiles);
+      return NextResponse.json({
+        ...inspection,
+        ...(saved ? { mapping: saved, inferredMapping: inspection.mapping, proposalSource: 'saved' } : {}),
+        ...(defaultCurrency ? { defaultCurrency } : {}),
+      });
     });
   } catch (error) {
     const unreadable = csvReadFailure(error);
