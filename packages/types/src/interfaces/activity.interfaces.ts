@@ -83,7 +83,7 @@ export interface ActivityBase extends TenantEntity {
   startDate?: ISO8601String;
   endDate?: ISO8601String;
   assignedTo?: string[];
-  /** In the order of `assignedTo`. */
+  /** In the order of `assignedTo`. Filled only for `ActivityFilters.includeAssigneeNames`. */
   assignedToNames?: string[];
   /** The client of the item or of what it belongs to. */
   clientId?: string;
@@ -280,6 +280,8 @@ export interface ActivityFilters {
    * contents count series rather than occurrences.
    */
   collapseRecurringSeries?: boolean;
+  /** Look up `assignedToNames` for the returned page, for a list that has a column for them. */
+  includeAssigneeNames?: boolean;
   /** Opaque continuation for the bounded schedule portion of an Activities read. */
   scheduleContinuation?: string;
   /** Opaque continuation for supplemental ad-hoc schedule items. */

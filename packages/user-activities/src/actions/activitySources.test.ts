@@ -181,13 +181,21 @@ describe('what the optional columns show', () => {
       if (sql.includes('from "tickets"')) return [ticket('t1', 'u1'), ticket('t2', 'u2'), ticket('t3', 'u1'), ticket('t4', null), ticket('t5', 'u9')];
       return sql.includes('from "users"') ? [{ user_id: 'u1', first_name: 'Dorothy', last_name: 'Gale' }, { user_id: 'u2', first_name: null, username: 'toto' }] : [];
     };
-    const page = await fetchUserActivitiesForApi({ user_id: USER }, TENANT, { types: [ActivityType.TICKET], sortBy: 'title' }, 1, 4);
+    const filters: ActivityFilters = { types: [ActivityType.TICKET], sortBy: 'title' };
+    const page = await fetchUserActivitiesForApi({ user_id: USER }, TENANT, { ...filters, includeAssigneeNames: true }, 1, 4);
     expect(page.activities.map((activity) => activity.assignedToNames)).toEqual([['Dorothy Gale'], ['toto'], ['Dorothy Gale'], []]);
     expect(page.activities[0]).toMatchObject({ clientName: 'Emerald City', boardName: 'Service desk' });
     const lookups = queries.filter((query) => query.sql.includes('from "users"'));
     expect(lookups).toHaveLength(1);
     expect(lookups[0].bindings).toEqual(expect.arrayContaining(['u1', 'u2']));
     expect(lookups[0].bindings).not.toContain('u9');
+
+    // The cards and the mobile app do not ask, and would show the names.
+    queries.length = 0;
+    const plain = await fetchUserActivitiesForApi({ user_id: USER }, TENANT, filters, 1, 4);
+    expect(plain.activities).toHaveLength(4);
+    for (const activity of plain.activities) expect(activity.assignedToNames).toBeUndefined();
+    expect(queries.some((query) => query.sql.includes('from "users"'))).toBe(false);
   });
 
   it('keeps an item without a client or a board in the list', async () => {

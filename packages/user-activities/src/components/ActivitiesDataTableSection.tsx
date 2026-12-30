@@ -279,6 +279,7 @@ function formatActivityPrintDate(dateString?: string): string {
     sortBy,
     sortDirection,
     targetUserId: targetUserId || undefined,
+    includeAssigneeNames: true,
   }), [filters, sortBy, sortDirection, targetUserId]);
 
   const activityQueryKey = useMemo(() => buildLoadedKey(getEffectiveFilters(), listViewMode), [getEffectiveFilters, listViewMode]);

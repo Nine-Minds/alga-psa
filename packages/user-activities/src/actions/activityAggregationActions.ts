@@ -348,7 +348,9 @@ export async function fetchUserActivitiesForApi(
   const totalCount = processedActivities.length;
   const pageCount = Math.ceil(totalCount / pageSize);
   const startIndex = (page - 1) * pageSize;
-  const paginatedActivities = await withAssigneeNames(tenantId, processedActivities.slice(startIndex, startIndex + pageSize));
+  const pageActivities = processedActivities.slice(startIndex, startIndex + pageSize);
+  // Only on request: the cards and the mobile app show the names wherever they are filled.
+  const paginatedActivities = filters.includeAssigneeNames ? await withAssigneeNames(tenantId, pageActivities) : pageActivities;
   const pageConsumedAggregation = startIndex + paginatedActivities.length >= totalCount;
 
   const response: ActivityResponse = {
