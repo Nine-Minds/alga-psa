@@ -153,7 +153,7 @@ export async function readAdjustmentCommitments(
         cashTransactions.set(cash.transaction_id, reversal);
       }
       requireEvidence(mode === 'repayment' ? !offset
-        : cash ? offset?.attempt_id === cash.attempt_id && amountOf(offset) === amount
+        : cash ? offset && (offset.attempt_id === cash.attempt_id || correctedMovement) && amountOf(offset) === amount
           : !offset || (correctedMovement && !issuance && amountOf(offset) === amount),
       'Reconcile a cash reversal with its immediate price correction.');
       if (offset) {

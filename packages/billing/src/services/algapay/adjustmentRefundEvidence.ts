@@ -81,6 +81,11 @@ export async function findConflictingFailedRefund(
   // and its settlement before attempting to bind the quarantine.
   if (prior.transaction_id !== evidence.transactionId && prior.allocation_id !== evidence.allocationId &&
     (!evidence.refundId || evidence.originalTransactionId !== originalTransactionId)) return;
+  // An amount mismatch needs the remaining refund and settlement identifiers
+  // to agree. Do not infer this association from a partial envelope.
+  if (payload.data.amount !== evidence.amount &&
+    (evidence.refundId !== attempt.remote_ref || evidence.allocationId !== prior.allocation_id ||
+      evidence.originalTransactionId !== originalTransactionId || !evidence.requestId)) return;
 
   const originalDelegation = await pay.invoiceDelegations().where({
     connection_id: connectionId, delegation_id: command.delegation_id,
@@ -97,15 +102,16 @@ export async function findConflictingFailedRefund(
   const failure = await pay.transactionIdentities().where({
     connection_id: connectionId, transaction_id: prior.transaction_id, transaction_kind: 'refund_failed',
     original_transaction_id: originalTransactionId, delegation_id: command.delegation_id,
-    currency_code: evidence.currency, amount_minor: evidence.amount,
+    currency_code: evidence.currency, amount_minor: payload.data.amount,
   }).first();
   if (!failure?.applied_at || failure.metadata?.status !== 'failed' || failure.metadata.refund_id !== attempt.remote_ref ||
     failure.metadata?.payment_id !== evidence.paymentId) return;
 
-  // Correlation validates the canonical identities against the tenant's applied settlement.
-  // Only the association is returned here. The incoming evidence stays quarantined.
+  // Validate the stored failure against the applied settlement. The normalized
+  // amount and identities are used only to associate the quarantine.
   const correlation = await correlateAdjustmentRefund(trx, tenant, connectionId, {
-    ...evidence, requestId, originalTransactionId, transactionId: prior.transaction_id, allocationId: prior.allocation_id,
+    ...evidence, requestId, originalTransactionId, amount: payload.data.amount,
+    transactionId: prior.transaction_id, allocationId: prior.allocation_id,
   }, originalDelegation, externalReferenceResolver);
   if (correlation.kind === 'matched' && correlation.match.attempt.attempt_id === attempt.attempt_id) {
     return { transaction: failure, originalTransactionId, allocationId: prior.allocation_id };

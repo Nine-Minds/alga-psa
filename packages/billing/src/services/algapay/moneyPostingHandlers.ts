@@ -301,7 +301,17 @@ async function resolveLockedReconciliationDiscrepancy(
   return (updated as AlgapayReconciliationDiscrepancyRow) ?? null;
 }
 
-async function resolveVerifiedRefundIdentity(ctx: MoneyExecutionContext, evidence: RefundEvidence) {
+function hasCompleteRefundSnapshotRoute(
+  ctx: MoneyExecutionContext, evidence: RefundEvidence, delegation: AlgapayInvoiceDelegationRow,
+) {
+  return evidence.snapshotReversalId && evidence.requestId && evidence.externalReference &&
+    [delegation.invoice_id, delegation.delegation_id, ctx.externalReferenceResolver?.(delegation)]
+      .includes(evidence.externalReference);
+}
+
+async function resolveVerifiedRefundIdentity(
+  ctx: MoneyExecutionContext, evidence: RefundEvidence, delegation?: AlgapayInvoiceDelegationRow,
+) {
   const discrepancy = await refundIdentityDiscrepancies(ctx.trx, ctx.tenant, ctx.connectionId)
     .where({ transaction_id: evidence.transactionId, original_transaction_id: evidence.originalTransactionId })
     .forUpdate().first();
@@ -310,7 +320,8 @@ async function resolveVerifiedRefundIdentity(ctx: MoneyExecutionContext, evidenc
     // A replay of the original failure event is not new evidence. A fresh
     // authoritative snapshot must explicitly report the matched failed refund.
     const detection = normalizeHistory(discrepancy.history).findLast(entry => entry.action === 'detected');
-    if (!ctx.snapshotGeneratedAt || !detection ||
+    if (!ctx.snapshotGeneratedAt || !delegation || !hasCompleteRefundSnapshotRoute(ctx, evidence, delegation) ||
+      !detection ||
       !(Date.parse(ctx.snapshotGeneratedAt) > Date.parse(detection.at))) return;
   }
   await resolveLockedReconciliationDiscrepancy(ctx.trx, ctx.tenant, discrepancy, {
@@ -1421,7 +1432,7 @@ async function applyReversalCorrection(
     metadata: Record<string, unknown>;
     flagReconciliationRequired?: boolean;
     supersedesRefundFailure?: boolean;
-    consumedCorrection?: MatchedRefund;
+    consumedCorrection?: MatchedRefund | null;
   },
   matchedRefund?: MatchedRefund,
 ): Promise<Exclude<AlgaPayEventHandlerOutcome, void>> {
@@ -1646,8 +1657,9 @@ async function applyReversalCorrection(
     input.originalTransactionId,
   );
 
-  const consumedCorrection = input.consumedCorrection ??
-    (matchedRefund?.adjustment.mode !== 'repayment' ? matchedRefund : undefined);
+  const consumedCorrection = input.consumedCorrection === undefined
+    ? (matchedRefund?.adjustment.mode !== 'repayment' ? matchedRefund : undefined)
+    : input.consumedCorrection;
 
   // Post offsetting negative invoice_payments row + payment_reversal transaction without
   // mutating or deleting any prior AR row.
@@ -2057,25 +2069,25 @@ async function postContradictoryRefund(
   // this entitlement while we decide whether its original correction is owed.
   const ledger = algapayAdjustmentTables(ctx.trx, ctx.tenant);
   const ids = { adjustment_id: adjustment.adjustment_id, leg_id: attempt.leg_id };
-  const [latest, replacement, correction, leg] = await Promise.all([
-    ledger.attempts().latest(ids.adjustment_id, ids.leg_id),
+  const [attempts, replacement, correction] = await Promise.all([
+    ledger.attempts().findMany(ids, { column: 'attempt_number' }),
     ledger.legs().findOne({ adjustment_id: ids.adjustment_id, replaces_leg_id: ids.leg_id }),
     ledger.effects().findOne({ ...ids, effect_kind: 'consumed_adjustment' }),
-    ledger.legs().findOne(ids),
   ]);
+  const latest = attempts.at(-1);
   const failedReplacementAttempt = replacement?.kind === 'credit' && replacement.state === 'failed'
     ? await ledger.attempts().latest(ids.adjustment_id, replacement.leg_id)
     : undefined;
-  const unfulfilledSuccessor = latest?.state === 'reserved' ||
-    (replacement?.kind === 'credit' && ['reserved', 'processing'].includes(replacement.state)) ||
-    (failedReplacementAttempt?.state === 'failed' && !failedReplacementAttempt.outcome_evidence?.release);
-  const outstandingOriginal = latest?.attempt_id === attempt.attempt_id && leg?.state === 'failed' &&
-    !replacement && !attempt.outcome_evidence?.release;
-  // The original price reduction is still owed while the failed entitlement
-  // remains reserved, including through an unsent or unfulfilled replacement.
+  const cashFulfilledOrReleased = attempts.some(row => row.state === 'succeeded' ||
+    row.outcome_evidence?.contradictory_success || row.outcome_evidence?.release);
+  const replacementOutstanding = !replacement || (replacement.kind === 'credit' && (
+    ['reserved', 'processing'].includes(replacement.state) ||
+    (failedReplacementAttempt?.state === 'failed' && !failedReplacementAttempt.outcome_evidence?.release)
+  ));
+  // A retry may still be in flight or may have failed since the original
+  // attempt. Neither outcome spends or releases the entitlement.
   const consumedCorrection = adjustment.mode !== 'repayment' && !correction &&
-    (outstandingOriginal || unfulfilledSuccessor)
-    ? match : undefined;
+    !cashFulfilledOrReleased && replacementOutstanding ? match : undefined;
   const outcome = await applyReversalCorrection(ctx, {
     ...evidence,
     kind: 'refund',
@@ -2194,6 +2206,7 @@ async function applyRefundEvidence(
         observed_transaction_id: sanitizeSyncDetail(incoming.transactionId, 128),
         observed_original_transaction_id: sanitizeSyncDetail(incoming.originalTransactionId, 128),
         observed_allocation_id: sanitizeSyncDetail(incoming.allocationId, 128),
+        observed_amount_minor: incoming.amount,
       },
     });
     return { status: 'quarantined' as const, discrepancyCode: 'refund_identity_conflict', detail };
@@ -2332,10 +2345,13 @@ async function applyRefundEvidence(
   const { snapshotReversalId } = evidence;
   const recordedEvidence = match?.attempt.outcome_evidence;
   const ledger = algapayAdjustmentTables(trx, tenant);
+  let priorContradictoryCorrection = false;
   if (match) {
     const effect = await ledger.effects().findOne({ leg_id: match.attempt.leg_id, effect_kind: 'cash_reversal' });
     const correction = await ledger.effects().findOne({ leg_id: match.attempt.leg_id, effect_kind: 'consumed_adjustment' });
     const allocation = await findAllocationIdentityInTx(trx, tenant, connectionId, evidence.allocationId);
+    const attemptHasEffects = effect?.attempt_id === match.attempt.attempt_id ||
+      correction?.attempt_id === match.attempt.attempt_id;
     if (recordedEvidence?.status === 'failed' && match.attempt.state === 'failed' &&
       match.attempt.failure_code === 'refund_failed' && match.attempt.resolved_at &&
       recordedEvidence.refund_id === refundId && recordedEvidence.transaction_id === evidence.transactionId &&
@@ -2375,9 +2391,8 @@ async function applyRefundEvidence(
         // An empty or older snapshot, another event, or evidence with a missing
         // route cannot settle the deferred contradiction.
         if (!generatedAt || !snapshotReversalId || !requestId || !externalReference || !route.ok ||
-          ![route.delegation.invoice_id, route.delegation.delegation_id,
-            ctx.externalReferenceResolver?.(route.delegation)].includes(externalReference) ||
-          !sameContradiction || allocation || effect || correction ||
+          !hasCompleteRefundSnapshotRoute(ctx, evidence, route.delegation) ||
+          !sameContradiction || allocation || attemptHasEffects ||
           !(Date.parse(generatedAt) > Math.max(existing.updated_at.getTime(), Date.parse(pendingSuccess.occurredAt)))) {
           return { status: 'applied' };
         }
@@ -2405,7 +2420,7 @@ async function applyRefundEvidence(
             metadata: trx.raw('metadata - ?', [DEFERRED_REFUND_SUCCESS]),
             updated_at: ctx.clock(),
           } as never);
-        await resolveVerifiedRefundIdentity(ctx, evidence);
+        await resolveVerifiedRefundIdentity(ctx, evidence, route.delegation);
         return { status: 'applied' };
       }
     }
@@ -2415,7 +2430,20 @@ async function applyRefundEvidence(
       (snapshotReversalId && recordedEvidence.snapshot_reversal_id && recordedEvidence.snapshot_reversal_id !== snapshotReversalId))) {
       return conflict();
     }
-    if (recordedEvidence || match.superseded || effect || correction || existing?.applied_at) {
+    // A retry sent before the original succeeded may itself have paid. Keep
+    // its verified reversal and reuse the correction already posted for the
+    // original cash entitlement.
+    if (evidence.status === 'succeeded' && correction && correction.attempt_id !== match.attempt.attempt_id &&
+      Number(correction.amount_minor) === evidence.amount && match.attempt.attempt_number > 1) {
+      const correctedAttempt = await ledger.attempts().findOne({
+        attempt_id: correction.attempt_id, leg_id: match.attempt.leg_id,
+      });
+      priorContradictoryCorrection = Boolean(correctedAttempt?.outcome_evidence?.contradictory_success &&
+        correctedAttempt.attempt_number < match.attempt.attempt_number);
+    }
+    const hasPosting = evidence.status === 'failed' ? attemptHasEffects
+      : Boolean(effect || (correction && !priorContradictoryCorrection));
+    if (recordedEvidence || match.superseded || hasPosting || existing?.applied_at) {
       const sameIdentity = existing?.applied_at &&
         existing.original_transaction_id === evidence.originalTransactionId &&
         Number(existing.amount_minor) === evidence.amount && existing.currency_code === evidence.currency;
@@ -2426,11 +2454,14 @@ async function applyRefundEvidence(
         allocation.invoice_id === match.adjustment.source_invoice_id && allocation.transaction_id === evidence.transactionId &&
         Number(allocation.amount_minor) === evidence.amount && allocation.currency_code === evidence.currency &&
         (match.adjustment.mode === 'repayment' ? !correction : correction &&
-          correction.attempt_id === effect.attempt_id && Number(correction.amount_minor) === evidence.amount);
-      const sameFailure = (match.superseded || (!effect && !correction)) && !allocation && evidence.status === 'failed' &&
+          (correction.attempt_id === effect.attempt_id || priorContradictoryCorrection) &&
+          Number(correction.amount_minor) === evidence.amount);
+      const sameFailure = !attemptHasEffects && !allocation && evidence.status === 'failed' &&
         existing?.transaction_kind === 'refund_failed';
       if (!recordedEvidence || !sameIdentity || (!samePosting && !sameFailure)) return conflict();
-      if (sameFailure && snapshotReversalId) await resolveVerifiedRefundIdentity(ctx, evidence);
+      if (sameFailure && snapshotReversalId && route.ok) {
+        await resolveVerifiedRefundIdentity(ctx, evidence, route.delegation);
+      }
       if ((snapshotReversalId && !recordedEvidence.snapshot_reversal_id) || (ctx.eventId && !recordedEvidence.event_id)) {
         await ledger.attempts().update({ attempt_id: match.attempt.attempt_id }, {
           outcome_evidence: {
@@ -2456,6 +2487,7 @@ async function applyRefundEvidence(
       notes: evidence.refundId
         ? `AlgaPay refund (${refundId}): ${evidence.reason}`
         : `AlgaPay refund: ${evidence.reason}`,
+      consumedCorrection: priorContradictoryCorrection ? null : undefined,
       metadata: {
         algapay_refund_id: refundId,
         refund_reason: sanitizeSyncDetail(evidence.reason, 300),
