@@ -186,6 +186,8 @@ class WorkspaceApplier implements EntityApplier {
     if (this.entityType === 'work_items') native.wbs_code = id;
     if (this.entityType === 'document_text') { native.created_by_id ??= context.actorUserId; native.updated_by_id = native.created_by_id; }
     if (this.entityType === 'documents') { native.user_id = context.actorUserId; native.created_by ??= context.actorUserId; }
+    // The package says whether clients see it, and no more. Sharing a document with the client's own IT stays behind, declared.
+    if (this.entityType === 'documents' || this.entityType === 'document_folders') native.audience = native.is_client_visible ? 'requester' : 'organization_private';
     if (this.entityType === 'historical_people') { native.actor_tenant = randomUUID(); native.actor_user_id = randomUUID(); }
     if (this.entityType === 'document_folder_rules') {
       // A rule for content AMP has no entity for travels under the native

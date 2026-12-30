@@ -2968,6 +2968,7 @@
         "contact_group_sharing": "de keuze om nieuwe tickets niet te delen met de standaardcontactgroep van de klant (deze borden komen aan met delen ingeschakeld)",
         "calendar": "agenda waarin ze staan",
         "document_template": "documentsjabloon waarmee ze zijn gemaakt",
+        "shared_audience": "het delen met de IT van de klant (deze documenten komen aan als alleen zichtbaar voor uw team)",
         "service_request": "serviceaanvraagvoorwaarde",
         "provider_offer_costs": "kosten die handmatig of uit een bestand zijn ingevoerd voor aanbiedingen van een verbonden provider",
         "provider_cost_calculations": "prijzen die zijn berekend met de kosten van een verbonden provider",
