@@ -31,6 +31,10 @@ it.each([
     ...base,
     layout: { id: 'logo', type: 'image', src: { type: 'literal', value: 'file:///sample.png' } },
   }, 'layout.src'],
+  [{
+    ...base,
+    layout: { id: 'logo', type: 'image', src: { type: 'literal', value: 'data:image/svg+xml;base64,PHN2Zy8+' } },
+  }, 'layout.src'],
 ] as const)('rejects invalid invoice AST fields consistently in save and preview', async (ast, path) => {
   const templateAst = ast as TemplateAst;
   const saved = await saveInvoiceTemplate({ name: 'Template', templateAst } as IInvoiceTemplate);

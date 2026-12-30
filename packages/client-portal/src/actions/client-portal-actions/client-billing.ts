@@ -895,16 +895,6 @@ export interface ClientInvoicePreviewData {
   template: IInvoiceTemplate | null;
 }
 
-/**
- * Invoice + resolved template for the portal preview, with the template logo
- * and designer-picked images already inlined as `data:` URIs.
- *
- * The browser cannot fetch those images itself: `/api/documents/view/<id>`
- * only serves a portal user their own client's documents, and the logo and
- * designer images belong to the MSP's own company. They are read here, after
- * the invoice access check, with the tenant applied explicitly. The documents
- * route guard is intentionally unchanged.
- */
 export const getClientInvoicePreview = withAuth(async (user, { tenant }, invoiceId: string): Promise<ClientBillingActionResult<ClientInvoicePreviewData>> => {
   const knex = await getConnection(tenant);
 
@@ -942,32 +932,9 @@ export const getClientInvoicePreview = withAuth(async (user, { tenant }, invoice
       : undefined;
     const template = resolvedTemplate || templates.find((entry) => entry.isStandard) || templates[0] || null;
 
-    // Loaded on demand: the template renderer module is heavy and only this action needs it.
-    //
-    // Only MSP-authored image fields are inlined: the tenant logo binding and
-    // the src of image nodes in the template. The rest of the invoice (client
-    // name, address, line descriptions, notes) can be edited by the portal
-    // user, so resolving document URLs found there would let them read any
-    // image in the tenant by file id.
-    //
-    // An image that cannot be inlined (missing, not an image, too large) is
-    // dropped rather than left as a URL: the browser would only get a 403 for
-    // it and render a broken image.
-    const { withTemplateImageResolver, inlineTemplateImageSources } = await import('@alga-psa/billing/lib/invoice-template-ast/server-render');
-    const [logoUrl, inlinedTemplateAst] = await withTemplateImageResolver({ knex, tenant, principal: user }, async (resolve) => {
-      const logo = invoice.tenantClient?.logoUrl;
-      const logoUrl = typeof logo === 'string' ? await resolve(logo) : null;
-      const ast = template?.templateAst ? await inlineTemplateImageSources(template.templateAst, resolve) : null;
-      return [logoUrl, ast] as const;
-    });
-    const inlinedInvoice: InvoiceViewModel = invoice.tenantClient
-      ? { ...invoice, tenantClient: { ...invoice.tenantClient, logoUrl: (logoUrl as string | null | undefined) ?? null } }
-      : invoice;
-    const inlinedTemplate: IInvoiceTemplate | null = template
-      ? { ...template, templateAst: template.templateAst ? inlinedTemplateAst : template.templateAst }
-      : null;
-
-    return { invoice: inlinedInvoice, template: inlinedTemplate };
+    // Keep image references through AST validation. The final render resolves
+    // the actual image expressions with the viewer's principal and one asset budget.
+    return { invoice, template };
   } catch (error) {
     const expected = billingActionErrorFrom(error);
     if (expected) {

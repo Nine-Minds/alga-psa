@@ -597,7 +597,7 @@ export const renderTemplateOnServer = withAuth(async (
           buildTemplateHtmlDocument(localized.ast, { html, css, locale: localized.locale }, { title: 'Invoice preview' }),
           localized.ast,
         );
-        return { html, css, documentHtml: paginated.html };
+        return { html, css, documentHtml: paginated.pageCount > 0 ? paginated.html : undefined };
 
     } catch (error: any) {
         console.error(`[Server Action] Error rendering template ${templateId}:`, error);

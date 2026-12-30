@@ -24,6 +24,8 @@ interface PreviewSheetFrameProps {
   /** Reports the applied scale (for the zoom control's label), or null when the HTML has no sheet. */
   onScaleChange?: (scale: number | null) => void;
   automationId?: string;
+  /** Expand a continuous document so the surrounding preview pane can scroll it. */
+  fitContent?: boolean;
 }
 
 /**
@@ -31,9 +33,9 @@ interface PreviewSheetFrameProps {
  * prints on — one cell for a label, one per printed page for a document — and this frame zooms them
  * (fit or 100%) and sizes itself to the result, so a 4 x 2 in label shows as a label instead of a
  * speck in the corner of a full-width page, and a quote shows as the pages it will be read as.
- * HTML without a sheet keeps the plain fixed-height frame.
+ * HTML without a sheet uses a fixed height unless the caller requests content height.
  */
-export function PreviewSheetFrame({ html, title, zoomMode, onScaleChange, automationId }: PreviewSheetFrameProps) {
+export function PreviewSheetFrame({ html, title, zoomMode, onScaleChange, automationId, fitContent = false }: PreviewSheetFrameProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [frameHeight, setFrameHeight] = useState<number>(FIT_HEIGHT_PX);
@@ -67,21 +69,21 @@ export function PreviewSheetFrame({ html, title, zoomMode, onScaleChange, automa
       onScaleChangeRef.current?.(scale);
       setHasSheet(true);
     } else {
-      // Unframed document (or not loaded yet): the fixed-height white frame the preview always had.
+      // Continuous invoice previews let the surrounding pane handle scrolling.
       onScaleChangeRef.current?.(null);
       setHasSheet(false);
-      setFrameHeight(FIT_HEIGHT_PX);
-      return;
+      if (!fitContent) {
+        setFrameHeight(FIT_HEIGHT_PX);
+        return;
+      }
     }
     // Measure the body, not the root: the root's scrollHeight never drops below the frame's own height,
     // so a frame sized from it could grow (100%) but never shrink back (fit).
     const root = doc.documentElement;
     const horizontalScrollbarPx = root.scrollWidth > root.clientWidth ? 18 : 0;
     const contentHeight = doc.body ? Math.ceil(doc.body.getBoundingClientRect().height) + horizontalScrollbarPx : 0;
-    if (contentHeight > 0) {
-      setFrameHeight(contentHeight);
-    }
-  }, [zoomMode]);
+    if (contentHeight > 0 || fitContent) setFrameHeight(Math.max(1, contentHeight));
+  }, [fitContent, zoomMode]);
 
   // A sheet wider than the pane (100% on a narrow screen) is dragged into view rather than chased
   // with a scrollbar that sits below every page of the document.

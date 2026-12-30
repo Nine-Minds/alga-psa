@@ -40,10 +40,12 @@ const ClientInvoicePreview: React.FC<ClientInvoicePreviewProps> = ({
   const [containerWidth, setContainerWidth] = useState<number>(0);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Track container width for dynamic scaling
+  const showPreview = !isLoading && !error && !!invoiceData && !!template;
+
+  // Track the scroll pane after the preview mounts.
   useEffect(() => {
     const container = containerRef.current;
-    if (!container) return;
+    if (!showPreview || !container || typeof ResizeObserver === 'undefined') return;
 
     const resizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {
@@ -53,7 +55,7 @@ const ClientInvoicePreview: React.FC<ClientInvoicePreviewProps> = ({
 
     resizeObserver.observe(container);
     return () => resizeObserver.disconnect();
-  }, []);
+  }, [showPreview]);
 
   // Load invoice data and template
   useEffect(() => {
@@ -68,8 +70,7 @@ const ClientInvoicePreview: React.FC<ClientInvoicePreviewProps> = ({
       setError(null);
 
       try {
-        // One server action resolves the invoice and its template and inlines
-        // the logo / designer images, which the browser cannot fetch itself.
+        // The final template render resolves image references for this viewer.
         const preview = await getClientInvoicePreview(invoiceId);
 
         if (isBillingActionError(preview)) {
@@ -103,11 +104,9 @@ const ClientInvoicePreview: React.FC<ClientInvoicePreviewProps> = ({
     loadData();
   }, [invoiceId, t]);
 
-  // Calculate scale based on container width
-  // Standard US Letter size is 8.5" x 11" = 816px x 1056px at 96 DPI
-  const baseInvoiceWidth = 816;
-  const baseInvoiceHeight = 1100;
-  const scale = containerWidth > 0 ? Math.min(containerWidth / baseInvoiceWidth, 1) : 1;
+  // US Letter at 96 DPI plus the paper shell's two 12px gutters.
+  const paperShellWidth = 840;
+  const scale = containerWidth > 0 ? Math.min(containerWidth / paperShellWidth, 1) : 1;
 
   if (isLoading) {
     return (
@@ -134,36 +133,15 @@ const ClientInvoicePreview: React.FC<ClientInvoicePreviewProps> = ({
   }
 
   return (
-    <div ref={containerRef} className={className}>
-      <div
-        className="overflow-auto"
-        style={{
-          maxHeight: '600px',
-        }}
-      >
-        <div
-          style={{
-            width: `${baseInvoiceWidth * scale}px`,
-            height: `${baseInvoiceHeight * scale}px`,
-          }}
-        >
-          <div
-            style={{
-              transform: `scale(${scale})`,
-              transformOrigin: 'top left',
-              width: `${baseInvoiceWidth}px`,
-              transition: 'transform 0.2s ease-out',
-            }}
-          >
-            <PaperInvoice>
-              <TemplateRenderer
-                template={template}
-                invoiceData={invoiceData}
-                invoiceId={invoiceId}
-              />
-            </PaperInvoice>
-          </div>
-        </div>
+    <div ref={containerRef} className={`overflow-auto ${className}`} style={{ maxHeight: '600px' }}>
+      <div style={{ zoom: scale, width: paperShellWidth }}>
+        <PaperInvoice>
+          <TemplateRenderer
+            template={template}
+            invoiceData={invoiceData}
+            invoiceId={invoiceId}
+          />
+        </PaperInvoice>
       </div>
     </div>
   );

@@ -6,11 +6,10 @@ import type { TemplateEvaluationResult } from './evaluator';
 import { renderEvaluatedTemplateAst } from './react-renderer';
 import { localizeTemplateAstForLocale } from './i18nLabels';
 import { tenantDb, withTransaction } from '@alga-psa/db';
-import { escapeStyleElementText } from './templateCss';
+import { buildRenderDocument } from './renderDocument';
 import {
   fetchPublicRenderImage,
   MAX_RENDER_IMAGE_BYTES,
-  RENDER_DOCUMENT_CSP,
   sniffImageMime,
   readBoundedRenderAsset,
   withRenderAssetResolver,
@@ -29,14 +28,6 @@ import { PDF_FONT_FACE_CSS } from '../pdf-fonts';
 import { StorageProviderFactory } from '@alga-psa/storage';
 import { isProductArtifact } from '@alga-psa/storage/productArtifacts';
 import type { FileStore } from '@alga-psa/storage';
-
-const escapeHtml = (value: string): string =>
-  value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 
 export interface TemplateHtmlDocumentOptions {
   title?: string;
@@ -161,21 +152,6 @@ export async function withTemplateImageResolver<T>(
   );
 }
 
-export async function inlineTemplateImageSources<T>(ast: T, resolve: TemplateImageResolver): Promise<T> {
-  const copy = structuredClone(ast);
-  const walk = async (value: unknown): Promise<void> => {
-    if (value === null || typeof value !== 'object') return;
-    const node = value as Record<string, unknown>;
-    if (node.type === 'image') {
-      const src = node.src as { type?: string; value?: unknown } | undefined;
-      if (src?.type === 'literal' && typeof src.value === 'string') src.value = (await resolve(src.value)) ?? '';
-    }
-    for (const child of Object.values(node)) await walk(child);
-  };
-  await walk(copy);
-  return copy;
-}
-
 export async function renderTemplateWithAssets(
   ast: TemplateAst,
   evaluation: TemplateEvaluationResult,
@@ -255,7 +231,6 @@ export const buildTemplateHtmlDocument = (
   options: TemplateHtmlDocumentOptions = {}
 ): string => {
   const { html, css, locale } = fragment;
-  const title = escapeHtml(options.title ?? 'Invoice');
   // Custom page size: emit a real @page rule (preferCSSPageSize makes Chromium honour it).
   const customPageCss = resolveCustomPageCssFromAst(ast);
   // The page box carries the margin for every page of a document, so the markup carries none.
@@ -263,25 +238,10 @@ export const buildTemplateHtmlDocument = (
   const previewSheetCss = options.previewSheet ? buildPreviewSheetCss(options.previewSheet) : null;
   const additionalCss = [customPageCss, printGeometryCss, options.additionalCss, previewSheetCss].filter(Boolean).join('\n');
   const bodyHtml = options.previewSheet ? wrapInPreviewSheet(html, options.previewSheet) : html;
-  const bodyClassName = options.bodyClassName ? ` class="${escapeHtml(options.bodyClassName)}"` : '';
-
-  return `<!doctype html>
-<html lang="${escapeHtml(locale ?? 'en')}">
-  <head>
-    <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="${RENDER_DOCUMENT_CSP}" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>${title}</title>
-    <style>
-${PDF_FONT_FACE_CSS}
-${escapeStyleElementText(css)}
-${escapeStyleElementText(additionalCss)}
-    </style>
-  </head>
-  <body${bodyClassName}>
-${bodyHtml}
-  </body>
-</html>`;
+  return buildRenderDocument(
+    { html: bodyHtml, css, locale },
+    { title: options.title ?? 'Invoice', bodyClassName: options.bodyClassName, additionalCss, fontCss: PDF_FONT_FACE_CSS },
+  );
 };
 
 export const renderTemplateAstHtmlDocument = async (

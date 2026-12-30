@@ -179,6 +179,10 @@
       "import": "./dist/context/DocumentsCrossFeatureContext.js",
       "types": "./src/context/DocumentsCrossFeatureContext.ts"
     },
+    "./rendering/renderDocumentCsp": {
+      "import": "./dist/lib/rendering/renderDocumentCsp.js",
+      "types": "./src/lib/rendering/renderDocumentCsp.ts"
+    },
     "./rendering/isolatedRendering": {
       "import": "./dist/lib/rendering/isolatedRendering.js",
       "types": "./src/lib/rendering/isolatedRendering.ts"

@@ -6,9 +6,10 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ClientInvoicePreview from './ClientInvoicePreview';
 
-const LOGO_DATA_URI = 'data:image/png;base64,iVBORw0KGgo=';
+const LOGO_REFERENCE = '/api/documents/view/aaaa1111-0000-4000-8000-000000000001?t=123';
+const IMAGE_REFERENCE = '/api/documents/view/bbbb2222-0000-4000-8000-000000000002';
 
-const mocks = vi.hoisted(() => ({ getClientInvoicePreview: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getClientInvoicePreview: vi.fn(), templateRenderer: vi.fn() }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({ t: (_key: string, opts?: { defaultValue?: string }) => opts?.defaultValue ?? _key }),
@@ -20,9 +21,10 @@ vi.mock('@alga-psa/client-portal/actions', () => ({
 
 vi.mock('@alga-psa/billing/components', () => ({
   PaperInvoice: ({ children }: any) => <div>{children}</div>,
-  TemplateRenderer: ({ invoiceData }: any) => (
-    <img alt="template logo" src={invoiceData?.tenantClient?.logoUrl ?? ''} />
-  ),
+  TemplateRenderer: (props: unknown) => {
+    mocks.templateRenderer(props);
+    return <div>Invoice renderer</div>;
+  },
 }));
 
 vi.mock('@alga-psa/ui/components/Skeleton', () => ({
@@ -38,8 +40,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('ClientInvoicePreview inlined images', () => {
-  it('renders an <img> whose src is the inlined data URI from the action', async () => {
+describe('ClientInvoicePreview image references', () => {
+  it('passes stored logo and designer image references to the final renderer', async () => {
     mocks.getClientInvoicePreview.mockResolvedValue({
       invoice: {
         invoice_id: 'inv-1',
@@ -52,15 +54,29 @@ describe('ClientInvoicePreview inlined images', () => {
         total_amount: 0,
         currency_code: 'USD',
         client: { name: 'Acme', address: '1 Main' },
-        tenantClient: { name: 'MSP', address: null, logoUrl: LOGO_DATA_URI },
+        tenantClient: { name: 'MSP', address: null, logoUrl: LOGO_REFERENCE },
         invoice_charges: [],
       },
-      template: { template_id: 'tpl-1', template_name: 'Std', isStandard: true },
+      template: {
+        template_id: 'tpl-1',
+        templateAst: { layout: { children: [
+          { type: 'image', src: { type: 'literal', value: IMAGE_REFERENCE } },
+        ] } },
+      },
     });
 
     render(<ClientInvoicePreview invoiceId="inv-1" />);
 
-    const img = await screen.findByAltText('template logo');
-    expect(img).toHaveAttribute('src', LOGO_DATA_URI);
+    await screen.findByText('Invoice renderer');
+    expect(mocks.templateRenderer).toHaveBeenLastCalledWith(expect.objectContaining({
+      invoiceId: 'inv-1',
+      invoiceData: expect.objectContaining({ tenantClient: expect.objectContaining({ logoUrl: LOGO_REFERENCE }) }),
+      template: expect.objectContaining({
+        templateAst: { layout: { children: [
+          { type: 'image', src: { type: 'literal', value: IMAGE_REFERENCE } },
+        ] } },
+      }),
+    }));
+    expect(screen.queryByRole('img')).toBeNull();
   });
 });

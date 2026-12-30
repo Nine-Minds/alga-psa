@@ -18,3 +18,17 @@ it('keeps script execution out of preview frames and measures the document on lo
   fireEvent.load(frame);
   expect(parseInt(frame.style.height, 10)).toBeGreaterThanOrEqual(672);
 });
+
+it('measures continuous previews and shrinks the frame on a subsequent load', () => {
+  render(<PreviewSheetFrame html="<main>Invoice</main>" title="Continuous preview" zoomMode="fit" fitContent />);
+  const frame = screen.getByTitle('Continuous preview') as HTMLIFrameElement;
+  const body = frame.contentDocument!.body;
+  const rect = body.getBoundingClientRect();
+  body.getBoundingClientRect = () => ({ ...rect, height: 1816.5 });
+  fireEvent.load(frame);
+  expect(frame.style.height).toBe('1817px');
+
+  body.getBoundingClientRect = () => ({ ...rect, height: 292 });
+  fireEvent.load(frame);
+  expect(frame.style.height).toBe('292px');
+});

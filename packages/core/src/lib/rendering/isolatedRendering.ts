@@ -6,6 +6,9 @@ import valueParser from 'postcss-value-parser';
 import { fetchPublicBytes, type FetchPublicBytesOptions } from '../net/safeFetch';
 import logger from '../logger';
 import { awaitWithAbort } from '../net/awaitWithAbort';
+import { RENDER_DOCUMENT_CSP } from './renderDocumentCsp';
+
+export { RENDER_DOCUMENT_CSP } from './renderDocumentCsp';
 
 /** These flags close Chromium's speculative connection path as well as page requests. */
 export const ISOLATED_RENDERER_BROWSER_ARGS = [
@@ -629,9 +632,6 @@ export interface IsolatedBrowserProvider {
   getBrowser(): Promise<Browser>;
   releaseBrowser(browser: Browser): Promise<void>;
 }
-
-export const RENDER_DOCUMENT_CSP =
-  "default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'";
 
 interface IsolatedPageOptions extends IsolatedRenderingOptions {
   /** Allow DevTools-injected code to use DOM callbacks after safe markup has loaded under CSP. */
