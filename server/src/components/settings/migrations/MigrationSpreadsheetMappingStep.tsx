@@ -19,6 +19,7 @@ import { spreadsheetFieldLabel } from './spreadsheetMappingLabels';
 /** The answer of /api/migrations/jobs/inspect. */
 export interface SpreadsheetColumns {
   headers: string[];
+  sourceHeaders: string[];
   sampleRows: Array<Record<string, string>>;
   mapping: Record<string, string>;
   proposalSource?: 'saved';

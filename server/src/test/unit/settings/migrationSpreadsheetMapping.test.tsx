@@ -71,6 +71,7 @@ async function openStep(entityType: string) {
 
 const CONTACTS = {
   headers: ['Spalte 1', 'Spalte 2', 'Lieblingsfarbe'],
+  sourceHeaders: ['Spalte 1', '', 'Spalte 2', 'Lieblingsfarbe'],
   sampleRows: [{ 'Spalte 1': 'Jörg Müller', 'Spalte 2': 'joerg@example.com', Lieblingsfarbe: 'blau' }],
   mapping: {},
   format: { encoding: 'windows-1252', delimiter: ';', decimalMark: 'comma' },
@@ -106,6 +107,7 @@ describe('matching the columns of a spreadsheet', () => {
       fileIds: ['file-1'], sourceType: 'generic', entityType: 'contacts',
       columnMapping: { 'Spalte 1': 'full_name', 'Spalte 2': 'email' },
       spreadsheetHeaders: CONTACTS.headers,
+      spreadsheetSourceHeaders: CONTACTS.sourceHeaders,
     });
   });
 
@@ -240,5 +242,6 @@ describe('matching the columns of a spreadsheet', () => {
     expect(requests('/api/migrations/jobs/inspect')).toHaveLength(0);
     expect(jobBody()).not.toHaveProperty('columnMapping');
     expect(jobBody()).not.toHaveProperty('spreadsheetHeaders');
+    expect(jobBody()).not.toHaveProperty('spreadsheetSourceHeaders');
   });
 });

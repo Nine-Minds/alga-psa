@@ -552,7 +552,11 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
           fileIds: uploaded.map((file) => file.file_id),
           ...(excludeRecordTypes.length ? { excludeRecordTypes } : {}),
           sourceType,
-          ...(sourceType === 'generic' ? { entityType, ...(columns ? { columnMapping: columns.mapping, spreadsheetHeaders: columns.read.headers } : {}) }
+          ...(sourceType === 'generic' ? { entityType, ...(columns ? {
+            columnMapping: columns.mapping,
+            spreadsheetHeaders: columns.read.headers,
+            spreadsheetSourceHeaders: columns.read.sourceHeaders,
+          } : {}) }
             : sourceType === 'amp' ? {} : { sourceAccountKey: sourceAccount }),
         }),
       });

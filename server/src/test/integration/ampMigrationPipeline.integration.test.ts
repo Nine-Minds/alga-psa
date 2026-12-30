@@ -724,10 +724,17 @@ describe('AMP migration pipeline integration', () => {
       expect(response.status, JSON.stringify(result)).toBe(200);
       return result;
     };
-    const confirm = async (fileId: string, columnMapping?: Record<string, string>, spreadsheetHeaders?: string[]) => {
+    const confirm = async (
+      fileId: string,
+      columnMapping?: Record<string, string>,
+      columns?: { headers: string[]; sourceHeaders: string[] },
+    ) => {
       const response = await start(new Request('http://test/api/migrations/jobs', {
         method: 'POST',
-        body: JSON.stringify({ fileIds: [fileId], sourceType: 'generic', entityType: 'contacts', columnMapping, spreadsheetHeaders }),
+        body: JSON.stringify({
+          fileIds: [fileId], sourceType: 'generic', entityType: 'contacts', columnMapping,
+          spreadsheetHeaders: columns?.headers, spreadsheetSourceHeaders: columns?.sourceHeaders,
+        }),
       }));
       const result = await response.json();
       expect(response.status, JSON.stringify(result)).toBe(201);
@@ -765,7 +772,7 @@ describe('AMP migration pipeline integration', () => {
       expect(await profiles()).toEqual([]);
 
       const firstMapping = { Name: 'first_name', Email: 'email', ['__proto__']: 'phone' };
-      await confirm(fileId, firstMapping, inspection.headers);
+      await confirm(fileId, firstMapping, inspection);
       const [saved] = await profiles();
       expect(saved).toMatchObject({ tenant: tenantId, entity_type: 'contacts' });
       expect(await readColumns(spreadsheet)).toMatchObject({
@@ -784,7 +791,7 @@ describe('AMP migration pipeline integration', () => {
       sessionUser.value = { tenant: tenantId, user_id: ownerUserId };
 
       const revised = { Name: 'last_name', Email: 'email' };
-      await confirm(fileId, revised, inspection.headers);
+      await confirm(fileId, revised, inspection);
       expect(await profiles()).toEqual([expect.objectContaining({
         migration_mapping_profile_id: saved.migration_mapping_profile_id,
       })]);
@@ -800,6 +807,22 @@ describe('AMP migration pipeline integration', () => {
       ]);
       expect(await readColumns(spreadsheet)).toMatchObject({ proposalSource: 'saved', mapping: revised });
 
+      await profiles().where({ name: saved.name }).update({ mapping: JSON.stringify({ '88': 'phone', '0': 'obsolete' }) });
+      expect(await readColumns(spreadsheet)).toMatchObject({ mapping: inferred });
+      expect(await readColumns(spreadsheet)).not.toHaveProperty('proposalSource');
+
+      const repeated = 'Name,Name,Email\nAlex,Sample,alex@example.invalid\n';
+      const repeatedColumns = await readColumns(repeated);
+      const repeatedId = await completedUpload('repeated.csv', repeated);
+      const workbookMapping = { Name: 'first_name', Name_1: 'last_name', Email: 'email' };
+      await confirm(repeatedId, workbookMapping, repeatedColumns);
+      expect(await readColumns(repeated.replace('Name,Name,Email', 'Name,name,Email'))).toMatchObject({
+        proposalSource: 'saved', mapping: { Name: 'first_name', name: 'last_name', Email: 'email' },
+      });
+      for (const literal of ['Name,Name_1,Email', 'Email,Name,Name']) {
+        expect(await readColumns(repeated.replace('Name,Name,Email', literal))).not.toHaveProperty('proposalSource');
+      }
+
       const workbook = new ExcelJS.Workbook();
       workbook.addWorksheet('Contacts').addRows([
         ['Name', 'Name', 'Email'],
@@ -808,12 +831,12 @@ describe('AMP migration pipeline integration', () => {
       const xlsx = new Uint8Array(await workbook.xlsx.writeBuffer());
       const inspectedWorkbook = await readColumns(xlsx);
       expect(inspectedWorkbook).toMatchObject({
-        headers: ['Name', 'Name_1', 'Email'],
+        headers: ['Name', 'Name_1', 'Email'], sourceHeaders: ['Name', 'Name', 'Email'],
         sampleRows: [{ Name: 'Alex', Name_1: 'Sample', Email: 'alex@example.invalid' }],
+        proposalSource: 'saved', mapping: workbookMapping,
       });
       const workbookId = await completedUpload('contacts.xlsx', xlsx);
-      const workbookMapping = { Name: 'first_name', Name_1: 'last_name', Email: 'email' };
-      const migrationJobId = await confirm(workbookId, workbookMapping, inspectedWorkbook.headers);
+      const migrationJobId = await confirm(workbookId, inspectedWorkbook.mapping, inspectedWorkbook);
       await handleMigrationPrepareJob(uuidv4(), { tenantId, userId: ownerUserId, migrationJobId });
       const prepared = await tenantTable(tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId }).first();
       if (prepared.source_file_id) storedIds.push(prepared.source_file_id);

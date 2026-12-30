@@ -41,6 +41,7 @@ import {
   AUTOMATIC_SPREADSHEET_PROFILE_NAME,
   mappingForSpreadsheetProfile,
   spreadsheetHeaderSignature,
+  type SpreadsheetProfileHeaders,
 } from './spreadsheetMappingProfiles';
 import { isMigrationSourceType, type MigrationSourceType } from './types';
 
@@ -56,6 +57,8 @@ export interface CreateMigrationJobInput {
   columnMapping?: unknown;
   /** Complete ordered headers from inspection, including columns the user did not map. */
   spreadsheetHeaders?: unknown;
+  /** Physical labels from inspection, before suffixing, including blank positions. */
+  spreadsheetSourceHeaders?: unknown;
   /** A new connection to save and pull from (FR20). Never with `fileIds`. */
   connection?: unknown;
   /** A connection already saved for this tenant. Never with `fileIds`. */
@@ -181,17 +184,27 @@ function requireColumnMapping(sourceType: MigrationSourceType, input: CreateMigr
   return mapping as Record<string, string>;
 }
 
-function confirmedSpreadsheetHeaders(input: unknown, mapping: Record<string, string> | null): string[] | undefined {
-  if (input === undefined || !mapping) return undefined;
-  if (!Array.isArray(input) || input.length === 0
-    || !input.every((header) => typeof header === 'string' && header.trim())) {
-    throw new MspManagerUploadError('AMP_SPREADSHEET_MAPPING_INVALID');
+function confirmedSpreadsheetHeaders(
+  headers: unknown,
+  sourceHeaders: unknown,
+  mapping: Record<string, string> | null,
+): SpreadsheetProfileHeaders | undefined {
+  if (!mapping || (headers === undefined && sourceHeaders === undefined)) return undefined;
+  const invalid = () => new MspManagerUploadError('AMP_SPREADSHEET_MAPPING_INVALID');
+  if (!Array.isArray(headers) || headers.length === 0
+    || !headers.every((header) => typeof header === 'string' && header.trim())) throw invalid();
+
+  const displayHeaders = new Set(headers);
+  if (displayHeaders.size !== headers.length || !Object.keys(mapping).every((header) => displayHeaders.has(header))) {
+    throw invalid();
   }
-  const headers = new Set(input);
-  if (headers.size !== input.length || !Object.keys(mapping).every((header) => headers.has(header))) {
-    throw new MspManagerUploadError('AMP_SPREADSHEET_MAPPING_INVALID');
-  }
-  return input;
+  // Older clients can confirm an import without the original labels, but
+  // display keys alone do not provide a safe identity for a saved profile.
+  if (sourceHeaders === undefined) return undefined;
+  if (!Array.isArray(sourceHeaders)
+    || !sourceHeaders.every((header) => typeof header === 'string')
+    || sourceHeaders.filter((header) => header.trim()).length !== headers.length) throw invalid();
+  return { headers, sourceHeaders };
 }
 
 export async function createMigrationJob(
@@ -224,7 +237,7 @@ export async function createMigrationJob(
     : requestedPullOptions(sourceType, { excludeRecordTypes: rawTypes }).excludeRecordTypes;
   validateFileSet(sourceType, files, input.entityType, excludeRecordTypes);
   const columnMapping = requireColumnMapping(sourceType, input);
-  const headers = confirmedSpreadsheetHeaders(input.spreadsheetHeaders, columnMapping);
+  const headers = confirmedSpreadsheetHeaders(input.spreadsheetHeaders, input.spreadsheetSourceHeaders, columnMapping);
 
   const sourceExport =
     sourceType === 'mspmanager-odata' ||
@@ -286,7 +299,7 @@ export async function createMigrationJob(
     try {
       await saveMigrationMappingProfile({
         entityType: input.entityType as SpreadsheetEntityType,
-        sourceSignature: spreadsheetHeaderSignature(headers),
+        sourceSignature: spreadsheetHeaderSignature(headers.sourceHeaders),
         name: AUTOMATIC_SPREADSHEET_PROFILE_NAME,
         mapping: mappingForSpreadsheetProfile(headers, columnMapping),
       });

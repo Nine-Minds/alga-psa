@@ -62,8 +62,8 @@ export async function POST(request: Request) {
       if ('error' in inspection) return NextResponse.json(inspection, { status: 400 });
       const { knex } = await createTenantKnex(tenant);
       const defaultCurrency = await resolveConfiguredTenantCurrency(knex, tenant);
-      const profiles = await listMigrationMappingProfiles(entityType, spreadsheetHeaderSignature(inspection.headers), 'manage');
-      const saved = findSavedSpreadsheetMapping(entityType, inspection.headers, inspection.mapping, profiles);
+      const profiles = await listMigrationMappingProfiles(entityType, spreadsheetHeaderSignature(inspection.sourceHeaders), 'manage');
+      const saved = findSavedSpreadsheetMapping(entityType, inspection, inspection.mapping, profiles);
       return NextResponse.json({
         ...inspection,
         ...(saved ? { mapping: saved, inferredMapping: inspection.mapping, proposalSource: 'saved' } : {}),

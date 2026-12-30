@@ -42,8 +42,10 @@ When you confirm a mapping and start a spreadsheet import in **Settings →
 Imports & Exports**, Alga remembers the mapping. A later upload proposes the
 latest confirmed mapping for the same tenant, record type, and ordered list of
 headers. Header matching ignores case and surrounding whitespace. Adding,
-removing, or reordering columns changes the match, including columns you left
-unmapped.
+removing, or reordering columns changes the match, including blank columns and
+columns you left unmapped. Repeated headers match by position. For example,
+`Name, Name, Email` and `Name, name, Email` share a mapping, while a file
+with a literal `Name_1` in the second column has its own mapping.
 
 The mapping step labels the proposal **Saved mapping**. Select **Reset to
 automatic** to restore the mapping inferred from the current spreadsheet.

@@ -292,6 +292,27 @@ describe('migration job creation endpoint', () => {
       expect(hoisted.inserted[1]).not.toHaveProperty('column_mapping');
     });
 
+    it('accepts older display-only confirmations without saving an ambiguous profile', async () => {
+      const { saveMigrationMappingProfile } = await import('@/lib/migrations/migrationActions');
+      vi.mocked(saveMigrationMappingProfile).mockClear();
+      const response = await create({
+        columnMapping: { Name: 'full_name', Email: 'email' },
+        spreadsheetHeaders: ['Name', 'Email'],
+      });
+      expect(response.status).toBe(201);
+      expect(saveMigrationMappingProfile).not.toHaveBeenCalled();
+    });
+
+    it('rejects source labels that cannot align with the display headers', async () => {
+      const response = await create({
+        columnMapping: { Name: 'full_name', Email: 'email' },
+        spreadsheetHeaders: ['Name', 'Email'],
+        spreadsheetSourceHeaders: ['Name', ''],
+      });
+      expect(response.status).toBe(400);
+      expect(hoisted.inserted).toHaveLength(0);
+    });
+
     it('does not remember a mapping for a job that could not be scheduled', async () => {
       const { saveMigrationMappingProfile } = await import('@/lib/migrations/migrationActions');
       vi.mocked(saveMigrationMappingProfile).mockClear();
@@ -299,6 +320,7 @@ describe('migration job creation endpoint', () => {
       const response = await create({
         columnMapping: { Name: 'full_name', Email: 'email' },
         spreadsheetHeaders: ['Name', 'Email', 'Unused'],
+        spreadsheetSourceHeaders: ['Name', '', 'Email', 'Unused'],
       });
       expect(response.status).toBe(400);
       expect(saveMigrationMappingProfile).not.toHaveBeenCalled();
