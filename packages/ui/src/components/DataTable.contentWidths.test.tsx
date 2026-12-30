@@ -3,9 +3,11 @@ import React from 'react';
 import { act, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Card } from './Card';
+import { CustomTabs } from './CustomTabs';
 import { DataTable } from './DataTable';
 import { ListCard, ListCardBody, ListToolbarRow, ListToolbarSurface } from './ListToolbar';
 import { SettingsSection } from './SettingsSection';
+import { Tabs, TabsContent } from './Tabs';
 import type { ColumnDefinition } from '@alga-psa/types';
 
 vi.mock('../lib/i18n/client', () => ({
@@ -174,6 +176,44 @@ describe('DataTable content widths', () => {
     rerender(inList(<p>Loading</p>));
     await Promise.resolve();
     expect(askedWidth(card())).toBe('700px');
+  });
+
+  const tabbed = {
+    Tabs: (tab: string, brackets: React.ReactNode) => (
+      <Tabs value={tab} onValueChange={() => {}}>
+        <TabsContent value="details"><p>Details</p></TabsContent>
+        <TabsContent value="brackets">{brackets}</TabsContent>
+      </Tabs>
+    ),
+    CustomTabs: (tab: string, brackets: React.ReactNode) => (
+      <CustomTabs value={tab} tabs={[
+        { id: 'details', label: 'Details', content: <p>Details</p> },
+        { id: 'brackets', label: 'Brackets', content: brackets },
+      ]} />
+    ),
+  };
+  it.each(Object.entries(tabbed))('opens the card again on a tab without a table (%s)', async (_name, tabs) => {
+    const { rerender } = render(<Card>{tabs('details', ui())}</Card>);
+    const card = document.querySelector<HTMLElement>('[data-card]')!;
+    const show = async (tab: string, brackets: React.ReactNode) => {
+      rerender(<Card>{tabs(tab, brackets)}</Card>);
+      await Promise.resolve();
+      return askedWidth(card);
+    };
+    expect(askedWidth(card)).toBe('');
+    expect(await show('brackets', ui())).toBe('700px');
+    expect(await show('details', ui())).toBe('');
+    expect(await show('brackets', ui())).toBe('700px');
+    // The last row is deleted, then the tab is left.
+    expect(await show('brackets', <p>No brackets</p>)).toBe('700px');
+    expect(await show('details', <p>No brackets</p>)).toBe('');
+  });
+
+  it('keeps the width on another tab when the table stands outside the tabs', async () => {
+    const { rerender } = render(<Card>{ui()}{tabbed.Tabs('brackets', null)}</Card>);
+    rerender(<Card>{ui()}{tabbed.Tabs('details', null)}</Card>);
+    await Promise.resolve();
+    expect(askedWidth(document.querySelector<HTMLElement>('[data-card]')!)).toBe('700px');
   });
 
   it('keeps room for the widest paging row, so turning the page moves no column', () => {

@@ -420,9 +420,11 @@ for every table, never on one screen.
   in it. Several tables in one card: the widest says how wide it is, and the others fill it. The page
   heading keeps the full width. The shared components do this; a screen sets no width, and draws no card
   of its own around a table: a box made of `rounded-lg border` or `shadow` does not follow. Do not put a
-  card around a card that holds a table. A view that takes the whole width (a calendar, groups) turns it
-  off with `data-list-card={undefined}` or `data-card={undefined}`. A `SettingsSection` keeps the width of
-  the groups around it, and only the frame ends.
+  card around a card that holds a table. While a spinner or "no results" stands in for the table, the
+  card keeps its width. Another tab (`Tabs`, `CustomTabs`) starts anew, so one without a table has the
+  full width. A view that takes the whole width (a calendar, groups) turns it off with
+  `data-list-card={undefined}` or `data-card={undefined}`. A `SettingsSection` keeps the width of the
+  groups around it, and only the frame ends.
 - **The floor.** The card is never narrower than its toolbar row and its paging row need on one line. The
   columns then share the rest, past their widest: by their declared percents, else by the same shares.
   The filters stand in a `ListToolbarRow`, also in a `Card`; a toolbar without one takes

@@ -1125,6 +1125,8 @@ Where the card ends, in px, on 2026-12-29 (the width of the frame, or of the lis
 - The asset list measures after its second load, which brings the patching and the system of a device.
 - A plain `Card` with a table ends with it too, also when it holds text or fields. So in a stack of cards
   the one with a short table is narrower than its neighbours, as on the tax page.
+- A card that holds tabs is as wide as the tab that is open needs: a tab without a table has the full
+  width, also after a tab with one (tax rate details, contracts).
 - Workflow events had one card for the filters and one for the table. It is one `ListCard` now.
 - Boxes drawn by hand around a table are a `Card` now: a license (its details too), a client's software,
   equipment, checklists, contacts and recurring tickets, the enrollments of a sequence, and the client part

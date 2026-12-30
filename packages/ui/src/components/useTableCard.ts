@@ -50,6 +50,21 @@ const setCardWidth = (card: HTMLElement) => {
   else card.style.setProperty(CARD_WIDTH, `${width}px`);
 };
 
+/**
+ * Another tab is another view: a card that holds the tabs drops the width it kept for a table of the tab
+ * before. For the components that draw tabs.
+ */
+export function useCardOfTab(tabsRef: RefObject<HTMLElement | null>, tab: string | undefined) {
+  useLayoutEffect(() => {
+    if (!tabsRef.current) return;
+    const card = findCard(tabsRef.current);
+    // After the table of the tab before is gone and one in this tab has asked, still before paint.
+    queueMicrotask(() => {
+      if (!asked.get(card)?.size) card.style.removeProperty(CARD_WIDTH);
+    });
+  }, [tabsRef, tab]);
+}
+
 /** The width in the layout, also in a dialog that is still scaling in. */
 const layoutWidth = (element: HTMLElement) => Number.parseFloat(getComputedStyle(element).width) || element.offsetWidth;
 
