@@ -113,11 +113,13 @@ const ClientContractLineDashboard: React.FC<ClientContractLineDashboardProps> = 
   {
     title: t('clientContractLineDashboard.invoiceNumber', { defaultValue: 'Invoice number' }),
     dataIndex: 'invoice_number',
+    kind: 'identifier',
     render: (value: string) => value || notAvailable,
   },
   {
     title: t('clientContractLineDashboard.status', { defaultValue: 'Status' }),
     dataIndex: 'status',
+    kind: 'status',
     keep: 3,
     render: (value: string) => value || notAvailable,
   },
@@ -164,11 +166,13 @@ const ClientContractLineDashboard: React.FC<ClientContractLineDashboardProps> = 
  {
    title: t('clientContractLineDashboard.serviceName', { defaultValue: 'Service' }),
    dataIndex: 'service_name',
+   kind: 'name',
    render: (value: string) => value || notAvailable,
  },
  {
    title: t('clientContractLineDashboard.totalDurationHours', { defaultValue: 'Hours' }),
    dataIndex: 'total_duration',
+   kind: 'number',
    render: (value: number) => {
      const hours = formatNumber(value / 60, HOURS_FORMAT);
      return <div className="text-right">{hours}</div>;
@@ -180,17 +184,20 @@ const ClientContractLineDashboard: React.FC<ClientContractLineDashboardProps> = 
 {
   title: t('clientContractLineDashboard.serviceName', { defaultValue: 'Service' }),
   dataIndex: 'service_name',
+  kind: 'name',
   render: (value: string) => value || notAvailable,
 },
 {
   title: t('clientContractLineDashboard.totalQuantity', { defaultValue: 'Quantity' }),
   dataIndex: 'total_quantity',
+  kind: 'number',
   keep: 1,
   render: (value: number) => <div className="text-right">{value}</div>,
 },
 {
   title: t('clientContractLineDashboard.unit', { defaultValue: 'Unit' }),
   dataIndex: 'unit_of_measure',
+  kind: 'text',
   keep: 2,
   render: (value: string | null) => value || notAvailable,
 },
