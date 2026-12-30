@@ -132,12 +132,14 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
     {
       title: t('common.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      kind: 'person',
       keep: 1,
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />,
     },
     {
       title: t('common.columns.title', { defaultValue: 'Title' }),
       dataIndex: 'title',
+      kind: 'name',
       keep: 4,
     },
     {
@@ -164,8 +166,8 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
     {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'quote_id',
+      kind: 'actions',
       keep: 'always',
-      width: '5%',
       render: (_: unknown, record: IQuoteListItem) => {
         const status = record.status as QuoteStatus;
 

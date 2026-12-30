@@ -318,11 +318,13 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
     {
       title: t('tax.thresholds.table.minAmount', { defaultValue: 'Min amount' }),
       dataIndex: 'min_amount',
+      kind: 'number',
       render: (value: number) => formatCurrency(value),
     },
     {
       title: t('tax.thresholds.table.maxAmount', { defaultValue: 'Max amount' }),
       dataIndex: 'max_amount',
+      kind: 'number',
       keep: 2,
       render: (value: number | null | undefined) =>
         value ? formatCurrency(value) : t('tax.thresholds.noLimit', { defaultValue: 'No limit' }),
@@ -330,12 +332,14 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
     {
       title: t('common.columns.rate', { defaultValue: 'Rate' }),
       dataIndex: 'rate',
+      kind: 'number',
       keep: 1,
       render: (value: number) => `${value}%`,
     },
     {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'actions',
+      kind: 'actions',
       render: (_: any, threshold: ITaxRateThreshold) => {
         if (isReadOnly) return null;
         return (
