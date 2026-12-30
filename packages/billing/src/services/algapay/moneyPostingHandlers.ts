@@ -2011,6 +2011,14 @@ async function applyRefundFailed(
 
 const DEFERRED_REFUND_KIND = 'refund_awaiting_identity';
 
+interface DeferredRefundResolution {
+  conflicting_success: DeferredRefundEvidence;
+  snapshot_reversal_id: string;
+  snapshot_generated_at: string;
+  request_id: string;
+  external_reference: string;
+}
+
 interface DeferredRefundEvidence {
   evidence: RefundEvidence;
   occurredAt: string;
@@ -2045,10 +2053,11 @@ async function postContradictoryRefund(
   // this entitlement while we decide whether its original correction is owed.
   const ledger = algapayAdjustmentTables(ctx.trx, ctx.tenant);
   const ids = { adjustment_id: adjustment.adjustment_id, leg_id: attempt.leg_id };
-  const [latest, replacement, correction] = await Promise.all([
+  const [latest, replacement, correction, leg] = await Promise.all([
     ledger.attempts().latest(ids.adjustment_id, ids.leg_id),
     ledger.legs().findOne({ adjustment_id: ids.adjustment_id, replaces_leg_id: ids.leg_id }),
     ledger.effects().findOne({ ...ids, effect_kind: 'consumed_adjustment' }),
+    ledger.legs().findOne(ids),
   ]);
   const failedReplacementAttempt = replacement?.kind === 'credit' && replacement.state === 'failed'
     ? await ledger.attempts().latest(ids.adjustment_id, replacement.leg_id)
@@ -2056,10 +2065,12 @@ async function postContradictoryRefund(
   const unfulfilledSuccessor = latest?.state === 'reserved' ||
     (replacement?.kind === 'credit' && ['reserved', 'processing'].includes(replacement.state)) ||
     (failedReplacementAttempt?.state === 'failed' && !failedReplacementAttempt.outcome_evidence?.release);
-  // An unsent successor still represents the original price correction.
-  // Preserve released, potentially transmitted and completed resolutions
-  // for finance review, including credit already issued.
-  const consumedCorrection = adjustment.mode !== 'repayment' && !correction && unfulfilledSuccessor
+  const outstandingOriginal = latest?.attempt_id === attempt.attempt_id && leg?.state === 'failed' &&
+    !replacement && !attempt.outcome_evidence?.release;
+  // The original price reduction is still owed while the failed entitlement
+  // remains reserved, including through an unsent or unfulfilled replacement.
+  const consumedCorrection = adjustment.mode !== 'repayment' && !correction &&
+    (outstandingOriginal || unfulfilledSuccessor)
     ? match : undefined;
   const outcome = await applyReversalCorrection(ctx, {
     ...evidence,
@@ -2141,7 +2152,7 @@ async function applyRefundEvidence(
 ): Promise<Exclude<AlgaPayEventHandlerOutcome, void>> {
   const { tenant, connectionId, trx } = ctx;
   const existing = await findTransactionIdentityInTx(trx, tenant, connectionId, incoming.transactionId);
-  const pendingSuccess = existing?.transaction_kind === 'refund_failed' && incoming.status === 'succeeded'
+  const pendingSuccess = existing?.transaction_kind === 'refund_failed'
     ? existing.metadata?.[DEFERRED_REFUND_SUCCESS] as DeferredRefundEvidence | undefined : undefined;
   const deferred = existing?.transaction_kind === DEFERRED_REFUND_KIND
     ? existing.metadata?.deferred_refund as DeferredRefundEvidence | undefined : undefined;
@@ -2204,7 +2215,7 @@ async function applyRefundEvidence(
     };
     primary = { ...incoming, status: deferred.evidence.status, snapshotReversalId: null };
   }
-  const pending = deferred ?? pendingSuccess;
+  const pending = deferred ?? (incoming.status === 'succeeded' ? pendingSuccess : undefined);
   const evidence = pending ? mergeRefundEvidence(pending.evidence, primary) : incoming;
   if (!evidence) return conflict();
 
@@ -2254,7 +2265,10 @@ async function applyRefundEvidence(
         // Serialize the new hold with credit issuance, which uses the invoice lock.
         await tenantDb(trx, tenant).table('invoices')
           .where({ invoice_id: correlation.delegation.invoice_id }).forUpdate().first('invoice_id');
-        if (!pendingSuccess) {
+        const resolutions = prior.deferred_success_resolutions as DeferredRefundResolution[] | undefined;
+        if (!pendingSuccess && !resolutions?.some(resolution =>
+          ctx.occurredAt.getTime() <= Date.parse(resolution.snapshot_generated_at) &&
+          mergeRefundEvidence(resolution.conflicting_success.evidence, evidence))) {
           await algapayTables(trx, tenant).transactionIdentities()
             .where({ connection_id: connectionId, transaction_id: evidence.transactionId })
             .update({
@@ -2336,6 +2350,50 @@ async function applyRefundEvidence(
           await ctx.tx.updateEventInboxStatus(tenant, connectionId, pendingSuccess.eventId, 'applied', ctx.clock());
         }
         return outcome;
+      }
+      if (pendingSuccess && evidence.status === 'failed' && existing.transaction_kind === 'refund_failed') {
+        const generatedAt = ctx.snapshotGeneratedAt;
+        const { requestId, externalReference } = evidence;
+        if (snapshotReversalId && recordedEvidence.snapshot_reversal_id &&
+          snapshotReversalId !== recordedEvidence.snapshot_reversal_id) return conflict();
+        const sameContradiction = mergeRefundEvidence({
+          ...pendingSuccess.evidence, status: 'failed', snapshotReversalId: null,
+        }, { ...evidence, refundId });
+        // An empty or older snapshot, another event, or evidence with a missing
+        // route cannot settle the deferred contradiction.
+        if (!generatedAt || !snapshotReversalId || !requestId || !externalReference || !route.ok ||
+          ![route.delegation.invoice_id, route.delegation.delegation_id,
+            ctx.externalReferenceResolver?.(route.delegation)].includes(externalReference) ||
+          !sameContradiction || allocation || effect || correction ||
+          !(Date.parse(generatedAt) > Math.max(existing.updated_at.getTime(), Date.parse(pendingSuccess.occurredAt)))) {
+          return { status: 'applied' };
+        }
+        const resolutions = recordedEvidence.deferred_success_resolutions as DeferredRefundResolution[] | undefined;
+        await ledger.attempts().update({ attempt_id: match.attempt.attempt_id }, {
+          outcome_evidence: {
+            ...recordedEvidence,
+            snapshot_reversal_id: recordedEvidence.snapshot_reversal_id ?? snapshotReversalId,
+            deferred_success_resolutions: [
+              ...(resolutions ?? []),
+              {
+                conflicting_success: pendingSuccess,
+                snapshot_reversal_id: snapshotReversalId,
+                snapshot_generated_at: generatedAt,
+                request_id: sanitizeSyncDetail(requestId, 128),
+                external_reference: sanitizeSyncDetail(externalReference, 128),
+              } satisfies DeferredRefundResolution,
+            ],
+          },
+          updated_at: ctx.clock(),
+        });
+        await algapayTables(trx, tenant).transactionIdentities()
+          .where({ connection_id: connectionId, transaction_id: evidence.transactionId })
+          .update({
+            metadata: trx.raw('metadata - ?', [DEFERRED_REFUND_SUCCESS]),
+            updated_at: ctx.clock(),
+          } as never);
+        await resolveVerifiedRefundIdentity(ctx, evidence);
+        return { status: 'applied' };
       }
     }
     if (recordedEvidence && (recordedEvidence.status !== evidence.status ||

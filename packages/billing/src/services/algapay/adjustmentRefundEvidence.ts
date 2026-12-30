@@ -62,6 +62,7 @@ export async function findConflictingFailedRefund(
     }).limit(2);
   if (commands.length !== 1) return;
   const command = commands[0];
+  if (!command.delegation_id) return;
   const payload = RefundCreateCommandPayloadSchema.safeParse(command.payload);
   if (!payload.success || !payload.data.remote_transaction_id || !payload.data.remote_refund_id) return;
   const attempt = await algapayAdjustmentTables(trx, tenant).attempts().findOne({
@@ -71,27 +72,42 @@ export async function findConflictingFailedRefund(
   if (!attempt || attempt.state !== 'failed' || attempt.failure_code !== 'refund_failed' || !attempt.resolved_at ||
     attempt.remote_ref !== payload.data.remote_refund_id || prior?.status !== 'failed' ||
     prior.refund_id !== attempt.remote_ref || prior.transaction_id !== payload.data.remote_transaction_id ||
-    typeof prior.allocation_id !== 'string' ||
-    (prior.transaction_id !== evidence.transactionId && prior.allocation_id !== evidence.allocationId)) return;
+    typeof prior.allocation_id !== 'string') return;
 
   // The incoming original transaction can itself be the conflicting field.
   // Validate the command's settlement before attaching the hold to it.
   const originalTransactionId = payload.data.original_transaction_id;
+  // Without either reversal identifier, require both the original refund ID
+  // and its settlement before attempting to bind the quarantine.
+  if (prior.transaction_id !== evidence.transactionId && prior.allocation_id !== evidence.allocationId &&
+    (!evidence.refundId || evidence.originalTransactionId !== originalTransactionId)) return;
+
+  const originalDelegation = await pay.invoiceDelegations().where({
+    connection_id: connectionId, delegation_id: command.delegation_id,
+  }).first();
+  const requestId = payload.data.remote_request_id ?? originalDelegation?.remote_request_id;
+  if (!originalDelegation || !requestId ||
+    (delegation && delegation.delegation_id !== originalDelegation.delegation_id) ||
+    (evidence.requestId && evidence.requestId !== requestId) ||
+    (evidence.externalReference && evidence.externalReference !== payload.data.remote_external_reference &&
+      evidence.externalReference !== originalDelegation.invoice_id &&
+      evidence.externalReference !== originalDelegation.delegation_id &&
+      evidence.externalReference !== externalReferenceResolver?.(originalDelegation))) return;
+
   const failure = await pay.transactionIdentities().where({
     connection_id: connectionId, transaction_id: prior.transaction_id, transaction_kind: 'refund_failed',
     original_transaction_id: originalTransactionId, delegation_id: command.delegation_id,
     currency_code: evidence.currency, amount_minor: evidence.amount,
   }).first();
-  if (!failure?.applied_at || failure.metadata?.refund_id !== attempt.remote_ref ||
+  if (!failure?.applied_at || failure.metadata?.status !== 'failed' || failure.metadata.refund_id !== attempt.remote_ref ||
     failure.metadata?.payment_id !== evidence.paymentId) return;
 
   // Correlation validates the canonical identities against the tenant's applied settlement.
   // Only the association is returned here. The incoming evidence stays quarantined.
   const correlation = await correlateAdjustmentRefund(trx, tenant, connectionId, {
-    ...evidence, originalTransactionId, transactionId: prior.transaction_id, allocationId: prior.allocation_id,
-  }, delegation, externalReferenceResolver);
-  if ((correlation.kind === 'matched' && correlation.match.attempt.attempt_id === attempt.attempt_id) ||
-    (correlation.kind === 'awaiting_identity' && correlation.pinnedAttempt?.attempt_id === attempt.attempt_id)) {
+    ...evidence, requestId, originalTransactionId, transactionId: prior.transaction_id, allocationId: prior.allocation_id,
+  }, originalDelegation, externalReferenceResolver);
+  if (correlation.kind === 'matched' && correlation.match.attempt.attempt_id === attempt.attempt_id) {
     return { transaction: failure, originalTransactionId, allocationId: prior.allocation_id };
   }
 }
