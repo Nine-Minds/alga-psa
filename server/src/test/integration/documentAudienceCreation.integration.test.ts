@@ -1,7 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
-import { tenantDb } from '@alga-psa/db';
+import { runWithTenant, tenantDb } from '@alga-psa/db';
 import { retainBuiltinResolverSubject } from '@alga-psa/authorization/subject';
 import { CO_MANAGED_SEAT_RESOLVER_ID } from '@alga-psa/co-managed/seatAuthority';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
@@ -35,6 +35,7 @@ describe('document audience at creation (integration)', () => {
   let arrangementId: string;
   const folderIds: string[] = [];
   const documentIds: string[] = [];
+  const fileIds: string[] = [];
   const t = (table: string) => tenantDb(knex, tenant).table(table);
   let create: typeof import('@alga-psa/documents/lib/createDocumentFromCommittedFile').createDocumentFromCommittedFile;
 
@@ -51,14 +52,22 @@ describe('document audience at creation (integration)', () => {
 
   async function upload(user: any, extra: { folderPath?: string; audience?: any } = {}) {
     const type = await knex('shared_document_types').first('type_id');
-    const result = await create({
+    const file = { file_id: randomUUID(), storage_path: `audience-test/${randomUUID()}` };
+    // The committed object is already recorded in external_files (documents.file_id references it).
+    await t('external_files').insert({
+      tenant, file_id: file.file_id, file_name: 'audience.txt', original_name: 'audience.txt',
+      mime_type: 'text/plain', file_size: 1, storage_path: file.storage_path, uploaded_by_id: user.user_id,
+    });
+    fileIds.push(file.file_id);
+    // Production callers run inside the tenant context that DocumentAssociation resolves.
+    const result = await runWithTenant(tenant, () => create({
       user, tenant, knex,
-      file: { file_id: randomUUID(), storage_path: `audience-test/${randomUUID()}` },
+      file,
       name: 'audience.txt', mimeType: 'text/plain', size: 1,
       documentType: { typeId: type.type_id, isShared: true },
       options: { clientId, ...(extra.folderPath ? { folder_path: extra.folderPath } : {}) },
       ...(extra.audience ? { audience: extra.audience } : {}),
-    });
+    }));
     if ('success' in result && result.success) {
       documentIds.push(result.document.document_id);
       const row = await t('documents').where({ document_id: result.document.document_id }).first('audience', 'is_client_visible');
@@ -89,16 +98,30 @@ describe('document audience at creation (integration)', () => {
       await retainBuiltinResolverSubject(trx, { tenant, userId: seatUser.user_id }, CO_MANAGED_SEAT_RESOLVER_ID);
       await tenantDb(trx, tenant).table('co_managed_seat_assignments').insert({ tenant, assignment_id: randomUUID(), arrangement_id: arrangementId, user_id: seatUser.user_id, state: 'active' });
     });
+    // A loaded row carries `seat_reader` (database-maintained); the pre-assignment row says false, i.e. MSP staff.
+    seatUser = await t('users').where({ user_id: seatUser.user_id }).first();
+  });
+
+  // Uploads with no folder_path auto-file into the client's first folder by path; folders left behind by an
+  // earlier case would change where (and with which audience) a later case files, so each case cleans up.
+  async function removeCreated() {
+    if (documentIds.length) {
+      await t('document_associations').whereIn('document_id', documentIds).delete();
+      await t('documents').whereIn('document_id', documentIds).delete();
+    }
+    if (fileIds.length) await t('external_files').whereIn('file_id', fileIds).delete();
+    if (folderIds.length) await t('document_folders').whereIn('folder_id', folderIds).delete();
+    documentIds.length = 0; fileIds.length = 0; folderIds.length = 0;
+  }
+
+  afterEach(async () => {
+    if (knex && tenant) await removeCreated();
   });
 
   afterAll(async () => {
     if (!knex) return;
     if (tenant) {
-      if (documentIds.length) {
-        await t('document_associations').whereIn('document_id', documentIds).delete();
-        await t('documents').whereIn('document_id', documentIds).delete();
-      }
-      if (folderIds.length) await t('document_folders').whereIn('folder_id', folderIds).delete();
+      await removeCreated();
       if (arrangementId) {
         await t('co_managed_seat_assignments').where({ arrangement_id: arrangementId }).delete();
         await t('authorization_resolver_subjects').where({ resolver_id: CO_MANAGED_SEAT_RESOLVER_ID, user_id: seatUser.user_id }).delete();
