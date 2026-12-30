@@ -816,6 +816,7 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     if (path === 'immediate') expect(await delivery).toMatchObject({ successCount: 1, failureCount: 0 });
     else expect(updateJobStatus).toHaveBeenCalledWith('job', 'completed', expect.anything());
     expect(sendEmail).toHaveBeenCalledOnce();
+    expect(sendEmail.mock.calls[0][0].attachments).toHaveLength(1);
     const issued = await doc();
     expect(issued).toMatchObject({
       document_id: original.document_id, file_id: original.file_id, generation_key: original.generation_key,
