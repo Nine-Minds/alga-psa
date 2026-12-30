@@ -224,7 +224,6 @@ const DisplaySettings = (): React.JSX.Element => {
         isSaving={isSavingDisplay}
         saveDisabled={!hasUnsavedChanges()}
         onSave={handleSaveDisplaySettings}
-        className="justify-start"
       />
     </SettingsSections>
   );

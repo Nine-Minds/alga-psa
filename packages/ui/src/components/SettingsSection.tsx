@@ -10,7 +10,7 @@ import '../styles/settings-section.css';
 
 /** The sections of a settings page, one block apart. */
 export function SettingsSections({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn('space-y-block', className)}>{children}</div>;
+  return <div className={cn('space-y-block', className)} data-settings-sections>{children}</div>;
 }
 
 interface SettingsSectionProps {

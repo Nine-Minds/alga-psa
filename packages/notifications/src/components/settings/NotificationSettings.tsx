@@ -117,7 +117,6 @@ function NotificationSettingsForm({
         saveId="save-notification-settings-btn"
         mode="edit"
         isSaving={isSaving}
-        className="justify-start"
       />
     </form>
   );

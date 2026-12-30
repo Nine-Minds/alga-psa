@@ -165,8 +165,11 @@ subject inside a section, under a line; directly at the top of a section it has 
   column, and so does the time zone picker: its value names the zone and its current time, and its
   list opens in place. A text field for a short value, such as "30, 7, 1", takes `w-short-control`;
   a narrow group shrinks it.
-- **Saving.** A group's own Save stands at the right, under its fields: `FormActions` with
-  `className="justify-start"`, or a `SettingsRow` when the button has its own label.
+- **Saving.** A group's own Save stands under its fields and starts at their left edge:
+  `FormActions`, or a `SettingsRow` when the button has its own label. One Save for several groups
+  is a `FormActions` after them, straight in `SettingsSections`. The group places the row
+  (`styles/settings-section.css`), so a caller passes no alignment class. A dialog declared inside a
+  group keeps the row of a dialog, at the right.
 - **`actions`** puts a control for the whole group, such as "Refresh", beside its title.
 - **Narrow windows.** A group is never wider than a 390 px window. A `grid` names its columns at
   every width (`grid-cols-1 sm:grid-cols-2`), because a grid without them is as wide as its

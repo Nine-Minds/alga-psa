@@ -1536,7 +1536,6 @@ export default function PolicyManagement() {
                                   clientTypeFilter={clientScopeTypeFilter}
                                   onClientTypeFilterChange={setClientScopeTypeFilter}
                                   placeholder={t('policyManagement.editor.scopes.selectClient')}
-                                  className="w-full"
                                 />
                                 <CreateButton
                                   id={`authorization-bundle-add-client-scope-${section.resourceType}`}

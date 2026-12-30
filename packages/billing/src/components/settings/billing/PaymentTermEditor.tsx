@@ -158,7 +158,6 @@ export function PaymentTermEditor({ catalog, onChange }: {
           isSaving={busy}
           onCancel={() => { setEditing(null); setError(''); }}
           onSave={() => save()}
-          className="justify-start"
         />
       </div>}
     {error && <p role="alert" className="text-destructive">{error}</p>}

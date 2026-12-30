@@ -46,3 +46,14 @@
   border-top-width: 0;
   padding-top: 0;
 }
+
+/* The save row starts at the left, under the fields it saves: in a group, and under the groups it
+   saves together. A dialog opened from another dialog stands in place, inside the group, and keeps its
+   own row. */
+[data-settings-group] [data-form-actions],
+[data-settings-sections] > [data-form-actions] {
+  justify-content: flex-start;
+}
+[data-settings-group] [role='dialog'] [data-form-actions] {
+  justify-content: flex-end;
+}

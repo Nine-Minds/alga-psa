@@ -662,7 +662,6 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
           isSaving={saving}
           saveDisabled={!!ticketIdentityError}
           onSave={saveSettings}
-          className="justify-start"
         />
       </SettingsSection>
 
