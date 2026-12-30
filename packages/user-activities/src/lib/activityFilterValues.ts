@@ -9,9 +9,12 @@ import {
   sameListValue,
   textListParam,
   textParam,
+  upgradeListAddress,
+  type ListAddressOptions,
   type ListParams,
 } from '@alga-psa/ui/lib/listAddress';
 import { DEFAULT_TABLE_TYPES } from '../components/constants';
+import { activityClientIds } from './activityClientIds';
 
 /**
  * The activity filters as the filter row shows them and the page address holds them. The saved
@@ -22,7 +25,7 @@ import { DEFAULT_TABLE_TYPES } from '../components/constants';
  */
 export interface ActivityFilterValues {
   types: string[];
-  clientId: string;
+  clientIds: string[];
   priorityId: string;
   dealWork: NonNullable<ActivityFilters['opportunityScope']>;
   boards: string[];
@@ -44,7 +47,7 @@ export const DEFAULT_ACTIVITY_FILTERS: ActivityFilters = {
 
 export const DEFAULT_ACTIVITY_FILTER_VALUES: ActivityFilterValues = {
   types: DEFAULT_TABLE_TYPES,
-  clientId: '',
+  clientIds: [],
   priorityId: '',
   dealWork: 'assigned',
   boards: [],
@@ -57,9 +60,9 @@ export const DEFAULT_ACTIVITY_FILTER_VALUES: ActivityFilterValues = {
   closed: false,
 };
 
-const PARAMS: ListParams<ActivityFilterValues> = {
+export const ACTIVITY_LIST_PARAMS: ListParams<ActivityFilterValues> = {
   types: textListParam,
-  clientId: textParam,
+  clientIds: textListParam,
   priorityId: textParam,
   dealWork: choiceParam(['assigned', 'owned', 'all']),
   boards: textListParam,
@@ -71,6 +74,16 @@ const PARAMS: ListParams<ActivityFilterValues> = {
   created: dateRangeFilter({ key: 'created', name: '' }),
   closed: flagParam,
 };
+
+export const ACTIVITY_LIST_ADDRESS = {
+  pageSize: false,
+  // Links from before several clients could be chosen.
+  upgrade: (address) => {
+    const clients = address.getAll('clientId').filter(Boolean);
+    address.delete('clientId');
+    if (!address.has('clientIds')) clients.forEach((id) => address.append('clientIds', id));
+  },
+} satisfies ListAddressOptions;
 
 const shown = (ids: string[] | undefined, kind = '') => (ids ?? []).map((id) => `${kind}${id}`);
 const leftOut = (ids: string[] | undefined, kind = '') => (ids ?? []).map((id) => `${LEFT_OUT}${kind}${id}`);
@@ -90,7 +103,7 @@ const inOrder = (types: ActivityType[]) => {
 export function toActivityFilterValues(filters: ActivityFilters): ActivityFilterValues {
   return {
     types: inOrder(filters.types ?? []),
-    clientId: filters.clientId ?? '',
+    clientIds: activityClientIds(filters),
     priorityId: filters.priorityIds?.[0] ?? '',
     dealWork: filters.opportunityScope ?? 'assigned',
     boards: [...shown(filters.ticketBoardIds), ...leftOut(filters.ticketExcludeBoardIds)],
@@ -120,7 +133,7 @@ function period({ from, to }: ListDateRange) {
 
 const FIELDS: { [K in keyof ActivityFilterValues]: (value: ActivityFilterValues[K]) => Partial<ActivityFilters> } = {
   types: (types) => ({ types: types as ActivityType[] }),
-  clientId: (clientId) => ({ clientId: clientId || undefined }),
+  clientIds: (clientIds) => ({ clientIds, clientId: undefined }),
   priorityId: (priorityId) => ({ priorityIds: priorityId ? [priorityId] : undefined, priority: undefined }),
   dealWork: (dealWork) => ({ opportunityScope: dealWork === 'assigned' ? undefined : dealWork }),
   boards: (boards) => ({
@@ -156,7 +169,7 @@ const FIELDS: { [K in keyof ActivityFilterValues]: (value: ActivityFilterValues[
 export function applyActivityFilterValues(filters: ActivityFilters, search: string, values: ActivityFilterValues): ActivityFilters {
   const keys = Object.keys(FIELDS) as Array<keyof ActivityFilterValues>;
   const same = (key: keyof ActivityFilterValues, other: ActivityFilterValues) =>
-    sameListValue<any>(PARAMS[key], values[key], other[key]);
+    sameListValue<any>(ACTIVITY_LIST_PARAMS[key], values[key], other[key]);
   if (!search.trim() && keys.every((key) => same(key, DEFAULT_ACTIVITY_FILTER_VALUES))) {
     return DEFAULT_ACTIVITY_FILTERS;
   }
@@ -171,17 +184,20 @@ export function applyActivityFilterValues(filters: ActivityFilters, search: stri
     value !== undefined && (key === 'types' || !Array.isArray(value) || value.length > 0))) as ActivityFilters;
 }
 
-/** The filters in the page address; null when it has none. */
-export function activityFiltersFromAddress(address: URLSearchParams): ActivityFilters | null {
-  const options = { pageSize: false };
-  if (pickListAddress(address, PARAMS, options) === '') return null;
+/** The filters in the page address, which holds what differs from `baseline`; null when it has none. */
+export function activityFiltersFromAddress(
+  given: URLSearchParams,
+  baseline: ActivityFilters = DEFAULT_ACTIVITY_FILTERS,
+): ActivityFilters | null {
+  const address = upgradeListAddress(given, ACTIVITY_LIST_ADDRESS);
+  if (pickListAddress(address, ACTIVITY_LIST_PARAMS, ACTIVITY_LIST_ADDRESS) === '') return null;
   const { search, values } = readListAddress(
     address,
-    PARAMS,
-    { search: '', values: DEFAULT_ACTIVITY_FILTER_VALUES, page: 1, pageSize: 10 },
-    options,
+    ACTIVITY_LIST_PARAMS,
+    { search: '', values: toActivityFilterValues(baseline), page: 1, pageSize: 10 },
+    ACTIVITY_LIST_ADDRESS,
   );
-  return applyActivityFilterValues(DEFAULT_ACTIVITY_FILTERS, search, {
+  return applyActivityFilterValues(baseline, search, {
     ...values,
     types: values.types.filter((type) => (Object.values(ActivityType) as string[]).includes(type)),
   });

@@ -13,10 +13,16 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10) }),
   useOptionalI18n: () => null,
 }));
+vi.mock('@alga-psa/ui/components/AsyncClientPicker', () => ({
+  AsyncClientPicker: ({ id, selectedClientIds, onSelectedClientIdsChange }: any) => (
+    <button id={id} data-selected={selectedClientIds.join()} onClick={() => onSelectedClientIdsChange([...selectedClientIds, 'client-2'])} />
+  ),
+}));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   default: ({ id, value }: any) => <div id={id} data-testid={id} data-value={value ?? 'all'} />,
 }));
 
+import { ClientPickerSearchProvider } from '@alga-psa/ui/context';
 import { DEFAULT_ACTIVITY_FILTERS } from '../lib/activityFilterValues';
 import { ActivitiesTableFilters } from './filters/ActivitiesTableFilters';
 
@@ -59,6 +65,27 @@ describe('ActivitiesTableFilters address and Reset', () => {
     window.history.replaceState(null, '', '/msp/user-activities');
     render(<ActivitiesTableFilters filters={filters} {...handlers} inAddress={false} />);
     expect(window.location.search).toBe('');
+  });
+
+  it('takes several clients, and rewrites an older link with one', () => {
+    window.history.replaceState(null, '', '/msp/user-activities?types=ticket&clientId=client-1');
+    const onChange = vi.fn();
+    const { container } = render(
+      <ClientPickerSearchProvider value={{ searchClients: vi.fn(async () => ({ clients: [], total: 0 })) as any }}>
+        <ActivitiesTableFilters filters={filters} {...handlers} onChange={onChange} />
+      </ClientPickerSearchProvider>
+    );
+    const address = new URLSearchParams(window.location.search);
+    expect(address.getAll('clientIds')).toEqual(['client-1']);
+    expect(address.has('clientId')).toBe(false);
+
+    const client = container.querySelector<HTMLElement>('#activities-filter-client-ids')!;
+    expect(client.dataset.selected).toBe('client-1');
+    // Nothing is remembered before the person changes something.
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(client);
+    const { clientId: _single, ...rest } = filters;
+    expect(onChange).toHaveBeenCalledWith({ ...rest, clientIds: ['client-1', 'client-2'] });
   });
 
   it('Reset also clears filters that have no control now', () => {

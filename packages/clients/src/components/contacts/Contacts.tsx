@@ -26,7 +26,6 @@ import {
   usePrintColumnSelection,
 } from '@alga-psa/ui/components/PrintOptionsDialog';
 import { PrintableTable } from '@alga-psa/ui/components/PrintableTable';
-import { AsyncClientPicker } from '@alga-psa/ui/components/AsyncClientPicker';
 import { useClientPickerSearch } from '@alga-psa/ui/context';
 import { Pen, Eye, CloudDownload, MoreVertical, Upload, Trash2, ExternalLink, Power, RotateCcw, Printer, Settings2 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -68,9 +67,9 @@ import {
   ListToolbarSurface,
 } from '@alga-psa/ui/components/ListToolbar';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
-import { customFilter, selectFilter, tagsFilter } from '@alga-psa/ui/components/ListFilters';
+import { clientsFilter, selectFilter, tagsFilter } from '@alga-psa/ui/components/ListFilters';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
-import { pickListAddress, textListParam } from '@alga-psa/ui/lib/listAddress';
+import { pickListAddress } from '@alga-psa/ui/lib/listAddress';
 import { keepSavedViewsInAddress, LIST_VIEW_URL_PARAM, listViewParam, listViewsAtAddress, NO_LIST_VIEW } from '@alga-psa/list-views';
 import { useListColumns, useListViews, writeViewParam } from '@alga-psa/list-views/hooks';
 import { ListViewMenu } from '@alga-psa/list-views/components';
@@ -185,18 +184,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
         tags: tagChoices.tags ?? [],
         onOpen: tagChoices.load,
       }),
-      customFilter({
-        ...textListParam,
-        key: 'clientIds',
-        name: t('contactsPage.table.client', { defaultValue: 'Client' }),
-        defaultValue: [],
-        valueText: (clientIds: string[], { clientName }) => clientIds.map((id) => clientName(id) || '…').join(', '),
-        clientIds: (clientIds) => clientIds,
-        texts: [t('contactsPage.table.client', { defaultValue: 'Client' }), '0000000000000000'],
-        render: ({ id, name, value, onChange }) => (
-          <AsyncClientPicker id={id} selectedClientIds={value} onSelectedClientIdsChange={onChange} placeholder={name} />
-        ),
-      }),
+      clientsFilter({ key: 'clientIds', name: t('contactsPage.table.client', { defaultValue: 'Client' }) }),
       selectFilter({
         key: 'status',
         name: t('contactsPage.print.columns.status', { defaultValue: 'Status' }),

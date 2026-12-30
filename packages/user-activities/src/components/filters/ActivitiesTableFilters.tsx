@@ -12,7 +12,7 @@ import {
 
 import { ListFilterToolbar } from "@alga-psa/ui/components/ListFilterToolbar";
 import {
-  clientFilter,
+  clientsFilter,
   customFilter,
   dateRangeFilter,
   multiSelectFilter,
@@ -27,6 +27,7 @@ import { dateToString } from "@alga-psa/ui/lib/dateInput";
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { textListParam } from "@alga-psa/ui/lib/listAddress";
 import {
+  ACTIVITY_LIST_ADDRESS,
   activityFiltersFromAddress,
   applyActivityFilterValues,
   DEFAULT_ACTIVITY_FILTER_VALUES,
@@ -272,7 +273,7 @@ export function ActivitiesTableFilters({
           { value: ActivityType.WORKFLOW_TASK, label: t('filters.activityTypeOptions.workflowTask', { defaultValue: 'Workflow tasks' }) },
         ],
       }),
-      ...(searchClients ? [clientFilter({ key: 'clientId', name: t('filters.labels.client', { defaultValue: 'Client' }) })] : []),
+      ...(searchClients ? [clientsFilter({ key: 'clientIds', name: t('filters.labels.client', { defaultValue: 'Client' }) })] : []),
       ...(hasPriorityFilter ? [selectFilter({
         key: 'priorityId',
         name: t('filters.labels.priority', { defaultValue: 'Priority' }),
@@ -348,7 +349,7 @@ export function ActivitiesTableFilters({
       // Read here, because the address may hold filters that are not in the row yet.
       onAddress: () => onAddress(activityFiltersFromAddress(new URLSearchParams(window.location.search))),
     },
-    address: inAddress ? {} : false,
+    address: inAddress ? { upgrade: ACTIVITY_LIST_ADDRESS.upgrade } : false,
   });
 
   return <ListFilterToolbar controller={list} className="mb-head border-b border-border pb-head" />;
