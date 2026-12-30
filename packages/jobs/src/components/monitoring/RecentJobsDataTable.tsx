@@ -65,17 +65,6 @@ export default function RecentJobsDataTable({ title, initialData = [] }: RecentJ
   const [data, setData] = React.useState<JobRecord[]>(initialData);
   const intervalRef = React.useRef<NodeJS.Timeout | undefined>(undefined);
 
-  // LEVERAGE: friction datatable-client-paging — re-derives page/size state + reset handler DataTable already owns internally
-  // Pagination state
-  const [currentPage, setCurrentPage] = React.useState(1);
-  const [pageSize, setPageSize] = React.useState(10);
-
-  // Handle page size change - reset to page 1
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-  };
-
   const getStatusLabel = React.useCallback((status: string) => {
     const fallback = status.charAt(0).toUpperCase() + status.slice(1);
     return t(`shared.statusLabels.${status}`, { defaultValue: fallback });
@@ -161,11 +150,13 @@ export default function RecentJobsDataTable({ title, initialData = [] }: RecentJ
     {
       title: t('recentTable.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 1,
       render: (status: string) => <StatusBadge status={status} label={getStatusLabel(status)} />,
     },
     {
       title: t('recentTable.columns.duration', { defaultValue: 'Duration' }),
       dataIndex: 'processed_at',
+      keep: 4,
       render: (processedAt: Date | undefined, record: JobRecord) => {
         const duration = formatDuration(processedAt, record.updated_at);
         return (
@@ -179,6 +170,7 @@ export default function RecentJobsDataTable({ title, initialData = [] }: RecentJ
       title: t('recentTable.columns.started', { defaultValue: 'Started' }),
       id: 'started',
       dataIndex: 'processed_at',
+      keep: 2,
       render: (value?: Date) => (
         <span className="text-sm text-[rgb(var(--color-text-700))]">
           {formatRelativeTime(value)}
@@ -188,6 +180,7 @@ export default function RecentJobsDataTable({ title, initialData = [] }: RecentJ
     {
       title: t('recentTable.columns.completed', { defaultValue: 'Ended' }),
       dataIndex: 'updated_at',
+      keep: 3,
       render: (value?: Date, record?: JobRecord) => {
         if (record?.status === 'processing' || record?.status === 'pending') {
           return <span className="text-sm text-[rgb(var(--color-text-400))]">{t('shared.fallbacks.empty', { defaultValue: '-' })}</span>;
@@ -349,9 +342,7 @@ export default function RecentJobsDataTable({ title, initialData = [] }: RecentJ
         onPrint={() => triggerPrintJobs()}
         isPrinting={isPreparingJobPrint}
       />
-      {/* LEVERAGE: friction datatable-paging-remount — remounts the whole table via key to force paging to apply (works around DataTable's internal paging state) */}
       <DataTable
-        key={`${currentPage}-${pageSize}`}
         data={data}
         columns={columns}
         onRowClick={handleRowClick}
@@ -359,10 +350,6 @@ export default function RecentJobsDataTable({ title, initialData = [] }: RecentJ
         rowClassName={() => 'cursor-pointer'}
         initialSorting={[{ id: 'processed_at', desc: true }]}
         pagination={true}
-        currentPage={currentPage}
-        onPageChange={setCurrentPage}
-        pageSize={pageSize}
-        onItemsPerPageChange={handlePageSizeChange}
       />
 
       <JobDetailsDrawer 

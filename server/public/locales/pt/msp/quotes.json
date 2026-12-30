@@ -279,7 +279,8 @@
       "editQuote": "Editar cotação",
       "newQuote": "Nova cotação",
       "version": "v{{version}}",
-      "quoteTotalLabel": "Cotação total"
+      "quoteTotalLabel": "Cotação total",
+      "totalsError": "O imposto e o total não estão atualizados: edite os itens novamente ou recarregue a página."
     },
     "breadcrumb": {
       "newQuote": "Nova cotação",
@@ -332,7 +333,7 @@
       "mixBoth": "recorrente e único",
       "mixRecurring": "recorrente",
       "mixOneTime": "uma vez",
-      "addLocation": "+ Adicionar localização",
+      "addLocation": "Adicionar localização",
       "fromTemplate": "+ Do modelo"
     },
     "locations": {
@@ -393,7 +394,8 @@
       "standardLayout": "Padrão",
       "customLayout": "Personalizado",
       "tenantDefault": "Padrão do locatário",
-      "changeLayout": "Mudar"
+      "changeLayout": "Mudar",
+      "totalsError": "Não foi possível calcular o imposto e os totais, que ficam ocultos até a próxima atualização bem-sucedida: edite os itens novamente ou recarregue a página."
     },
     "sectionTitles": {
       "title": "Títulos das seções da cotação agrupada",
@@ -640,10 +642,15 @@
       "quoteWideHint": "Os descontos aplicam-se a toda a cotação, por isso não estão associados a uma localização.",
       "removeGroup": "Remover local",
       "subtotal": "Subtotal de localização",
-      "addLocationButton": "+ Adicionar localização",
+      "addLocationButton": "Adicionar localização",
       "needMoreLocations": "Este cliente possui apenas um local ativo. Adicione um segundo local nas configurações do cliente para ativar a cotação de vários sites.",
       "allLocationsInUse": "Todos os locais ativos deste cliente já têm um grupo nesta cotação.",
       "emptyGroup": "Ainda não há itens para este local."
+    },
+    "taxUnresolved": {
+      "badge": "Sem taxa de imposto para {{region}}",
+      "badgeNoRegion": "Taxa de imposto padrão indisponível",
+      "totalsNote": "Não foi possível calcular o imposto de algumas linhas. Essas linhas mostram 0 de imposto."
     },
     "image": {
       "afterSave": "A imagem atual do produto será usada depois de salvar.",
@@ -798,7 +805,7 @@
       "description": "Use Salvar como modelo de uma cotação para criar seu primeiro modelo reutilizável."
     },
     "actions": {
-      "createQuoteFromTemplate": "Criar cotação a partir do modelo",
+      "createQuoteFromTemplate": "Nova cotação a partir do modelo",
       "delete": "Excluir",
       "editTemplate": "Editar modelo",
       "templateActions": "Ações de modelo"

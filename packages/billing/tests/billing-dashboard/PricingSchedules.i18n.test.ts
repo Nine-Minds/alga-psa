@@ -76,7 +76,6 @@ describe('Pricing schedules i18n wiring contract', () => {
       'pricingSchedules.dialog.fields.effectiveDate',
       'pricingSchedules.dialog.fields.useDuration',
       'pricingSchedules.dialog.fields.duration',
-      'pricingSchedules.dialog.fields.durationPlaceholder',
       'pricingSchedules.dialog.fields.unit',
       'pricingSchedules.dialog.durationUnits.days',
       'pricingSchedules.dialog.durationUnits.weeks',

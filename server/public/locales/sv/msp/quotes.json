@@ -279,7 +279,8 @@
       "editQuote": "Redigera offert",
       "newQuote": "Ny offert",
       "version": "v{{version}}",
-      "quoteTotalLabel": "Offertens totalsumma"
+      "quoteTotalLabel": "Offertens totalsumma",
+      "totalsError": "Moms och totalsumma är inte aktuella – redigera raderna igen eller ladda om sidan."
     },
     "breadcrumb": {
       "newQuote": "Ny offert",
@@ -332,7 +333,7 @@
       "mixBoth": "återkommande och engångsbelopp",
       "mixRecurring": "återkommande belopp",
       "mixOneTime": "engångsbelopp",
-      "addLocation": "+ Lägg till plats",
+      "addLocation": "Lägg till plats",
       "fromTemplate": "+ Från mall"
     },
     "locations": {
@@ -393,7 +394,8 @@
       "standardLayout": "Standard",
       "customLayout": "Anpassad",
       "tenantDefault": "Organisationens standardinställning",
-      "changeLayout": "Ändra"
+      "changeLayout": "Ändra",
+      "totalsError": "Moms och totaler kunde inte beräknas och är dolda tills nästa lyckade uppdatering – redigera raderna igen eller ladda om sidan."
     },
     "sectionTitles": {
       "title": "Avsnittsrubriker för grupperad offert",
@@ -640,10 +642,15 @@
       "quoteWideHint": "Rabatter gäller hela offerten och är därför inte kopplade till någon plats.",
       "removeGroup": "Ta bort plats",
       "subtotal": "Delsumma för platsen",
-      "addLocationButton": "+ Lägg till plats",
+      "addLocationButton": "Lägg till plats",
       "needMoreLocations": "Den här kunden har bara en aktiv plats. Lägg till en andra plats i kundinställningarna för att kunna skapa offerter för flera platser.",
       "allLocationsInUse": "Varje aktiv plats för den här kunden har redan en grupp i den här offerten.",
       "emptyGroup": "Inga rader för den här platsen ännu."
+    },
+    "taxUnresolved": {
+      "badge": "Ingen skattesats för {{region}}",
+      "badgeNoRegion": "Standardskattesats är inte tillgänglig",
+      "totalsNote": "Skatten kunde inte beräknas för vissa rader. Dessa rader visar 0 i skatt."
     },
     "image": {
       "afterSave": "Den aktuella produktbilden används efter att du har sparat.",
@@ -798,7 +805,7 @@
       "description": "Välj ”Spara som mall” i en offert för att skapa din första återanvändbara mall."
     },
     "actions": {
-      "createQuoteFromTemplate": "Skapa offert från mall",
+      "createQuoteFromTemplate": "Ny offert från mall",
       "delete": "Radera",
       "editTemplate": "Redigera mall",
       "templateActions": "Mallåtgärder"

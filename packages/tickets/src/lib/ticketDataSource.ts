@@ -231,7 +231,7 @@ export interface TicketCapabilities {
   sla: boolean;
   /** Duplicate ticket button. */
   duplicate: boolean;
-  /** "Create template from ticket" menu. */
+  /** "New template from ticket" menu. */
   createTemplate: boolean;
   /** "Create workflow from ticket" menu entry (the injected `renderCreateWorkflowFromTicket` node). */
   createWorkflow: boolean;

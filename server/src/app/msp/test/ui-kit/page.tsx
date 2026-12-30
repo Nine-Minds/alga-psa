@@ -6,6 +6,7 @@ import { THEME_PAIRS } from '@alga-psa/tenancy/lib/themePairs';
 
 // Buttons
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 // Badge
 import { Badge } from '@alga-psa/ui/components/Badge';
 
@@ -32,6 +33,9 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 // DatePicker
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 // SettingsSection
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { dateFilter, dateRangeFilter, multiSelectFilter, selectFilter, textFilter, toggleFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { SettingsFact, SettingsFacts, SettingsField, SettingsRow, SettingsSection, SettingsSections, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 // Tabs
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@alga-psa/ui/components/Tabs';
@@ -69,7 +73,7 @@ import { ContentCard } from '@alga-psa/ui/components';
 import {
 
   Sun, Moon, Monitor, ChevronDown, Settings,
-  Plus, Trash2, Edit, Check,
+  Trash2, Edit, Check,
   Inbox, MoreVertical, Copy, Download, Share2,                                                               
   Package, Users, Eye, Star 
 } from 'lucide-react';
@@ -87,6 +91,58 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       <div className="space-y-6">{children}</div>
     </section>
   );
+}
+
+/** The filter row of a list. In a narrow window all filters go behind the Filters button. */
+function ListFilterSample() {
+  const list = useListController({
+    id: 'showcase-list',
+    search: { placeholder: 'Search by recipient' },
+    filters: [
+      textFilter({ key: 'ticket', name: 'Ticket number' }),
+      selectFilter({
+        key: 'status',
+        name: 'Status',
+        options: [
+          { value: 'all', label: 'All' },
+          { value: 'sent', label: 'Sent' },
+          { value: 'failed', label: 'Failed' },
+        ],
+        all: 'all',
+      }),
+      dateFilter({ key: 'from', name: 'Start date' }),
+    ],
+    address: false,
+  });
+  return (
+    <ListFilterToolbar
+      controller={list}
+      afterSearch={<Button id="showcase-list-smart-search" variant="outline" disabled={!list.search?.draft}>Smart search</Button>}
+      end={<Button id="showcase-list-columns" variant="outline">Columns</Button>}
+    />
+  );
+}
+
+/** A list without a search field, with a filter for several values, a period and a switch. */
+function ListFilterSampleWithoutSearch() {
+  const list = useListController({
+    id: 'showcase-list-plain',
+    filters: [
+      multiSelectFilter({
+        key: 'languages',
+        name: 'Languages',
+        options: [
+          { value: 'en', label: 'English' },
+          { value: 'de', label: 'German' },
+          { value: 'fr', label: 'French' },
+        ],
+      }),
+      dateRangeFilter({ key: 'period', name: 'Period' }),
+      toggleFilter({ key: 'archived', name: 'Show archived' }),
+    ],
+    address: false,
+  });
+  return <ListFilterToolbar controller={list} />;
 }
 
 /** The shared controls in the product's one set of sizes. */
@@ -150,6 +206,15 @@ function SizesSample() {
           <SettingsRow>
             <Button id={`${id}-remove`} variant="destructive">Remove</Button>
           </SettingsRow>
+        </SettingsSection>
+        <SettingsSection
+          wide
+          title="Table in a narrow box"
+          description="The button at the right end of the header row shows the hidden columns. Ignore is marked as never hidden; Status leaves first, then Target."
+        >
+          <div className="max-w-md">
+            <DataTable id={`${id}-narrow-table`} data={narrowRows} columns={narrowColumns} pagination={false} />
+          </div>
         </SettingsSection>
       </SettingsSections>
       <BentoTile id={`${id}-tile`} title="Tile" icon={<Package className="h-4 w-4" />}>
@@ -292,14 +357,37 @@ const demoRows: DemoRow[] = [
 
 const demoColumns: ColumnDefinition<DemoRow>[] = [
   { title: 'Ticket', dataIndex: 'id', width: '20%' },
-  { title: 'Title', dataIndex: 'title' },
-  { title: 'Client', dataIndex: 'client', width: '22%' },
+  { title: 'Title', dataIndex: 'title', keep: 1 },
+  { title: 'Client', dataIndex: 'client', keep: 3, width: '22%' },
   {
     title: 'Status',
     dataIndex: 'status',
+    keep: 2,
     width: '16%',
     render: (value: string) => <Badge variant="default">{value}</Badge>,
   },
+];
+
+const narrowRows = [
+  { service: 'Managed IT', kind: 'Account', target: '200 - Sales', ignored: false, status: 'Pending' },
+  { service: 'Backup', kind: 'Item', target: 'BKP-01', ignored: true, status: 'Ignored' },
+];
+
+const narrowColumns: ColumnDefinition<(typeof narrowRows)[number]>[] = [
+  { title: 'Service', dataIndex: 'service' },
+  { title: 'Kind', dataIndex: 'kind', keep: 1 },
+  { title: 'Target', dataIndex: 'target', keep: 2 },
+  {
+    title: 'Ignore',
+    dataIndex: 'ignored',
+    keep: 'always',
+    width: '72px',
+    minWidth: '72px',
+    render: (value: boolean, row) => (
+      <Checkbox id={`sizes-ignore-${row.service}`} checked={value} onChange={() => {}} aria-label={`Ignore ${row.service}`} />
+    ),
+  },
+  { title: 'Status', dataIndex: 'status', keep: 3 },
 ];
 
 const sidebarItems = [
@@ -600,7 +688,7 @@ export default function ComponentShowcasePage() {
             actions={
               <>
                 <Button id="showcase-header-secondary" variant="outline">Start from example</Button>
-                <Button id="showcase-header-primary">Create blank</Button>
+                <CreateButton id="showcase-header-primary" label="New service request" />
               </>
             }
           />
@@ -622,6 +710,11 @@ export default function ComponentShowcasePage() {
               </>
             }
           />
+        </Section>
+
+        <Section title="List filters">
+          <ListFilterSample />
+          <ListFilterSampleWithoutSearch />
         </Section>
 
         <Section title="Buttons">
@@ -651,7 +744,7 @@ export default function ComponentShowcasePage() {
 
           <SubSection label="With icons">
             <div className="flex flex-wrap items-center gap-3">
-              <Button id="btn-icon-left"><Plus className="h-4 w-4 mr-2" /> Add New</Button>
+              <CreateButton id="btn-icon-left" label="New ticket" />
               <Button id="btn-icon-del" variant="destructive"><Trash2 className="h-4 w-4 mr-2" /> Delete</Button>
               <Button id="btn-icon-edit" variant="outline"><Edit className="h-4 w-4 mr-2" /> Edit</Button>
               <Button id="btn-icon-save" variant="soft"><Check className="h-4 w-4 mr-2" /> Save</Button>
@@ -1228,7 +1321,7 @@ export default function ComponentShowcasePage() {
               title="No tickets found"
               description="There are no tickets matching your current filters. Try adjusting your search criteria."
               icon={<Inbox className="h-6 w-6" />}
-              action={<Button id="empty-action" size="sm"><Plus className="h-4 w-4 mr-1" /> Create Ticket</Button>}
+              action={<CreateButton id="empty-action" size="sm" label="New ticket" />}
             />
           </Card>
         </Section>

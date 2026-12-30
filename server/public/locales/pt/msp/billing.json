@@ -144,17 +144,15 @@
     "retryBucketBalances": "Recarregar saldos dos pacotes de horas",
     "actions": {
       "addUsage": "Adicionar uso",
+      "newUsage": "Novo registro de uso",
       "updateUsage": "Atualizar uso",
       "edit": "Editar",
-      "delete": "Excluir",
-      "resetFilters": "Reiniciar"
+      "delete": "Excluir"
     },
     "filters": {
       "client": "Cliente",
       "service": "Serviço",
       "clientPlaceholder": "Filtrar por cliente",
-      "servicePlaceholder": "Filtrar por serviço",
-      "allClients": "Todos os clientes",
       "allServices": "Todos os serviços"
     },
     "table": {
@@ -215,8 +213,7 @@
     "periodReport": "Informação de uso do período",
     "periodAlreadyInvoiced": "Este período já foi faturado. Corrija-o pelo processo de ajuste de fatura.",
     "periodFilter": {
-      "notice": "Exibindo o uso do período de serviço de {{start}} a {{end}}",
-      "clear": "Limpar"
+      "notice": "Exibindo o uso do período de serviço de {{start}} a {{end}}"
     }
   },
   "lineItem": {
@@ -828,12 +825,12 @@
   },
   "cadenceFrequencyAudit": {
     "amount": "{{amount}} por período {{cycle}}; valor mensal {{billedMonthly}} (frequência registada: {{authoredMonthly}}/mês).",
-    "amountDormant": "Hoje não fatura: a linha de contrato, o seu contrato ou a sua atribuição ao cliente está inativa, ou as suas datas não incluem hoje. Quando estiver ativa, a taxa é cobrada uma vez por período de faturamento do cliente.",
+    "amountDormant": "Hoje não fatura: a linha de contrato, o seu contrato ou a sua atribuição ao cliente está inativa, ou as suas datas não incluem hoje. Quando estiver ativa, a taxa é cobrada uma vez por período de faturamento.",
     "amountUnavailable": "Montante por período indisponível; abra a linha do contrato para consultar as tarifas.",
     "loadError": "Não foi possível carregar mais linhas de contrato. Tente novamente.",
     "initialLoadError": "Não foi possível carregar a verificação da frequência de faturamento das linhas de contrato. Tente novamente.",
     "title": "Linhas de contrato faturadas com frequência diferente da definida",
-    "description": "{{count}} linha(s) de contrato são faturadas na programação de faturamento do cliente, mas indicam outra frequência de faturamento. Cada uma cobra a taxa integral uma vez por período de faturamento do cliente enquanto estiver ativa. Abra a linha de contrato e fature-a na programação do próprio contrato ou confirme a taxa por período do cliente.",
+    "description": "{{count}} linha(s) de contrato são faturadas na programação de faturamento do cliente, mas indicam outra frequência de faturamento. Cada uma cobra a taxa integral uma vez por período de faturamento enquanto estiver ativa. O período é o do cliente, ou o do perfil de faturamento se ele tiver um ciclo próprio. Abra a linha de contrato e fature-a na programação do próprio contrato ou confirme a taxa por período de faturamento.",
     "row": "{{client}} — {{contract}} / {{line}}: definida como {{frequency}}, fatura a cada período {{cycle}}",
     "rowDormant": "{{client}} — {{contract}} / {{line}}: definida como {{frequency}}, faturaria a cada período {{cycle}}",
     "more": "e mais {{count}}"
@@ -1166,15 +1163,7 @@
       "withdrawing": "Retirando...",
       "confirmWithdraw": "Confirmar retirada",
       "filters": {
-        "all": "Todos",
-        "upcoming": "Futuras",
-        "processing": "Em processamento",
-        "settled": "Liquidadas",
-        "failed": "Falhas",
-        "returned": "Devolvidas",
-        "disputed": "Contestadas",
-        "refunded": "Reembolsadas",
-        "ariaLabel": "Filtros de status de cobrança"
+        "all": "Todos"
       },
       "status": {
         "upcoming": "Futura",
@@ -1262,7 +1251,7 @@
         "open": "Abertos",
         "resolved": "Resolvidos",
         "all": "Todos",
-        "ariaLabel": "Filtros de status da fila de revisão"
+        "kind": "Tipo de conflito"
       },
       "status": {
         "open": "Aberto",
@@ -1341,8 +1330,6 @@
     },
     "filters": {
       "searchPlaceholder": "Pesquisar por cliente, contrato, produto ou item...",
-      "statusLabel": "Filtro por status da ocorrência",
-      "severityLabel": "Filtro por gravidade da ocorrência",
       "openAndAcknowledged": "Abertas e reconhecidas",
       "openOnly": "Somente abertas",
       "acknowledgedOnly": "Somente reconhecidas",
@@ -1350,7 +1337,9 @@
       "allStatuses": "Todos os status",
       "allSeverities": "Todas as gravidades",
       "blockingHolds": "Retenções bloqueantes",
-      "warnings": "Avisos"
+      "warnings": "Avisos",
+      "status": "Status",
+      "severity": "Gravidade"
     },
     "history": {
       "title": "Histórico da ocorrência",

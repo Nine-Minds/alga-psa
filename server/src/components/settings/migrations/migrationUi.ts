@@ -497,6 +497,7 @@ export const MIGRATION_AUXILIARY_LABELS = {
   package_diagnostics: 'Package notes',
   attachments: 'Attachments',
   exclusions: 'Exclusions',
+  protected_files: 'Files from named conversations',
 } satisfies Record<AmpAuxiliaryTable, string>;
 
 export function recordTypeLabel(type: string, t: MigrationTranslate): string {
@@ -1028,6 +1029,30 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
     key: 'importExport.migration.errors.storageRejected',
     defaultValue: 'The server rejected this upload. Ask your administrator to check the storage file-type configuration.',
   },
+  AMP_SPREADSHEET_ROW_WIDTH: {
+    key: 'importExport.migration.errors.spreadsheetRowWidth',
+    defaultValue: 'Row {{row}} has {{actual}} columns but the header row has {{expected}}. Check for a missing or extra separator.',
+  },
+  AMP_SPREADSHEET_MALFORMED_QUOTES: {
+    key: 'importExport.migration.errors.spreadsheetMalformedQuotes',
+    defaultValue: 'Check the quotation marks in row {{row}}. Use two quotation marks for a literal quotation mark inside a quoted field.',
+  },
+  AMP_SPREADSHEET_NO_HEADER: {
+    key: 'importExport.migration.errors.spreadsheetNoHeader',
+    defaultValue: 'The spreadsheet has no header row. Put the column names in the first row.',
+  },
+  AMP_SPREADSHEET_UNDETECTABLE_DELIMITER: {
+    key: 'importExport.migration.errors.spreadsheetUndetectableDelimiter',
+    defaultValue: 'The column separator could not be determined. Save the file with commas, semicolons or tabs between columns.',
+  },
+  AMP_SPREADSHEET_UNREADABLE_WORKBOOK: {
+    key: 'importExport.migration.errors.spreadsheetUnreadableWorkbook',
+    defaultValue: 'The workbook could not be opened. Save a new, unprotected XLSX copy and upload it again.',
+  },
+  AMP_SPREADSHEET_NO_WORKSHEET: {
+    key: 'importExport.migration.errors.spreadsheetNoWorksheet',
+    defaultValue: 'The workbook has no worksheet. Add a worksheet with column names in the first row.',
+  },
   AMP_SPREADSHEET_FAILED: {
     key: 'importExport.migration.errors.spreadsheetFailed',
     defaultValue: 'The spreadsheet could not be imported. Please try again.',
@@ -1160,6 +1185,18 @@ const MIGRATION_FAILURE_COPY: Record<MigrationFailureCode, MigrationUploadErrorC
     key: 'importExport.migration.failures.spreadsheetUnrecognized',
     defaultValue: 'None of the columns in that spreadsheet were recognized. Check the header row and upload it again.',
   },
+  spreadsheet_unreadable_workbook: {
+    key: 'importExport.migration.failures.spreadsheetUnreadableWorkbook',
+    defaultValue: MIGRATION_UPLOAD_ERROR_COPY.AMP_SPREADSHEET_UNREADABLE_WORKBOOK.defaultValue,
+  },
+  spreadsheet_no_worksheet: {
+    key: 'importExport.migration.failures.spreadsheetNoWorksheet',
+    defaultValue: MIGRATION_UPLOAD_ERROR_COPY.AMP_SPREADSHEET_NO_WORKSHEET.defaultValue,
+  },
+  spreadsheet_undetectable_delimiter: {
+    key: 'importExport.migration.failures.spreadsheetUndetectableDelimiter',
+    defaultValue: MIGRATION_UPLOAD_ERROR_COPY.AMP_SPREADSHEET_UNDETECTABLE_DELIMITER.defaultValue,
+  },
   csv_empty: {
     key: 'importExport.migration.failures.csvEmpty',
     defaultValue: 'This file is empty or has no rows below its header row.',
@@ -1252,9 +1289,16 @@ const MIGRATION_FAILURE_COPY: Record<MigrationFailureCode, MigrationUploadErrorC
   },
 };
 
+/** These failures have a complete localized explanation without a row finding. */
+export function hasSpreadsheetFormatFailure(code: string | null): boolean {
+  return code === 'spreadsheet_unreadable_workbook'
+    || code === 'spreadsheet_no_worksheet'
+    || code === 'spreadsheet_undetectable_delimiter';
+}
+
 /** Where a CSV file could not be read. */
 export interface CsvReadFinding {
-  file: string;
+  file?: string;
   row?: number;
   found?: number;
   expected?: number;
@@ -1663,6 +1707,7 @@ const MIGRATION_DIAGNOSTIC_COPY = {
   AMP_211_REQUIRED: 'This table requires AMP 2.11.0 or later.',
   AMP_212_REQUIRED: 'This table requires AMP 2.12.0 or later.',
   AMP_213_REQUIRED: 'This table requires AMP 2.13.0 or later.',
+  AMP_214_REQUIRED: 'This table requires AMP 2.14.0 or later.',
   CONTRACT_DATE_INVALID: 'Use valid contract dates in YYYY-MM-DD format.',
   CONTRACT_DATE_ORDER: 'The contract ends before it starts.',
   TIME_ENTRY_DURATION_INVALID: 'The time entry duration must be a whole number of minutes from 0 to 2147483647.',
@@ -1670,6 +1715,7 @@ const MIGRATION_DIAGNOSTIC_COPY = {
   CONTRACT_OWNER_UNAVAILABLE: 'Resolve the organization for each contract before applying the import.',
   TIME_ENTRY_TICKET_UNAVAILABLE: 'Resolve the ticket for each time entry before applying the import.',
   CATALOG_PRICES_DEFERRED: 'Download the staged prices and import them through Price books to review their effective date. This job skips price changes.',
+  PROTECTED_FILES_HELD_BACK: 'Files from named ticket conversations are held back. Their conversations are not part of the package, so they are not imported.',
   ATTACHMENT_FILES_EXCLUDED: 'Ticket attachment files are unavailable. Download the exclusion list for file names, sizes and tickets.',
   TIME_ENTRY_TECHNICIAN_UNMAPPED: 'Time entries without a mapped active MSP user will be skipped.',
   CONTRACTS_IMPORTED_AS_DRAFTS: 'Contracts arrive as inactive drafts and require manual activation.',
@@ -1939,6 +1985,7 @@ export const EXPORT_EXCLUSION_COPY = {
   CONVERSATION_FILE_PRIVATE: 'A conversation attachment private to the managing MSP was left out.',
   CONVERSATION_FILE_UNLINKED: 'A conversation attachment whose message is not in this export was left out.',
   CONVERSATION_FILE_UNREADABLE: 'A conversation attachment could not be read or was over a size limit.',
+  PROTECTED_FILES_HELD_BACK: '{{count}} file(s) from named ticket conversations: the package carries them, and an import holds them back because their conversations do not travel.',
   DOMAIN_NOT_PROVISIONED: '{{entity}}: this installation does not have this record type.',
   FINANCIAL_HISTORY_UNSUPPORTED: '{{entity}}: the format does not carry these billing records. They stay in the exported workspace.',
   BILLING_DETAILS_NOT_CARRIED: '{{entity}}: the records travel, but some of their billing details do not. Those details stay in the exported workspace.',
@@ -1977,7 +2024,7 @@ export const EXPORT_EXCLUSION_COPY = {
 
 const ARRIVAL_CODES = ['ARRIVES_UNSCHEDULED', 'ARRIVES_CANCELLED', 'ARRIVES_ENDED', 'ARRIVES_OFF', 'ARRIVES_PAUSED', 'ARRIVES_AS_HISTORY', 'ARRIVES_AS_AUDIT_HISTORY'];
 const AUDIT_GROUP_CODES: ReadonlySet<string> = new Set(['AUDIT_SECURITY_WITHHELD', 'AUDIT_ENTRIES_NOT_CARRIED']);
-const COUNTED_EXCLUSIONS = new Set(['COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL', 'DOCUMENTS_RESTRICTED', 'PRODUCT_ARTIFACTS', 'MANAGED_ROLES', 'FOLDER_OWNER_UNAVAILABLE', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED', 'PART_NOT_CARRIED', 'AUDIT_DETAILS_WITHHELD', 'INVOICE_PDFS_RENDERED', ...AUDIT_GROUP_CODES, ...ARRIVAL_CODES]);
+const COUNTED_EXCLUSIONS = new Set(['PROTECTED_FILES_HELD_BACK', 'COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL', 'DOCUMENTS_RESTRICTED', 'PRODUCT_ARTIFACTS', 'MANAGED_ROLES', 'FOLDER_OWNER_UNAVAILABLE', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED', 'PART_NOT_CARRIED', 'AUDIT_DETAILS_WITHHELD', 'INVOICE_PDFS_RENDERED', ...AUDIT_GROUP_CODES, ...ARRIVAL_CODES]);
 const ENTITY_EXCLUSIONS = new Set(['FINANCIAL_HISTORY_UNSUPPORTED', 'BILLING_DETAILS_NOT_CARRIED', 'USAGE_HISTORY_UNSUPPORTED', 'RECORDS_NOT_CARRIED', 'DETAILS_NOT_CARRIED', 'PART_NOT_CARRIED', 'DOMAIN_NOT_PROVISIONED', 'FIELDS_NOT_PROVISIONED', 'PARENT_UNAVAILABLE', 'REFERENCE_CLEARED', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED', ...ARRIVAL_CODES]);
 
 /** The statements that name a business area. An older export names some by a word that is a record type today. */

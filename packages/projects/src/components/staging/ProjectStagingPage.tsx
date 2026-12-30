@@ -3,10 +3,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
@@ -20,7 +21,7 @@ import type { InstallLineResult } from '@alga-psa/inventory/lib/staging';
 import type { IProject } from '@alga-psa/types';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-hot-toast';
-import { Box, FileText, Loader2, Lock, LockOpen, Pencil, Plus, Printer, Trash2, Undo2 } from 'lucide-react';
+import { FileText, Loader2, Lock, LockOpen, Pencil, Plus, Printer, Trash2, Undo2 } from 'lucide-react';
 import { getProject } from '../../actions/projectActions';
 import {
   adjustProjectStagingLine,
@@ -95,7 +96,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
   const [labelBox, setLabelBox] = useState<string | null>(null);
   const [confirmRelease, setConfirmRelease] = useState<string[] | null>(null);
   const [overrideRetry, setOverrideRetry] = useState<{ lineIds: string[]; message: string } | null>(null);
-  const [editLine, setEditLine] = useState<{ line: StagingLineView; quantity: number } | null>(null);
+  const [editLine, setEditLine] = useState<{ line: StagingLineView; quantity: number | undefined } | null>(null);
 
   const boxRefs = useRef(new Map<string, HTMLDivElement>());
   const scrolledTo = useRef<string | null>(null);
@@ -252,14 +253,20 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
               <>
                 {canUpdate && (
                   <>
-                    <Button id="staging-client-items-btn" size="sm" variant="outline" onClick={() => setClientOpen(true)}>
-                      <Plus className="w-4 h-4 mr-1" />
-                      {st('addClientItem', 'Add client item')}
-                    </Button>
-                    <Button id="staging-new-box-btn" size="sm" variant="outline" onClick={() => setBoxForm({ open: true, box: null })}>
-                      <Box className="w-4 h-4 mr-1" />
-                      {st('newBox', 'New box')}
-                    </Button>
+                    <CreateButton
+                      id="staging-client-items-btn"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setClientOpen(true)}
+                      label={st('addClientItem', 'Add client item')}
+                    />
+                    <CreateButton
+                      id="staging-new-box-btn"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setBoxForm({ open: true, box: null })}
+                      label={st('newBox', 'Add box')}
+                    />
                   </>
                 )}
                 <Button
@@ -687,12 +694,12 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
         >
           <DialogContent className="space-y-2">
             <p className="text-sm">{editLine ? stagingLineTitle(editLine.line) : ''}</p>
-            <Input
+            <NumericInput
               id="staging-edit-quantity-input"
-              type="number"
+              maxDecimals={0}
               min={Math.max(1, editLine?.line.packed_quantity ?? 1)}
-              value={editLine?.quantity ?? 1}
-              onChange={(event) => editLine && setEditLine({ ...editLine, quantity: Math.floor(Number(event.target.value)) })}
+              value={editLine?.quantity}
+              onChange={(quantity) => editLine && setEditLine({ ...editLine, quantity })}
             />
             <p className="text-xs text-muted-foreground">
               {st('changeQuantityHint', 'More reserves more stock (if it is free); less gives the difference back. It cannot go below what is packed.')}
@@ -702,10 +709,10 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
             <FormActions
               id="staging-edit-quantity"
               mode="edit"
-              saveDisabled={busy !== null}
+              saveDisabled={busy !== null || !editLine?.quantity}
               onCancel={() => setEditLine(null)}
               onSave={async () => {
-                if (!editLine) return;
+                if (!editLine?.quantity) return;
                 const { line, quantity } = editLine;
                 setEditLine(null);
                 await run('adjust', () => adjustProjectStagingLine(projectId, line.staging_line_id, quantity));

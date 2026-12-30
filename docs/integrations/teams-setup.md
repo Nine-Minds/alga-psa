@@ -157,7 +157,7 @@ Then go to `Settings -> Integrations -> Microsoft Teams`:
 4. Choose the notification categories (assignments, customer replies, approval requests, escalations, SLA risk, and new tickets) and, per category, the delivery channel: activity feed, bot DM, or both. `New tickets` is opt-in by default for personal Teams delivery.
 5. Choose the allowed quick actions for interactive cards and bot commands (`assign_ticket`, `change_status`, `add_note`, `reply_to_contact`, `log_time`, `approval_response`). Enabling `Change status` lets technicians update ticket status inline from Teams channel and DM ticket cards.
 6. Decide whether `Send calendar invites to participants` stays on. When on, meeting attendees receive real Outlook/Teams calendar invites from the organizer account; when off, meetings are created without attendees and participants only get the join link.
-7. For meetings, set the default meeting organizer UPN as described in the [meetings runbook](teams-meetings-setup.md#4-save-the-organizer-in-algapsa).
+7. For meetings, set the default meeting organizer UPN as described in the [meetings runbook](teams-meetings-setup.md#5-save-the-organizer-in-algapsa).
 8. Save, then activate the integration.
 
 ## 5. Generate and upload the Teams app package

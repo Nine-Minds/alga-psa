@@ -4,8 +4,11 @@ import { isSupportedContractCadenceFrequency } from "@alga-psa/shared/billingCli
 
 import React, { useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
+import { CurrencyInput } from "@alga-psa/ui/components/CurrencyInput";
+import { NumericInput } from "@alga-psa/ui/components/NumericInput";
 import { Badge } from "@alga-psa/ui/components/Badge";
 import { Button } from "@alga-psa/ui/components/Button";
+import { CreateButton } from "@alga-psa/ui/components/CreateButton";
 import { DatePicker } from "@alga-psa/ui/components/DatePicker";
 import { UnitOfMeasureInput } from "@alga-psa/ui/components/UnitOfMeasureInput";
 import { currencyFractionDigits, toCalendarDateString } from "@alga-psa/core";
@@ -18,10 +21,7 @@ import {
 } from "@alga-psa/shared/billingClients/contractLineTimingRule";
 import { resolveCadenceOwner } from "@alga-psa/shared/billingClients/recurringTiming";
 import { useFormatClientBillingCycleLabel } from "@alga-psa/billing/components/billing-dashboard/contracts/ClientCadenceFrequencyNotice";
-import {
-  hourlyMinutesOrNull,
-  wholeMinutes,
-} from "@alga-psa/billing/lib/billing/compute/hourlyTerms";
+import { hourlyMinutesOrNull } from "@alga-psa/billing/lib/billing/compute/hourlyTerms";
 import { useFormatters, useTranslation } from "@alga-psa/ui/lib/i18n/client";
 import { useCurrencyFormat } from "@alga-psa/ui/lib";
 import type {
@@ -33,6 +33,10 @@ import type {
   ScenarioPricingSchedule,
   ScenarioServiceConfig,
 } from "@alga-psa/types";
+import {
+  baselineFixedRateCents,
+  resolveScenarioUnitPricing,
+} from "../../../lib/billing/simulator/scenarioUnitPricing";
 
 interface ScenarioPanelProps {
   lines: ScenarioLine[];
@@ -43,7 +47,8 @@ interface ScenarioPanelProps {
   adjustments: ScenarioAdjustment[];
   currencyCode: string;
   /**
-   * The scenario's client billing cycle (`invoice_schedule.billing_cycle`).
+   * The scenario's client billing cycle (`invoice_schedule.billing_cycle`),
+   * unless a line carries its own `billing_schedule`.
    * A line that invoices on the client's schedule is simulated on this cycle,
    * exactly as the engine bills it, so the panel states the cycle instead of
    * offering a frequency the simulation will not use.
@@ -115,18 +120,11 @@ const InlineRateEditor: React.FC<InlineRateEditorProps> = ({
   const { t } = useTranslation("msp/contracts");
   const { formatCurrency } = useFormatters();
   const [editing, setEditing] = useState(false);
-  const [text, setText] = useState("");
+  const [amount, setAmount] = useState<number | undefined>();
 
   const commit = () => {
     setEditing(false);
-    if (text.trim() === "") {
-      onCommit(null);
-      return;
-    }
-    const parsed = Number.parseFloat(text);
-    if (!Number.isNaN(parsed)) {
-      onCommit(Math.round(parsed * 100));
-    }
+    onCommit(amount === undefined ? null : Math.round(amount * 100));
   };
 
   if (!editing) {
@@ -136,7 +134,7 @@ const InlineRateEditor: React.FC<InlineRateEditorProps> = ({
         type="button"
         aria-label={label}
         onClick={() => {
-          setText(cents !== null ? (cents / 100).toFixed(2) : "");
+          setAmount(cents !== null ? cents / 100 : undefined);
           setEditing(true);
         }}
         className="ml-auto rounded border border-dashed border-transparent px-1 py-px font-mono text-xs text-[rgb(var(--color-text-800))] hover:border-[rgb(var(--color-primary-300))] hover:bg-[rgb(var(--color-primary-50))] dark:hover:bg-[rgb(var(--color-primary-400)/0.15)]"
@@ -155,30 +153,36 @@ const InlineRateEditor: React.FC<InlineRateEditorProps> = ({
   }
 
   return (
-    <span className="ml-auto inline-flex overflow-hidden rounded border border-[rgb(var(--color-primary-500))] bg-[rgb(var(--color-card))]">
-      <input
+    <span className="ml-auto inline-flex items-center gap-1">
+      <CurrencyInput
         id={`${id}-input`}
         aria-label={label}
-        type="number"
-        step="0.01"
         autoFocus
-        value={text}
-        onChange={(event) => setText(event.target.value)}
         onBlur={commit}
         onKeyDown={(event) => {
           if (event.key === "Enter") commit();
           if (event.key === "Escape") setEditing(false);
         }}
-        className="w-20 border-0 bg-transparent px-1 py-px text-right font-mono text-xs text-[rgb(var(--color-text-900))] outline-none"
+        currencyCode={currencyCode}
+        size="sm"
+        containerClassName="w-28"
+        value={amount}
+        onChange={setAmount}
       />
       {suffix && (
-        <span className="border-l border-[rgb(var(--color-border-200))] px-1 py-px text-[10px] text-[rgb(var(--color-text-400))]">
+        <span className="text-[10px] text-[rgb(var(--color-text-400))]">
           {suffix.replace("/", "")}
         </span>
       )}
     </span>
   );
 };
+
+/** The saved terms the editor shows; null when the baseline fields apply. */
+const shownUnitPricing = (service: ScenarioLineService, currencyCode: string) =>
+  service.unit_pricing
+    ? resolveScenarioUnitPricing(service, service.unit_pricing.display_date, currencyCode)
+    : null;
 
 const serviceRateEditor = (
   line: ScenarioLine,
@@ -236,17 +240,21 @@ const serviceRateEditor = (
       />
     );
   }
+  const effective = shownUnitPricing(service, currencyCode);
+  const shown = effective ? effective.rateCents : baselineFixedRateCents(service);
   return (
     <InlineRateEditor
       id={`edit-rate-${line.key}-${service.service_id}`}
       label={label}
-      cents={
-        configuration.base_rate ?? service.custom_rate ?? service.default_rate
-      }
+      cents={shown}
       currencyCode={currencyCode}
-      onCommit={(cents) =>
-        onRateChange(line.key, service.service_id, "Fixed", cents)
-      }
+      onCommit={(cents) => {
+        // Leaving the field untouched must not count as a what-if edit: it
+        // would flatten a saved schedule, or turn the shown rate into a base
+        // rate that reprices the line.
+        if (cents === shown) return;
+        onRateChange(line.key, service.service_id, "Fixed", cents);
+      }}
     />
   );
 };
@@ -284,30 +292,6 @@ function defaultConfiguration(
   }
   return { configuration_type: "Fixed", base_rate: null };
 }
-
-/**
- * Wraps a money input with the contract currency symbol. Callers pass the
- * simulator's working currency; the tenant default is never used here.
- */
-const CurrencyAdornment: React.FC<{
-  currencyCode: string;
-  children: React.ReactNode;
-}> = ({ currencyCode, children }) => {
-  const { symbol } = useCurrencyFormat();
-  return (
-    <span className="relative min-w-0">
-      <span
-        data-testid="currency-adornment"
-        className="pointer-events-none absolute left-1.5 top-1/2 -translate-y-1/2 text-xs text-[rgb(var(--color-text-400))]"
-      >
-        {symbol(currencyCode)}
-      </span>
-      {children}
-    </span>
-  );
-};
-
-const adornedFieldClass = "w-full pl-5";
 
 const fieldClass =
   "min-w-0 rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-2 py-1.5 text-xs text-[rgb(var(--color-text-800))]";
@@ -464,6 +448,8 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
         tax_rate_id: catalog.tax_rate_id,
         item_kind: catalog.item_kind,
         is_license: catalog.is_license,
+        unit_code: catalog.unit_code,
+        unit_of_measure: catalog.unit_of_measure,
         configuration: defaultConfiguration(configType),
       });
     });
@@ -483,16 +469,13 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
             count: lines.length,
           })}
         </span>
-        <Button
+        <CreateButton
           id="add-scenario-line-button"
           variant="outline"
           size="xs"
           onClick={addLine}
-        >
-          {t("contractSimulator.scenario.addLine", {
-            defaultValue: "Add line",
-          })}
-        </Button>
+          label={t("contractSimulator.scenario.addLine", { defaultValue: "Add line" })}
+        />
         <Button
           id="reset-scenario-button"
           variant="ghost"
@@ -552,8 +535,8 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                           "{{type}} · {{frequency}} · {{timing}} · {{services}}",
                         type: line.contract_line_type,
                         frequency: formatClientBillingCycleLabel(
-                          (line.cadence_owner ?? "client") === "client" && clientBillingCycle
-                            ? clientBillingCycle
+                          (line.cadence_owner ?? "client") === "client"
+                            ? line.billing_schedule?.billing_cycle ?? clientBillingCycle ?? line.billing_frequency
                             : line.billing_frequency,
                         ),
                         timing:
@@ -741,8 +724,8 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                           className="mt-1 block text-sm text-[rgb(var(--color-text-700))]"
                           data-testid={`scenario-line-client-cycle-${line.key}`}
                         >
-                          {clientBillingCycle
-                            ? formatClientBillingCycleLabel(clientBillingCycle)
+                          {line.billing_schedule?.billing_cycle ?? clientBillingCycle
+                            ? formatClientBillingCycleLabel((line.billing_schedule?.billing_cycle ?? clientBillingCycle)!)
                             : t("contractSimulator.scenario.cadence.client", {
                                 defaultValue: "Use client billing schedule",
                               })}
@@ -872,8 +855,9 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                             // cycle, like the contract line editor does, so the
                             // line never carries a frequency the simulation
                             // (and the engine) would ignore.
-                            if (owner === "client" && clientBillingCycle) {
-                              draft.billing_frequency = clientBillingCycle;
+                            const lineCycle = draft.billing_schedule?.billing_cycle ?? clientBillingCycle;
+                            if (owner === "client" && lineCycle) {
+                              draft.billing_frequency = lineCycle;
                             }
                           })
                         }
@@ -956,29 +940,26 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                               defaultValue: "Line minimum billable minutes",
                             },
                           )}
-                          <input
+                          <NumericInput
                             aria-label={t(
                               "contractSimulator.scenario.fields.lineMinimumBillableMinutes",
                               {
                                 defaultValue: "Line minimum billable minutes",
                               },
                             )}
-                            type="number"
-                            min={0}
-                            className={fieldClass}
                             placeholder={t(
                               "contractSimulator.scenario.placeholders.fromServiceTerms",
                               { defaultValue: "from services" },
                             )}
-                            value={line.minimum_billable_time ?? ""}
-                            onChange={(event) =>
+                            maxDecimals={0}
+                            min={0}
+                            size="sm"
+                            containerClassName="min-w-0"
+                            value={line.minimum_billable_time}
+                            onChange={(value) =>
                               updateLine(line.key, (draft) => {
-                                draft.minimum_billable_time =
-                                  event.target.value === ""
-                                    ? null
-                                    : wholeMinutes(event.target.value);
-                              })
-                            }
+                                draft.minimum_billable_time = value ?? null;
+                              })}
                           />
                         </label>
                         <label className={fieldLabelClass}>
@@ -986,27 +967,24 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                             "contractSimulator.scenario.fields.lineRoundUpMinutes",
                             { defaultValue: "Line round up to minutes" },
                           )}
-                          <input
+                          <NumericInput
                             aria-label={t(
                               "contractSimulator.scenario.fields.lineRoundUpMinutes",
                               { defaultValue: "Line round up to minutes" },
                             )}
-                            type="number"
-                            min={0}
-                            className={fieldClass}
                             placeholder={t(
                               "contractSimulator.scenario.placeholders.fromServiceTerms",
                               { defaultValue: "from services" },
                             )}
-                            value={line.round_up_to_nearest ?? ""}
-                            onChange={(event) =>
+                            maxDecimals={0}
+                            min={0}
+                            size="sm"
+                            containerClassName="min-w-0"
+                            value={line.round_up_to_nearest}
+                            onChange={(value) =>
                               updateLine(line.key, (draft) => {
-                                draft.round_up_to_nearest =
-                                  event.target.value === ""
-                                    ? null
-                                    : wholeMinutes(event.target.value);
-                              })
-                            }
+                                draft.round_up_to_nearest = value ?? null;
+                              })}
                           />
                         </label>
                       </div>
@@ -1025,61 +1003,39 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                           "contractSimulator.scenario.fields.overtimeThreshold",
                           { defaultValue: "Overtime threshold (hours)" },
                         )}
-                        <input
+                        <NumericInput
                           aria-label={t(
                             "contractSimulator.scenario.fields.overtimeThreshold",
                             { defaultValue: "Overtime threshold (hours)" },
                           )}
-                          type="number"
-                          className={fieldClass}
-                          placeholder={t(
-                            "contractSimulator.scenario.placeholders.thresholdHours",
-                            { defaultValue: "threshold hours" },
-                          )}
-                          value={line.overtime_threshold ?? ""}
-                          onChange={(event) =>
+                          maxDecimals={0}
+                          size="sm"
+                          containerClassName="min-w-0"
+                          value={line.overtime_threshold}
+                          onChange={(value) =>
                             updateLine(line.key, (draft) => {
-                              draft.overtime_threshold =
-                                event.target.value === ""
-                                  ? null
-                                  : Number(event.target.value);
-                            })
-                          }
+                              draft.overtime_threshold = value ?? null;
+                            })}
                         />
                       </label>
                       <label className={fieldLabelClass}>
                         {t("contractSimulator.scenario.fields.overtimeRate", {
                           defaultValue: "Overtime rate per hour",
                         })}
-                        <CurrencyAdornment currencyCode={currencyCode}>
-                          <input
-                            aria-label={t(
-                              "contractSimulator.scenario.fields.overtimeRate",
-                              { defaultValue: "Overtime rate per hour" },
-                            )}
-                            type="number"
-                            className={`${fieldClass} ${adornedFieldClass}`}
-                            placeholder={t(
-                              "contractSimulator.scenario.placeholders.overtimeRate",
-                              { defaultValue: "overtime rate per hour" },
-                            )}
-                            value={
-                              line.overtime_rate == null
-                                ? ""
-                                : line.overtime_rate / 100
-                            }
-                            onChange={(event) =>
-                              updateLine(line.key, (draft) => {
-                                draft.overtime_rate =
-                                  event.target.value === ""
-                                    ? null
-                                    : Math.round(
-                                        Number(event.target.value) * 100,
-                                      );
-                              })
-                            }
-                          />
-                        </CurrencyAdornment>
+                        <CurrencyInput
+                          aria-label={t(
+                            "contractSimulator.scenario.fields.overtimeRate",
+                            { defaultValue: "Overtime rate per hour" },
+                          )}
+                          currencyCode={currencyCode}
+                          size="sm"
+                          containerClassName="min-w-0"
+                          value={line.overtime_rate == null ? undefined : line.overtime_rate / 100}
+                          onChange={(value) =>
+                            updateLine(line.key, (draft) => {
+                              draft.overtime_rate = value === undefined ? null : Math.round(value * 100);
+                            })}
+                        />
                       </label>
                     </div>
                   )}
@@ -1116,22 +1072,29 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                     const fixedServiceRateIsOverridden =
                       service.item_kind !== "product" &&
                       config.configuration_type === "Fixed" &&
+                      config.pricing_basis !== "unit" &&
                       line.contract_line_type === "Fixed" &&
                       line.custom_rate !== null;
+                    const effective = shownUnitPricing(service, currencyCode);
+                    const shownProductRate = effective
+                      ? effective.rateCents
+                      : (service.custom_rate ?? service.default_rate);
                     const editor =
                       fixedServiceRateIsOverridden ? null : service.item_kind ===
                         "product" ? (
                         <InlineRateEditor
                           id={`edit-rate-${line.key}-${service.service_id}`}
                           label={rateLabel}
-                          cents={service.custom_rate ?? service.default_rate}
+                          cents={shownProductRate}
                           currencyCode={currencyCode}
-                          onCommit={(cents) =>
+                          onCommit={(cents) => {
+                            if (service.unit_pricing && cents === shownProductRate) return;
                             updateService((draft) => {
                               draft.custom_rate = cents;
                               draft.configuration_custom_rate = cents;
-                            })
-                          }
+                              if (draft.unit_pricing) draft.unit_pricing.rate_edited = true;
+                            });
+                          }}
                         />
                       ) : (
                         serviceRateEditor(
@@ -1236,27 +1199,24 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                 "contractSimulator.scenario.fields.serviceQuantity",
                                 { defaultValue: "License or product quantity" },
                               )}
-                              <input
+                              <NumericInput
                                 aria-label={t(
                                   "contractSimulator.scenario.fields.serviceQuantity",
                                   {
                                     defaultValue: "License or product quantity",
                                   },
                                 )}
-                                type="number"
-                                min="1"
-                                className={fieldClass}
-                                value={service.quantity}
-                                onChange={(event) =>
+                                maxDecimals={0}
+                                min={1}
+                                size="sm"
+                                containerClassName="min-w-0"
+                                value={effective?.quantity ?? service.quantity}
+                                onChange={(value) =>
                                   updateService((draft) => {
-                                    draft.quantity = Math.max(
-                                      1,
-                                      Number(event.target.value) || 1,
-                                    );
-                                    draft.configuration_quantity =
-                                      draft.quantity;
-                                  })
-                                }
+                                    if (draft.unit_pricing) draft.unit_pricing.quantity_edited = true;
+                                    draft.quantity = Math.max(1, value ?? 1);
+                                    draft.configuration_quantity = draft.quantity;
+                                  })}
                               />
                             </label>
                           )}
@@ -1268,28 +1228,21 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                 "contractSimulator.scenario.fields.minimumBillableMinutes",
                                 { defaultValue: "Minimum billable minutes" },
                               )}
-                              <input
+                              <NumericInput
                                 aria-label={t(
                                   "contractSimulator.scenario.fields.minimumBillableMinutes",
                                   { defaultValue: "Minimum billable minutes" },
                                 )}
-                                type="number"
-                                className={fieldClass}
-                                placeholder={t(
-                                  "contractSimulator.scenario.placeholders.minimumMinutes",
-                                  { defaultValue: "minimum minutes" },
-                                )}
-                                value={config.minimum_billable_time}
-                                onChange={(event) =>
+                                maxDecimals={0}
+                                min={0}
+                                size="sm"
+                                containerClassName="min-w-0"
+                                value={config.minimum_billable_time || undefined}
+                                onChange={(value) =>
                                   updateService((draft) => {
-                                    if (
-                                      draft.configuration.configuration_type ===
-                                      "Hourly"
-                                    )
-                                      draft.configuration.minimum_billable_time =
-                                        Number(event.target.value) || 0;
-                                  })
-                                }
+                                    if (draft.configuration.configuration_type === "Hourly")
+                                      draft.configuration.minimum_billable_time = value ?? 0;
+                                  })}
                               />
                             </label>
                             <label className={fieldLabelClass}>
@@ -1297,28 +1250,21 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                 "contractSimulator.scenario.fields.roundUpMinutes",
                                 { defaultValue: "Round up to minutes" },
                               )}
-                              <input
+                              <NumericInput
                                 aria-label={t(
                                   "contractSimulator.scenario.fields.roundUpMinutes",
                                   { defaultValue: "Round up to minutes" },
                                 )}
-                                type="number"
-                                className={fieldClass}
-                                placeholder={t(
-                                  "contractSimulator.scenario.placeholders.roundMinutes",
-                                  { defaultValue: "round minutes" },
-                                )}
-                                value={config.round_up_to_nearest}
-                                onChange={(event) =>
+                                maxDecimals={0}
+                                min={0}
+                                size="sm"
+                                containerClassName="min-w-0"
+                                value={config.round_up_to_nearest || undefined}
+                                onChange={(value) =>
                                   updateService((draft) => {
-                                    if (
-                                      draft.configuration.configuration_type ===
-                                      "Hourly"
-                                    )
-                                      draft.configuration.round_up_to_nearest =
-                                        Number(event.target.value) || 0;
-                                  })
-                                }
+                                    if (draft.configuration.configuration_type === "Hourly")
+                                      draft.configuration.round_up_to_nearest = value ?? 0;
+                                  })}
                               />
                             </label>
                           </div>
@@ -1377,30 +1323,20 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                   "contractSimulator.scenario.fields.minimumUsage",
                                   { defaultValue: "Minimum usage" },
                                 )}
-                                <input
+                                <NumericInput
                                   aria-label={t(
                                     "contractSimulator.scenario.fields.minimumUsage",
                                     { defaultValue: "Minimum usage" },
                                   )}
-                                  type="number"
-                                  className={fieldClass}
-                                  placeholder={t(
-                                    "contractSimulator.scenario.placeholders.minimum",
-                                    { defaultValue: "minimum" },
-                                  )}
-                                  value={config.minimum_usage ?? ""}
-                                  onChange={(event) =>
+                                  maxDecimals={0}
+                                  size="sm"
+                                  containerClassName="min-w-0"
+                                  value={config.minimum_usage}
+                                  onChange={(value) =>
                                     updateService((draft) => {
-                                      if (
-                                        draft.configuration
-                                          .configuration_type === "Usage"
-                                      )
-                                        draft.configuration.minimum_usage =
-                                          event.target.value === ""
-                                            ? null
-                                            : Number(event.target.value);
-                                    })
-                                  }
+                                      if (draft.configuration.configuration_type === "Usage")
+                                        draft.configuration.minimum_usage = value ?? null;
+                                    })}
                                 />
                               </label>
                             </div>
@@ -1436,75 +1372,51 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                   <span className="w-3" />
                                 </div>
                                 <div className="grid grid-cols-[1fr_1fr_1fr_auto] gap-1">
-                                  <input
+                                  <NumericInput
                                     aria-label={t(
                                       "contractSimulator.scenario.fields.tierMinimum",
                                       { defaultValue: "Tier minimum" },
                                     )}
-                                    type="number"
-                                    className={fieldClass}
+                                    maxDecimals={0}
+                                    size="sm"
+                                    containerClassName="min-w-0"
                                     value={tier.min_quantity}
-                                    onChange={(event) =>
+                                    onChange={(value) =>
                                       updateService((draft) => {
-                                        if (
-                                          draft.configuration
-                                            .configuration_type === "Usage"
-                                        )
-                                          draft.configuration.tiers[
-                                            tierIndex
-                                          ].min_quantity = Number(
-                                            event.target.value,
-                                          );
-                                      })
-                                    }
+                                        if (draft.configuration.configuration_type === "Usage")
+                                          draft.configuration.tiers[tierIndex].min_quantity = value ?? 0;
+                                      })}
                                   />
-                                  <input
+                                  <NumericInput
                                     aria-label={t(
                                       "contractSimulator.scenario.fields.tierMaximum",
                                       { defaultValue: "Tier maximum" },
                                     )}
-                                    type="number"
-                                    className={fieldClass}
-                                    value={tier.max_quantity ?? ""}
-                                    onChange={(event) =>
+                                    maxDecimals={0}
+                                    size="sm"
+                                    containerClassName="min-w-0"
+                                    value={tier.max_quantity}
+                                    onChange={(value) =>
                                       updateService((draft) => {
-                                        if (
-                                          draft.configuration
-                                            .configuration_type === "Usage"
-                                        )
-                                          draft.configuration.tiers[
-                                            tierIndex
-                                          ].max_quantity =
-                                            event.target.value === ""
-                                              ? null
-                                              : Number(event.target.value);
-                                      })
-                                    }
+                                        if (draft.configuration.configuration_type === "Usage")
+                                          draft.configuration.tiers[tierIndex].max_quantity = value ?? null;
+                                      })}
                                   />
-                                  <CurrencyAdornment currencyCode={currencyCode}>
-                                    <input
-                                      aria-label={t(
-                                        "contractSimulator.scenario.fields.tierRate",
-                                        { defaultValue: "Tier rate" },
-                                      )}
-                                      type="number"
-                                      className={`${fieldClass} ${adornedFieldClass}`}
-                                      value={tier.rate / 100}
-                                      onChange={(event) =>
-                                        updateService((draft) => {
-                                          if (
-                                            draft.configuration
-                                              .configuration_type === "Usage"
-                                          )
-                                            draft.configuration.tiers[
-                                              tierIndex
-                                            ].rate = Math.round(
-                                              Number(event.target.value) * 100,
-                                            );
-                                        })
-                                      }
-                                    />
-                                  </CurrencyAdornment>
+                                  <CurrencyInput
+                                    aria-label={t(
+                                      "contractSimulator.scenario.fields.tierRate",
+                                      { defaultValue: "Tier rate" },
+                                    )}
+                                    currencyCode={currencyCode}
+                                    size="sm"
+                                    containerClassName="min-w-0"
+                                    value={tier.rate / 100}
+                                    onChange={(value) =>
+                                      updateService((draft) => {
+                                        if (draft.configuration.configuration_type === "Usage")
+                                          draft.configuration.tiers[tierIndex].rate = Math.round((value ?? 0) * 100);
+                                      })}
+                                  />
                                   <button
                                     type="button"
                                     aria-label={t(
@@ -1529,9 +1441,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                 </div>
                               </div>
                             ))}
-                            <button
-                              type="button"
-                              className="text-[10px] text-[rgb(var(--color-primary-600))]"
+                            <CreateButton
+                              id={`simulator-add-tier-${service.configuration_id}`}
+                              variant="link"
+                              className="text-[10px]"
                               onClick={() =>
                                 updateService((draft) => {
                                   if (
@@ -1545,11 +1458,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                     });
                                 })
                               }
-                            >
-                              {t("contractSimulator.scenario.addTier", {
-                                defaultValue: "+ add tier",
+                              label={t("contractSimulator.scenario.addTier", {
+                                defaultValue: "Add tier",
                               })}
-                            </button>
+                            />
                           </div>
                         )}
                         {config.configuration_type === "Bucket" && (
@@ -1566,31 +1478,20 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                       : "Included hours",
                                 },
                               )}
-                              <input
+                              <NumericInput
                                 aria-label={t(
                                   "contractSimulator.scenario.fields.bucketQuantity",
                                   { defaultValue: "Included bucket quantity" },
                                 )}
-                                type="number"
-                                className={fieldClass}
-                                value={
-                                  line.contract_line_type === "Usage"
-                                    ? config.total_minutes
-                                    : config.total_minutes / 60
-                                }
-                                onChange={(event) =>
+                                maxDecimals={line.contract_line_type === "Usage" ? 0 : 2}
+                                size="sm"
+                                containerClassName="min-w-0"
+                                value={line.contract_line_type === "Usage" ? config.total_minutes : config.total_minutes / 60}
+                                onChange={(value) =>
                                   updateService((draft) => {
-                                    if (
-                                      draft.configuration.configuration_type ===
-                                      "Bucket"
-                                    )
-                                      draft.configuration.total_minutes =
-                                        Number(event.target.value) *
-                                        (line.contract_line_type === "Usage"
-                                          ? 1
-                                          : 60);
-                                  })
-                                }
+                                    if (draft.configuration.configuration_type === "Bucket")
+                                      draft.configuration.total_minutes = (value ?? 0) * (line.contract_line_type === "Usage" ? 1 : 60);
+                                  })}
                               />
                             </label>
                             <label className="text-[10px] text-[rgb(var(--color-text-600))]">
@@ -1622,9 +1523,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                               candidate.configuration.configuration_type ===
                                 "Bucket",
                           ) && (
-                            <button
-                              type="button"
-                              className="mt-1 text-[10px] text-[rgb(var(--color-primary-600))]"
+                            <CreateButton
+                              id={`simulator-add-included-${service.configuration_id}`}
+                              variant="link"
+                              className="mt-1 text-[10px]"
                               onClick={() =>
                                 updateLine(line.key, (draft) => {
                                   draft.services.push({
@@ -1635,8 +1537,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                   });
                                 })
                               }
-                            >
-                              {line.contract_line_type === "Usage"
+                              label={line.contract_line_type === "Usage"
                                 ? t(
                                     "contractSimulator.scenario.addIncludedUnits",
                                     { defaultValue: "Add included units" },
@@ -1645,7 +1546,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                     "contractSimulator.scenario.addIncludedHours",
                                     { defaultValue: "Add included hours" },
                                   )}
-                            </button>
+                            />
                           )}
                       </div>
                     );
@@ -1666,7 +1567,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                   >
                     <option value="">
                       {t("contractSimulator.scenario.addCatalogServiceOption", {
-                        defaultValue: "+ Add catalog service…",
+                        defaultValue: "Add catalog service…",
                       })}
                     </option>
                     {availableServices.map((service) => (
@@ -1720,10 +1621,11 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                 <option value="" disabled>{t("pricingSchedules.dialog.fields.appliesToPlaceholder", { defaultValue: "Select a fixed-fee line" })}</option>
                 {eligibleScheduleLines.map((line) => <option key={line.key} value={line.key}>{line.contract_line_name}</option>)}
               </select>
-              <button
-                type="button"
+              <CreateButton
+                id="simulator-add-schedule"
+                variant="link"
                 disabled={!selectedScheduleLineKey}
-                className="text-[10px] text-[rgb(var(--color-primary-600))] disabled:opacity-50"
+                className="text-[10px]"
                 onClick={() => selectedScheduleLineKey &&
                   onPricingSchedulesChange([
                     ...pricingSchedules,
@@ -1735,11 +1637,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                     },
                   ])
                 }
-              >
-                {t("contractSimulator.scenario.addSchedule", {
-                  defaultValue: "+ add schedule",
+                label={t("contractSimulator.scenario.addSchedule", {
+                  defaultValue: "Add schedule",
                 })}
-              </button>
+              />
             </div>
             {eligibleScheduleLines.length === 0 && <p className="mt-2 text-xs">
               {t("pricingSchedules.dialog.empty.noEligibleLines", { defaultValue: "This contract has no fixed-fee line, so a pricing schedule has nothing to reprice." })}
@@ -1831,41 +1732,26 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                     )
                   }
                 />
-                <CurrencyAdornment currencyCode={currencyCode}>
-                  <input
-                    aria-label={t(
-                      "contractSimulator.scenario.fields.scheduleRate",
-                      {
-                        defaultValue: "Schedule rate",
-                      },
+                <CurrencyInput
+                  aria-label={t(
+                    "contractSimulator.scenario.fields.scheduleRate",
+                    {
+                      defaultValue: "Schedule rate",
+                    },
+                  )}
+                  currencyCode={currencyCode}
+                  size="sm"
+                  containerClassName="min-w-0"
+                  value={schedule.custom_rate == null ? undefined : schedule.custom_rate / scheduleRateFactor}
+                  onChange={(value) =>
+                    onPricingSchedulesChange(
+                      pricingSchedules.map((candidate, candidateIndex) =>
+                        candidateIndex === index
+                          ? { ...candidate, custom_rate: value === undefined ? null : Math.round(value * scheduleRateFactor) }
+                          : candidate,
+                      ),
                     )}
-                    type="number"
-                    step={1 / scheduleRateFactor}
-                    className={`${fieldClass} ${adornedFieldClass}`}
-                    value={
-                      schedule.custom_rate == null
-                        ? ""
-                        : schedule.custom_rate / scheduleRateFactor
-                    }
-                    onChange={(event) =>
-                      onPricingSchedulesChange(
-                        pricingSchedules.map((candidate, candidateIndex) =>
-                          candidateIndex === index
-                            ? {
-                                ...candidate,
-                                custom_rate:
-                                  event.target.value === ""
-                                    ? null
-                                    : Math.round(
-                                        Number(event.target.value) * scheduleRateFactor,
-                                      ),
-                              }
-                            : candidate,
-                        ),
-                      )
-                    }
-                  />
-                </CurrencyAdornment>
+                />
                 <button
                   type="button"
                   aria-label={t("contractSimulator.scenario.removeSchedule", {
@@ -1890,9 +1776,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
               {t("contractSimulator.scenario.discounts", {
                 defaultValue: "Discounts",
               })}
-              <button
-                type="button"
-                className="text-[10px] text-[rgb(var(--color-primary-600))]"
+              <CreateButton
+                id="simulator-add-discount"
+                variant="link"
+                className="text-[10px]"
                 onClick={() =>
                   onDiscountsChange([
                     ...discounts,
@@ -1912,11 +1799,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                     },
                   ])
                 }
-              >
-                {t("contractSimulator.scenario.addDiscount", {
-                  defaultValue: "+ add discount",
+                label={t("contractSimulator.scenario.addDiscount", {
+                  defaultValue: "Add discount",
                 })}
-              </button>
+              />
             </div>
             {discounts.length > 0 && (
               <div className="mt-2 grid grid-cols-[1.4fr_0.8fr_0.8fr_1fr_auto] gap-1 text-[9px] text-[rgb(var(--color-text-400))]">
@@ -1985,38 +1871,48 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                     })}
                   </option>
                 </select>
-                <input
-                  aria-label={t(
-                    "contractSimulator.scenario.fields.discountValue",
-                    {
-                      defaultValue: "Discount value",
-                    },
-                  )}
-                  type="number"
-                  className={fieldClass}
-                  value={
-                    discount.discount_type === "percentage"
-                      ? discount.value * 100
-                      : discount.value / 100
-                  }
-                  onChange={(event) =>
-                    onDiscountsChange(
-                      discounts.map((candidate, candidateIndex) =>
-                        candidateIndex === index
-                          ? {
-                              ...candidate,
-                              value:
-                                discount.discount_type === "percentage"
-                                  ? Number(event.target.value) / 100
-                                  : Math.round(
-                                      Number(event.target.value) * 100,
-                                    ),
-                            }
-                          : candidate,
-                      ),
-                    )
-                  }
-                />
+                {discount.discount_type === "percentage" ? (
+                  <NumericInput
+                    aria-label={t(
+                      "contractSimulator.scenario.fields.discountValue",
+                      {
+                        defaultValue: "Discount value",
+                      },
+                    )}
+                    size="sm"
+                    containerClassName="min-w-0"
+                    value={discount.value * 100}
+                    onChange={(value) =>
+                      onDiscountsChange(
+                        discounts.map((candidate, candidateIndex) =>
+                          candidateIndex === index
+                            ? { ...candidate, value: (value ?? 0) / 100 }
+                            : candidate,
+                        ),
+                      )}
+                  />
+                ) : (
+                  <CurrencyInput
+                    aria-label={t(
+                      "contractSimulator.scenario.fields.discountValue",
+                      {
+                        defaultValue: "Discount value",
+                      },
+                    )}
+                    currencyCode={currencyCode}
+                    size="sm"
+                    containerClassName="min-w-0"
+                    value={discount.value / 100}
+                    onChange={(value) =>
+                      onDiscountsChange(
+                        discounts.map((candidate, candidateIndex) =>
+                          candidateIndex === index
+                            ? { ...candidate, value: Math.round((value ?? 0) * 100) }
+                            : candidate,
+                        ),
+                      )}
+                  />
+                )}
                 <select
                   aria-label={t(
                     "contractSimulator.scenario.fields.discountLine",
@@ -2082,9 +1978,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
               {t("contractSimulator.scenario.adjustments", {
                 defaultValue: "Adjustments",
               })}
-              <button
-                type="button"
-                className="text-[10px] text-[rgb(var(--color-primary-600))]"
+              <CreateButton
+                id="simulator-add-adjustment"
+                variant="link"
+                className="text-[10px]"
                 onClick={() =>
                   onAdjustmentsChange([
                     ...adjustments,
@@ -2101,11 +1998,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                     },
                   ])
                 }
-              >
-                {t("contractSimulator.scenario.addAdjustment", {
-                  defaultValue: "+ add adjustment",
+                label={t("contractSimulator.scenario.addAdjustment", {
+                  defaultValue: "Add adjustment",
                 })}
-              </button>
+              />
             </div>
             {adjustments.length > 0 && (
               <div className="mt-2 grid grid-cols-[1.4fr_0.8fr_0.8fr_auto_auto] gap-1 text-[9px] text-[rgb(var(--color-text-400))]">
@@ -2138,56 +2034,43 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                     )
                   }
                 />
-                <CurrencyAdornment currencyCode={currencyCode}>
-                  <input
-                    aria-label={t(
-                      "contractSimulator.scenario.fields.adjustmentAmount",
-                      { defaultValue: "Adjustment amount" },
+                <CurrencyInput
+                  aria-label={t(
+                    "contractSimulator.scenario.fields.adjustmentAmount",
+                    { defaultValue: "Adjustment amount" },
+                  )}
+                  currencyCode={currencyCode}
+                  size="sm"
+                  containerClassName="min-w-0"
+                  value={adjustment.amount / 100}
+                  onChange={(value) =>
+                    onAdjustmentsChange(
+                      adjustments.map((candidate, candidateIndex) =>
+                        candidateIndex === index
+                          ? { ...candidate, amount: Math.round((value ?? 0) * 100) }
+                          : candidate,
+                      ),
                     )}
-                    type="number"
-                    className={`${fieldClass} ${adornedFieldClass}`}
-                    value={adjustment.amount / 100}
-                    onChange={(event) =>
-                      onAdjustmentsChange(
-                        adjustments.map((candidate, candidateIndex) =>
-                          candidateIndex === index
-                            ? {
-                                ...candidate,
-                                amount: Math.round(
-                                  Number(event.target.value) * 100,
-                                ),
-                              }
-                            : candidate,
-                        ),
-                      )
-                    }
-                  />
-                </CurrencyAdornment>
-                <input
+                />
+                <NumericInput
                   aria-label={t(
                     "contractSimulator.scenario.fields.adjustmentPeriod",
                     { defaultValue: "Adjustment period" },
                   )}
-                  type="number"
-                  min="1"
-                  className={fieldClass}
                   disabled={!adjustment.one_time}
+                  maxDecimals={0}
+                  min={1}
+                  size="sm"
+                  containerClassName="min-w-0"
                   value={(adjustment.period_index ?? 0) + 1}
-                  onChange={(event) =>
+                  onChange={(value) =>
                     onAdjustmentsChange(
                       adjustments.map((candidate, candidateIndex) =>
                         candidateIndex === index
-                          ? {
-                              ...candidate,
-                              period_index: Math.max(
-                                0,
-                                Number(event.target.value) - 1,
-                              ),
-                            }
+                          ? { ...candidate, period_index: Math.max(0, (value ?? 1) - 1) }
                           : candidate,
                       ),
-                    )
-                  }
+                    )}
                 />
                 <label className="text-[10px]">
                   <input

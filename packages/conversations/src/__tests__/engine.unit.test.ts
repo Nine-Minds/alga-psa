@@ -54,6 +54,13 @@ describe('owner registry', () => {
   });
 });
 
+it('keeps reviewed publication unavailable without an edition registration', async () => {
+  const { bindReviewedConversationPublisher, getConversationKind, INTERNAL_CONVERSATION_KIND } = await import('../server');
+  expect(getConversationKind('email')).toBeUndefined();
+  expect(() => bindReviewedConversationPublisher(INTERNAL_CONVERSATION_KIND))
+    .toThrowError(expect.objectContaining({ code: 'CONVERSATION_KIND_UNAVAILABLE' }));
+});
+
 describe('download route adapter', () => {
   const deps = (guard: () => Response | null) => {
     const getDb = vi.fn(); const resolveActor = vi.fn(async () => null); const storage = vi.fn();
@@ -89,8 +96,14 @@ describe('contracts', () => {
     return out;
   };
   it('no worker entry statically imports @alga-psa/conversations (workers boot if it fails to resolve)', () => {
+    // The export worker has to register the file reader, so its loader may import it lazily.
+    const lazyLoader = join(root, 'ee/temporal-workflows/src/activities/co-managed-export-files.ts');
     for (const dir of ['services/workflow-worker/src', 'services/email-service/src', 'ee/temporal-workflows/src']) {
-      for (const file of walk(join(root, dir))) expect(readFileSync(file, 'utf8'), file).not.toMatch(/(from|import\(|require\()\s*['"]@alga-psa\/conversations/);
+      for (const file of walk(join(root, dir))) {
+        const source = readFileSync(file, 'utf8');
+        expect(source, file).not.toMatch(/(\bfrom|\brequire\(|^\s*import)\s*['"]@alga-psa\/conversations/m);
+        if (file !== lazyLoader) expect(source, file).not.toMatch(/import\(\s*['"]@alga-psa\/conversations/);
+      }
     }
   });
   it('the client-safe entry pulls in no server module', () => {

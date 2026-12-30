@@ -3,13 +3,14 @@
 import { withAuth, withOptionalAuth } from '@alga-psa/auth';
 import { getConnection } from '@alga-psa/db';
 import {
-  acknowledgeConversationMessages, countOpenEmailConversations, getConversationKind, INTERNAL_CONVERSATION_KIND,
-  isConversationError, isConversationUuid, isTicketConversationsOpen, listConversationAttention, listConversations, publishConversationMessage,
-  resolveConversationAccess, setConversationFollowing, setConversationStatus,
-  type Conversation, type ConversationAttention, type ConversationAudience, type ConversationErrorCode,
+  acknowledgeConversationMessages, countOpenEmailConversations, getConversationKind, INTERNAL_CONVERSATION_KIND, isConversationFileError,
+  isConversationError, isConversationUuid, isTicketConversationsOpen, listConversationAttention, listConversations, prepareConversationMessageFiles,
+  publishConversationMessage, resolveConversationAccess, setConversationFollowing, setConversationStatus,
+  type Conversation, type ConversationAttention, type ConversationAudience, type ConversationErrorCode, type ConversationFileErrorCode,
   type ConversationMessagePublication, type ConversationStatus, type PostConversationMessageInput,
   type ReplyToConversationMessageInput,
 } from '@alga-psa/conversations/server';
+import { createConversationFileStorage } from '@alga-psa/conversations/files/storage';
 import { readTicketConversationActivity, type TicketConversationActivityEntry } from '../lib/conversations/ticketConversationActivity';
 import { hasLiveTicketSeatArrangement } from '../lib/conversations/seatEligibility';
 import {
@@ -27,7 +28,7 @@ export type CreateTicketConversationResult =
 
 export type TicketConversationPublicationResult =
   | { ok: true; publication: ConversationMessagePublication }
-  | { ok: false; code: ConversationErrorCode };
+  | { ok: false; code: ConversationErrorCode | ConversationFileErrorCode };
 
 async function publishTicketConversationMessage(
   tenant: string, userId: string, ticketId: string, conversationId: string,
@@ -35,12 +36,15 @@ async function publishTicketConversationMessage(
 ): Promise<TicketConversationPublicationResult> {
   try {
     const db = await getConnection(tenant);
-    const publication = await publishConversationMessage(
-      db, { tenant, userId }, ticketConversationOwner(tenant, ticketId), conversationId, input, parentCommentId,
-    );
+    const actor = { tenant, userId };
+    const owner = ticketConversationOwner(tenant, ticketId);
+    if (Array.isArray(input?.fileIds) && input.fileIds.length > 0) {
+      await prepareConversationMessageFiles(db, actor, owner, conversationId, input, createConversationFileStorage(tenant));
+    }
+    const publication = await publishConversationMessage(db, actor, owner, conversationId, input, parentCommentId);
     return { ok: true, publication };
   } catch (error) {
-    if (isConversationError(error)) return { ok: false, code: error.code };
+    if (isConversationError(error) || isConversationFileError(error)) return { ok: false, code: error.code };
     throw error;
   }
 }

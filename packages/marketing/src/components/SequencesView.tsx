@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
@@ -143,6 +144,7 @@ export function SequencesView({
     {
       title: t('marketing.sequences.enrollments.progress', 'Progress'),
       dataIndex: 'current_step_order',
+      keep: 2,
       render: (value: number, record: IMarketingEnrollmentWithContact) => (
         <ProgressBar current={value} total={record.step_count} />
       ),
@@ -150,16 +152,19 @@ export function SequencesView({
     {
       title: t('marketing.sequences.enrollments.nextSend', 'Next send'),
       dataIndex: 'next_send_at',
+      keep: 3,
       render: (value: string | null) => (value ? formatDateTime(value) : '—'),
     },
     {
       title: t('marketing.sequences.enrollments.state', 'State'),
       dataIndex: 'state',
+      keep: 1,
       render: (value: IMarketingEnrollmentWithContact['state']) => <EnrollmentStateBadge state={value} />,
     },
     {
       title: t('marketing.sequences.enrollments.actions', 'Actions'),
       dataIndex: 'enrollment_id',
+      keep: 'always',
       sortable: false,
       render: (value: string, record: IMarketingEnrollmentWithContact) =>
         record.state === 'active' ? (
@@ -191,9 +196,7 @@ export function SequencesView({
       <ListPageHeading
         title={t('marketing.sequences.title', 'Sequences')}
         actions={
-          <Button id="marketing-sequences-new" type="button" onClick={() => setDialogMode('create')}>
-            {t('marketing.sequences.new', 'New sequence')}
-          </Button>
+          <CreateButton id="marketing-sequences-new" type="button" onClick={() => setDialogMode('create')} label={t('marketing.sequences.new', 'New sequence')} />
         }
       />
 
@@ -206,9 +209,13 @@ export function SequencesView({
             'Sequences send a timed series of emails to enrolled contacts.'
           )}
           action={
-            <Button id="marketing-sequences-empty-new" type="button" size="sm" onClick={() => setDialogMode('create')}>
-              {t('marketing.sequences.new', 'New sequence')}
-            </Button>
+            <CreateButton
+              id="marketing-sequences-empty-new"
+              type="button"
+              size="sm"
+              onClick={() => setDialogMode('create')}
+              label={t('marketing.sequences.new', 'New sequence')}
+            />
           }
         />
       ) : (

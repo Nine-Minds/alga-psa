@@ -35,7 +35,7 @@ const FILTER_CYCLES = 12;
 const POST_APPLY_WATCH_MS = 3_000;
 const POLL_INTERVAL_MS = 50;
 const PICKER_ID = 'tickets-view-picker';
-const SEARCH_INPUT_ID = 'ticketing-dashboard-search-tickets-input';
+const SEARCH_INPUT_ID = 'ticketing-dashboard-search';
 
 type SeededView = {
   viewId: string;

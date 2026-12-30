@@ -2,11 +2,12 @@
 
 import { Knex } from 'knex';
 import { getTenantTableScope, parseTableExpression, tenantDb } from '@alga-psa/db';
-import { canonicalCadenceSql } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
+import { canonicalCadenceSql, lineBillingCycleSql } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { 
   QueryDefinition, 
   ReportParameters, 
   FilterDefinition, 
+  JoinCondition,
   JoinDefinition,
   OrderDefinition,
   ReportExecutionError 
@@ -140,7 +141,7 @@ export class QueryBuilder {
       const [primaryCondition, ...additionalConditions] = nonTenantConditions;
       const operator = primaryCondition.operator || '=';
 
-      if (operator === '=') {
+      if (operator === '=' && typeof primaryCondition.right === 'string') {
         return tenantDb(trx, tenant).tenantJoin(
           query,
           join.table,
@@ -150,7 +151,7 @@ export class QueryBuilder {
             type: join.type,
             on: (builder) => {
               for (const condition of additionalConditions) {
-                builder.on(condition.left, condition.operator || '=', condition.right);
+                this.applyJoinCondition(builder, condition);
               }
             },
           }
@@ -162,12 +163,17 @@ export class QueryBuilder {
     
     return (query as any)[joinMethod](join.table, (builder: any) => {
       for (const condition of join.on) {
-        const operator = condition.operator || '=';
-        builder.on(condition.left, operator, condition.right);
+        this.applyJoinCondition(builder, condition);
       }
     });
   }
   
+  private static applyJoinCondition(builder: Knex.JoinClause, condition: JoinCondition): void {
+    const operator = condition.operator || '=';
+    if (typeof condition.right === 'boolean') builder.onVal(condition.left, operator, condition.right);
+    else builder.on(condition.left, operator, condition.right);
+  }
+
   /**
    * Get the appropriate Knex join method for the join type
    */
@@ -289,9 +295,14 @@ export class QueryBuilder {
           throw new ReportExecutionError('Monthly frequency fields must be qualified column names');
         }
       }
+      const aliases = frequency.billingProfileAliases;
+      if (Object.values(aliases).some((alias) => !/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(alias))) {
+        throw new ReportExecutionError('Billing profile aliases must be plain identifiers');
+      }
+      const clientCadenceCycle = lineBillingCycleSql({ ...aliases, clientCycle: frequency.clientBillingCycleField });
       const effectiveFrequency = `CASE
         WHEN COALESCE(${frequency.cadenceOwnerField}, 'client') = 'client'
-          THEN COALESCE(${frequency.clientBillingCycleField}, ${frequency.billingFrequencyField})
+          THEN COALESCE(${clientCadenceCycle}, ${frequency.billingFrequencyField})
         ELSE ${frequency.billingFrequencyField} END`;
       // Same factors and per-line minor-unit rounding as normalizeToMonthlyCents,
       // over the same spelling fold as canonicalCadenceName. Folding by hand
@@ -516,9 +527,10 @@ export class QueryBuilder {
     );
   }
 
-  private static isTenantEqualityJoinCondition(condition: { left: string; right: string; operator?: string }): boolean {
+  private static isTenantEqualityJoinCondition(condition: JoinCondition): boolean {
     return (condition.operator || '=') === '='
       && this.isTenantColumn(condition.left)
+      && typeof condition.right === 'string'
       && this.isTenantColumn(condition.right);
   }
 

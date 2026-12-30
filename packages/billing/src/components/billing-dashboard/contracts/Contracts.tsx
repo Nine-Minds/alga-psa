@@ -4,9 +4,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { MoreVertical, Wand2, Sparkles, Plus } from 'lucide-react';
+import { MoreVertical, Plus } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -335,6 +336,7 @@ const Contracts: React.FC = () => {
     {
       title: t('contractsList.columns.description', { defaultValue: 'Description' }),
       dataIndex: 'contract_description',
+      keep: 2,
       render: (value: string | null) =>
         typeof value === 'string' && value.trim().length > 0
           ? value
@@ -343,11 +345,13 @@ const Contracts: React.FC = () => {
     {
       title: t('contractsList.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'assignment_status',
+      keep: 1,
       render: (value: string | null, record) => renderStatusBadge(value ?? record.status),
     },
     {
       title: t('contractsList.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'contract_id',
+      keep: 'always',
       render: (value, record) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -407,12 +411,14 @@ const Contracts: React.FC = () => {
     {
       title: t('contractsList.columns.sourceTemplate', { defaultValue: 'Source template' }),
       dataIndex: 'template_contract_name',
+      keep: 5,
       render: (value: string | null) =>
         value && value.trim().length > 0 ? value : t('contractsList.empty.dash', { defaultValue: '—' }),
     },
     {
       title: t('contractsList.columns.contractName', { defaultValue: 'Contract name' }),
       dataIndex: 'contract_name',
+      keep: 1,
       render: (value: string | null) =>
         typeof value === 'string' && value.trim().length > 0
           ? value
@@ -421,23 +427,27 @@ const Contracts: React.FC = () => {
     {
       title: t('contractsList.columns.startDate', { defaultValue: 'Start date' }),
       dataIndex: 'start_date',
+      keep: 4,
       render: (value: any) =>
         formatCalendarDate(value) ?? t('contractsList.empty.dash', { defaultValue: '—' }),
     },
     {
       title: t('contractsList.columns.endDate', { defaultValue: 'End date' }),
       dataIndex: 'end_date',
+      keep: 3,
       render: (value: any) =>
         formatCalendarDate(value) ?? t('contractsList.empty.dash', { defaultValue: '—' }),
     },
     {
       title: t('contractsList.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 2,
       render: renderStatusBadge,
     },
     {
       title: t('contractsList.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'contract_id',
+      keep: 'always',
       render: (value, record) => {
         const liveStatus = record.assignment_status ?? record.status;
         const isDraft = liveStatus === 'draft';
@@ -584,14 +594,11 @@ const Contracts: React.FC = () => {
           />
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button
+          <CreateButton
             id="create-template-button"
             onClick={() => setShowTemplateWizard(true)}
-            className="inline-flex items-center gap-2"
-          >
-            <Sparkles className="h-4 w-4" />
-            {t('contractsList.actions.createTemplate', { defaultValue: 'Create template' })}
-          </Button>
+            label={t('contractsList.actions.createTemplate', { defaultValue: 'New template' })}
+          />
         </div>
       </div>
 
@@ -645,14 +652,12 @@ const Contracts: React.FC = () => {
               </Button>
             }
           />
-          <Button
+          <CreateButton
             id="client-wizard-button"
             onClick={() => setShowClientWizard(true)}
-            className="inline-flex items-center gap-2 bg-gradient-to-r from-blue-600 to-[rgb(var(--color-primary-600))] text-white hover:from-blue-700 hover:to-[rgb(var(--color-primary-700))]"
-          >
-            <Wand2 className="h-4 w-4" />
-            {t('contractsList.actions.createContract', { defaultValue: 'Create contract' })}
-          </Button>
+            className="bg-gradient-to-r from-blue-600 to-[rgb(var(--color-primary-600))] text-white hover:from-blue-700 hover:to-[rgb(var(--color-primary-700))]"
+            label={t('contractsList.actions.createContract', { defaultValue: 'New contract' })}
+          />
         </div>
       </div>
 
@@ -730,11 +735,13 @@ const Contracts: React.FC = () => {
             {
               title: t('contractsList.columns.client', { defaultValue: 'Client' }),
               dataIndex: 'client_name',
+              keep: 1,
               render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />,
             },
             {
               title: t('contractsList.columns.created', { defaultValue: 'Created' }),
               dataIndex: 'created_at',
+              keep: 3,
               render: (value: any) => {
                 if (!value) return t('contractsList.empty.dash', { defaultValue: '—' });
                 try {
@@ -748,6 +755,7 @@ const Contracts: React.FC = () => {
             {
               title: t('contractsList.columns.lastModified', { defaultValue: 'Last modified' }),
               dataIndex: 'updated_at',
+              keep: 2,
               render: (value: any) => {
                 if (!value) return t('contractsList.empty.dash', { defaultValue: '—' });
                 try {
@@ -761,6 +769,7 @@ const Contracts: React.FC = () => {
             {
               title: t('contractsList.columns.actions', { defaultValue: 'Actions' }),
               dataIndex: 'contract_id',
+              keep: 'always',
               render: (value, record) => (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>

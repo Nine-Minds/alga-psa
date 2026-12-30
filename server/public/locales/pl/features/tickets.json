@@ -186,26 +186,22 @@
     }
   },
   "createNew": "Utwórz nowe zgłoszenie",
-  "createButton": "Utwórz zgłoszenie wsparcia",
+  "createButton": "Nowe zgłoszenie wsparcia",
   "viewAll": "Zobacz wszystkie zgłoszenia",
   "myTickets": "Moje zgłoszenia",
-  "resetFilters": "Resetuj",
   "filters": {
     "allStatuses": "Wszystkie statusy",
     "allClients": "Wszyscy klienci",
     "unknownClient": "Nieznany klient",
     "unknownContactGroup": "Nieznana grupa",
-    "allTickets": "Wszystkie zgłoszenia",
     "sharedWithMyGroups": "Udostępnione moim grupom",
     "allOpen": "Wszystkie otwarte zgłoszenia",
     "allClosed": "Wszystkie zamknięte zgłoszenia",
     "allPriorities": "Wszystkie priorytety",
     "search": "Szukaj zgłoszeń i komentarzy...",
-    "button": "Filtry",
     "unassigned": "Nieprzypisane",
     "me": "Ja",
     "category": "Filtruj według kategorii",
-    "removeFilterChip": "Usuń filtr: {{label}}",
     "assignee": "Przypisany do",
     "allAssignees": "Wszyscy przypisani",
     "responseState": "Stan odpowiedzi",
@@ -242,8 +238,7 @@
     "droppedFromLink": "Niektóre filtry w tym łączu są nieprawidłowe i zostały zignorowane.",
     "clearFilters": "Wyczyść filtry",
     "location": "Lokalizacja",
-    "requesterLocation": "Lokalizacja zgłaszającego",
-    "selectStatus": "Wybierz status"
+    "requesterLocation": "Lokalizacja zgłaszającego"
   },
   "create": {
     "title": "Utwórz zgłoszenie wsparcia",
@@ -388,8 +383,8 @@
     "rowActions": "Akcje",
     "openMenu": "Otwórz menu",
     "moreActions": "Więcej akcji",
-    "createTemplate": "Utwórz szablon ze zgłoszenia",
-    "createWorkflowFromTicket": "Utwórz workflow ze zgłoszenia",
+    "createTemplate": "Nowy szablon ze zgłoszenia",
+    "createWorkflowFromTicket": "Nowy workflow ze zgłoszenia",
     "printWorkTag": "Drukuj etykietę roboczą",
     "retry": "Ponów",
     "duplicateMultiple": "Duplikuj wielokrotnie…",
@@ -684,7 +679,7 @@
   },
   "dashboard": {
     "title": "Panel zgłoszeń",
-    "addTicket": "Dodaj zgłoszenie",
+    "addTicket": "Nowe zgłoszenie",
     "shareTooltip": "Drukuj, importuj i eksportuj",
     "exportCsv": "Eksportuj CSV",
     "bundledToggle": "Zgrupowane",
@@ -1442,8 +1437,8 @@
       "title": "Kategorie",
       "sectionDescription": "Porządkowanie zgłoszeń tablicy według tematu. Każda kategoria należy do jednej tablicy i może mieć podkategorie.",
       "allBoards": "Wszystkie tablice",
-      "filterByBoard": "Filtruj według tablicy",
       "addCategory": "Dodaj kategorię",
+      "newCategory": "Nowa kategoria",
       "importStandardCategories": "Importuj ze standardowych kategorii",
       "copyToBoard": "Kopiuj kategorie do innej tablicy",
       "copyTitle": "Kopiuj kategorie do innej tablicy",
@@ -1457,7 +1452,6 @@
       "enterCategoryName": "Wpisz nazwę kategorii",
       "selectBoard": "Wybierz tablicę",
       "displayOrder": "Kolejność wyświetlania",
-      "enterDisplayOrder": "Wpisz kolejność wyświetlania",
       "displayOrderHelp": "Określa kolejność, w jakiej kategorie pojawiają się w menu rozwijanych w całej platformie. Niższe liczby pojawiają się jako pierwsze.",
       "boardChangeWarning": "Zmiana tablicy dla tej kategorii nadrzędnej zaktualizuje również wszystkie jej podkategorie do tej samej tablicy.",
       "importTitle": "Importuj standardowe kategorie",
@@ -1735,7 +1729,7 @@
     "placeholder": "Wybierz kategorie...",
     "searchPlaceholder": "Szukaj kategorii...",
     "noCategory": "Brak kategorii",
-    "addNew": "Dodaj nową kategorię",
+    "addNew": "Nowa kategoria",
     "itilBadge": "ITIL",
     "categoriesCount_one": "{{count}} kategoria",
     "categoriesCount_other": "{{count}} kategorii",
@@ -2194,7 +2188,7 @@
   },
   "checklist": {
     "addFailed": "Nie udało się dodać elementu listy kontrolnej",
-    "addItem": "Dodaj",
+    "addItem": "Dodaj element",
     "addItemPlaceholder": "Dodaj element listy kontrolnej",
     "applyTemplate": "Zastosuj szablon",
     "applyTemplateFailed": "Nie udało się zastosować szablonu listy kontrolnej",
@@ -2858,6 +2852,7 @@
         "clients": "Klienci"
       },
       "new": "Nowe zgłoszenie cykliczne",
+      "add": "Dodaj zgłoszenie cykliczne",
       "hasFailure": "Ostatnie uruchomienie nie powiodło się. Otwórz, aby zobaczyć powód.",
       "title": "Zgłoszenia cykliczne",
       "empty": "Brak zgłoszeń cyklicznych.",
@@ -3067,7 +3062,7 @@
     "list": {
       "title": "Szablony zgłoszeń",
       "new": "Nowy szablon",
-      "empty": "Brak szablonów zgłoszeń. Otwórz zgłoszenie i wybierz „Utwórz szablon ze zgłoszenia” albo utwórz szablon od podstaw.",
+      "empty": "Brak szablonów zgłoszeń. Otwórz zgłoszenie i wybierz „Nowy szablon ze zgłoszenia” albo utwórz szablon od podstaw.",
       "showInactive": "Pokaż nieaktywne",
       "deleted": "Szablon usunięty",
       "deleteTitle": "Usuń szablon",
@@ -3082,8 +3077,7 @@
         "schedules": "Harmonogramy"
       },
       "deleteBlocked": "Używany przez {{count}} cykliczny(ch) harmonogram(ów). Najpierw wskaż im inny szablon lub zarchiwizuj je.",
-      "allClients": "Wszyscy klienci",
-      "clientFilter": "Wszyscy klienci"
+      "allClients": "Wszyscy klienci"
     },
     "status": {
       "active": "Aktywny",
@@ -3253,7 +3247,6 @@
       "new": "Nowa gotowa odpowiedź",
       "showInactive": "Pokaż nieaktywne",
       "searchPlaceholder": "Szukaj według nazwy, kategorii lub tekstu…",
-      "searchLabel": "Szukaj gotowych odpowiedzi",
       "allCategories": "Wszystkie kategorie",
       "noResults": "Żadne gotowe odpowiedzi nie pasują do filtrów.",
       "empty": "Brak gotowych odpowiedzi. Utwórz jedną, aby używać jej ponownie w odpowiedziach na zgłoszenia.",
@@ -3599,8 +3592,7 @@
       "entryType": "Typ",
       "eventType": "Zdarzenie",
       "source": "Źródło",
-      "actorType": "Wykonawca",
-      "reset": "Resetuj filtry"
+      "actorType": "Wykonawca"
     },
     "columns": {
       "when": "Kiedy",

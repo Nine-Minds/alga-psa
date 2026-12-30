@@ -10,7 +10,10 @@ const listMock = vi.fn();
 const templatePermsMock = vi.fn();
 const checkPermsMock = vi.fn();
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: pushMock, replace: vi.fn() }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: pushMock, replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@alga-psa/auth/actions', () => ({
   checkCurrentUserPermissions: (...args: unknown[]) => checkPermsMock(...args),
@@ -47,6 +50,8 @@ vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
   ),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useOptionalI18n: () => null,
   useTranslation: () => ({
     t: (_key: string, fallback?: any) => (typeof fallback === 'string' ? fallback : fallback?.defaultValue ?? _key),
   }),
@@ -79,6 +84,9 @@ const grantTicketCreate = (granted: boolean) =>
 
 const newTicketItem = (row: string) =>
   screen.getByTestId(`row-${row}`).querySelector('#new-ticket-from-template-menu-item');
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('TicketTemplatesPage: New ticket from template', () => {
   beforeEach(() => {

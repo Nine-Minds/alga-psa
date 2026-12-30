@@ -626,6 +626,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
     {
       title: t('integrations.rmm.datto.mappings.client', { defaultValue: 'Alga client' }),
       dataIndex: 'client_id',
+      keep: 1,
       minWidth: '230px',
       sortable: false,
       render: (_v, m) => (
@@ -687,6 +688,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
     {
       title: t('integrations.rmm.datto.mappings.defaultContact', { defaultValue: 'Default contact' }),
       dataIndex: 'default_contact_id',
+      keep: 4,
       minWidth: '230px',
       sortable: false,
       render: (_v, m) => (
@@ -708,6 +710,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
       // What sync does with the device's signed-in user.
       title: t('integrations.rmm.peopleMode.label', { defaultValue: 'People' }),
       dataIndex: 'contact_assignment_mode',
+      keep: 3,
       minWidth: '150px',
       sortable: false,
       render: (_v, m) => (
@@ -723,6 +726,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
       // Which profile this site's alert tickets bill to.
       title: t('integrations.rmm.billingProfile.label', { defaultValue: 'Billing profile' }),
       dataIndex: 'billing_profile_id',
+      keep: 5,
       minWidth: '150px',
       sortable: false,
       render: (_v, m) => (
@@ -737,6 +741,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
     {
       title: t('integrations.rmm.datto.autoSync', { defaultValue: 'Auto-sync' }),
       dataIndex: 'auto_sync_assets',
+      keep: 2,
       minWidth: '80px',
       sortable: false,
       render: (_v, m) => (

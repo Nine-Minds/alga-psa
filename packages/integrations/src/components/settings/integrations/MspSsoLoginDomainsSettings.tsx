@@ -4,6 +4,7 @@ import React from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SettingsField, SettingsPart, SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { Plus, RefreshCw, Trash2 } from 'lucide-react';
@@ -426,16 +427,14 @@ export function MspSsoLoginDomainsSettings() {
                 placeholder="example.com"
               />
             </SettingsField>
-            <Button
+            <CreateButton
               id="msp-sso-domain-add-button"
               type="button"
               variant="outline"
               onClick={handleAddDomain}
               disabled={!newDomain.trim() || saving}
-            >
-              <Plus className="h-4 w-4 mr-1" />
-              {t('integrations.sso.msp.actions.add', { defaultValue: 'Add' })}
-            </Button>
+              label={t('integrations.sso.msp.actions.add', { defaultValue: 'Add domain' })}
+            />
           </SettingsRow>
 
           <div className="space-y-head">

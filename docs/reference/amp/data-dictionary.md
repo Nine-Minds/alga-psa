@@ -208,6 +208,25 @@ because no stored PDF could be confirmed as the issued one. It may differ from w
 name says so. The key `invoice-pdf-stored:<invoice id>` is a stored PDF that has no document, as before August 2026: the
 same bytes as its file record. Both belong to the invoice itself; any other stored PDF belongs to its document.
 
+## protected_files
+
+AMP 2.14. A published file of a named ticket conversation, written by the tenant owner's export only.
+The binary is stored like an attachment's. No record of the package owns it (see the
+[spec](spec.md#protected-files)).
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `package_record_id` | yes | `protected-file:<file_id>` |
+| `file_id` | yes | The file's identity at the source |
+| `conversation_id` | yes | The conversation it was published to; the conversation is not in the package |
+| `audience` | yes | `organization_private` or `shared_it` |
+| `ticket_source_record_id` | yes | The ticket, by its source identity |
+| `ticket_package_record_id` | no | The ticket record, when the package holds it |
+| `message_source_record_id` | no | The message that published the file; the message is not in the package |
+| `file_name` / `media_type` | yes | Descriptive source metadata; neither is used to form a path |
+| `sha256` | yes | Lowercase digest of the expanded file bytes |
+| `size` | yes | Expanded byte size, at most 100 MiB |
+
 ## exclusions
 
 An explicit declaration of content that could not or should not be exported.
@@ -876,6 +895,8 @@ co-managed export has none of them. Ordinary partial imports report them as carr
 
 2.11 also adds `client_contracts.template_package_record_id`, the template a contract was made from.
 The link of a contract whose template was deleted is left out.
+
+2.11 also adds `tax_unresolved` to `quote_items`. It marks a taxable row whose tax could not be resolved. Keep it, because invoice conversion recomputes that row's tax instead of trusting the stored figure.
 
 Rates, multipliers and amounts the template keeps with decimals travel as decimal text, in the unit
 of the native column. Fields that end in `_minor` are in minor units. A template line has the

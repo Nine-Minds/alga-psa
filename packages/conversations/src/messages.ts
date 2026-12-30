@@ -10,6 +10,12 @@ import { isConversationUuid, resolveConversationAccess } from './access';
 import { recordConversationMessageAttention } from './attention';
 import { assertConversationPostable } from './conversations';
 import { ConversationError } from './errors';
+import { ConversationFileError } from './files/errors';
+import { getBoundConversationKind, type ConversationKindRegistration } from './kinds';
+import type { ConversationFileRow } from './files/types';
+import { CONVERSATION_FILE_OWNER_TYPE } from './files/owners';
+import { publishConversationFilePublication } from './files/publication';
+import { CONVERSATION_FILE_MAX_COUNT } from './limits';
 import { dispatchConversationMessageEvent } from './messageWorkflowDelivery';
 import type {
   Conversation, ConversationActor, ConversationMessagePublication, ConversationOwnerRef, PostConversationMessageInput,
@@ -56,6 +62,20 @@ export async function assertMentionsReadable(trx: Knex.Transaction, conversation
   }
 }
 
+/** Publishes the copies prepared under the message's operation id, in the message transaction. */
+async function publishMessageFiles(trx: Knex.Transaction, conversation: Conversation, authorId: string,
+  operationId: string, fileIds: readonly string[], verifyCopy?: ReviewedPublication['verifyCopy']) {
+  // Refuses a missing receipt and another author's.
+  const publication = await publishConversationFilePublication(trx, { tenant: conversation.tenant, userId: authorId }, operationId, verifyCopy);
+  if (publication.ownerType !== CONVERSATION_FILE_OWNER_TYPE || publication.ownerId !== conversation.conversationId) {
+    throw new ConversationFileError('FILE_NOT_FOUND');
+  }
+  const prepared = publication.manifest.map((entry) => entry.sourceFileId);
+  if (prepared.length !== fileIds.length || prepared.some((fileId, index) => fileId !== fileIds[index])) {
+    throw new ConversationFileError('FILE_OPERATION_CONFLICT');
+  }
+}
+
 type ConversationTransaction = Knex.Transaction & { parentTransaction?: ConversationTransaction };
 
 /** Kick committed delivery promptly. The recurring recovery job also picks up the intent. */
@@ -84,16 +104,52 @@ function queueConversationMessageEvent(
   }, () => undefined);
 }
 
+interface ReviewedPublication {
+  envelopeHash: string;
+  verifyCopy: (sourceFileId: string, copy: ConversationFileRow) => Promise<void>;
+  beforeWrite?: (trx: Knex.Transaction) => Promise<void>;
+}
+
+/** Bind the server writer to a live kind registration. The edition owns the review, authorization
+ * and transaction. Direct post and draft APIs never receive this publisher. */
+export function bindReviewedConversationPublisher(definition: ConversationKindRegistration) {
+  const registration = getBoundConversationKind(definition);
+  if (registration?.publish !== 'reviewed_send') {
+    throw new ConversationError('CONVERSATION_KIND_UNAVAILABLE');
+  }
+  return (
+    trx: Knex.Transaction, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string,
+    input: PostConversationMessageInput, parentCommentId: string | null, draftRevision: number, review: ReviewedPublication,
+  ) => writeConversationMessage(trx, actor, owner, conversationId, input, parentCommentId, draftRevision, { ...review, registration });
+}
+
 /** The direct internal publisher. Its transaction (or savepoint) owns the operation claim,
- * named thread, message and workflow intent. The draft engine supplies its already-locked
- * revision; direct posts omit it. It bypasses native ticket comment processing. */
+ * named thread, message, the message's files and workflow intent. Files are copied beforehand with
+ * `prepareConversationMessageFiles`. The draft engine supplies its already-locked revision; direct
+ * posts omit it. It bypasses native ticket comment processing. */
 export async function publishConversationMessage(
   db: Knex | Knex.Transaction, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string,
   input: PostConversationMessageInput, parentCommentId: string | null, draftRevision: number | null = null,
 ): Promise<ConversationMessagePublication> {
+  return writeConversationMessage(db, actor, owner, conversationId, input, parentCommentId, draftRevision);
+}
+
+async function writeConversationMessage(
+  db: Knex | Knex.Transaction, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string,
+  input: PostConversationMessageInput, parentCommentId: string | null, draftRevision: number | null,
+  review?: ReviewedPublication & { registration: ConversationKindRegistration },
+): Promise<ConversationMessagePublication> {
   const { operationId, content } = input ?? {};
   if (!isConversationUuid(operationId) || typeof content !== 'string' || !content.trim() ||
       content.includes('\0') || /\p{Surrogate}/u.test(content)) {
+    throw new ConversationError('INVALID_CONVERSATION_MESSAGE');
+  }
+  const named: unknown = input.fileIds ?? [];
+  if (!Array.isArray(named) || named.length > CONVERSATION_FILE_MAX_COUNT || !named.every(isConversationUuid)) {
+    throw new ConversationError('INVALID_CONVERSATION_MESSAGE');
+  }
+  const fileIds = named.map((id: string) => id.toLowerCase());
+  if (new Set(fileIds).size !== fileIds.length) {
     throw new ConversationError('INVALID_CONVERSATION_MESSAGE');
   }
   if (parentCommentId !== null && !isConversationUuid(parentCommentId)) {
@@ -106,20 +162,26 @@ export async function publishConversationMessage(
 
   const outer = db.isTransaction ? db as Knex.Transaction : undefined;
   const write = async (trx: Knex.Transaction): Promise<ConversationMessagePublication> => {
-    const requireInternalDestination = async () => {
+    const requireDestination = async () => {
       const { conversation, kind } = await assertConversationPostable(trx, actor, owner, conversationId);
-      if (kind.kind !== 'internal' || kind.publish !== 'post' || !kind.audiences.includes(conversation.audience)) {
+      const admitted = review
+        ? kind === review.registration && kind.publish === 'reviewed_send'
+        : kind.kind === 'internal' && kind.publish === 'post';
+      if (!admitted || !kind.audiences.includes(conversation.audience)) {
         throw new ConversationError('CONVERSATION_KIND_UNAVAILABLE');
       }
       return conversation;
     };
-    const conversation = await requireInternalDestination();
+    const conversation = await requireDestination();
     const { tenant, ownerType, ownerId, audience } = conversation;
     const authorId = actor.userId.toLowerCase();
     const authorType = 'internal';
     const parentId = parentCommentId?.toLowerCase() ?? null;
     const requestHash = createHash('sha256').update(JSON.stringify([
       tenant, authorId, ownerType, ownerId, conversation.conversationId, conversation.kind, audience, parentId, content,
+      // Appended only when present, so receipts of messages without files still replay.
+      ...(fileIds.length ? [fileIds] : []),
+      ...(review ? [review.envelopeHash] : []),
     ])).digest('hex');
 
     const scoped = tenantDb(trx, tenant);
@@ -134,7 +196,7 @@ export async function publishConversationMessage(
 
     if (!claim) {
       // The insert may have waited for another transaction. Check current authority before replay.
-      await requireInternalDestination();
+      await requireDestination();
       const first: PublicationReceipt | undefined = await receipts().where({
         operation_id: operationId, owner_type: ownerType, owner_id: ownerId,
         conversation_id: conversation.conversationId, author_id: authorId,
@@ -148,6 +210,8 @@ export async function publishConversationMessage(
 
     const threadId = parentId === null ? randomUUID() : await resolveReplyThread(trx, conversation, parentId);
     await assertMentionsReadable(trx, conversation, content);
+    if (fileIds.length) await publishMessageFiles(trx, conversation, authorId, operationId, fileIds, review?.verifyCopy);
+    await review?.beforeWrite?.(trx);
 
     if (parentId === null) {
       await scoped.table('comment_threads').insert({
@@ -180,9 +244,9 @@ export async function publishConversationMessage(
       conversationId: conversation.conversationId,
       messageId: commentId,
       threadId,
-      kind: 'internal',
+      kind: review ? 'email' : 'internal',
       audience,
-      direction: 'internal',
+      direction: review ? 'outbound' : 'internal',
       authorType,
     });
     await receipts().where({ operation_id: operationId, owner_type: ownerType, owner_id: ownerId })

@@ -423,6 +423,7 @@ export class AlgaPaySyncEngine {
         now,
         limit: batchLimit,
         leaseCutoff,
+        lastWhenTiedOperations: this.registry.listCommandOperationsByCategory('read_reconcile'),
         ...(options.operations ? { operations: options.operations } : {}),
       }),
     );
@@ -759,6 +760,7 @@ export class AlgaPaySyncEngine {
           route,
           store: this.deps.store,
           clock: this.clock,
+          externalReferenceResolver: this.deps.externalReferenceResolver,
         };
         capturedContext = ctx;
         return handler.execute(ctx);

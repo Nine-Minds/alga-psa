@@ -8,12 +8,12 @@ import { mapWorkflowServerError } from '../workflow-designer/workflowServerError
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
-import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter, toggleFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Switch } from '@alga-psa/ui/components/Switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -316,6 +316,8 @@ interface WorkflowRunDetailsProps {
   workflowName?: string;
   workflowTrigger?: string | null;
   canAdmin?: boolean;
+  /** The page is about this run, so its address keeps the filters of the steps and the logs. */
+  ownsPage?: boolean;
   onClose?: () => void;
 }
 
@@ -324,6 +326,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
   workflowName,
   workflowTrigger,
   canAdmin = false,
+  ownsPage = false,
   onClose
 }) => {
   const { t } = useTranslation('msp/workflows');
@@ -353,17 +356,25 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
   const [actionReason, setActionReason] = useState('');
   const [replayPayload, setReplayPayload] = useState<string>('{}');
   const replayPayloadPristineRef = useRef<string>('{}');
-  const [stepStatusFilter, setStepStatusFilter] = useState<string>('all');
-  const [stepTypeFilter, setStepTypeFilter] = useState<string>('all');
-  const [collapseNested, setCollapseNested] = useState(false);
   const [envelopeTab, setEnvelopeTab] = useState<string>('payload');
   const [logs, setLogs] = useState<WorkflowRunLogRecord[]>([]);
   const [logCursor, setLogCursor] = useState<number | null>(null);
   const [logLoading, setLogLoading] = useState(false);
-  const [logFilters, setLogFilters] = useState<{ level: string; search: string }>({
-    level: 'all',
-    search: ''
+  const logList = useListController({
+    id: 'workflow-run-logs',
+    search: { placeholder: t('runDetails.logs.searchPlaceholder', { defaultValue: 'Search log message' }) },
+    filters: [
+      selectFilter({
+        key: 'level',
+        name: t('runDetails.logs.levelLabel', { defaultValue: 'Level' }),
+        all: 'all',
+        options: [{ value: 'all', label: t('filters.allLevels', { defaultValue: 'All levels' }) }, ...workflowLogLevelOptions],
+      }),
+    ],
+    address: ownsPage && { prefix: 'logs.' },
   });
+  const logQuery = logList.query;
+  const latestLogRequest = useRef(0);
   const logLimit = 50;
   const [auditLogs, setAuditLogs] = useState<WorkflowAuditLogRecord[]>([]);
   const [auditCursor, setAuditCursor] = useState<number | null>(null);
@@ -433,26 +444,28 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
   }, [runId, onClose, t]);
 
   const fetchLogs = useCallback(
-    async (cursor = 0, append = false, overrideFilters?: { level: string; search: string }) => {
-      const activeFilters = overrideFilters ?? { level: 'all', search: '' };
+    async (cursor = 0, append = false) => {
+      // The filters stay usable while logs load, so an older answer must not replace a newer one.
+      const request = ++latestLogRequest.current;
       setLogLoading(true);
       try {
         const data = (await listWorkflowRunLogsAction({
           runId,
-          level: activeFilters.level !== 'all' ? [activeFilters.level as any] : undefined,
-          search: activeFilters.search || undefined,
+          level: logQuery.values.level === 'all' ? undefined : [logQuery.values.level],
+          search: logQuery.search || undefined,
           limit: logLimit,
           cursor
         })) as WorkflowRunLogResponse;
+        if (request !== latestLogRequest.current) return;
         setLogs((prev) => (append ? [...prev, ...data.logs] : data.logs));
         setLogCursor(data.nextCursor ?? null);
       } catch (error) {
         toast.error(mapWorkflowServerError(t, error, t('runDetails.toasts.loadLogsFailed', { defaultValue: 'Failed to load logs' })));
       } finally {
-        setLogLoading(false);
+        if (request === latestLogRequest.current) setLogLoading(false);
       }
     },
-    [logLimit, runId, t]
+    [logLimit, logQuery, runId, t]
   );
 
   const fetchAuditLogs = useCallback(
@@ -505,18 +518,16 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
   useEffect(() => {
     setSelectedStepPath(null);
     setEnvelopeTab('payload');
-    setStepStatusFilter('all');
-    setStepTypeFilter('all');
-    setCollapseNested(false);
-    setLogs([]);
-    setLogCursor(null);
-    const nextLogFilters = { level: 'all', search: '' };
-    setLogFilters(nextLogFilters);
-    fetchLogs(0, false, nextLogFilters);
     setAuditLogs([]);
     setAuditCursor(null);
     fetchAuditLogs(0, false);
-  }, [fetchAuditLogs, fetchLogs, runId]);
+  }, [fetchAuditLogs, runId]);
+
+  useEffect(() => {
+    setLogs([]);
+    setLogCursor(null);
+    fetchLogs(0, false);
+  }, [fetchLogs]);
 
   useEffect(() => {
     setActionReason('');
@@ -628,27 +639,6 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
   }, [waits]);
 
   const stepTypeById = useMemo(() => buildStepTypeMap(definition), [definition]);
-  const stepStatusOptions = useMemo<SelectOption[]>(
-    () => [
-      {
-        value: 'all',
-        label: t('filters.allStatuses', { defaultValue: 'All statuses' }),
-      },
-      ...workflowStepStatusOptions,
-    ],
-    [t, workflowStepStatusOptions]
-  );
-  const logLevelOptions = useMemo<SelectOption[]>(
-    () => [
-      {
-        value: 'all',
-        label: t('filters.allLevels', { defaultValue: 'All levels' }),
-      },
-      ...workflowLogLevelOptions,
-    ],
-    [t, workflowLogLevelOptions]
-  );
-
   const nodeTypeOptions = useMemo(() => {
     const types = new Set<string>();
     steps.forEach((step) => {
@@ -663,6 +653,45 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     ];
   }, [steps, stepTypeById, t]);
 
+  const stepList = useListController({
+    id: 'workflow-run-steps',
+    filters: [
+      selectFilter({
+        key: 'status',
+        name: t('runDetails.stepTimeline.stepStatusLabel', { defaultValue: 'Step status' }),
+        all: 'all',
+        options: [{ value: 'all', label: t('filters.allStatuses', { defaultValue: 'All statuses' }) }, ...workflowStepStatusOptions],
+      }),
+      selectFilter({
+        key: 'type',
+        name: t('runDetails.stepTimeline.nodeTypeLabel', { defaultValue: 'Node type' }),
+        all: 'all',
+        options: nodeTypeOptions,
+        optionsLoadLater: true,
+      }),
+      toggleFilter({
+        key: 'collapsed',
+        name: t('runDetails.stepTimeline.collapseNestedLabel', { defaultValue: 'Collapse nested blocks' }),
+      }),
+    ],
+    rows: steps,
+    match: (step, { values: { status, type, collapsed } }) =>
+      (status === 'all' || step.status === status)
+      && (type === 'all' || stepTypeById.get(step.definition_step_id) === type)
+      && !(collapsed && safePathDepth(step.step_path) > 1),
+    address: ownsPage && { prefix: 'steps.' },
+  });
+  const filteredSteps = stepList.rows;
+
+  // Another run starts without the filters of the one before.
+  const filteredRunId = useRef(runId);
+  useEffect(() => {
+    if (filteredRunId.current === runId) return;
+    filteredRunId.current = runId;
+    stepList.reset();
+    logList.reset();
+  });
+
   const logColumns: ColumnDefinition<WorkflowRunLogRecord>[] = useMemo(() => [
     {
       title: t('runDetails.logs.columns.timestamp', { defaultValue: 'Timestamp' }),
@@ -675,6 +704,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.logs.columns.level', { defaultValue: 'Level' }),
       dataIndex: 'level',
+      keep: 2,
       width: '120px',
       render: (_value: unknown, log: WorkflowRunLogRecord) => (
         <Badge className={STATUS_STYLES[log.level] ?? 'bg-gray-100 text-gray-600'}>
@@ -685,6 +715,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.logs.columns.message', { defaultValue: 'Message' }),
       dataIndex: 'message',
+      keep: 1,
       sortable: false,
       render: (_value: unknown, log: WorkflowRunLogRecord) => (
         <div className="min-w-[18rem] max-w-[28rem]">
@@ -700,6 +731,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.logs.columns.step', { defaultValue: 'Step' }),
       dataIndex: 'step_path',
+      keep: 3,
       width: '180px',
       render: (_value: unknown, log: WorkflowRunLogRecord) => (
         <div className="max-w-[12rem] break-all text-xs text-gray-500">{log.step_path ?? emptyValueLabel}</div>
@@ -708,6 +740,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.logs.columns.event', { defaultValue: 'Event' }),
       dataIndex: 'event_name',
+      keep: 4,
       width: '180px',
       render: (_value: unknown, log: WorkflowRunLogRecord) => (
         <div className="max-w-[12rem] break-all text-xs text-gray-500">{log.event_name ?? emptyValueLabel}</div>
@@ -716,6 +749,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.logs.columns.correlation', { defaultValue: 'Correlation' }),
       dataIndex: 'correlation_key',
+      keep: 5,
       width: '180px',
       render: (_value: unknown, log: WorkflowRunLogRecord) => (
         <div className="max-w-[12rem] break-all text-xs text-gray-500">{log.correlation_key ?? emptyValueLabel}</div>
@@ -735,6 +769,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.audit.columns.operation', { defaultValue: 'Operation' }),
       dataIndex: 'operation',
+      keep: 1,
       width: '140px',
       render: (_value: unknown, record: WorkflowAuditLogRecord) => (
         <div className="whitespace-nowrap text-xs text-gray-700">{record.operation}</div>
@@ -743,6 +778,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.audit.columns.user', { defaultValue: 'User' }),
       dataIndex: 'user_id',
+      keep: 2,
       width: '220px',
       render: (_value: unknown, record: WorkflowAuditLogRecord) => {
         if (!record.user_id) {
@@ -770,6 +806,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.audit.columns.details', { defaultValue: 'Details' }),
       dataIndex: 'details',
+      keep: 3,
       sortable: false,
       render: (_value: unknown, record: WorkflowAuditLogRecord) => (
         record.details ? (
@@ -780,22 +817,6 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
       ),
     },
   ], [auditUserMap, emptyValueLabel, formatDateTime, t]);
-
-  const filteredSteps = useMemo(() => {
-    return steps.filter((step) => {
-      if (stepStatusFilter !== 'all' && step.status !== stepStatusFilter) {
-        return false;
-      }
-      if (stepTypeFilter !== 'all') {
-        const type = stepTypeById.get(step.definition_step_id);
-        if (type !== stepTypeFilter) return false;
-      }
-      if (collapseNested && safePathDepth(step.step_path) > 1) {
-        return false;
-      }
-      return true;
-    });
-  }, [steps, stepStatusFilter, stepTypeFilter, stepTypeById, collapseNested]);
 
   const stepTimelineColumns: ColumnDefinition<WorkflowRunStepRecord>[] = useMemo(() => [
     {
@@ -809,6 +830,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.stepTimeline.columns.type', { defaultValue: 'Type' }),
       dataIndex: 'definition_step_id',
+      keep: 4,
       width: '130px',
       render: (_value: unknown, step: WorkflowRunStepRecord) => (
         <div className="text-xs text-gray-500">
@@ -819,6 +841,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.stepTimeline.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 1,
       width: '150px',
       render: (_value: unknown, step: WorkflowRunStepRecord) => (
         <Badge className={STATUS_STYLES[step.status] ?? 'bg-gray-100 text-gray-600'}>
@@ -829,18 +852,21 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.stepTimeline.columns.attempt', { defaultValue: 'Attempt' }),
       dataIndex: 'attempt',
+      keep: 6,
       width: '100px',
       render: (_value: unknown, step: WorkflowRunStepRecord) => step.attempt,
     },
     {
       title: t('runDetails.stepTimeline.columns.duration', { defaultValue: 'Duration' }),
       dataIndex: 'duration_ms',
+      keep: 3,
       width: '120px',
       render: (_value: unknown, step: WorkflowRunStepRecord) => formatDurationMs(step.duration_ms),
     },
     {
       title: t('runDetails.stepTimeline.columns.nextRetry', { defaultValue: 'Next retry' }),
       dataIndex: ['step_id', 'next_retry'],
+      keep: 7,
       width: '160px',
       render: (_value: unknown, step: WorkflowRunStepRecord) => (
         <div className="text-xs text-gray-500">
@@ -851,6 +877,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.stepTimeline.columns.started', { defaultValue: 'Started' }),
       dataIndex: 'started_at',
+      keep: 5,
       width: '180px',
       render: (_value: unknown, step: WorkflowRunStepRecord) => (
         <div className="whitespace-nowrap">{formatDateTime(step.started_at)}</div>
@@ -859,6 +886,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.stepTimeline.columns.error', { defaultValue: 'Error' }),
       dataIndex: 'error_json',
+      keep: 2,
       sortable: false,
       render: (_value: unknown, step: WorkflowRunStepRecord) => {
         const displayError = stepDisplayErrorsByPath.get(step.step_path);
@@ -872,6 +900,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.stepTimeline.columns.action', { defaultValue: 'Action' }),
       dataIndex: ['step_id', 'action'],
+      keep: 'always',
       width: '110px',
       sortable: false,
       render: (_value: unknown, step: WorkflowRunStepRecord) => (
@@ -887,22 +916,12 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     },
   ], [emptyValueLabel, formatDateTime, formatWorkflowStepStatus, retryWaitsByStep, stepDisplayErrorsByPath, stepTypeById, t]);
 
-  const handleApplyLogFilters = () => {
-    fetchLogs(0, false, logFilters);
-  };
-
-  const handleResetLogFilters = () => {
-    const nextFilters = { level: 'all', search: '' };
-    setLogFilters(nextFilters);
-    fetchLogs(0, false, nextFilters);
-  };
-
   const handleLogExport = async () => {
     try {
       const result = await exportWorkflowRunLogsAction({
         runId,
-        level: logFilters.level !== 'all' ? [logFilters.level as any] : undefined,
-        search: logFilters.search || undefined,
+        level: logQuery.values.level === 'all' ? undefined : [logQuery.values.level],
+        search: logQuery.search || undefined,
         limit: 5000,
         cursor: 0
       });
@@ -1260,36 +1279,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
             </span>
           )}
         </div>
-        <div className="mb-4 grid grid-cols-1 items-end gap-4 md:grid-cols-[minmax(180px,220px)_minmax(220px,280px)]">
-          <div>
-            <CustomSelect
-              id="workflow-run-step-status-filter"
-              label={t('runDetails.stepTimeline.stepStatusLabel', { defaultValue: 'Step status' })}
-              options={stepStatusOptions}
-              value={stepStatusFilter}
-              onValueChange={setStepStatusFilter}
-            />
-          </div>
-          <div>
-            <CustomSelect
-              id="workflow-run-step-type-filter"
-              label={t('runDetails.stepTimeline.nodeTypeLabel', { defaultValue: 'Node type' })}
-              options={nodeTypeOptions}
-              value={stepTypeFilter}
-              onValueChange={setStepTypeFilter}
-            />
-          </div>
-          <div className="md:col-span-2">
-            <Switch
-              id="workflow-run-collapse-nested"
-              checked={collapseNested}
-              onCheckedChange={setCollapseNested}
-              label={t('runDetails.stepTimeline.collapseNestedLabel', {
-                defaultValue: 'Collapse nested blocks',
-              })}
-            />
-          </div>
-        </div>
+        <ListFilterToolbar controller={stepList} className="mb-block" />
         {isLoading && filteredSteps.length === 0 && (
           <div className="py-2 text-sm text-gray-500">
             {t('runDetails.stepTimeline.loading', { defaultValue: 'Loading...' })}
@@ -1626,50 +1616,15 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                 defaultValue: 'Operational log events for this run.',
               })}
             </div>
-            <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-[minmax(12rem,1fr)_minmax(12rem,14rem)]">
-              <div>
-                <label htmlFor="workflow-run-logs-search" className="mb-1 block text-sm font-medium text-[rgb(var(--color-text-700))]">
-                  {t('runDetails.logs.searchLabel', { defaultValue: 'Search' })}
-                </label>
-                <SearchInput
-                  id="workflow-run-logs-search"
-                  value={logFilters.search}
-                  onChange={(event) => setLogFilters((prev) => ({ ...prev, search: event.target.value }))}
-                  onClear={() => setLogFilters((prev) => ({ ...prev, search: '' }))}
-                  placeholder={t('runDetails.logs.searchPlaceholder', {
-                    defaultValue: 'Search log message',
-                  })}
-                  className="w-full h-9 text-sm"
-                />
-              </div>
-              <CustomSelect
-                id="workflow-run-logs-level"
-                label={t('runDetails.logs.levelLabel', { defaultValue: 'Level' })}
-                options={logLevelOptions}
-                value={logFilters.level}
-                onValueChange={(value) => setLogFilters((prev) => ({ ...prev, level: value }))}
-              />
-              <div className="flex flex-wrap items-center gap-2 lg:col-span-2 lg:justify-end">
-                <Button id="workflow-run-logs-apply" onClick={handleApplyLogFilters} disabled={logLoading}>
-                  {t('runDetails.actions.apply', { defaultValue: 'Apply' })}
-                </Button>
-                <Button
-                  id="workflow-run-logs-reset"
-                  variant="outline"
-                  onClick={handleResetLogFilters}
-                  disabled={logLoading}
-                >
-                  {t('runDetails.actions.reset', { defaultValue: 'Reset' })}
-                </Button>
-                <Button
-                  id="workflow-run-logs-export"
-                  variant="outline"
-                  onClick={handleLogExport}
-                >
+            <ListFilterToolbar
+              controller={logList}
+              className="mt-head"
+              end={
+                <Button id="workflow-run-logs-export" variant="outline" onClick={handleLogExport}>
                   {t('runDetails.actions.exportCsv', { defaultValue: 'Export CSV' })}
                 </Button>
-              </div>
-            </div>
+              }
+            />
             <div className="mt-4">
               {logLoading && logs.length === 0 && (
                 <div className="py-2 text-sm text-gray-500">
@@ -1694,7 +1649,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                   <Button
                     id="workflow-run-logs-load-more"
                     variant="outline"
-                    onClick={() => fetchLogs(logCursor, true, logFilters)}
+                    onClick={() => fetchLogs(logCursor, true)}
                     disabled={logLoading}
                   >
                     {t('runDetails.actions.loadMore', { defaultValue: 'Load more' })}

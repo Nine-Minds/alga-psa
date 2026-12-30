@@ -4,7 +4,10 @@ import React from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { SettingsField, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -45,14 +48,40 @@ export function TeamsDeliveryLogViewer() {
   const { t } = useTranslation('msp/integrations');
   const [rows, setRows] = React.useState<TeamsDeliveryLogRow[]>([]);
   const [nextCursor, setNextCursor] = React.useState<string | null>(null);
-  const [statusFilter, setStatusFilter] = React.useState<string>('');
-  const [categoryFilter, setCategoryFilter] = React.useState<string>('');
   const [loading, setLoading] = React.useState(false);
   const [loadingMore, setLoadingMore] = React.useState(false);
   const [forbidden, setForbidden] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
+  const list = useListController({
+    id: 'teams-delivery',
+    filters: [
+      selectFilter({
+        key: 'status',
+        name: t('integrations.teams.settings.deliveryLog.filter.statusLabel', { defaultValue: 'Status' }),
+        options: [
+          { value: 'all', label: t('integrations.teams.settings.deliveryLog.filter.statusAll', { defaultValue: 'All statuses' }) },
+          ...DELIVERY_STATUS_FILTERS.map((value) => ({ value, label: t(`integrations.teams.settings.deliveryLog.status.${value}`, { defaultValue: value }) })),
+        ],
+        all: 'all',
+      }),
+      selectFilter({
+        key: 'category',
+        name: t('integrations.teams.settings.deliveryLog.filter.categoryLabel', { defaultValue: 'Category' }),
+        options: [
+          { value: 'all', label: t('integrations.teams.settings.deliveryLog.filter.categoryAll', { defaultValue: 'All categories' }) },
+          ...DELIVERY_CATEGORY_FILTERS.map((value) => ({ value, label: t(`integrations.teams.settings.deliveryLog.category.${value}`, { defaultValue: value }) })),
+        ],
+        all: 'all',
+      }),
+    ],
+    address: { prefix: 'teamsDeliveries.' },
+  });
+  const { values } = list.query;
+  const latestRequest = React.useRef(0);
+
   const fetchPage = React.useCallback(async (cursor: string | null, append: boolean) => {
+    const request = ++latestRequest.current;
     if (append) {
       setLoadingMore(true);
     } else {
@@ -62,14 +91,16 @@ export function TeamsDeliveryLogViewer() {
 
     try {
       const page = await listTeamsDeliveries({
-        status: (statusFilter || undefined) as any,
-        category: categoryFilter || undefined,
+        status: values.status === 'all' ? undefined : values.status,
+        category: values.category === 'all' ? undefined : values.category,
         cursor: cursor || undefined,
       });
+      if (request !== latestRequest.current) return;
       setForbidden(false);
       setRows((current) => (append ? [...current, ...page.rows] : page.rows));
       setNextCursor(page.nextCursor);
     } catch (err) {
+      if (request !== latestRequest.current) return;
       if (isForbidden(err)) {
         setForbidden(true);
         setRows([]);
@@ -78,10 +109,12 @@ export function TeamsDeliveryLogViewer() {
         setError((err as Error)?.message || t('integrations.teams.settings.deliveryLog.error', { defaultValue: 'Failed to load Teams delivery log' }));
       }
     } finally {
-      setLoading(false);
-      setLoadingMore(false);
+      if (request === latestRequest.current) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
     }
-  }, [statusFilter, categoryFilter, t]);
+  }, [values, t]);
 
   React.useEffect(() => {
     void fetchPage(null, false);
@@ -103,55 +136,20 @@ export function TeamsDeliveryLogViewer() {
         </Alert>
       ) : (
         <>
-          <SettingsRow>
-            <SettingsField
-              label={t('integrations.teams.settings.deliveryLog.filter.statusLabel', { defaultValue: 'Status' })}
-              htmlFor="teams-delivery-status-filter"
-            >
-              <select
-                id="teams-delivery-status-filter"
-                className="flex h-control w-short-control rounded-md border bg-background px-3 text-sm"
-                value={statusFilter}
-                onChange={(event) => setStatusFilter(event.target.value)}
+          <ListFilterToolbar
+            controller={list}
+            end={(
+              <Button
+                id="teams-delivery-refresh"
+                variant="outline"
+                onClick={() => void fetchPage(null, false)}
+                disabled={loading}
               >
-                <option value="">{t('integrations.teams.settings.deliveryLog.filter.statusAll', { defaultValue: 'All statuses' })}</option>
-                {DELIVERY_STATUS_FILTERS.map((value) => (
-                  <option key={value} value={value}>
-                    {t(`integrations.teams.settings.deliveryLog.status.${value}`, { defaultValue: value })}
-                  </option>
-                ))}
-              </select>
-            </SettingsField>
-
-            <SettingsField
-              label={t('integrations.teams.settings.deliveryLog.filter.categoryLabel', { defaultValue: 'Category' })}
-              htmlFor="teams-delivery-category-filter"
-            >
-              <select
-                id="teams-delivery-category-filter"
-                className="flex h-control w-short-control rounded-md border bg-background px-3 text-sm"
-                value={categoryFilter}
-                onChange={(event) => setCategoryFilter(event.target.value)}
-              >
-                <option value="">{t('integrations.teams.settings.deliveryLog.filter.categoryAll', { defaultValue: 'All categories' })}</option>
-                {DELIVERY_CATEGORY_FILTERS.map((value) => (
-                  <option key={value} value={value}>
-                    {t(`integrations.teams.settings.deliveryLog.category.${value}`, { defaultValue: value })}
-                  </option>
-                ))}
-              </select>
-            </SettingsField>
-
-            <Button
-              id="teams-delivery-refresh"
-              variant="outline"
-              onClick={() => void fetchPage(null, false)}
-              disabled={loading}
-            >
-              <RefreshCw className="mr-2 h-4 w-4" />
-              {t('integrations.teams.settings.deliveryLog.refresh', { defaultValue: 'Refresh' })}
-            </Button>
-          </SettingsRow>
+                <RefreshCw className="mr-2 h-4 w-4" />
+                {t('integrations.teams.settings.deliveryLog.refresh', { defaultValue: 'Refresh' })}
+              </Button>
+            )}
+          />
 
           {error ? (
             <Alert variant="destructive">

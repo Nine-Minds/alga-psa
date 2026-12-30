@@ -51,7 +51,6 @@
     "countSummary": "Artiklar: {{count}}",
     "itemLabel": "artiklar",
     "empty": "Inga artiklar hittades",
-    "createFirst": "Skapa din första artikel",
     "table": {
       "title": "Titel",
       "type": "Typ",

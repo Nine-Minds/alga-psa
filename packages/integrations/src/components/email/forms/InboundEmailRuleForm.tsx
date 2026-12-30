@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -14,7 +15,7 @@ import {
   SettingsSwitchField,
 } from '@alga-psa/ui/components/SettingsSection';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { CheckCircle, Plus, Trash2, XCircle } from 'lucide-react';
+import { CheckCircle, Trash2, XCircle } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   addClientNameAliasFromRuleTester,
@@ -506,16 +507,14 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
               </Button>
             </SettingsRow>
           ))}
-          <Button
+          <CreateButton
             id="rule-add-condition"
             type="button"
             variant="outline"
             size="sm"
             onClick={() => setConditions((prev) => [...prev, { ...DEFAULT_CONDITION }])}
-          >
-            <Plus className="h-4 w-4 mr-1" />
-            {t('inboundRules.form.addCondition', { defaultValue: 'Add condition' })}
-          </Button>
+            label={t('inboundRules.form.addCondition', { defaultValue: 'Add condition' })}
+          />
         </div>
       </SettingsField>
 

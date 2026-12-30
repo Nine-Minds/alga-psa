@@ -25,6 +25,7 @@ const tMock = vi.hoisted(() => (
 ));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({
     t: tMock,
   }),
@@ -188,7 +189,7 @@ describe('CostRatesSettings', () => {
     }
   });
 
-  it('shows the empty state and an Add rate action in each group when no rates exist', async () => {
+  it('shows the empty state and a New cost rate action in each group when no rates exist', async () => {
     listCostRatesMock.mockResolvedValue({ currency_code: 'EUR', default_rate_history: [], users: [] });
 
     const { default: CostRatesSettings } = await import('./CostRatesSettings');
@@ -196,7 +197,7 @@ describe('CostRatesSettings', () => {
 
     expect(await screen.findByText('No default rates yet.')).toBeInTheDocument();
     expect(screen.getByText('No user-specific rates.')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Add rate' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'New cost rate' })).toHaveLength(2);
     expect(screen.getByText('No tenant default is configured. Users without overrides will be uncosted.')).toBeInTheDocument();
   });
 
@@ -206,7 +207,7 @@ describe('CostRatesSettings', () => {
 
     await screen.findAllByText('Alice A');
     fireEvent.click(document.getElementById('add-cost-rate')!);
-    fireEvent.change(document.querySelector('input[type="number"]') as HTMLInputElement, { target: { value: '62.50' } });
+    fireEvent.change(document.querySelector('input[inputmode="decimal"]') as HTMLInputElement, { target: { value: '62.50' } });
     fireEvent.change(document.getElementById('cost-rate-effective-from') as HTMLInputElement, { target: { value: '2026-02-01' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -227,7 +228,7 @@ describe('CostRatesSettings', () => {
 
     await screen.findAllByText('Alice A');
     fireEvent.click(document.getElementById('add-user-cost-rate')!);
-    fireEvent.change(document.querySelector('input[type="number"]') as HTMLInputElement, { target: { value: '62.50' } });
+    fireEvent.change(document.querySelector('input[inputmode="decimal"]') as HTMLInputElement, { target: { value: '62.50' } });
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 
@@ -240,7 +241,7 @@ describe('CostRatesSettings', () => {
     await screen.findAllByText('Alice A');
     // Rows sort default-scope first, so the second Edit belongs to Alice's rate.
     fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[1]);
-    fireEvent.change(document.querySelector('input[type="number"]') as HTMLInputElement, { target: { value: '70.00' } });
+    fireEvent.change(document.querySelector('input[inputmode="decimal"]') as HTMLInputElement, { target: { value: '70.00' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(await screen.findByText('Worked time exists in this range')).toBeInTheDocument();

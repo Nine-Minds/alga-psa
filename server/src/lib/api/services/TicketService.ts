@@ -668,6 +668,7 @@ export class TicketService extends BaseService<ITicket> {
 
     await authorizeDelete(knex, context.tenant);
 
+    let removeStoredFiles: ((knex: Knex) => Promise<void>) | undefined;
     const result = await deleteEntityWithValidation(
       'ticket',
       id,
@@ -686,7 +687,7 @@ export class TicketService extends BaseService<ITicket> {
           throw new NotFoundError('Ticket not found');
         }
 
-        await deleteTicketChildRecords(trx, id, tenant, ticket);
+        removeStoredFiles = await deleteTicketChildRecords(trx, id, tenant, ticket);
 
         await tenantScopedTable(trx, 'tickets', tenant)
           .where({ ticket_id: id })
@@ -704,6 +705,8 @@ export class TicketService extends BaseService<ITicket> {
         }
       );
     }
+
+    await removeStoredFiles?.(knex);
 
     // Mirror the MSP server-action delete path: notify downstream consumers
     // (e.g. the search indexer removes the ticket from the index) once the
@@ -2101,7 +2104,9 @@ export class TicketService extends BaseService<ITicket> {
           location_id: data.location_id,
           billing_profile_id: inheritedBillingProfileId ?? undefined,
           contact_id: data.contact_name_id, // Maps to contact_name_id in database
-          contact_group_id: data.contact_group_id,
+          // Omitted takes the client's default group. A client's own user is not told about it, so
+          // for them omitted means none.
+          contact_group_id: isClientUserType(context.user?.user_type) ? data.contact_group_id ?? null : data.contact_group_id,
           status_id: data.status_id,
           category_id: data.category_id,
           subcategory_id: data.subcategory_id,
@@ -2950,6 +2955,7 @@ export class TicketService extends BaseService<ITicket> {
           asset_id: data.asset_id,
           client_id: data.client_id,
           contact_name_id: contactNameId,
+          contact_group_id: isClientUserType(context.user?.user_type) ? null : undefined,
           // FR-F2: omitted lets the model inherit the asset's profile.
           billing_profile_id: data.billing_profile_id ?? null
         },

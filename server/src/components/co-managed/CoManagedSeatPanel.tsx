@@ -7,7 +7,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition } from '@alga-psa/types';
@@ -37,7 +37,7 @@ export default function CoManagedSeatPanel({ panel, canManage, poolAvailable = 0
   onChanged: () => Promise<void> | void;
 }) {
   const { t } = useTranslation('msp/licensing');
-  const [seats, setSeats] = useState(panel.seats);
+  const [seats, setSeats] = useState<number | undefined>(panel.seats);
   // An invitation can grow the allocation from the pool; keep the editor on the size the server holds.
   useEffect(() => { setSeats(panel.seats); }, [panel.seats]);
   const [contactId, setContactId] = useState('');
@@ -70,8 +70,8 @@ export default function CoManagedSeatPanel({ panel, canManage, poolAvailable = 0
       render: (_value, row) => row.contactId
         ? <Link id={`${idPrefix}-contact-${row.assignmentId}`} href={`/msp/contacts/${row.contactId}`} className="text-primary hover:underline">{row.name}</Link>
         : row.name },
-    { title: t('coManaged.seat.technicians.email', { defaultValue: 'Email' }), dataIndex: 'email', sortable: false },
-    { title: t('coManaged.seat.technicians.status', { defaultValue: 'Status' }), dataIndex: 'state', sortable: false,
+    { title: t('coManaged.seat.technicians.email', { defaultValue: 'Email' }), dataIndex: 'email', keep: 2, sortable: false },
+    { title: t('coManaged.seat.technicians.status', { defaultValue: 'Status' }), dataIndex: 'state', keep: 1, sortable: false,
       render: (_value, row) => row.state === 'active'
         ? t('coManaged.seat.technicians.active', { defaultValue: 'Active' })
         : row.expired ? t('coManaged.seat.technicians.expired', { defaultValue: 'Invitation expired' })
@@ -109,6 +109,7 @@ export default function CoManagedSeatPanel({ panel, canManage, poolAvailable = 0
           {canManage && (
             <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => {
               event.preventDefault();
+              if (seats === undefined) return;
               void run(async () => {
                 const result = await changeCoManagedSeatAllocationAction({ arrangementId: panel.arrangementId, seats, expectedSeats: panel.seats });
                 return 'rejected' in result ? result : { ok: t('coManaged.seat.saved', { defaultValue: 'Saved.' }) };
@@ -116,10 +117,10 @@ export default function CoManagedSeatPanel({ panel, canManage, poolAvailable = 0
             }}>
               <div className="space-y-2">
                 <Label htmlFor={`${idPrefix}-seat-allocation`}>{t('coManaged.seat.panel.allocation', { defaultValue: 'Seats allocated' })}</Label>
-                <Input id={`${idPrefix}-seat-allocation`} type="number" min={1} step={1} value={seats} disabled={busy}
-                  onChange={(event) => setSeats(Number(event.target.value))} />
+                <NumericInput id={`${idPrefix}-seat-allocation`} maxDecimals={0} min={1} value={seats} disabled={busy}
+                  onChange={setSeats} />
               </div>
-              <Button id={`${idPrefix}-seat-resize`} type="submit" disabled={busy || !Number.isInteger(seats) || seats < 1 || seats === panel.seats}>
+              <Button id={`${idPrefix}-seat-resize`} type="submit" disabled={busy || seats === undefined || seats < 1 || seats === panel.seats}>
                 {t('coManaged.seat.panel.changeSeats', { defaultValue: 'Change seats' })}
               </Button>
             </form>

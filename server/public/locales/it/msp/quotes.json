@@ -279,7 +279,8 @@
       "editQuote": "Modifica preventivo",
       "newQuote": "Nuovo preventivo",
       "version": "v{{version}}",
-      "quoteTotalLabel": "Totale preventivo"
+      "quoteTotalLabel": "Totale preventivo",
+      "totalsError": "Imposte e totale non sono aggiornati: modifica di nuovo le voci o ricarica la pagina."
     },
     "breadcrumb": {
       "newQuote": "Nuovo preventivo",
@@ -332,7 +333,7 @@
       "mixBoth": "ricorrente e una tantum",
       "mixRecurring": "ricorrente",
       "mixOneTime": "una tantum",
-      "addLocation": "+ Aggiungi sede",
+      "addLocation": "Aggiungi sede",
       "fromTemplate": "+ Da modello"
     },
     "locations": {
@@ -393,7 +394,8 @@
       "standardLayout": "Standard",
       "customLayout": "Personalizzato",
       "tenantDefault": "Predefinito tenant",
-      "changeLayout": "Modifica"
+      "changeLayout": "Modifica",
+      "totalsError": "Non è stato possibile calcolare imposte e totali, che restano nascosti fino al prossimo aggiornamento riuscito: modifica di nuovo le voci o ricarica la pagina."
     },
     "sectionTitles": {
       "title": "Titoli delle sezioni del preventivo raggruppato",
@@ -640,10 +642,15 @@
       "quoteWideHint": "Gli sconti si applicano all’intero preventivo, quindi non sono legati a una sede.",
       "removeGroup": "Rimuovi sede",
       "subtotal": "Subtotale sede",
-      "addLocationButton": "+ Aggiungi sede",
+      "addLocationButton": "Aggiungi sede",
       "needMoreLocations": "Questo cliente ha una sola sede attiva. Aggiungi una seconda sede nelle impostazioni cliente per abilitare i preventivi multi-sede.",
       "allLocationsInUse": "Ogni sede attiva di questo cliente ha già un gruppo in questo preventivo.",
       "emptyGroup": "Ancora nessuna voce per questa sede."
+    },
+    "taxUnresolved": {
+      "badge": "Nessuna aliquota fiscale per {{region}}",
+      "badgeNoRegion": "Aliquota fiscale predefinita non disponibile",
+      "totalsNote": "Non è stato possibile calcolare l'imposta per alcune righe. Tali righe mostrano 0 di imposta."
     },
     "image": {
       "afterSave": "L'immagine attuale del prodotto verrà usata dopo il salvataggio.",
@@ -798,7 +805,7 @@
       "description": "Utilizza Salva come modello da un preventivo per creare il tuo primo modello riutilizzabile."
     },
     "actions": {
-      "createQuoteFromTemplate": "Crea preventivo da modello",
+      "createQuoteFromTemplate": "Nuovo preventivo da modello",
       "delete": "Eliminare",
       "editTemplate": "Modifica modello",
       "templateActions": "Azioni del modello"

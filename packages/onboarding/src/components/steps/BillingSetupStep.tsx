@@ -3,6 +3,7 @@
 // Onboarding step: seed initial billing/service type configuration.
 
 import React, { useState, useEffect } from 'react';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -12,6 +13,7 @@ import type { StepProps } from '@alga-psa/types';
 import { ChevronDown, ChevronUp, Trash2, Settings } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import {
   getStandardServiceTypes,
@@ -23,7 +25,6 @@ import { getCurrencySymbol } from '@alga-psa/core';
 import { deleteReferenceDataItem } from '@alga-psa/reference-data/actions';
 import { useSession } from 'next-auth/react';
 import { Switch } from '@alga-psa/ui/components/Switch';
-import { Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -44,11 +45,11 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
   const [tenantTypesLoaded, setTenantTypesLoaded] = useState(false);
 
   // Form state for new service type
-  const [serviceTypeForm, setServiceTypeForm] = useState({
+  const [serviceTypeForm, setServiceTypeForm] = useState<{ name: string; description: string; isActive: boolean; displayOrder: number | undefined }>({
     name: '',
     description: '',
     isActive: true,
-    displayOrder: 0
+    displayOrder: undefined
   });
 
   // The service types panel is the only path to a usable Service Type
@@ -307,7 +308,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
             </Alert>
 
             <div className="flex gap-2">
-              <Button
+              <CreateButton
                 id="add-service-type-btn"
                 type="button"
                 variant="outline"
@@ -323,12 +324,8 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                   }
                 }}
                 className="flex-1"
-              >
-                <Plus className="w-4 h-4 mr-2" />
-                {t('billingSetupStep.serviceTypes.actions.add', {
-                  defaultValue: 'Add new'
-                })}
-              </Button>
+                label={t('billingSetupStep.serviceTypes.actions.add', { defaultValue: 'Add service type' })}
+              />
             </div>
 
             {/* Add New Service Type Form */}
@@ -380,14 +377,15 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                         defaultValue: 'Display order'
                       })}
                     </Label>
-                    <Input
+                    <NumericInput
                       id="displayOrder"
-                      type="number"
-                      value={serviceTypeForm.displayOrder}
-                      onChange={(e) => setServiceTypeForm(prev => ({ ...prev, displayOrder: parseInt(e.target.value) || 0 }))}
                       placeholder={t('billingSetupStep.serviceTypes.addForm.fields.displayOrder.placeholder', {
                         defaultValue: 'Leave empty for auto-generate'
                       })}
+                      maxDecimals={0}
+                      min={0}
+                      value={serviceTypeForm.displayOrder}
+                      onChange={(displayOrder) => setServiceTypeForm(prev => ({ ...prev, displayOrder }))}
                     />
                     <p className="text-xs text-muted-foreground mt-1">
                       {t('billingSetupStep.serviceTypes.addForm.fields.displayOrder.help', {
@@ -409,7 +407,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                         name: '',
                         description: '',
                         isActive: true,
-                        displayOrder: 0
+                        displayOrder: undefined
                       });
                     }}
                   >
@@ -489,7 +487,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                           name: '',
                           description: '',
                           isActive: true,
-                          displayOrder: 0
+                          displayOrder: undefined
                         });
                         setShowAddForm(false);
                       } catch (error) {

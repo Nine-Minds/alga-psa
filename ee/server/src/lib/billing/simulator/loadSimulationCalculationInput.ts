@@ -1,5 +1,8 @@
 
-import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
+import {
+  resolveUnitOfMeasure,
+  type UnitOfMeasure,
+} from '@alga-psa/core/unitOfMeasure';
 /**
  * EE contract simulation orchestrator: prices a ContractScenario over its
  * horizon through the shared pure billing compute layer.
@@ -23,6 +26,7 @@ import type {
   IBillingCharge,
   IBillingPeriod,
   IBucketCharge,
+  IFixedPriceCharge,
   IHourBlockCharge,
   IPrepaidBlockCharge,
   IRecurringActivityWindow,
@@ -38,6 +42,7 @@ import type {
   SimulatedPeriod,
   SimulatedPeriodMarker,
   SimulationDiagnostic,
+  WasmInvoiceLineItemLocation,
 } from "@alga-psa/types";
 import { RECURRING_RANGE_SEMANTICS } from "@alga-psa/types";
 import { toISODate, toPlainDate } from "@alga-psa/core";
@@ -77,7 +82,11 @@ import {
   loadSimulatorInvoiceParties,
   type SimulatorInvoiceParties,
 } from "./invoicePreviewContext";
-import { enrichWithGroupedItems } from "@alga-psa/billing/lib/adapters/invoiceAdapters";
+import {
+  applyInvoiceLocations,
+  enrichWithGroupedItems,
+} from "@alga-psa/billing/lib/adapters/invoiceAdapters";
+import { loadInvoiceLocations } from "@alga-psa/billing/lib/adapters/invoiceAdapters.server";
 import { roundInvoiceQuantity } from "@alga-psa/billing/lib/invoiceQuantity";
 import {
   type ContractBillingCalculationResult,
@@ -111,6 +120,8 @@ export interface SimulationCalculationInput {
   currencyCode: string;
   contractEndDate: ISO8601String | null;
   invoiceParties: SimulatorInvoiceParties;
+  /** The billed lines' client locations, for the invoice preview's grouping. */
+  locationsById: Map<string, WasmInvoiceLineItemLocation>;
   diagnostics: SimulationDiagnostic[];
   periods: SimulationCalculationPeriodInput[];
 }
@@ -189,6 +200,12 @@ export async function loadSimulationCalculationInput(
   // omit the status and are billed.
   const billedLines = scenario.lines.filter((line) => line.is_active !== false);
 
+  const locationsById = await loadInvoiceLocations(
+    knex,
+    tenant,
+    billedLines.map((line) => line.location_id),
+  );
+
   const taxPorts = await createReadOnlyTaxPorts(knex, tenant, {
     clientId: client.client_id,
     clientIsTaxExempt: Boolean(client.is_tax_exempt),
@@ -240,7 +257,7 @@ export async function loadSimulationCalculationInput(
 
     const lineCycle = line.cadence_owner === "contract"
       ? normalizeBillingCycle(line.billing_frequency)
-      : normalizeClientBillingCycle(scenario.invoice_schedule.billing_cycle);
+      : normalizeClientBillingCycle((line.billing_schedule ?? scenario.invoice_schedule).billing_cycle);
 
     const lineFacts = buildResolvedContractLineFacts(
       tenant,
@@ -393,6 +410,7 @@ export async function loadSimulationCalculationInput(
     currencyCode,
     contractEndDate,
     invoiceParties,
+    locationsById,
     diagnostics,
     periods: periodAccumulators,
   };
@@ -424,7 +442,9 @@ function simulateLineDiagnostics(
   }
 
   for (const service of uniqueProductServices(line.services)) {
-    if (hasRecurringQuantityPrice(service)) continue;
+    // Saved revisions can price a product per period; the charge source reports
+    // the periods they leave unpriced.
+    if (hasRecurringQuantityPrice(service) || service.unit_pricing) continue;
     const chargeType = service.is_license ? "license" : "product";
     diagnostics.push({
       severity: "warning",
@@ -571,12 +591,54 @@ function presentedQuantity(
     : bucket.overageHours;
 }
 
+/**
+ * A unit-priced fixed charge bills a count of the service's catalog unit, not a
+ * period. Decided per charge: one fixed obligation can hold unit and bundle
+ * members. Null for every other line.
+ */
+function presentedUnit(
+  canonicalLine: {
+    chargeFamily: string;
+    contractLineId?: string | null;
+    serviceId?: string | null;
+  },
+  sourceCharge: IBillingCharge | undefined,
+  scenario: ContractScenario,
+): UnitOfMeasure | null {
+  if (
+    canonicalLine.chargeFamily !== "fixed" ||
+    sourceCharge?.type !== "fixed" ||
+    (sourceCharge as IFixedPriceCharge).pricing_basis !== "unit"
+  ) {
+    return null;
+  }
+  const service = scenario.lines
+    ?.find((line) => line.key === canonicalLine.contractLineId)
+    ?.services?.find((member) => member.service_id === canonicalLine.serviceId);
+  return resolveUnitOfMeasure({
+    catalog: { code: service?.unit_code, label: service?.unit_of_measure },
+    fallback: "C62",
+  });
+}
+
+function unitQuantityLabel(quantity: number, unit: UnitOfMeasure): string {
+  // Custom labels read as entered (the resolver leaves them unpluralized).
+  const singular =
+    unit.pluralLabel === unit.label
+      ? unit.label
+      : unit.key === "each"
+        ? "unit"
+        : unit.label.toLowerCase();
+  return `${formatHours(quantity)} ${quantity === 1 ? singular : unit.pluralLabel}`;
+}
+
 export function buildSimulatedPeriod(
   accumulator: SimulationCalculationPeriodInput,
   scenario: ContractScenario,
   contractEndDate: ISO8601String | null,
   invoiceParties: SimulatorInvoiceParties,
   calculation: ContractBillingCalculationResult,
+  locationsById: ReadonlyMap<string, WasmInvoiceLineItemLocation> = new Map(),
 ): SimulatedPeriod {
   const { window, obligations } = accumulator;
   const obligationById = new Map(
@@ -589,6 +651,10 @@ export function buildSimulatedPeriod(
       scenarioLine.key,
       scenarioLine.origin_contract_line_id ?? null,
     ]),
+  );
+  // Parallel to presentationLines; only the invoice preview needs the coded unit.
+  const lineUnits = calculation.lines.map((canonicalLine, lineIndex) =>
+    presentedUnit(canonicalLine, calculation.sourceCharges[lineIndex], scenario),
   );
   const presentationLines: SimulatedInvoiceLine[] = calculation.lines.map(
     (canonicalLine, lineIndex) => {
@@ -611,7 +677,9 @@ export function buildSimulatedPeriod(
           : canonicalLine.chargeFamily === "hourBlockDraw"
             ? ("block_draw" as const)
             : null;
+      const measure = lineUnits[lineIndex];
       const periodLine =
+        !measure &&
         !blockLine &&
         canonicalLine.chargeFamily !== "discount" &&
         canonicalLine.chargeFamily !== "adjustment" &&
@@ -622,9 +690,11 @@ export function buildSimulatedPeriod(
           ? "discount"
           : canonicalLine.chargeFamily === "adjustment"
             ? "adjustment"
-            : periodLine && unit
-              ? unit
-              : `${formatHours(displayQuantity)} ${unit ?? resolveUnitOfMeasure({ fallback: 'C62' }).pluralLabel}`;
+            : measure
+              ? unitQuantityLabel(displayQuantity, measure)
+              : periodLine && unit
+                ? unit
+                : `${formatHours(displayQuantity)} ${unit ?? resolveUnitOfMeasure({ fallback: 'C62' }).pluralLabel}`;
       const adjustmentIndex =
         canonicalLine.chargeFamily === "adjustment" && !blockLine
           ? Number(canonicalLine.lineKey.split(":")[1])
@@ -724,7 +794,7 @@ export function buildSimulatedPeriod(
     tax,
     total: calculation.total,
     markers,
-    invoice_view_model: enrichWithGroupedItems({
+    invoice_view_model: applyInvoiceLocations(enrichWithGroupedItems({
       invoiceNumber: `SIM-${scenario.scenario_id}-${window.index + 1}`,
       issueDate: window.startDate,
       dueDate: endInclusive,
@@ -748,11 +818,20 @@ export function buildSimulatedPeriod(
         servicePeriodEnd: line.service_period_end ?? null,
         billingTiming: line.billing_timing ?? null,
         isDiscount: line.charge_type === "discount",
+        ...(lineUnits[index]
+          ? {
+              unit_code: lineUnits[index].code,
+              unit_label: lineUnits[index].label,
+            }
+          : {}),
+        // Lines and source charges share an order; appended discounts have no
+        // source charge and stay unassigned.
+        location_id: calculation.sourceCharges[index]?.location_id ?? null,
       })),
       subtotal,
       tax,
       total: calculation.total,
-    }),
+    }), locationsById),
   };
   return period;
 }

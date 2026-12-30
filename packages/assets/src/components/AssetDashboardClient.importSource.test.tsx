@@ -19,7 +19,10 @@ vi.mock('../actions/assetCheckoutActions', () => ({
   bulkCheckInAssets: vi.fn(),
 }));
 vi.mock('./checkouts/CheckOutDialog', () => ({ CheckOutDialog: () => null }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('./custody/CustodyBadge', () => ({ useCustodyBadges: () => new Map(), CustodyBadge: () => null }));
 vi.mock('./warranty/RmaBadge', () => ({ useRmaBadges: () => new Map(), RmaBadge: () => null }));
 vi.mock('../actions/assetNumberingActions', () => ({
@@ -61,6 +64,7 @@ vi.mock('../context/AssetCrossFeatureContext', () => ({
 }));
 vi.mock('@alga-psa/list-views/hooks', () => ({
   useListViews: () => ({ isLoading: false, views: [] }),
+  useOpenedListViews: () => ({ address: new URLSearchParams(window.location.search), hasFilters: false }),
 }));
 vi.mock('@alga-psa/list-views/components', () => ({ ListViewPicker: () => null }));
 vi.mock('./QuickAddAsset', () => ({ QuickAddAsset: () => null }));
@@ -82,7 +86,10 @@ const stableT = (key: string, options?: Record<string, unknown>) => {
 };
 const stableTranslation = { t: stableT };
 
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => stableTranslation }));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useOptionalI18n: () => null,
+ useTranslation: () => stableTranslation }));
 vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@alga-psa/ui', () => ({ useClientDrawer: () => null }));
 vi.mock('@alga-psa/ui/hooks', () => ({
@@ -237,6 +244,9 @@ function initialAssets(): AssetListResponse {
   };
 }
 
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
+
 describe('AssetDashboardClient source ID filtering and column (F106)', () => {
   beforeEach(() => {
     mockListAssets.mockReset();
@@ -270,12 +280,12 @@ describe('AssetDashboardClient source ID filtering and column (F106)', () => {
 
   afterEach(cleanup);
 
-  it('filters by dedicated source ID input, renders active filter pill, and resets cleanly', async () => {
+  it('filters by dedicated source ID input, keeps it in the address, and resets cleanly', async () => {
     render(<AssetDashboardClient initialAssets={initialAssets()} />);
     await waitFor(() => expect(mockListAssets).toHaveBeenCalled());
     mockListAssets.mockClear();
 
-    const sourceIdInput = document.getElementById('asset-source-id-filter') as HTMLInputElement;
+    const sourceIdInput = document.getElementById('assets-filter-source-id') as HTMLInputElement;
     expect(sourceIdInput).not.toBeNull();
     fireEvent.change(sourceIdInput, { target: { value: 'SNIPE-777' } });
 
@@ -291,20 +301,18 @@ describe('AssetDashboardClient source ID filtering and column (F106)', () => {
       expect(table.textContent).not.toContain('Manual Server');
     });
 
-    const activeFiltersBar = document.getElementById('active-filters-bar');
-    expect(activeFiltersBar).not.toBeNull();
-    expect(activeFiltersBar?.textContent).toContain('Source ID: SNIPE-777');
-
-    const resetButton = document.getElementById('asset-filters-clear-button') as HTMLButtonElement;
+    expect(window.location.search).toBe('?sourceId=SNIPE-777');
+    const resetButton = document.getElementById('assets-reset') as HTMLButtonElement;
     expect(resetButton.disabled).toBe(false);
 
-    await userEvent.click(document.getElementById('remove-source-id-filter')!);
+    await userEvent.click(resetButton);
     await waitFor(() => {
       expect(mockListAssets).toHaveBeenLastCalledWith(
         expect.objectContaining({ source_id: undefined })
       );
-      expect(document.getElementById('active-filters-bar')).toBeNull();
+      expect(resetButton.disabled).toBe(true);
     });
+    expect(sourceIdInput.value).toBe('');
   });
 
   it('allows toggling the Import source column and displays source IDs without Alga UUIDs', async () => {

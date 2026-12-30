@@ -62,7 +62,8 @@
     },
     "filters": {
       "searchPlaceholder": "Zoekproviders...",
-      "allProviders": "Alle aanbieders"
+      "allProviders": "Alle aanbieders",
+      "providerType": "Type provider"
     },
     "actions": {
       "refresh": "Vernieuwen"
@@ -981,7 +982,7 @@
   },
   "inboundRules": {
     "actions": {
-      "addRule": "Regel toevoegen",
+      "addRule": "Nieuwe regel",
       "aiClassify": "Classificeren met AI",
       "aiClassifyUpsell": "Vereist de AI-assistent-add-on",
       "extractAssign": "Klant toewijzen op basis van geëxtraheerde tekst",
@@ -1217,8 +1218,7 @@
       "allMailboxes": "Alle postvakken",
       "allReasons": "Alle redenen",
       "allStatuses": "Alle statussen",
-      "ticket": "Gefilterd op één ticket",
-      "clearTicket": "Alle tickets tonen"
+      "ticket": "Gefilterd op één ticket"
     },
     "status": {
       "open": "Open",

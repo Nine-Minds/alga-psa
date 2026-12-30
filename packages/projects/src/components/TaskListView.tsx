@@ -4,12 +4,14 @@ import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import { IProjectPhase, IProjectTask, ProjectStatus, IProjectTaskDependency, IPriority, IStandardPriority, ITaskType } from '@alga-psa/types';
 import { ITag } from '@alga-psa/types';
 import { ITaskResource } from '@alga-psa/types';
-import { ChevronDown, ChevronRight, Pencil, Copy, Trash2, Link2, Ban, GitBranch, Calendar, GripVertical, Plus, CheckSquare, Paperclip, Zap, ClipboardList, Bug, Sparkles, TrendingUp, Flag, BookOpen, CheckCircle2, RotateCcw } from 'lucide-react';
+import { ChevronDown, ChevronRight, Pencil, Copy, Trash2, Link2, Ban, GitBranch, Calendar, GripVertical, CheckSquare, Paperclip, Zap, ClipboardList, Bug, Sparkles, TrendingUp, Flag, BookOpen, CheckCircle2, RotateCcw } from 'lucide-react';
 import { phaseBadgeClasses, type PhaseBillingBadge } from '@alga-psa/core';
 import { extractTaskDescriptionText } from '../lib/taskRichText';
 import { filterTasks } from '../lib/taskFilters';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { usePrintAction } from '@alga-psa/ui/components/PrintButton';
 import {
   PrintOptionsDialog,
@@ -93,23 +95,20 @@ const taskTypeIcons: Record<string, React.ComponentType<any>> = {
 function InlineHoursEdit({ minutes, onCommit }: { minutes: number | null; onCommit: (minutes: number | null) => void }) {
   const { t } = useTranslation('features/projects');
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState<number | undefined>(undefined);
   const display = minutes != null ? (minutes / 60).toFixed(1) : '-';
 
   const begin = () => {
-    setDraft(minutes != null ? String(Number((minutes / 60).toFixed(2))) : '');
+    setDraft(minutes != null ? minutes / 60 : undefined);
     setEditing(true);
   };
   const commit = () => {
     setEditing(false);
-    const trimmed = draft.trim();
-    if (trimmed === '') {
+    if (draft === undefined) {
       if (minutes != null) onCommit(null);
       return;
     }
-    const hours = Number(trimmed);
-    if (!Number.isFinite(hours) || hours < 0) return;
-    const nextMinutes = Math.round(hours * 60);
+    const nextMinutes = Math.round(draft * 60);
     if (nextMinutes !== minutes) onCommit(nextMinutes);
   };
 
@@ -126,20 +125,20 @@ function InlineHoursEdit({ minutes, onCommit }: { minutes: number | null; onComm
     );
   }
   return (
-    <input
-      type="number"
-      min="0"
-      step="0.5"
+    <NumericInput
+      min={0}
+      step={0.5}
+      size="sm"
       autoFocus
       value={draft}
       onClick={(e) => e.stopPropagation()}
-      onChange={(e) => setDraft(e.target.value)}
+      onChange={setDraft}
       onBlur={commit}
       onKeyDown={(e) => {
         if (e.key === 'Enter') { e.preventDefault(); commit(); }
         else if (e.key === 'Escape') { setEditing(false); }
       }}
-      className="w-16 px-1 py-0.5 text-[13px] border border-[rgb(var(--color-border-300))] rounded bg-[rgb(var(--color-card))] text-[rgb(var(--color-text-900))] focus:outline-none focus:ring-1 focus:ring-primary-500"
+      containerClassName="w-16"
     />
   );
 }
@@ -336,12 +335,13 @@ export default function TaskListView({
     const regex = new RegExp(pattern, searchCaseSensitive ? '' : 'i');
 
     tasks.forEach(task => {
-      const matchesName = regex.test(task.task_name);
+      const name = task.task_name ?? '';
+      const matchesName = regex.test(name);
       const descText = taskDescriptionTextMap.get(task.task_id) ?? '';
       const matchesDescription = descText ? regex.test(descText) : false;
 
       // Auto-expand title if it matches and is long enough to be truncated
-      if (matchesName && task.task_name.length > 50) {
+      if (matchesName && name.length > 50) {
         newExpandedTitles.add(task.task_id);
       }
 
@@ -1108,7 +1108,7 @@ export default function TaskListView({
       key: 'task',
       label: t('tasks.taskName', 'Name'),
       header: t('tasks.taskName', 'Name'),
-      render: ({ task }) => task.task_name,
+      render: ({ task }) => task.task_name ?? t('taskList.hiddenName', 'Task name hidden'),
     },
     {
       key: 'phase',
@@ -1364,16 +1364,14 @@ export default function TaskListView({
               <p className="text-base font-medium">{t('phases.noPhases', 'No phases to display')}</p>
               <p className="text-sm mt-1">{t('projectDetail.listViewEmptyMessage', 'Create phases and add tasks to see them here')}</p>
               {onAddPhase && (
-                <Button
+                <CreateButton
                   id="add-phase-empty-state"
                   variant="default"
                   size="sm"
                   className="mt-4"
                   onClick={onAddPhase}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  {t('projectPhases.addPhase', 'Add phase')}
-                </Button>
+                  label={t('projectPhases.addPhase', 'Add phase')}
+                />
               )}
             </div>
           </div>
@@ -1499,7 +1497,7 @@ export default function TaskListView({
 
                               {/* Add Task button */}
                               {onAddTask && (
-                                <Button
+                                <CreateButton
                                   id={`add-task-${phaseGroup.phase.phase_id}`}
                                   variant="default"
                                   size="sm"
@@ -1507,10 +1505,8 @@ export default function TaskListView({
                                     e.stopPropagation();
                                     onAddTask(phaseGroup.phase.phase_id);
                                   }}
-                                >
-                                  <Plus className="h-4 w-4 mr-1" />
-                                  {t('projectPhases.addTask', 'Add task')}
-                                </Button>
+                                  label={t('projectPhases.addTask', 'Add task')}
+                                />
                               )}
                             </div>
                           </div>
@@ -1655,7 +1651,8 @@ export default function TaskListView({
                                           </div>
                                         </td>
                                       );
-                                    case 'name':
+                                    case 'name': {
+                                      const name = task.task_name ?? '';
                                       return (
                                         <td key="name" className={`py-2.5 px-4 align-middle ${tdBorder}`}>
                                           <div className="min-w-0">
@@ -1666,9 +1663,9 @@ export default function TaskListView({
                                                 onClick={() => onTaskClick(task)}
                                                 title={!expandedTitles.has(task.task_id) ? task.task_name : undefined}
                                               >
-                                                {highlightSearchMatch(task.task_name, searchQuery, searchCaseSensitive, searchWholeWord)}
+                                                {name ? highlightSearchMatch(name, searchQuery, searchCaseSensitive, searchWholeWord) : t('taskList.hiddenName', 'Task name hidden')}
                                               </button>
-                                              {task.task_name.length > 50 && (
+                                              {name.length > 50 && (
                                                 <button
                                                   type="button"
                                                   onClick={(e) => {
@@ -1726,6 +1723,7 @@ export default function TaskListView({
                                           </div>
                                         </td>
                                       );
+                                    }
                                     case 'status': {
                                       const status = statusGroup.status;
                                       const statusColor = status.color || '#6B7280';
@@ -2110,15 +2108,13 @@ export default function TaskListView({
         {/* Add Phase button */}
         {onAddPhase && (
           <div className="border-t border-[rgb(var(--color-border-100)/0.72)] p-3">
-            <Button
+            <CreateButton
               id="add-phase-list-view"
               variant="default"
               size="sm"
               onClick={onAddPhase}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              {t('projectPhases.addPhase', 'Add phase')}
-            </Button>
+              label={t('projectPhases.addPhase', 'Add phase')}
+            />
           </div>
         )}
       </div>

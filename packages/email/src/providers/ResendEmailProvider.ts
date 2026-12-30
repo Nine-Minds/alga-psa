@@ -107,7 +107,7 @@ export class ResendEmailProvider implements IEmailProvider {
     logger.info(`[ResendEmailProvider:${this.providerId}] Initializing Resend provider`);
 
     try {
-      this.config = this.validateConfig(config);
+      this.config = this.validateConfiguration(config);
       this.createClient();
       await this.verifyConnection();
       this.initialized = true;
@@ -332,7 +332,7 @@ export class ResendEmailProvider implements IEmailProvider {
     }
   }
 
-  private validateConfig(config: Record<string, any>): ResendConfig {
+  validateConfiguration(config: Record<string, any>): ResendConfig {
     if (!config || typeof config !== 'object') {
       throw new Error('Invalid config object');
     }

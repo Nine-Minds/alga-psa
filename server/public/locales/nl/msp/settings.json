@@ -214,8 +214,7 @@
     "filter": {
       "all": "Alle gebruikers",
       "active": "Actieve gebruikers",
-      "inactive": "Inactieve gebruikers",
-      "selectStatus": "Status selecteren"
+      "inactive": "Inactieve gebruikers"
     },
     "tabs": {
       "list": "Lijst",
@@ -224,8 +223,8 @@
       "structureDescription": "Visualiseer en beheer de organisatorische rapportagehiërarchie."
     },
     "actions": {
-      "createNewUser": "Nieuwe gebruiker aanmaken",
-      "createNewClientUser": "Nieuwe klantgebruiker aanmaken",
+      "createNewUser": "Nieuwe gebruiker",
+      "createNewClientUser": "Nieuwe klantgebruiker",
       "copyPortalLink": "Portaalinloglink kopiëren",
       "copying": "Kopiëren...",
       "createUser": "Gebruiker aanmaken",
@@ -428,7 +427,6 @@
       },
       "weeklyCapacity": {
         "label": "Wekelijkse capaciteit (uren)",
-        "placeholder": "bijv. 40",
         "help": "Alleen gebruikt als hierboven geen werktijden zijn ingesteld."
       },
       "lastLogin": "Laatste aanmelding",
@@ -489,7 +487,7 @@
     "emptyState": "Selecteer een team om leden te beheren",
     "list": {
       "title": "Teams",
-      "addNewTeam": "Nieuw team toevoegen",
+      "addNewTeam": "Nieuw team",
       "createTeam": "Team aanmaken",
       "cancel": "Annuleren",
       "delete": "Verwijderen",
@@ -581,7 +579,6 @@
         },
         "initialValue": {
           "label": "Beginwaarde",
-          "placeholder": "Waarde invoeren",
           "help": "Stel het startnummer voor de reeks in. Dit kan slechts eenmaal worden ingesteld."
         },
         "lastUsedNumber": {
@@ -672,7 +669,7 @@
         "hiddenFromPortal": "Verborgen in portaal"
       },
       "actions": {
-        "addBoard": "Bord toevoegen",
+        "addBoard": "Nieuw bord",
         "importStandard": "Importeren vanuit standaardborden",
         "edit": "Bewerken",
         "delete": "Verwijderen",
@@ -698,7 +695,6 @@
         },
         "displayOrder": {
           "label": "Weergavevolgorde",
-          "placeholder": "Voer de weergavevolgorde in",
           "help": "Bepaalt de volgorde waarin borden in de lijst verschijnen"
         },
         "inactive": "Markeer als inactief",
@@ -772,6 +768,10 @@
         "clientPortalVisible": {
           "label": "Zichtbaar in klantportaal",
           "help": "Indien uitgeschakeld zijn dit bord en de bijbehorende tickets verborgen voor alle gebruikers van het klantportaal, ongeacht contactgroepen."
+        },
+        "clientDefaultContactGroup": {
+          "label": "Nieuwe tickets delen met de standaardcontactgroep van de klant",
+          "help": "Indien uitgeschakeld worden nieuwe tickets op dit bord niet gedeeld met de standaardcontactgroep van de klant. Een groep die op het ticket is gekozen, geldt altijd."
         },
         "defaultBoard": {
           "label": "Standaardbord voor tickets uit klantportaal",
@@ -1164,7 +1164,7 @@
         "projectTask": "Projecttaak"
       },
       "actions": {
-        "addPriority": "Prioriteit toevoegen",
+        "addPriority": "Nieuwe prioriteit",
         "importStandard": "Importeren vanuit standaardprioriteiten",
         "openMenu": "Menu openen",
         "edit": "Bewerken",
@@ -1235,7 +1235,7 @@
         "inactive": "Inactief"
       },
       "actions": {
-        "addTemplate": "Sjabloon toevoegen",
+        "addTemplate": "Nieuw sjabloon",
         "edit": "Bewerken",
         "delete": "Verwijderen",
         "cancel": "Annuleren",
@@ -1348,9 +1348,7 @@
         "unknownClient": "Onbekende klant"
       },
       "filter": {
-        "client": "Klant",
-        "allClients": "Alle klanten",
-        "clear": "Filter wissen"
+        "client": "Klant"
       },
       "predicate": {
         "fields": {
@@ -1460,7 +1458,7 @@
         "actions": "Acties"
       },
       "actions": {
-        "addType": "Interactietype toevoegen",
+        "addType": "Nieuw interactietype",
         "importStandard": "Importeren vanuit standaard interactietypen",
         "edit": "Bewerken",
         "delete": "Verwijderen",
@@ -1518,7 +1516,7 @@
         "openHelp": "Interacties met deze status blijven open"
       },
       "actions": {
-        "addStatus": "Status toevoegen",
+        "addStatus": "Nieuwe status",
         "importStandard": "Importeren vanuit standaard",
         "edit": "Bewerken",
         "delete": "Verwijderen"
@@ -1559,8 +1557,7 @@
           "placeholder": "bijv. 'Klant onboarding-gesprek', 'Verkoopdemo', 'Projectevaluatie'"
         },
         "displayOrder": {
-          "label": "Weergavevolgorde:",
-          "placeholder": "bijv. 1, 2, 3..."
+          "label": "Weergavevolgorde:"
         },
         "icon": {
           "label": "Kies een pictogram:"
@@ -2128,8 +2125,7 @@
       },
       "description": "Elk gebeurtenistype heeft een standaardsjabloon dat kan worden aangepast. U kunt het standaardsjabloon gebruiken of een aangepaste versie maken.",
       "filter": {
-        "languages": "Talen",
-        "reset": "Resetten"
+        "languages": "Talen"
       },
       "test": {
         "sentTo": "Test-e-mail verzonden naar {{recipient}}",
@@ -2433,7 +2429,7 @@
       "title": "Instellingen voor factuurperioden",
       "description": "Configureer de factuurperioden",
       "loading": "Instellingen voor factuurperioden laden...",
-      "addNew": "Nieuwe periode-instelling toevoegen",
+      "addNew": "Nieuwe periode-instelling",
       "help": {
         "title": "Uitleg over periode-instellingen",
         "intro": "U kunt meerdere actieve instellingen definiëren om complexe facturatiecycli te maken. De einddag is de laatste dag die tot de periode behoort.",
@@ -2522,7 +2518,7 @@
       "title": "Perioden",
       "description": "Perioden voor tijdregistratie bekijken en beheren",
       "loading": "Perioden laden...",
-      "create": "Nieuwe periode maken",
+      "create": "Nieuwe periode",
       "openMenu": "Menu openen",
       "columns": {
         "startDate": "Startdatum",
@@ -2573,7 +2569,7 @@
       "title": "Geheimen",
       "description": "Beheer geheimen voor gebruik in workflows. Geheimen zijn versleuteld en kunnen worden gerefereerd met { $secret: \"SECRET_NAME\" }",
       "search": "Geheimen zoeken...",
-      "createSecret": "Geheim aanmaken",
+      "createSecret": "Nieuw geheim",
       "table": {
         "name": "Naam",
         "description": "Beschrijving",
@@ -2814,6 +2810,7 @@
         "CONVERSATION_FILE_PRIVATE": "Een gespreksbijlage die privé is voor de beherende MSP is weggelaten.",
         "CONVERSATION_FILE_UNLINKED": "Een gespreksbijlage waarvan het bericht niet in deze export zit, is weggelaten.",
         "CONVERSATION_FILE_UNREADABLE": "Een gespreksbijlage kon niet worden gelezen of overschreed een groottelimiet.",
+        "PROTECTED_FILES_HELD_BACK": "{{count}} bestand(en) uit benoemde ticketgesprekken: het pakket bevat ze, en een import houdt ze achter omdat de gesprekken niet meegaan.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: deze installatie heeft dit recordtype niet.",
         "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: het formaat bevat deze factureringsrecords niet. Ze blijven in de geëxporteerde werkruimte.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: deze installatie slaat sommige gegevens van dit recordtype niet op; die zijn weggelaten.",
@@ -2888,6 +2885,7 @@
         "ticket_followers": "Volgers, koppelingen en bundels van tickets",
         "comment_time": "Koppelingen tussen ticketopmerkingen en tijdsvermeldingen",
         "ticket_conversations": "Benoemde ticketgesprekken",
+        "ticket_conversation_files": "Bestanden in benoemde ticketgesprekken",
         "board_rules": "Regels voor sluiten, melden en escaleren van tickets",
         "canned_responses": "Standaardantwoorden",
         "surveys": "Enquêtes en antwoorden",
@@ -2967,6 +2965,7 @@
         "check_out": "koppeling met de uitgifte of bewaring van het asset",
         "asset_holder": "wie ze heeft",
         "inbound_defaults": "standaardwaarden voor inkomende tickets",
+        "contact_group_sharing": "de keuze om nieuwe tickets niet te delen met de standaardcontactgroep van de klant (deze borden komen aan met delen ingeschakeld)",
         "calendar": "agenda waarin ze staan",
         "document_template": "documentsjabloon waarmee ze zijn gemaakt",
         "service_request": "serviceaanvraagvoorwaarde",
@@ -3065,6 +3064,12 @@
         "sizeMismatch": "De upload is niet voltooid. Probeer het opnieuw.",
         "noRecognizedHeaders": "Geen van de kolommen in dat spreadsheet werd herkend. Controleer de kopregel en probeer het opnieuw.",
         "storageRejected": "De server heeft deze upload geweigerd. Vraag uw beheerder de bestandstypeconfiguratie van de opslag te controleren.",
+        "spreadsheetRowWidth": "Rij {{row}} heeft {{actual}} kolommen, maar de koprij heeft er {{expected}}. Controleer of er een scheidingsteken ontbreekt of te veel staat.",
+        "spreadsheetMalformedQuotes": "Controleer de aanhalingstekens in rij {{row}}. Gebruik twee aanhalingstekens om binnen een veld tussen aanhalingstekens één aanhalingsteken op te nemen.",
+        "spreadsheetNoHeader": "Het spreadsheet heeft geen koprij. Zet de kolomnamen in de eerste rij.",
+        "spreadsheetUndetectableDelimiter": "Het kolomscheidingsteken kon niet worden bepaald. Sla het bestand op met komma’s, puntkomma’s of tabs tussen de kolommen.",
+        "spreadsheetUnreadableWorkbook": "De werkmap kon niet worden geopend. Sla een nieuwe, onbeveiligde XLSX-kopie op en upload die opnieuw.",
+        "spreadsheetNoWorksheet": "De werkmap bevat geen werkblad. Voeg een werkblad toe met de kolomnamen in de eerste rij.",
         "spreadsheetFailed": "Het spreadsheet kon niet worden geïmporteerd. Probeer het opnieuw.",
         "uploadFailed": "Het pakket kon niet worden geüpload. Probeer het opnieuw.",
         "unknown": "De upload is mislukt. Probeer het opnieuw.",
@@ -3693,6 +3698,7 @@
         "tooLarge": "Een waarde overschreed de toegestane grootte en is weggelaten.",
         "excludedReference": "De koppelingen in {{column}} zijn verwijderd omdat het doeltype is uitgesloten. Betrokken rijen: {{count}}.",
         "ambiguousValue": "De waarde in {{column}} kan een decimaal getal of duizendtallen betekenen. De waarde is weggelaten.",
+        "encodingAssumed": "Het CSV-bestand is gelezen met de vermoedelijke codering {{encoding}}.",
         "fileFormat": "Zo is het CSV-bestand gelezen: tekstcodering {{encoding}}, kolomscheidingsteken {{delimiter}}, decimaalteken {{decimalMark}}",
         "tab": "tabteken"
       },
@@ -3840,6 +3846,7 @@
         "package_diagnostics": "Pakketnotities",
         "attachments": "Bijlagen",
         "exclusions": "Uitsluitingen",
+        "protected_files": "Bestanden uit benoemde gesprekken",
         "billing_profiles": "Factureringsprofielen",
         "invoice_payments": "Factuurbetalingen",
         "financial_transactions": "Financiële transacties",
@@ -4026,6 +4033,7 @@
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Assetrecords zonder verplichte aangepaste velden: {{count}}. Vul deze velden in bij het bewerken van de assets.",
         "CATALOG_PRICES_DEFERRED": "Download de prijzen en importeer ze via de prijslijsten om de ingangsdatum te controleren. Deze migratie slaat prijswijzigingen over.",
         "ATTACHMENT_FILES_EXCLUDED": "Ticketbijlagen zijn niet beschikbaar. Download de lijst met uitsluitingen voor bestandsnamen, groottes en tickets.",
+        "PROTECTED_FILES_HELD_BACK": "Bestanden uit benoemde ticketgesprekken worden achtergehouden. De gesprekken maken geen deel uit van het pakket, dus worden ze niet geïmporteerd.",
         "AMP_23_REQUIRED": "Voor deze tabel is AMP 2.3.0 of hoger vereist.",
         "AMP_27_REQUIRED": "Voor deze tabel is AMP 2.7.0 of hoger vereist.",
         "AMP_28_REQUIRED": "Voor deze tabel is AMP 2.8.0 of hoger vereist.",
@@ -4034,6 +4042,7 @@
         "AMP_211_REQUIRED": "Voor deze tabel is AMP 2.11.0 of hoger vereist.",
         "AMP_212_REQUIRED": "Voor deze tabel is AMP 2.12.0 of hoger vereist.",
         "AMP_213_REQUIRED": "Voor deze tabel is AMP 2.13.0 of hoger vereist.",
+        "AMP_214_REQUIRED": "Voor deze tabel is AMP 2.14.0 of hoger vereist.",
         "CONTRACT_DATE_INVALID": "Gebruik geldige contractdatums in de indeling YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "De einddatum van het contract ligt vóór de begindatum.",
         "TIME_ENTRY_DURATION_INVALID": "De duur van de tijdsvermelding moet een geheel aantal minuten tussen 0 en 2147483647 zijn.",
@@ -4059,6 +4068,9 @@
         "packageTooLarge": "Het geconverteerde pakket is groter dan deze installatie accepteert. Splits de export in kleinere imports.",
         "sourceUnreadable": "Een van de geüploade bestanden kon niet worden gelezen. Exporteer het opnieuw en probeer het nog eens.",
         "sourceMissing": "De geüploade bestanden zijn niet meer beschikbaar. Upload ze opnieuw.",
+        "spreadsheetUnreadableWorkbook": "De werkmap kon niet worden geopend. Sla een nieuwe, onbeveiligde XLSX-kopie op en upload die opnieuw.",
+        "spreadsheetNoWorksheet": "De werkmap bevat geen werkblad. Voeg een werkblad toe met de kolomnamen in de eerste rij.",
+        "spreadsheetUndetectableDelimiter": "Het kolomscheidingsteken kon niet worden bepaald. Sla het bestand op met komma’s, puntkomma’s of tabs tussen de kolommen.",
         "spreadsheetUnrecognized": "Geen van de kolommen in dat spreadsheet is herkend. Controleer de koprij en upload het opnieuw.",
         "unsupportedFormat": "Dit pakket gebruikt een ouder AMP-formaat (een los SQLite-bestand, AMP 1.x) dat niet meer wordt ondersteund. Exporteer het opnieuw als AMP 2-pakket.",
         "noImportableRecords": "Deze import bevatte geen records die konden worden voorbereid.",
@@ -4619,7 +4631,7 @@
       "required": "Een rol moet toegang hebben tot ten minste één portaal"
     },
     "actions": {
-      "addRole": "Rol toevoegen",
+      "addRole": "Nieuwe rol",
       "createRole": "Rol maken"
     },
     "createDialog": {
@@ -4786,7 +4798,6 @@
       "unlinkSelected": "Koppeling van geselecteerde gebruikers verwijderen",
       "actionPlaceholder": "Selecteer SSO-bulkactie",
       "actionDescription": "Koppelen voegt de provider toe aan elke geselecteerde gebruiker. Ontkoppelen verwijdert de provider zodat de gebruiker terugkeert naar wachtwoord/TOTP-aanmelding totdat hij opnieuw koppelt.",
-      "searchLabel": "Interne gebruikers zoeken",
       "searchPlaceholder": "Zoek op e-mail of naam",
       "noneSelected": "Nog geen gebruikers geselecteerd.",
       "selected_one": "{{count}} gebruiker geselecteerd.",
@@ -5320,9 +5331,7 @@
     },
     "filters": {
       "allResources": "Alle resources",
-      "allRoles": "Alle rollen",
-      "selectRole": "Selecteer een rol",
-      "filterByResource": "Filteren op resource"
+      "allRoles": "Alle rollen"
     },
     "columns": {
       "resource": "Resource",
@@ -5532,7 +5541,6 @@
         "level1": "Niveau 1 (%)",
         "level2": "Niveau 2 (%)",
         "level3": "Niveau 3 (%)",
-        "minutesPlaceholder": "Minuten",
         "minutesUnit": "minuten",
         "noTarget": "Geen doel",
         "notConfigured": "Niet geconfigureerd",
@@ -5599,7 +5607,7 @@
         "openMenu": "Menu openen",
         "setDefault": "Als standaard instellen"
       },
-      "addPolicy": "SLA-beleid toevoegen",
+      "addPolicy": "Nieuw SLA-beleid",
       "columns": {
         "actions": "Acties",
         "description": "Beschrijving",
@@ -5627,7 +5635,7 @@
         "usageTickets_many": "{{count}} tickets"
       },
       "description": "Beheer SLA-beleidsregels die doelen voor reactie- en oplossingstijden vastleggen",
-      "empty": "Geen SLA-beleid gevonden. Klik op \"SLA-beleid toevoegen\" om het eerste beleid te maken.",
+      "empty": "Geen SLA-beleid gevonden. Klik op \"Nieuw SLA-beleid\" om het eerste beleid te maken.",
       "errors": {
         "deleteFailed": "SLA-beleid kon niet worden verwijderd. Probeer het opnieuw.",
         "loadFailed": "SLA-beleid kon niet worden geladen. Probeer het opnieuw.",
@@ -5701,8 +5709,7 @@
         "update": "Bijwerken",
         "adding": "Toevoegen...",
         "createDefault": "Standaardschema aanmaken",
-        "createCustom": "Aangepast schema aanmaken",
-        "addSchedule": "Schema toevoegen",
+        "addSchedule": "Nieuw schema",
         "addHoliday": "Feestdag toevoegen"
       },
       "fields": {
@@ -5780,7 +5787,7 @@
         "searchPlaceholder": "Assettypen zoeken…"
       },
       "actions": {
-        "addType": "Assettype toevoegen",
+        "addType": "Nieuw assettype",
         "edit": "Bewerken",
         "delete": "Verwijderen",
         "cancel": "Annuleren",
@@ -5940,7 +5947,7 @@
         "hide": "Handmatige invoer verbergen"
       },
       "actions": {
-        "add": "Agent toevoegen",
+        "add": "Nieuwe agent",
         "change": "Wijzigen",
         "connectWith": "Verbinden met {{provider}}",
         "openMenu": "Agentacties openen",

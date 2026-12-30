@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { MoreVertical } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@alga-psa/ui/components/DropdownMenu';
@@ -67,6 +68,7 @@ export function RecurringClientsSection({
     {
       title: t('recurring.clients.columns.overrides', 'Overrides'),
       dataIndex: 'overrides',
+      keep: 5,
       sortable: false,
       render: (_value, client) => {
         const groups = overriddenGroups(client.overrides);
@@ -78,30 +80,35 @@ export function RecurringClientsSection({
     {
       title: t('recurring.clients.columns.contact', 'Contact'),
       dataIndex: 'contact_id',
+      keep: 3,
       sortable: false,
       render: (value) => (value ? t('recurring.clients.set', 'Set') : '—'),
     },
     {
       title: t('recurring.clients.columns.location', 'Location'),
       dataIndex: 'location_id',
+      keep: 4,
       sortable: false,
       render: (value) => (value ? t('recurring.clients.set', 'Set') : '—'),
     },
     ...(showAssets ? [{
       title: t('recurring.clients.columns.assets', 'Assets'),
       dataIndex: 'asset_ids',
+      keep: 6,
       sortable: false,
       render: (value: string[]) => value.length,
     } satisfies ColumnDefinition<RecurringDefinitionClientRecord>] : []),
     {
       title: t('recurring.clients.columns.nextDue', 'Next due'),
       dataIndex: 'definition_client_id',
+      keep: 1,
       sortable: false,
       render: (_value, client) => (client.is_active ? formatInstant(nextDueAt, i18n.language, timeZone) || '—' : '—'),
     },
     {
       title: t('recurring.clients.columns.active', 'Active'),
       dataIndex: 'is_active',
+      keep: 2,
       sortable: false,
       render: (_value, client) => (
         <Switch
@@ -154,9 +161,7 @@ export function RecurringClientsSection({
       title={t('recurring.sections.clients', 'Clients')}
       bodyClassName="space-y-3"
       actions={!readOnly && (
-        <Button id="recurring-add-clients" type="button" onClick={() => setAdding(true)}>
-          {t('recurring.clients.add', 'Add clients')}
-        </Button>
+        <CreateButton id="recurring-add-clients" type="button" onClick={() => setAdding(true)} label={t('recurring.clients.add', 'Add clients')} />
       )}
     >
       {clients.length === 0 ? (

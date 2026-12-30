@@ -11,6 +11,8 @@ export {
   AMP_TAG_TARGETS,
   AMP_POLYMORPHIC_REFERENCES,
   AMP_DIAGNOSTIC_SEVERITIES,
+  AMP_PROTECTED_FILE_AUDIENCES,
+  AMP_PROTECTED_FILE_ID_PREFIX,
   AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY,
   AMP_ASSUMED_CURRENCY_EXTENSION_KEY,
   AMP_PRICE_TEXT_EXTENSION_KEY,
@@ -19,6 +21,7 @@ export {
   AMP_COST_ERROR_EXTENSION_KEY,
   AMP_BILLING_FREQUENCY_TEXT_EXTENSION_KEY,
 } from './tables';
+export { conversionDiagnosticCopy } from './conversionDiagnosticCopy';
 export { normalizeContractBillingFrequency } from './billingFrequency';
 export type { AmpContractBillingFrequency } from './billingFrequency';
 export type { AmpEntityType, AmpAuxiliaryTable, AmpTable } from './tables';
@@ -32,6 +35,8 @@ export type { AmpLimits } from './limits';
 export {
   AMP_FORMAT_VERSION,
   AMP_FORMAT_SERIES,
+  AMP_PROTECTED_FILES_VERSION,
+  packageFormatVersion,
   AMP_COMPATIBILITY,
   AMP_ADDITIVE_COLUMNS,
   AMP_28_COLUMNS,
@@ -55,6 +60,7 @@ export {
   columnsRequiringAmp212,
   tablesRequiringAmp213,
   columnsRequiringAmp213,
+  tablesRequiringAmp214,
   isSupportedFormatVersion,
   unsupportedVersionReason,
 } from './compatibility';
@@ -102,6 +108,7 @@ export type {
   AmpCustomFieldValueRecord,
   AmpPackageDiagnosticRecord,
   AmpAttachmentRecord,
+  AmpProtectedFileRecord,
   AmpExclusionRecord,
   AmpEntityRecordMap,
   AmpEntityRecord,

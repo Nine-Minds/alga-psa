@@ -171,21 +171,25 @@ export function ClientWarrantyReport({ id = 'client-warranty-report' }: { id?: s
       {
         title: t('devices.columns.type', { defaultValue: 'Type' }),
         dataIndex: 'asset_type',
+        keep: 4,
         render: (value: string | null) => typeLabelFor(value, t),
       },
       {
         title: t('reports.warranty.columns.serial', { defaultValue: 'Serial / tag' }),
         dataIndex: 'serial_number',
+        keep: 3,
         render: (_value: string | null, row: WarrantyDeviceRow) => serialOf(row) || '—',
       },
       {
         title: t('devices.columns.location', { defaultValue: 'Location' }),
         dataIndex: 'location',
+        keep: 5,
         render: (value: string | null) => value || '—',
       },
       {
         title: t('reports.warranty.columns.expiry', { defaultValue: 'Warranty ends' }),
         dataIndex: 'warranty_end_date',
+        keep: 1,
         render: (value: string, row: WarrantyDeviceRow) => (
           <span
             className={
@@ -199,6 +203,7 @@ export function ClientWarrantyReport({ id = 'client-warranty-report' }: { id?: s
       {
         title: t('reports.warranty.columns.timeRemaining', { defaultValue: 'Time remaining' }),
         dataIndex: 'bucket',
+        keep: 2,
         // Not sortable: the stored value is a slug, so sorting it would order the groups
         // `d30, d60, d90, expired, later…`. The expiry column sorts the same devices correctly.
         sortable: false,

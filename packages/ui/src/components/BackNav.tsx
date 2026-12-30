@@ -121,16 +121,12 @@ export default function BackNav({ backTo, href, onBack, id = 'back-navigation-bu
 
     const navigateAction = () => {
       if (href) {
-        // Check if there are returnFilters in the current URL
-        // NOTE: This filter persistence works even when tickets are opened in new tabs,
-        // as the returnFilters query param is preserved in the URL
+        // A list puts its state into the link to a record (`returnFilters`), so the way back shows the
+        // same list, also when the record was opened in a new tab.
         const returnFilters = searchParams?.get('returnFilters') ?? null;
 
-        if (returnFilters && href === '/msp/tickets') {
-          // Decode the filters and append them to the tickets URL
-          const filtersQuery = decodeURIComponent(returnFilters);
-          const urlWithFilters = filtersQuery ? `${href}?${filtersQuery}` : href;
-          router.push(urlWithFilters);
+        if (returnFilters) {
+          router.push(`${href}${href.includes('?') ? '&' : '?'}${decodeURIComponent(returnFilters)}`);
         } else {
           router.push(href);
         }

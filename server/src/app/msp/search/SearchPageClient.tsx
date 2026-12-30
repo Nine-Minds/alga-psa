@@ -318,7 +318,6 @@ export default function SearchPageClient({
           currentView={initialSort}
           onChange={handleSortChange}
           options={sortOptions}
-          className="w-fit bg-white"
           aria-label={t('search.sortLabel')}
         />
       </div>

@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, MoreVertical } from "lucide-react";
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { MoreVertical } from "lucide-react";
 import { getStatuses, deleteStatus, updateStatus } from '@alga-psa/reference-data/actions/status-actions/statusActions';
 import { isStatusActionError, statusActionErrorMessage } from '@alga-psa/reference-data/actions/status-actions/statusActionErrors';
 import { importReferenceData, getAvailableReferenceData, checkImportConflicts, type ImportConflict } from '@alga-psa/reference-data/actions/referenceDataActions';
@@ -286,6 +287,7 @@ export function ProjectStatusSettings(): React.JSX.Element {
     {
       title: t('tasks.status', 'Status'),
       dataIndex: 'is_closed',
+      keep: 1,
       width: '40%',
       minWidth: '300px',
       render: (value, record) => (
@@ -310,6 +312,7 @@ export function ProjectStatusSettings(): React.JSX.Element {
     {
       title: t('settings.statuses.order', 'Order'),
       dataIndex: 'order_number',
+      keep: 2,
       width: '10%',
       minWidth: '110px',
       render: (value) => value || 0,
@@ -376,15 +379,14 @@ export function ProjectStatusSettings(): React.JSX.Element {
       />
 
       <SettingsRow>
-        <Button
+        <CreateButton
           id='add-project-status-button'
           onClick={() => {
             setEditingStatus(null);
             setShowStatusDialog(true);
           }}
-        >
-          <Plus className="h-4 w-4 mr-2" /> {t('settings.statuses.add_from_library', 'Add status')}
-        </Button>
+          label={t('settings.statuses.create_new', 'New status')}
+        />
         <Button
           id='import-project-statuses-button'
           onClick={handleImportStatuses}

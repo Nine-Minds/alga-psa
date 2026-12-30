@@ -7,8 +7,10 @@ import type { IUser } from '@alga-psa/types';
 import postcss, { type Rule } from 'postcss';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CurrencyInput } from './CurrencyInput';
 import CustomSelect from './CustomSelect';
 import { Input } from './Input';
+import { NumericInput } from './NumericInput';
 import { usePageCrumb } from './RecordCrumb';
 import { SettingsPageFrame } from './SettingsPageFrame';
 import { SettingsFact, SettingsFacts, SettingsPart, SettingsRow, SettingsSection, SettingsSwitchField } from './SettingsSection';
@@ -135,7 +137,8 @@ describe('the width of a short control', () => {
       <>
         <SettingsSection title="Invitations">
           {dropdown('validity')}
-          <Input id="days" type="number" />
+          <NumericInput id="days" />
+          <CurrencyInput id="amount" currencyCode="USD" />
           <Input id="name" />
         </SettingsSection>
         {dropdown('outside')}
@@ -149,6 +152,7 @@ describe('the width of a short control', () => {
       'vertical-align': 'top',
     });
     expect(style('days')).toEqual({ 'max-width': 'var(--ui-short-control-width)' });
+    expect(style('amount')).toEqual({ 'max-width': 'var(--ui-short-control-width)' });
     expect(style('name')).toEqual({});
     expect(style('outside')).toEqual({});
   });

@@ -1,18 +1,22 @@
 /**
- * T002, T006, T008, T009, the mutation portion of T010, T011, T012, T016 and the attention clauses of T014
+ * T002, T006, T008, T009, T010, T011, T012, T016 and the attention clauses of T014
  * against migrated PostgreSQL.
  */
 import { GET as getOpenEmailConversationCount } from '../../app/api/tickets/[id]/open-email-conversations/route';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import knexFactory, { type Knex } from 'knex';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { NextRequest } from 'next/server';
+import Handlebars from 'handlebars';
 import { principalApiKeyPrefix } from '@alga-psa/types';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { insertBoundStripeCustomer } from '../../../test-utils/stripeCustomerFixtures';
 import { registerFeatureFlagChecker } from '@alga-psa/core';
 import { evaluateCapability, invalidateCapability } from '@alga-psa/core/capability';
 import { withTransaction } from '@alga-psa/db';
+import { TenantEmailService, type EmailSendResult } from '@alga-psa/email';
+import { dispatchConversationNotification, reconcileConversationNotifications } from '../../lib/notifications/conversationNotificationDelivery';
 import {
   convertToWorkflowEvent, EventSchemas, getWorkflowEventSchemaRef, workflowEventPayloadSchemas,
   type Event,
@@ -29,11 +33,19 @@ import {
   assertConversationPostable, INTERNAL_CONVERSATION_KIND, createConversation, getConversation, isTicketConversationsOpen, listConversations, publishConversationMessage, registerConversationKind, unregisterConversationKind,
   registerSharedConversationAccessProvider, reconcileConversationMessageEvents, requireTicketConversations, resolveConversationAccess,
   ticketConversationParticipants, unregisterConversationAccessProvider, unregisterSharedConversationAccessProvider,
+  prepareConversationMessageFiles,
+  registerConversationNotificationDispatcher,
   type SaveConversationDraftInput, type ConversationActor, type ConversationOwnerRef, type CreateConversationInput,
 } from '@alga-psa/conversations/server';
+import {
+  prepareConversationFilePublication, uploadConversationFile, type ConversationFileStorage,
+} from '@alga-psa/conversations/files';
+import { deleteConversationFileRows, removeDeletedConversationFiles } from '@alga-psa/conversations/files/ownerDeletion';
+import { createConversationFileDownloadHandler } from '@alga-psa/conversations/files/download';
 import { updateComment, deleteComment } from '@alga-psa/tickets/actions/comment-actions/commentActions';
 import { getCommentsReactionsBatch, toggleCommentReaction } from '@alga-psa/tickets/actions/comment-actions/commentReactionActions';
 import Comment from '@alga-psa/tickets/models/comment';
+import { deleteTicket } from '@alga-psa/tickets/actions/ticketActions';
 import { CO_MANAGED_SEAT_RESOLVER_ID } from '@alga-psa/co-managed/seatAuthority';
 import { resetMutationAdmissionGate } from '@alga-psa/authorization/kernel/mutationAdmission';
 import { retainBuiltinResolverSubject } from '@alga-psa/authorization/subject';
@@ -97,6 +109,20 @@ vi.mock('../../lib/notifications/sendEventEmail', async (load) => ({
 const harness = vi.hoisted(() => ({
   admin: undefined as unknown, app: undefined as unknown, session: null as { tenant: string; user_id: string; user_type: string } | null,
 }));
+const objects = vi.hoisted(() => new Map<string, Uint8Array>());
+vi.mock('@alga-psa/conversations/files/storage', () => ({
+  createConversationFileStorage: () => ({
+    upload: async (path: string, content: Uint8Array) => { objects.set(path, new Uint8Array(content)); },
+    download: async (path: string) => objects.get(path)!,
+    delete: async (path: string) => { objects.delete(path); },
+  }),
+}));
+// Deleted files are removed through the upload recovery, which uses the storage provider directly.
+vi.mock('@alga-psa/storage/StorageProviderFactory', async original => ({
+  ...await original<typeof import('@alga-psa/storage/StorageProviderFactory')>(),
+  StorageProviderFactory: { createProvider: async () => ({ delete: async (path: string) => { objects.delete(path); } }) },
+}));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: async () => harness.admin }));
 vi.mock('@alga-psa/db', async (load) => ({
   ...await load<typeof import('@alga-psa/db')>(),
@@ -2786,6 +2812,357 @@ describe('T011: named conversations through v1 API-key routes', () => {
   });
 });
 
+const memory: ConversationFileStorage = {
+  upload: async (path, content) => { objects.set(path, new Uint8Array(content)); },
+  download: async (path) => objects.get(path)!,
+  delete: async (path) => { objects.delete(path); },
+};
+
+/** A file staged on the conversation by its author, as a later upload control would. */
+async function stageFile(actor: ConversationActor, conversationId: string, text = 'file body'): Promise<string> {
+  const file = await uploadConversationFile(appDb, actor,
+    { ownerType: 'conversation', ownerId: conversationId, conversationId },
+    { fileId: randomUUID(), fileName: `${text}.txt`, mimeType: 'text/plain', content: Buffer.from(text) }, memory);
+  return file.fileId;
+}
+
+const fileState = (tenant: string, connection: Knex | Knex.Transaction = db) => Promise.all([
+  connection('conversation_file_publications').where({ tenant }).orderBy('operation_id'),
+  connection('conversation_files').where({ tenant }).orderBy('file_id'),
+]);
+const copiesOf = (tenant: string, operationId: string) =>
+  db('conversation_files').where({ tenant, publication_operation_id: operationId }).orderBy('file_name');
+const documentTables = ['documents', 'document_associations', 'external_files', 'ticket_comment_attachments'];
+const documentRows = (tenant: string) => Promise.all(documentTables.map((table) => db(table).where({ tenant })));
+
+describe('files on named messages', () => {
+  async function conversationWorld() {
+    const base = await world();
+    signIn(base.tech);
+    const { conversationId } = await createViaAction(base.owner.ownerId);
+    return { ...base, ticketId: base.owner.ownerId, conversationId };
+  }
+
+  it('publishes a post and a reply with their files, and creates no document rows', async () => {
+    const { tenant, ticketId, conversationId, tech } = await conversationWorld();
+    const first = await stageFile(tech, conversationId, 'alpha');
+    const second = await stageFile(tech, conversationId, 'bravo');
+    const request = { ...messageInput(), fileIds: [first, second] };
+    const root = published(await postTicketConversationMessage(ticketId, conversationId, request));
+    const replyRequest = { ...messageInput('Reply'), fileIds: [first], parentCommentId: root.commentId };
+    published(await replyToTicketConversationMessage(ticketId, conversationId, replyRequest));
+
+    expect(await db('conversation_file_publications').where({ tenant, operation_id: request.operationId }).first())
+      .toMatchObject({ status: 'published', owner_type: 'conversation', owner_id: conversationId, actor_user_id: tech.userId });
+    expect((await copiesOf(tenant, request.operationId)).map((copy) => copy.source_file_id)).toEqual([first, second]);
+    expect(await copiesOf(tenant, replyRequest.operationId)).toHaveLength(1);
+    // The message and its files share the operation id.
+    expect(await db('conversation_message_publications').where({ tenant, operation_id: request.operationId }).first('comment_id'))
+      .toEqual({ comment_id: root.commentId });
+    expect(await documentRows(tenant)).toEqual(documentTables.map(() => []));
+  });
+
+  it('keeps the request hash of a message without files, and writes no file row for it', async () => {
+    const { tenant, ticketId, conversationId, tech } = await conversationWorld();
+    const request = { ...messageInput(), fileIds: [] };
+    published(await postTicketConversationMessage(ticketId, conversationId, request));
+
+    const legacy = createHash('sha256').update(JSON.stringify([
+      tenant, tech.userId, 'ticket', ticketId, conversationId, 'internal', 'organization_private', null, request.content,
+    ])).digest('hex');
+    expect(await db('conversation_message_publications').where({ tenant }).pluck('request_hash')).toEqual([legacy]);
+    expect(await fileState(tenant)).toEqual([[], []]);
+  });
+
+  it('returns the first message to sequential and concurrent retries without a second copy', async () => {
+    const { tenant, ticketId, conversationId, tech } = await conversationWorld();
+    const request = { ...messageInput(), fileIds: [await stageFile(tech, conversationId)] };
+    const post = () => postTicketConversationMessage(ticketId, conversationId, request);
+    const results = await Promise.all([post(), post(), post()]);
+    published(results[0]);
+    expect(results).toEqual(Array(3).fill(results[0]));
+    expect(await post()).toEqual(results[0]);
+    expect(await copiesOf(tenant, request.operationId)).toHaveLength(1);
+    expect((await publicationState(tenant)).map((records) => records.length)).toEqual([1, 1, 1]);
+  });
+
+  it('conflicts when the same operation names different files', async () => {
+    const { tenant, ticketId, conversationId, tech } = await conversationWorld();
+    const file = await stageFile(tech, conversationId, 'alpha');
+    const other = await stageFile(tech, conversationId, 'bravo');
+    const request = { ...messageInput(), fileIds: [file] };
+    published(await postTicketConversationMessage(ticketId, conversationId, request));
+    const before = [await publicationState(tenant), await fileState(tenant)];
+
+    for (const [changed, code] of [
+      [{ ...request, fileIds: [other] }, 'FILE_OPERATION_CONFLICT'],
+      [{ ...request, fileIds: [file, other] }, 'FILE_OPERATION_CONFLICT'],
+      [{ ...request, fileIds: [] }, 'CONVERSATION_OPERATION_CONFLICT'],
+      [{ ...request, content: 'Changed' }, 'CONVERSATION_OPERATION_CONFLICT'],
+    ] as const) {
+      expect(await postTicketConversationMessage(ticketId, conversationId, changed)).toEqual({ ok: false, code });
+    }
+    expect([await publicationState(tenant), await fileState(tenant)]).toEqual(before);
+  });
+
+  it('refuses a publication of another author or conversation, or for other files, and writes nothing', async () => {
+    const { tenant, owner, ticketId, conversationId, tech } = await conversationWorld();
+    const colleague = await createUser(tenant);
+    const other = (await createViaAction(ticketId, actionInput({ name: 'Other' }))).conversationId;
+    const file = await stageFile(tech, conversationId, 'alpha');
+    const spare = await stageFile(tech, conversationId, 'bravo');
+    const request = { ...messageInput(), fileIds: [file] };
+    await prepareConversationMessageFiles(appDb, tech, owner, conversationId, request, memory);
+    const before = [await publicationState(tenant), await fileState(tenant)];
+
+    for (const [actor, destination, attempt, code] of [
+      [colleague, conversationId, request, 'FILE_NOT_FOUND'],
+      [tech, other, request, 'FILE_NOT_FOUND'],
+      [tech, conversationId, { ...request, fileIds: [spare] }, 'FILE_OPERATION_CONFLICT'],
+      [tech, conversationId, { ...messageInput(), fileIds: [file] }, 'FILE_NOT_FOUND'],
+      [tech, conversationId, { ...request, fileIds: [file, file] }, 'INVALID_CONVERSATION_MESSAGE'],
+    ] as const) {
+      await expect(publishConversationMessage(appDb, actor, owner, destination, attempt, null)).rejects.toMatchObject({ code });
+    }
+    expect([await publicationState(tenant), await fileState(tenant)]).toEqual(before);
+  });
+
+  it('rolls the file publication back with a failed message, then accepts the same operation', async () => {
+    const { tenant, owner, ticketId, conversationId, tech } = await conversationWorld();
+    const request = { ...messageInput(), fileIds: [await stageFile(tech, conversationId)] };
+    await prepareConversationMessageFiles(appDb, tech, owner, conversationId, request, memory);
+    const before = [await publicationState(tenant), await fileState(tenant)];
+
+    await db.transaction(async (trx) => {
+      // The files are published before the message insert, which this constraint rejects.
+      await trx.raw('ALTER TABLE comments ADD CONSTRAINT reject_s9_fixture CHECK (false) NOT VALID');
+      await expect(publishConversationMessage(trx, tech, owner, conversationId, request, null))
+        .rejects.toMatchObject({ code: '23514', constraint: 'reject_s9_fixture' });
+      expect([await publicationState(tenant, trx), await fileState(tenant, trx)]).toEqual(before);
+      await trx.raw('ALTER TABLE comments DROP CONSTRAINT reject_s9_fixture');
+    });
+    expect((await fileState(tenant))[0]).toMatchObject([{ status: 'prepared' }]);
+
+    published(await postTicketConversationMessage(ticketId, conversationId, request));
+    expect((await fileState(tenant))[0]).toMatchObject([{ status: 'published' }]);
+  });
+
+  it('returns expected file errors as codes, after the conversation checks', async () => {
+    const { tenant, ticketId, conversationId, tech } = await conversationWorld();
+    const colleague = await createUser(tenant);
+    const theirs = await stageFile(colleague, conversationId);
+    const before = await publicationState(tenant);
+    const post = (fileIds: string[]) => postTicketConversationMessage(ticketId, conversationId, { ...messageInput(), fileIds });
+
+    signIn(tech);
+    expect(await post([randomUUID()])).toEqual({ ok: false, code: 'FILE_NOT_FOUND' });
+    expect(await post([theirs])).toEqual({ ok: false, code: 'FILE_NOT_FOUND' });
+    expect(await post(['nope'])).toEqual({ ok: false, code: 'INVALID_FILE' });
+    expect(await post(Array.from({ length: 21 }, () => randomUUID()))).toEqual({ ok: false, code: 'FILE_LIMIT_EXCEEDED' });
+    signIn(await createUser(tenant, ['read']));
+    expect(await post([theirs])).toEqual({ ok: false, code: 'CONVERSATION_FORBIDDEN' });
+    expect(await publicationState(tenant)).toEqual(before);
+  });
+
+  it('refuses a source from another conversation, on this ticket or another, and writes nothing', async () => {
+    const { tenant, clientId, owner, ticketId, conversationId, tech } = await conversationWorld();
+    const sibling = (await createViaAction(ticketId, actionInput({ name: 'Sibling' }))).conversationId;
+    const elsewhereTicket = await createTicket(tenant, clientId);
+    const elsewhere = (await createViaAction(elsewhereTicket.ownerId)).conversationId;
+    // Staged by the same author, and published: readable to them, still not this conversation's.
+    const staged = await stageFile(tech, sibling, 'sibling staged');
+    const request = { ...messageInput(), fileIds: [await stageFile(tech, elsewhere, 'elsewhere published')] };
+    published(await postTicketConversationMessage(elsewhereTicket.ownerId, elsewhere, request));
+    const copy = (await copiesOf(tenant, request.operationId))[0].file_id as string;
+    const before = [await publicationState(tenant), await fileState(tenant)];
+    const stored = [...objects.keys()].sort();
+
+    for (const source of [staged, request.fileIds[0], copy]) {
+      expect(await postTicketConversationMessage(ticketId, conversationId, { ...messageInput(), fileIds: [source] }))
+        .toEqual({ ok: false, code: 'FILE_NOT_FOUND' });
+      await expect(prepareConversationFilePublication(appDb, tech,
+        { ownerType: 'conversation', ownerId: conversationId, conversationId }, randomUUID(), [source], memory))
+        .rejects.toMatchObject({ code: 'FILE_NOT_FOUND' });
+    }
+    expect([await publicationState(tenant), await fileState(tenant)]).toEqual(before);
+    expect([...objects.keys()].sort()).toEqual(stored);
+
+    // Checked again as the message publishes, so a source that moved after preparing is refused too.
+    const own = await stageFile(tech, conversationId, 'own');
+    const prepared = { ...messageInput(), fileIds: [own] };
+    await prepareConversationMessageFiles(appDb, tech, owner, conversationId, prepared, memory);
+    await db('conversation_files').where({ tenant, file_id: own }).update({ owner_id: sibling });
+    await expect(publishConversationMessage(appDb, tech, owner, conversationId, prepared, null))
+      .rejects.toMatchObject({ code: 'FILE_NOT_FOUND' });
+  });
+
+  it('leaves no object behind when the conversation is deleted while its upload is running', async () => {
+    const { tenant, ticketId, conversationId, tech } = await conversationWorld();
+    const fileId = randomUUID();
+    const path = `conversations/${tenant}/${fileId}`;
+    const destination = { ownerType: 'conversation', ownerId: conversationId, conversationId };
+    const source = { fileId, fileName: 'late.txt', mimeType: 'text/plain', content: Buffer.from('late bytes') };
+    // The ticket goes while the bytes are in flight, and the object lands afterwards.
+    const overtaken: ConversationFileStorage = {
+      ...memory,
+      upload: async (at, content) => {
+        const remove = await db.transaction(async (trx) => {
+          await trx('conversations').where({ tenant, conversation_id: conversationId }).forUpdate();
+          const sessions = await deleteConversationFileRows(trx, tenant, [conversationId]);
+          await trx('conversation_participants').where({ tenant, conversation_id: conversationId }).delete();
+          await trx('conversations').where({ tenant, conversation_id: conversationId }).delete();
+          return () => removeDeletedConversationFiles(db, tenant, sessions);
+        });
+        await remove();
+        await memory.upload(at, content);
+      },
+    };
+
+    await expect(uploadConversationFile(appDb, tech, destination, source, overtaken)).rejects.toThrow();
+    expect(objects.has(path)).toBe(false);
+    expect(await db('conversation_files').where({ tenant })).toEqual([]);
+    // Nor can a later upload reserve a file for the conversation that is gone.
+    await expect(uploadConversationFile(appDb, tech, destination, { ...source, fileId: randomUUID() }, memory)).rejects.toThrow();
+    expect(await db('conversation_files').where({ tenant })).toEqual([]);
+    expect(await db('tickets').where({ tenant, ticket_id: ticketId })).toHaveLength(1);
+  });
+
+  it('removes stored files after a ticket delete commits, and keeps them when it rolls back', async () => {
+    const { tenant, ticketId, conversationId } = await conversationWorld();
+    const tech = await createUser(tenant, ['read', 'update', 'delete']);
+    // Unlike the conversation actions, delete decides from the session user itself.
+    harness.session = { tenant, user_id: tech.userId, user_type: 'internal' } as typeof harness.session;
+    const request = { ...messageInput(), fileIds: [await stageFile(tech, conversationId)] };
+    published(await postTicketConversationMessage(ticketId, conversationId, request));
+    const paths: string[] = await db('conversation_files').where({ tenant }).pluck('storage_path');
+    expect(paths).toHaveLength(2);
+    const before = await fileState(tenant);
+
+    // The delete event is published inside the transaction, after the file rows are gone.
+    effects.publishEvent.mockRejectedValueOnce(new Error('event bus down'));
+    expect(await deleteTicket(ticketId)).toMatchObject({ success: false });
+    expect(await fileState(tenant)).toEqual(before);
+    expect(paths.every((path) => objects.has(path))).toBe(true);
+
+    expect(await deleteTicket(ticketId)).toMatchObject({ success: true });
+    expect(await fileState(tenant)).toEqual([[], []]);
+    expect(paths.filter((path) => objects.has(path))).toEqual([]);
+  });
+
+  it('removes a deleted message\'s files, and each upload once no other message was made from it', async () => {
+    const { tenant, ticketId, conversationId } = await conversationWorld();
+    const tech = await createUser(tenant, ['read', 'update', 'delete']);
+    signIn(tech);
+    const shared = await stageFile(tech, conversationId, 'reused');
+    const own = await stageFile(tech, conversationId, 'only-on-root');
+    const rootRequest = { ...messageInput(), fileIds: [shared, own] };
+    const root = published(await postTicketConversationMessage(ticketId, conversationId, rootRequest));
+    const replyRequest = { ...messageInput('Reply'), fileIds: [shared], parentCommentId: root.commentId };
+    const reply = published(await replyToTicketConversationMessage(ticketId, conversationId, replyRequest));
+    const rootCopies = await copiesOf(tenant, rootRequest.operationId);
+    const [replyCopy] = await copiesOf(tenant, replyRequest.operationId);
+    const paths = async (): Promise<string[]> => (await db('conversation_files').where({ tenant }).pluck('storage_path')).sort();
+    const stored = () => [...objects.keys()].filter((path) => path.startsWith(`conversations/${tenant}/`)).sort();
+    const ids = async () => (await db('conversation_files').where({ tenant }).pluck('file_id')).sort();
+    expect(stored()).toHaveLength(5);
+
+    const GET = createConversationFileDownloadHandler({
+      guard: () => null, resolveActor: async () => tech, getDb: async () => appDb, storage: () => memory,
+    });
+    const status = async (fileId: string) => (await GET(new Request('http://localhost/file'), { params: { fileId } })).status;
+
+    // The root has a reply, so its row stays as a tombstone. Its files do not.
+    expect(await deleteComment(root.commentId)).toBeUndefined();
+    expect(await db('comments').where({ tenant, comment_id: root.commentId }).first('note')).toEqual({ note: '[deleted]' });
+    expect(await ids()).toEqual([shared, replyCopy.file_id].sort());
+    expect(stored()).toEqual(await paths());
+    for (const fileId of [own, ...rootCopies.map((copy) => copy.file_id)]) expect(await status(fileId)).toBe(404);
+    expect(await status(replyCopy.file_id)).toBe(200);
+    const receipt = await db('conversation_file_publications').where({ tenant, operation_id: rootRequest.operationId }).first();
+    expect(receipt.manifest.map((entry: { fileName: string }) => entry.fileName)).toEqual(['Removed file', 'Removed file']);
+    // A retried post still answers with the first message, and brings nothing back.
+    expect(published(await postTicketConversationMessage(ticketId, conversationId, rootRequest))).toEqual(root);
+    expect(await ids()).toEqual([shared, replyCopy.file_id].sort());
+
+    expect(await deleteComment(reply.commentId)).toBeUndefined();
+    expect(await ids()).toEqual([]);
+    expect(stored()).toEqual([]);
+  });
+
+  it('keeps a message\'s files when its deletion rolls back', async () => {
+    const { tenant, ticketId, conversationId } = await conversationWorld();
+    const tech = await createUser(tenant, ['read', 'update', 'delete']);
+    signIn(tech);
+    const request = { ...messageInput(), fileIds: [await stageFile(tech, conversationId)] };
+    const message = published(await postTicketConversationMessage(ticketId, conversationId, request));
+    const before = await fileState(tenant);
+    const paths: string[] = await db('conversation_files').where({ tenant }).pluck('storage_path');
+
+    // Refuses the comment delete itself, after the file rows are already gone.
+    try {
+      await db.raw(`CREATE FUNCTION reject_s9_delete() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'reject_s9'; END $$`);
+      await db.raw('CREATE TRIGGER reject_s9_delete BEFORE DELETE ON comments FOR EACH ROW EXECUTE FUNCTION reject_s9_delete()');
+      await expect(deleteComment(message.commentId)).rejects.toThrow('reject_s9');
+    } finally {
+      await db.raw('DROP TRIGGER IF EXISTS reject_s9_delete ON comments');
+      await db.raw('DROP FUNCTION IF EXISTS reject_s9_delete()');
+    }
+    expect(await fileState(tenant)).toEqual(before);
+    expect(paths.every((path) => objects.has(path))).toBe(true);
+  });
+
+  it('T010: serves a published file to the conversation audience only, and refuses like a missing file', async () => {
+    const { tenant, clientId, tech } = await world();
+    const boardId = await createBoard(tenant);
+    const owner = await createTicket(tenant, clientId, boardId);
+    const seat = await makeSeat(tenant, clientId, boardId);
+    const colleague = await createUser(tenant);
+    const nobody = await createUser(tenant, []);
+    const stranger = await world();
+    await storeRow(stranger.owner);
+    signIn(tech);
+    const secret = (await createViaAction(owner.ownerId)).conversationId;
+    const shared = (await createViaAction(owner.ownerId, actionInput({ audience: 'shared_it' }))).conversationId;
+
+    const attach = async (conversationId: string, text: string) => {
+      const request = { ...messageInput(), fileIds: [await stageFile(tech, conversationId, text)] };
+      published(await postTicketConversationMessage(owner.ownerId, conversationId, request));
+      return { upload: request.fileIds[0], copy: (await copiesOf(tenant, request.operationId))[0].file_id as string };
+    };
+    const privateFile = await attach(secret, 'private bytes');
+    const sharedFile = await attach(shared, 'shared bytes');
+    const pendingUpload = await stageFile(tech, shared, 'pending bytes');
+    const prepared = await prepareConversationFilePublication(appDb, tech,
+      { ownerType: 'conversation', ownerId: shared, conversationId: shared }, randomUUID(), [pendingUpload], memory);
+
+    let actor: ConversationActor | null = tech;
+    const GET = createConversationFileDownloadHandler({
+      guard: () => null, resolveActor: async () => actor, getDb: async () => appDb, storage: () => memory,
+    });
+    const get = async (as: ConversationActor | null, fileId: string) => {
+      actor = as;
+      const response = await GET(new Request('http://localhost/file'), { params: { fileId } });
+      return { status: response.status, body: await response.text() };
+    };
+    const missing = await get(tech, randomUUID());
+    expect(missing.status).toBe(404);
+
+    expect(await get(tech, privateFile.copy)).toEqual({ status: 200, body: 'private bytes' });
+    expect(await get(colleague, privateFile.copy)).toEqual({ status: 200, body: 'private bytes' });
+    expect(await get(seat, sharedFile.copy)).toEqual({ status: 200, body: 'shared bytes' });
+    for (const [as, fileId] of [
+      [seat, privateFile.copy], [nobody, privateFile.copy], [nobody, sharedFile.copy],
+      [stranger.tech, sharedFile.copy], [null, sharedFile.copy],
+      // Not yet part of a message: the staged originals and the prepared copy.
+      [colleague, pendingUpload], [seat, pendingUpload], [colleague, sharedFile.upload],
+      [colleague, prepared.manifest[0].fileId], [tech, prepared.manifest[0].fileId],
+    ] as const) {
+      expect(await get(as, fileId)).toEqual(missing);
+    }
+    expect(await documentRows(tenant)).toEqual(documentTables.map(() => []));
+  });
+});
+
 describe('T014: attention and saved drafts', () => {
   it('records nothing for a saved or discarded draft, and one event when the draft is published', async () => {
     const w = await attentionWorld();
@@ -2805,6 +3182,347 @@ describe('T014: attention and saved drafts', () => {
   });
 });
 
+describe('S13: named conversation notification delivery (T014 and T015)', () => {
+  const origin = 'https://notifications.example.test';
+  type EmailParams = Parameters<TenantEmailService['sendEmail']>[0];
+  const immediate = new Map<string, Promise<void>>();
+  const registerImmediateDelivery = () => registerConversationNotificationDispatcher((connection, key) => {
+    const attempt = dispatchConversationNotification(connection, key);
+    immediate.set(key.commentId, attempt);
+    return attempt;
+  });
+  const awaitImmediateDelivery = async (commentId: string) => {
+    await vi.waitFor(() => expect(immediate.has(commentId)).toBe(true), { timeout: 5000 });
+    await immediate.get(commentId);
+  };
+
+  let transport: ReturnType<typeof vi.fn<(params: EmailParams) => Promise<EmailSendResult>>>;
+
+  beforeAll(async () => {
+    const require = createRequire(import.meta.url);
+    await require('../../../seeds/dev/87_internal_notification_templates.cjs').seed(db);
+    const { upsertEmailCategoriesAndSubtypes } = require('../../../migrations/utils/templates/_shared/emailCategoriesAndSubtypes.cjs');
+    await upsertEmailCategoriesAndSubtypes(db);
+  });
+
+  beforeEach(async () => {
+    immediate.clear();
+    vi.stubEnv('NEXTAUTH_URL', origin);
+    vi.stubEnv('EMAIL_ENABLE', 'true');
+    const real = await vi.importActual<typeof import('../../lib/notifications/sendEventEmail')>('../../lib/notifications/sendEventEmail');
+    effects.sendEventEmail.mockImplementation(real.sendEventEmail);
+    transport = vi.fn<(params: EmailParams) => Promise<EmailSendResult>>(async () => ({ success: true, rfcMessageId: '<named-message@example.test>' }));
+    vi.spyOn(TenantEmailService.prototype, 'sendEmail').mockImplementation(transport);
+  });
+
+  afterEach(() => {
+    registerConversationNotificationDispatcher(undefined);
+    effects.sendEventEmail.mockReset();
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
+
+  const inbox = (tenant: string) => db('internal_notifications').where({ tenant });
+  const delivery = (tenant: string, commentId: string) => db('conversation_notification_deliveries').where({ tenant, comment_id: commentId });
+  const due = (tenant: string, commentId: string) => db('conversation_message_events').where({ tenant, comment_id: commentId });
+  const assign = (w: AttentionWorld, userId: string) => db('tickets').where({ tenant: w.tenant, ticket_id: w.owner.ownerId })
+    .update({ assigned_to: userId });
+
+  async function follow(w: AttentionWorld, actor: ConversationActor, following = true, conversationId = w.conversationId) {
+    await setConversationFollowing(db, actor, w.owner, conversationId, following);
+  }
+
+  it('deduplicates recipients across reasons and renders absolute token-free email and in-app links', async () => {
+    const w = await attentionWorld();
+    const follower = await createUser(w.tenant);
+    const assignee = await createUser(w.tenant);
+    const mentioned = await createUser(w.tenant);
+    const additional = await createUser(w.tenant);
+    const optedOut = await createUser(w.tenant);
+    await assign(w, assignee.userId);
+    const board = await createBoard(w.tenant);
+    await db('tickets').where({ tenant: w.tenant, ticket_id: w.owner.ownerId }).update({ board_id: board });
+    await db('users').where({ tenant: w.tenant, user_id: assignee.userId }).update({ first_name: 'Ada', last_name: 'Assignee' });
+    await insert('ticket_resources', { tenant: w.tenant, ticket_id: w.owner.ownerId, assigned_to: assignee.userId, additional_user_id: additional.userId });
+    await follow(w, follower);
+    await follow(w, w.peer);
+    await follow(w, mentioned, false);
+    await follow(w, optedOut);
+    const emailSubtype = await db('notification_subtypes').where({ name: 'Ticket Comment Added' }).first('id');
+    const inboxSubtype = await db('internal_notification_subtypes').where({ name: 'ticket-comment-added' }).first('internal_notification_subtype_id');
+    await insert('user_notification_preferences', { tenant: w.tenant, user_id: optedOut.userId, subtype_id: emailSubtype.id, is_enabled: false });
+    await insert('user_internal_notification_preferences', { tenant: w.tenant, user_id: optedOut.userId, subtype_id: inboxSubtype.internal_notification_subtype_id, is_enabled: false });
+
+    const ticketMetadata = () => db('tickets').where({ ticket_id: w.owner.ownerId, tenant: w.tenant }).first('email_metadata');
+    const before = await ticketMetadata();
+    registerImmediateDelivery();
+    const request = messageInput(mention(w.peer.userId, mentioned.userId, w.tech.userId));
+    let releaseMail!: () => void;
+    const mailDelay = new Promise<void>(resolve => { releaseMail = resolve; });
+    transport.mockImplementationOnce(async () => {
+      await mailDelay;
+      return { success: true };
+    });
+    const publication = await post(w, w.tech, w.conversationId, db, request);
+    releaseMail();
+    expect(effects.publishStoredWorkflowEvent).toHaveBeenCalledOnce();
+    const key = { tenant: w.tenant, commentId: publication.commentId };
+    await Promise.all([post(w, w.tech, w.conversationId, db, request),
+      dispatchConversationNotification(appDb, key), reconcileConversationNotifications(appDb, w.tenant)]);
+    await awaitImmediateDelivery(publication.commentId);
+    const expected = [w.peer, follower, assignee, mentioned, additional].map(actor => actor.userId).sort();
+    const notifications = await inbox(w.tenant).orderBy('user_id');
+    expect(notifications.map(row => row.user_id)).toEqual(expected);
+    expect(transport.mock.calls.map(([mail]) => mail.userId).sort()).toEqual(expected);
+    const link = `/msp/tickets/${w.owner.ownerId}?conversation=${w.conversationId}#comment-${publication.commentId}`;
+    for (const row of notifications) expect(row.link).toBe(link);
+    for (const [mail] of transport.mock.calls) {
+      expect(mail.replyContext).toBeUndefined();
+      expect(mail.entityType).toBe('conversation_message');
+      expect(mail.entityId).toBe(publication.commentId);
+      expect(mail.revalidateCommentOnRetry).toBe(true);
+      const actual = await mail.templateProcessor!.process({ tenantId: w.tenant });
+      expect(actual.html).toContain(`href="${Handlebars.escapeExpression(origin + link)}"`);
+      expect(actual.html).not.toMatch(/data-alga-reply|please reply above this line|tc1:/i);
+      // The native comment template lists ticket details; none of them may be left blank.
+      if (mail.userId === follower.userId) {
+        for (const text of [`Board ${board.slice(0, 8)}`, 'Not categorized', 'Ada Assignee', 'Unspecified']) expect(actual.html).toContain(text);
+      }
+    }
+    expect(await db('email_reply_tokens').where({ tenant: w.tenant })).toHaveLength(0);
+    expect(await ticketMetadata()).toEqual(before);
+    expect(await due(w.tenant, publication.commentId).first()).toMatchObject({ notification_due_at: null });
+    expect(effects.enqueue).not.toHaveBeenCalled();
+    expect(effects.publishStoredWorkflowEvent).toHaveBeenCalledOnce();
+    expect(effects.publishStoredWorkflowEvent.mock.calls[0][0].eventType).toBe('TICKET_CONVERSATION_MESSAGE_ADDED');
+  });
+
+  it('recovers through the recurring job with current assignments, follow choices and access', async () => {
+    const w = await attentionWorld();
+    const revoked = await createUser(w.tenant);
+    const scopeRevoked = await createUser(w.tenant);
+    const oldAssignee = await createUser(w.tenant);
+    const newAssignee = await createUser(w.tenant);
+    const newFollower = await createUser(w.tenant);
+    const unfollowedAssignee = await createUser(w.tenant);
+    const board = await createBoard(w.tenant);
+    await db('tickets').where({ tenant: w.tenant, ticket_id: w.owner.ownerId }).update({ board_id: board });
+    await follow(w, w.peer);
+    await follow(w, revoked);
+    await follow(w, scopeRevoked);
+    await follow(w, unfollowedAssignee, false);
+    await assign(w, oldAssignee.userId);
+    const first = await post(w, w.tech, w.conversationId, db, messageInput(mention(revoked.userId, scopeRevoked.userId)));
+    expect(transport).not.toHaveBeenCalled();
+    await assign(w, newAssignee.userId);
+    await insert('ticket_resources', { tenant: w.tenant, ticket_id: w.owner.ownerId, assigned_to: newAssignee.userId, additional_user_id: unfollowedAssignee.userId });
+    await follow(w, newFollower);
+    await follow(w, w.peer, false);
+    await db('users').where({ tenant: w.tenant, user_id: revoked.userId }).update({ is_inactive: true });
+    await db('user_roles').where({ tenant: w.tenant, user_id: scopeRevoked.userId }).delete();
+    setFlag(false);
+    process.env.FORCE_CAPABILITIES = 'ticket-conversations:off';
+    const marker = await due(w.tenant, first.commentId).first('notification_due_at');
+    await dispatchConversationNotification(appDb, { tenant: w.tenant, commentId: first.commentId });
+    await reconcileConversationNotifications(appDb);
+    expect(await due(w.tenant, first.commentId).first('notification_due_at')).toEqual(marker);
+    expect(await inbox(w.tenant)).toEqual([]);
+    expect(transport).not.toHaveBeenCalled();
+    delete process.env.FORCE_CAPABILITIES;
+
+    const factory = await import('../../lib/jobs/JobRunnerFactory');
+    vi.spyOn(factory, 'getJobRunner').mockResolvedValue({} as Awaited<ReturnType<typeof factory.getJobRunner>>);
+    const { reconcileScheduledCommentPublications } = await import('../../lib/jobs/handlers/publishScheduledCommentHandler');
+    await Promise.all([reconcileScheduledCommentPublications(false, w.tenant), reconcileConversationNotifications(appDb, w.tenant)]);
+    const expected = [newAssignee.userId, newFollower.userId].sort();
+    expect((await inbox(w.tenant).orderBy('user_id')).map(row => row.user_id)).toEqual(expected);
+    expect(transport.mock.calls.map(([mail]) => mail.userId).sort()).toEqual(expected);
+    expect(await due(w.tenant, first.commentId).first()).toMatchObject({ notification_due_at: null });
+  });
+
+  it('admits shared IT seat readers and excludes other clients, inactive seats, portal users and other tenants', async () => {
+    const w = await attentionWorld();
+    const board = await createBoard(w.tenant);
+    await db('tickets').where({ tenant: w.tenant, ticket_id: w.owner.ownerId }).update({ board_id: board });
+    const ineligible = await makeSeat(w.tenant, w.clientId, board);
+    const otherClient = await makeSeat(w.tenant, await createClient(w.tenant), board);
+    const portal = await createUser(w.tenant, ['read'], 'client');
+    const outsider = await createUser(await createTenant());
+    const shared = await createConversation(db, w.tech, w.owner, input({ audience: 'shared_it' }));
+    await follow(w, ineligible, true, shared.conversationId);
+    const { arrangement_id } = await db('co_managed_seat_assignments').where({ tenant: w.tenant, user_id: ineligible.userId }).first();
+    await db('co_managed_seat_arrangements').where({ tenant: w.tenant, arrangement_id }).update({ state: 'ended', ended_at: new Date() });
+    const seat = await makeSeat(w.tenant, w.clientId, board);
+    await follow(w, seat, true, shared.conversationId);
+    // Simulate stale participation data from before access was narrowed.
+    for (const actor of [otherClient, portal, outsider]) {
+      await insert('conversation_participants', {
+        tenant: w.tenant, conversation_id: shared.conversationId, owner_type: 'ticket', owner_id: w.owner.ownerId,
+        user_id: actor.userId, follow_state: 'on', created_at: new Date(), updated_at: new Date(),
+      });
+    }
+    await assign(w, seat.userId);
+    registerImmediateDelivery();
+    const privatePost = await post(w, w.tech);
+    await awaitImmediateDelivery(privatePost.commentId);
+    expect(transport).not.toHaveBeenCalled();
+    const publication = await post(w, w.tech, shared.conversationId);
+    await awaitImmediateDelivery(publication.commentId);
+    expect((await inbox(w.tenant)).map(row => row.user_id)).toEqual([seat.userId]);
+    expect(transport.mock.calls.map(([mail]) => mail.userId)).toEqual([seat.userId]);
+    expect(await delivery(w.tenant, publication.commentId)).toHaveLength(2);
+    expect(await inbox(outsider.tenant)).toHaveLength(0);
+  });
+
+  it('retries confirmed failures independently, suppresses revoked retries and leaves unknown outcomes terminal', async () => {
+    const w = await attentionWorld();
+    const revoked = await createUser(w.tenant);
+    const unknown = await createUser(w.tenant);
+    const sent = await createUser(w.tenant);
+    for (const recipient of [w.peer, revoked, unknown, sent]) await follow(w, recipient);
+    const mails = () => transport.mock.calls.map(([mail]) => mail).filter(mail => mail.tenantId === w.tenant);
+    const attempted = new Set<string>();
+    transport.mockImplementation(async (mail) => {
+      const id = mail.userId!;
+      if (attempted.has(id) || id === sent.userId) return { success: true };
+      attempted.add(id);
+      return id === unknown.userId
+        ? { success: false, error: 'Provider connection lost' }
+        : { success: false, error: 'rate limited', metadata: { definitelyNotSent: true, retryable: true, status: 429 } };
+    });
+    registerImmediateDelivery();
+    const { commentId } = await post(w, w.tech);
+    await awaitImmediateDelivery(commentId);
+    expect(await inbox(w.tenant)).toHaveLength(4);
+    expect(mails().map(mail => mail.userId).sort()).toEqual([w.peer, revoked, unknown, sent].map(actor => actor.userId).sort());
+    expect(await delivery(w.tenant, commentId).where({ user_id: unknown.userId, delivery_kind: 'email' }).first())
+      .toMatchObject({ state: 'sending', requires_reconciliation: true, attempts: 1 });
+    expect(await delivery(w.tenant, commentId).where({ user_id: w.peer.userId, delivery_kind: 'email' }).first())
+      .toMatchObject({ state: 'failed', attempts: 1 });
+
+    await db('users').where({ tenant: w.tenant, user_id: revoked.userId }).update({ is_inactive: true });
+    await due(w.tenant, commentId).update({ notification_due_at: new Date(0) });
+    await reconcileConversationNotifications(appDb, w.tenant);
+    await reconcileConversationNotifications(appDb, w.tenant);
+    expect(await inbox(w.tenant)).toHaveLength(4);
+    expect(mails()).toHaveLength(5);
+    expect(mails().at(-1)?.userId).toBe(w.peer.userId);
+    expect(await delivery(w.tenant, commentId).where({ user_id: w.peer.userId, delivery_kind: 'email' }).first())
+      .toMatchObject({ state: 'sent', attempts: 2 });
+    expect(await due(w.tenant, commentId).first()).toMatchObject({ notification_due_at: null });
+    expect(effects.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('retires a permanent provider rejection even when the message is swept again', async () => {
+    const w = await attentionWorld();
+    await follow(w, w.peer);
+    transport.mockResolvedValue({
+      success: false,
+      error: 'Email service is disabled or not configured',
+      metadata: { definitelyNotSent: true, retryable: false, errorCode: 'PROVIDER_DISABLED' },
+    });
+
+    const { commentId } = await post(w, w.tech);
+    await reconcileConversationNotifications(appDb, w.tenant);
+    expect(await due(w.tenant, commentId).first()).toMatchObject({ notification_due_at: null });
+    expect(await delivery(w.tenant, commentId).where({ delivery_kind: 'email' }).first()).toMatchObject({
+      state: 'sent', error_code: 'PROVIDER_DISABLED', requires_reconciliation: false, attempts: 1,
+    });
+
+    // A sibling failure can keep the same event in recovery. The ledger must suppress the rejection.
+    await due(w.tenant, commentId).update({ notification_due_at: new Date(0) });
+    await reconcileConversationNotifications(appDb, w.tenant);
+    expect(transport).toHaveBeenCalledOnce();
+    expect(await inbox(w.tenant)).toHaveLength(1);
+    expect(await due(w.tenant, commentId).first()).toMatchObject({ notification_due_at: null });
+  });
+
+  it('flags abandoned email claims on due and closed events when recovery is enabled', async () => {
+    const w = await attentionWorld();
+    await follow(w, w.peer);
+    const pending = await post(w, w.tech);
+    const closed = await post(w, w.tech);
+    const fresh = await post(w, w.tech);
+    const staleAt = new Date(Date.now() - 60 * 60_000);
+    for (const message of [pending, closed, fresh]) {
+      await insert('conversation_notification_deliveries', {
+        tenant: w.tenant, comment_id: message.commentId, user_id: w.peer.userId,
+        delivery_kind: 'email', state: 'sending', updated_at: message === fresh ? new Date() : staleAt,
+      });
+    }
+    await due(w.tenant, closed.commentId).update({ notification_due_at: null });
+    await due(w.tenant, fresh.commentId).update({ notification_due_at: null });
+
+    vi.stubEnv('FORCE_CAPABILITIES', 'ticket-conversations:off');
+    await reconcileConversationNotifications(appDb, w.tenant);
+    expect(await delivery(w.tenant, pending.commentId).first()).toMatchObject({ requires_reconciliation: false });
+    expect(await delivery(w.tenant, closed.commentId).first()).toMatchObject({ requires_reconciliation: false });
+    expect(await inbox(w.tenant)).toHaveLength(0);
+
+    vi.stubEnv('FORCE_CAPABILITIES', '');
+    await reconcileConversationNotifications(appDb, w.tenant);
+    for (const message of [pending, closed]) {
+      expect(await delivery(w.tenant, message.commentId).where({ delivery_kind: 'email' }).first()).toMatchObject({
+        state: 'sending', requires_reconciliation: true, error_code: 'unknown_outcome', attempts: 1,
+      });
+    }
+    expect(await delivery(w.tenant, fresh.commentId).first()).toMatchObject({ requires_reconciliation: false });
+    expect(await due(w.tenant, pending.commentId).first()).toMatchObject({ notification_due_at: null });
+    expect(await inbox(w.tenant)).toHaveLength(1);
+
+    // The global job must find stale claims even after the due-event scan has nothing to do.
+    await delivery(w.tenant, fresh.commentId).update({ updated_at: staleAt });
+    await reconcileConversationNotifications(appDb);
+    expect(await delivery(w.tenant, fresh.commentId).first()).toMatchObject({
+      state: 'sending', requires_reconciliation: true, error_code: 'unknown_outcome', attempts: 1,
+    });
+    expect(transport.mock.calls.filter(([mail]) => mail.tenantId === w.tenant)).toHaveLength(0);
+  });
+
+  it('delivers only committed roots, replies, published drafts and accepted outside replies', async () => {
+    const w = await attentionWorld();
+    await follow(w, w.peer);
+    registerImmediateDelivery();
+    await expect(withTransaction(db, async (trx) => {
+      await post(w, w.tech, w.conversationId, trx);
+      expect(transport).not.toHaveBeenCalled();
+      throw new Error('rolled back');
+    })).rejects.toThrow('rolled back');
+    await withTransaction(db, async trx => {
+      await expect(trx.transaction(async savepoint => {
+        await post(w, w.tech, w.conversationId, savepoint);
+        throw new Error('nested rollback');
+      })).rejects.toThrow('nested rollback');
+    });
+    const revision = await saveConversationDraft(db, w.tech, w.owner, w.conversationId, draftInput(0));
+    for (const kind of ['automated_mail', 'ai', 'system'] as const) await record(w, await storeMessage(w), kind);
+    const deleted = await storeMessage(w, { deleted_at: new Date() });
+    await record(w, deleted, 'external_reply');
+    await reconcileConversationNotifications(appDb, w.tenant);
+    expect(transport).not.toHaveBeenCalled();
+    expect(await events(w.tenant, w.conversationId)).toEqual([]);
+
+    const root = await db.transaction(async (trx) => {
+      const result = await post(w, w.tech, w.conversationId, trx);
+      expect(transport).not.toHaveBeenCalled();
+      return result;
+    });
+    await awaitImmediateDelivery(root.commentId);
+    expect(transport).toHaveBeenCalledTimes(1);
+    const reply = await post(w, w.tech, w.conversationId, db, messageInput('Named reply'), root.commentId);
+    const request = { operationId: randomUUID(), revision };
+    const publishedDraft = await publishConversationDraft(db, w.tech, w.owner, w.conversationId, request);
+    await publishConversationDraft(db, w.tech, w.owner, w.conversationId, request);
+    await Promise.all([awaitImmediateDelivery(reply.commentId), awaitImmediateDelivery(publishedDraft.commentId)]);
+    const outside = await storeMessage(w);
+    await record(w, outside, 'external_reply');
+    await awaitImmediateDelivery(outside);
+    const outsideRecipients = transport.mock.calls.filter(([mail]) => mail.entityId === outside).map(([mail]) => mail.userId);
+    expect(outsideRecipients.sort()).toEqual([w.tech.userId, w.peer.userId].sort());
+    expect(transport).toHaveBeenCalledTimes(5);
+    expect(await inbox(w.tenant)).toHaveLength(5);
+  });
+});
 
 describe('S18 attention and close warning projections', () => {
   it('projects only active personal draft presence for readable named destinations', async () => {
