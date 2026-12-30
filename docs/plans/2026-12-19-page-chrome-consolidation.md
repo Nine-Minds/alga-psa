@@ -1263,12 +1263,30 @@ files. That includes the columns that came with the list filter work.
 - The kinds did not change, only what they are said to hold: a drag handle and a row arrow are a
   `selection`, a switch with a long heading and a type with an icon are a `status`, a number field is a
   `number`, a picker in a row is a `control`.
-- By calculation some long lists hide more columns at 1440 px than before: badges, dates and amounts
-  no longer narrow below their content, and a name keeps 220 px. The ones to look at are
-  `AssetAuditsList` (Shared, Started by, Expected), `CheckoutLedger`, `LoanersManager`,
-  `AssetAuditDetail` and `StockLocationsManager`.
+- Some long lists hide more columns than before: badges, dates and amounts no longer narrow below their
+  content, and a name keeps 220 px. Measured at 1440 px: `AssetAuditsList` hides one (Shared),
+  `CheckoutLedger` two and `LoanersManager` one; each hid none before. `StockLocationsManager` hides none.
+  At 1100 px `LoanersManager` shows only Serial and its row buttons: they take 580 of its 786 px, and
+  Client, the next to stay, needs more than the rest. "Show all" brings the columns back. An open
+  `AssetAuditDetail` was not measured.
+- The Source of `TicketActivityTimeline` and the responsible organization of `QualifiedTicketList` hold a
+  badge, so they are a `status`. In a drawer of 48rem Source hides, as it did as `text`.
 - Three lint rules keep it so: `ui-table-column-kind`, `ui-table-column-percent` and
   `ui-table-column-fixed-width`.
+
+Measured in a browser on 2026-12-29, in px, before and after the kinds were declared. Light and dark are
+the same, and no page scrolls sideways at 390 px.
+
+| List | Window | Before | After |
+|---|---|---|---|
+| Tickets | 1440 | Table 1126, 6 hidden, title 285, status 199 | The same: its kinds were declared before |
+| Clients | 1440 | Table 1126, 1 hidden, name 220 | The same: its kinds were declared before |
+| Contacts | 1440 | Table 1126, 0 hidden, name 173, 8 names cut | Table 1126, 0 hidden, name 260, 2 names cut |
+| Contacts | 1100 | 1 hidden, name 111, every name cut | 3 hidden, name 242, 2 names cut |
+| Interactions | 1440 | Table 1158, 0 hidden, title 341, status 191, date 126 | Table 1158, 0 hidden, title 408, status 178, date 111 |
+| Interactions | 1100 | 0 hidden, every status badge cut | 1 hidden, badges, people and dates whole |
+| Client contracts | 1440 | Table 1126, 0 hidden, name 208, PO number cut in 4 rows | Table 1126, 0 hidden, name 231, nothing cut |
+| Client contracts | 1100 | 1 hidden, client, name, frequency and PO number cut | 3 hidden, nothing cut |
 
 Left as it is:
 
@@ -1281,6 +1299,10 @@ Left as it is:
   measured content, two settings tables hide a column at 1440 px although their group is `wide`:
   `ServicePrincipalsSettingsTab` (Created by and Last used) and `EntraTenantMappingTable` (Primary
   domain).
+- **Needs a decision:** a badge cell that needs more than the 200 px of a `status` is still cut in a full
+  table, as before. Seen in the client portal's tickets at 1440 and 1100 px ("Awaiting support response"
+  beside the status, which shrinks to its dot) and in the user activities at 1440 px (a long priority
+  loses its arrow). Either `status` gets a wider limit, for every table, or these cells hold less.
 - A list sorted by a column that does not fit loses that sort and shows its rows in the order it got
   them, as before this card. `Projects` is one: its default sort is Created.
 - Tables whose cells load after their rows and that do not pass `cellsLoading` are measured without
