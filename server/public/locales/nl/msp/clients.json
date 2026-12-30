@@ -1573,6 +1573,7 @@
     "title": "Automatische betaling · {{profile}}",
     "active": "Ingeschakeld",
     "notCollecting": "Automatische betaling int momenteel niets: {{method}} heeft een nieuwe machtiging nodig. De klant moet deze betaalmethode opnieuw toevoegen in het klantenportaal en kiezen voor automatische betaling.",
+    "notCollectingCard": "Automatische betaling int momenteel niets: {{method}} kan niet worden belast. De klant moet deze kaart opnieuw toevoegen of een andere gebruiken in het klantenportaal en die daarna kiezen voor automatische betaling.",
     "authorization": "Gemachtigd door {{user}} op {{date}} ({{source}})",
     "attestation": "De klant heeft terugkerende afschrijvingen gemachtigd",
     "enable": "Automatische betaling inschakelen",

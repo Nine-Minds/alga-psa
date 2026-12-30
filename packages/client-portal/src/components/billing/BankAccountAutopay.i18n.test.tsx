@@ -111,17 +111,15 @@ describe('bank-account auto-pay text in German', () => {
   });
 
   it.each([
-    ['bank account', bank, 'US-Bankkonto •••• 4321'],
-    ['card', card, 'Visa •••• 4242'],
-  ])('says auto-pay is not collecting for a parked %s', async (_name, method, label) => {
+    ['bank account', bank, 'Die automatische Zahlung zieht derzeit nichts ein: US-Bankkonto •••• 4321 benötigt eine neue Autorisierung. Fügen Sie diese Zahlungsmethode erneut hinzu und wählen Sie sie dann für die automatische Zahlung aus.'],
+    ['card', card, 'Die automatische Zahlung zieht derzeit nichts ein: Visa •••• 4242 kann nicht belastet werden. Fügen Sie diese Karte erneut hinzu oder verwenden Sie eine andere und wählen Sie sie dann für die automatische Zahlung aus.'],
+  ])('says auto-pay is not collecting for a parked %s', async (_name, method, expected) => {
     renderPaymentMethods({
       enrollment: { is_enabled: true, payment_method_id: method.payment_method_id },
       methods: [{ ...method, status: 'requires_update' }],
     });
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      `Die automatische Zahlung zieht derzeit nichts ein: ${label} benötigt eine neue Autorisierung. Fügen Sie diese Zahlungsmethode erneut hinzu und wählen Sie sie dann für die automatische Zahlung aus.`,
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(expected);
     expect(screen.queryByText('Die automatische Zahlung ist aktiviert.')).not.toBeInTheDocument();
     expectNoMissingKeys();
   });

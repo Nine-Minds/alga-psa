@@ -661,6 +661,7 @@
         "cardFallback": "Karta",
         "enrolled": "Płatność automatyczna jest włączona.",
         "notCollecting": "Płatność automatyczna nie pobiera należności: {{method}} wymaga nowej autoryzacji. Dodaj tę metodę płatności ponownie, a następnie wybierz ją do płatności automatycznej.",
+        "notCollectingCard": "Płatność automatyczna nie pobiera należności: nie można obciążyć karty {{method}}. Dodaj tę kartę ponownie lub użyj innej, a następnie wybierz ją do płatności automatycznej.",
         "disable": "Wyłącz płatność automatyczną",
         "consent": "Upoważniam do cyklicznego obciążania tej karty za zatwierdzone faktury.",
         "enable": "Włącz płatność automatyczną",

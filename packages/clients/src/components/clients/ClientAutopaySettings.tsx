@@ -146,7 +146,9 @@ export function ClientAutopaySettings({ clientId, billingProfileId, profileName,
     <CardContent className="space-y-3">
       {enrolled ? <>
         {enrolledMethod?.status === 'requires_update'
-          ? <Alert variant="warning"><AlertDescription>{t('clientAutopay.notCollecting', { method: methodLabel(enrolledMethod), defaultValue: 'Auto-pay is not collecting: {{method}} needs new authorization. The client must add it again in the client portal and choose it for auto-pay.' })}</AlertDescription></Alert>
+          ? <Alert variant="warning"><AlertDescription>{enrolledMethod.type === 'bank_account'
+              ? t('clientAutopay.notCollecting', { method: methodLabel(enrolledMethod), defaultValue: 'Auto-pay is not collecting: {{method}} needs new authorization. The client must add it again in the client portal and choose it for auto-pay.' })
+              : t('clientAutopay.notCollectingCard', { method: methodLabel(enrolledMethod), defaultValue: "Auto-pay is not collecting: {{method}} can't be charged. The client must add this card again or use another one in the client portal, then choose it for auto-pay." })}</AlertDescription></Alert>
           : <p className="text-sm">{t('clientAutopay.active', { defaultValue: 'Enabled' })}: {enrolledMethod ? methodLabel(enrolledMethod) : cardLabel}</p>}
         <p className="text-xs text-muted-foreground">{t('clientAutopay.authorization', { source: authorizationSources[authorizationSource] ?? authorizationSource, user: overview.enrollment?.authorized_by_display_name ?? t('clientAutopay.unknownUser', { defaultValue: 'Unknown user' }), date: authorizedAt ? formatDate(authorizedAt, { dateStyle: 'medium', timeStyle: 'short' }) : '', defaultValue: 'Authorized by {{user}} on {{date}} ({{source}})' })}</p>
         {canChangeCard && <>

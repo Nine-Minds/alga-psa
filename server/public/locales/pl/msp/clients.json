@@ -2502,6 +2502,7 @@
     "title": "Płatność automatyczna · {{profile}}",
     "active": "Włączona",
     "notCollecting": "Płatność automatyczna nie pobiera należności: {{method}} wymaga nowej autoryzacji. Klient musi ponownie dodać tę metodę płatności w portalu klienta i wybrać ją do płatności automatycznej.",
+    "notCollectingCard": "Płatność automatyczna nie pobiera należności: nie można obciążyć karty {{method}}. Klient musi ponownie dodać tę kartę w portalu klienta lub użyć innej, a następnie wybrać ją do płatności automatycznej.",
     "authorization": "Autoryzowane przez {{user}} dnia {{date}} ({{source}})",
     "attestation": "Klient autoryzował cykliczne obciążenia",
     "enable": "Włącz płatność automatyczną",
