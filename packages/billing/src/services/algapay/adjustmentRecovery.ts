@@ -15,7 +15,7 @@ import {
 import { inspectAlgaPayRetryCapacity } from './adjustmentQuote';
 import { minor, sumMinor } from './adjustmentQuoteCalculation';
 import { cashEligibilityError, cashRefundPayload } from './adjustmentQuoteForInput';
-import { hasContradictoryRefund } from './adjustmentRefundConflict';
+import { hasContradictoryRefund, hasContradictoryRefundMovement } from './adjustmentRefundConflict';
 import { adjustmentRefundCommandKey, ALGAPAY_OPERATION_REFUND_CREATE, RefundCreateCommandPayloadSchema } from './refundHandlers';
 import { createKnexAlgaPaySyncTx, lockAlgaPayConnectionSync } from './syncStore';
 
@@ -129,6 +129,8 @@ export async function readAlgaPayAdjustment(
     if (!legs.some(leg => modes.includes(leg.kind === 'cash' ? 'refund' : 'credit'))) return null;
 
     const releasedLegIds = new Set(attempts.filter(attempt => attempt.outcome_evidence?.release).map(attempt => attempt.leg_id));
+    const paidLegIds = new Set(attempts.filter(attempt => attempt.outcome_evidence?.contradictory_success)
+      .map(attempt => attempt.leg_id));
     const blocked = admissionEnabled && await hasContradictoryRefund(trx, tenant, adjustment);
     return {
       kind: 'adjustment' as const,
@@ -152,7 +154,7 @@ export async function readAlgaPayAdjustment(
       legs: legs.map(leg => {
         const history = attempts.filter(attempt => attempt.leg_id === leg.leg_id);
         const latest = history.at(-1);
-        const canRetry = admissionEnabled && !blocked && modes.includes(leg.kind === 'cash' ? 'refund' : 'credit') &&
+        const canRetry = admissionEnabled && !blocked && !paidLegIds.has(leg.replaces_leg_id ?? leg.leg_id) && modes.includes(leg.kind === 'cash' ? 'refund' : 'credit') &&
           retryable(leg, latest, effects);
         return {
           legId: leg.leg_id, replacesLegId: leg.replaces_leg_id, kind: leg.kind, state: releasedLegIds.has(leg.leg_id) ? 'released' as const : leg.state, amount: minor(leg.reserved_minor, 'entitlement', 1),
@@ -254,12 +256,14 @@ async function recoverAlgaPayAdjustmentLeg(
       if (!await authorized()) throw new RecoveryRejected('permission_denied');
       if (await hasContradictoryRefund(trx, tenant, adjustment)) throw new RecoveryRejected('source_unavailable');
 
+      const entitlementPaid = await hasContradictoryRefundMovement(trx, tenant, adjustmentId, leg.replaces_leg_id ?? legId);
       if (operation === 'release' && 'resolution' in input) {
         if (attempt.attempt_id !== failedAttemptId) throw new RecoveryRejected('stale_attempt');
         const amount = minor(leg.reserved_minor, 'entitlement', 1);
         const receipt: AcceptedRelease = { kind: 'release_accepted', adjustmentId, legId, failedAttemptId, amount };
         const prior = attempt.outcome_evidence?.release as { resolution: string } | undefined;
         if (prior?.resolution === input.resolution) return receipt;
+        if (entitlementPaid) throw new RecoveryRejected('ineligible');
         if (payment.status !== 'completed' || payment.payment_method !== 'algapay' ||
             !allocation.applied_at || allocation.currency_code !== adjustment.currency_code ||
             Number(payment.amount) !== Number(allocation.amount_minor) || amount > Number(allocation.amount_minor)) {
@@ -284,7 +288,7 @@ async function recoverAlgaPayAdjustmentLeg(
         return receipt;
       }
 
-      if (attempt.outcome_evidence?.release || attempt.outcome_evidence?.contradictory_success) {
+      if (entitlementPaid || attempt.outcome_evidence?.release) {
         throw new RecoveryRejected('ineligible');
       }
 

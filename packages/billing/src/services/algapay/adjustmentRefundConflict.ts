@@ -1,8 +1,18 @@
-import { algapayTables, type AlgapayAdjustmentRow } from '@alga-psa/db';
+import { algapayAdjustmentTables, algapayTables, type AlgapayAdjustmentRow } from '@alga-psa/db';
 import type { Knex } from 'knex';
 
 export const CONTRADICTORY_REFUND = 'refund_contradictory_success';
 export const DEFERRED_REFUND_SUCCESS = 'deferred_refund_success';
+
+/** A verified reversal spends the original cash entitlement even after review closes. */
+export async function hasContradictoryRefundMovement(
+  trx: Knex.Transaction, tenant: string, adjustmentId: string, originalLegId: string,
+) {
+  const attempts = await algapayAdjustmentTables(trx, tenant).attempts().findMany({
+    adjustment_id: adjustmentId, leg_id: originalLegId,
+  });
+  return attempts.some(attempt => Boolean(attempt.outcome_evidence?.contradictory_success));
+}
 
 export async function hasContradictoryRefund(
   trx: Knex.Transaction, tenant: string,

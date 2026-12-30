@@ -1,4 +1,4 @@
-import { hasContradictoryRefund } from './adjustmentRefundConflict';
+import { hasContradictoryRefund, hasContradictoryRefundMovement } from './adjustmentRefundConflict';
 import type { Knex } from 'knex';
 import {
   algapayAdjustmentTables,
@@ -114,7 +114,9 @@ export async function issueRefundCredit(
     if (await hasContradictoryRefund(trx, tenant, adjustment)) {
       throw new RefundCreditClaimLost('Refund credit is awaiting financial reconciliation');
     }
-
+    if (leg.replaces_leg_id && await hasContradictoryRefundMovement(trx, tenant, adjustmentId, leg.replaces_leg_id)) {
+      throw new RefundCreditClaimLost('The original cash entitlement has already been paid');
+    }
 
     if (leaseToken) {
       const latest = await ledger.attempts().latest(adjustmentId, legId);

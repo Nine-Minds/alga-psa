@@ -30,6 +30,7 @@ import {
   type AlgaPayServerConfig,
 } from '@alga-psa/billing/services/algapay';
 import { algapayAdjustmentTables } from '@alga-psa/db';
+import { resolveReconciliationDiscrepancyByDedupeKeyInTx } from '@alga-psa/billing/services/algapay/moneyPostingHandlers';
 import { computeBalanceDue } from '@alga-psa/billing/lib/balanceDue';
 import { issueRefundCredit } from '@alga-psa/billing/services/algapay/issueRefundCredit';
 import {
@@ -1119,6 +1120,71 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(await f.cashCommands().where({ command_id: successor!.command_id }).first())
       .toMatchObject({ status: 'pending', last_error_code: 'refund_reconciliation_required' });
     expect(await f.cashCommands()).toHaveLength(2);
+    expect(await f.payments()).toHaveLength(2);
+  }, 30_000);
+
+  async function closeContradictoryRefundReview(f: AdjustmentFixture) {
+    const result = await db.transaction(trx => resolveReconciliationDiscrepancyByDedupeKeyInTx(
+      trx, f.tenant, f.connectionId, `refund_contradictory_success:${f.attempt.attempt_id}`,
+      { action: 'staff_resolved', actorId: f.user.user_id, note: 'Reviewed the reversal' },
+      host.clock.now(),
+    ));
+    expect(result).toMatchObject({ status: 'resolved', resolved_by: f.user.user_id });
+  }
+
+  it('T019 closure of a refund review cannot send the queued cash retry', async () => {
+    const f = await adjustmentFixture(50000, 10000, 'split', true);
+    const failure = await failCash(f);
+    const queued = await retry(f);
+    expect(queued).toMatchObject({ kind: 'retry_accepted', attemptNumber: 2 });
+    const successor = await f.ledger.attempts().latest(f.adjustment.adjustment_id, f.leg.leg_id);
+    const command = () => f.cashCommands().where({ command_id: successor!.command_id }).first();
+    const before = await command();
+    expect(await f.deliver(failure)).toMatchObject({ status: 'applied' });
+    await closeContradictoryRefundReview(f);
+
+    await f.engine.dispatchOutbox(f.tenant, f.connectionId);
+    await f.engine.dispatchOutbox(f.tenant, f.connectionId);
+    expect(await command()).toMatchObject({
+      status: 'failed', last_error_code: 'refund_entitlement_already_paid',
+      payload: before.payload, idempotency_key: before.idempotency_key,
+    });
+    expect((await command()).payload).not.toHaveProperty('remote_refund_id');
+    expect(await f.ledger.attempts().latest(f.adjustment.adjustment_id, f.leg.leg_id)).toEqual(successor);
+    expect(await retry(f)).toMatchObject({ kind: 'rejected', code: 'ineligible' });
+    expect(await f.cashCommands()).toHaveLength(2);
+    expect(await f.payments()).toHaveLength(2);
+    // The split's original credit belongs to a separate entitlement on the same source.
+    await runAdjustmentCreditWorker(db, f.tenant);
+    expect((await f.credits()).map(credit => Number(credit.remaining_amount))).toEqual([5000]);
+  }, 30_000);
+
+  it('T019 closure of a refund review cannot fulfill the queued replacement credit', async () => {
+    const f = await adjustmentFixture(50000, 10000, 'split', true);
+    const failure = await failCash(f);
+    await runAdjustmentCreditWorker(db, f.tenant);
+    const completedCredit = await f.credits();
+    expect(completedCredit.map(credit => Number(credit.remaining_amount))).toEqual([5000]);
+    const converted = await convert(f);
+    expect(converted).toMatchObject({ kind: 'conversion_accepted' });
+    if (converted.kind !== 'conversion_accepted') throw new Error(JSON.stringify(converted));
+    const claim = await claimAdjustmentCreditWork(db, f.tenant);
+    expect(claim).toMatchObject({ legId: converted.replacementLegId, attemptId: converted.attemptId });
+    expect(await f.deliver(failure)).toMatchObject({ status: 'applied' });
+    await closeContradictoryRefundReview(f);
+
+    expect(await fulfillAdjustmentCreditWork(db, claim!)).toBe('unowned');
+    const replacement = { adjustment_id: f.adjustment.adjustment_id, leg_id: converted.replacementLegId };
+    await f.ledger.attempts().update({ ...replacement, attempt_id: converted.attemptId }, { lease_expires_at: new Date(0) });
+    await runAdjustmentCreditWorker(db, f.tenant);
+    expect(await f.credits()).toEqual(completedCredit);
+    expect(await f.ledger.effects().findMany(replacement)).toEqual([]);
+    expect(await f.ledger.legs().findOne({ leg_id: f.leg.leg_id })).toMatchObject({ state: 'replaced' });
+    expect(await f.ledger.attempts().findOne({ attempt_id: f.attempt.attempt_id })).toMatchObject({
+      state: 'failed',
+      outcome_evidence: { status: 'failed', contradictory_success: { transaction_id: failure.transaction_id } },
+    });
+    expect(await f.cashCommands()).toHaveLength(1);
     expect(await f.payments()).toHaveLength(2);
   }, 30_000);
 

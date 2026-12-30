@@ -14,7 +14,7 @@ import {
   PositiveMinorUnitAmountSchema,
   type CreateRefundRequest,
 } from '@alga-psa/shared/lib/algapay';
-import { hasContradictoryRefund } from './adjustmentRefundConflict';
+import { hasContradictoryRefund, hasContradictoryRefundMovement } from './adjustmentRefundConflict';
 import { sanitizeSyncDetail, sanitizeSyncErrorCode } from './syncPolicy';
 import type {
   AlgaPayCommandHandler,
@@ -208,6 +208,9 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
           if (!adjustment || latest?.attempt_id !== attempt.attempt_id ||
               !['reserved', 'processing', 'unknown'].includes(attempt.state)) return 'obsolete' as const;
           if (await hasContradictoryRefund(tx.knexTx, ctx.tenant, adjustment)) return 'blocked' as const;
+          if (await hasContradictoryRefundMovement(tx.knexTx, ctx.tenant, attempt.adjustment_id, attempt.leg_id)) {
+            return 'already_paid' as const;
+          }
 
           // Commit before the network call so a crash at any point during
           // dispatch leaves the original attempt and entitlement unresolved.
@@ -222,6 +225,7 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
         return { outcome: 'park', errorCode: REFUND_ACK_IDENTITY_CONFLICT };
       }
       if (preparation === 'obsolete') return { outcome: 'cancelled', errorCode: 'refund_attempt_resolved' };
+      if (preparation === 'already_paid') return { outcome: 'park', errorCode: 'refund_entitlement_already_paid' };
       if (preparation === 'blocked') return { outcome: 'defer', errorCode: 'refund_reconciliation_required' };
       const adjustmentCommand = Boolean(preparation);
       const payload = preparation || claimedPayload;
