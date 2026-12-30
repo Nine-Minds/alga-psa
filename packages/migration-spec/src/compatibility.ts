@@ -120,6 +120,7 @@ export const AMP_210_COLUMNS: Readonly<Record<string, readonly string[]>> = {
 /** Columns 2.11 added to tables of an earlier minor. */
 export const AMP_211_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   client_contracts: ['template_package_record_id'],
+  quote_items: ['tax_unresolved'],
 };
 /** Columns 2.12 added to tables of an earlier minor. */
 export const AMP_212_COLUMNS: Readonly<Record<string, readonly string[]>> = {};
