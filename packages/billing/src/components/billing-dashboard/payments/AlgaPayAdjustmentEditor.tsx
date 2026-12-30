@@ -12,15 +12,14 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { quoteAlgaPayAdjustmentAction, type submitAlgaPayAdjustmentAction } from '../../../actions/algapayAdjustmentActions';
 import type { AdjustmentLineSelection } from '../../../lib/invoiceAdjustmentAllocation';
-import type { AdjustmentSettlement, DiscoveryFailure } from './AlgaPayAdjustmentDialog';
+import type { AdjustmentDiscovery, AdjustmentQuoteResult, AdjustmentSettlement, DiscoveryFailure } from './AlgaPayAdjustmentDialog';
 import { resolveAlgaPayActionError } from './algaPayFormatting';
 
 type Submission = Parameters<typeof submitAlgaPayAdjustmentAction>[0];
 export type ReviewedAdjustment = Omit<Extract<Submission, { mode: 'repayment' }>, 'submissionKey'>
   | Omit<Exclude<Submission, { mode: 'repayment' }>, 'submissionKey'>;
 type Preview = Parameters<typeof quoteAlgaPayAdjustmentAction>[0];
-type Quoted = Extract<Awaited<ReturnType<typeof quoteAlgaPayAdjustmentAction>>, { kind: 'quoted' }>;
-type Quote = Quoted['quote'];
+type Quote = AdjustmentQuoteResult['quote'];
 type Mode = Submission['mode'];
 type LineEdit = { kind: 'none' | AdjustmentLineSelection['kind']; quantity?: number; amount?: string };
 
@@ -38,15 +37,15 @@ interface Props {
   locale: string;
   restore?: ReviewedAdjustment;
   eligibilityRefresh?: unknown;
+  discovered: AdjustmentDiscovery;
+  onQuote: (result: AdjustmentQuoteResult) => boolean;
   onRefreshDiscovery: (signal: AbortSignal) => Promise<DiscoveryFailure | undefined>;
   onConfirm: (reviewed: ReviewedAdjustment, projectedAmountDue: number) => void;
 }
 
-export function AlgaPayAdjustmentEditor({ id, settlement: discoveredSettlement, locale, restore, eligibilityRefresh, onRefreshDiscovery, onConfirm }: Props) {
+export function AlgaPayAdjustmentEditor({ id, settlement, discovered, locale, restore, eligibilityRefresh, onQuote, onRefreshDiscovery, onConfirm }: Props) {
   const { t } = useTranslation('msp/billing');
   const label = (key: string) => t(`${namespace}.${key}`);
-  const [quotedEligibility, setQuotedEligibility] = useState<AdjustmentSettlement>();
-  const settlement = quotedEligibility ?? discoveredSettlement;
   const { currency, invoiceId, paymentId, allocationId, connectionId } = settlement.source;
   const money = (amount: number) => formatExactCurrencyFromMinorUnits(amount, currency, locale);
   function positiveMinor(text: string | undefined) {
@@ -99,7 +98,8 @@ export function AlgaPayAdjustmentEditor({ id, settlement: discoveredSettlement, 
   }
 
   function buildPreview(): Preview | undefined {
-    if (!mode || !available(mode) || !reason.trim()) {
+    const choice = mode && available(mode);
+    if (!mode || !choice || !reason.trim()) {
       setError(label('invalidInput'));
       return;
     }
@@ -116,6 +116,7 @@ export function AlgaPayAdjustmentEditor({ id, settlement: discoveredSettlement, 
     }
     if (mode !== 'repayment' && selection === 'lines') {
       const lines: AdjustmentLineSelection[] = [];
+      let remainingGross = choice.maximumGross;
       for (const line of settlement.lineLimits) {
         const edit = edits[line.lineId];
         if (!edit || edit.kind === 'none') continue;
@@ -123,7 +124,10 @@ export function AlgaPayAdjustmentEditor({ id, settlement: discoveredSettlement, 
           setError(label('lineSelectionInvalid'));
           return;
         }
-        if (edit.kind === 'whole') lines.push({ kind: 'whole', lineId: line.lineId });
+        if (edit.kind === 'whole') {
+          remainingGross -= line.gross;
+          lines.push({ kind: 'whole', lineId: line.lineId });
+        }
         if (edit.kind === 'quantity') {
           const quantity = edit.quantity;
           if (quantity === undefined || quantity <= 0 || quantity > Number(line.quantity)) {
@@ -140,7 +144,12 @@ export function AlgaPayAdjustmentEditor({ id, settlement: discoveredSettlement, 
             setError(label('lineSelectionInvalid'));
             return;
           }
+          remainingGross -= amount;
           lines.push({ kind: 'gross', lineId: line.lineId, gross: amount });
+        }
+        if (remainingGross < 0) {
+          setError(label('amountInvalid'));
+          return;
         }
       }
       if (!lines.length) {
@@ -150,7 +159,7 @@ export function AlgaPayAdjustmentEditor({ id, settlement: discoveredSettlement, 
       return { ...common, mode, selection: { kind: 'lines', lines }, ...(mode === 'split' && minorCash && { cash: minorCash }) };
     }
     const amount = positiveMinor(gross);
-    if (!amount || amount > (available(mode)?.maximumGross ?? 0)) {
+    if (!amount || amount > choice.maximumGross) {
       setError(label('amountInvalid'));
       return;
     }
@@ -170,7 +179,6 @@ export function AlgaPayAdjustmentEditor({ id, settlement: discoveredSettlement, 
     discoveryRequest.current = controller;
     version.current++;
     setReview(undefined);
-    setQuotedEligibility(undefined);
     setLoading(false);
     setRefreshState('checking');
     let failure: DiscoveryFailure | undefined;
@@ -201,10 +209,9 @@ export function AlgaPayAdjustmentEditor({ id, settlement: discoveredSettlement, 
   useLayoutEffect(() => {
     // Discovery can replace the settlement while a quote is in flight.
     version.current++;
-    setQuotedEligibility(undefined);
     setReview(undefined);
     setLoading(false);
-  }, [discoveredSettlement]);
+  }, [discovered]);
 
   async function preview() {
     if (refreshState) return;
@@ -222,17 +229,11 @@ export function AlgaPayAdjustmentEditor({ id, settlement: discoveredSettlement, 
         if (refreshablePreviewErrors.has(getActionErrorMessageKey(result) ?? '')) void refreshEligibility();
         return;
       }
-      const { quote, choices } = result;
-      // Keep the pre-confirmation limits when later edits clear the preview.
-      setQuotedEligibility({
-        ...discoveredSettlement,
-        source: quote.source,
-        choices,
-        lineLimits: quote.lineLimits.map(line => ({
-          ...line,
-          description: discoveredSettlement.lineLimits.find(original => original.lineId === line.lineId)?.description ?? null,
-        })),
-      });
+      if (!onQuote(result)) {
+        setError(label('sourceUnavailable'));
+        return;
+      }
+      const { quote } = result;
       const { gross, cash, futureCredit } = quote.amounts;
       setReview({
         quote,

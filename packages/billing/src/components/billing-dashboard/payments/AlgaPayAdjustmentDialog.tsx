@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription } from '@alga-psa/ui/component
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getActionErrorMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import {
+  type quoteAlgaPayAdjustmentAction,
   type submitAlgaPayAdjustmentAction,
   discoverAlgaPayInvoiceAdjustmentsAction,
   discoverAlgaPayCollectionsAdjustmentsAction,
@@ -22,6 +23,21 @@ export type AdjustmentDiscovery = Extract<
   Awaited<ReturnType<typeof discoverAlgaPayInvoiceAdjustmentsAction>>, { kind: 'settlements' }
 >;
 export type AdjustmentSettlement = AdjustmentDiscovery['settlements'][number];
+export type AdjustmentQuoteResult = Extract<
+  Awaited<ReturnType<typeof quoteAlgaPayAdjustmentAction>>, { kind: 'quoted' }
+>;
+type SettlementSource = AdjustmentSettlement['source'];
+
+function sameInvoiceScope(left: SettlementSource, right: SettlementSource) {
+  return left.invoiceId === right.invoiceId && left.clientId === right.clientId
+    && left.billingProfileId === right.billingProfileId && left.currency === right.currency;
+}
+
+function sameSettlement(left: SettlementSource, right: SettlementSource) {
+  return sameInvoiceScope(left, right) && left.paymentId === right.paymentId
+    && left.allocationId === right.allocationId && left.connectionId === right.connectionId;
+}
+
 type Submission = Parameters<typeof submitAlgaPayAdjustmentAction>[0];
 type StoredSubmission = { payload: Submission; currency: string; repaymentDue?: number };
 type Reservation = Extract<Awaited<ReturnType<typeof submitAlgaPayAdjustmentAction>>, { kind: 'reserved' }>;
@@ -93,96 +109,174 @@ interface Props {
   receipts?: AdjustmentReceipts;
 }
 
-export function AlgaPayAdjustmentDialog({ isOpen, onClose, discovery: initialDiscovery, eligibilityRefresh, transactionReference, locale, onReserved, receipts }: Props) {
+export function AlgaPayAdjustmentDialog({ isOpen, onClose, discovery, receipts, ...props }: Props) {
   const id = useId();
   const { t } = useTranslation('msp/billing');
-  const [selected, setSelected] = useState<string>();
-  const [selectionBlocked, setSelectionBlocked] = useState(false);
-  const parentRevision = useRef(eligibilityRefresh);
-  useLayoutEffect(() => { parentRevision.current = eligibilityRefresh; }, [eligibilityRefresh]);
-  const [refreshed, setRefreshed] = useState<{ initial: AdjustmentDiscovery; result: AdjustmentDiscovery }>();
-  const discovery = refreshed && refreshed.initial === initialDiscovery ? refreshed.result : initialDiscovery;
-  const settlements = discovery?.settlements ?? [];
-  const keyFor = (settlement: AdjustmentSettlement) => storageKey(discovery?.actorId ?? '', settlement);
-  const settlement = settlements.find(item => keyFor(item) === selected)
-    ?? settlements.find(item => activeSubmissionKey(keyFor(item)))
-    ?? settlements[0];
-
   return (
-    <Dialog id={`adjustment-${id}`} isOpen={isOpen} onClose={() => {
-      onClose();
-      setSelected(undefined);
-      setSelectionBlocked(false);
-    }} title={t(`${namespace}.title`)} className="max-w-3xl" forceModal>
-      {isOpen && receipts && discovery && settlement && (
-        <DialogContent className="space-y-4">
-          <DialogDescription>
-            {t(`${namespace}.sourceDescription`, {
-              invoice: discovery.invoiceNumber ?? t(`${namespace}.invoice`),
-              client: discovery.clientName,
-            })}
-          </DialogDescription>
-          {settlements.length > 1 && (
-            <CustomSelect
-              id={`adjustment-allocation-${id}`}
-              label={t(`${namespace}.allocation`)}
-              value={keyFor(settlement)}
-              disabled={selectionBlocked}
-              onValueChange={setSelected}
-              options={settlements.map((item, index) => {
-                const allocation = t(`${namespace}.allocationOption`, {
-                  number: index + 1,
-                  date: formatAlgaPayTimestamp(item.settledAt, locale) ?? '—',
-                  amount: formatExactCurrencyFromMinorUnits(item.source.allocated, item.source.currency, locale),
-                });
-                const reference = t(`${namespace}.paymentReference`, { reference: item.paymentDisplayReference });
-                return {
-                  value: keyFor(item),
-                  label: [allocation, paymentMethod(item, key => t(`${namespace}.${key}`)), reference].join(' · '),
-                };
-              })}
-            />
-          )}
-          <AdjustmentAllocation
-            key={JSON.stringify([keyFor(settlement), settlement.source.connectionId, transactionReference])}
-            id={id}
-            slot={keyFor(settlement)}
-            settlement={settlement}
-            locale={locale}
-            eligibilityRefresh={eligibilityRefresh}
-            receipts={receipts}
-            onReserved={onReserved}
-            onRefreshDiscovery={async signal => {
-              const selectedKey = keyFor(settlement);
-              setSelected(selectedKey);
-              setSelectionBlocked(true);
-              const { invoiceId, connectionId, clientId, billingProfileId, currency } = settlement.source;
-              const result = await discoverAdjustmentSettlements(invoiceId, transactionReference);
-              if (signal.aborted) return;
-              if (parentRevision.current !== eligibilityRefresh) return 'previewUnavailable';
-              if (!('kind' in result) || result.kind !== 'settlements') {
-                const reason = getActionErrorMessageKey(result);
-                if (reason === `msp/billing:${namespace}.disabled`) return 'disabled';
-                if (reason === `msp/billing:${namespace}.permissionDenied`) return 'permissionDenied';
-                return 'sourceUnavailable';
-              }
-              const match = result.settlements.find(item => keyFor(item) === selectedKey && item.source.connectionId === connectionId
-                && item.source.clientId === clientId && item.source.billingProfileId === billingProfileId && item.source.currency === currency);
-              if (!initialDiscovery || result.actorId !== discovery.actorId || !match) return 'sourceUnavailable';
-              setRefreshed({ initial: initialDiscovery, result });
-              setSelectionBlocked(false);
-            }}
-          />
-        </DialogContent>
+    <Dialog id={`adjustment-${id}`} isOpen={isOpen} onClose={onClose}
+      title={t(`${namespace}.title`)} className="max-w-3xl" forceModal>
+      {isOpen && discovery && receipts && (
+        <AdjustmentDialogSession id={id} discovery={discovery} receipts={receipts} {...props} />
       )}
     </Dialog>
   );
 }
 
-function AdjustmentAllocation({ id, slot, settlement, locale, eligibilityRefresh, onReserved, onRefreshDiscovery, receipts }: {
+type SessionProps = Omit<Props, 'isOpen' | 'onClose' | 'discovery' | 'receipts'> & {
+  id: string;
+  discovery: AdjustmentDiscovery;
+  receipts: AdjustmentReceipts;
+};
+
+function AdjustmentDialogSession({ id, discovery: initialDiscovery, eligibilityRefresh, transactionReference, locale, onReserved, receipts }: SessionProps) {
+  const { t } = useTranslation('msp/billing');
+  const label = (key: string) => t(`${namespace}.${key}`);
+  const [selected, setSelected] = useState<string>();
+  const [selectionBlocked, setSelectionBlocked] = useState(false);
+  const [switchFailure, setSwitchFailure] = useState<DiscoveryFailure>();
+  const switchRequest = useRef<AbortController>(null);
+  const parentRevision = useRef(eligibilityRefresh);
+  useLayoutEffect(() => { parentRevision.current = eligibilityRefresh; }, [eligibilityRefresh]);
+  useLayoutEffect(() => () => switchRequest.current?.abort(), [initialDiscovery, transactionReference]);
+
+  const [snapshot, setSnapshot] = useState<{
+    initial: AdjustmentDiscovery;
+    discovery: AdjustmentDiscovery;
+    settlements: AdjustmentSettlement[];
+    quotedKey?: string;
+  }>();
+  const current = snapshot?.initial === initialDiscovery ? snapshot : undefined;
+  const discovery = current?.discovery ?? initialDiscovery;
+  const settlements = current?.settlements ?? discovery.settlements;
+  const keyFor = (settlement: AdjustmentSettlement) => storageKey(discovery.actorId, settlement);
+  const settlement = settlements.find(item => keyFor(item) === selected)
+    ?? settlements.find(item => activeSubmissionKey(keyFor(item)))
+    ?? settlements[0];
+  if (!settlement) return null;
+
+  const selectedKey = keyFor(settlement);
+  const needsDiscovery = current?.quotedKey !== undefined && current.quotedKey !== selectedKey;
+
+  async function refreshDiscovery(target: AdjustmentSettlement, signal: AbortSignal): Promise<DiscoveryFailure | undefined> {
+    const result = await discoverAdjustmentSettlements(target.source.invoiceId, transactionReference);
+    if (signal.aborted) return;
+    if (parentRevision.current !== eligibilityRefresh) return 'previewUnavailable';
+    if (!('kind' in result) || result.kind !== 'settlements') {
+      const reason = getActionErrorMessageKey(result);
+      if (reason === `msp/billing:${namespace}.disabled`) return 'disabled';
+      if (reason === `msp/billing:${namespace}.permissionDenied`) return 'permissionDenied';
+      return 'sourceUnavailable';
+    }
+    if (result.actorId !== discovery.actorId || !result.settlements.some(item => sameSettlement(item.source, target.source))) {
+      return 'sourceUnavailable';
+    }
+    setSnapshot({ initial: initialDiscovery, discovery: result, settlements: result.settlements });
+  }
+
+  function selectAllocation(key: string) {
+    setSelected(key);
+    switchRequest.current?.abort();
+    setSwitchFailure(undefined);
+    // Only the quoted settlement has current payment-specific eligibility.
+    const target = settlements.find(item => keyFor(item) === key);
+    if (!target || current?.quotedKey === undefined || current.quotedKey === key) return;
+
+    const controller = new AbortController();
+    switchRequest.current = controller;
+    void refreshDiscovery(target, controller.signal).then(failure => {
+      if (!controller.signal.aborted) setSwitchFailure(failure);
+    }, () => {
+      if (!controller.signal.aborted) setSwitchFailure('previewUnavailable');
+    });
+  }
+
+  function applyQuote({ quote, choices }: AdjustmentQuoteResult) {
+    if (!sameSettlement(quote.source, settlement.source)) return false;
+    const limits = new Map(quote.lineLimits.map(line => [line.lineId, line]));
+    const refreshed = settlements.map(item => {
+      if (!sameInvoiceScope(item.source, quote.source)) return item;
+      const lineLimits = item.lineLimits.map(line => ({ ...line, ...limits.get(line.lineId) }));
+      return sameSettlement(item.source, quote.source)
+        ? { ...item, choices, lineLimits }
+        : { ...item, lineLimits };
+    });
+    setSelected(selectedKey);
+    setSnapshot({ initial: initialDiscovery, discovery, settlements: refreshed, quotedKey: selectedKey });
+    return true;
+  }
+
+  return (
+    <DialogContent className="space-y-4">
+      <DialogDescription>
+        {t(`${namespace}.sourceDescription`, {
+          invoice: discovery.invoiceNumber ?? label('invoice'),
+          client: discovery.clientName,
+        })}
+      </DialogDescription>
+      {settlements.length > 1 && (
+        <CustomSelect
+          id={`adjustment-allocation-${id}`}
+          label={label('allocation')}
+          value={selectedKey}
+          disabled={selectionBlocked}
+          onValueChange={selectAllocation}
+          options={settlements.map((item, index) => {
+            const allocation = t(`${namespace}.allocationOption`, {
+              number: index + 1,
+              date: formatAlgaPayTimestamp(item.settledAt, locale) ?? '—',
+              amount: formatExactCurrencyFromMinorUnits(item.source.allocated, item.source.currency, locale),
+            });
+            const reference = t(`${namespace}.paymentReference`, { reference: item.paymentDisplayReference });
+            return {
+              value: keyFor(item),
+              label: [allocation, paymentMethod(item, label), reference].join(' · '),
+            };
+          })}
+        />
+      )}
+      {needsDiscovery ? (
+        switchFailure ? (
+          <div className="space-y-2">
+            <p role="alert" className="text-destructive">
+              {label(switchFailure === 'previewUnavailable' ? 'discoveryFailed' : switchFailure)}
+            </p>
+            <Button id={`retry-adjustment-allocation-discovery-${id}`} variant="outline"
+              onClick={() => selectAllocation(selectedKey)}>
+              {label('retryDiscovery')}
+            </Button>
+          </div>
+        ) : <p role="status">{label('checkingEligibility')}</p>
+      ) : (
+        <AdjustmentAllocation
+          key={JSON.stringify([selectedKey, settlement.source.connectionId, transactionReference])}
+          id={id}
+          slot={selectedKey}
+          settlement={settlement}
+          discovered={discovery}
+          locale={locale}
+          eligibilityRefresh={eligibilityRefresh}
+          receipts={receipts}
+          onReserved={onReserved}
+          onQuote={applyQuote}
+          onRefreshDiscovery={async signal => {
+            setSelected(selectedKey);
+            setSelectionBlocked(true);
+            const failure = await refreshDiscovery(settlement, signal);
+            if (!signal.aborted && !failure) setSelectionBlocked(false);
+            return failure;
+          }}
+        />
+      )}
+    </DialogContent>
+  );
+}
+
+function AdjustmentAllocation({ id, slot, settlement, discovered, locale, eligibilityRefresh, onReserved, onQuote, onRefreshDiscovery, receipts }: {
   id: string;
   slot: string;
   eligibilityRefresh?: unknown;
+  discovered: AdjustmentDiscovery;
+  onQuote: (result: AdjustmentQuoteResult) => boolean;
   onRefreshDiscovery: (signal: AbortSignal) => Promise<DiscoveryFailure | undefined>;
   settlement: AdjustmentSettlement;
   receipts: AdjustmentReceipts;
@@ -398,7 +492,8 @@ function AdjustmentAllocation({ id, slot, settlement, locale, eligibilityRefresh
       {message && !checkingReceipt && <p role="alert" className="text-sm text-destructive">{message}</p>}
       {!showReceipt && (!recovery || recovery.phase === 'ready') && (
         <AlgaPayAdjustmentEditor id={id} settlement={settlement} locale={locale} restore={recovery?.restore}
-          eligibilityRefresh={eligibilityRefresh} onRefreshDiscovery={onRefreshDiscovery} onConfirm={confirm} />
+          discovered={discovered} eligibilityRefresh={eligibilityRefresh} onQuote={onQuote}
+          onRefreshDiscovery={onRefreshDiscovery} onConfirm={confirm} />
       )}
       <section className="space-y-3">
         {showReceipt && <h3 tabIndex={-1} ref={phaseHeading} className="font-semibold">{label('receipt')}</h3>}

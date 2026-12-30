@@ -119,6 +119,7 @@ async function mount(options: {
   blockCash?: boolean;
   multiple?: boolean;
   matching?: boolean;
+  independentEligibility?: boolean;
   behavior?: Array<'timeout' | 'lost' | 'stale' | 'conflict' | 'late-original'>;
 } ) {
   const context = await browser.newContext(process.env.S28_CAPTURE_DIR
@@ -142,6 +143,12 @@ async function mount(options: {
     invoiceGross: 50000, netPaid: options.multiple ? 3 * paid : paid, creditApplied: 0, availableFutureCredit: 0, lines: [{ ...sourceLine, currency }],
     priorCorrections: [], commitments: [],
     policy: { autoApplyEnabled: !options.manualCredit, applicationOrder: 'oldest_first', eligibleServiceTypeIds: null, serviceTypeRestrictionMode: 'all' },
+  };
+  const alternateSource = {
+    ...state.source, paymentId: '22222222-2222-4222-8222-222222222223',
+    allocationId: 'allocation-other', transactionId: 'txn-other',
+    settled: options.independentEligibility ? 12000 : paid,
+    allocated: options.independentEligibility ? 12000 : paid,
   };
   const acceptedSubmissions: Array<AdjustmentSubmission & { adjustmentId: string }> = [];
   const unavailableDiscovery = {
@@ -184,20 +191,25 @@ async function mount(options: {
   let failedLocator: { key: string; type: 'transport' | 'typed' } | undefined;
   let mapping = true;
   let remaining = sourceLine.gross;
+  let alternateCashBlocked = false;
 
-  function choices() {
+  function choices(settlement = state) {
+    const alternateBlocked = settlement.source.allocationId === alternateSource.allocationId && alternateCashBlocked;
     return modes.map(value => ({
-      mode: value, maximumGross: Math.min(remaining, calculateSettlementCapacity(state, value).maximumGross),
+      mode: value, maximumGross: Math.min(remaining, calculateSettlementCapacity(settlement, value).maximumGross),
       unavailableMessageKey: value === 'split' && remaining === 1
         ? 'msp/billing:payments.adjustments.splitMinimum'
         : blockCash && value !== 'credit' ? 'msp/billing:payments.adjustments.refundsDisabled'
-          : remaining === 0 ? 'msp/billing:payments.adjustments.noCapacity' : null,
+          : alternateBlocked && value !== 'credit' ? 'msp/billing:payments.adjustments.missingRefundGrant'
+            : remaining === 0 ? 'msp/billing:payments.adjustments.noCapacity' : null,
     }));
   }
 
   function quote(input: Input) {
     if (admission === 'closed') return fixtureError('disabled');
     if (originalUnavailable && input.source.allocationId === source.allocationId) return fixtureError('sourceUnavailable');
+    const alternate = input.source.allocationId === alternateSource.allocationId;
+    if (alternate && alternateCashBlocked && input.mode !== 'credit') return fixtureError('missingRefundGrant');
     if (blockCash && input.mode !== 'credit') return fixtureError('refundsDisabled');
     if ('selection' in input && input.selection.kind === 'custom' && !mapping) return fixtureError('mappingRequired');
     let gross = 'gross' in input ? input.gross : null;
@@ -207,7 +219,7 @@ async function mount(options: {
     if (!gross) return fixtureError('lineSelectionInvalid');
     const cash = input.mode === 'credit' ? 0 : input.mode === 'split' ? input.cash! : gross;
     const amount = { currency, fractionDigits, gross, cash, futureCredit: gross - cash };
-    const selected = { ...state, source: { ...state.source, ...input.source } };
+    const selected = { ...state, source: { ...(alternate ? alternateSource : state.source), ...input.source } };
     const result = calculateAdjustmentQuote(selected, input.mode === 'repayment'
       ? { ...amount, mode: input.mode }
       : { ...amount, mode: input.mode, selection: input.selection.kind === 'lines' ? input.selection : {
@@ -217,7 +229,7 @@ async function mount(options: {
       } });
     if (result.kind === 'unavailable' && result.code === 'capacity_exceeded') return fixtureError('capacityExceeded');
     if (result.kind !== 'quoted') return fixtureError('invalidInput');
-    return { ...result, choices: choices(), quote: { ...result.quote, version: `v1:${String(revision).padStart(64, '0')}` } };
+    return { ...result, choices: choices(selected), quote: { ...result.quote, version: `v1:${String(revision).padStart(64, '0')}` } };
   }
 
   await context.route('http://adjustment.test/**', async route => {
@@ -240,7 +252,7 @@ async function mount(options: {
       const limits = getInvoiceAdjustmentLineLimits(state.lines, state.priorCorrections, currency);
       if (limits.kind !== 'limits') throw new Error('Invalid fixture line limits');
       const eligible = {
-          source: { ...source, currency, allocated: paid },
+          source: state.source,
           paymentDisplayReference: references['txn-500'],
           billingProfileName: 'Main billing profile', method: 'card', maskedMethodLabel: options.multiple && !options.matching ? 'Visa •••• 1234' : null, settledAt: '2026-12-20T12:00:00Z',
           lineLimits: limits.lines.map(line => ({
@@ -248,9 +260,8 @@ async function mount(options: {
           })),
           choices: choices(),
       };
-      const alternate = { ...eligible, source: {
-        ...eligible.source, paymentId: '22222222-2222-4222-8222-222222222223', allocationId: 'allocation-other',
-      },
+      const alternate = {
+        ...eligible, source: alternateSource, choices: choices({ ...state, source: alternateSource }),
         paymentDisplayReference: references['txn-other'], maskedMethodLabel: options.matching ? null : 'Mastercard •••• 4821' };
       const unmasked = { ...eligible, source: {
         ...eligible.source, paymentId: '22222222-2222-4222-8222-222222222224', allocationId: 'allocation-unmasked',
@@ -408,7 +419,14 @@ async function mount(options: {
         lineId: sourceLine.lineId, currency, quantity: '3.5',
         gross: 35000, revenue: 31500, discount: 0, taxes: [{ taxId: 'original-tax', amount: 3500 }],
       }];
+      if (options.independentEligibility) {
+        state.commitments.push({
+          id: 'competing-repayment', kind: 'reversal', source: alternateSource, amount: 4500, restoresReceivable: true,
+        });
+        alternateCashBlocked = true;
+      }
       remaining = 15000;
+      revision++;
       blockCash = blocksCash;
     },
     removeOriginalSettlement() { originalUnavailable = true; },
@@ -1549,6 +1567,148 @@ it('identifies two same-date same-amount payments through the source, picker and
     await browserExpect(receipt).toContainText('Payment reference AC05-2346-E002');
     expect(calls.find(call => call.action === 'quote')?.input).toMatchObject({ source: { allocationId: 'allocation-other' } });
     expect(acceptedSubmissions).toMatchObject([{ source: { allocationId: 'allocation-other' }, gross: 7500 }]);
+  } finally { await page.close(); }
+});
+
+it('T031 invoice preserves refreshed eligibility across payment switches', async () => {
+  const { page, calls, consumeEligibility, acceptedSubmissions } = await mount({
+    surface: 'invoice', multiple: true, matching: true, paid: 50000, independentEligibility: true,
+  });
+  try {
+    const dialog = await open(page);
+    const selectPayment = async (reference: string) => {
+      await dialog.getByRole('combobox', { name: 'Invoice payment allocation' }).click();
+      await page.getByRole('option', { name: new RegExp(reference) }).click();
+      await browserExpect(dialog.getByText(reference, { exact: true })).toBeVisible();
+    };
+    const selectLine = async (option: string) => {
+      await dialog.getByRole('combobox', { name: 'Adjustment for Managed services' }).click();
+      await page.getByRole('option', { name: option, exact: true }).click();
+    };
+    const preview = dialog.getByRole('button', { name: 'Preview adjustment', exact: true });
+    const confirm = dialog.getByRole('button', { name: 'Confirm adjustment', exact: true });
+    const reason = dialog.getByLabel('Reason for adjustment');
+    const quantity = dialog.getByLabel('Quantity to adjust');
+    const sharedLimits = dialog.getByText(/150\.00 remaining · Quantity 1\.5/);
+
+    await browserExpect(dialog.getByText(/500\.00 remaining · Quantity 5/)).toBeVisible();
+    consumeEligibility({ blockCash: false });
+    await selectLine('Partial quantity');
+    await quantity.fill('1');
+    await reason.fill('Approved line adjustment');
+    await preview.click();
+    await expectAmount(page, 'Cash returned to original method', 'USD 100.00');
+    await browserExpect(sharedLimits).toBeVisible();
+    await browserExpect(confirm).toBeEnabled();
+    await browserExpect(quantity).toHaveValue('1');
+    await browserExpect(reason).toHaveValue('Approved line adjustment');
+    await browserExpect(dialog.getByRole('radio', { name: modeLabel.refund, exact: true })).toBeChecked();
+
+    await selectPayment('AC05-2346-E002');
+    await browserExpect(sharedLimits).toBeVisible();
+    await browserExpect(confirm).toHaveCount(0);
+    await browserExpect(dialog.getByText(/Up to .*75\.00 eligible/)).toBeVisible();
+    await browserExpect(dialog.getByRole('radio', { name: modeLabel.credit, exact: true })).toBeChecked();
+    await browserExpect(dialog.getByRole('radio', { name: modeLabel.refund, exact: true })).toBeDisabled();
+    await browserExpect(dialog.getByRole('radio', { name: modeLabel.split, exact: true })).toBeDisabled();
+    await browserExpect(dialog.getByText(/Reauthorize the AlgaPay connection/).first()).toBeVisible();
+    await capture(page, 'invoice', 'payment-switch-independent-eligibility');
+    await reason.fill('Approved credit');
+    await selectLine('Partial gross amount');
+    await dialog.getByLabel('Line gross amount').fill('75.01');
+    await preview.click();
+    await browserExpect(dialog.getByRole('alert')).toContainText('within the eligible balance');
+    await browserExpect(confirm).toHaveCount(0);
+    await fillCustom(page, 'credit', 75.01);
+    await preview.click();
+    await browserExpect(dialog.getByRole('alert')).toContainText('within the eligible balance');
+    await browserExpect(confirm).toHaveCount(0);
+
+    await selectPayment('A2B4-C6D8-EC92');
+    await browserExpect(sharedLimits).toBeVisible();
+    await browserExpect(dialog.getByText(/500\.00 remaining · Quantity 5/)).toHaveCount(0);
+    await browserExpect(dialog.getByText(/Up to .*150\.00 eligible/)).toBeVisible();
+    await browserExpect(dialog.getByRole('radio', { name: modeLabel.refund, exact: true })).toBeChecked();
+    await browserExpect(dialog.getByRole('radio', { name: modeLabel.split, exact: true })).toBeEnabled();
+    await browserExpect(confirm).toHaveCount(0);
+    await reason.fill('Approved after switching payments');
+    await selectLine('Partial quantity');
+    await quantity.fill('1.500001');
+    await preview.click();
+    await browserExpect(dialog.getByRole('alert')).toContainText('Check the remaining line quantities');
+    await browserExpect(confirm).toHaveCount(0);
+    await selectLine('Partial gross amount');
+    await dialog.getByLabel('Line gross amount').fill('150.01');
+    await preview.click();
+    await browserExpect(dialog.getByRole('alert')).toContainText('Check the remaining line quantities');
+    await browserExpect(confirm).toHaveCount(0);
+    expect(calls.filter(call => call.action === 'quote')).toHaveLength(1);
+    expect(calls.filter(call => call.action === 'submit')).toHaveLength(0);
+
+    await selectLine('Partial quantity');
+    await quantity.fill('1.5');
+    await browserExpect(confirm).toHaveCount(0);
+    await preview.click();
+    await expectAmount(page, 'Cash returned to original method', 'USD 150.00');
+    await browserExpect(confirm).toHaveAccessibleDescription(/USD.*150\.00/);
+    expect(calls.filter(call => call.action === 'quote')).toHaveLength(2);
+    expect(acceptedSubmissions).toHaveLength(0);
+    await confirm.click();
+    await browserExpect(dialog.getByText('Pending fulfillment')).toBeVisible();
+    expect(acceptedSubmissions).toMatchObject([{
+      source, mode: 'refund', gross: 15000, cash: 15000, futureCredit: 0,
+      selection: { kind: 'lines', lines: [{ kind: 'quantity', lineId: sourceLine.lineId, quantity: '1.5' }] },
+      reason: 'Approved after switching payments',
+    }]);
+  } finally { await page.close(); }
+});
+
+it('T031 invoice rejects delayed allocation discovery after switching back and re-quoting', async () => {
+  const { page, calls, consumeEligibility, holdDiscovery, failDiscovery } = await mount({
+    surface: 'invoice', multiple: true, matching: true, paid: 50000, independentEligibility: true,
+  });
+  try {
+    const dialog = await open(page);
+    async function switchTo(reference: string) {
+      await dialog.getByRole('combobox', { name: 'Invoice payment allocation' }).click();
+      await page.getByRole('option', { name: new RegExp(reference) }).click();
+    }
+    const preview = dialog.getByRole('button', { name: 'Preview adjustment', exact: true });
+    const confirm = dialog.getByRole('button', { name: 'Confirm adjustment', exact: true });
+    await fillCustom(page, 'refund', 100);
+    await preview.click();
+    await browserExpect(confirm).toBeEnabled();
+
+    const discoveryCount = calls.filter(call => call.action === 'invoice').length;
+    const release = holdDiscovery();
+    try {
+      await switchTo('AC05-2346-E002');
+      await browserExpect(dialog.getByRole('status', { exact: true })).toContainText('Checking payment eligibility');
+      await browserExpect(confirm).toHaveCount(0);
+      await expect.poll(() => calls.filter(call => call.action === 'invoice').length).toBe(discoveryCount + 1);
+
+      consumeEligibility({ blockCash: false });
+      await switchTo('A2B4-C6D8-EC92');
+      await fillCustom(page, 'refund', 100);
+      await preview.click();
+      await expectAmount(page, 'Remaining eligibility before this adjustment', 'USD 150.00');
+
+      const delayed = page.waitForResponse(response => response.url().endsWith('/action/invoice'));
+      release();
+      await (await delayed).finished();
+      await browserExpect(confirm).toBeEnabled();
+      await browserExpect(dialog.getByText(/Up to .*150\.00 eligible/)).toBeVisible();
+    } finally { release(); }
+
+    failDiscovery('typed');
+    await switchTo('AC05-2346-E002');
+    await browserExpect(dialog.getByRole('alert')).toContainText('settlement is unavailable');
+    await browserExpect(preview).toHaveCount(0);
+    await browserExpect(confirm).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Retry payment eligibility check' }).click();
+    await browserExpect(dialog.getByText(/Up to .*75\.00 eligible/)).toBeVisible();
+    await browserExpect(dialog.getByText(/150\.00 remaining · Quantity 1\.5/)).toBeVisible();
+    expect(calls.filter(call => call.action === 'submit')).toHaveLength(0);
   } finally { await page.close(); }
 });
 
