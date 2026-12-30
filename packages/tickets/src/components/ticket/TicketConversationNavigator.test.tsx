@@ -278,7 +278,8 @@ describe('S15 ticket conversation navigator', () => {
     expect(nativeComposer).not.toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: /Triage/ }));
     expect(await screen.findByText('Shared message')).toBeVisible();
-    expect(screen.queryByRole('textbox')).toBeNull();
+    // The read-only message body is itself a textbox once its viewer loads; no composer may be offered.
+    expect(screen.queryAllByRole('textbox').filter((box) => box.getAttribute('contenteditable') !== 'false')).toEqual([]);
     await act(async () => slowRead.resolve(detail(privateRow, 'Late private message')));
     expect(screen.queryByText('Late private message')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Ticket' }));
