@@ -287,8 +287,9 @@ export async function createDocumentFromCommittedFile(
       ? 'requester'
       : (seatClientId ?? await liveSeatClientId(trx, tenant, user)) ? 'seat' : 'staff';
     // Product files are internal, whatever the caller or the target folder says.
-    const forcedVisible = !options.productId
-      && (options.isClientVisible === true || options.commentAttachmentDraft === true || seatClientId !== null);
+    // A comment-attachment draft stays client-visible even with a product, as before (its flag overrode the product reset).
+    const forcedVisible = options.commentAttachmentDraft === true
+      || (!options.productId && (options.isClientVisible === true || seatClientId !== null));
     let folderAudience: ContentAudience | null = null;
     const readFolder = !forcedVisible && options.isClientVisible !== false && !options.productId
       && authorKind !== 'requester' && resolvedFolderPath;
@@ -320,8 +321,11 @@ export async function createDocumentFromCommittedFile(
       }
     }
     // Only a seat author or a shared_it source can produce shared_it; ask the capability only then.
+    // shared_it is holdable where EITHER co-managed capability is served: 'co-managed' (relationship, entitlement or
+    // product) or 'co-managed-seat' (any seat arrangement; also admits hosted trial sponsors that have no
+    // entitlement row). Asking only 'co-managed' would refuse seat uploads in such a tenant.
     const canHoldSharedIt = authorKind === 'seat' || folderAudience === 'shared_it'
-      ? (await serves('co-managed', tenant)).served
+      ? (await serves('co-managed', tenant)).served || (await serves('co-managed-seat', tenant)).served
       : false;
     const resolved = resolveDocumentCreationAudience({
       author: authorKind,

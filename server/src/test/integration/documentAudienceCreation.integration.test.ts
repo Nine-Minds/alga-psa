@@ -12,10 +12,10 @@ import { createTestDbConnection } from '../../../test-utils/dbConfig';
  * not under test. The seat resolution, folder lookup, rule and both stored columns are real. The
  * co-managed capability is stubbed per tenant ('served' toggles `shared_it`).
  */
-const state = vi.hoisted(() => ({ served: true }));
+const state = vi.hoisted(() => ({ served: true, served_seat: false }));
 vi.mock('@alga-psa/core/capability', async (orig) => ({
   ...(await orig<typeof import('@alga-psa/core/capability')>()),
-  serves: vi.fn(async () => ({ served: state.served })),
+  serves: vi.fn(async (capability: string) => ({ served: capability === 'co-managed-seat' ? state.served_seat : state.served })),
 }));
 vi.mock('@alga-psa/authorization/recordCreateAuthorization', () => ({ isDocumentAssociationCreateAllowed: vi.fn(async () => true) }));
 vi.mock('@alga-psa/documents/lib/documentPermissions', async (orig) => ({
@@ -135,8 +135,14 @@ describe('document audience at creation (integration)', () => {
     expect((await upload(seatUser, { audience: 'requester' })).row).toMatchObject({ audience: 'requester', is_client_visible: true });
   });
 
-  it('shared_it is refused where the capability is not served (F025)', async () => {
-    state.served = false;
+  it('a seat in a tenant served only co-managed-seat stores shared_it', async () => {
+    state.served = false; state.served_seat = true;
+    expect((await upload(seatUser)).row).toMatchObject({ audience: 'shared_it', is_client_visible: false });
+    state.served = true; state.served_seat = false;
+  });
+
+  it('shared_it is refused where neither co-managed capability is served (F025)', async () => {
+    state.served = false; state.served_seat = false;
     expect((await upload(seatUser)).result).toHaveProperty('permissionError');
     expect((await upload(staffUser, { audience: 'shared_it' })).result).toHaveProperty('permissionError');
     expect((await upload(staffUser)).row).toMatchObject({ audience: 'organization_private', is_client_visible: false });
