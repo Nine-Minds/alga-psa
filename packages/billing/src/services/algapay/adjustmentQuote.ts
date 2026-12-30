@@ -1104,7 +1104,7 @@ async function loadQuoteStates(
     .whereIn('connection_id', settlementConnections)
     .where({ conflict_kind: 'identity' }).whereNot('invoice_id', invoiceId)
     .whereRaw('starts_with(dedupe_key, ?)', [REFUND_IDENTITY_PREFIX])
-    .whereColumn('algapay_reconciliation_discrepancies.connection_id', 'algapay_event_inbox.connection_id')
+    .whereRaw('?? = ??', ['algapay_reconciliation_discrepancies.connection_id', 'algapay_event_inbox.connection_id'])
     .whereRaw(`history @> jsonb_build_array(jsonb_build_object('action', 'detected', 'metadata',
       jsonb_build_object('event_id', algapay_event_inbox.event_id, 'bound_to_failed_refund', true)))`)
     .select(trx.raw('1'));
