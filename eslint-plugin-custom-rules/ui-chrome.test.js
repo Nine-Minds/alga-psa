@@ -12,6 +12,7 @@ import uiListFilter from './ui-list-filter.js';
 import uiPageHeading from './ui-page-heading.js';
 import uiRawButton from './ui-raw-button.js';
 import uiRawNumberField from './ui-raw-number-field.js';
+import uiRecordSpacing from './ui-record-spacing.js';
 import uiSettingsGroup from './ui-settings-group.js';
 import uiSettingsSpacing from './ui-settings-spacing.js';
 import uiTableColumnFixedWidth from './ui-table-column-fixed-width.js';
@@ -39,6 +40,7 @@ for (const { name, rule, fixture, count, occurrence, dir = '.' } of [
   { name: 'ui-list-filter', rule: uiListFilter, fixture: 'list-filter', count: 7, occurrence: '<SearchInput />' },
   { name: 'ui-page-heading', rule: uiPageHeading, fixture: 'page-heading', count: 2, occurrence: '<h1>Extra</h1>' },
   { name: 'ui-raw-button', rule: uiRawButton, fixture: 'raw-button', count: 2, occurrence: '<button>Extra</button>' },
+  { name: 'ui-record-spacing', rule: uiRecordSpacing, fixture: 'record-spacing', count: 6, occurrence: '<BentoBoard className="p-6" />' },
   { name: 'ui-settings-group', rule: uiSettingsGroup, fixture: 'settings-group', count: 10, occurrence: '<h2>Extra</h2>', dir: 'components/settings' },
   { name: 'ui-settings-group by SettingsSection', rule: uiSettingsGroup, fixture: 'uses-settings-section', count: 3, occurrence: '<h4>Extra</h4>', dir: 'elsewhere' },
   { name: 'ui-settings-group by SettingsPart', rule: uiSettingsGroup, fixture: 'uses-settings-part', count: 1, occurrence: '<h4>Extra</h4>', dir: 'elsewhere' },
@@ -133,6 +135,23 @@ ruleTester.run('ui-list-spacing outside list pages', uiListSpacing, {
     },
   ],
   invalid: [],
+});
+
+ruleTester.run('ui-record-spacing scope', uiRecordSpacing, {
+  valid: [
+    { name: 'a page without the pieces of a record page', code: 'const card = <div className="p-6 gap-4"><BentoTile id="a" /></div>;', options },
+    ...['Dialog', 'DialogContent', 'Drawer', 'Alert'].map((name) => ({
+      name: `inside <${name}> on a record page`,
+      code: `const a = <RecordPage><${name} className="p-6"><p className="mt-1" /></${name}></RecordPage>;`,
+      options,
+    })),
+  ],
+  invalid: ['RecordPage', 'RecordHeading', 'BentoBoard'].map((name) => ({
+    name: `a page that renders <${name}>`,
+    code: `const a = <div className="p-6"><${name} /></div>;`,
+    options,
+    errors: [{ messageId: 'overCeiling', data: { count: 1, ceiling: 0 } }],
+  })),
 });
 
 ruleTester.run('ui-settings-spacing scope', uiSettingsSpacing, {

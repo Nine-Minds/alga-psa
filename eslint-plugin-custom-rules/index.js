@@ -10,6 +10,7 @@ import uiListFilter from "./ui-list-filter.js";
 import uiPageHeading from "./ui-page-heading.js";
 import uiRawButton from "./ui-raw-button.js";
 import uiRawNumberField from "./ui-raw-number-field.js";
+import uiRecordSpacing from "./ui-record-spacing.js";
 import uiSettingsGroup from "./ui-settings-group.js";
 import uiSettingsSpacing from "./ui-settings-spacing.js";
 import uiTableColumnFixedWidth from "./ui-table-column-fixed-width.js";
@@ -31,6 +32,7 @@ export default {
     "ui-page-heading": uiPageHeading,
     "ui-raw-button": uiRawButton,
     "ui-raw-number-field": uiRawNumberField,
+    "ui-record-spacing": uiRecordSpacing,
     "ui-settings-group": uiSettingsGroup,
     "ui-settings-spacing": uiSettingsSpacing,
     "ui-table-column-fixed-width": uiTableColumnFixedWidth,

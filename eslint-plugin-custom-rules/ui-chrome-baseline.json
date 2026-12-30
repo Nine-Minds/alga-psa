@@ -373,8 +373,7 @@
     "ui-raw-button": 1
   },
   "packages/assets/src/components/AssetBentoLayout.tsx": {
-    "ui-page-heading": 1,
-    "ui-raw-button": 10
+    "ui-raw-button": 9
   },
   "packages/assets/src/components/AssetDashboardClient.tsx": {
     "ui-list-spacing": 24,
@@ -383,6 +382,9 @@
   "packages/assets/src/components/AssetDetailDrawerClient.tsx": {
     "ui-page-heading": 1,
     "ui-raw-button": 2
+  },
+  "packages/assets/src/components/AssetDetailHeader.tsx": {
+    "ui-raw-button": 1
   },
   "packages/assets/src/components/AssetForm.tsx": {
     "ui-raw-button": 2
@@ -551,9 +553,6 @@
   "packages/billing/src/components/billing-dashboard/contracts/ContractDetail.tsx": {
     "ui-raw-button": 1
   },
-  "packages/billing/src/components/billing-dashboard/contracts/ContractHeader.tsx": {
-    "ui-page-heading": 1
-  },
   "packages/billing/src/components/billing-dashboard/contracts/ContractLines.tsx": {
     "ui-raw-button": 1
   },
@@ -596,7 +595,8 @@
     "ui-list-spacing": 3
   },
   "packages/billing/src/components/billing-dashboard/quotes/QuoteForm.tsx": {
-    "ui-raw-button": 1
+    "ui-raw-button": 1,
+    "ui-record-spacing": 1
   },
   "packages/billing/src/components/billing-dashboard/quotes/QuoteLineItemsEditor.tsx": {
     "ui-raw-button": 2
@@ -817,6 +817,9 @@
     "ui-create-button": 1,
     "ui-raw-button": 1
   },
+  "packages/clients/src/components/clients/ClientDetails.tsx": {
+    "ui-record-spacing": 21
+  },
   "packages/clients/src/components/clients/ClientLocations.tsx": {
     "ui-raw-button": 2
   },
@@ -824,9 +827,6 @@
     "ui-list-spacing": 10
   },
   "packages/clients/src/components/clients/MergeClientsDialog.tsx": {
-    "ui-raw-button": 1
-  },
-  "packages/clients/src/components/clients/command-center/ClientCommandCenter.tsx": {
     "ui-raw-button": 1
   },
   "packages/clients/src/components/clients/command-center/ClientSoftwareView.tsx": {
@@ -857,8 +857,8 @@
     "ui-raw-button": 1
   },
   "packages/clients/src/components/contacts/bento/ContactBentoLayout.tsx": {
-    "ui-page-heading": 1,
-    "ui-raw-button": 2
+    "ui-raw-button": 2,
+    "ui-record-spacing": 7
   },
   "packages/clients/src/components/interactions/InteractionDetails.tsx": {
     "ui-raw-button": 3
@@ -1207,7 +1207,7 @@
     "ui-raw-button": 3
   },
   "packages/projects/src/components/ProjectInfo.tsx": {
-    "ui-page-heading": 1
+    "ui-record-spacing": 3
   },
   "packages/projects/src/components/ProjectQuickAdd.tsx": {
     "ui-raw-button": 1
@@ -1383,13 +1383,11 @@
     "ui-create-button": 1
   },
   "packages/tickets/src/components/ticket/TicketInfo.tsx": {
+    "ui-page-heading": 1,
     "ui-raw-button": 3
   },
   "packages/tickets/src/components/ticket/TicketProperties.tsx": {
     "ui-raw-button": 3
-  },
-  "packages/tickets/src/components/ticket/TicketStickyTitle.tsx": {
-    "ui-page-heading": 1
   },
   "packages/tickets/src/components/ticket/TicketStopwatchControls.tsx": {
     "ui-raw-button": 1
@@ -1399,6 +1397,7 @@
   },
   "packages/tickets/src/components/ticket/bento/BentoHero.tsx": {
     "ui-create-button": 1,
+    "ui-page-heading": 1,
     "ui-raw-button": 4
   },
   "packages/tickets/src/components/ticket/bento/BentoTimelineTile.tsx": {
@@ -1412,7 +1411,8 @@
     "ui-raw-button": 1
   },
   "packages/tickets/src/components/ticket/bento/TicketBentoLayout.tsx": {
-    "ui-raw-button": 5
+    "ui-raw-button": 5,
+    "ui-record-spacing": 21
   },
   "packages/tickets/src/components/ticket/bento/dataTiles.tsx": {
     "ui-create-button": 3,
