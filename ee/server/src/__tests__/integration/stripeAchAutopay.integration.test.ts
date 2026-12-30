@@ -818,4 +818,212 @@ describe('direct Stripe ACH settlement with isolated Postgres', () => {
       .toMatchObject({ processed: true });
   });
 
+  describe('repeat partial refunds with AlgaPay off', () => {
+    const CAPTURED = 125_000;
+
+    async function parser(tenant: string) {
+      const { StripePaymentProvider } = await vi.importActual<typeof import('../../lib/payments/StripePaymentProvider')>(
+        '../../lib/payments/StripePaymentProvider');
+      return new StripePaymentProvider(tenant);
+    }
+
+    /** A settled $1,250 Stripe payment, landed by card webhook or by the bank debit path. */
+    async function paid(method: 'card' | 'ach') {
+      const fixture = await seed();
+      const { tenant, invoiceId } = fixture;
+      await db('invoices').where({ tenant, invoice_id: invoiceId }).update({ total_amount: CAPTURED });
+      const stripe = await parser(tenant);
+      let intentId = `pi_card_${randomUUID()}`;
+      let settle: () => Promise<unknown>;
+      let returnDebit: (() => Promise<unknown>) | undefined;
+      if (method === 'card') {
+        const settlement = stripe.parseWebhookEvent(JSON.stringify({ id: `evt_${randomUUID()}`, type: 'payment_intent.succeeded',
+          data: { object: { id: intentId, amount: CAPTURED, currency: 'usd', metadata: { tenant_id: tenant, invoice_id: invoiceId } } } }));
+        settle = () => fixture.payments.processWebhookEvent(settlement);
+      } else {
+        await fixture.enroll();
+        const scheduled = await fixture.autopay.prepareInvoiceAutopay(invoiceId);
+        if (!('attemptId' in scheduled)) throw new Error('Expected scheduled debit');
+        const intent = { ...intentFor(fixture, scheduled.attemptId), amount: CAPTURED };
+        intentId = intent.id;
+        mocks.provider.chargeSavedPaymentMethod.mockResolvedValue({ status: 'processing', paymentIntentId: intent.id });
+        mocks.provider.getAutopayIntent.mockResolvedValue(intent);
+        await fixture.autopay.executeAttempt(scheduled.attemptId);
+        settle = () => {
+          mocks.provider.getAutopayIntent.mockResolvedValue({ ...intent, status: 'succeeded', amount_received: CAPTURED });
+          return fixture.payments.processWebhookEvent(delivery('payment_intent.succeeded', intent));
+        };
+        returnDebit = () => {
+          mocks.provider.getAutopayIntent.mockResolvedValue({ ...intent, status: 'requires_payment_method' });
+          return fixture.payments.processWebhookEvent(chargeFailure(intent, 'R02'));
+        };
+      }
+      const refundEvent = (cumulative: number, eventId = `evt_${randomUUID()}`) => stripe.parseWebhookEvent(JSON.stringify({
+        id: eventId, type: 'charge.refunded', data: { object: {
+          id: 'ch_refund', payment_intent: intentId, amount_refunded: cumulative, refunded: cumulative === CAPTURED,
+          currency: 'usd', metadata: { tenant_id: tenant, invoice_id: invoiceId },
+        } },
+      }));
+      const deliver = async (event: PaymentWebhookEvent) => {
+        const result = await fixture.payments.processWebhookEvent(event);
+        expect(result).toMatchObject({ success: true });
+        return result;
+      };
+      const ledger = () => db('invoice_payments').where({ tenant, invoice_id: invoiceId });
+      const refunds = async () => (await ledger().where({ payment_method: 'stripe_refund' }))
+        .map(row => -Number(row.amount)).sort((a, b) => a - b);
+      const netPaid = async () => (await ledger()).reduce((sum, row) => sum + Number(row.amount), 0);
+      const status = async () => (await db('invoices').where({ tenant, invoice_id: invoiceId }).first()).status;
+      return { ...fixture, intentId, settle, returnDebit, refundEvent, deliver, ledger, refunds, netPaid, status };
+    }
+
+    async function settled(method: 'card' | 'ach') {
+      const payment = await paid(method);
+      expect(await payment.settle()).toMatchObject({ success: true });
+      expect(await payment.netPaid()).toBe(CAPTURED);
+      return payment;
+    }
+
+    it.each(['card', 'ach'] as const)('records only the new amount of a second %s refund', async (method) => {
+      const payment = await settled(method);
+      await payment.deliver(payment.refundEvent(10_000));
+      expect(await payment.status()).toBe('partially_applied');
+      await payment.deliver(payment.refundEvent(CAPTURED));
+
+      expect(await payment.refunds()).toEqual([10_000, 115_000]);
+      expect(await payment.netPaid()).toBe(0);
+      expect(await payment.status()).toBe('sent');
+      const transactions = await db('transactions').where({ tenant: payment.tenant, invoice_id: payment.invoiceId })
+        .whereIn('type', ['refund_partial', 'refund_full']);
+      expect(transactions.map(row => -Number(row.amount)).sort((a, b) => a - b)).toEqual([10_000, 115_000]);
+      const published = mocks.publish.mock.calls.map(([event]) => event as unknown as { eventType: string; payload: { amount: unknown } })
+        .filter(event => event.eventType === 'PAYMENT_REFUNDED');
+      expect(published.map(event => Number(event.payload.amount))).toEqual([10_000, 115_000]);
+    });
+
+    it('records a single full refund once', async () => {
+      const payment = await settled('card');
+      await payment.deliver(payment.refundEvent(CAPTURED));
+      expect(await payment.refunds()).toEqual([CAPTURED]);
+      expect(await payment.status()).toBe('sent');
+    });
+
+    it('stays correct across several refunds, redelivery and reordering', async () => {
+      const payment = await settled('card');
+      const first = payment.refundEvent(10_000);
+      await payment.deliver(first);
+      await payment.deliver(payment.refundEvent(30_000));
+      // Higher snapshot first, then the older lower one.
+      const latest = payment.refundEvent(90_000);
+      await payment.deliver(latest);
+      await payment.deliver(payment.refundEvent(60_000));
+      expect(await payment.refunds()).toEqual([10_000, 20_000, 60_000]);
+
+      await payment.deliver(latest);
+      // The ledger row committed but the event was never marked processed.
+      for (const event of [first, latest]) {
+        await db('payment_webhook_events').where({ tenant: payment.tenant, external_event_id: event.eventId })
+          .update({ processed: false, processing_status: 'processing' });
+        await payment.deliver(event);
+      }
+      await payment.deliver(payment.refundEvent(90_000));
+      expect(await payment.refunds()).toEqual([10_000, 20_000, 60_000]);
+
+      await payment.deliver(payment.refundEvent(CAPTURED));
+      expect(await payment.refunds()).toEqual([10_000, 20_000, 35_000, 60_000]);
+    });
+
+    it('keeps later refunds unguarded, leaving Checkout and AlgaPay delegation alone', async () => {
+      const payment = await settled('card');
+      const { tenant, invoiceId } = payment;
+      await insertLink(payment, 'active', { external_link_id: 'cs_untouched' });
+      const connectionId = randomUUID();
+      const mappingId = randomUUID();
+      await db('algapay_connections').insert({ tenant, connection_id: connectionId, installation_ref: connectionId,
+        tenant_ref: tenant, status: 'ready' });
+      await db('algapay_merchant_mappings').insert({ tenant, connection_id: connectionId, mapping_id: mappingId,
+        merchant_ref: mappingId, provider: 'stripe' });
+      await db('algapay_invoice_delegations').insert({ tenant, connection_id: connectionId, mapping_id: mappingId,
+        delegation_id: randomUUID(), invoice_id: invoiceId, merchant_ref: mappingId, provider: 'stripe', state: 'open',
+        remote_request_id: 'request_fixture', revision: 1, effective_amount_minor: CAPTURED,
+        authority_expires_at: new Date(Date.now() + 3_600_000) });
+      const delegation = () => db('algapay_invoice_delegations').where({ tenant, invoice_id: invoiceId }).first();
+      const before = await delegation();
+
+      await payment.deliver(payment.refundEvent(10_000));
+      await payment.deliver(payment.refundEvent(30_000));
+
+      expect(await payment.refunds()).toEqual([10_000, 20_000]);
+      expect((await payment.ledger().where({ payment_method: 'stripe_refund' })).map(row => row.metadata))
+        .toEqual([expect.objectContaining({ collection_guarded: false }), expect.objectContaining({ collection_guarded: false })]);
+      expect(await db('invoice_payment_links').where({ tenant, invoice_id: invoiceId }).first()).toMatchObject({ status: 'active' });
+      expect(await delegation()).toEqual(before);
+      expect(await db('algapay_command_outbox').where({ tenant })).toEqual([]);
+      expect(mocks.provider.expirePaymentLink).not.toHaveBeenCalled();
+    });
+
+    it('counts an older refund row that has no event id', async () => {
+      const payment = await settled('card');
+      await db('invoice_payments').insert({ tenant: payment.tenant, invoice_id: payment.invoiceId, amount: -10_000,
+        payment_method: 'stripe_refund', reference_number: payment.intentId, status: 'refunded' });
+      await payment.deliver(payment.refundEvent(30_000));
+      expect(await payment.refunds()).toEqual([10_000, 20_000]);
+    });
+
+    it.each([[0, [] as number[]], [10_000, [10_000]]])(
+      'does not take a returned bank debit below zero (refunded before the return: %s)', async (earlier, expected) => {
+      const payment = await settled('ach');
+      if (earlier) await payment.deliver(payment.refundEvent(earlier));
+      expect(await payment.returnDebit!()).toMatchObject({ success: true });
+      expect(await payment.netPaid()).toBe(0);
+
+      await payment.deliver(payment.refundEvent(CAPTURED));
+
+      expect(await payment.refunds()).toEqual(expected);
+      expect(await payment.netPaid()).toBe(0);
+      expect(await payment.status()).toBe('sent');
+    });
+
+    it('clamps a refund to what other offsets left of the payment', async () => {
+      const payment = await settled('card');
+      const original = await payment.ledger().where({ payment_method: 'stripe' }).first();
+      await db('invoice_payments').insert({ tenant: payment.tenant, invoice_id: payment.invoiceId, amount: -100_000,
+        payment_method: 'stripe', reference_number: 'reversal_fixture', status: 'reversed',
+        metadata: { reversed_payment_id: original.payment_id } });
+      await payment.deliver(payment.refundEvent(40_000));
+      expect(await payment.refunds()).toEqual([25_000]);
+      expect(await payment.netPaid()).toBe(0);
+    });
+
+    it('still posts a refund that arrives before its payment, without a hold', async () => {
+      const payment = await paid('card');
+      const early = payment.refundEvent(10_000);
+      await payment.deliver(early);
+      expect(await payment.refunds()).toEqual([10_000]);
+      expect(await db('payment_webhook_events').where({ tenant: payment.tenant, external_event_id: early.eventId }).first())
+        .toMatchObject({ processed: true, processing_error: null });
+    });
+
+    it('keeps the total right when AlgaPay is turned on afterwards', async () => {
+      const payment = await settled('card');
+      const unguarded = payment.refundEvent(10_000);
+      await payment.deliver(unguarded);
+
+      mocks.algaPay = true;
+      await payment.deliver(payment.refundEvent(40_000));
+      await db('payment_webhook_events').where({ tenant: payment.tenant, external_event_id: unguarded.eventId })
+        .update({ processed: false });
+      await payment.deliver(unguarded);
+      expect(await payment.refunds()).toEqual([10_000, 30_000]);
+
+      // The guarded row pins the payment after the flag is turned off again.
+      mocks.algaPay = false;
+      await payment.deliver(payment.refundEvent(CAPTURED));
+      expect(await payment.refunds()).toEqual([10_000, 30_000, 85_000]);
+      const guarded = (await payment.ledger().where({ payment_method: 'stripe_refund' }))
+        .filter(row => row.metadata?.collection_guarded === undefined);
+      expect(guarded.map(row => -Number(row.amount)).sort((a, b) => a - b)).toEqual([30_000, 85_000]);
+    });
+  });
+
 });
