@@ -31,7 +31,8 @@ function recordingTrx(plucked: Record<string, unknown[]> = {}) {
     calls.push(call);
     const builder: any = {
       where: (...args: unknown[]) => {
-        call.where.push(...args);
+        if (typeof args[0] === 'function') args[0](builder);
+        else call.where.push(...args);
         return builder;
       },
       whereIn: (...args: unknown[]) => {
@@ -43,7 +44,10 @@ function recordingTrx(plucked: Record<string, unknown[]> = {}) {
         return builder;
       },
       orWhereIn: () => builder,
-      orWhere: () => builder,
+      orWhere: (...args: unknown[]) => {
+        call.where.push(...args);
+        return builder;
+      },
       forUpdate: () => builder,
       select: async () => [],
       pluck: async () => plucked[table] ?? [],
@@ -100,16 +104,20 @@ describe('deleteTicketChildRecords', () => {
       .map((table) => deleted.findIndex((call) => call.table === table));
     expect(order.every((position) => position > -1)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
-    expect(deleted[order[0]].where).toEqual(['owner_type', 'conversation', 'owner_id', ['conversation-1']]);
+    expect(deleted[order[0]].where).toEqual([{ owner_type: 'conversation' }, 'owner_id', ['conversation-1'], { owner_type: 'ticket_message_share', owner_id: 'ticket-1' }]);
   });
 
-  it('touches no file table for a ticket without conversations', async () => {
+  it('removes main-stream share files and lineage even when no named conversation remains', async () => {
     const { trx, calls } = recordingTrx();
 
     const removeStoredFiles = await deleteTicketChildRecords(trx, 'ticket-1', 'tenant-1', { ticket_number: null });
     await removeStoredFiles({} as never);
 
-    expect(calls.filter((call) => call.table.startsWith('conversation_file'))).toEqual([]);
+    expect(calls.find((call) => call.table === 'conversation_lineage')).toMatchObject({
+      where: [{ ticket_id: 'ticket-1' }], deleted: true,
+    });
+    expect(calls.find((call) => call.table === 'conversation_files' && call.deleted)?.where)
+      .toContainEqual({ owner_type: 'ticket_message_share', owner_id: 'ticket-1' });
   });
 
   it('still removes the child rows that block the ticket delete', async () => {

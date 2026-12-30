@@ -182,6 +182,13 @@ const CONVERSATION_AWARE_READERS: Allowance[] = [
     reason: 'Resolves ticket access before reading. Tenant and ticket joins pin the thread and root; named rows require an authorized conversation audience and matching thread audience, and every message uses the shared comment visibility predicate.',
   },
   {
+    file: 'packages/conversations/src/shareMessageAccess.ts',
+    scope: 'readShareMessage',
+    reads: 3,
+    guards: 0,
+    reason: 'Pins a published message to its ticket and thread and enforces present ticket, thread audience and named conversation access.',
+  },
+  {
     file: 'packages/conversations/src/attention.ts',
     scope: 'recordConversationMessageAttention',
     reads: 2,
