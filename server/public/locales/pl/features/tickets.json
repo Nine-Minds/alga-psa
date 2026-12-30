@@ -2622,6 +2622,7 @@
       "invalidEntityType": "Nieprawidłowy typ encji",
       "originExists": "Ta encja ma już łącze źródłowe",
       "duplicateExternalLink": "Ten rekord zewnętrzny jest już połączony",
+      "ambiguousExternalLink": "Ten rekord zewnętrzny istnieje w więcej niż jednej witrynie; określ obszar",
       "systemInUse": "Ten system zewnętrzny jest używany przez istniejące łącza",
       "systemInUseCount": "Ten system zewnętrzny jest używany przez {{count}} łącze/łączy",
       "invalidSystemKey": "Klucze systemów niestandardowych muszą być zgodne z custom:<slug> przy użyciu małych liter, cyfr lub podkreśleń",

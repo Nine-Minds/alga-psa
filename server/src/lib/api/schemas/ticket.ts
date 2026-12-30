@@ -129,6 +129,8 @@ export const externalLinkLookupQuerySchema = z.object({
   system: z.string().trim().min(1, 'system is required'),
   external_id: z.string().trim().min(1, 'external_id is required'),
   external_parent_id: z.string().optional(),
+  // Empty selects links without a site; omitted means any site.
+  realm: z.string().trim().optional(),
 });
 
 /** Ticket-level links accepted inline on ticket create. */
@@ -369,6 +371,7 @@ export const ticketFilterSchema = baseFilterSchema.extend({
   board_name: z.string().optional(),
   external_system: z.string().optional(),
   external_id: z.string().optional(),
+  external_realm: z.string().optional(),
   // 'bundled' collapses bundle children under their master (the web list's
   // default); 'individual' lists every ticket. Omitted = individual, which
   // keeps existing API consumers' result sets unchanged.
