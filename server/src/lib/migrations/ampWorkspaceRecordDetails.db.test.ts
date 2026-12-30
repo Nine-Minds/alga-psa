@@ -299,6 +299,20 @@ describe('the details, tags and custom fields of a full transfer', { timeout: 18
     expect(scheduled).toEqual([]);
   });
 
+  it('says that a board which keeps its tickets from the default contact group arrives sharing them', async () => {
+    const source = await signUp(db, 'community', 'Private desk IT');
+    await finishTicketing(source);
+    const boards = ({ entity }: { entity?: string }) => entity === 'work_boards';
+    expect((await exportPackage(source)).record.exclusions.filter(boards)).toEqual([]);
+
+    await rows('boards', source.tenant).update({ use_client_default_contact_group: false });
+    const { record, bytes } = await exportPackage(source);
+    const said = expect.objectContaining({ code: 'DETAILS_NOT_CARRIED', entity: 'work_boards', fields: 'contact_group_sharing' });
+    expect(record.exclusions.filter(boards)).toEqual([said]);
+    const { review } = await uploadPackage(await signUp(db, 'community', 'Private desk IT, moved'), bytes);
+    expect(review.gaps.filter(boards)).toEqual([said]);
+  });
+
   // A column added to one of these tables shows up here. Carry it, declare it, or say in the list above why it stays.
   it('accounts for every column of the records it restores', async () => {
     const pinned = [CARRIED_BEFORE, ...LEFT_BEHIND.map(([, columns]) => columns)];

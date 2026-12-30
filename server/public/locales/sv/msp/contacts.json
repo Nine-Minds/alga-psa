@@ -37,10 +37,6 @@
     "addContact": "Ny kontakt",
     "actions": "Åtgärder",
     "searchPlaceholder": "Sök bland kontakter, anteckningar och interaktioner",
-    "clientFilter": {
-      "placeholder": "Alla kunder"
-    },
-    "resetFilters": "Återställ",
     "loadFailed": "Det gick inte att läsa in kontakter.",
     "unknownClient": "Okänd kund",
     "noClient": "Ingen kund",
@@ -656,7 +652,6 @@
       "portalInvitation": "Portalinbjudan"
     },
     "filter": {
-      "show": "Visa:",
       "active": "Aktiva kontakter",
       "inactive": "Inaktiva kontakter",
       "all": "Alla kontakter",
@@ -790,12 +785,7 @@
       "addTicket": "Lägg till ärende",
       "empty": "Inga ärenden hittades för den här kontakten",
       "filters": {
-        "allAssignees": "Alla ansvariga",
-        "allPriorities": "Alla prioriteter",
-        "categoryPlaceholder": "Filtrera efter kategori",
-        "reset": "Återställ",
-        "searchPlaceholder": "Sök ärenden…",
-        "statusPlaceholder": "Välj status"
+        "searchPlaceholder": "Sök ärenden…"
       },
       "loadMore": {
         "label": "Ladda fler ärenden",

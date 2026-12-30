@@ -95,6 +95,7 @@ import {
   type ClientMergePreview,
   type ClientMergeResult,
 } from '@alga-psa/clients/lib/clientMergeEngine';
+import { findClientDefaultContactGroup, listClientDefaultContactGroupIds } from '@alga-psa/shared/models/clientDefaultContactGroup';
 import { mergeClientWebsiteUpdate } from '@alga-psa/clients/lib/clientWebsiteUpdate';
 
 export function normalizeLegacyClientTaxId<T extends { tax_id_number?: string; properties?: any }>(data: T): T {
@@ -446,10 +447,17 @@ export class ClientService extends BaseService<IClient> {
       const displayTags = await loadDisplayTagsForEntities(trx, context.tenant, displayAudienceForUser(context.user), [
         { taggedType: 'client', ids: clientsWithLogos.map((client) => client.client_id) },
       ]);
+      const defaultGroupIds = await listClientDefaultContactGroupIds(
+        trx, context.tenant, clientsWithLogos.map((client) => client.client_id),
+      );
 
       return {
         data: clientsWithLogos.map((client) => {
-          const row = { ...client, display_tags: displayTags.get(displayTagKey('client', client.client_id)) ?? [] };
+          const row = {
+            ...client,
+            default_contact_group_id: defaultGroupIds.get(client.client_id) ?? null,
+            display_tags: displayTags.get(displayTagKey('client', client.client_id)) ?? [],
+          };
           return billingVisible ? row : omitClientBillingColumns(row);
         }),
         total: parseInt(count as string)
@@ -499,8 +507,9 @@ export class ClientService extends BaseService<IClient> {
         return null;
       }
 
-      const [logoUrl, displayTags] = await Promise.all([
+      const [logoUrl, defaultGroup, displayTags] = await Promise.all([
         getClientLogoUrl(id, context.tenant),
+        findClientDefaultContactGroup(trx, context.tenant, id),
         loadDisplayTagsForEntities(trx, context.tenant, displayAudienceForUser(context.user), [
           { taggedType: 'client', ids: [id] },
         ]),
@@ -511,6 +520,7 @@ export class ClientService extends BaseService<IClient> {
         ...stripLegacyClientTaxId(clientFields),
         address: formatRestLocationAddress(location_address_parts),
         logoUrl,
+        default_contact_group_id: defaultGroup?.group_id ?? null,
         // Chip tags (tag display rules for the caller's audience), as the web pickers and ticket header show them.
         display_tags: displayTags.get(displayTagKey('client', id)) ?? [],
       }) as unknown as IClient;

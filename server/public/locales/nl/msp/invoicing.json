@@ -14,7 +14,6 @@
       "selectAllExplanation": "Selecteer bovenliggende groepen of individuele rijen om het genereren van facturen te beheren.",
       "filterPlaceholder": "Filter gereed-voor-factuurrijen",
       "dateRange": "Factuurvenster",
-      "search": "Zoeken",
       "groupedPreviewUnavailable": "Preview ondersteunt gegroepeerde selecties; direct \"Genereren uit voorbeeld\" blijft slechts een enkele selectie.",
       "selectionHintCombined": "1 factuur als ouder is geselecteerd",
       "selectionHintSeparate": "Selecteer artikelen afzonderlijk",
@@ -322,12 +321,10 @@
       "notYetDue": "Nog niet verschuldigd"
     },
     "filters": {
-      "title": "Filters",
       "windowOpen": "Venster open",
       "charge": "Type",
       "currency": "Valuta",
-      "any": "alle",
-      "clear": "Wissen",
+      "any": "Alle",
       "countSummary": "{{groups}} groep(en) · {{obligations}} post(en)"
     },
     "lateTime": {
@@ -830,7 +827,6 @@
     "description": "Factureringsschema's voor klanten definiëren factuurvensters voor terugkerende regels die factureren volgens het factureringsschema van de klant. Een facturatieprofiel kan een eigen cyclus hebben; deze lijst toont de cyclus waarop het standaardprofiel van de klant wordt gefactureerd. Contractverjaardagslijnen kunnen hun eigen cadans volgen en worden hier niet weergegeven.",
     "searchPlaceholder": "Klanten zoeken...",
     "dateRange": "Datumbereik van de factureringscyclus",
-    "search": "Zoeken",
     "loading": "Factureringscycli laden",
     "errors": {
       "loadFailed": "Kan gegevens niet ophalen. Probeer het later opnieuw."

@@ -29,7 +29,6 @@ import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -62,6 +61,8 @@ import {
   useAssetAuditCapability,
   useAssetAuditDetail,
 } from './auditClient';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 type Segment = 'remaining' | 'present' | 'missing' | 'unexpected' | 'all';
 
@@ -117,9 +118,6 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
   const { data: audit, error, isLoading, mutate } = useAssetAuditDetail(auditId);
 
   const [segmentChoice, setSegmentChoice] = useState<Segment | null>(null);
-  const [search, setSearch] = useState('');
-  const [itemsPage, setItemsPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(DEFAULT_ITEMS_PER_PAGE);
   const [busyAssetId, setBusyAssetId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [confirmComplete, setConfirmComplete] = useState(false);
@@ -169,17 +167,21 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
     return base;
   }, [items]);
 
-  const visibleItems = useMemo(() => {
-    const allowed = SEGMENT_RESULTS[segment];
-    const term = search.trim().toLowerCase();
-    return items.filter((item) => {
+  const list = useListController({
+    id: `${id}-items`,
+    search: { placeholder: t('assetAudits.items.searchPlaceholder', { defaultValue: 'Search by name, tag or serial' }) },
+    filters: [],
+    pageSize: DEFAULT_ITEMS_PER_PAGE,
+    rows: items,
+    match: (item, { search }) => {
+      const allowed = SEGMENT_RESULTS[segment];
       if (allowed && !allowed.includes(item.result)) return false;
-      if (!term) return true;
-      return [item.asset_name, item.asset_tag, item.serial_number]
-        .filter(Boolean)
-        .some((value) => String(value).toLowerCase().includes(term));
-    });
-  }, [items, segment, search]);
+      const term = search.trim().toLowerCase();
+      return !term || [item.asset_name, item.asset_tag, item.serial_number]
+        .some((value) => value?.toLowerCase().includes(term));
+    },
+  });
+  const visibleItems = list.rows;
 
   const runAction = useCallback(
     async (assetId: string | null, action: () => Promise<unknown>) => {
@@ -621,7 +623,7 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
         value={segment}
         onTabChange={(value) => {
           setSegmentChoice(value as Segment);
-          setItemsPage(1);
+          list.setPage(1);
         }}
         tabs={segments.map((key) => ({
           id: key,
@@ -646,24 +648,7 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
         }))}
       />
 
-      <div className="relative min-w-[220px] max-w-sm">
-        <SearchInput
-          id={`${id}-item-search`}
-          className="h-9 w-full text-sm"
-          value={search}
-          onChange={(event) => {
-            setSearch(event.target.value);
-            setItemsPage(1);
-          }}
-          onClear={() => {
-            setSearch('');
-            setItemsPage(1);
-          }}
-          placeholder={t('assetAudits.items.searchPlaceholder', {
-            defaultValue: 'Search by name, tag or serial',
-          })}
-        />
-      </div>
+      <ListFilterToolbar controller={list} />
 
       {visibleItems.length === 0 ? (
         <BentoTileEmpty id={`${id}-items-empty`}>
@@ -679,13 +664,7 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
           data={visibleItems}
           columns={columns}
           pagination
-          currentPage={itemsPage}
-          pageSize={itemsPerPage}
-          onPageChange={setItemsPage}
-          onItemsPerPageChange={(size) => {
-            setItemsPerPage(size);
-            setItemsPage(1);
-          }}
+          {...list.paging}
         />
       )}
 

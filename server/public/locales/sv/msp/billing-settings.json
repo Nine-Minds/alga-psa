@@ -802,9 +802,7 @@
     },
     "filters": {
       "allServiceTypes": "Alla tjänstetyper",
-      "serviceTypePlaceholder": "Filtrera efter tjänstetyp…",
       "allBillingMethods": "Alla debiteringsmetoder",
-      "billingMethodPlaceholder": "Filtrera efter debiteringsmetod…",
       "searchPlaceholder": "Sök tjänster efter namn, SKU eller beskrivning…"
     },
     "fields": {
@@ -979,7 +977,7 @@
       "inactive": "Inaktiv",
       "allCategories": "Alla kategorier",
       "allTypes": "Alla typer",
-      "loading": "Läser in…"
+      "status": "Status"
     },
     "table": {
       "product": "Produkt",

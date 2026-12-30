@@ -860,7 +860,8 @@
             "scheduled": "Scheduled"
           },
           "title": "Sync history",
-          "description": "Every sync run and what it changed. Filter the list and export it as CSV."
+          "description": "Every sync run and what it changed. Filter the list and export it as CSV.",
+          "previewsHidden": "Previews hidden"
         },
         "lastRun": {
           "columns": {
@@ -5078,8 +5079,7 @@
           "filter": {
             "surfaceLabel": "Surface",
             "surfaceAll": "All surfaces",
-            "actionLabel": "Action id",
-            "actionPlaceholder": "e.g. assign_ticket"
+            "actionLabel": "Action id"
           },
           "surface": {
             "bot": "Bot",
@@ -5424,7 +5424,25 @@
           "targetPending": "pending",
           "failedPermanentDescription": "Provider cleanup hit a permanent error. You can retry, or force-finalize to remove the stored credentials with an audit record."
         },
-        "credentialsStoredDescription": "The Client ID and Client secret are stored securely."
+        "credentialsStoredDescription": "The Client ID and Client secret are stored securely.",
+        "ownApp": {
+          "description": "AlgaPSA connects through a Xero app that belongs to your business. Set it up once, then click “Connect Xero”.",
+          "stepsTitle": "Set up your Xero app",
+          "stepCreate": "Sign in to the Xero developer portal, click “New app”, and choose “Web app”.",
+          "openPortal": "Open the Xero developer portal",
+          "stepRedirect": "Enter your company website and the redirect URI shown below, then create the app.",
+          "stepCredentials": "Open the app’s “Configuration” page, copy the client ID, and generate a client secret. Xero shows the secret only once.",
+          "stepSave": "Paste both values into the fields below and save them.",
+          "redirectUriCopied": "Redirect URI copied",
+          "redirectUriCopyFailed": "The redirect URI could not be copied."
+        },
+        "sharedApp": {
+          "title": "Shared AlgaPSA app",
+          "optionDescription": "You can also connect without your own app. Xero limits how many organisations the shared app can link, so Xero may refuse the connection.",
+          "connect": "Connect with the shared app",
+          "connectedTitle": "Using the shared AlgaPSA app",
+          "connectedDescription": "To switch to your own Xero app, disconnect Xero first, then enter your credentials here. The new connection does not keep your current mappings."
+        }
       }
     },
     "stripe": {

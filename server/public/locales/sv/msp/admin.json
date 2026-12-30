@@ -701,10 +701,8 @@
       "startDate": "Startdatum",
       "endDate": "Slutdatum",
       "status": "Status",
-      "recipient": "Mottagare",
-      "recipientPlaceholder": "Sök e-postadress…",
-      "ticket": "Ärende",
-      "ticketPlaceholder": "Ärende nr …",
+      "recipientPlaceholder": "Sök på mottagare…",
+      "ticket": "Ärendenummer",
       "statusOptions": {
         "all": "Alla",
         "sent": "Skickat",

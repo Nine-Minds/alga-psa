@@ -110,6 +110,8 @@ export const createTicketFromAssetSchema = z.object({
   client_id: z.string().guid('Client ID must be a valid UUID'),
   // FR-E8: the asset's assignee, or a shared workspace's single user.
   contact_name_id: z.string().guid('Contact ID must be a valid UUID').nullable().optional(),
+  // As in CreateTicketInput: omitted takes the client's default group, null means none.
+  contact_group_id: z.string().guid('Contact group ID must be a valid UUID').nullable().optional(),
   // FR-F2: an explicit pick wins; omitted means "inherit from the asset".
   billing_profile_id: z.string().guid('Billing profile ID must be a valid UUID').nullable().optional()
 });
@@ -219,7 +221,10 @@ export interface CreateTicketInput {
   description?: string;
   client_id?: string;
   contact_id?: string; // Note: Maps to contact_name_id in database
-  /** A contact group of the ticket's client, next to the requester and never instead of one. */
+  /**
+   * A contact group of the ticket's client, next to the requester and never instead of one.
+   * undefined = nobody said (the client's default group applies, if the board allows it); null = explicitly none.
+   */
   contact_group_id?: string | null;
   /** undefined = nobody said (resolved from the contact); null = explicitly none. */
   location_id?: string | null;
@@ -290,6 +295,8 @@ export interface CreateTicketFromAssetInput {
   client_id: string;
   /** FR-E8: the asset's assignee, or a shared workspace's single user. */
   contact_name_id?: string | null;
+  /** Omitted takes the client's default group; null means none. */
+  contact_group_id?: string | null;
   /** FR-F3: the profile resolved from the asset (or its location). */
   billing_profile_id?: string | null;
 }
@@ -1177,9 +1184,14 @@ export class TicketModel {
       }
     }
 
+    // The same two meanings of `undefined` and `null` for the contact group. An imported or
+    // backdated ticket is a record of the past, so it never takes today's default.
+    const recordsThePast = Boolean(input.historical)
+      || (isSilentTicketCreation(eventPublisher) && eventPublisher.kind === 'silent');
     cleanedInput.contact_group_id = await resolveTicketContactGroupForCreate(trx, tenant, {
       clientId: cleanedInput.client_id,
-      contactGroupId: cleanedInput.contact_group_id,
+      boardId: cleanedInput.board_id,
+      contactGroupId: recordsThePast ? cleanedInput.contact_group_id ?? null : cleanedInput.contact_group_id,
     });
 
     // R2/R4/R6 for every create path, applied once in the funnel they all reach. The policy says
@@ -1492,6 +1504,7 @@ export class TicketModel {
       status_id: validatedData.status_id,
       board_id: validatedData.board_id,
       contact_id: validatedData.contact_name_id ?? null,
+      contact_group_id: validatedData.contact_group_id,
       billing_profile_id: billingProfileId,
       entered_by: enteredBy,
       attributes: {

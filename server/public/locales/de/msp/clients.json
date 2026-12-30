@@ -44,8 +44,6 @@
     "all": "Alle Lebenszyklusphasen"
   },
   "clientsPage": {
-    "filterByLifecycle": "Nach Lebenszyklus filtern",
-    "lifecycleFilterLabel": "Lebenszyklusfilter",
     "title": "Kundenseite",
     "description": "Hauptseite zur Kundenverwaltung mit Suche, Filtern und Kundenraster-/Listenansicht",
     "searchPlaceholder": "Kunden, Notizen, Dokumente und Interaktionen suchen",
@@ -58,8 +56,6 @@
     "individuals": "Einzelpersonen",
     "filterByStatus": "Nach Status filtern",
     "filterByType": "Nach Typ filtern",
-    "statusFilterLabel": "Statusfilter",
-    "clientTypeFilterLabel": "Clienttypfilter",
     "cardsView": "Karten",
     "tableView": "Tabelle",
     "loadingClients": "Kunden werden geladen...",
@@ -69,7 +65,6 @@
     "deleteSelectedClients": "Ausgewählte Kunden löschen",
     "markAsInactive": "Als inaktiv markieren",
     "markShort": "Markieren",
-    "reset": "Zurücksetzen",
     "deleteResults": "Ergebnisse löschen",
     "associatedRecords": "Zugehörige Aufzeichnungen",
     "deleteBlockedSingle": "Dieser Kunde kann aufgrund der folgenden zugehörigen Datensätze nicht gelöscht werden:",
@@ -272,6 +267,10 @@
       "memberAdded": "Kontakt zur Gruppe hinzugefügt",
       "memberRemoved": "Kontakt aus der Gruppe entfernt",
       "memberFailed": "Die Mitglieder der Gruppe konnten nicht geändert werden",
+      "defaultLabel": "Standardgruppe für neue Tickets: {{name}}",
+      "defaultTooltip": "Standardgruppe für neue Tickets: Neue Tickets dieses Kunden werden mit dieser Gruppe geteilt. Ihre Mitglieder erhalten die Ticket-E-Mails und können die Tickets im Portal öffnen.",
+      "defaultSaved": "Standardkontaktgruppe aktualisiert",
+      "defaultFailed": "Standardkontaktgruppe konnte nicht gespeichert werden",
       "deleteTitle": "„{{name}}“ löschen?",
       "deleteUnused": "Diese Gruppe wird nirgends verwendet.",
       "deleteMembers_one": "{{count}} Kontakt wird aus der Gruppe entfernt:",
@@ -286,6 +285,7 @@
       "deleteTickets_few": "Die Gruppe wird aus {{count}} Tickets entfernt.",
       "deleteTickets_many": "Die Gruppe wird aus {{count}} Tickets entfernt.",
       "deleteTickets_other": "Die Gruppe wird aus {{count}} Tickets entfernt.",
+      "deleteDefault": "Dies ist die Standardgruppe des Kunden. Neue Tickets werden danach nicht mehr automatisch mit einer Gruppe geteilt.",
       "deletePortalNote": "Mitglieder, die keine andere Gruppe einschränkt, sehen im Kundenportal alle Tickets, Geräte und Projekte dieses Kunden.",
       "deleteSharedRequestsNote": "Die Mitglieder sehen die Serviceanfragen der jeweils anderen nicht mehr, sofern keine andere Gruppe sie teilt.",
       "deleteAllRequestsNote": "Die Mitglieder sehen dann nur noch eigene Serviceanfragen und die unterstellter Personen, sofern keine andere Gruppe mehr teilt.",
@@ -336,6 +336,18 @@
       "serviceRequestSummary": "Serviceanfragen: {{serviceRequests}}",
       "serviceRequestSummaryClient": "Gesamtes Unternehmen",
       "serviceRequestSummaryContact": "Eigene und Team"
+    },
+    "defaultContactGroup": {
+      "label": "Standardkontaktgruppe",
+      "help": "Neue Tickets dieses Kunden werden mit dieser Gruppe geteilt. Ihre Mitglieder erhalten die Ticket-E-Mails und können die Tickets im Portal öffnen.",
+      "none": "Keine",
+      "option_one": "{{name}} ({{count}} Mitglied)",
+      "option_few": "{{name}} ({{count}} Mitglieder)",
+      "option_many": "{{name}} ({{count}} Mitglieder)",
+      "option_other": "{{name}} ({{count}} Mitglieder)",
+      "nobodyNotified": "Niemand wird benachrichtigt",
+      "empty": "Dieser Kunde hat noch keine Kontaktgruppen.",
+      "openGroups": "Kontaktgruppen öffnen"
     },
     "assets": "Assets",
     "documents": "Dokumente",
@@ -1883,11 +1895,7 @@
       "addInteraction": "Interaktion hinzufügen",
       "newInteraction": "Neue Interaktion",
       "allTypes": "Alle Typen",
-      "applyFilters": "Filter anwenden",
       "endDate": "Enddatum",
-      "filter": "Filter",
-      "filterDialogTitle": "Interaktionen filtern",
-      "reset": "Zurücksetzen",
       "searchPlaceholder": "Interaktionen suchen",
       "startDate": "Startdatum",
       "title": "Interaktionen",
@@ -1896,7 +1904,6 @@
       "typesLoadFailed": "Interaktionstypen konnten nicht geladen werden. Versuchen Sie es erneut."
     },
     "overall": {
-      "allContacts": "Alle Kontakte",
       "allStatuses": "Alle Status",
       "allUsers": "Alle Benutzer",
       "columns": {
@@ -1917,15 +1924,9 @@
       "openUser": "Benutzer {{name}} öffnen",
       "byUser": "Von {{name}}",
       "collapse": "Letzte Interaktionen einklappen",
-      "contactsFromClient": "Kontakte des ausgewählten Kunden",
-      "endTime": "Endzeit",
       "endTimeLabel": "Endzeit der Interaktion",
-      "endTimePlaceholder": "Bis zu dieser Endzeit filtern",
       "expand": "Letzte Interaktionen ausklappen",
-      "startTime": "Startzeit",
       "startTimeLabel": "Startzeit der Interaktion",
-      "startTimePlaceholder": "Ab dieser Startzeit filtern",
-      "statusPlaceholder": "Status",
       "title": "Letzte Interaktionen",
       "statusesLoadFailed": "Interaktionsstatus konnten nicht geladen werden. Versuchen Sie es erneut."
     },
@@ -2023,7 +2024,6 @@
       },
       "drawerLoadError": "Asset-Details können derzeit nicht geladen werden. Bitte versuchen Sie es erneut.",
       "expiredSuffix": "(Abgelaufen)",
-      "filterByType": "Nach Typ filtern",
       "inventory": {
         "subtitle": "Alle Assets des Kunden verwalten und nachverfolgen",
         "title": "Asset-Inventar"
@@ -2050,7 +2050,6 @@
         "totalAssets": "Assets gesamt",
         "upcomingMaintenance": "Bevorstehende Wartung"
       },
-      "typePlaceholder": "Alle Asset-Typen...",
       "types": {
         "all": "Alle Asset-Typen",
         "mobileDevice": "Mobilgerät",
@@ -2088,12 +2087,7 @@
     "tickets": {
       "addTicket": "Ticket hinzufügen",
       "filters": {
-        "allAssignees": "Alle Zuständigen",
-        "allPriorities": "Alle Prioritäten",
-        "categoryPlaceholder": "Nach Kategorie filtern",
-        "reset": "Zurücksetzen",
-        "searchPlaceholder": "Tickets suchen...",
-        "statusPlaceholder": "Status auswählen"
+        "searchPlaceholder": "Tickets suchen..."
       },
       "loadMore": {
         "label": "Mehr Tickets laden",

@@ -1,17 +1,27 @@
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { Input } from '@alga-psa/ui/components/Input';
+import {
+  ListFilterPanel,
+  ListFilterRow,
+  ListPageHeading,
+  ListToolbarResetButton,
+  ListToolbarRow,
+  ListToolbarSearchInput,
+} from '@alga-psa/ui/components/ListToolbar';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DropdownMenuItem } from '@alga-psa/ui/components/DropdownMenu';
-import { ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
-import { Input } from '@alga-psa/ui/components/Input';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { cn } from '@alga-psa/ui/lib/utils';
 import { SettingsPart, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
-import { ArrowLeft, ChevronLeft, Plus, UserPlus } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ListFilter, Plus, UserPlus } from 'lucide-react';
 
-export function Clean({ t, dateNavigator, row, id, setHours, setName, setOpen }) {
+export function Clean({ t, dateNavigator, density, rows, columns, row, id, setHours, setName, setOpen }) {
   return (
     <>
       <BackNav href="/msp/tickets">
@@ -26,6 +36,21 @@ export function Clean({ t, dateNavigator, row, id, setHours, setName, setOpen })
       <Button id="previous-period" onClick={dateNavigator.goBack} disabled={!dateNavigator.canGoBack}>
         <ChevronLeft />
       </Button>
+      <ListToolbarRow>
+        <ListToolbarSearchInput placeholder={t('tickets.searchPlaceholder')} />
+        <ListToolbarResetButton id="reset-filters" active label="Reset filters" />
+      </ListToolbarRow>
+      <ListFilterPanel>
+        <ListFilterRow density={density}>
+          <SearchInput placeholder="Search tags" />
+        </ListFilterRow>
+      </ListFilterPanel>
+      <DataTable data={rows} columns={columns} />
+      <Input placeholder={t('clients.namePlaceholder', { defaultValue: 'Client name' })} />
+      <Button id="reset-password">Reset password</Button>
+      <Button id="reset-layout">Reset to default</Button>
+      <Button id="open-rules"><ListFilter /> Rules</Button>
+      <SearchableSelect placeholder="Search clients" />
       <NumericInput id="hours" min={0} step={0.5} value={Number(row.total)} onChange={setHours} />
       <Input id="name" type="text" value={parseInt(id, 10)} onChange={(event) => setName(event.target.value)} />
       <Input id="code" inputMode="numeric" type={row.hidden ? 'password' : 'text'} onChange={(event) => setName(event.target.value)} />

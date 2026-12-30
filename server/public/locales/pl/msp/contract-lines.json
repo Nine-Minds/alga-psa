@@ -518,8 +518,7 @@
     "filters": {
       "searchPlaceholder": "Wyszukaj gotowe ustawienia linii kontraktu",
       "type": {
-        "allTypes": "Wszystkie typy",
-        "selectTypePlaceholder": "Wybierz typ"
+        "allTypes": "Wszystkie typy"
       }
     },
     "loading": "Ładowanie ustawień linii kontraktu",

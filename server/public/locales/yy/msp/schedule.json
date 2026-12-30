@@ -176,14 +176,14 @@
       "teamsMeetingGenerated": "〖Ḿīƈřȯşȯƒŧ Ŧḗȧḿş ḿḗḗŧīƞɠ ƈřḗȧŧḗḓ ·············〗"
     },
     "filters": {
-      "statusLabel": "〖Ƒīŀŧḗř ƀẏ şŧȧŧŭş ·······〗",
       "statusOptions": {
         "all": "〖Ȧŀŀ ··〗",
         "pending": "〖Ƥḗƞḓīƞɠ ···〗",
         "approved": "〖Ȧƥƥřȯṽḗḓ ····〗",
         "declined": "〖Ḓḗƈŀīƞḗḓ ····〗",
         "cancelled": "〖Ƈȧƞƈḗŀŀḗḓ ····〗"
-      }
+      },
+      "status": "〖Şŧȧŧŭş ···〗"
     },
     "fallbacks": {
       "invalidDateTime": "〖Īƞṽȧŀīḓ ḓȧŧḗ/ŧīḿḗ ·······〗"

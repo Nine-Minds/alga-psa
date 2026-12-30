@@ -44,8 +44,6 @@
     "all": "Todas las etapas del ciclo de vida"
   },
   "clientsPage": {
-    "filterByLifecycle": "Filtrar por ciclo de vida",
-    "lifecycleFilterLabel": "Filtro de ciclo de vida",
     "title": "Página de clientes",
     "description": "Página principal de administración de clientes con búsqueda, filtros y vista de lista/cuadrícula de clientes",
     "searchPlaceholder": "Buscar clientes, notas, documentos e interacciones",
@@ -58,8 +56,6 @@
     "individuals": "Individuos",
     "filterByStatus": "Filtrar por estado",
     "filterByType": "Filtrar por tipo",
-    "statusFilterLabel": "Filtro de estado",
-    "clientTypeFilterLabel": "Filtro de tipo de cliente",
     "cardsView": "Tarjetas",
     "tableView": "Tabla",
     "loadingClients": "Cargando clientes...",
@@ -69,7 +65,6 @@
     "deleteSelectedClients": "Eliminar clientes seleccionados",
     "markAsInactive": "Marcar como inactivo",
     "markShort": "Marcar",
-    "reset": "Reiniciar",
     "deleteResults": "Eliminar resultados",
     "associatedRecords": "Registros asociados",
     "deleteBlockedSingle": "No se puede eliminar este cliente debido a los siguientes registros asociados:",
@@ -272,6 +267,10 @@
       "memberAdded": "Contacto agregado al grupo",
       "memberRemoved": "Contacto quitado del grupo",
       "memberFailed": "No se pudieron cambiar los miembros del grupo",
+      "defaultLabel": "Grupo predeterminado para tickets nuevos: {{name}}",
+      "defaultTooltip": "Grupo predeterminado para tickets nuevos: los tickets nuevos de este cliente se comparten con este grupo. Sus miembros reciben los correos de los tickets y pueden abrirlos en el portal.",
+      "defaultSaved": "Grupo de contactos predeterminado actualizado",
+      "defaultFailed": "No se pudo guardar el grupo de contactos predeterminado",
       "deleteTitle": "¿Eliminar «{{name}}»?",
       "deleteUnused": "Nada usa este grupo.",
       "deleteMembers_one": "Se quita {{count}} contacto del grupo:",
@@ -286,6 +285,7 @@
       "deleteTickets_few": "El grupo se quita de {{count}} tickets.",
       "deleteTickets_many": "El grupo se quita de {{count}} tickets.",
       "deleteTickets_other": "El grupo se quita de {{count}} tickets.",
+      "deleteDefault": "Este es el grupo predeterminado del cliente. Los tickets nuevos ya no se compartirán automáticamente con un grupo.",
       "deletePortalNote": "Los miembros a los que ningún otro grupo limita ven todos los tickets, dispositivos y proyectos de este cliente en el portal del cliente.",
       "deleteSharedRequestsNote": "Los miembros dejan de ver las solicitudes de servicio de los demás, salvo que otro grupo las comparta.",
       "deleteAllRequestsNote": "Los miembros pasan a ver solo sus propias solicitudes de servicio y las de las personas a su cargo, salvo que otro grupo comparta más.",
@@ -336,6 +336,18 @@
       "serviceRequestSummary": "Solicitudes de servicio: {{serviceRequests}}",
       "serviceRequestSummaryClient": "Toda la empresa",
       "serviceRequestSummaryContact": "Propias y del equipo"
+    },
+    "defaultContactGroup": {
+      "label": "Grupo de contactos predeterminado",
+      "help": "Los tickets nuevos de este cliente se comparten con este grupo. Sus miembros reciben los correos de los tickets y pueden abrirlos en el portal.",
+      "none": "Ninguno",
+      "option_one": "{{name}} ({{count}} miembro)",
+      "option_few": "{{name}} ({{count}} miembros)",
+      "option_many": "{{name}} ({{count}} miembros)",
+      "option_other": "{{name}} ({{count}} miembros)",
+      "nobodyNotified": "No se notificará a nadie",
+      "empty": "Este cliente aún no tiene grupos de contactos.",
+      "openGroups": "Abrir grupos de contactos"
     },
     "assets": "Activos",
     "documents": "Documentos",
@@ -1833,11 +1845,7 @@
       "addInteraction": "Agregar interacción",
       "newInteraction": "Nueva interacción",
       "allTypes": "Todos los tipos",
-      "applyFilters": "Aplicar filtros",
       "endDate": "Fecha de fin",
-      "filter": "Filtrar",
-      "filterDialogTitle": "Filtrar interacciones",
-      "reset": "Restablecer",
       "searchPlaceholder": "Buscar interacciones",
       "startDate": "Fecha de inicio",
       "title": "Interacciones",
@@ -1846,7 +1854,6 @@
       "typesLoadFailed": "No se pudieron cargar los tipos de interacción. Inténtelo de nuevo."
     },
     "overall": {
-      "allContacts": "Todos los contactos",
       "allStatuses": "Todos los estados",
       "allUsers": "Todos los usuarios",
       "columns": {
@@ -1867,15 +1874,9 @@
       "openUser": "Abrir usuario {{name}}",
       "byUser": "Por {{name}}",
       "collapse": "Contraer interacciones recientes",
-      "contactsFromClient": "Contactos del cliente seleccionado",
-      "endTime": "Hora de finalización",
       "endTimeLabel": "Hora de finalización de la interacción",
-      "endTimePlaceholder": "Filtrar hasta esta hora de finalización",
       "expand": "Expandir interacciones recientes",
-      "startTime": "Hora de inicio",
       "startTimeLabel": "Hora de inicio de la interacción",
-      "startTimePlaceholder": "Filtrar desde esta hora de inicio",
-      "statusPlaceholder": "Estado",
       "title": "Interacciones recientes",
       "statusesLoadFailed": "No se pudieron cargar los estados de interacción. Inténtelo de nuevo."
     },
@@ -1973,7 +1974,6 @@
       },
       "drawerLoadError": "No se pueden cargar los detalles del activo en este momento. Inténtelo de nuevo.",
       "expiredSuffix": "(Vencida)",
-      "filterByType": "Filtrar por tipo",
       "inventory": {
         "subtitle": "Gestione y supervise todos los activos del cliente",
         "title": "Inventario de activos"
@@ -2000,7 +2000,6 @@
         "totalAssets": "Activos totales",
         "upcomingMaintenance": "Próximo mantenimiento"
       },
-      "typePlaceholder": "Todos los tipos de activos...",
       "types": {
         "all": "Todos los tipos de activos",
         "mobileDevice": "Dispositivo móvil",
@@ -2038,12 +2037,7 @@
     "tickets": {
       "addTicket": "Agregar ticket",
       "filters": {
-        "allAssignees": "Todos los asignados",
-        "allPriorities": "Todas las prioridades",
-        "categoryPlaceholder": "Filtrar por categoría",
-        "reset": "Restablecer",
-        "searchPlaceholder": "Buscar tickets...",
-        "statusPlaceholder": "Seleccionar estado"
+        "searchPlaceholder": "Buscar tickets..."
       },
       "loadMore": {
         "label": "Cargar más tickets",

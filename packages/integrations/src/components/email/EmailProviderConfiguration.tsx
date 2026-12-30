@@ -508,6 +508,7 @@ function EmailProviderConfigurationContent({
     return (
       <SettingsSections>
         <SettingsSection
+          wide
           title={t('configuration.header.title', { defaultValue: 'Email provider configuration' })}
           description={t('configuration.header.description', {
             defaultValue: 'Configure Gmail, Microsoft 365, or IMAP providers to receive and process inbound emails as tickets',

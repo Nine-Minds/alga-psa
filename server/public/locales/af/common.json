@@ -2146,6 +2146,10 @@
     "mixed": "Gedeeltelik geaktiveer",
     "empty": "Geen kategorieë vir e-poskennisgewings beskikbaar nie."
   },
+  "listToolbar": {
+    "filters": "Filters",
+    "removeFilter": "Verwyder filter: {{label}}"
+  },
   "listViews": {
     "columnChooser": {
       "title": "Kolomme",

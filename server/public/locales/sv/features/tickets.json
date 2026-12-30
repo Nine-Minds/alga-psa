@@ -165,23 +165,19 @@
   "createButton": "Nytt supportärende",
   "viewAll": "Visa alla ärenden",
   "myTickets": "Mina ärenden",
-  "resetFilters": "Återställ",
   "filters": {
     "allStatuses": "Alla statusar",
     "allClients": "Alla kunder",
     "unknownClient": "Okänd kund",
     "unknownContactGroup": "Okänd grupp",
-    "allTickets": "Alla ärenden",
     "sharedWithMyGroups": "Delade med mina grupper",
     "allOpen": "Alla öppna ärenden",
     "allClosed": "Alla stängda ärenden",
     "allPriorities": "Alla prioriteter",
     "search": "Sök i ärenden och kommentarer…",
-    "button": "Filter",
     "unassigned": "Ej tilldelat",
     "me": "Jag",
     "category": "Filtrera efter kategori",
-    "removeFilterChip": "Ta bort filter: {{label}}",
     "assignee": "Ansvarig",
     "allAssignees": "Alla ansvariga",
     "responseState": "Svarsstatus",
@@ -218,8 +214,7 @@
     "droppedFromLink": "Vissa filter i den här länken är ogiltiga och ignorerades.",
     "clearFilters": "Rensa filter",
     "location": "Plats",
-    "requesterLocation": "Beställarens plats",
-    "selectStatus": "Välj status"
+    "requesterLocation": "Beställarens plats"
   },
   "create": {
     "title": "Skapa supportärende",
@@ -1330,7 +1325,6 @@
       "title": "Kategorier",
       "sectionDescription": "Sortera en tavlas ärenden efter ämne. Varje kategori hör till en tavla och kan ha underkategorier.",
       "allBoards": "Alla tavlor",
-      "filterByBoard": "Filtrera efter tavla",
       "addCategory": "Lägg till kategori",
       "newCategory": "Ny kategori",
       "importStandardCategories": "Importera från standardkategorier",
@@ -2936,8 +2930,7 @@
         "schedules": "Scheman"
       },
       "deleteBlocked": "Används av {{count}} återkommande schema(n). Peka dem på en annan mall eller arkivera dem först.",
-      "allClients": "Alla kunder",
-      "clientFilter": "Alla kunder"
+      "allClients": "Alla kunder"
     },
     "status": {
       "active": "Aktiv",
@@ -3107,7 +3100,6 @@
       "new": "Nytt färdigt svar",
       "showInactive": "Visa inaktiva",
       "searchPlaceholder": "Sök på namn, kategori eller text…",
-      "searchLabel": "Sök färdiga svar",
       "allCategories": "Alla kategorier",
       "noResults": "Inga färdiga svar matchar dina filter.",
       "empty": "Inga färdiga svar ännu. Skapa ett för att återanvända det i ärendesvar.",
@@ -3441,8 +3433,7 @@
       "entryType": "Typ",
       "eventType": "Händelse",
       "source": "Källa",
-      "actorType": "Aktör",
-      "reset": "Återställ filter"
+      "actorType": "Aktör"
     },
     "columns": {
       "when": "När",

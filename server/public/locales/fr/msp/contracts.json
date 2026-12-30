@@ -711,7 +711,8 @@
       "prospectiveSeatHelp": "Les postes facturent quantité × tarif unitaire. Les modifications s'appliquent à cette limite de période de service ; les quantités et la tarification antérieures sont conservées.",
       "recurringUnits": "Postes/unités récurrents",
       "semanticsEffectiveFrom": "Modifications de tarification et de mesure du service applicables à partir du",
-      "prospectiveSemanticsHelp": "Les modifications s'appliquent à cette limite de période de service ; les quantités, la mesure et la tarification antérieures sont conservées. Changer la date recharge les paramètres applicables pour vérification."
+      "prospectiveSemanticsHelp": "Les modifications s'appliquent à cette limite de période de service ; les quantités, la mesure et la tarification antérieures sont conservées. Changer la date recharge les paramètres applicables pour vérification.",
+      "upcomingRate": "{{rate}} à partir du {{date}}"
     },
     "title": "Lignes de contrat",
     "rateProvenance": {
@@ -1259,7 +1260,6 @@
       "required": "Requis"
     },
     "search": {
-      "ariaLabel": "Rechercher des contrats clients",
       "placeholder": "Rechercher par client ou contrat..."
     },
     "tabs": {
@@ -1298,7 +1298,6 @@
       },
       "description": "Contrats dont les décisions de renouvellement sont dues dans la fenêtre sélectionnée.",
       "empty": "Aucun renouvellement à venir pour la fenêtre sélectionnée.",
-      "filterAriaLabel": "Filtrer les renouvellements à venir",
       "filterPlaceholder": "Filtrer les renouvellements à venir...",
       "openEnded": "sans échéance",
       "overdueDays": "{{count}} jours de retard",
@@ -1326,7 +1325,7 @@
         "next60": "60 prochains jours",
         "next90": "90 prochains jours"
       },
-      "windowPlaceholder": "Sélectionnez la fenêtre de renouvellement"
+      "windowName": "Période de renouvellement"
     },
     "values": {
       "mixedFrequency": "Mixte"
@@ -1356,7 +1355,6 @@
     },
     "loading": "Chargement des modèles...",
     "search": {
-      "ariaLabel": "Rechercher des modèles de contrat",
       "placeholder": "Rechercher des modèles..."
     },
     "status": {
@@ -2620,6 +2618,7 @@
       "title": "Notes de simulation",
       "scheduleWithoutFixedFee": "{{period}} : le tarif programmé de {{rate}} n'a rien changé sur {{line}}. Un calendrier tarifaire remplace un forfait, et cette ligne n'en a aucun : ses services sont facturés à l'unité ou sont des produits tarifés individuellement.",
       "scheduleWithoutService": "{{period}} : le tarif programmé de {{rate}} n'a rien changé sur {{line}}. La ligne n'a aucun service sur lequel facturer le forfait, donc rien n'est facturé à ce tarif.",
+      "missingPrice": "{{serviceName}} n'a aucun prix en {{currencyCode}} pour la période {{period}} et en est donc exclu. Ajoutez un tarif au catalogue ou au service pour l'inclure.",
       "unnamedLine": "Ligne de contrat"
     },
     "emptyScenario": {

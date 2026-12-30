@@ -711,7 +711,8 @@
       "prospectiveSeatHelp": "Os postos faturam quantidade × taxa unitária. As alterações se aplicam no limite deste período de serviço; as quantidades e os preços anteriores são preservados.",
       "recurringUnits": "Postos/unidades recorrentes",
       "semanticsEffectiveFrom": "Alterações de preços e medição do serviço em vigor a partir de",
-      "prospectiveSemanticsHelp": "As alterações se aplicam no limite deste período de serviço; as quantidades, a medição e os preços anteriores são preservados. Alterar a data recarrega as configurações aplicáveis para revisão."
+      "prospectiveSemanticsHelp": "As alterações se aplicam no limite deste período de serviço; as quantidades, a medição e os preços anteriores são preservados. Alterar a data recarrega as configurações aplicáveis para revisão.",
+      "upcomingRate": "{{rate}} a partir de {{date}}"
     },
     "title": "Linhas de contrato",
     "rateProvenance": {
@@ -1259,7 +1260,6 @@
       "required": "Obrigatório"
     },
     "search": {
-      "ariaLabel": "Pesquisar contratos de clientes",
       "placeholder": "Pesquise por cliente ou contrato..."
     },
     "tabs": {
@@ -1298,7 +1298,6 @@
       },
       "description": "Contratos com decisões de renovação com vencimento na janela selecionada.",
       "empty": "Não há renovações futuras para a janela selecionada.",
-      "filterAriaLabel": "Filtre as próximas renovações",
       "filterPlaceholder": "Filtrar as próximas renovações...",
       "openEnded": "sem data de fim",
       "overdueDays": "{{count}} dias em atraso",
@@ -1326,7 +1325,7 @@
         "next60": "Próximos 60 dias",
         "next90": "Próximos 90 dias"
       },
-      "windowPlaceholder": "Selecione a janela de renovação"
+      "windowName": "Período de renovação"
     },
     "values": {
       "mixedFrequency": "Mista"
@@ -1356,7 +1355,6 @@
     },
     "loading": "Carregando modelos...",
     "search": {
-      "ariaLabel": "Pesquisar modelos de contrato",
       "placeholder": "Pesquisar modelos..."
     },
     "status": {
@@ -2620,6 +2618,7 @@
       "title": "Notas da simulação",
       "scheduleWithoutFixedFee": "{{period}}: a tarifa programada de {{rate}} não alterou nada em {{line}}. Um plano de preços substitui uma taxa fixa, e esta linha não tem nenhuma: os seus serviços são faturados por unidade ou são produtos com preço individual.",
       "scheduleWithoutService": "{{period}}: a tarifa programada de {{rate}} não alterou nada em {{line}}. A linha não tem nenhum serviço sobre o qual faturar a taxa, portanto nada é faturado com essa tarifa.",
+      "missingPrice": "{{serviceName}} não tem preço em {{currencyCode}} para o período {{period}}, por isso é omitido nesse período. Adicione uma tarifa de catálogo ou de serviço para o incluir.",
       "unnamedLine": "Linha de contrato"
     },
     "emptyScenario": {

@@ -711,7 +711,8 @@
       "prospectiveSeatHelp": "Stanowiska są rozliczane jako ilość × stawka jednostkowa. Zmiany obowiązują od tej granicy okresu usługi; wcześniejsze ilości i ceny pozostają bez zmian.",
       "recurringUnits": "Cykliczne stanowiska/jednostki",
       "semanticsEffectiveFrom": "Zmiany cen i sposobu pomiaru usługi obowiązują od",
-      "prospectiveSemanticsHelp": "Zmiany obowiązują od tej granicy okresu usługi; wcześniejsze ilości, sposób pomiaru i ceny pozostają bez zmian. Zmiana daty ponownie wczytuje obowiązujące ustawienia do przeglądu."
+      "prospectiveSemanticsHelp": "Zmiany obowiązują od tej granicy okresu usługi; wcześniejsze ilości, sposób pomiaru i ceny pozostają bez zmian. Zmiana daty ponownie wczytuje obowiązujące ustawienia do przeglądu.",
+      "upcomingRate": "{{rate}} od {{date}}"
     },
     "title": "Linie kontraktowe",
     "rateProvenance": {
@@ -1259,7 +1260,6 @@
       "required": "Wymagane"
     },
     "search": {
-      "ariaLabel": "Wyszukaj umowy klienta",
       "placeholder": "Wyszukaj według klienta lub umowy..."
     },
     "tabs": {
@@ -1298,7 +1298,6 @@
       },
       "description": "Umowy z decyzjami o odnowieniu przypadającymi w wybranym oknie.",
       "empty": "Brak nadchodzących odnowień dla wybranego okna.",
-      "filterAriaLabel": "Filtruj nadchodzące odnowienia",
       "filterPlaceholder": "Filtruj nadchodzące odnowienia...",
       "openEnded": "bezterminowo",
       "overdueDays": "{{count}} dni po terminie",
@@ -1326,7 +1325,7 @@
         "next60": "Następne 60 dni",
         "next90": "Następne 90 dni"
       },
-      "windowPlaceholder": "Wybierz okno odnowienia"
+      "windowName": "Okres odnowienia"
     },
     "values": {
       "mixedFrequency": "Mieszana"
@@ -1356,7 +1355,6 @@
     },
     "loading": "Ładowanie szablonów...",
     "search": {
-      "ariaLabel": "Wyszukaj szablony umów",
       "placeholder": "Wyszukaj szablony..."
     },
     "status": {
@@ -2630,6 +2628,7 @@
       "title": "Uwagi do symulacji",
       "scheduleWithoutFixedFee": "{{period}}: zaplanowana stawka {{rate}} nic nie zmieniła w {{line}}. Harmonogram cen zastępuje opłatę stałą, a ta linia jej nie ma — jej usługi są rozliczane za jednostkę lub są produktami wycenianymi osobno.",
       "scheduleWithoutService": "{{period}}: zaplanowana stawka {{rate}} nic nie zmieniła w {{line}}. Linia nie ma usługi, na której można rozliczyć opłatę, więc nic nie jest fakturowane w tej stawce.",
+      "missingPrice": "Brak ceny w walucie {{currencyCode}} dla pozycji {{serviceName}} w okresie {{period}}, dlatego została w nim pominięta. Dodaj stawkę w katalogu lub dla usługi, aby ją uwzględnić.",
       "unnamedLine": "Linia umowy"
     },
     "emptyScenario": {

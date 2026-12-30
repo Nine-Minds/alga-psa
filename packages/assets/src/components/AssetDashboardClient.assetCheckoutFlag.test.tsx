@@ -27,7 +27,10 @@ const mockBulkCheckOut = vi.fn();
 const mockBulkCheckIn = vi.fn();
 const mockUseFeatureFlag = vi.fn((..._args: unknown[]) => ({ enabled: false, loading: false, error: null, resolved: true }));
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 
 vi.mock('./custody/CustodyBadge', () => ({ useCustodyBadges: () => new Map(), CustodyBadge: () => null }));
 vi.mock('./warranty/RmaBadge', () => ({ useRmaBadges: () => new Map(), RmaBadge: () => null }));
@@ -84,6 +87,7 @@ vi.mock('../context/AssetCrossFeatureContext', () => ({
 // (the real hook reaches the server actions and the auth stack).
 vi.mock('@alga-psa/list-views/hooks', () => ({
   useListViews: () => ({ isLoading: false, views: [] }),
+  useOpenedListViews: () => ({ address: new URLSearchParams(window.location.search), hasFilters: false }),
 }));
 vi.mock('@alga-psa/list-views/components', () => ({ ListViewPicker: () => null }));
 vi.mock('./QuickAddAsset', () => ({ QuickAddAsset: () => null }));
@@ -107,6 +111,8 @@ const stableT = (key: string, options?: Record<string, unknown>) => {
 const stableTranslation = { t: stableT };
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useOptionalI18n: () => null,
   useTranslation: () => stableTranslation,
 }));
 
@@ -351,6 +357,9 @@ async function selectRows(...ids: string[]) {
 
 const UUID_REGEX = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
+
 describe('AssetDashboardClient asset-checkout flag (S36)', () => {
   beforeEach(() => {
     mockListAssets.mockReset();
@@ -379,9 +388,9 @@ describe('AssetDashboardClient asset-checkout flag (S36)', () => {
     expect(document.getElementById('column-toggle-held_by')).toBeNull();
     expect(document.getElementById('column-toggle-due')).toBeNull();
     expect(screen.queryByText('Held by')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('holder-kind-filter-select')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('overdue-filter-select')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('acceptance-filter-select')).not.toBeInTheDocument();
+    expect(document.getElementById('assets-filter-holder-kind')).toBeNull();
+    expect(document.getElementById('assets-filter-overdue')).toBeNull();
+    expect(document.getElementById('assets-filter-acceptance')).toBeNull();
 
     await selectRows('a1');
     expect(document.getElementById('bulk-action-assign')).not.toBeNull();
@@ -444,13 +453,13 @@ describe('AssetDashboardClient asset-checkout flag (S36)', () => {
     setFlag(true);
     await renderDashboard();
 
-    await act(async () => { fireEvent.change(screen.getByLabelText('holder-kind-filter-select'), { target: { value: 'location' } }); });
+    await act(async () => { fireEvent.change(screen.getByLabelText('assets-filter-holder-kind'), { target: { value: 'location' } }); });
     await waitFor(() => expect((mockListAssets.mock.calls.at(-1)?.[0] as AssetQueryParams).holder_kind).toBe('location'));
 
-    await act(async () => { fireEvent.change(screen.getByLabelText('overdue-filter-select'), { target: { value: 'overdue' } }); });
+    await act(async () => { fireEvent.click(document.getElementById('assets-filter-overdue')!); });
     await waitFor(() => expect((mockListAssets.mock.calls.at(-1)?.[0] as AssetQueryParams).checkout_overdue).toBe(true));
 
-    await act(async () => { fireEvent.change(screen.getByLabelText('acceptance-filter-select'), { target: { value: 'pending' } }); });
+    await act(async () => { fireEvent.change(screen.getByLabelText('assets-filter-acceptance'), { target: { value: 'pending' } }); });
     await waitFor(() => expect((mockListAssets.mock.calls.at(-1)?.[0] as AssetQueryParams).checkout_acceptance_state).toBe('pending'));
 
     const last = mockListAssets.mock.calls.at(-1)?.[0] as AssetQueryParams;

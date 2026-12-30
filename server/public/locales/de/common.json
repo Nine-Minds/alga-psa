@@ -2144,6 +2144,10 @@
     "mixed": "Teilweise aktiviert",
     "empty": "Keine E-Mail-Benachrichtigungskategorien verfügbar."
   },
+  "listToolbar": {
+    "filters": "Filter",
+    "removeFilter": "Filter entfernen: {{label}}"
+  },
   "listViews": {
     "columnChooser": {
       "title": "Spalten",

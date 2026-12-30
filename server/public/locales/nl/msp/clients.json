@@ -44,8 +44,6 @@
     "all": "Alle levenscyclusfasen"
   },
   "clientsPage": {
-    "filterByLifecycle": "Filteren op levenscyclus",
-    "lifecycleFilterLabel": "Levenscyclusfilter",
     "title": "Klantenpagina",
     "description": "Hoofdbeheerpagina voor klanten met zoeken, filters en klantenraster/lijstweergave",
     "searchPlaceholder": "Zoek klanten, notities, documenten en interacties",
@@ -58,8 +56,6 @@
     "individuals": "Individuen",
     "filterByStatus": "Filter op status",
     "filterByType": "Filter op type",
-    "statusFilterLabel": "Statusfilter",
-    "clientTypeFilterLabel": "Klanttypefilter",
     "cardsView": "Kaarten",
     "tableView": "Tafel",
     "loadingClients": "Klanten laden...",
@@ -69,7 +65,6 @@
     "deleteSelectedClients": "Geselecteerde klanten verwijderen",
     "markAsInactive": "Markeer als inactief",
     "markShort": "Markering",
-    "reset": "Opnieuw instellen",
     "deleteResults": "Resultaten verwijderen",
     "associatedRecords": "Bijbehorende records",
     "deleteBlockedSingle": "Kan deze client niet verwijderen vanwege de volgende gekoppelde records:",
@@ -272,6 +267,10 @@
       "memberAdded": "Contactpersoon toegevoegd aan de groep",
       "memberRemoved": "Contactpersoon uit de groep verwijderd",
       "memberFailed": "De leden van de groep konden niet worden gewijzigd",
+      "defaultLabel": "Standaardgroep voor nieuwe tickets: {{name}}",
+      "defaultTooltip": "Standaardgroep voor nieuwe tickets: nieuwe tickets van deze klant worden met deze groep gedeeld. De leden krijgen de ticketmails en kunnen de tickets openen in het portaal.",
+      "defaultSaved": "Standaardcontactgroep bijgewerkt",
+      "defaultFailed": "Standaardcontactgroep opslaan mislukt",
       "deleteTitle": "‘{{name}}’ verwijderen?",
       "deleteUnused": "Deze groep wordt nergens gebruikt.",
       "deleteMembers_one": "{{count}} contactpersoon wordt uit de groep verwijderd:",
@@ -286,6 +285,7 @@
       "deleteTickets_few": "De groep wordt uit {{count}} tickets verwijderd.",
       "deleteTickets_many": "De groep wordt uit {{count}} tickets verwijderd.",
       "deleteTickets_other": "De groep wordt uit {{count}} tickets verwijderd.",
+      "deleteDefault": "Dit is de standaardgroep van de klant. Nieuwe tickets worden daarna niet meer automatisch met een groep gedeeld.",
       "deletePortalNote": "Leden die door geen andere groep worden beperkt, zien alle tickets, apparaten en projecten van deze klant in het klantenportaal.",
       "deleteSharedRequestsNote": "Leden zien elkaars serviceaanvragen niet meer, tenzij een andere groep ze deelt.",
       "deleteAllRequestsNote": "Leden zien dan alleen nog hun eigen serviceaanvragen en die van medewerkers die aan hen rapporteren, tenzij een andere groep meer deelt.",
@@ -336,6 +336,18 @@
       "serviceRequestSummary": "Serviceaanvragen: {{serviceRequests}}",
       "serviceRequestSummaryClient": "Hele bedrijf",
       "serviceRequestSummaryContact": "Eigen en team"
+    },
+    "defaultContactGroup": {
+      "label": "Standaardcontactgroep",
+      "help": "Nieuwe tickets van deze klant worden met deze groep gedeeld. De leden krijgen de ticketmails en kunnen de tickets openen in het portaal.",
+      "none": "Geen",
+      "option_one": "{{name}} ({{count}} lid)",
+      "option_few": "{{name}} ({{count}} leden)",
+      "option_many": "{{name}} ({{count}} leden)",
+      "option_other": "{{name}} ({{count}} leden)",
+      "nobodyNotified": "Niemand krijgt een melding",
+      "empty": "Deze klant heeft nog geen contactgroepen.",
+      "openGroups": "Contactgroepen openen"
     },
     "assets": "Assets",
     "documents": "Documenten",
@@ -1883,11 +1895,7 @@
       "addInteraction": "Interactie toevoegen",
       "newInteraction": "Nieuwe interactie",
       "allTypes": "Alle typen",
-      "applyFilters": "Filters toepassen",
       "endDate": "Einddatum",
-      "filter": "Filteren",
-      "filterDialogTitle": "Interacties filteren",
-      "reset": "Resetten",
       "searchPlaceholder": "Interacties zoeken",
       "startDate": "Startdatum",
       "title": "Interacties",
@@ -1896,7 +1904,6 @@
       "typesLoadFailed": "Interactietypen konden niet worden geladen. Probeer het opnieuw."
     },
     "overall": {
-      "allContacts": "Alle contacten",
       "allStatuses": "Alle statussen",
       "allUsers": "Alle gebruikers",
       "columns": {
@@ -1917,15 +1924,9 @@
       "openUser": "Gebruiker {{name}} openen",
       "byUser": "Door {{name}}",
       "collapse": "Recente interacties samenvouwen",
-      "contactsFromClient": "Contacten van de geselecteerde klant",
-      "endTime": "Eindtijd",
       "endTimeLabel": "Eindtijd interactie",
-      "endTimePlaceholder": "Filteren tot deze eindtijd",
       "expand": "Recente interacties uitvouwen",
-      "startTime": "Starttijd",
       "startTimeLabel": "Starttijd interactie",
-      "startTimePlaceholder": "Filteren vanaf deze starttijd",
-      "statusPlaceholder": "Status",
       "title": "Recente interacties",
       "statusesLoadFailed": "Interactiestatussen konden niet worden geladen. Probeer het opnieuw."
     },
@@ -2023,7 +2024,6 @@
       },
       "drawerLoadError": "Kan assetdetails momenteel niet laden. Probeer het opnieuw.",
       "expiredSuffix": "(Verlopen)",
-      "filterByType": "Filteren op type",
       "inventory": {
         "subtitle": "Beheer en volg alle assets van de klant",
         "title": "Assetinventaris"
@@ -2050,7 +2050,6 @@
         "totalAssets": "Totaal aantal assets",
         "upcomingMaintenance": "Aankomend onderhoud"
       },
-      "typePlaceholder": "Alle assettypen...",
       "types": {
         "all": "Alle assettypen",
         "mobileDevice": "Mobiel apparaat",
@@ -2088,12 +2087,7 @@
     "tickets": {
       "addTicket": "Ticket toevoegen",
       "filters": {
-        "allAssignees": "Alle toegewezen personen",
-        "allPriorities": "Alle prioriteiten",
-        "categoryPlaceholder": "Filteren op categorie",
-        "reset": "Resetten",
-        "searchPlaceholder": "Tickets zoeken...",
-        "statusPlaceholder": "Status selecteren"
+        "searchPlaceholder": "Tickets zoeken..."
       },
       "loadMore": {
         "label": "Meer tickets laden",

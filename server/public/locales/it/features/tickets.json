@@ -189,23 +189,19 @@
   "createButton": "Nuovo ticket di supporto",
   "viewAll": "Mostra tutti i ticket",
   "myTickets": "I miei ticket",
-  "resetFilters": "Reimposta",
   "filters": {
     "allStatuses": "Tutti gli stati",
     "allClients": "Tutti i clienti",
     "unknownClient": "Cliente sconosciuto",
     "unknownContactGroup": "Gruppo sconosciuto",
-    "allTickets": "Tutti i ticket",
     "sharedWithMyGroups": "Condivisi con i miei gruppi",
     "allOpen": "Tutti i ticket aperti",
     "allClosed": "Tutti i ticket chiusi",
     "allPriorities": "Tutte le priorità",
     "search": "Cerca ticket e commenti...",
-    "button": "Filtri",
     "unassigned": "Non assegnato",
     "me": "Io",
     "category": "Filtra per categoria",
-    "removeFilterChip": "Rimuovi filtro: {{label}}",
     "assignee": "Assegnatario",
     "allAssignees": "Tutti gli assegnatari",
     "responseState": "Stato risposta",
@@ -242,8 +238,7 @@
     "droppedFromLink": "Alcuni filtri di questo link non sono validi e sono stati ignorati.",
     "clearFilters": "Pulisci filtri",
     "location": "Sede",
-    "requesterLocation": "Sede del richiedente",
-    "selectStatus": "Seleziona stato"
+    "requesterLocation": "Sede del richiedente"
   },
   "create": {
     "title": "Crea ticket di supporto",
@@ -1434,7 +1429,6 @@
       "title": "Categorie",
       "sectionDescription": "Ordina i ticket di una bacheca per argomento. Ogni categoria appartiene a una bacheca e può avere sottocategorie.",
       "allBoards": "Tutte le bacheche",
-      "filterByBoard": "Filtra per bacheca",
       "addCategory": "Aggiungi categoria",
       "newCategory": "Nuova categoria",
       "importStandardCategories": "Importa dalle categorie standard",
@@ -3074,8 +3068,7 @@
         "schedules": "Pianificazioni"
       },
       "deleteBlocked": "Usato da {{count}} pianificazione/i ricorrente/i. Assegna prima un altro modello o archiviale.",
-      "allClients": "Tutti i clienti",
-      "clientFilter": "Tutti i clienti"
+      "allClients": "Tutti i clienti"
     },
     "status": {
       "active": "Attivo",
@@ -3245,7 +3238,6 @@
       "new": "Nuova risposta predefinita",
       "showInactive": "Mostra inattive",
       "searchPlaceholder": "Cerca per nome, categoria o testo…",
-      "searchLabel": "Cerca risposte predefinite",
       "allCategories": "Tutte le categorie",
       "noResults": "Nessuna risposta predefinita corrisponde ai filtri.",
       "empty": "Ancora nessuna risposta predefinita. Creane una per riutilizzarla nelle risposte ai ticket.",
@@ -3579,8 +3571,7 @@
       "entryType": "Tipo",
       "eventType": "Evento",
       "source": "Origine",
-      "actorType": "Autore",
-      "reset": "Reimposta filtri"
+      "actorType": "Autore"
     },
     "columns": {
       "when": "Quando",

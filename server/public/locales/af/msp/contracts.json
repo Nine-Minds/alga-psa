@@ -711,7 +711,8 @@
       "prospectiveSeatHelp": "Gebruikersplekke word teen die hoeveelheid × eenheidstarief gefaktureer. Wysigings geld vanaf die begin van hierdie dienstydperk. Vorige hoeveelhede en pryse bly behoue.",
       "recurringUnits": "Herhalende gebruikersplekke/eenhede",
       "semanticsEffectiveFrom": "Wysigings aan dienspryse en meetmetodes geld vanaf",
-      "prospectiveSemanticsHelp": "Wysigings geld vanaf die begin van hierdie dienstydperk. Vorige hoeveelhede, meetmetodes en pryse bly behoue. As u die datum verander, word die toepaslike instellings vir hersiening herlaai."
+      "prospectiveSemanticsHelp": "Wysigings geld vanaf die begin van hierdie dienstydperk. Vorige hoeveelhede, meetmetodes en pryse bly behoue. As u die datum verander, word die toepaslike instellings vir hersiening herlaai.",
+      "upcomingRate": "{{rate}} geld vanaf {{date}}"
     },
     "title": "Kontrakreëls",
     "rateProvenance": {
@@ -1259,7 +1260,6 @@
       "required": "Vereis"
     },
     "search": {
-      "ariaLabel": "Soek kliëntkontrakte",
       "placeholder": "Soek volgens kliënt of kontrak..."
     },
     "tabs": {
@@ -1298,7 +1298,6 @@
       },
       "description": "Kontrakte waaroor ’n hernuwingsbesluit binne die gekose tydperk geneem moet word.",
       "empty": "Geen komende hernuwings vir die gekose tydperk nie.",
-      "filterAriaLabel": "Filtreer komende hernuwings",
       "filterPlaceholder": "Filtreer komende hernuwings...",
       "openEnded": "sonder einddatum",
       "overdueDays": "Dae ná die sperdatum: {{count}}",
@@ -1326,7 +1325,7 @@
         "next60": "Volgende 60 dae",
         "next90": "Volgende 90 dae"
       },
-      "windowPlaceholder": "Kies hernuwingsvenster"
+      "windowName": "Hernuwingstydperk"
     },
     "values": {
       "mixedFrequency": "Gemeng"
@@ -1356,7 +1355,6 @@
     },
     "loading": "Laai sjablone...",
     "search": {
-      "ariaLabel": "Soek kontraksjablone",
       "placeholder": "Soek sjablone..."
     },
     "status": {
@@ -2644,6 +2642,7 @@
       "title": "Simulasienotas",
       "scheduleWithoutFixedFee": "{{period}}: Die geskeduleerde tarief van {{rate}} het niks aan {{line}} verander nie. ’n Prysskedule vervang ’n vaste fooi en hierdie reël het geen vaste fooi nie. Die dienste word per eenheid gefaktureer of is produkte met individuele pryse.",
       "scheduleWithoutService": "{{period}}: Die geskeduleerde tarief van {{rate}} het niks aan {{line}} verander nie. Die reël het geen diens waarteen die fooi gefaktureer kan word nie. Niks word dus teen dié tarief gefaktureer nie.",
+      "missingPrice": "{{serviceName}} het geen prys in {{currencyCode}} vir die tydperk {{period}} nie en word dus daar weggelaat. Voeg ’n katalogus- of dienstarief by om dit in te sluit.",
       "unnamedLine": "Kontrakreël"
     },
     "explanation": {

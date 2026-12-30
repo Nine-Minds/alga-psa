@@ -711,7 +711,8 @@
       "prospectiveSeatHelp": "Seats bill quantity × unit rate. Changes apply at this service-period boundary; earlier quantities and pricing are preserved.",
       "recurringUnits": "Recurring seats/units",
       "semanticsEffectiveFrom": "Service pricing and measurement changes effective from",
-      "prospectiveSemanticsHelp": "Changes apply at this service-period boundary; earlier quantities, measurement and pricing are preserved. Changing the date reloads the applicable settings for review."
+      "prospectiveSemanticsHelp": "Changes apply at this service-period boundary; earlier quantities, measurement and pricing are preserved. Changing the date reloads the applicable settings for review.",
+      "upcomingRate": "{{rate}} starts {{date}}"
     },
     "title": "Contract lines",
     "rateProvenance": {
@@ -1259,7 +1260,6 @@
       "required": "Required"
     },
     "search": {
-      "ariaLabel": "Search client contracts",
       "placeholder": "Search by client or contract..."
     },
     "tabs": {
@@ -1298,7 +1298,6 @@
       },
       "description": "Contracts with renewal decisions due within the selected window.",
       "empty": "No upcoming renewals for the selected window.",
-      "filterAriaLabel": "Filter upcoming renewals",
       "filterPlaceholder": "Filter upcoming renewals...",
       "openEnded": "open-ended",
       "overdueDays": "{{count}} days overdue",
@@ -1326,7 +1325,7 @@
         "next60": "Next 60 days",
         "next90": "Next 90 days"
       },
-      "windowPlaceholder": "Select renewal window"
+      "windowName": "Renewal window"
     },
     "values": {
       "mixedFrequency": "Mixed"
@@ -1356,7 +1355,6 @@
     },
     "loading": "Loading templates...",
     "search": {
-      "ariaLabel": "Search contract templates",
       "placeholder": "Search templates..."
     },
     "status": {
@@ -2644,6 +2642,7 @@
       "title": "Simulation notes",
       "scheduleWithoutFixedFee": "{{period}}: the scheduled {{rate}} rate changed nothing on {{line}}. A pricing schedule replaces a fixed fee, and this line has none to replace — its services bill per unit or are products priced individually.",
       "scheduleWithoutService": "{{period}}: the scheduled {{rate}} rate changed nothing on {{line}}. The line has no service to bill the fee on, so nothing is invoiced at that rate.",
+      "missingPrice": "{{serviceName}} has no {{currencyCode}} price for {{period}}, so it is omitted there. Add a catalog or service rate to include it.",
       "unnamedLine": "Contract line"
     },
     "explanation": {

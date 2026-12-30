@@ -176,14 +176,14 @@
       "teamsMeetingGenerated": "Microsoft Teams-vergadering aangemaakt"
     },
     "filters": {
-      "statusLabel": "Filter op status",
       "statusOptions": {
         "all": "Alle",
         "pending": "In behandeling",
         "approved": "Goedgekeurd",
         "declined": "Afgewezen",
         "cancelled": "Geannuleerd"
-      }
+      },
+      "status": "Status"
     },
     "fallbacks": {
       "invalidDateTime": "Ongeldige datum/tijd"

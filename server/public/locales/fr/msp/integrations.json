@@ -860,7 +860,8 @@
             "scheduled": "Planifiées"
           },
           "title": "Historique de synchronisation",
-          "description": "Chaque exécution de synchronisation et ce qu'elle a modifié. Filtrez la liste et exportez-la au format CSV."
+          "description": "Chaque exécution de synchronisation et ce qu'elle a modifié. Filtrez la liste et exportez-la au format CSV.",
+          "previewsHidden": "Prévisualisations masquées"
         },
         "lastRun": {
           "columns": {
@@ -5055,8 +5056,7 @@
           "filter": {
             "surfaceLabel": "Surface",
             "surfaceAll": "Toutes les surfaces",
-            "actionLabel": "Id d'action",
-            "actionPlaceholder": "p. ex. assign_ticket"
+            "actionLabel": "Id d'action"
           },
           "surface": {
             "bot": "Bot",
@@ -5401,7 +5401,25 @@
           "dangerTitle": "Déconnecter Xero"
         },
         "connectNeedsAttention": "L’autorisation Xero est terminée, mais la connexion nécessite encore une intervention. La synchronisation reste suspendue.",
-        "credentialsStoredDescription": "L’identifiant et le secret client sont stockés de manière sécurisée."
+        "credentialsStoredDescription": "L’identifiant et le secret client sont stockés de manière sécurisée.",
+        "ownApp": {
+          "description": "AlgaPSA se connecte via une application Xero qui appartient à votre entreprise. Configurez-la une fois, puis cliquez sur “Connecter Xero”.",
+          "stepsTitle": "Configurer votre application Xero",
+          "stepCreate": "Connectez-vous au portail développeur Xero, cliquez sur “New app” et choisissez “Web app”.",
+          "openPortal": "Ouvrir le portail développeur Xero",
+          "stepRedirect": "Saisissez le site web de votre entreprise et l'URI de redirection affiché ci-dessous, puis créez l'application.",
+          "stepCredentials": "Ouvrez la page “Configuration” de l'application, copiez l'identifiant client et générez un secret client. Xero n'affiche le secret qu'une seule fois.",
+          "stepSave": "Collez les deux valeurs dans les champs ci-dessous et enregistrez-les.",
+          "redirectUriCopied": "URI de redirection copié",
+          "redirectUriCopyFailed": "Impossible de copier l'URI de redirection."
+        },
+        "sharedApp": {
+          "title": "Application AlgaPSA partagée",
+          "optionDescription": "Vous pouvez aussi vous connecter sans votre propre application. Xero limite le nombre d'organisations que l'application partagée peut associer et peut donc refuser la connexion.",
+          "connect": "Se connecter avec l'application partagée",
+          "connectedTitle": "Application AlgaPSA partagée utilisée",
+          "connectedDescription": "Pour passer à votre propre application Xero, déconnectez d'abord Xero, puis saisissez vos identifiants ici. La nouvelle connexion ne conserve pas vos mappages actuels."
+        }
       }
     },
     "stripe": {

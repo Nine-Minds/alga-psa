@@ -214,8 +214,7 @@
     "filter": {
       "all": "Alle Benutzer",
       "active": "Aktive Benutzer",
-      "inactive": "Inaktive Benutzer",
-      "selectStatus": "Status auswählen"
+      "inactive": "Inaktive Benutzer"
     },
     "tabs": {
       "list": "Liste",
@@ -769,6 +768,10 @@
         "clientPortalVisible": {
           "label": "Im Kundenportal sichtbar",
           "help": "Wenn deaktiviert, sind dieses Board und seine Tickets für alle Kundenportal-Benutzer ausgeblendet, unabhängig von Kontaktgruppen."
+        },
+        "clientDefaultContactGroup": {
+          "label": "Neue Tickets mit der Standardkontaktgruppe des Kunden teilen",
+          "help": "Wenn deaktiviert, werden neue Tickets auf diesem Board nicht mit der Standardkontaktgruppe des Kunden geteilt. Eine im Ticket gewählte Gruppe gilt immer."
         },
         "defaultBoard": {
           "label": "Standard-Board für Tickets aus dem Kundenportal",
@@ -1345,9 +1348,7 @@
         "unknownClient": "Unbekannter Kunde"
       },
       "filter": {
-        "client": "Kunde",
-        "allClients": "Alle Kunden",
-        "clear": "Filter zurücksetzen"
+        "client": "Kunde"
       },
       "predicate": {
         "fields": {
@@ -2124,8 +2125,7 @@
       },
       "description": "Jeder Ereignistyp verfügt über eine Standardvorlage, die angepasst werden kann. Sie können die Standardvorlage verwenden oder eine benutzerdefinierte Version erstellen.",
       "filter": {
-        "languages": "Sprachen",
-        "reset": "Zurücksetzen"
+        "languages": "Sprachen"
       },
       "test": {
         "sentTo": "Test-E-Mail gesendet an {{recipient}}",
@@ -2965,6 +2965,7 @@
         "check_out": "Verknüpfung mit der Ausgabe oder Verwahrung des Assets",
         "asset_holder": "wer sie hat",
         "inbound_defaults": "Standardwerte für eingehende Tickets",
+        "contact_group_sharing": "die Einstellung, neue Tickets nicht mit der Standardkontaktgruppe des Kunden zu teilen (diese Boards kommen mit aktivierter Freigabe an)",
         "calendar": "Kalender, in dem sie stehen",
         "document_template": "Dokumentvorlage, aus der sie erstellt wurden",
         "service_request": "Bedingung zur Serviceanfrage",
@@ -4797,7 +4798,6 @@
       "unlinkSelected": "Verknüpfung ausgewählter Benutzer aufheben",
       "actionPlaceholder": "SSO-Massenaktion auswählen",
       "actionDescription": "Beim Verknüpfen wird der Anbieter zu jedem ausgewählten Benutzer hinzugefügt. Beim Aufheben der Verknüpfung wird der Anbieter entfernt, sodass der Benutzer wieder zur Passwort-/TOTP-Anmeldung zurückkehrt, bis er erneut verknüpft.",
-      "searchLabel": "Interne Benutzer suchen",
       "searchPlaceholder": "Nach E-Mail oder Name suchen",
       "noneSelected": "Noch keine Benutzer ausgewählt.",
       "selected_one": "{{count}} Benutzer ausgewählt.",
@@ -5331,9 +5331,7 @@
     },
     "filters": {
       "allResources": "Alle Ressourcen",
-      "allRoles": "Alle Rollen",
-      "selectRole": "Rolle auswählen",
-      "filterByResource": "Nach Ressource filtern"
+      "allRoles": "Alle Rollen"
     },
     "columns": {
       "resource": "Ressource",

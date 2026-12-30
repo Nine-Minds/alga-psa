@@ -503,7 +503,7 @@ const MultiUserAndTeamPicker = ({
           ) : (
             <UserMinus className="w-4 h-4 text-gray-500" />
           )}
-          <span className="text-sm">
+          <span className="truncate text-sm">
             {firstPinned
               ? firstPinned.label
               : firstUser

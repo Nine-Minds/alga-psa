@@ -16,7 +16,9 @@ const actions = vi.hoisted(() => ({
   validateCategoryDeletion: vi.fn(), deleteCategory: vi.fn(),
 }));
 const spanish = createInstance();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams(window.location.search) }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: String }),
   useTranslation: (namespace: string) => ({ t: spanish.getFixedT('es', namespace) }),
 }));
 vi.mock('@alga-psa/tickets/actions/ticketCategoryActions', () => ({

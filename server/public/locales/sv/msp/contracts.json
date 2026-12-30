@@ -711,7 +711,8 @@
       "prospectiveSeatHelp": "Användarlicenser debiteras med antal × enhetstaxa. Ändringar gäller från denna tjänsteperiodsgräns. Tidigare antal och prissättning bevaras.",
       "recurringUnits": "Återkommande användarlicenser/enheter",
       "semanticsEffectiveFrom": "Ändrad tjänsteprissättning och mätning gäller från",
-      "prospectiveSemanticsHelp": "Ändringar gäller från denna tjänsteperiodsgräns. Tidigare antal, mätning och prissättning bevaras. Om du ändrar datumet läses de tillämpliga inställningarna in på nytt för granskning."
+      "prospectiveSemanticsHelp": "Ändringar gäller från denna tjänsteperiodsgräns. Tidigare antal, mätning och prissättning bevaras. Om du ändrar datumet läses de tillämpliga inställningarna in på nytt för granskning.",
+      "upcomingRate": "{{rate}} gäller från {{date}}"
     },
     "title": "Avtalsrader",
     "rateProvenance": {
@@ -1259,7 +1260,6 @@
       "required": "Krävs"
     },
     "search": {
-      "ariaLabel": "Sök kundavtal",
       "placeholder": "Sök efter kund eller avtal…"
     },
     "tabs": {
@@ -1298,7 +1298,6 @@
       },
       "description": "Avtal där beslut om förnyelse ska fattas inom det valda intervallet.",
       "empty": "Inga kommande förnyelser för det valda intervallet.",
-      "filterAriaLabel": "Filtrera kommande förnyelser",
       "filterPlaceholder": "Filtrera kommande förnyelser…",
       "openEnded": "tills vidare",
       "overdueDays": "{{count}} dagar försenat",
@@ -1326,7 +1325,7 @@
         "next60": "Nästa 60 dagar",
         "next90": "Nästa 90 dagar"
       },
-      "windowPlaceholder": "Välj förnyelseintervall"
+      "windowName": "Förnyelseperiod"
     },
     "values": {
       "mixedFrequency": "Blandad"
@@ -1356,7 +1355,6 @@
     },
     "loading": "Läser in mallar…",
     "search": {
-      "ariaLabel": "Sök avtalsmallar",
       "placeholder": "Sök mallar…"
     },
     "status": {
@@ -2644,6 +2642,7 @@
       "title": "Simuleringsanteckningar",
       "scheduleWithoutFixedFee": "{{period}}: den schemalagda taxan {{rate}} ändrade ingenting på {{line}}. Ett prisschema ersätter en fast avgift, och den här raden har ingen – dess tjänster faktureras per enhet eller är produkter med individuellt pris.",
       "scheduleWithoutService": "{{period}}: den schemalagda taxan {{rate}} ändrade ingenting på {{line}}. Raden har ingen tjänst att fakturera avgiften på, så ingenting faktureras till den taxan.",
+      "missingPrice": "{{serviceName}} saknar pris i {{currencyCode}} för perioden {{period}} och utelämnas därför där. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
       "unnamedLine": "Avtalsrad"
     },
     "explanation": {

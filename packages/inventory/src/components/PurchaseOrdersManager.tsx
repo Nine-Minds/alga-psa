@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useCallback, useEffect } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
@@ -9,7 +8,6 @@ import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Label } from '@alga-psa/ui/components/Label';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
@@ -36,7 +34,6 @@ import {
   ListCardBody,
   ListPage,
   ListPageHeading,
-  ListToolbarRow,
   ListToolbarSurface,
 } from '@alga-psa/ui/components/ListToolbar';
 import { PoLandedCostDialog } from './PoLandedCostDialog';
@@ -60,6 +57,9 @@ import {
   type PurchaseOrderListRow,
 } from '../actions';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 type ProductOption = {
   service_id: string;
@@ -171,8 +171,6 @@ export function PurchaseOrdersManager({
   loadErrorMessage?: string;
   defaultCurrencyCode?: string;
 }) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
   const { t } = useTranslation('features/inventory');
   const { money } = useCurrencyFormat();
   const STATUS_FILTER_OPTIONS = [
@@ -194,18 +192,11 @@ export function PurchaseOrdersManager({
   };
   const statusLabel = (status?: string | null): string =>
     (status && PO_STATUS_LABELS[status]) || humanize(status);
-  const statusParam = searchParams?.get('status') ?? '';
-  const initialStatusFilter = STATUS_FILTER_OPTIONS.some((option) => option.value === statusParam)
-    ? statusParam
-    : '';
   const [pos, setPos] = useState<PurchaseOrderListRow[]>(initialPos || []);
   // Seeded from the server: a failed SSR load must read as an error, not as "no POs".
   const [loadFailed, setLoadFailed] = useState(loadError);
   const [vendors, setVendors] = useState<IVendor[]>([]);
   const [products, setProducts] = useState<ProductOption[]>([]);
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState(initialStatusFilter);
-  const [vendorFilter, setVendorFilter] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm(defaultCurrencyCode));
   const [saving, setSaving] = useState(false);
@@ -273,10 +264,6 @@ export function PurchaseOrdersManager({
     void loadVendors();
     void loadProducts();
   }, [loadVendors, loadProducts]);
-
-  useEffect(() => {
-    setStatusFilter(initialStatusFilter);
-  }, [initialStatusFilter]);
 
   const vendorName = useCallback(
     (vendorId: string) => vendors.find((v) => v.vendor_id === vendorId)?.vendor_name || vendorId,
@@ -620,13 +607,31 @@ export function PurchaseOrdersManager({
     },
   ];
 
-  const q = search.trim().toLowerCase();
-  const filtered = pos.filter((p) => {
-    if (statusFilter && p.status !== statusFilter) return false;
-    if (vendorFilter && p.vendor_id !== vendorFilter) return false;
-    if (!q) return true;
-    return p.po_number.toLowerCase().includes(q) || vendorName(p.vendor_id).toLowerCase().includes(q);
+  const list = useListController({
+    id: 'purchase-orders',
+    search: { placeholder: t('purchaseOrders.searchPlaceholder', 'Search PO number or vendor') },
+    filters: [
+      selectFilter({ key: 'status', name: t('stockUnits.filter.status', 'Status'), all: '', options: STATUS_FILTER_OPTIONS }),
+      selectFilter({
+        key: 'vendor',
+        name: t('purchaseOrders.columns.vendor', 'Vendor'),
+        all: '',
+        optionsLoadLater: true,
+        options: [
+          { value: '', label: t('purchaseOrders.allVendors', 'All vendors') },
+          ...vendors.map((v) => ({ value: v.vendor_id, label: v.vendor_name })),
+        ],
+      }),
+    ],
+    rows: pos,
+    match: (p, { search, values }) => {
+      if (values.status && p.status !== values.status) return false;
+      if (values.vendor && p.vendor_id !== values.vendor) return false;
+      const q = search.trim().toLowerCase();
+      return !q || p.po_number.toLowerCase().includes(q) || vendorName(p.vendor_id).toLowerCase().includes(q);
+    },
   });
+  const filtered = list.rows;
 
   // Money currently on order — the at-a-glance number for "what's outstanding".
   const outstanding = pos.filter((p) => OUTSTANDING_STATUSES.has(p.status));
@@ -636,19 +641,6 @@ export function PurchaseOrdersManager({
   const openTotal = canShowOpenTotal
     ? outstanding.reduce((sum, p) => sum + Number(p.total_amount ?? 0), 0)
     : 0;
-  const filtersActive = Boolean(q || statusFilter || vendorFilter);
-
-  const vendorFilterOptions = [
-    { value: '', label: t('purchaseOrders.allVendors', 'All vendors') },
-    ...vendors.map((v) => ({ value: v.vendor_id, label: v.vendor_name })),
-  ];
-
-  const clearFilters = () => {
-    setSearch('');
-    setStatusFilter('');
-    setVendorFilter('');
-    if (statusParam) router.push('/msp/inventory/purchase-orders');
-  };
 
   return (
     <ListPage edge="shell" id="purchase-orders-page">
@@ -677,40 +669,14 @@ export function PurchaseOrdersManager({
       <ListCard>
         {!loadFailed && pos.length > 0 && (
           <ListToolbarSurface>
-            <ListToolbarRow>
-              <div className="w-72">
-                <SearchInput
-                  id="purchase-orders-search"
-                  placeholder={t('purchaseOrders.searchPlaceholder', 'Search PO number or vendor')}
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  onClear={() => setSearch('')}
-                />
-              </div>
-              <div className="w-48">
-                <CustomSelect
-                  id="purchase-orders-status-filter"
-                  value={statusFilter}
-                  options={STATUS_FILTER_OPTIONS}
-                  onValueChange={setStatusFilter}
-                  placeholder={t('purchaseOrders.status.allStatuses', 'All statuses')}
-                />
-              </div>
-              <div className="w-56">
-                <CustomSelect
-                  id="purchase-orders-vendor-filter"
-                  value={vendorFilter}
-                  options={vendorFilterOptions}
-                  onValueChange={setVendorFilter}
-                  placeholder={t('purchaseOrders.allVendors', 'All vendors')}
-                />
-              </div>
-              {filtersActive && (
+            <ListFilterToolbar
+              controller={list}
+              end={list.isFiltered && (
                 <span className="text-sm text-gray-500">
                   {t('purchaseOrders.filteredCount', '{{filtered}} of {{total}}', { filtered: filtered.length, total: pos.length })}
                 </span>
               )}
-            </ListToolbarRow>
+            />
           </ListToolbarSurface>
         )}
         <ListCardBody className={!loadFailed && pos.length > 0 ? undefined : 'pt-list-y'}>
@@ -736,13 +702,13 @@ export function PurchaseOrdersManager({
             <EmptyState
               title={t('purchaseOrders.noMatchTitle', 'No purchase orders match')}
               action={
-                <Button id="purchase-orders-clear-filters" variant="link" onClick={clearFilters}>
+                <Button id="purchase-orders-clear-filters" variant="link" onClick={list.reset}>
                   {t('purchaseOrders.clearFilters', 'Clear filters')}
                 </Button>
               }
             />
           ) : (
-            <DataTable id="purchase-orders-table" data={filtered} columns={columns} />
+            <DataTable id="purchase-orders-table" data={filtered} columns={columns} {...list.paging} />
           )}
         </ListCardBody>
       </ListCard>

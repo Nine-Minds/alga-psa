@@ -711,7 +711,8 @@
       "prospectiveSeatHelp": "Los puestos facturan cantidad × tarifa por unidad. Los cambios se aplican en este límite del período de servicio; las cantidades y los precios anteriores se conservan.",
       "recurringUnits": "Puestos/unidades recurrentes",
       "semanticsEffectiveFrom": "Cambios de precios y medición del servicio en vigor desde",
-      "prospectiveSemanticsHelp": "Los cambios se aplican en este límite del período de servicio; las cantidades, la medición y los precios anteriores se conservan. Al cambiar la fecha se vuelve a cargar la configuración aplicable para revisarla."
+      "prospectiveSemanticsHelp": "Los cambios se aplican en este límite del período de servicio; las cantidades, la medición y los precios anteriores se conservan. Al cambiar la fecha se vuelve a cargar la configuración aplicable para revisarla.",
+      "upcomingRate": "{{rate}} a partir del {{date}}"
     },
     "title": "Líneas de contrato",
     "rateProvenance": {
@@ -1259,7 +1260,6 @@
       "required": "Obligatorio"
     },
     "search": {
-      "ariaLabel": "Buscar contratos del cliente",
       "placeholder": "Buscar por cliente o contrato..."
     },
     "tabs": {
@@ -1298,7 +1298,6 @@
       },
       "description": "Contratos con decisiones de renovación pendientes dentro de la ventana seleccionada.",
       "empty": "No hay próximas renovaciones para la ventana seleccionada.",
-      "filterAriaLabel": "Filtrar próximas renovaciones",
       "filterPlaceholder": "Filtrar próximas renovaciones...",
       "openEnded": "sin fecha de fin",
       "overdueDays": "{{count}} días de retraso",
@@ -1326,7 +1325,7 @@
         "next60": "Próximos 60 días",
         "next90": "Próximos 90 días"
       },
-      "windowPlaceholder": "Seleccione la ventana de renovación"
+      "windowName": "Periodo de renovación"
     },
     "values": {
       "mixedFrequency": "Mixta"
@@ -1356,7 +1355,6 @@
     },
     "loading": "Cargando plantillas...",
     "search": {
-      "ariaLabel": "Buscar plantillas de contrato",
       "placeholder": "Buscar plantillas..."
     },
     "status": {
@@ -2620,6 +2618,7 @@
       "title": "Notas de la simulación",
       "scheduleWithoutFixedFee": "{{period}}: la tarifa programada de {{rate}} no cambió nada en {{line}}. Un plan de precios reemplaza una cuota fija, y esta línea no tiene ninguna: sus servicios se facturan por unidad o son productos con precio individual.",
       "scheduleWithoutService": "{{period}}: la tarifa programada de {{rate}} no cambió nada en {{line}}. La línea no tiene ningún servicio sobre el que facturar la cuota, por lo que no se factura nada a esa tarifa.",
+      "missingPrice": "{{serviceName}} no tiene precio en {{currencyCode}} para el periodo {{period}}, por lo que se omite en él. Agregue una tarifa de catálogo o de servicio para incluirlo.",
       "unnamedLine": "Línea de contrato"
     },
     "emptyScenario": {

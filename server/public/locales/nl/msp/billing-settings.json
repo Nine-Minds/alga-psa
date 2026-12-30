@@ -802,9 +802,7 @@
     },
     "filters": {
       "allServiceTypes": "Alle servicetypen",
-      "serviceTypePlaceholder": "Filter op servicetype...",
       "allBillingMethods": "Alle factureringsmethoden",
-      "billingMethodPlaceholder": "Filteren op factureringsmethode...",
       "searchPlaceholder": "Zoek services op naam, SKU of beschrijving..."
     },
     "fields": {
@@ -979,7 +977,7 @@
       "inactive": "Inactief",
       "allCategories": "Alle categorieën",
       "allTypes": "Alle soorten",
-      "loading": "Laden..."
+      "status": "Status"
     },
     "table": {
       "product": "Product",

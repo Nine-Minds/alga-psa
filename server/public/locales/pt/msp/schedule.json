@@ -176,14 +176,14 @@
       "teamsMeetingGenerated": "Reunião do Microsoft Teams criada"
     },
     "filters": {
-      "statusLabel": "Filtrar por status",
       "statusOptions": {
         "all": "Todos",
         "pending": "Pendente",
         "approved": "Aprovado",
         "declined": "Recusado",
         "cancelled": "Cancelado"
-      }
+      },
+      "status": "Status"
     },
     "fallbacks": {
       "invalidDateTime": "Data/hora inválida"

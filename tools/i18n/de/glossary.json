@@ -2705,7 +2705,8 @@
       "Polling",
       "Desktop/Laptop",
       "Malware/Virus",
-      "Afrikaans"
+      "Afrikaans",
+      "Kit: {{kit}}"
     ],
     "caseInsensitive": [
       "api",

@@ -15,6 +15,20 @@ An external record is now identified by system, `realm` (the site: Jira host, `o
 - **Site from the URL.** A create request with a recognised `url` and no `realm` now stores and returns the realm the URL names: `https://github.com/acme/one/issues/42` with `external_id` `42` gives `acme/one`. This applies wherever a link is created, including `external_links` on ticket and comment create and links of ticket templates. The URL must match the system's URL template and carry the same `external_id`; otherwise `realm` stays `null`. A `realm` in the request is kept as sent. Existing links are not rewritten: one stored earlier without a site still returns `realm: null`, but the duplicate check and the lookup treat it as on the site its `url` names. `external_realm` on `GET /tickets` compares the stored realm only, so it does not find such a link.
 - **Conflicts.** A refused duplicate or second origin link on the external-links endpoints returns `409` with code `duplicate_external_link` or `origin_exists`; it used to be `400`.
 
+## 2026-12-28 — A client's default contact group
+
+**Affected endpoints:** `POST /api/v1/tickets`, `POST /api/v1/tickets/from-asset`; `/api/v1/clients/{id}/contact-groups` and `/api/v1/clients/{id}/contact-groups/{groupId}`; `GET /api/v1/clients`, `GET /api/v1/clients/{id}`; `/api/v1/boards`
+
+**Changes:**
+
+- **Contact groups.** Group create and update accept `is_client_default`, and group responses carry it. A client has at most one default: `true` moves it to this group, `false` removes it if this group holds it. An update that leaves the field out changes nothing.
+- **New tickets.** When a client has a default group and `contact_group_id` is left out of a ticket create, the ticket is shared with that group: its members get the ticket emails and can open the ticket in the client portal. Send `null` for no group; a group you name always applies. Imports with `entered_at` and tickets created by client portal users never take the default. Existing tickets do not change.
+- **Boards.** Board create, update and responses carry `use_client_default_contact_group` (default `true`). While it is `false`, new tickets on the board do not take the client's default group.
+- **Clients.** Client responses carry the read-only `default_contact_group_id`.
+- **Deleting a group.** A client's default group is refused with `409` like any group in use, and the details include `is_client_default`.
+
+**Migration note:** No client has a default group until somebody sets one, so nothing changes before that. After that, an integration that must create tickets without a group should send `contact_group_id: null`.
+
 ## 2026-12-28 — The billing cycle of a billing profile is applied
 
 **Affected endpoints:** `POST /api/v1/clients/{id}/billing-profiles`, `PATCH`, `PUT /api/v1/clients/{id}/billing-profiles/{profileId}`; every write of a contract line with `cadence_owner: client`; the periods returned by `GET /api/v1/invoices/billable-periods`; `POST /api/v1/clients/{id}/merge/preview`, `POST /api/v1/clients/{id}/merge`

@@ -214,8 +214,7 @@
     "filter": {
       "all": "Tutti gli utenti",
       "active": "Utenti attivi",
-      "inactive": "Utenti inattivi",
-      "selectStatus": "Seleziona stato"
+      "inactive": "Utenti inattivi"
     },
     "tabs": {
       "list": "Elenco",
@@ -769,6 +768,10 @@
         "clientPortalVisible": {
           "label": "Visibile nel portale clienti",
           "help": "Se disattivato, questa bacheca e i suoi ticket sono nascosti a tutti gli utenti del portale clienti, indipendentemente dai gruppi di contatti."
+        },
+        "clientDefaultContactGroup": {
+          "label": "Condividi i nuovi ticket con il gruppo di contatti predefinito del cliente",
+          "help": "Se disattivato, i nuovi ticket di questa bacheca non vengono condivisi con il gruppo di contatti predefinito del cliente. Un gruppo scelto nel ticket si applica sempre."
         },
         "defaultBoard": {
           "label": "Bacheca predefinita per i ticket del portale clienti",
@@ -1345,9 +1348,7 @@
         "unknownClient": "Cliente sconosciuto"
       },
       "filter": {
-        "client": "Cliente",
-        "allClients": "Tutti i clienti",
-        "clear": "Cancella filtro"
+        "client": "Cliente"
       },
       "predicate": {
         "fields": {
@@ -2124,8 +2125,7 @@
       },
       "description": "Ogni tipo di evento ha un modello standard che può essere personalizzato. Puoi usare il modello standard o creare una versione personalizzata.",
       "filter": {
-        "languages": "Lingue",
-        "reset": "Reimposta"
+        "languages": "Lingue"
       },
       "test": {
         "sentTo": "Email di prova inviata a {{recipient}}",
@@ -2965,6 +2965,7 @@
         "check_out": "collegamento al prestito o alla custodia dell’asset",
         "asset_holder": "chi li ha in uso",
         "inbound_defaults": "valori predefiniti dei ticket in entrata",
+        "contact_group_sharing": "la scelta di non condividere i nuovi ticket con il gruppo di contatti predefinito del cliente (queste bacheche arrivano con la condivisione attiva)",
         "calendar": "calendario in cui si trovano",
         "document_template": "modello di documento da cui sono stati creati",
         "service_request": "condizione della richiesta di servizio",
@@ -4797,7 +4798,6 @@
       "unlinkSelected": "Scollega utenti selezionati",
       "actionPlaceholder": "Seleziona l'azione SSO in blocco",
       "actionDescription": "Il collegamento aggiunge il provider a ciascun utente selezionato. Lo scollegamento rimuove il provider, quindi l'utente torna all'accesso con password/TOTP fino al prossimo collegamento.",
-      "searchLabel": "Trovi utenti interni",
       "searchPlaceholder": "Cerca per email o nome",
       "noneSelected": "Nessun utente ancora selezionato.",
       "selected_one": "{{count}} utente selezionato.",
@@ -5331,9 +5331,7 @@
     },
     "filters": {
       "allResources": "Tutte le risorse",
-      "allRoles": "Tutti i ruoli",
-      "selectRole": "Seleziona un ruolo",
-      "filterByResource": "Filtra per risorsa"
+      "allRoles": "Tutti i ruoli"
     },
     "columns": {
       "resource": "Risorsa",

@@ -711,7 +711,8 @@
       "prospectiveSeatHelp": "Plätze werden mit Menge × Einheitstarif abgerechnet. Änderungen gelten ab dieser Leistungszeitraumgrenze; frühere Mengen und Preise bleiben erhalten.",
       "recurringUnits": "Wiederkehrende Plätze/Einheiten",
       "semanticsEffectiveFrom": "Preis- und Messänderungen des Dienstes wirksam ab",
-      "prospectiveSemanticsHelp": "Änderungen gelten ab dieser Leistungszeitraumgrenze; frühere Mengen, Messweise und Preise bleiben erhalten. Bei Änderung des Datums werden die geltenden Einstellungen zur Prüfung neu geladen."
+      "prospectiveSemanticsHelp": "Änderungen gelten ab dieser Leistungszeitraumgrenze; frühere Mengen, Messweise und Preise bleiben erhalten. Bei Änderung des Datums werden die geltenden Einstellungen zur Prüfung neu geladen.",
+      "upcomingRate": "{{rate}} gilt ab {{date}}"
     },
     "title": "Vertragslinien",
     "rateProvenance": {
@@ -1259,7 +1260,6 @@
       "required": "Erforderlich"
     },
     "search": {
-      "ariaLabel": "Kundenverträge suchen",
       "placeholder": "Nach Kunde oder Vertrag suchen..."
     },
     "tabs": {
@@ -1298,7 +1298,6 @@
       },
       "description": "Verträge mit Verlängerungsentscheidungen, die innerhalb des ausgewählten Zeitraums fällig sind.",
       "empty": "Keine bevorstehenden Verlängerungen für den ausgewählten Zeitraum.",
-      "filterAriaLabel": "Bevorstehende Verlängerungen filtern",
       "filterPlaceholder": "Bevorstehende Verlängerungen filtern...",
       "openEnded": "unbefristet",
       "overdueDays": "{{count}} Tage überfällig",
@@ -1326,7 +1325,7 @@
         "next60": "Nächste 60 Tage",
         "next90": "Nächste 90 Tage"
       },
-      "windowPlaceholder": "Verlängerungszeitraum auswählen"
+      "windowName": "Verlängerungszeitraum"
     },
     "values": {
       "mixedFrequency": "Gemischt"
@@ -1356,7 +1355,6 @@
     },
     "loading": "Vorlagen werden geladen...",
     "search": {
-      "ariaLabel": "Vertragsvorlagen suchen",
       "placeholder": "Vorlagen suchen..."
     },
     "status": {
@@ -2620,6 +2618,7 @@
       "title": "Simulationshinweise",
       "scheduleWithoutFixedFee": "{{period}}: Der geplante Satz von {{rate}} hat bei {{line}} nichts verändert. Ein Preisplan ersetzt eine Pauschale, und diese Linie hat keine – ihre Services werden pro Einheit abgerechnet oder sind einzeln bepreiste Produkte.",
       "scheduleWithoutService": "{{period}}: Der geplante Satz von {{rate}} hat bei {{line}} nichts verändert. Die Linie hat keinen Service, auf dem die Pauschale abgerechnet werden kann, daher wird zu diesem Satz nichts in Rechnung gestellt.",
+      "missingPrice": "{{serviceName}} hat keinen Preis in {{currencyCode}} für den Zeitraum {{period}} und wird dort daher ausgelassen. Fügen Sie einen Katalog- oder Servicesatz hinzu, um die Position einzubeziehen.",
       "unnamedLine": "Vertragslinie"
     },
     "emptyScenario": {

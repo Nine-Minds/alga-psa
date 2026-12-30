@@ -2172,6 +2172,10 @@
     "mixed": "Częściowo włączone",
     "empty": "Brak kategorii powiadomień e-mail."
   },
+  "listToolbar": {
+    "filters": "Filtry",
+    "removeFilter": "Usuń filtr: {{label}}"
+  },
   "listViews": {
     "columnChooser": {
       "title": "Kolumny",

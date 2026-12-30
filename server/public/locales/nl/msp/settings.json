@@ -214,8 +214,7 @@
     "filter": {
       "all": "Alle gebruikers",
       "active": "Actieve gebruikers",
-      "inactive": "Inactieve gebruikers",
-      "selectStatus": "Status selecteren"
+      "inactive": "Inactieve gebruikers"
     },
     "tabs": {
       "list": "Lijst",
@@ -769,6 +768,10 @@
         "clientPortalVisible": {
           "label": "Zichtbaar in klantportaal",
           "help": "Indien uitgeschakeld zijn dit bord en de bijbehorende tickets verborgen voor alle gebruikers van het klantportaal, ongeacht contactgroepen."
+        },
+        "clientDefaultContactGroup": {
+          "label": "Nieuwe tickets delen met de standaardcontactgroep van de klant",
+          "help": "Indien uitgeschakeld worden nieuwe tickets op dit bord niet gedeeld met de standaardcontactgroep van de klant. Een groep die op het ticket is gekozen, geldt altijd."
         },
         "defaultBoard": {
           "label": "Standaardbord voor tickets uit klantportaal",
@@ -1345,9 +1348,7 @@
         "unknownClient": "Onbekende klant"
       },
       "filter": {
-        "client": "Klant",
-        "allClients": "Alle klanten",
-        "clear": "Filter wissen"
+        "client": "Klant"
       },
       "predicate": {
         "fields": {
@@ -2124,8 +2125,7 @@
       },
       "description": "Elk gebeurtenistype heeft een standaardsjabloon dat kan worden aangepast. U kunt het standaardsjabloon gebruiken of een aangepaste versie maken.",
       "filter": {
-        "languages": "Talen",
-        "reset": "Resetten"
+        "languages": "Talen"
       },
       "test": {
         "sentTo": "Test-e-mail verzonden naar {{recipient}}",
@@ -2965,6 +2965,7 @@
         "check_out": "koppeling met de uitgifte of bewaring van het asset",
         "asset_holder": "wie ze heeft",
         "inbound_defaults": "standaardwaarden voor inkomende tickets",
+        "contact_group_sharing": "de keuze om nieuwe tickets niet te delen met de standaardcontactgroep van de klant (deze borden komen aan met delen ingeschakeld)",
         "calendar": "agenda waarin ze staan",
         "document_template": "documentsjabloon waarmee ze zijn gemaakt",
         "service_request": "serviceaanvraagvoorwaarde",
@@ -4797,7 +4798,6 @@
       "unlinkSelected": "Koppeling van geselecteerde gebruikers verwijderen",
       "actionPlaceholder": "Selecteer SSO-bulkactie",
       "actionDescription": "Koppelen voegt de provider toe aan elke geselecteerde gebruiker. Ontkoppelen verwijdert de provider zodat de gebruiker terugkeert naar wachtwoord/TOTP-aanmelding totdat hij opnieuw koppelt.",
-      "searchLabel": "Interne gebruikers zoeken",
       "searchPlaceholder": "Zoek op e-mail of naam",
       "noneSelected": "Nog geen gebruikers geselecteerd.",
       "selected_one": "{{count}} gebruiker geselecteerd.",
@@ -5331,9 +5331,7 @@
     },
     "filters": {
       "allResources": "Alle resources",
-      "allRoles": "Alle rollen",
-      "selectRole": "Selecteer een rol",
-      "filterByResource": "Filteren op resource"
+      "allRoles": "Alle rollen"
     },
     "columns": {
       "resource": "Resource",

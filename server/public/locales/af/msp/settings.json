@@ -214,8 +214,7 @@
     "filter": {
       "all": "Alle gebruikers",
       "active": "Aktiewe gebruikers",
-      "inactive": "Onaktiewe gebruikers",
-      "selectStatus": "Kies status"
+      "inactive": "Onaktiewe gebruikers"
     },
     "tabs": {
       "list": "Lys",
@@ -769,6 +768,10 @@
         "clientPortalVisible": {
           "label": "Sigbaar in kliënteportaal",
           "help": "As dit afgeskakel is, word hierdie bord en sy ondersteuningskaartjies vir alle gebruikers van die kliënteportaal versteek, ongeag hul kontakgroepe."
+        },
+        "clientDefaultContactGroup": {
+          "label": "Deel nuwe ondersteuningskaartjies met die kliënt se verstekkontakgroep",
+          "help": "As dit afgeskakel is, word nuwe ondersteuningskaartjies op hierdie bord nie met die kliënt se verstekkontakgroep gedeel nie. ’n Groep wat op die kaartjie gekies word, geld altyd."
         },
         "defaultBoard": {
           "label": "Verstekbord vir ondersteuningskaartjies uit die kliënteportaal",
@@ -1345,9 +1348,7 @@
         "unknownClient": "Onbekende kliënt"
       },
       "filter": {
-        "client": "Kliënt",
-        "allClients": "Alle kliënte",
-        "clear": "Vee filter uit"
+        "client": "Kliënt"
       },
       "predicate": {
         "fields": {
@@ -2124,8 +2125,7 @@
       },
       "description": "Elke gebeurtenistipe het ’n standaardsjabloon wat u kan aanpas. U kan die standaardsjabloon gebruik of ’n pasgemaakte weergawe skep.",
       "filter": {
-        "languages": "Tale",
-        "reset": "Stel terug"
+        "languages": "Tale"
       },
       "test": {
         "sentTo": "Toetsboodskap per e-pos aan {{recipient}} gestuur.",
@@ -2965,6 +2965,7 @@
         "check_out": "skakel na die uitleen of bewaring van die bate",
         "asset_holder": "wie dit het",
         "inbound_defaults": "verstekwaardes vir inkomende kaartjies",
+        "contact_group_sharing": "die keuse om nuwe ondersteuningskaartjies nie met die kliënt se verstekkontakgroep te deel nie (hierdie borde kom aan met deling aangeskakel)",
         "calendar": "kalender waarop dit is",
         "document_template": "dokumentsjabloon waarmee dit gemaak is",
         "service_request": "diensversoekvoorwaarde",
@@ -4797,7 +4798,6 @@
       "unlinkSelected": "Ontkoppel gekose gebruikers",
       "actionPlaceholder": "Kies SSO-groepaksie",
       "actionDescription": "Koppeling voeg die verskaffer by elke gekose gebruiker. Ontkoppeling verwyder die verskaffer. Die gebruiker meld dan weer met ’n wagwoord of TOTP aan tot die volgende koppeling.",
-      "searchLabel": "Soek interne gebruikers",
       "searchPlaceholder": "Soek volgens e-posadres of naam",
       "noneSelected": "Nog geen gebruikers gekies nie.",
       "selected_one": "{{count}} gebruiker gekies.",
@@ -5331,9 +5331,7 @@
     },
     "filters": {
       "allResources": "Alle hulpbronne",
-      "allRoles": "Alle rolle",
-      "selectRole": "Kies ’n rol",
-      "filterByResource": "Filtreer volgens hulpbron"
+      "allRoles": "Alle rolle"
     },
     "columns": {
       "resource": "Hulpbron",

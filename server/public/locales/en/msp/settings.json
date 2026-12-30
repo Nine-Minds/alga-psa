@@ -214,8 +214,7 @@
     "filter": {
       "all": "All users",
       "active": "Active users",
-      "inactive": "Inactive users",
-      "selectStatus": "Select status"
+      "inactive": "Inactive users"
     },
     "tabs": {
       "list": "List",
@@ -769,6 +768,10 @@
         "clientPortalVisible": {
           "label": "Visible in client portal",
           "help": "When off, this board and its tickets are hidden from every client portal user, regardless of contact groups."
+        },
+        "clientDefaultContactGroup": {
+          "label": "Share new tickets with the client’s default contact group",
+          "help": "When off, new tickets on this board are not shared with the client’s default contact group. A group chosen on the ticket always applies."
         },
         "defaultBoard": {
           "label": "Default board for client portal tickets",
@@ -1345,9 +1348,7 @@
         "unknownClient": "Unknown client"
       },
       "filter": {
-        "client": "Client",
-        "allClients": "All clients",
-        "clear": "Clear filter"
+        "client": "Client"
       },
       "predicate": {
         "fields": {
@@ -2124,8 +2125,7 @@
       },
       "description": "Each event type has a standard template that can be customized. You can either use the standard template or create a custom version.",
       "filter": {
-        "languages": "Languages",
-        "reset": "Reset"
+        "languages": "Languages"
       },
       "test": {
         "sentTo": "Test email sent to {{recipient}}",
@@ -2965,6 +2965,7 @@
         "check_out": "link to the asset check-out or custody record",
         "asset_holder": "who holds them",
         "inbound_defaults": "inbound ticket defaults",
+        "contact_group_sharing": "the choice not to share new tickets with the client’s default contact group (these boards arrive with sharing on)",
         "calendar": "calendar they are on",
         "document_template": "document template they were made from",
         "service_request": "service request condition",
@@ -4797,7 +4798,6 @@
       "unlinkSelected": "Unlink selected users",
       "actionPlaceholder": "Select SSO bulk action",
       "actionDescription": "Linking adds the provider to each selected user. Unlinking removes the provider so the user returns to password/TOTP sign-in until they link again.",
-      "searchLabel": "Find internal users",
       "searchPlaceholder": "Search by email or name",
       "noneSelected": "No users selected yet.",
       "selected_one": "{{count}} user selected.",
@@ -5331,9 +5331,7 @@
     },
     "filters": {
       "allResources": "All resources",
-      "allRoles": "All roles",
-      "selectRole": "Select a role",
-      "filterByResource": "Filter by resource"
+      "allRoles": "All roles"
     },
     "columns": {
       "resource": "Resource",

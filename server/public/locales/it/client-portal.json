@@ -92,7 +92,6 @@
       "allTypes": "Tutti i tipi",
       "allStatuses": "Tutti gli stati"
     },
-    "clearFilters": "Rimuovi filtri",
     "columns": {
       "name": "Nome",
       "type": "Tipo",
@@ -1127,6 +1126,7 @@
       "deleteSharedRequestsNote": "I membri non vedono più le rispettive richieste di servizio, a meno che un altro gruppo non le condivida.",
       "deleteAllRequestsNote": "I membri vedono quindi solo le proprie richieste di servizio e quelle dei propri collaboratori, a meno che un altro gruppo non ne condivida altre.",
       "deleteForms": "Moduli di richiesta di servizio proposti a questo gruppo: {{count}}. Il gruppo viene rimosso da essi.",
+      "deleteDefault": "Questo è il gruppo predefinito per i nuovi ticket. In seguito non verranno più condivisi automaticamente con un gruppo.",
       "deleteTickets": "Ticket condivisi con questo gruppo: {{count}}. Il gruppo viene rimosso da essi.",
       "showMembers": "Mostra membri",
       "hideMembers": "Nascondi membri",
@@ -1207,21 +1207,11 @@
     "needsAttention": "Richiede attenzione ({{count}})",
     "lowPriority": "Priorità bassa ({{count}})",
     "filters": {
-      "title": "Filtra notifiche",
-      "description": "Seleziona i criteri per filtrare le attività di notifica.",
-      "statusLabel": "Stato",
-      "unreadOnly": "Solo non lette",
-      "showRead": "Mostra lette",
       "categoryLabel": "Categoria",
       "allCategories": "Tutte le categorie",
-      "categoryPlaceholder": "Seleziona categoria...",
       "dateRangeLabel": "Intervallo date",
       "priorityLabel": "Priorità",
-      "allPriorities": "Tutte le priorità",
-      "priorityPlaceholder": "Seleziona priorità...",
-      "reset": "Reimposta",
-      "cancel": "Annulla",
-      "apply": "Applica filtri"
+      "allPriorities": "Tutte le priorità"
     },
     "card": {
       "unread": "Non letta",

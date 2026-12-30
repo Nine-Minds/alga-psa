@@ -10,7 +10,6 @@ import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { UnitOfMeasureInput, type UnitSelection } from '@alga-psa/ui/components/UnitOfMeasureInput';
 import { listTenantUnitsOfMeasure, registerTenantUnitOfMeasure } from '@alga-psa/billing/actions/unitOfMeasureActions';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import CurrencyPicker from '@alga-psa/ui/components/CurrencyPicker';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -65,10 +64,12 @@ import {
   ListCardBody,
   ListPage,
   ListPageActions,
-  ListToolbarRow,
   ListToolbarSurface,
 } from '@alga-psa/ui/components/ListToolbar';
 import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 const BILLING_METHOD_OPTION_VALUES = ['fixed', 'hourly', 'usage'] as const;
 
@@ -107,19 +108,10 @@ const ServiceCatalogManager: React.FC = () => {
   const [deleteValidation, setDeleteValidation] = useState<DeletionValidationResult | null>(null);
   const [isDeleteValidating, setIsDeleteValidating] = useState(false);
   const [isDeleteProcessing, setIsDeleteProcessing] = useState(false);
-  // Using Service Type filter instead of categories
-  const [selectedServiceType, setSelectedServiceType] = useState<string>('all');
-  const [selectedBillingMethod, setSelectedBillingMethod] = useState<string>('all');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [searchInputValue, setSearchInputValue] = useState('');
-  const [sortBy, setSortBy] = useState<ServiceSortField>('service_name');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
   // State for tax rates - Use full ITaxRate
   const [taxRates, setTaxRates] = useState<ITaxRate[]>([]);
   const [isLoadingTaxRates, setIsLoadingTaxRates] = useState(true);
   const [errorTaxRates, setErrorTaxRates] = useState<string | null>(null);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10); // Default page size
   const [totalCount, setTotalCount] = useState(0);
   // State for rate input (display value while typing)
   const [rateInput, setRateInput] = useState<string>('');
@@ -201,13 +193,42 @@ const ServiceCatalogManager: React.FC = () => {
     [allServiceTypes, editingService?.custom_service_type_id]
   );
 
-  // Track when page changes are from user interaction vs. programmatic updates
-  const [userChangedPage, setUserChangedPage] = useState(false);
+  const list = useListController({
+    id: 'service-catalog',
+    search: {
+      placeholder: t('serviceCatalog.filters.searchPlaceholder', {
+        defaultValue: 'Search services by name, SKU, or description...',
+      }),
+    },
+    filters: [
+      selectFilter({
+        key: 'serviceType',
+        name: t('serviceCatalog.table.serviceType', { defaultValue: 'Service type' }),
+        all: 'all',
+        optionsLoadLater: true,
+        options: [
+          { value: 'all', label: t('serviceCatalog.filters.allServiceTypes', { defaultValue: 'All service types' }) },
+          ...allServiceTypes.map((type) => ({ value: type.id, label: type.name })),
+        ],
+      }),
+      selectFilter({
+        key: 'billingMethod',
+        name: t('serviceCatalog.table.billingMethod', { defaultValue: 'Billing method' }),
+        all: 'all',
+        options: [
+          { value: 'all', label: t('serviceCatalog.filters.allBillingMethods', { defaultValue: 'All billing methods' }) },
+          ...billingMethodOptions,
+        ],
+      }),
+    ],
+    defaultSort: { by: 'service_name', direction: 'asc' },
+    address: { prefix: 'services.' },
+  });
+  const { search, values, sort, page: currentPage, pageSize } = list.query;
+
   const [isLoading, setIsLoading] = useState(true);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const latestRequestRef = useRef(0);
-  const isInitialMountRef = useRef(true);
-  const isInitialSortRef = useRef(true);
   const serviceToDeleteName = useMemo(() => {
     if (!serviceToDelete) {
       return t('serviceCatalog.table.thisService', { defaultValue: 'this service' });
@@ -218,39 +239,12 @@ const ServiceCatalogManager: React.FC = () => {
     );
   }, [serviceToDelete, services, t]);
   
-  // Add effect to refetch data when page changes from user interaction
   useEffect(() => {
-    if (userChangedPage) {
-      console.log(`Current page changed to: ${currentPage}, fetching data...`);
-      fetchServices(true);
-      setUserChangedPage(false);
-    }
-  }, [currentPage, userChangedPage]);
-
-  // Add effect to refetch when filters change
-  useEffect(() => {
-    if (isInitialMountRef.current) {
-      isInitialMountRef.current = false;
-      return;
-    }
-    setCurrentPage(1);
     clearSelection();
-    fetchServices(false);
-  }, [selectedServiceType, selectedBillingMethod, searchTerm]);
-
-  // Reordering keeps the operator on the page they are reading: the row count is
-  // unchanged, so page 2 of the new order is still a page of results.
-  useEffect(() => {
-    if (isInitialSortRef.current) {
-      isInitialSortRef.current = false;
-      return;
-    }
-    clearSelection();
-    fetchServices(true);
-  }, [sortBy, sortDirection]);
+    fetchServices();
+  }, [list.query]);
 
   useEffect(() => {
-    fetchServices(false); // Initial fetch starts at page 1
     fetchCategories();
     fetchAllServiceTypes(); // Fetch service types
     fetchTaxRates(); // Fetch tax rates instead of regions
@@ -305,9 +299,6 @@ const ServiceCatalogManager: React.FC = () => {
    }
   };
 
-  // Keep track of whether we're in the middle of an update operation
-  const [isUpdatingService, setIsUpdatingService] = useState(false);
-  
   /**
    * Batched indexed aggregate for the visible services on the current page (plan §3.2).
    * One Server Action replaces N per-row calls (which Next.js serializes one by one);
@@ -333,20 +324,17 @@ const ServiceCatalogManager: React.FC = () => {
     }
   }, []);
 
-  const fetchServices = async (preservePage = false) => {
+  const fetchServices = async () => {
     const requestId = ++latestRequestRef.current;
     setIsLoading(true);
     try {
-      const pageToFetch = preservePage ? currentPage : 1;
-      const response = await getServices(pageToFetch, pageSize, {
+      const response = await getServices(currentPage, pageSize, {
         item_kind: 'service',
-        search: searchTerm.trim() || undefined,
-        custom_service_type_id: selectedServiceType === 'all' ? undefined : selectedServiceType,
-        billing_method: selectedBillingMethod === 'all'
-          ? undefined
-          : selectedBillingMethod as 'fixed' | 'hourly' | 'usage',
-        sort: sortBy,
-        order: sortDirection,
+        search: search.trim() || undefined,
+        custom_service_type_id: values.serviceType === 'all' ? undefined : values.serviceType,
+        billing_method: values.billingMethod === 'all' ? undefined : values.billingMethod,
+        sort: sort?.by as ServiceSortField,
+        order: sort?.direction,
       });
       if (requestId !== latestRequestRef.current) return;
       if (isActionMessageError(response) || isActionPermissionError(response)) {
@@ -358,10 +346,9 @@ const ServiceCatalogManager: React.FC = () => {
       setTotalCount(response.totalCount);
       setServices(response.services);
       
-      // If we're preserving the page and response came back with a different page
-      // (which could happen if the current page no longer exists after an update)
-      if (preservePage && response.page !== currentPage) {
-        setCurrentPage(response.page);
+      // The page may no longer exist after an update; the server then answers with the last one.
+      if (response.page !== currentPage) {
+        list.setPage(response.page);
       }
       
       setError(null);
@@ -396,18 +383,6 @@ const ServiceCatalogManager: React.FC = () => {
       setError(t('serviceCatalog.errors.fetchCategories', { defaultValue: 'Failed to fetch categories' }));
     }
   };
-
-  // Add effect to monitor services changes and maintain pagination
-  useEffect(() => {
-    if (isUpdatingService) {
-      console.log(`Service update detected, preserving page at: ${currentPage}`);
-      // Wait for next render cycle to ensure page is preserved
-      const timer = setTimeout(() => {
-        setIsUpdatingService(false);
-      }, 0);
-      return () => clearTimeout(timer);
-    }
-  }, [services, isUpdatingService, currentPage]);
 
   const handleUpdateService = async () => {
     if (!editingService) return;
@@ -499,9 +474,6 @@ const ServiceCatalogManager: React.FC = () => {
     prices: Array<{ currency_code: string; rate: number }>,
     effectiveDate?: string,
   ) => {
-    // Store the current page before updating service and fetching new data
-    const pageBeforeUpdate = currentPage;
-
     try {
       // First close the dialog to avoid UI jumps
       setIsEditDialogOpen(false);
@@ -527,13 +499,7 @@ const ServiceCatalogManager: React.FC = () => {
         await updateServicePricing(service.service_id, service, prices);
       }
 
-      // Fetch updated services with flag to preserve page
-      await fetchServices(true);
-
-      // Force the page to stay at the previous value
-      setTimeout(() => {
-        setCurrentPage(pageBeforeUpdate);
-      }, 50);
+      await fetchServices();
 
       setError(null);
     } catch (error) {
@@ -573,23 +539,13 @@ const ServiceCatalogManager: React.FC = () => {
   }, []);
 
   const handleDeleteService = async (serviceId: string) => {
-    // Store the current page before opening the dialog
-    const currentPageBeforeDialog = currentPage;
-    
     setServiceToDelete(serviceId);
     setIsDeleteDialogOpen(true);
     void runDeleteValidation(serviceId);
-    
-    // Ensure the current page is preserved
-    setCurrentPage(currentPageBeforeDialog);
   };
 
   const confirmDeleteService = async () => {
     if (!serviceToDelete) return;
-    
-    // Store current page
-    const pageBeforeDelete = currentPage;
-    console.log(`Deleting service from page: ${pageBeforeDelete}`);
 
     try {
       setIsDeleteProcessing(true);
@@ -606,14 +562,7 @@ const ServiceCatalogManager: React.FC = () => {
         return;
       }
       
-      // Fetch services with page preservation
-      await fetchServices(true);
-      
-      // Force the page to stay at the previous value
-      console.log(`Forcing page back to: ${pageBeforeDelete}`);
-      setTimeout(() => {
-        setCurrentPage(pageBeforeDelete);
-      }, 50);
+      await fetchServices();
       
       setError(null);
       resetDeleteState();
@@ -634,7 +583,7 @@ const ServiceCatalogManager: React.FC = () => {
     setIsDeleteProcessing(true);
     try {
       await updateService(serviceToDelete, { is_active: false });
-      await fetchServices(true);
+      await fetchServices();
       setError(null);
       resetDeleteState();
     } catch (error) {
@@ -645,34 +594,13 @@ const ServiceCatalogManager: React.FC = () => {
     }
   };
  
-  // Handler for DataTable page changes
-  // The useCallback ensures stable reference but we need to prevent circular updates
-  const handlePageChange = useCallback((newPage: number) => {
-    console.log(`Page changed to: ${newPage}`);
-
-    // Only update if the page is actually changing to prevent circular updates
-    if (newPage !== currentPage) {
-      // Mark that this page change was from user interaction
-      setUserChangedPage(true);
-      setCurrentPage(newPage);
-      clearSelection();
-    }
-  }, [currentPage, clearSelection]); // Include currentPage in dependencies
-
-  // Handle page size change - reset to page 1
-  const handlePageSizeChange = useCallback((newPageSize: number) => {
-    // Mark that this change was from user interaction so we refetch
-    setUserChangedPage(true);
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-    clearSelection();
-  }, [clearSelection]);
-
-  const handleSortChange = useCallback((field: string, direction: 'asc' | 'desc') => {
+  // Reordering keeps the operator on the page they are reading: the row count is
+  // unchanged, so page 2 of the new order is still a page of results.
+  const handleSortChange = (field: string, direction: 'asc' | 'desc') => {
     if (!SORTABLE_COLUMN_IDS.includes(field as ServiceSortField)) return;
-    setSortBy(field as ServiceSortField);
-    setSortDirection(direction);
-  }, []);
+    list.table.onSortChange(field, direction);
+    list.setPage(currentPage);
+  };
 
   const handleSelectAllVisible = (checked: boolean) => {
     setSelectedServiceIds(checked ? new Set(visibleServiceIds) : new Set());
@@ -750,7 +678,7 @@ const ServiceCatalogManager: React.FC = () => {
     } finally {
       clearSelection();
       setIsBulkProcessing(false);
-      await fetchServices(true);
+      await fetchServices();
     }
   };
 
@@ -819,7 +747,7 @@ const ServiceCatalogManager: React.FC = () => {
       clearSelection();
       setIsBulkProcessing(false);
       setIsBulkDeleteOpen(false);
-      await fetchServices(true);
+      await fetchServices();
     }
   };
 
@@ -1122,54 +1050,7 @@ const ServiceCatalogManager: React.FC = () => {
       {errorTaxRates && <div className="text-red-500 mb-block">{errorTaxRates}</div>} {/* Show tax rate error */}
       <ListCard>
         <ListToolbarSurface>
-          <ListToolbarRow>
-            <SearchInput
-              id="service-catalog-search"
-              value={searchInputValue}
-              onInput={(event) => setSearchInputValue(event.currentTarget.value)}
-              onChange={(event) => setSearchTerm(event.target.value)}
-              debounceMs={300}
-              onClear={() => {
-                setSearchInputValue('');
-                setSearchTerm('');
-              }}
-              placeholder={t('serviceCatalog.filters.searchPlaceholder', {
-                defaultValue: 'Search services by name, SKU, or description...',
-              })}
-              className="w-[280px]"
-              loading={isLoading && hasLoadedOnce}
-            />
-            {/* Service Type filter */}
-            <CustomSelect
-              id="service-catalog-service-type-filter"
-              options={[
-                { value: 'all', label: t('serviceCatalog.filters.allServiceTypes', { defaultValue: 'All service types' }) },
-                ...allServiceTypes.map(type => ({
-                  value: type.id,
-                  label: type.name
-                }))
-              ]}
-              value={selectedServiceType}
-              onValueChange={setSelectedServiceType}
-              placeholder={t('serviceCatalog.filters.serviceTypePlaceholder', {
-                defaultValue: 'Filter by service type...'
-              })}
-              className="w-[200px]"
-            />
-            <CustomSelect
-              id="service-catalog-billing-method-filter"
-              options={[{
-                value: 'all',
-                label: t('serviceCatalog.filters.allBillingMethods', { defaultValue: 'All billing methods' })
-              }, ...billingMethodOptions]}
-              value={selectedBillingMethod}
-              onValueChange={setSelectedBillingMethod}
-              placeholder={t('serviceCatalog.filters.billingMethodPlaceholder', {
-                defaultValue: 'Filter by billing method...'
-              })}
-              className="w-[200px]"
-            />
-          </ListToolbarRow>
+          <ListFilterToolbar controller={list} />
         </ListToolbarSurface>
         <ListCardBody>
           {isLoading && services.length === 0 && !hasLoadedOnce ? (
@@ -1179,19 +1060,14 @@ const ServiceCatalogManager: React.FC = () => {
               spinnerProps={{ size: 'md' }}
               text={t('serviceCatalog.loading', { defaultValue: 'Loading services' })}
             />
-          ) : totalCount === 0 && (searchTerm.trim() || selectedServiceType !== 'all' || selectedBillingMethod !== 'all') ? (
+          ) : totalCount === 0 && list.isFiltered ? (
             <div className="flex flex-col items-center gap-block p-card text-center">
               <p>{t('serviceCatalog.emptySearch', { defaultValue: 'No services match your search.' })}</p>
               <Button
                 id="service-catalog-clear-filters-button"
                 type="button"
                 variant="outline"
-                onClick={() => {
-                  setSearchInputValue('');
-                  setSearchTerm('');
-                  setSelectedServiceType('all');
-                  setSelectedBillingMethod('all');
-                }}
+                onClick={list.reset}
               >
                 {t('serviceCatalog.clearFilters', { defaultValue: 'Clear filters' })}
               </Button>
@@ -1202,14 +1078,8 @@ const ServiceCatalogManager: React.FC = () => {
               data={memoizedFilteredServices}
               columns={columns}
               pagination={true} // Keep this to enable pagination UI
-              currentPage={currentPage}
-              pageSize={pageSize}
+              {...list.table}
               totalItems={totalCount} // Pass total count for server-side pagination
-              onPageChange={handlePageChange}
-              onItemsPerPageChange={handlePageSizeChange}
-              manualSorting={true}
-              sortBy={sortBy}
-              sortDirection={sortDirection}
               onSortChange={handleSortChange}
               rowClassName={(record: IService) =>
                 record.service_id && selectedServiceIds.has(record.service_id)
@@ -1217,9 +1087,6 @@ const ServiceCatalogManager: React.FC = () => {
                   : ''
               }
               onRowClick={(record: IService) => { // Use updated IService
-                // Store the current page before opening the dialog
-                const currentPageBeforeDialog = currentPage;
-
                 // Add optional UI fields if needed when setting state
                 setEditingService({
                   ...record,
@@ -1237,9 +1104,6 @@ const ServiceCatalogManager: React.FC = () => {
                 const primaryRate = prices.length > 0 ? prices[0].rate : record.default_rate;
                 setRateInput(minorUnitsToRateText(Number(primaryRate ?? 0), prices[0]?.currency_code ?? defaultCurrency));
                 setIsEditDialogOpen(true);
-
-                // Ensure the current page is preserved
-                setCurrentPage(currentPageBeforeDialog);
               }}
               key={`service-catalog-table-${currentPage}`} // Include currentPage in the key to force proper re-rendering
             />

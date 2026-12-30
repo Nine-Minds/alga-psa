@@ -216,8 +216,7 @@
     "filter": {
       "all": "Wszyscy użytkownicy",
       "active": "Aktywni użytkownicy",
-      "inactive": "Nieaktywni użytkownicy",
-      "selectStatus": "Wybierz status"
+      "inactive": "Nieaktywni użytkownicy"
     },
     "tabs": {
       "list": "Lista",
@@ -775,6 +774,10 @@
         "clientPortalVisible": {
           "label": "Widoczna w portalu klienta",
           "help": "Gdy wyłączone, ta tablica i jej zgłoszenia są ukryte przed wszystkimi użytkownikami portalu klienta, niezależnie od grup kontaktów."
+        },
+        "clientDefaultContactGroup": {
+          "label": "Udostępniaj nowe zgłoszenia domyślnej grupie kontaktów klienta",
+          "help": "Gdy wyłączone, nowe zgłoszenia na tej tablicy nie są udostępniane domyślnej grupie kontaktów klienta. Grupa wybrana w zgłoszeniu obowiązuje zawsze."
         },
         "defaultBoard": {
           "label": "Domyślna tablica dla zgłoszeń z portalu klienta",
@@ -1351,9 +1354,7 @@
         "unknownClient": "Nieznany klient"
       },
       "filter": {
-        "client": "Klient",
-        "allClients": "Wszyscy klienci",
-        "clear": "Wyczyść filtr"
+        "client": "Klient"
       },
       "predicate": {
         "fields": {
@@ -2130,8 +2131,7 @@
       },
       "description": "Każdy typ zdarzenia ma standardowy szablon, który można dostosować. Możesz użyć standardowego szablonu lub utworzyć wersję niestandardową.",
       "filter": {
-        "languages": "Języki",
-        "reset": "Resetuj"
+        "languages": "Języki"
       },
       "test": {
         "sentTo": "Testowy e-mail wysłany do {{recipient}}",
@@ -2971,6 +2971,7 @@
         "check_out": "powiązanie z wydaniem lub przechowaniem zasobu",
         "asset_holder": "kto je ma",
         "inbound_defaults": "wartości domyślne zgłoszeń przychodzących",
+        "contact_group_sharing": "wybór, aby nie udostępniać nowych zgłoszeń domyślnej grupie kontaktów klienta (te tablice pojawią się z włączonym udostępnianiem)",
         "calendar": "kalendarz, w którym się znajdują",
         "document_template": "szablon dokumentu, z którego powstały",
         "service_request": "warunek dotyczący wniosku o usługę",
@@ -4811,7 +4812,6 @@
       "unlinkSelected": "Odłącz wybranych użytkowników",
       "actionPlaceholder": "Wybierz akcję masową SSO",
       "actionDescription": "Powiązanie dodaje dostawcę do każdego wybranego użytkownika. Odłączenie usuwa dostawcę, więc użytkownik wraca do logowania hasłem/TOTP, dopóki ponownie nie połączy konta.",
-      "searchLabel": "Znajdź użytkowników wewnętrznych",
       "searchPlaceholder": "Szukaj po email lub nazwisku",
       "noneSelected": "Nie wybrano jeszcze żadnych użytkowników.",
       "selected_one": "Wybrano {{count}} użytkownika.",
@@ -5359,9 +5359,7 @@
     },
     "filters": {
       "allResources": "Wszystkie zasoby",
-      "allRoles": "Wszystkie role",
-      "selectRole": "Wybierz rolę",
-      "filterByResource": "Filtruj według zasobu"
+      "allRoles": "Wszystkie role"
     },
     "columns": {
       "resource": "Zasób",

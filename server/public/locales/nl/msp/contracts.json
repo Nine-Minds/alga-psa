@@ -711,7 +711,8 @@
       "prospectiveSeatHelp": "Plaatsen factureren aantal × tarief per eenheid. Wijzigingen gelden vanaf deze serviceperiodegrens; eerdere aantallen en prijzen blijven behouden.",
       "recurringUnits": "Terugkerende plaatsen/eenheden",
       "semanticsEffectiveFrom": "Wijzigingen in prijzen en meting van de service gelden vanaf",
-      "prospectiveSemanticsHelp": "Wijzigingen gelden vanaf deze serviceperiodegrens; eerdere aantallen, meting en prijzen blijven behouden. Als u de datum wijzigt, worden de geldende instellingen opnieuw geladen ter controle."
+      "prospectiveSemanticsHelp": "Wijzigingen gelden vanaf deze serviceperiodegrens; eerdere aantallen, meting en prijzen blijven behouden. Als u de datum wijzigt, worden de geldende instellingen opnieuw geladen ter controle.",
+      "upcomingRate": "{{rate}} gaat in op {{date}}"
     },
     "title": "Contractregels",
     "rateProvenance": {
@@ -1259,7 +1260,6 @@
       "required": "Verplicht"
     },
     "search": {
-      "ariaLabel": "Klantcontracten zoeken",
       "placeholder": "Zoeken op klant of contract..."
     },
     "tabs": {
@@ -1298,7 +1298,6 @@
       },
       "description": "Contracten met verlengingsbeslissingen die binnen het geselecteerde venster moeten worden genomen.",
       "empty": "Geen aankomende verlengingen voor het geselecteerde venster.",
-      "filterAriaLabel": "Aankomende verlengingen filteren",
       "filterPlaceholder": "Aankomende verlengingen filteren...",
       "openEnded": "onbepaalde tijd",
       "overdueDays": "{{count}} dagen te laat",
@@ -1326,7 +1325,7 @@
         "next60": "Volgende 60 dagen",
         "next90": "Volgende 90 dagen"
       },
-      "windowPlaceholder": "Selecteer verlengingsvenster"
+      "windowName": "Verlengingsperiode"
     },
     "values": {
       "mixedFrequency": "Gemengd"
@@ -1356,7 +1355,6 @@
     },
     "loading": "Sjablonen laden...",
     "search": {
-      "ariaLabel": "Contractsjablonen zoeken",
       "placeholder": "Sjablonen zoeken..."
     },
     "status": {
@@ -2620,6 +2618,7 @@
       "title": "Simulatienotities",
       "scheduleWithoutFixedFee": "{{period}}: het geplande tarief van {{rate}} veranderde niets op {{line}}. Een prijsschema vervangt een vast bedrag, en deze lijn heeft er geen: de services worden per eenheid gefactureerd of zijn afzonderlijk geprijsde producten.",
       "scheduleWithoutService": "{{period}}: het geplande tarief van {{rate}} veranderde niets op {{line}}. De lijn heeft geen service om het vaste bedrag op te factureren, dus er wordt niets tegen dat tarief gefactureerd.",
+      "missingPrice": "{{serviceName}} heeft geen prijs in {{currencyCode}} voor de periode {{period}} en wordt daar daarom weggelaten. Voeg een catalogus- of servicetarief toe om dit mee te nemen.",
       "unnamedLine": "Contractregel"
     },
     "emptyScenario": {
