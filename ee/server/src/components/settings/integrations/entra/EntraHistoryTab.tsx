@@ -113,14 +113,13 @@ export function EntraHistoryTab({
     {
       title: t('integrations.entra.console.history.columns.when'),
       dataIndex: 'startedAt',
-      width: '150px',
+      kind: 'date',
       render: (_value, run) => <RelativeTime value={run.startedAt} fallback="—" />,
     },
     {
       title: t('integrations.entra.console.history.columns.trigger'),
       dataIndex: 'runType',
       keep: 4,
-      width: '120px',
       // Not `runType`: "all-tenants" and "preflight" are schema words, and this
       // screen's own filter already has English ones for the same distinction.
       render: (_value, run) =>
@@ -144,7 +143,7 @@ export function EntraHistoryTab({
       title: t('integrations.entra.console.history.columns.clients'),
       dataIndex: 'totalTenants',
       keep: 5,
-      width: '110px',
+      kind: 'number',
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
     },
@@ -152,7 +151,7 @@ export function EntraHistoryTab({
       title: t('integrations.entra.console.history.columns.succeeded'),
       dataIndex: 'succeededTenants',
       keep: 6,
-      width: '120px',
+      kind: 'number',
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
     },
@@ -160,7 +159,7 @@ export function EntraHistoryTab({
       title: t('integrations.entra.console.history.columns.failed'),
       dataIndex: 'failedTenants',
       keep: 2,
-      width: '104px',
+      kind: 'number',
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
     },
@@ -168,7 +167,7 @@ export function EntraHistoryTab({
       title: t('integrations.entra.console.lastRun.columns.result'),
       dataIndex: 'status',
       keep: 1,
-      width: '170px',
+      kind: 'status',
       render: (_value, run) => {
         const outcome = entraRunResultOutcome(run);
         return (

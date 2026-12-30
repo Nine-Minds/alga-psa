@@ -178,7 +178,7 @@ export default function MarketplacePriceBookPreviewPanel({
         title: t('priceBooks.import.preview.columns.row', { defaultValue: 'Row' }),
         dataIndex: 'sourceRow' as const,
         keep: 6,
-        width: '64px',
+        kind: 'number',
         render: (_: unknown, row) => row.sourceRow,
       },
       {

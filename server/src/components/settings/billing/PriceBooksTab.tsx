@@ -177,7 +177,7 @@ export default function PriceBooksTab({
     { title: t('priceBooks.columns.appliedBy', { defaultValue: 'Applied by' }), dataIndex: 'appliedByName', keep: 5, width: '150px', minWidth: '110px', render: (value: string | null) => value ?? '—' },
     { title: t('priceBooks.columns.appliedAt', { defaultValue: 'Applied' }), dataIndex: 'applied_at', keep: 6, width: '130px', minWidth: '110px', render: (value: string | null) => value ? formatDate(value) : '—' },
     {
-      title: '', dataIndex: 'price_book_id', id: 'actions', sortable: false, width: '3rem',
+      title: '', dataIndex: 'price_book_id', id: 'actions', sortable: false,
       render: (_: string, book: PriceBookSummary) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

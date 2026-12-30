@@ -8,6 +8,7 @@ import type { ColumnDefinition, SoftwareLicenseSeat } from '@alga-psa/types';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Card } from '@alga-psa/ui/components/Card';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
@@ -213,7 +214,7 @@ export function LicenseDetail({ licenseId }: { licenseId: string }) {
         ) : null}
       />
 
-      <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-5">
+      <Card className="p-5">
         <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {field('license-detail-seats', t('licenses.fields.seats', { defaultValue: 'Seats' }),
             <LicenseSeatUsage id="license-detail-seat-usage" used={license.seats_used} total={license.seats} />)}
@@ -265,10 +266,10 @@ export function LicenseDetail({ licenseId }: { licenseId: string }) {
             <div className="sm:col-span-2">{field('license-detail-notes', t('licenses.fields.notes', { defaultValue: 'Notes' }), license.notes)}</div>
           ) : null}
         </dl>
-      </div>
+      </Card>
 
-      <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[rgb(var(--color-border-200))] px-5 py-4">
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[rgb(var(--color-border-200))] px-5 py-4" data-action-row>
           <div className="flex items-center gap-2">
             <h2 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
               {t('licenses.seatTable.title', { defaultValue: 'Seat holders' })}
@@ -308,7 +309,7 @@ export function LicenseDetail({ licenseId }: { licenseId: string }) {
             {t('licenses.seatTable.empty', { defaultValue: 'No seats are checked out.' })}
           </p>
         ) : null}
-      </div>
+      </Card>
 
       <CheckOutDialog
         id="license-checkout-dialog"

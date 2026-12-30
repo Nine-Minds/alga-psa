@@ -138,7 +138,7 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
         title: '',
         dataIndex: 'contractLineId',
         keep: 'always',
-        width: '40px',
+        kind: 'selection',
         render: (_value: unknown, record: RateReviewRow, index: number) => (
           <Checkbox
             id={`rate-review-row-select-${index}`}

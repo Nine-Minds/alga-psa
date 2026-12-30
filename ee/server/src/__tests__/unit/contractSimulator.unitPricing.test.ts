@@ -286,7 +286,7 @@ describe.each([
     line_key: "line",
     service_id: "svc",
     service_name: "Managed seat",
-    message: `Managed seat has no USD price for ${periodStart} – ${lastDay}, so it is omitted there. Add a catalog or service rate to include it.`,
+    message: `Managed seat has no USD price for ${periodStart} – ${lastDay}, so it is omitted there and the total is incomplete. Add a catalog or service rate to include it.`,
     message_key: "contractSimulator.diagnostics.missingPrice",
     message_params: { serviceName: "Managed seat", currencyCode: "USD", periodStart, periodEnd },
   });
@@ -413,5 +413,57 @@ describe("a Fixed service with a custom rate and no saved pricing", () => {
       default_rate: 2_000,
     });
     expect(await totalOf(custom(undefined), [sibling])).toBe(51_000);
+  });
+});
+
+describe("the missing-price warning for a per-unit service without saved revisions", () => {
+  const added = (overrides: Partial<ScenarioLineService> = {}) =>
+    service("service", pricing([]), {
+      unit_pricing: undefined,
+      quantity: 3,
+      configuration_quantity: 3,
+      custom_rate: null,
+      configuration_custom_rate: null,
+      default_rate: null,
+      legacy_default_rate: null,
+      configuration: { configuration_type: "Fixed", base_rate: null, pricing_basis: "unit" },
+      ...overrides,
+    });
+
+  it("warns once, merged across consecutive periods", async () => {
+    const diagnostics: SimulationDiagnostic[] = [];
+    for (const [month, next] of [["01", "02"], ["02", "03"], ["02", "03"]]) {
+      const result = await bill(added(), `2027-${month}`, "cc-1", {
+        diagnostics,
+        period: { start: `2027-${month}-01`, endExclusive: `2027-${next}-01` },
+      });
+      expect(result.total).toBe(0);
+    }
+    expect(diagnostics).toEqual([expect.objectContaining({
+      severity: "warning",
+      service_id: "svc",
+      message_key: "contractSimulator.diagnostics.missingPrice",
+      message_params: {
+        serviceName: "Managed seat", currencyCode: "USD",
+        periodStart: "2027-01-01", periodEnd: "2027-03-01",
+      },
+    })]);
+  });
+
+  it.each([
+    ["an entered rate", { configuration: { configuration_type: "Fixed", base_rate: 8_000, pricing_basis: "unit" } }, 24_000],
+    ["a rate of 0", { configuration: { configuration_type: "Fixed", base_rate: 0, pricing_basis: "unit" } }, 0],
+    ["quantity 0", { quantity: 0, configuration_quantity: 0 }, 0],
+  ] as const)("stays quiet for %s", async (_label, overrides, expected) => {
+    const result = await bill(added(overrides), "2027-01");
+    expect(result.total).toBe(expected);
+    expect(result.diagnostics).toEqual([]);
+  });
+
+  it("stays quiet for a bundle member", async () => {
+    const member = added({ configuration: { configuration_type: "Fixed", base_rate: null } });
+    const result = await bill(member, "2027-01", "cc-1", {}, 50_000);
+    expect(result.total).toBe(50_000);
+    expect(result.diagnostics).toEqual([]);
   });
 });

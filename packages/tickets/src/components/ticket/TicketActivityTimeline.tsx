@@ -53,8 +53,8 @@ interface TicketActivityTimelineProps {
 
 const TIMELINE_NS = 'features/tickets';
 
-// DataTable's responsive fit hides any column it cannot shrink, and only a column
-// that declares `minWidth` is shrinkable (dataTableColumnFit). With a width on the
+// DataTable's responsive fit hides any column it cannot shrink, and a column with a px
+// width is shrinkable only if it declares `minWidth` (dataTableColumnFit). With a width on the
 // fixed columns and none on Event, the 620px of fixed columns left too little room
 // in the drawer and Event — the one column carrying each row's description and its
 // notification annotation — was the column dropped. Declaring a minimum on every
@@ -216,11 +216,14 @@ function externalLinkReference(activity: TicketActivityRow, t: TimelineT): strin
     system_label?: string;
     system_label_key?: string;
     external_id?: string;
+    realm?: string | null;
   };
   const system = details.system_label ?? details.system ?? t('activityTimeline.externalSystemFallback', { defaultValue: 'an external system' });
   const labelKey = details.system_label_key ?? BUILT_IN_EXTERNAL_SYSTEMS.find(item => item.key === details.system)?.labelKey;
   const label = labelKey ? t(labelKey, { defaultValue: system }) : system;
-  return details.external_id ? `${label} #${details.external_id}` : label;
+  if (!details.external_id) return label;
+  // Rows written before the site was recorded have no realm.
+  return details.realm ? `${label} ${details.realm} #${details.external_id}` : `${label} #${details.external_id}`;
 }
 
 function notificationSuppressionAnnotation(activity: TicketActivityRow, t: TimelineT): string | undefined {
