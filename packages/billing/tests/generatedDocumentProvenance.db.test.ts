@@ -21,6 +21,7 @@ import { STANDARD_LABEL_TICKET_CUSTOMER_WORKSHEET_CODE } from '../src/lib/label-
 import { browserPoolService } from '../src/services/browserPoolService';
 import { renderHtmlToPdf, renderLabelBatchPdf } from '../src/services/labelPdfService';
 import { finalizeLinkAcceptedQuote } from '../src/services/quoteAcceptanceFinalizationService';
+import { getStoredInvoicePdf } from '../src/services/invoicePdfDeliveryService';
 import { buildQuoteViewModelAcceptance } from '../src/lib/quoteAcceptance';
 import { downloadClientInvoicePdf, downloadClientQuotePdf } from '../../client-portal/src/actions/client-portal-actions/client-billing';
 import { DocumentAssociation } from '@alga-psa/documents/models';
@@ -529,6 +530,109 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     expect(afterKeyChange.document_id).not.toBe(afterMimeChange.document_id);
     expect(await keyedDocuments(DECISION)).toHaveLength(1);
     await expectUploadIntact(upload);
+  }, 45_000);
+
+  it.each([
+    ['invoice', 'open'],
+    ['quote', 'consume'],
+    ['invoice', 'transaction'],
+  ] as const)('preserves an issued %s during a storage failure at %s', async (kind, failure) => {
+    const entityId = randomUUID();
+    const invoice = kind === 'invoice';
+    const invoiceNumber = 'OUTAGE-101';
+    const decisionId = randomUUID();
+    const table = invoice ? 'invoices' : 'quotes';
+    const entity = db(table).where({ tenant: TENANT, [invoice ? 'invoice_id' : 'quote_id']: entityId });
+    await db(table).insert(invoice
+      ? { tenant: TENANT, invoice_id: entityId, invoice_number: invoiceNumber, client_id: CLIENT, status: 'sent' }
+      : { tenant: TENANT, quote_id: entityId, title: 'Original quote', client_id: CLIENT, created_by: USER });
+    const options = invoice ? { invoiceId: entityId, invoiceNumber, userId: USER } : {
+      quoteId: entityId, userId: USER, quoteVariant: 'signed' as const, quoteDecisionId: decisionId,
+      acceptance: { acceptedAt: '2026-12-27T00:00:00Z', method: 'email_link', signerName: 'Original signer' },
+    };
+    const service = createPDFGenerationService(TENANT);
+
+    if (invoice) {
+      const renderInvoice = vi.spyOn(PDFGenerationService.prototype as unknown as Record<'getInvoiceHtml', () => Promise<unknown>>, 'getInvoiceHtml')
+        .mockImplementation(async () => {
+          const { invoice_number } = await entity.clone().first();
+          const ast = template({ id: 'number', type: 'text', content: { type: 'literal', value: invoice_number } });
+          const htmlContent = await renderTemplateAstHtmlDocument(ast, evaluateTemplateAst(ast, {}));
+          return { htmlContent, templateAst: ast, templateId: null, templateVersion: null };
+        });
+      onTestFinished(() => { renderInvoice.mockRestore(); });
+    }
+
+    const original = await service.generateAndStore(options);
+    const originalBytes = await storage.download(original.storage_path);
+    const documents = () => db('documents as d')
+      .join('document_associations as a', function () {
+        this.on('d.tenant', 'a.tenant').andOn('d.document_id', 'a.document_id');
+      })
+      .where({ 'a.tenant': TENANT, 'a.entity_id': entityId, 'a.entity_type': kind })
+      .select('d.document_id', 'd.file_id', 'd.generation_key', 'd.generation_sha256', 'd.is_client_visible');
+    const associations = () => db('document_associations').where({ tenant: TENANT, document_id: original.document_id })
+      .orderBy(['entity_type', 'entity_id']);
+    const originalAssociations = await associations();
+    const [identity] = await documents();
+    expect(identity).toMatchObject({
+      document_id: original.document_id, file_id: original.file_id,
+      generation_key: expect.any(String), generation_sha256: sha256(originalBytes),
+    });
+
+    if (invoice && failure !== 'transaction') await publishGeneratedDocumentsToClient(TENANT, 'invoice', entityId);
+
+    await entity.clone().update(invoice ? { invoice_number: 'CHANGED-102' } : { title: 'Changed quote' });
+    const currentOptions = invoice ? options : {
+      ...options, acceptance: { acceptedAt: '2026-12-27T00:00:00Z', method: 'email_link', signerName: 'Changed signer' },
+    };
+
+    const outage = new Error('fixture: issued storage read unavailable');
+    const getReadStream = storage.getReadStream.bind(storage);
+    const read = vi.spyOn(storage, 'getReadStream').mockImplementation(async (path, range, signal) => {
+      if (path !== original.storage_path) return getReadStream(path, range, signal);
+      if (failure === 'open') throw outage;
+      return Readable.from((async function* () {
+        yield originalBytes.subarray(0, 32);
+        throw outage;
+      })());
+    });
+    const uploadBytes = storage.upload.bind(storage);
+    const upload = vi.spyOn(storage, 'upload');
+    if (failure === 'transaction') {
+      // The first lookup sees a draft. Another request publishes it while the
+      // new bytes are uploaded, so only the locked lookup sees an issued PDF.
+      upload.mockImplementationOnce(async (...args) => {
+        const uploaded = await uploadBytes(...args);
+        await publishGeneratedDocumentsToClient(TENANT, 'invoice', entityId);
+        return uploaded;
+      });
+    }
+    onTestFinished(() => { read.mockRestore(); upload.mockRestore(); });
+
+    const attempt = invoice
+      ? getStoredInvoicePdf({ tenant: TENANT, invoiceId: entityId, invoiceNumber, userId: USER })
+      : service.generateAndStore(currentOptions);
+    await expect(attempt).rejects.toMatchObject({
+      name: 'GeneratedPdfVerificationUnavailableError', retryable: true, cause: outage,
+    });
+    expect(read.mock.calls.map(([path]) => path)).toEqual([original.storage_path]);
+    expect(upload).toHaveBeenCalledTimes(failure === 'transaction' ? 1 : 0);
+    if (failure === 'transaction') {
+      const { path } = await upload.mock.results[0].value;
+      const staged = await db('external_files').where({ tenant: TENANT, storage_path: path }).first();
+      expect(staged).toMatchObject({ is_deleted: true });
+      expect(await db('documents').where({ tenant: TENANT, file_id: staged.file_id })).toHaveLength(0);
+    }
+    expect(await documents()).toEqual([{ ...identity, is_client_visible: true }]);
+    expect(await associations()).toEqual(originalAssociations);
+    read.mockRestore();
+
+    const recovered = await service.generateAndStore(currentOptions);
+    expect(recovered).toMatchObject({ document_id: original.document_id, file_id: original.file_id });
+    await expect(readGeneratedPdfForDelivery(recovered)).resolves.toEqual(originalBytes);
+    expect(await documents()).toEqual([{ ...identity, is_client_visible: true }]);
+    expect(await associations()).toEqual(originalAssociations);
   }, 45_000);
 
   it.each(['invoice', 'sales_order'] as const)('ignores a file-backed same-name %s document', async (kind) => {

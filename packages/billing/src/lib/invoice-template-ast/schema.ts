@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { documentImageReferenceId } from './documentImageReference';
+import { normalizeImageSrc } from './documentImageReference';
 import { isTemplateStyleToken, isTemplateStyleValue, TEMPLATE_CSS_IDENTIFIER } from './templateCss';
 import { LABEL_CLASSES, LABEL_HIDEABLE_FIELDS, type TemplateAst } from '@alga-psa/types';
 import {
@@ -540,13 +540,15 @@ const nodeSchema: z.ZodTypeAny = z.lazy(() =>
       name: nodeNameSchema,
       type: z.literal('image'),
       style: nodeStyleRefSchema.optional(),
-      src: valueExpressionSchema.refine((value) => {
-        const expression = value as ValueExpressionInput;
-        if (expression.type !== 'literal' || expression.value === null || expression.value === '') return true;
-        if (typeof expression.value !== 'string') return false;
-        const source = expression.value.trim();
-        return documentImageReferenceId(source) !== null || /^(?:https?:\/\/[^\s]+|data:image\/(?:png|jpeg|gif|webp|avif|bmp);base64,(?:[a-z0-9+/]{4})*(?:[a-z0-9+/]{4}|[a-z0-9+/]{3}=|[a-z0-9+/]{2}==))$/i.test(source);
-      }, 'Invalid image source.'),
+      src: (valueExpressionSchema as z.ZodType<ValueExpressionInput>).superRefine((value, ctx) => {
+        if (value.type !== 'literal' || value.value === null || value.value === '') return;
+        if (normalizeImageSrc(value.value) !== null) return;
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Invalid image source.',
+          params: { omittableImageSource: typeof value.value === 'string' },
+        });
+      }),
       alt: valueExpressionSchema.optional(),
     }).strict(),
     z.object({
@@ -610,6 +612,18 @@ const nodeSchema: z.ZodTypeAny = z.lazy(() =>
   ])
 );
 
+const styleClassesSchema = z.record(z.string(), styleDeclarationSchema).superRefine((classes, ctx) => {
+  // Validate values even when the class name is invalid. Record key validation
+  // would skip the declaration altogether.
+  for (const name of Object.keys(classes)) {
+    if (!TEMPLATE_CSS_IDENTIFIER.test(name)) {
+      ctx.addIssue({
+        code: 'custom', path: [name], message: 'Invalid CSS identifier.', params: optionalCssIssue,
+      });
+    }
+  }
+});
+
 export const templateAstSchema = z.object({
   kind: z.literal('invoice-template-ast'),
   version: z.literal(TEMPLATE_AST_VERSION),
@@ -630,7 +644,7 @@ export const templateAstSchema = z.object({
       id: cssIdentifierSchema,
       value: z.union([z.string(), z.number()]).refine(isTemplateStyleToken, { message: 'Invalid CSS token value.', params: optionalCssIssue }),
     }).strict()).optional(),
-    classes: z.record(cssIdentifierSchema, styleDeclarationSchema).optional(),
+    classes: styleClassesSchema.optional(),
   }).strict().optional(),
   bindings: z.object({
     values: z.record(z.string(), valueBindingSchema).optional(),
@@ -688,13 +702,15 @@ export const validateTemplateAst = (input: unknown): TemplateAstValidationResult
 };
 
 /**
- * A template loaded from storage may predate the CSS grammar. The renderer omits
- * those values. Structural errors still prevent the template from rendering.
+ * A template loaded from storage may predate the CSS and image-source grammars.
+ * The renderer omits unsupported rules, declarations and image sources.
+ * Structural errors still prevent the template from rendering.
  */
 export function validateStoredTemplateStructure(input: unknown): TemplateAstValidationError[] {
   const parsed = templateAstSchema.safeParse(input);
   return parsed.success ? [] : parsed.error.issues
-    .filter((issue) => issue.code !== 'custom' || issue.params?.omittableCss !== true)
+    .filter((issue) => issue.code !== 'custom' ||
+      (issue.params?.omittableCss !== true && issue.params?.omittableImageSource !== true))
     .map(toValidationError);
 }
 

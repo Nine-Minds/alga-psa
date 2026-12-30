@@ -8,6 +8,7 @@ import { TEMPLATE_AST_VERSION, type TemplateAst } from '@alga-psa/types';
 import { mapDbInvoiceToWasmViewModel } from '@alga-psa/billing/lib/adapters/invoiceAdapters';
 
 const currentUser = { user_id: 'user-1', tenant: 'tenant-1', user_type: 'client', roles: [] };
+const staffUser = { ...currentUser, user_id: 'staff-1', user_type: 'internal' };
 const LOGO_ID = 'aaaa1111-0000-4000-8000-000000000001';
 const IMAGE_ID = 'bbbb2222-0000-4000-8000-000000000002';
 const LOGO_REFERENCE = `/api/documents/view/${LOGO_ID}?t=123`;
@@ -25,6 +26,8 @@ const mocks = vi.hoisted(() => ({
   getStoredTemplates: vi.fn(),
   getResolvedInvoiceTemplateId: vi.fn(),
   read: vi.fn(),
+  fetchPublicImage: vi.fn(async () => null),
+  staffRender: false,
   limits: undefined as Partial<RenderAssetLimits> | undefined,
   authorize: vi.fn(),
   paginationUnavailable: false,
@@ -37,7 +40,7 @@ vi.mock('@alga-psa/auth', () => ({
   withAuth:
     (action: any) =>
     async (...args: any[]) =>
-      action(currentUser, { tenant: currentUser.tenant }, ...args),
+      action(mocks.staffRender ? staffUser : currentUser, { tenant: currentUser.tenant }, ...args),
 }));
 
 function chain(first: () => unknown) {
@@ -87,6 +90,7 @@ vi.mock('@alga-psa/core/rendering/isolatedRendering', async (original) => {
   const rendering = await original<typeof import('@alga-psa/core/rendering/isolatedRendering')>();
   return {
     ...rendering,
+    fetchPublicRenderImage: mocks.fetchPublicImage,
     withRenderAssetResolver: (
       options: Parameters<typeof rendering.withRenderAssetResolver>[0],
       visit: Parameters<typeof rendering.withRenderAssetResolver>[1],
@@ -429,7 +433,7 @@ describe('client invoice preview in Chromium', () => {
   });
 
   async function withPreview(
-    mode: 'portal' | 'paginated' | 'override',
+    mode: 'portal' | 'staff' | 'paginated' | 'override',
     verify: (page: Page) => Promise<void>,
     width = 350,
   ) {
@@ -451,7 +455,8 @@ describe('client invoice preview in Chromium', () => {
       page.on('pageerror', (error) => errors.push(String(error)));
       await page.exposeFunction('getClientInvoicePreview', getClientInvoicePreview);
       await page.exposeFunction('renderTemplateOnServer', async (...args: Parameters<typeof renderTemplateOnServer>) => {
-        const result = await renderTemplateOnServer(...args);
+        mocks.staffRender = mode === 'staff';
+        const result = await renderTemplateOnServer(...args).finally(() => { mocks.staffRender = false; });
         if (!('html' in result)) return result;
         return {
           ...result,
@@ -594,6 +599,56 @@ describe('client invoice preview in Chromium', () => {
       });
       expect(total).toEqual({ text: '$123.45', width: '', fontWeight: '700', cssContainsInvalidWidth: false });
     });
+  }, 30_000);
+
+  it.each([
+    ['portal', 'class'],
+    ['staff', 'class'],
+    ['portal', 'image'],
+    ['staff', 'image'],
+  ] as const)('renders a stored %s preview with an unsupported %s', async (mode, fault) => {
+    const template = templateWith('tpl-legacy');
+    if (template.templateAst.layout.type !== 'document') throw new Error('Expected a document');
+    template.templateAst.bindings = { values: { total: { id: 'total', kind: 'value', path: 'total' } } };
+    template.templateAst.styles = {
+      classes: { total: { fontWeight: '700' }, ...(fault === 'class' ? { 'bad.class': { color: 'magenta' } } : {}) },
+    };
+    template.templateAst.layout.children.push({
+      id: 'invoice-total', type: 'field', format: 'currency',
+      binding: { bindingId: 'total' }, style: { tokenIds: ['total'] },
+    });
+    if (fault === 'image') {
+      template.templateAst.layout.children.push({
+        id: 'legacy-image', type: 'image',
+        src: { type: 'literal', value: 'https://preview-canary.invalid/not an image.png' },
+      });
+    }
+    mocks.getInvoiceTemplates.mockResolvedValue([templateWith('unselected'), template]);
+    mocks.getResolvedInvoiceTemplateId.mockResolvedValue(template.template_id);
+    mocks.getInvoiceForRendering.mockResolvedValue({ ...invoiceFixture, total: 12345, currency_code: 'USD' });
+
+    await withPreview(mode, async (page) => {
+      const rendered = await page.$eval('#preview iframe', (element) => {
+        const doc = (element as HTMLIFrameElement).contentDocument!;
+        const total = doc.getElementById('invoice-total')!;
+        return {
+          invoice: doc.getElementById('invoice-number')?.textContent,
+          total: total.textContent,
+          fontWeight: getComputedStyle(total).fontWeight,
+          invalidRule: [...doc.querySelectorAll('style')].some((style) => style.textContent?.includes('magenta')),
+          images: [...doc.querySelectorAll<HTMLImageElement>('img[id]')].map((image) => image.id).sort(),
+        };
+      });
+      expect(rendered).toEqual({
+        invoice: 'INV-1', total: '$123.45', fontWeight: '700', invalidRule: false, images: ['image', 'logo'],
+      });
+    });
+    expect(mocks.getStoredTemplates).toHaveBeenCalled();
+    expect(mocks.authorize).toHaveBeenCalledWith(
+      expect.anything(), currentUser.tenant, mode === 'staff' ? staffUser : currentUser, IMAGE_ID,
+    );
+    expect(mocks.read.mock.calls.map(([id]) => id)).toEqual([LOGO_ID, IMAGE_ID]);
+    expect(mocks.fetchPublicImage).not.toHaveBeenCalled();
   }, 30_000);
 
   it.each([

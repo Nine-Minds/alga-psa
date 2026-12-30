@@ -268,9 +268,18 @@ const PDF_DIGEST = /^[a-f0-9]{64}$/;
 const GENERATED_UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 
 export class GeneratedPdfIntegrityError extends Error {
-  constructor(cause?: unknown) {
-    super('The filed PDF could not be verified for delivery', { cause });
+  constructor(cause?: unknown, message = 'The filed PDF could not be verified for delivery') {
+    super(message, { cause });
     this.name = 'GeneratedPdfIntegrityError';
+  }
+}
+
+export class GeneratedPdfVerificationUnavailableError extends GeneratedPdfIntegrityError {
+  readonly retryable = true;
+
+  constructor(cause: unknown) {
+    super(cause, 'The issued PDF could not be verified because storage is unavailable. Try again.');
+    this.name = 'GeneratedPdfVerificationUnavailableError';
   }
 }
 
@@ -771,7 +780,12 @@ export class PDFGenerationService {
       const hash = createHash('sha256');
       for await (const chunk of stream) hash.update(chunk);
       if (hash.digest('hex') !== existing.generation_sha256) return null;
-    } catch {
+    } catch (error) {
+      const failure = error as (NodeJS.ErrnoException & { cause?: Error }) | undefined;
+      const missing = failure?.code === 'ENOENT' || failure?.code === 'NOT_FOUND' ||
+        failure?.code === 'NoSuchKey' || failure?.name === 'NoSuchKey' ||
+        failure?.cause?.name === 'NoSuchKey';
+      if (clientVisible && !missing) throw new GeneratedPdfVerificationUnavailableError(error);
       return null;
     }
     return {

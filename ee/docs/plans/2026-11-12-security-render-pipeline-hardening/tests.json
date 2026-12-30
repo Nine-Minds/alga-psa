@@ -207,5 +207,25 @@
       "F014",
       "F015"
     ]
+  },
+  {
+    "id": "T023",
+    "description": "Stored invoice preview compatibility. The portal and staff previews select a tenant template by ID and run the real validation and render action in standalone Chromium. An invalid class rule or unsupported literal image source is omitted while invoice content, totals, valid classes and authorized images survive. Check no public fetch or extra storage read and zero unexpected browser requests. Designer save and preview still return field diagnostics, and malformed stored structure and bindings remain blocking.",
+    "implemented": true,
+    "featureIds": [
+      "F006",
+      "F008",
+      "F009",
+      "F015",
+      "F016"
+    ]
+  },
+  {
+    "id": "T024",
+    "description": "Generated PDF verification on PostgreSQL and Citus. An issued invoice stream fails to open, and a signed quote stream fails partway through consumption. An invoice published during upload reaches the same failure inside the locked filing lookup. The retryable failure preserves document and file identity, key, digest, associations and visibility and prevents replacement delivery. The losing upload is retired after filing rolls back. Retry returns the original bytes after source data changes. Existing MIME, digest, legacy and concurrent filing controls still run.",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
   }
 ]

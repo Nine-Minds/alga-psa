@@ -1,4 +1,5 @@
-import { documentImageReferenceId } from './documentImageReference';
+import { normalizeImageSrc } from './documentImageReference';
+export { normalizeImageSrc } from './documentImageReference';
 import { escapeStyleElementText, isTemplateStyleToken, isTemplateStyleValue, TEMPLATE_CSS_IDENTIFIER, toCssProperty } from './templateCss';
 import { resolveEvaluatedCollection } from './collectionResolution';
 import { TemplateEvaluationError } from './evaluator';
@@ -126,14 +127,6 @@ const joinClassNames = (...values: Array<string | null | undefined | false>): st
 const sanitizeCssIdentifier = (value: string): string => value.replace(/[^a-zA-Z0-9_-]/g, '-');
 
 const toSafeCssIdentifier = (value: string): string | null => TEMPLATE_CSS_IDENTIFIER.test(value) ? value : null;
-
-export const normalizeImageSrc = (value: unknown): string | null => {
-  if (typeof value !== 'string') return null;
-  const source = value.trim();
-  return documentImageReferenceId(source) !== null || /^(?:https?:\/\/|data:image\/(?:png|jpeg|gif|webp|avif|bmp);base64,)/i.test(source)
-    ? source
-    : null;
-};
 
 const getPathValue = (target: unknown, path: string): unknown => {
   if (!path) {

@@ -45,9 +45,16 @@ describe('runAuthoritativeInvoiceTemplatePreview', () => {
     layout: { ...invalidClassAst.layout, style: { inline: { width: 'legacy-width', fontWeight: '700' } } },
   };
 
+  const invalidImageAst: TemplateAst = {
+    ...invalidClassAst,
+    styles: undefined,
+    layout: { id: 'legacy-image', type: 'image', src: { type: 'literal', value: 'file:///sample.png' } },
+  };
+
   it.each([
     [invalidClassAst, 'styles.classes.bad.class'],
     [invalidWidthAst, 'layout.style.inline.width'],
+    [invalidImageAst, 'layout.src'],
   ])('returns field diagnostics and no HTML/CSS for an invalid designer AST', async (ast, path) => {
     exportWorkspaceToTemplateAst.mockReturnValue(ast);
     const result = await runAuthoritativeInvoiceTemplatePreview({

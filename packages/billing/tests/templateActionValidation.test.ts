@@ -2,15 +2,18 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { TEMPLATE_AST_VERSION, type IInvoiceTemplate, type TemplateAst } from '@alga-psa/types';
 import { renderTemplateOnServer, saveInvoiceTemplate } from '../src/actions/invoiceTemplates';
 
-const mocks = vi.hoisted(() => ({ save: vi.fn(), render: vi.fn() }));
+const mocks = vi.hoisted(() => ({ save: vi.fn(), render: vi.fn(), getAllTemplates: vi.fn() }));
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (action: (...args: any[]) => unknown) => (...args: unknown[]) =>
     action({ user_id: 'editor', tenant: 'tenant' }, { tenant: 'tenant' }, ...args),
   hasPermission: async () => true,
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
-vi.mock('@alga-psa/db', () => ({ createTenantKnex: async () => ({ knex: {} }) }));
-vi.mock('@alga-psa/billing/models/invoice', () => ({ default: { saveTemplate: mocks.save } }));
+vi.mock('@alga-psa/db', () => ({
+  createTenantKnex: async () => ({ knex: {} }),
+  withTransaction: (knex: unknown, run: (trx: unknown) => unknown) => run(knex),
+}));
+vi.mock('@alga-psa/billing/models/invoice', () => ({ default: { saveTemplate: mocks.save, getAllTemplates: mocks.getAllTemplates } }));
 vi.mock('../src/lib/invoice-template-ast/server-render', () => ({ renderTemplateWithAssets: mocks.render }));
 
 const base: TemplateAst = {
@@ -22,11 +25,13 @@ const base: TemplateAst = {
 beforeEach(() => {
   mocks.save.mockReset().mockImplementation(async (_knex, _tenant, input) => input);
   mocks.render.mockReset();
+  mocks.getAllTemplates.mockReset();
 });
 
 it.each([
   [{ ...base, layout: { ...base.layout, style: { inline: { width: 'legacy-width', fontWeight: '700' } } } }, 'layout.style.inline.width'],
   [{ ...base, styles: { classes: { title: { color: '12px' } } } }, 'styles.classes.title.color'],
+  [{ ...base, styles: { classes: { 'bad.class': { color: 'red' } } } }, 'styles.classes.bad.class'],
   [{ ...base, styles: { tokens: { main: { id: 'main', value: 'red; blue' } } } }, 'styles.tokens.main.value'],
   [{
     ...base,
@@ -50,4 +55,18 @@ it.each([
 it('round-trips an ordinary valid invoice template', async () => {
   const result = await saveInvoiceTemplate({ name: 'Template', templateAst: base } as IInvoiceTemplate);
   expect(result).toMatchObject({ success: true, template: { templateAst: base } });
+});
+
+it.each([
+  [{ ...base, styles: { classes: { 'bad.class': { color: ['red'] } } } }, 'styles.classes.bad.class.color'],
+  [{ ...base, layout: { id: 'logo', type: 'image', src: { type: 'binding', bindingId: '' } } }, 'layout.src.bindingId'],
+  [{ ...base, layout: { id: 'logo', type: 'image', src: { type: 'literal', value: 'file:///sample.png', extra: true } } }, 'layout.src'],
+  [{ ...base, styles: { tokens: { 'bad.token': { id: 'valid', value: 'red' } } } }, 'styles.tokens.bad.token'],
+])('blocks structural and unrelated schema errors in a stored AST', async (templateAst, path) => {
+  mocks.getAllTemplates.mockResolvedValue([{ template_id: 'stored', templateAst }]);
+  const preview = await renderTemplateOnServer('stored', { invoiceNumber: 'INV-1' } as never);
+
+  expect(preview).toMatchObject({ fieldErrors: [expect.objectContaining({ path })] });
+  expect(mocks.getAllTemplates).toHaveBeenCalledOnce();
+  expect(mocks.render).not.toHaveBeenCalled();
 });
