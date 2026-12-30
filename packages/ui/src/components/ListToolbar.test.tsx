@@ -113,6 +113,13 @@ describe('ListPageActions', () => {
     expect(document.getElementById('projects-more')!.parentElement).toHaveClass('@3xl:hidden');
   });
 
+  it('folds more than four secondary buttons earlier, so the name keeps its line', () => {
+    const secondary = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, label: id, onSelect: vi.fn() }));
+    render(<ListPageActions id="project" secondary={secondary} />);
+    expect(document.getElementById('a')!.parentElement).toHaveClass('hidden', '@7xl:contents');
+    expect(document.getElementById('project-more')!.parentElement).toHaveClass('@7xl:hidden');
+  });
+
   it('keeps a create action out of the menu, beside the primary button', () => {
     const onSelect = vi.fn();
     render(

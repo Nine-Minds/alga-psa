@@ -173,7 +173,8 @@ export type ListPageAction = {
 /**
  * The actions of a list or record page, for its heading row: view controls and the share menu,
  * secondary buttons, the primary button last. Where the heading row is under 768 px wide the
- * secondary buttons go into one menu beside the primary button; a `create` action stays outside it.
+ * secondary buttons go into one menu beside the primary button, more than four of them already
+ * under 1280 px, so the name keeps its line; a `create` action stays outside the menu.
  */
 export function ListPageActions({ id, controls, secondary: actions = [], primary }: {
   id: string;
@@ -188,12 +189,13 @@ export function ListPageActions({ id, controls, secondary: actions = [], primary
   const plain = folding.filter((action) => !action.destructive);
   const secondary = [...destructive, ...plain];
   const menu = [...plain, ...destructive];
+  const crowded = secondary.length > 4;
   return (
     <>
       {controls}
       {secondary.length > 0 && (
         <>
-          <div className="hidden @3xl:contents">
+          <div className={crowded ? 'hidden @7xl:contents' : 'hidden @3xl:contents'}>
             {secondary.map(({ id: actionId, label, icon: Icon, onSelect, href, disabled, destructive: isDestructive, title }) => {
               const content = <>{Icon ? <Icon className="mr-2 h-4 w-4" /> : null}{label}</>;
               return (
@@ -203,7 +205,7 @@ export function ListPageActions({ id, controls, secondary: actions = [], primary
               );
             })}
           </div>
-          <div className="@3xl:hidden">
+          <div className={crowded ? '@7xl:hidden' : '@3xl:hidden'}>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button id={`${id}-more`} variant="outline" className="w-control px-0" aria-label={moreLabel} title={moreLabel}>
