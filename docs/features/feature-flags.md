@@ -349,7 +349,7 @@ The dialog requires a resolved, enabled `alga-pay` flag and server admission und
 
 Match the payment reference in the adjustment dialog to the same reference in the settled payment row. AlgaPay v1 settlement records supply the payment method type. The dialog indicates when historical masked details are unavailable.
 
-Saved adjustment receipts can be reopened for individual payments even when admission closes or eligibility changes, while `alga-pay` is enabled. Collections shows receipts for the selected transaction. Receipt lookup and refresh read the authorized ledger record without submitting an adjustment.
+Saved adjustment receipts can be reopened for individual payments even when admission closes or eligibility changes, while `alga-pay` is enabled. Collections shows receipts for the selected transaction. Submission-key lookup and refresh require an enabled, resolved server evaluation of `alga-pay` for the authenticated tenant and staff user. They read the authorized ledger record without submitting an adjustment. Adjustment-ID recovery and processing accepted work retain their existing authorization.
 
 ### 15. `ticket-conversations`
 Rollout flag for the `ticket-conversations` capability (see [Capabilities](#capabilities)), which

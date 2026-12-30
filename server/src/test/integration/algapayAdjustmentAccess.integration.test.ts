@@ -34,6 +34,7 @@ const context = vi.hoisted(() => ({
   user: null as IUserWithRoles | null,
   trx: null as Knex | null,
   base: vi.fn<(key: string) => Promise<boolean>>(),
+  main: vi.fn<(key: string, context: { tenantId: string; userId: string }) => Promise<{ status: 'evaluated' | 'unavailable'; enabled: boolean }>>(),
   admission: vi.fn<(key: string) => Promise<{ status: 'evaluated' | 'unavailable'; enabled: boolean }>>(),
   connect: vi.fn(),
   dispatch: vi.fn(),
@@ -50,7 +51,11 @@ vi.mock('../../../../packages/auth/src/lib/getCurrentUser', async original => ({
 }));
 vi.mock('@alga-psa/core/server', async original => ({
   ...await original<object>(),
-  featureFlags: { isEnabled: context.base, evaluate: context.admission },
+  featureFlags: {
+    isEnabled: context.base,
+    evaluate: (flag: string, actor: { tenantId: string; userId: string }) =>
+      flag === 'alga-pay' ? context.main(flag, actor) : context.admission(flag),
+  },
 }));
 vi.mock('@alga-psa/db', async original => ({
   ...await original<object>(),
@@ -225,6 +230,7 @@ describeDb('AlgaPay adjustment staff action access (T003)', () => {
     context.dispatch.mockClear();
     context.publish.mockClear();
     context.base.mockReset().mockImplementation(async flag => flag === 'alga-pay');
+    context.main.mockReset().mockImplementation(async flag => ({ status: 'evaluated', enabled: await context.base(flag) }));
     context.admission.mockReset().mockImplementation(async flag => ({ status: 'evaluated', enabled: flag === ALGAPAY_ADJUSTMENTS_FLAG }));
     vi.stubEnv('NEXT_PUBLIC_DISABLE_FEATURE_FLAGS', 'false');
   });
@@ -634,6 +640,7 @@ describeDb('AlgaPay adjustment submission (T004, T008, T009)', () => {
     context.dispatch.mockClear();
     context.publish.mockClear();
     context.base.mockReset().mockImplementation(async flag => flag === 'alga-pay');
+    context.main.mockReset().mockImplementation(async flag => ({ status: 'evaluated', enabled: await context.base(flag) }));
     context.admission.mockReset().mockImplementation(async flag => ({ status: 'evaluated', enabled: flag === ALGAPAY_ADJUSTMENTS_FLAG }));
     vi.stubEnv('NEXT_PUBLIC_DISABLE_FEATURE_FLAGS', 'false');
   });
@@ -1158,6 +1165,65 @@ describeDb('AlgaPay adjustment submission (T004, T008, T009)', () => {
     expect(persisted.attempts).toHaveLength(1);
   });
 
+  it('recovers the original settlement after a changed retry races its delayed commit', async () => {
+    const { source, transactionReference } = fixture;
+    const original = await request(quoteInput(fixture, 'refund'));
+    const changed = await request({ ...quoteInput(fixture, 'repayment'), gross: 10000, cash: 10000 }, original.submissionKey);
+    const outside = await outsideLedger();
+    const locator = { invoiceId: source.invoiceId, transactionReference, submissionKey: original.submissionKey };
+    const transaction = db.transaction.bind(db);
+    let staged!: (pid: number) => void;
+    const stagedOriginal = new Promise<number>(resolve => { staged = resolve; });
+    let release!: () => void;
+    const holdCommit = new Promise<void>(resolve => { release = resolve; });
+    const delayCommit = (
+      run: (trx: Knex.Transaction) => Promise<unknown>, config?: Knex.TransactionConfig,
+    ) => transaction(async trx => {
+      const result = await run(trx);
+      const { rows: [{ pid }] } = await trx.raw('select pg_backend_pid() as pid');
+      staged(pid);
+      await holdCommit;
+      return result;
+    }, config);
+    vi.spyOn(db, 'transaction').mockImplementationOnce(delayCommit as Knex['transaction']);
+
+    const pending = submitAlgaPayAdjustmentAction(original);
+    let retry: ReturnType<typeof submitAlgaPayAdjustmentAction> | undefined;
+    try {
+      const pid = await Promise.race([
+        stagedOriginal,
+        pending.then(() => { throw new Error('Original submission finished before its commit was delayed'); }),
+      ]);
+      expect(await readAlgaPayAdjustmentAction(locator)).toEqual({ kind: 'rejected', code: 'permission_denied' });
+      retry = submitAlgaPayAdjustmentAction(changed);
+      await vi.waitFor(async () => {
+        const waiting = await db.raw(`
+          SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND ? = ANY(pg_blocking_pids(pid))
+        `, [pid]);
+        expect(waiting.rows).toHaveLength(1);
+      }, { timeout: 5000, interval: 25 });
+    } finally {
+      release();
+      await Promise.allSettled(retry ? [pending, retry] : [pending]);
+    }
+    expect(await pending).toMatchObject({ kind: 'reserved', mode: 'refund', gross: original.gross });
+    expect(await retry).toHaveProperty('messageKey', `${key}.submissionConflict`);
+
+    context.admission.mockResolvedValue({ status: 'evaluated', enabled: false });
+    expect(await readAlgaPayAdjustmentAction(locator)).toMatchObject({
+      kind: 'adjustment', source: { ...source, transactionId: transactionReference },
+      mode: 'refund', gross: original.gross, cash: original.cash, currency: 'USD',
+    });
+    const persisted = await rows();
+    expect(persisted.adjustments).toMatchObject([{ submission_key: original.submissionKey }]);
+    expect(persisted.commands).toMatchObject([{ operation: 'refund.create', payload: { amount: original.cash } }]);
+    expect(persisted.legs).toHaveLength(1);
+    expect(persisted.attempts).toHaveLength(1);
+    expect(persisted.effects).toEqual([]);
+    expect(await outsideLedger()).toEqual(outside);
+    expectInert();
+  });
+
   it('T009 rolls back the receipt, components, reservations and work and accepts the same key on retry', async () => {
     const original = await request();
     const before = await rows();
@@ -1224,6 +1290,41 @@ describeDb('AlgaPay adjustment submission (T004, T008, T009)', () => {
     const otherStaff = await db.transaction(async trx => (await staff(trx, tenant, true, true)).user);
     expect(await submissionActor.run(otherStaff, () => readAlgaPayAdjustmentAction(locator)))
       .toMatchObject({ kind: 'rejected', code: 'permission_denied' });
+    expectInert();
+  });
+
+  it.each([
+    ['disabled with admission open', { status: 'evaluated', enabled: false }, true, false],
+    ['disabled with the global bypass', { status: 'evaluated', enabled: false }, true, true],
+    ['unresolved with an enabled fallback', { status: 'unavailable', enabled: true }, true, false],
+    ['failed evaluation', null, true, false],
+    ['enabled with closed admission', { status: 'evaluated', enabled: true }, false, false],
+    ['enabled with open admission', { status: 'evaluated', enabled: true }, true, false],
+    ['enabled with the global bypass', { status: 'evaluated', enabled: true }, true, true],
+  ] as const)('gates persisted submission-key reads when alga-pay is %s', async (_name, main, admission, bypass) => {
+    const original = await request(quoteInput(fixture, 'refund'));
+    const accepted = await submitAlgaPayAdjustmentAction(original);
+    if (!('kind' in accepted) || accepted.kind !== 'reserved') throw new Error('Expected a refund reservation');
+    const before = await rows();
+    expect(before.commands).toHaveLength(1);
+    expect(before.legs).toHaveLength(1);
+    context.main.mockClear();
+    if (main) context.main.mockResolvedValue(main);
+    else context.main.mockRejectedValue(new Error('Flag evaluation failed'));
+    context.admission.mockReset().mockResolvedValue({ status: 'evaluated', enabled: admission });
+    vi.stubEnv('NEXT_PUBLIC_DISABLE_FEATURE_FLAGS', undefined);
+    vi.stubEnv('DISABLE_FEATURE_FLAGS', String(bypass));
+
+    const locator = { invoiceId: fixture.source.invoiceId, submissionKey: original.submissionKey };
+    const allowed = main?.status === 'evaluated' && main.enabled;
+    expect(await readAlgaPayAdjustmentAction(locator)).toMatchObject(allowed
+      ? { kind: 'adjustment', adjustmentId: accepted.adjustmentId, outcome: 'pending' }
+      : { kind: 'rejected', code: 'permission_denied' });
+    expect(context.main).toHaveBeenCalledWith('alga-pay', { tenantId: fixture.tenant, userId: user.user_id });
+    if (bypass) expect(context.admission).not.toHaveBeenCalled();
+    expect(await readAlgaPayAdjustmentAction({ adjustmentId: accepted.adjustmentId }))
+      .toMatchObject({ kind: 'adjustment', adjustmentId: accepted.adjustmentId, outcome: 'pending' });
+    expect(await rows()).toEqual(before);
     expectInert();
   });
 

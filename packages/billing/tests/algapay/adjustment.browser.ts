@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import billing from '../../vitest.config';
 import { calculateAdjustmentQuote, calculateSettlementCapacity, type AdjustmentQuoteState } from '../../src/services/algapay/adjustmentQuoteCalculation';
 import { formatExactCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
-import { deriveSelectedLineGross } from '../../src/lib/invoiceAdjustmentAllocation';
+import { deriveSelectedLineGross, getInvoiceAdjustmentLineLimits } from '../../src/lib/invoiceAdjustmentAllocation';
 import type { AdjustmentSubmission, adjustmentPreviewInput } from '../../src/services/algapay/adjustmentActionInput';
 import type { z } from 'zod';
 
@@ -109,6 +109,9 @@ async function mount(options: {
   const acceptedSubmissions: Array<AdjustmentSubmission & { adjustmentId: string }> = [];
   let onlyFirstSettlement = false;
   let admission = options.admission;
+  let originalUnavailable = false;
+  let failNextDiscovery = false;
+  let blockCash = options.blockCash;
   const references = { 'txn-500': 'A2B4-C6D8-EC92', 'txn-other': 'AC05-2346-E002', 'txn-unmasked': 'E923-AB72-ED36' };
   function accept(submission: AdjustmentSubmission) {
     const accepted = { ...submission, adjustmentId: randomUUID() };
@@ -127,6 +130,7 @@ async function mount(options: {
   let revision = 0;
   const behavior = [...options.behavior ?? []];
   const mode = options.modes ?? ['refund', 'repayment', 'credit', 'split'];
+  let delayDiscovery: Promise<void> | undefined;
   let delayQuote: Promise<void> | undefined;
   let delaySubmit: Promise<void> | undefined;
   let delayRead: Promise<void> | undefined;
@@ -135,10 +139,11 @@ async function mount(options: {
   let remaining = sourceLine.gross;
 
   function quote(input: Input) {
+    if (blockCash && input.mode !== 'credit') return fixtureError('refundsDisabled');
     if ('selection' in input && input.selection.kind === 'custom' && !mapping) return fixtureError('mappingRequired');
     let gross = 'gross' in input ? input.gross : null;
     if (!('gross' in input) && input.selection.kind === 'lines') {
-      gross = deriveSelectedLineGross(state.lines, [], 'USD', input.selection.lines);
+      gross = deriveSelectedLineGross(state.lines, state.priorCorrections, 'USD', input.selection.lines);
     }
     if (!gross) return fixtureError('lineSelectionInvalid');
     const cash = input.mode === 'credit' ? 0 : input.mode === 'split' ? input.cash! : gross;
@@ -164,16 +169,24 @@ async function mount(options: {
     const input: unknown = route.request().postDataJSON();
     calls.push({ action, input });
     if (action === 'invoice' || action === 'collections') {
+      if (failNextDiscovery) {
+        failNextDiscovery = false;
+        return route.abort();
+      }
       if (admission === 'closed') return route.fulfill({ json: fixtureError('disabled') });
       if (admission === 'denied') return route.fulfill({ json: fixtureError('permissionDenied') });
+      const limits = getInvoiceAdjustmentLineLimits(state.lines, state.priorCorrections, 'USD');
+      if (limits.kind !== 'limits') throw new Error('Invalid fixture line limits');
       const eligible = {
           source: { ...source, currency: 'USD', allocated: paid },
           paymentDisplayReference: references['txn-500'],
           billingProfileName: 'Main billing profile', method: 'card', maskedMethodLabel: options.multiple && !options.matching ? 'Visa •••• 1234' : null, settledAt: '2026-12-20T12:00:00Z',
-          lineLimits: [{ ...sourceLine, gross: remaining, description: 'Managed services' }],
+          lineLimits: limits.lines.map(line => ({
+            ...line, gross: Math.min(remaining, line.gross), description: 'Managed services',
+          })),
           choices: mode.map(value => ({
             mode: value, maximumGross: Math.min(remaining, calculateSettlementCapacity(state, value).maximumGross),
-            unavailableMessageKey: options.blockCash && value !== 'credit'
+            unavailableMessageKey: blockCash && value !== 'credit'
               ? 'msp/billing:payments.adjustments.refundsDisabled' : null,
           })),
       };
@@ -185,13 +198,16 @@ async function mount(options: {
         ...eligible.source, paymentId: '22222222-2222-4222-8222-222222222224', allocationId: 'allocation-unmasked',
       }, paymentDisplayReference: references['txn-unmasked'], maskedMethodLabel: null };
       const reference = (input as { transactionReference?: string }).transactionReference;
-      const settlements = options.multiple && action === 'invoice'
+      const offered = options.multiple && action === 'invoice'
         ? onlyFirstSettlement ? [eligible] : options.matching ? [eligible, alternate] : [eligible, alternate, unmasked]
         : onlyFirstSettlement && reference === 'txn-other' ? []
           : [reference === 'txn-other' ? alternate : reference === 'txn-unmasked' ? unmasked : eligible];
+      const hold = delayDiscovery;
+      delayDiscovery = undefined;
+      await hold;
       return route.fulfill({ json: {
         kind: 'settlements', actorId, invoiceNumber: 'INV-500', clientName: 'Northwind',
-        settlements,
+        settlements: offered.filter(item => !originalUnavailable || item.source.allocationId !== source.allocationId),
       } });
     }
     if (action === 'quote') {
@@ -284,8 +300,30 @@ async function mount(options: {
     offerOnlyFirstSettlement() { onlyFirstSettlement = true; },
     closeAdmission() { admission = 'closed'; },
     setRemaining(value: number) { remaining = value; },
+    consumeEligibility() {
+      // Another adjustment consumed USD 350 and 3.5 units on the same settlement.
+      state.commitments = [
+        { id: 'competing-credit', kind: 'issued_credit', source: state.source, amount: 35000, restoresReceivable: false },
+      ];
+      state.priorCorrections = [{
+        lineId: sourceLine.lineId, currency: 'USD', quantity: '3.5',
+        gross: 35000, revenue: 31500, discount: 0, taxes: [{ taxId: 'original-tax', amount: 3500 }],
+      }];
+      remaining = 15000;
+      blockCash = true;
+    },
+    removeOriginalSettlement() { originalUnavailable = true; },
+    failDiscovery() { failNextDiscovery = true; },
+    acceptFirstSubmission() {
+      return accept(calls.find(call => call.action === 'submit')!.input as AdjustmentSubmission);
+    },
     resolveLegs(cash: string, credit: string) { cashState = cash; creditState = credit; },
     setMapping(value: boolean) { mapping = value; },
+    holdDiscovery() {
+      let release!: () => void;
+      delayDiscovery = new Promise<void>(resolve => { release = resolve; });
+      return release;
+    },
     holdQuote() {
       let release!: () => void;
       const pending = new Promise<void>(resolve => { release = resolve; });
@@ -598,6 +636,123 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
       expect(calls.filter(call => call.action === surface).at(-1)?.input)
         .toEqual(surface === 'collections' ? { invoiceId: source.invoiceId, transactionReference: 'txn-500' }
           : { invoiceId: source.invoiceId });
+    } finally { await page.close(); }
+  });
+
+  it('refreshes changed settlement and line limits before allowing another confirmation', async () => {
+    const { page, calls, consumeEligibility, acceptedSubmissions } = await mount({ surface, behavior: ['stale'] });
+    try {
+      const dialog = await open(page);
+      await dialog.getByRole('combobox', { name: 'Adjustment for Managed services' }).click();
+      await page.getByRole('option', { name: 'Partial quantity' }).click();
+      await dialog.getByLabel('Quantity to adjust').fill('2');
+      await dialog.getByLabel('Reason for adjustment').fill('Approved line adjustment');
+      const preview = dialog.getByRole('button', { name: 'Preview adjustment' });
+      const confirm = dialog.getByRole('button', { name: 'Confirm adjustment', exact: true });
+      await preview.click();
+      await browserExpect(confirm).toHaveAccessibleDescription(/USD.*200\.00/);
+      await browserExpect(dialog.getByText(/500\.00 remaining · Quantity 5/)).toBeVisible();
+
+      consumeEligibility();
+      await confirm.click();
+      await browserExpect(dialog.getByText(/150\.00 remaining · Quantity 1\.5/)).toBeVisible();
+      await browserExpect(dialog.getByText(/500\.00 remaining · Quantity 5/)).toHaveCount(0);
+      await browserExpect(dialog.getByRole('radio', { name: modeLabel.refund, exact: true })).toBeDisabled();
+      await browserExpect(dialog.getByText('Enable refunds on the AlgaPay merchant connection before requesting a refund.').first()).toBeVisible();
+      await browserExpect(confirm).toHaveCount(0);
+
+      await dialog.getByRole('radio', { name: modeLabel.credit, exact: true }).check();
+      await browserExpect(dialog.getByText(/Up to .*150\.00 eligible/)).toBeVisible();
+      await browserExpect(dialog.getByLabel('Quantity to adjust')).toHaveValue('2');
+      await browserExpect(dialog.getByLabel('Reason for adjustment')).toHaveValue('Approved line adjustment');
+      await preview.click();
+      await browserExpect(dialog.getByText(/Check the remaining line quantities and gross amounts/)).toBeVisible();
+      await browserExpect(confirm).toHaveCount(0);
+      await capture(page, surface, 'stale-changed-eligibility-invalid-quantity');
+
+      await dialog.getByLabel('Quantity to adjust').fill('1');
+      await preview.click();
+      await browserExpect(confirm).toHaveAccessibleDescription(/USD.*100\.00/);
+      await capture(page, surface, 'stale-changed-eligibility-reconfirm');
+      expect(acceptedSubmissions).toHaveLength(0);
+      await confirm.click();
+      await browserExpect(dialog.getByText('Pending fulfillment')).toBeVisible();
+      const [first, second] = calls.filter(call => call.action === 'submit').map(call => call.input as AdjustmentSubmission);
+      expect(second).toMatchObject({ submissionKey: first.submissionKey, mode: 'credit', gross: 10000, source });
+      expect(acceptedSubmissions).toMatchObject([second]);
+      expect(calls.filter(call => call.action === surface).map(call => call.input)).toEqual(Array(2).fill(
+        surface === 'collections' ? { invoiceId: source.invoiceId, transactionReference: 'txn-500' }
+          : { invoiceId: source.invoiceId },
+      ));
+    } finally { await page.close(); }
+  });
+
+  it('ignores eligibility from a stale refresh after closing and reopening the dialog', async () => {
+    const { page, calls, consumeEligibility, holdDiscovery } = await mount({ surface, behavior: ['stale'] });
+    try {
+      const dialog = await open(page);
+      await fillCustom(page, 'refund', 100);
+      await dialog.getByRole('button', { name: 'Preview adjustment' }).click();
+      const confirm = dialog.getByRole('button', { name: 'Confirm adjustment', exact: true });
+      await browserExpect(confirm).toBeVisible();
+      const releaseStale = holdDiscovery();
+      try {
+        await confirm.click();
+        await expect.poll(() => calls.filter(call => call.action === surface).length).toBe(2);
+        await browserExpect(confirm).toHaveCount(0);
+        await browserExpect(dialog.getByRole('button', { name: 'Preview adjustment' })).toHaveCount(0);
+        await page.keyboard.press('Escape');
+        await browserExpect(dialog).toHaveCount(0);
+
+        consumeEligibility();
+        await open(page);
+        await dialog.getByRole('button', { name: 'Refresh receipt' }).click();
+        await dialog.getByRole('button', { name: 'Re-enter adjustment details' }).click();
+        await browserExpect(dialog.getByRole('radio', { name: modeLabel.refund, exact: true })).toBeDisabled();
+        const delayed = page.waitForResponse(response => response.url().endsWith(`/action/${surface}`));
+        releaseStale();
+        await (await delayed).finished();
+        await dialog.getByRole('radio', { name: modeLabel.credit, exact: true }).check();
+        await browserExpect(dialog.getByText(/Up to .*150\.00 eligible/)).toBeVisible();
+        await browserExpect(dialog.getByText(/Up to .*500\.00 eligible/)).toHaveCount(0);
+        await browserExpect(dialog.getByRole('radio', { name: modeLabel.refund, exact: true })).toBeDisabled();
+        await browserExpect(confirm).toHaveCount(0);
+        expect(calls.filter(call => call.action === 'submit')).toHaveLength(1);
+      } finally { releaseStale(); }
+    } finally { await page.close(); }
+  });
+
+  it.each(['removed', 'closed', 'transport failure'])('blocks stale confirmation if discovery is %s and can recover the receipt', async failure => {
+    const { page, calls, removeOriginalSettlement, closeAdmission, failDiscovery, acceptFirstSubmission } = await mount({
+      surface, paid: 50000, multiple: surface === 'invoice', behavior: ['stale'],
+    });
+    try {
+      await page.getByRole('button', { name: 'Refund or Issue Credit', exact: true }).first().click();
+      const dialog = page.getByRole('dialog', { name: 'Refund or Issue Credit' });
+      await fillCustom(page, 'refund', 100);
+      await dialog.getByRole('button', { name: 'Preview adjustment' }).click();
+      const confirm = dialog.getByRole('button', { name: 'Confirm adjustment', exact: true });
+      await browserExpect(confirm).toBeVisible();
+      if (failure === 'removed') removeOriginalSettlement();
+      if (failure === 'closed') closeAdmission();
+      if (failure === 'transport failure') failDiscovery();
+      await confirm.click();
+      const message = failure === 'removed' ? 'This AlgaPay settlement is unavailable or needs review.'
+        : failure === 'closed' ? 'AlgaPay adjustments are disabled for this account.'
+          : 'The preview is unavailable. Review the payment details and try again.';
+      await browserExpect(dialog.getByRole('alert')).toContainText(message);
+      await browserExpect(dialog.getByText('A2B4-C6D8-EC92', { exact: true })).toBeVisible();
+      await browserExpect(dialog.getByRole('button', { name: 'Preview adjustment' })).toHaveCount(0);
+      await browserExpect(confirm).toHaveCount(0);
+      await capture(page, surface, `stale-discovery-${failure.replace(' ', '-')}`);
+
+      // A receipt can become readable after a failed eligibility refresh.
+      acceptFirstSubmission();
+      await dialog.getByRole('button', { name: 'Refresh receipt' }).click();
+      await browserExpect(dialog.getByText('Pending fulfillment')).toBeVisible();
+      await browserExpect(dialog.getByRole('alert')).toHaveCount(0);
+      expect(calls.filter(call => call.action === 'quote')).toHaveLength(1);
+      expect(calls.filter(call => call.action === 'submit')).toHaveLength(1);
     } finally { await page.close(); }
   });
 
@@ -936,6 +1091,8 @@ describe.each(['invoice', 'collections'] as const)('T031 %s saved receipts', sur
         await browserExpect(dialog.getByText('Pending fulfillment', { exact: false })).toBeVisible();
         await page.keyboard.press('Escape');
       }
+      // Wait for both post-submit receipt lists before counting the reload's reads.
+      await browserExpect(page.getByRole('button', { name: /^Adjustment receipt/ })).toHaveCount(2);
       const base = calls.filter(call => call.action === 'submit');
       await page.evaluate(invoiceId => {
         const prefix = `algapay-adjustment:${invoiceId}:`;

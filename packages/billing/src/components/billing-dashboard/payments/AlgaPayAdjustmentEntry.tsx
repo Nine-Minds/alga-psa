@@ -6,12 +6,10 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getActionErrorMessageKey } from '@alga-psa/ui/lib/errorHandling';
+import { readAlgaPayAdjustmentAction } from '../../../actions/algapayAdjustmentActions';
 import {
-  discoverAlgaPayCollectionsAdjustmentsAction,
-  discoverAlgaPayInvoiceAdjustmentsAction,
-  readAlgaPayAdjustmentAction,
-} from '../../../actions/algapayAdjustmentActions';
-import { AlgaPayAdjustmentDialog, savedAdjustmentKeys, type AdjustmentDiscovery } from './AlgaPayAdjustmentDialog';
+  AlgaPayAdjustmentDialog, discoverAdjustmentSettlements, savedAdjustmentKeys, type AdjustmentDiscovery,
+} from './AlgaPayAdjustmentDialog';
 import { AlgaPayAdjustmentReceipt, type AdjustmentReceipt } from './AlgaPayAdjustmentReceipt';
 import { formatAlgaPayTimestamp } from './algaPayFormatting';
 
@@ -53,10 +51,7 @@ function AdjustmentEntry({ invoiceId, transactionReference, legacy, locale, onRe
 
   useEffect(() => {
     let active = true;
-    const request = transactionReference
-      ? discoverAlgaPayCollectionsAdjustmentsAction({ invoiceId, transactionReference })
-      : discoverAlgaPayInvoiceAdjustmentsAction({ invoiceId });
-    void request.then(result => {
+    void discoverAdjustmentSettlements(invoiceId, transactionReference).then(result => {
       if (!active) return;
       if ('kind' in result && result.kind === 'settlements' && result.settlements.length) {
         setDiscovery(result);

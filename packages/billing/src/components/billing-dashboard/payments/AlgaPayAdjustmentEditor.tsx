@@ -50,16 +50,19 @@ export function AlgaPayAdjustmentEditor({ id, settlement, locale, restore, onCon
   const amountText = (minor: number | undefined) =>
     minor === undefined ? '' : minorUnitsToDecimalText(minor, currency, locale);
   const restoredSelection = restore?.mode === 'repayment' ? undefined : restore?.selection;
+  const restoredLines = restoredSelection?.kind === 'lines' ? restoredSelection.lines : [];
+  const missingRestoredLine = restoredLines.some(edit => !settlement.lineLimits.some(line => line.lineId === edit.lineId));
   const decimal = new Intl.NumberFormat(locale).formatToParts(1.1).find(part => part.type === 'decimal')?.value ?? '.';
   const [mode, setMode] = useState<Mode | undefined>(() => restore?.mode ??
     ordinaryModes.find(choice => available(choice)));
   const [selection, setSelection] = useState<'lines' | 'custom'>(restoredSelection?.kind ?? 'lines');
   const [edits, setEdits] = useState<Record<string, LineEdit>>(() => Object.fromEntries(
-    (restoredSelection?.kind === 'lines' ? restoredSelection.lines : []).map(line => [line.lineId, {
-      kind: line.kind,
-      quantity: line.kind === 'quantity' ? line.quantity.replace('.', decimal) : undefined,
-      amount: line.kind === 'gross' ? amountText(line.gross) : undefined,
-    }]),
+    restoredLines.filter(edit => settlement.lineLimits.some(line => line.lineId === edit.lineId))
+      .map(line => [line.lineId, {
+        kind: line.kind,
+        quantity: line.kind === 'quantity' ? line.quantity.replace('.', decimal) : undefined,
+        amount: line.kind === 'gross' ? amountText(line.gross) : undefined,
+      }]),
   ));
   const [gross, setGross] = useState(() => amountText(restore?.gross));
   const [cash, setCash] = useState(() => amountText(restore?.cash));
@@ -99,15 +102,14 @@ export function AlgaPayAdjustmentEditor({ id, settlement, locale, restore, onCon
       return;
     }
     if (mode !== 'repayment' && selection === 'lines') {
-      if (Object.entries(edits).some(([lineId, edit]) => edit.kind !== 'none'
-        && !settlement.lineLimits.some(line => line.lineId === lineId))) {
-        setError(label('lineSelectionInvalid'));
-        return;
-      }
       const lines: AdjustmentLineSelection[] = [];
       for (const line of settlement.lineLimits) {
         const edit = edits[line.lineId];
         if (!edit || edit.kind === 'none') continue;
+        if (!line.gross) {
+          setError(label('lineSelectionInvalid'));
+          return;
+        }
         if (edit.kind === 'whole') lines.push({ kind: 'whole', lineId: line.lineId });
         if (edit.kind === 'quantity') {
           const quantity = edit.quantity?.trim().replace(decimal, '.') ?? '';
@@ -177,7 +179,8 @@ export function AlgaPayAdjustmentEditor({ id, settlement, locale, restore, onCon
   useEffect(() => {
     if (restore && !restored.current) {
       restored.current = true;
-      void preview();
+      if (missingRestoredLine) setError(label('lineSelectionInvalid'));
+      else if (mode && available(mode)) void preview();
     }
     // The recovery editor mounts with the reviewed input before requesting a new quote.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -236,9 +239,10 @@ export function AlgaPayAdjustmentEditor({ id, settlement, locale, restore, onCon
                       })}</p>
                     </div>
                     <CustomSelect id={fieldId} label={t(`${namespace}.lineSelection`, { line: name })}
-                      value={edit.kind} disabled={!line.gross} onValueChange={kind => update({ kind: kind as LineEdit['kind'] })}
+                      value={edit.kind} disabled={!line.gross && edit.kind === 'none'}
+                      onValueChange={kind => update({ kind: kind as LineEdit['kind'] })}
                       options={(['none', 'whole', 'quantity', 'gross'] as const).map(kind => ({
-                        value: kind, label: label(`lineKind.${kind}`),
+                        value: kind, label: label(`lineKind.${kind}`), disabled: !line.gross && kind !== 'none',
                       }))} />
                     {edit.kind === 'quantity' && <Input id={`${fieldId}-quantity`} label={label('quantity')} inputMode="decimal"
                       value={edit.quantity ?? ''} maxLength={32} onChange={event => update({ ...edit, quantity: event.target.value })} />}

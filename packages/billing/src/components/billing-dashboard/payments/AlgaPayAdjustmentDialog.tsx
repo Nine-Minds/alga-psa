@@ -1,11 +1,12 @@
 'use client';
 
 import { formatExactCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog, DialogContent, DialogDescription } from '@alga-psa/ui/components/Dialog';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { getActionErrorMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import {
   readAlgaPayAdjustmentAction,
   submitAlgaPayAdjustmentAction,
@@ -22,6 +23,14 @@ export type AdjustmentDiscovery = Extract<
 export type AdjustmentSettlement = AdjustmentDiscovery['settlements'][number];
 type Submission = Parameters<typeof submitAlgaPayAdjustmentAction>[0];
 type Reservation = Extract<Awaited<ReturnType<typeof submitAlgaPayAdjustmentAction>>, { kind: 'reserved' }>;
+
+type DiscoveryFailure = 'disabled' | 'permissionDenied' | 'sourceUnavailable' | 'previewUnavailable';
+
+export function discoverAdjustmentSettlements(invoiceId: string, transactionReference?: string) {
+  return transactionReference
+    ? discoverAlgaPayCollectionsAdjustmentsAction({ invoiceId, transactionReference })
+    : discoverAlgaPayInvoiceAdjustmentsAction({ invoiceId });
+}
 
 const namespace = 'payments.adjustments';
 
@@ -124,24 +133,29 @@ export function AlgaPayAdjustmentDialog({ isOpen, onClose, discovery: initialDis
             />
           )}
           <AdjustmentAllocation
-            key={keyFor(settlement)}
+            key={JSON.stringify([keyFor(settlement), settlement.source.connectionId, transactionReference])}
             id={id}
             slot={keyFor(settlement)}
             settlement={settlement}
             locale={locale}
             onReserved={onReserved}
             transactionReference={transactionReference}
-            onRefreshDiscovery={async () => {
-              const invoiceId = settlement.source.invoiceId;
-              const result = await (transactionReference
-                ? discoverAlgaPayCollectionsAdjustmentsAction({ invoiceId, transactionReference })
-                : discoverAlgaPayInvoiceAdjustmentsAction({ invoiceId }));
-              if (!('kind' in result) || result.kind !== 'settlements' || !initialDiscovery
-                || result.actorId !== discovery.actorId || !result.settlements.some(item => keyFor(item) === keyFor(settlement))) {
-                return false;
+            onRefreshDiscovery={async signal => {
+              const selectedKey = keyFor(settlement);
+              setSelected(selectedKey);
+              const { invoiceId, connectionId, clientId, billingProfileId, currency } = settlement.source;
+              const result = await discoverAdjustmentSettlements(invoiceId, transactionReference);
+              if (signal.aborted) return;
+              if (!('kind' in result) || result.kind !== 'settlements') {
+                const reason = getActionErrorMessageKey(result);
+                if (reason === `msp/billing:${namespace}.disabled`) return 'disabled';
+                if (reason === `msp/billing:${namespace}.permissionDenied`) return 'permissionDenied';
+                return 'sourceUnavailable';
               }
+              const match = result.settlements.find(item => keyFor(item) === selectedKey && item.source.connectionId === connectionId
+                && item.source.clientId === clientId && item.source.billingProfileId === billingProfileId && item.source.currency === currency);
+              if (!initialDiscovery || result.actorId !== discovery.actorId || !match) return 'sourceUnavailable';
               setRefreshed({ initial: initialDiscovery, result });
-              return true;
             }}
           />
         </DialogContent>
@@ -153,7 +167,7 @@ export function AlgaPayAdjustmentDialog({ isOpen, onClose, discovery: initialDis
 function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefreshDiscovery, transactionReference }: {
   id: string;
   slot: string;
-  onRefreshDiscovery: () => Promise<boolean>;
+  onRefreshDiscovery: (signal: AbortSignal) => Promise<DiscoveryFailure | undefined>;
   settlement: AdjustmentSettlement;
   transactionReference?: string;
   locale: string;
@@ -165,8 +179,8 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
   const [receipt, setReceipt] = useState<AdjustmentReceipt>();
   const [recoveredEarlier, setRecoveredEarlier] = useState(false);
   const [message, setMessage] = useState<string>();
-  const [recovery, setRecovery] = useState<{ restore?: ReviewedAdjustment }>();
-  const [draft, setDraft] = useState(0);
+  const [recovery, setRecovery] = useState<{ phase: 'refreshing' | 'blocked' | 'ready'; restore?: ReviewedAdjustment }>();
+  const lifetime = useRef<AbortController>(null);
   const [busy, setBusy] = useState(false);
   const [checkingReceipt, setCheckingReceipt] = useState(Boolean(submissionKey));
   const [receiptRefreshMissed, setReceiptRefreshMissed] = useState(false);
@@ -176,8 +190,30 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
   const notified = useRef(Boolean(submissionKey));
   const phaseHeading = useRef<HTMLHeadingElement>(null);
   const invoiceId = settlement.source.invoiceId;
-  const showReceipt = Boolean(submissionKey && !recovery);
-  const actionsBusy = busy || checkingReceipt;
+  const showReceipt = Boolean(submissionKey && (!recovery || recovery.phase === 'blocked'));
+  const actionsBusy = busy || checkingReceipt || recovery?.phase === 'refreshing';
+
+  // Closing the dialog or changing the selected allocation retires its request.
+  useLayoutEffect(() => {
+    const controller = new AbortController();
+    lifetime.current = controller;
+    return () => controller.abort();
+  }, []);
+
+  async function refreshRecovery(restore?: ReviewedAdjustment, staleMessage?: string) {
+    const signal = lifetime.current?.signal;
+    if (!signal || signal.aborted) return;
+    setRecovery({ phase: 'refreshing', restore });
+    let failure: DiscoveryFailure | undefined;
+    try {
+      failure = await onRefreshDiscovery(signal);
+    } catch {
+      failure = 'previewUnavailable';
+    }
+    if (signal.aborted) return;
+    setMessage(failure ? t(`${namespace}.${failure}`) : staleMessage);
+    setRecovery({ phase: failure ? 'blocked' : 'ready', restore });
+  }
 
   function notifyReservation() {
     if (notified.current) return;
@@ -248,14 +284,13 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
         return;
       }
       const errorKey = 'messageKey' in result ? result.messageKey : undefined;
+      const error = resolveAlgaPayActionError(result, (name, opts) => t(name, opts), t(`${namespace}.uncertain`));
       if (errorKey === 'msp/billing:payments.adjustments.staleQuote') {
-        setRecovery({ restore: payload });
-        setDraft(value => value + 1);
-      } else {
-        if (errorKey === 'msp/billing:payments.adjustments.submissionConflict') conflicted.current = true;
-        if (await checkReceipt(key)) return;
+        await refreshRecovery(payload, error);
+        return;
       }
-      setMessage(resolveAlgaPayActionError(result, (name, opts) => t(name, opts), t(`${namespace}.uncertain`)));
+      if (errorKey === 'msp/billing:payments.adjustments.submissionConflict') conflicted.current = true;
+      if (!await checkReceipt(key)) setMessage(error);
     } catch {
       if (!await checkReceipt(key)) setMessage(t(`${namespace}.uncertain`));
     } finally {
@@ -265,7 +300,7 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
   }
 
   function confirm(reviewed: ReviewedAdjustment) {
-    if (inFlight.current) return;
+    if (inFlight.current || (recovery && recovery.phase !== 'ready')) return;
     const previousKey = storedKey(slot);
     if (previousKey && (!recovery || previousKey !== submissionKey)) {
       setRecovery(undefined);
@@ -295,7 +330,7 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
     void send(payload, Boolean(recoveryKey));
   }
 
-  const retry = submissionKey && !receipt && !reservation ? getRetry() : undefined;
+  const retry = submissionKey && !receipt && !reservation && !recovery ? getRetry() : undefined;
   const label = (key: string) => t(`${namespace}.${key}`);
   const money = (minor: number, currency = settlement.source.currency) => formatExactCurrencyFromMinorUnits(minor, currency, locale);
 
@@ -311,9 +346,9 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
         <div><dt>{label('paymentStatus')}</dt><dd>{label('settled')}</dd></div>
       </dl>
       {message && !checkingReceipt && <p role="alert" className="text-sm text-destructive">{message}</p>}
-      <div hidden={showReceipt}>
-        <AlgaPayAdjustmentEditor key={draft} id={id} settlement={settlement} locale={locale} restore={recovery?.restore} onConfirm={confirm} />
-      </div>
+      {!showReceipt && (!recovery || recovery.phase === 'ready') && (
+        <AlgaPayAdjustmentEditor id={id} settlement={settlement} locale={locale} restore={recovery?.restore} onConfirm={confirm} />
+      )}
       <section className="space-y-3">
         {showReceipt && <h3 tabIndex={-1} ref={phaseHeading} className="font-semibold">{label('receipt')}</h3>}
         <div role="status" aria-live="polite" aria-atomic="true">
@@ -332,7 +367,7 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
               <p>{label('accounting')} · {label('accountingUnavailable')}</p>
             </>
           ) : recovery ? (
-            <p>{label('recoveryUsesOriginalKey')}</p>
+            <p>{label(recovery.phase === 'refreshing' ? 'checkingSubmission' : 'recoveryUsesOriginalKey')}</p>
           ) : showReceipt && (
             actionsBusy ? <p>{label('checkingSubmission')}</p>
               : !message && <p>{label('awaitingReceipt')}</p>
@@ -345,10 +380,15 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
             {label('refreshReceipt')}
           </Button>
           {!receipt && !reservation && (!retry || message || receiptRefreshMissed) && (
-            <Button id={`recover-draft-${id}`} disabled={actionsBusy} onClick={() => {
+            <Button id={`recover-draft-${id}`} disabled={actionsBusy} onClick={async () => {
+              if (inFlight.current) return;
+              inFlight.current = true;
               setMessage(undefined);
-              setRecovery({ restore: retry });
-              setDraft(value => value + 1);
+              try {
+                await refreshRecovery(recovery?.restore ?? retry);
+              } finally {
+                inFlight.current = false;
+              }
             }}>
               {label('recoverDraft')}
             </Button>
@@ -363,8 +403,12 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
               setBusy(true);
               setMessage(undefined);
               try {
-                if (!await onRefreshDiscovery()) {
-                  setMessage(label('eligibilityRefreshFailed'));
+                const signal = lifetime.current?.signal;
+                if (!signal || signal.aborted) return;
+                const failure = await onRefreshDiscovery(signal);
+                if (signal.aborted) return;
+                if (failure) {
+                  setMessage(label(failure));
                   return;
                 }
                 clearReceipt(slot, submissionKey);
@@ -374,7 +418,6 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
                 setRecoveredEarlier(false);
                 conflicted.current = false;
                 notified.current = false;
-                setDraft(value => value + 1);
               } catch {
                 setMessage(label('eligibilityRefreshFailed'));
               } finally {

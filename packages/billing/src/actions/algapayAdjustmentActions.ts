@@ -13,7 +13,7 @@ import {
   adjustmentReceiptInput, adjustmentRetryInput, adjustmentCollectionsInput, adjustmentInvoiceInput, adjustmentPreviewInput, adjustmentSourceInput, adjustmentSubmissionInput,
 } from '../services/algapay/adjustmentActionInput';
 import {
-  isAlgaPayAdjustmentAdmissionEnabled, isAlgaPayAdjustmentStaff,
+  isAlgaPayAdjustmentAdmissionEnabled, isAlgaPayAdjustmentAdmissionOpen, isAlgaPayAdjustmentReceiptEnabled, isAlgaPayAdjustmentStaff,
   readAlgaPayAdjustmentInvoice, resolveAlgaPayAdjustmentPermissions,
 } from '../services/algapay/adjustmentAuthorization';
 import {
@@ -238,11 +238,18 @@ export const readAlgaPayAdjustmentAction = withAuth(async (
   if (!isAlgaPayAdjustmentStaff(user, tenant)) return { kind: 'rejected', code: 'permission_denied' } as const;
   const parsed = adjustmentReceiptInput.safeParse(input);
   if (!parsed.success) return { kind: 'rejected', code: 'invalid_input' } as const;
+  const locator = 'adjustmentId' in parsed.data ? parsed.data.adjustmentId : parsed.data;
+  const savedReceipt = typeof locator !== 'string';
+  if (savedReceipt && !await isAlgaPayAdjustmentReceiptEnabled(user, tenant)) {
+    return { kind: 'rejected', code: 'permission_denied' } as const;
+  }
   try {
     const { knex, tenant: connectionTenant } = await createTenantKnex();
     if (connectionTenant !== tenant) return { kind: 'rejected', code: 'permission_denied' } as const;
-    const admissionEnabled = await isAlgaPayAdjustmentAdmissionEnabled(user, tenant);
-    return await readAlgaPayAdjustment(knex, tenant, user, 'adjustmentId' in parsed.data ? parsed.data.adjustmentId : parsed.data, admissionEnabled)
+    const canOfferRetry = await (savedReceipt
+      ? isAlgaPayAdjustmentAdmissionOpen(user, tenant)
+      : isAlgaPayAdjustmentAdmissionEnabled(user, tenant));
+    return await readAlgaPayAdjustment(knex, tenant, user, locator, canOfferRetry)
       ?? { kind: 'rejected', code: 'permission_denied' } as const;
   } catch {
     return { kind: 'rejected', code: 'source_unavailable' } as const;
