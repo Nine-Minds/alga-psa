@@ -62,6 +62,9 @@ describe('nx workspace', () => {
       expect(graph.dependencies['@alga-psa/ui']).not.toContainEqual(
         expect.objectContaining({ target: 'server' }),
       );
+      expect(graph.dependencies['@alga-psa/ee-stubs']).not.toContainEqual(
+        expect.objectContaining({ target: '@alga-psa/billing' }),
+      );
       // Test-only fixtures and locale resources participate in Nx dependency
       // analysis too, and must not introduce application build cycles.
       await execFileAsync(process.execPath, [

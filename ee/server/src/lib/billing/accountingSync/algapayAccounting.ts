@@ -8,7 +8,7 @@ import type {
   AdjustmentAccountingConnections,
   AdjustmentAccountingResult,
   ConfirmedAdjustmentPosting,
-} from '@alga-psa/billing/services/accountingSync/algapayAccounting';
+} from '@alga-psa/db';
 
 export async function readAdjustmentAccountingConnections(tenant: string): Promise<AdjustmentAccountingConnections> {
   const [qbo, xero] = await Promise.allSettled([

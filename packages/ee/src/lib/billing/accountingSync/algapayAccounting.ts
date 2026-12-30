@@ -3,7 +3,7 @@ import type {
   AdjustmentAccountingConnections,
   AdjustmentAccountingResult,
   ConfirmedAdjustmentPosting,
-} from '@alga-psa/billing/services/accountingSync/algapayAccounting';
+} from '@alga-psa/db';
 
 export async function readAdjustmentAccountingConnections(
   _tenant: string,
