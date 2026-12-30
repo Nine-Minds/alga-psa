@@ -96,7 +96,7 @@ function Message({ id, message, userNames, writable, onReply, searchMentions, on
   return (
     <li id={`${isInDrawer ? `${id}-` : ''}comment-${commentId}`} ref={focused ? anchor : undefined}
       tabIndex={focused ? -1 : undefined} aria-current={focused ? 'true' : undefined}
-      className={`space-y-line py-list-row ${focused ? 'rounded ring-2 ring-primary' : ''}`}>
+      className={`space-y-line py-list-row ${focused ? '-mx-1 rounded px-1 ring-2 ring-primary' : ''}`}>
       <div className="flex flex-wrap items-baseline gap-toolbar">
         <span className="text-sm font-medium">{message.authorName || t('navigator.messages.unknownAuthor')}</span>
         <time className="text-xs text-muted-foreground" dateTime={message.created_at}>
