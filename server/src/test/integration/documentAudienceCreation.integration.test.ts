@@ -39,12 +39,12 @@ describe('document audience at creation (integration)', () => {
   const t = (table: string) => tenantDb(knex, tenant).table(table);
   let create: typeof import('@alga-psa/documents/lib/createDocumentFromCommittedFile').createDocumentFromCommittedFile;
 
-  async function folder(audience: string) {
+  async function folder(audience: string, isClientVisible = audience === 'requester') {
     const folder_id = randomUUID();
     const folder_path = `/audience-test-${folder_id}`;
     await t('document_folders').insert({
       tenant, folder_id, folder_path, folder_name: folder_path.slice(1),
-      entity_id: clientId, entity_type: 'client', audience, is_client_visible: audience === 'requester',
+      entity_id: clientId, entity_type: 'client', audience, is_client_visible: isClientVisible,
     });
     folderIds.push(folder_id);
     return folder_path;
@@ -136,6 +136,13 @@ describe('document audience at creation (integration)', () => {
     expect((await upload(staffUser)).row).toMatchObject({ audience: 'organization_private', is_client_visible: false });
     expect((await upload(staffUser, { folderPath: await folder('requester') })).row).toMatchObject({ audience: 'requester', is_client_visible: true });
     expect((await upload(staffUser, { folderPath: await folder('organization_private') })).row).toMatchObject({ audience: 'organization_private', is_client_visible: false });
+  });
+
+  it('staff: a folder made client-visible by the visibility toggle alone (audience not yet updated) still gives requester', async () => {
+    state.served = true;
+    // Today's folder toggle writes only is_client_visible; uploads into such a folder stay client-visible, as before S3.
+    expect((await upload(staffUser, { folderPath: await folder('organization_private', true) })).row).toMatchObject({ audience: 'requester', is_client_visible: true });
+    expect((await upload(staffUser, { folderPath: await folder('requester', false) })).row).toMatchObject({ audience: 'organization_private', is_client_visible: false });
   });
 
   it('portal user: requester in both columns', async () => {

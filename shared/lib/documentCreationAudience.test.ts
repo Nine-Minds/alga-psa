@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT_AUDIENCES, type ContentAudience } from './contentAudience';
-import { resolveDocumentCreationAudience, type DocumentAuthorKind } from './documentCreationAudience';
+import { folderAudienceForCreation, resolveDocumentCreationAudience, type DocumentAuthorKind } from './documentCreationAudience';
 
 const AUTHORS: DocumentAuthorKind[] = ['staff', 'seat', 'requester'];
 const ok = (audience: ContentAudience) => ({ ok: true, audience });
@@ -65,5 +65,25 @@ describe('resolveDocumentCreationAudience', () => {
 
   it('refuses an unknown audience', () => {
     expect(resolveDocumentCreationAudience({ author: 'staff', explicit: 'bogus' as never, canHoldSharedIt: true })).toEqual(refused('audience_invalid'));
+  });
+});
+
+describe('folderAudienceForCreation', () => {
+  it('is the folder audience when both columns agree', () => {
+    expect(folderAudienceForCreation({ audience: 'requester', is_client_visible: true })).toBe('requester');
+    expect(folderAudienceForCreation({ audience: 'shared_it', is_client_visible: false })).toBe('shared_it');
+    expect(folderAudienceForCreation({ audience: 'organization_private', is_client_visible: false })).toBe('organization_private');
+  });
+
+  it('lets is_client_visible decide the requester case while the folder toggle writes only that column', () => {
+    expect(folderAudienceForCreation({ audience: 'organization_private', is_client_visible: true })).toBe('requester');
+    expect(folderAudienceForCreation({ audience: 'shared_it', is_client_visible: true })).toBe('requester');
+    expect(folderAudienceForCreation({ audience: 'requester', is_client_visible: false })).toBe('organization_private');
+  });
+
+  it('is null without a folder or with an unknown audience on a hidden folder', () => {
+    expect(folderAudienceForCreation(null)).toBeNull();
+    expect(folderAudienceForCreation(undefined)).toBeNull();
+    expect(folderAudienceForCreation({ audience: 'bogus', is_client_visible: false })).toBeNull();
   });
 });

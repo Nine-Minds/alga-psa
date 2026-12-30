@@ -12,8 +12,8 @@
  */
 import { DESCRIPTION_SESSIONS, lockTaskDescriptionSession, type TaskDescriptionUploadScope } from '@shared/lib/taskDescriptionUploadSession';
 import { serves } from '@alga-psa/core/capability';
-import { isContentAudience, type ContentAudience } from '@shared/lib/contentAudience';
-import { resolveDocumentCreationAudience, type DocumentAuthorKind } from '@shared/lib/documentCreationAudience';
+import type { ContentAudience } from '@shared/lib/contentAudience';
+import { folderAudienceForCreation, resolveDocumentCreationAudience, type DocumentAuthorKind } from '@shared/lib/documentCreationAudience';
 import { liveSeatClientId } from '@shared/lib/humanWork/seatAssigneeAudience';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
@@ -296,7 +296,7 @@ export async function createDocumentFromCommittedFile(
     if (readFolder) {
       try {
         const folderQuery = tenantScopedTable(trx, 'document_folders', tenant)
-          .select('audience')
+          .select('audience', 'is_client_visible')
           .andWhere('folder_path', resolvedFolderPath);
 
         const entityId = options.ticketId || options.projectTaskId || options.contractId
@@ -315,7 +315,8 @@ export async function createDocumentFromCommittedFile(
         }
 
         const targetFolder = await folderQuery.first();
-        folderAudience = isContentAudience(targetFolder?.audience) ? targetFolder.audience : null;
+        // The folder toggle still writes only is_client_visible (S4 moves it to audience); honour both.
+        folderAudience = folderAudienceForCreation(targetFolder);
       } catch {
         // Silent failure — best-effort, never fails the upload
       }

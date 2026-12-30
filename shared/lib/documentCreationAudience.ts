@@ -58,6 +58,22 @@ export type DocumentCreationAudienceResult =
   | { ok: true; audience: ContentAudience }
   | { ok: false; refusal: DocumentCreationAudienceRefusal };
 
+/**
+ * The audience a target folder contributes to a new document. Until every folder writer stores audience
+ * (S4) the folder's client-visibility toggle still writes only `is_client_visible`, so that bit decides the
+ * requester case: a client-visible folder is `requester` even if its `audience` was never updated, and a hidden
+ * folder is never `requester` even if a stale `audience` says so. `shared_it` and `organization_private` come
+ * from `audience`. When both columns agree this is exactly `audience`.
+ */
+export function folderAudienceForCreation(
+  folder: { audience?: unknown; is_client_visible?: unknown } | null | undefined,
+): ContentAudience | null {
+  if (!folder) return null;
+  if (folder.is_client_visible === true) return 'requester';
+  if (!isContentAudience(folder.audience)) return null;
+  return folder.audience === 'requester' ? 'organization_private' : folder.audience;
+}
+
 export function resolveDocumentCreationAudience(input: DocumentCreationAudienceInput): DocumentCreationAudienceResult {
   const { author, explicit, folderAudience, canHoldSharedIt } = input;
   const allowed = DOCUMENT_AUTHOR_ALLOWED_AUDIENCES[author];
