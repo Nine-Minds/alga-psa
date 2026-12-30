@@ -311,7 +311,8 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     if (!isScheduleToggle || !scheduledPublishAt) return null;
     try { return zonedWallTimeToUtc(dateToWallTimeString(scheduledPublishAt), getUserTimeZone()); } catch { return null; }
   }, [isScheduleToggle, scheduledPublishAt]);
-  const scheduleIsValid = !isScheduleToggle || Boolean(scheduledInstant && scheduledInstant.getTime() > Date.now());
+  const isScheduleValid = () => !isScheduleToggle || Boolean(scheduledInstant && scheduledInstant.getTime() > Date.now());
+  const scheduleIsValid = isScheduleValid();
   const defaultNotificationSuppression = useDefaultNotificationSuppression();
   const [notificationSuppression, setNotificationSuppression] = useState<TicketNotificationSuppressionValue>(
     defaultNotificationSuppression
@@ -484,6 +485,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     || (showEmailRecipients && !isInternalToggle && emailRecipients.hasErrors);
   const handleSubmitComment = async () => {
     if (composeUploadSession.isUploading || isSubmittingFromParent || submitInFlightRef.current) return;
+    if (!isScheduleValid()) return;
     // Fail closed: a co-managed comment with no audience is never sent.
     if (audienceMissing || timeLog.blocksSubmit) return;
     submitInFlightRef.current = true;
@@ -556,7 +558,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   usePageCreateShortcut(() => { handleAddCommentClick(headerAnchorVisible ? 'top' : 'bottom'); }, { enabled: !showEditor && !readOnly && !streamHidden && !shareDialogOpen });
   useDialogSubmitShortcut(() => { void handleSubmitComment(); }, {
     active: showEditor && !streamHidden,
-    enabled: !isSubmitting && !shareDialogOpen && !prepared.confirming,
+    enabled: !isSubmitting && !shareDialogOpen && !prepared.confirming && scheduleIsValid,
   });
 
   const conversationRef = useRef<HTMLDivElement>(null);

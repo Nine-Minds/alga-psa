@@ -3,6 +3,7 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { KeyboardShortcutsProvider } from '@alga-psa/ui/keyboard-shortcuts';
 import TicketConversation from './TicketConversation';
 
 type TicketConversationProps = React.ComponentProps<typeof TicketConversation>;
@@ -297,6 +298,60 @@ describe('TicketConversation comment submission', () => {
     await waitFor(() => expect(editor).not.toBeInTheDocument());
     expect(onPublished).not.toHaveBeenCalled();
     if (fileCount !== undefined) expect(screen.getByRole('button', { name: 'sharing.insert' })).toBeVisible();
+  });
+
+  it.each([
+    ['other', 'Enter', { ctrlKey: true }],
+    ['other', 's', { ctrlKey: true }],
+    ['mac', 'Enter', { metaKey: true }],
+    ['mac', 's', { metaKey: true }],
+  ] as const)('validates the Entry schedule before submitting with the %s %s shortcut', async (platform, key, modifiers) => {
+    const onPublished = vi.fn();
+    const onAddNewComment = vi.fn<TicketConversationProps['onAddNewComment']>()
+      .mockImplementation(async (...args) => { args[8]?.('published-id'); return true; });
+    const { container } = render(
+      <KeyboardShortcutsProvider platform={platform}>
+        <TicketConversation {...defaultProps} onAddNewComment={onAddNewComment}
+          prefill={{ content: 'Prepared answer', fileCount: 1, revision: 2, onPublished }} />
+      </KeyboardShortcutsProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'sharing.insert' }));
+    fireEvent.click(container.querySelector('#ticket-conversation-schedule-toggle')!);
+    const editor = screen.getByRole('textbox', { name: 'Native editor' });
+    const picker = container.querySelector('#ticket-conversation-scheduled-publish-at')!;
+    const submit = container.querySelector('#ticket-conversation-add-comment-btn')!;
+    const pressShortcut = () => fireEvent.keyDown(editor, { key, code: key === 's' ? 'KeyS' : 'Enter', ...modifiers });
+
+    expect(submit).toBeDisabled();
+    pressShortcut();
+    expect(onAddNewComment).not.toHaveBeenCalled();
+    fireEvent.change(picker, { target: { value: '2000-08-23T13:30:00.000Z' } });
+    expect(submit).toBeDisabled();
+    pressShortcut();
+    expect(onAddNewComment).not.toHaveBeenCalled();
+    expect(onPublished).not.toHaveBeenCalled();
+    expect(editor).toHaveValue('Prepared answer');
+
+    fireEvent.change(picker, { target: { value: '2099-08-23T13:30:00.000Z' } });
+    expect(submit).toBeEnabled();
+    // The selected time can expire while the composer sits open without a render.
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2099-08-23T13:30:01.000Z'));
+    try {
+      pressShortcut();
+    } finally {
+      clock.mockRestore();
+    }
+    expect(onAddNewComment).not.toHaveBeenCalled();
+
+    pressShortcut();
+    await waitFor(() => expect(editor).not.toBeInTheDocument());
+    expect(onAddNewComment).toHaveBeenCalledTimes(1);
+    expect(onAddNewComment.mock.calls[0][4]).toEqual({
+      publishAt: '2099-08-23T13:30:00.000Z', timeZone: expect.any(String),
+    });
+    expect(onAddNewComment.mock.calls[0][8]).toBeUndefined();
+    expect(onPublished).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'sharing.insert' })).toBeVisible();
   });
 
   it('keeps exactly the typed Entry text on cancellation and only replaces it after confirmation', async () => {
