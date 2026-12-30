@@ -33,7 +33,10 @@ import type {
   ScenarioPricingSchedule,
   ScenarioServiceConfig,
 } from "@alga-psa/types";
-import { resolveScenarioUnitPricing } from "../../../lib/billing/simulator/scenarioUnitPricing";
+import {
+  baselineFixedRateCents,
+  resolveScenarioUnitPricing,
+} from "../../../lib/billing/simulator/scenarioUnitPricing";
 
 interface ScenarioPanelProps {
   lines: ScenarioLine[];
@@ -238,9 +241,7 @@ const serviceRateEditor = (
     );
   }
   const effective = shownUnitPricing(service, currencyCode);
-  const shown = effective
-    ? effective.rateCents
-    : (configuration.base_rate ?? service.custom_rate ?? service.default_rate);
+  const shown = effective ? effective.rateCents : baselineFixedRateCents(service);
   return (
     <InlineRateEditor
       id={`edit-rate-${line.key}-${service.service_id}`}
@@ -248,9 +249,10 @@ const serviceRateEditor = (
       cents={shown}
       currencyCode={currencyCode}
       onCommit={(cents) => {
-        // Leaving the field untouched must not count as a what-if edit, or
-        // it would flatten the saved schedule.
-        if (service.unit_pricing && cents === shown) return;
+        // Leaving the field untouched must not count as a what-if edit: it
+        // would flatten a saved schedule, or turn the shown rate into a base
+        // rate that reprices the line.
+        if (cents === shown) return;
         onRateChange(line.key, service.service_id, "Fixed", cents);
       }}
     />
