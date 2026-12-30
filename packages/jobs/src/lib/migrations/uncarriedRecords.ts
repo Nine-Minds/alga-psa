@@ -42,7 +42,8 @@ export const ACCEPTABLE_AREAS = {
   // The comment and its time entries travel, with their amounts; only which was logged with which stays behind.
   comment_time: { label: 'Links between ticket comments and time entries', tables: ['comment_time_entries'] },
   ticket_conversations: { label: 'Named ticket conversations', tables: [
-    'conversations', 'email_conversation_channels', 'email_conversation_correspondents', 'email_conversation_send_operations'] },
+    'conversations', 'email_conversation_channels', 'email_conversation_correspondents', 'email_conversation_send_operations',
+    'email_conversation_outbound_routes'] },
   // No table: only a records-only export declares it. With files, a tenant-owner package carries them as protected files.
   ticket_conversation_files: { label: 'Files in named ticket conversations', tables: [] },
   board_rules: { label: 'Ticket closing, notification and escalation rules', tables: [

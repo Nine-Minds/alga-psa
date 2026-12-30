@@ -144,6 +144,6 @@ describe('schedule diagnostic localization', () => {
       { serviceName: 'Managed seat', currencyCode: 'USD', periodStart: '2026-03-01', periodEnd: '2026-04-01' }, 'de');
     const rendered = de.contractSimulator.diagnostics.missingPrice
       .replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(params[name]));
-    expect(rendered).toBe('Managed seat hat keinen Preis in USD für den Zeitraum 1. März 2026 – 31. März 2026 und wird dort daher ausgelassen. Fügen Sie einen Katalog- oder Servicesatz hinzu, um die Position einzubeziehen.');
+    expect(rendered).toBe('Managed seat hat keinen Preis in USD für den Zeitraum 1. März 2026 – 31. März 2026 und wird dort daher ausgelassen, sodass der Gesamtbetrag unvollständig ist. Fügen Sie einen Katalog- oder Servicesatz hinzu, um die Position einzubeziehen.');
   });
 });

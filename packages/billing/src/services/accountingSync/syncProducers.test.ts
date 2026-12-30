@@ -53,11 +53,16 @@ function makeKnex(invoiceType: string | null = 'standard', invoiceDate: string |
   const query: any = {
     where: vi.fn(() => query),
     select: vi.fn(() => query),
+    then: (resolve: (rows: unknown[]) => unknown) => Promise.resolve([]).then(resolve),
+    whereIn: vi.fn(() => query),
+    whereNotNull: vi.fn(() => query),
+    whereRaw: vi.fn(() => query),
+    pluck: vi.fn(async () => []),
     first: vi.fn(async () =>
       invoiceType !== null ? { invoice_type: invoiceType, invoice_date: invoiceDate } : null)
   };
   const table = vi.fn(() => query);
-  const fn = Object.assign(table, { fn: { now: vi.fn() } });
+  const fn = Object.assign(table, { fn: { now: vi.fn() }, raw: vi.fn() });
   return fn;
 }
 

@@ -76,7 +76,7 @@ export interface WorkspaceExportProfile {
   refuseOverPackageLimit: boolean;
 }
 
-/** Today's co-managed customer-admin export, unchanged: its output must stay byte-identical. */
+/** The co-managed customer-admin export. It withholds what protects the MSP. */
 export const CO_MANAGED_EXPORT_PROFILE: WorkspaceExportProfile = Object.freeze({
   name: 'co_managed',
   includeRestrictedDocuments: false,
@@ -260,8 +260,9 @@ export interface WorkspaceExportSignals {
 }
 
 /**
- * Fields only a tenant's own export carries. The co-managed boundary keeps its
- * content as it was: billing attributes of operational records stay behind, and so does all of `AMP_210_COLUMNS`.
+ * Fields only a tenant's own export carries. The co-managed boundary leaves billing
+ * attributes of operational records behind, and so all of `AMP_210_COLUMNS`. Who may read a
+ * document or folder is not listed: both exports carry it, so a restore does not lose it.
  */
 const TENANT_OWNER_FIELDS: Readonly<Record<string, readonly string[]>> = {
   people: ['principal_type', 'contact_package_record_id', 'inactive'],
@@ -275,8 +276,7 @@ const TENANT_OWNER_FIELDS: Readonly<Record<string, readonly string[]>> = {
   project_phases: ['service_package_record_id'],
   work_items: ['service_package_record_id'],
   project_ticket_links: ['bill_under_project'],
-  documents: ['audience'],
-  document_folders: ['target_type', 'target_id', 'audience'],
+  document_folders: ['target_type', 'target_id'],
 };
 
 export class WorkspaceExportCancelledError extends Error {

@@ -92,3 +92,5 @@ export function createTicketEmailConversation(
     ...base, kind: emailKind.kind, kindInput: { mailboxId, subject },
   });
 }
+
+export { deliverEmailConversationSend, reconcileEmailConversationSends, type EmailConversationDeliveryResult } from './delivery';

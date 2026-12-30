@@ -1506,7 +1506,8 @@
       "baseCurrency": "(bazowa)",
       "changeBaseCurrency": "Zmień walutę bazową",
       "changeBaseConfirm": "Zmienić walutę bazową na {{currency}}? Istniejące kwoty NIE są przeliczane: zachowują wartość liczbową i są odczytywane jako {{currency}}.",
-      "noSlots": "Ten szablon nie ma jeszcze kwot do wycenienia."
+      "noSlots": "Ten szablon nie ma jeszcze kwot do wycenienia.",
+      "unitRateZero": "Podaj dla „{{service}}” cenę większą niż zero lub pozostaw pole puste i ustaw cenę podczas tworzenia umowy."
     },
     "discounts": {
       "title": "Domyślne rabaty umowy",
@@ -2628,7 +2629,7 @@
       "title": "Uwagi do symulacji",
       "scheduleWithoutFixedFee": "{{period}}: zaplanowana stawka {{rate}} nic nie zmieniła w {{line}}. Harmonogram cen zastępuje opłatę stałą, a ta linia jej nie ma — jej usługi są rozliczane za jednostkę lub są produktami wycenianymi osobno.",
       "scheduleWithoutService": "{{period}}: zaplanowana stawka {{rate}} nic nie zmieniła w {{line}}. Linia nie ma usługi, na której można rozliczyć opłatę, więc nic nie jest fakturowane w tej stawce.",
-      "missingPrice": "Brak ceny w walucie {{currencyCode}} dla pozycji {{serviceName}} w okresie {{period}}, dlatego została w nim pominięta. Dodaj stawkę w katalogu lub dla usługi, aby ją uwzględnić.",
+      "missingPrice": "Brak ceny w walucie {{currencyCode}} dla pozycji {{serviceName}} w okresie {{period}}, dlatego została w nim pominięta, a suma jest niepełna. Dodaj stawkę w katalogu lub dla usługi, aby ją uwzględnić.",
       "unnamedLine": "Linia umowy"
     },
     "emptyScenario": {

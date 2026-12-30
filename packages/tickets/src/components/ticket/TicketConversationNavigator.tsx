@@ -1,6 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore,
+  type ReactNode, type RefObject,
+} from 'react';
 import { useSearchParams } from 'next/navigation';
 import type { Conversation, ConversationAttention } from '@alga-psa/conversations';
 import BackNav from '@alga-psa/ui/components/BackNav';
@@ -9,9 +12,14 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useCapability } from '@alga-psa/ui/hooks/useCapability';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import type { TicketConversationViewDetail } from '../../actions/ticketConversationActions';
 import type { TicketConversationActivityEntry } from '../../lib/conversations/ticketConversationActivity';
 import type { TicketNamedConversationMethods } from '../../lib/ticketDataSource';
 import { extractTicketRichTextPlainText } from '../../lib/ticketRichText';
+import type { ConversationComposerHandle } from './conversation/composerTypes';
+import { conversationComposer } from './conversation/conversationComposers';
+import { ConversationFileList } from './conversation/ConversationFileList';
+import { NamedConversationMessages } from './conversation/NamedConversationMessages';
 import { NewTicketConversationDialog } from './NewTicketConversationDialog';
 import { useTicketDataSource } from './TicketDataSourceContext';
 
@@ -293,7 +301,7 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, readO
             readOnly={readOnly}
             pending={pendingIds.has(selected)}
             onChange={changeAttention}
-            onAcknowledged={refreshAttention}
+            onAttentionChanged={refreshAttention}
           />
         ) : <DestinationStatus id={id} status="ready" onReturn={() => onSelect(null)} />
       )}
@@ -475,9 +483,14 @@ function AttentionControls({ id, conversation, attention, pending, onChange }: {
   );
 }
 
+/** A named conversation as the screen shows it, or the All activity entries. */
+type Destination =
+  | { view: TicketConversationViewDetail; entries?: undefined }
+  | { view: null; entries: TicketConversationActivityEntry[] };
+
 function ConversationDestination({
   id, ticketId, conversationId, commentId, isInDrawer, namedConversations, onSelect, onUnavailable,
-  attention, readOnly, pending, onChange, onAcknowledged,
+  attention, readOnly, pending, onChange, onAttentionChanged,
 }: {
   id: string;
   ticketId: string;
@@ -491,60 +504,78 @@ function ConversationDestination({
   readOnly?: boolean;
   pending: boolean;
   onChange: (conversationId: string, change: AttentionChange) => Promise<void>;
-  onAcknowledged: () => void;
+  onAttentionChanged: () => void;
 }) {
   const { t } = useTranslation('features/tickets');
-  const { formatDate } = useFormatters();
   const activity = conversationId === ALL_ACTIVITY;
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<Destination | null> => {
     if (activity) {
       const entries = await namedConversations.getTicketConversationActivity(ticketId, commentId ?? undefined);
-      return entries ? { conversation: null, entries } : null;
+      return entries && { view: null, entries };
     }
-    const detail = await namedConversations.getTicketConversation(ticketId, conversationId, commentId ?? undefined);
-    if (!detail) return null;
-    const entries = detail.messages.map((message): TicketConversationActivityEntry => ({
-      commentId: message.comment_id,
-      conversationId,
-      conversationName: detail.conversation.name,
-      note: message.note,
-      markdownContent: message.markdown_content,
-      createdAt: message.created_at,
-    }));
-    return { conversation: detail.conversation, entries };
+    const view = await namedConversations.getTicketConversation(ticketId, conversationId, commentId ?? undefined);
+    return view && { view };
   }, [activity, commentId, conversationId, namedConversations, ticketId]);
   const result = useDestinationRead(load);
-  const detail = result.status === 'ready' ? result.value : null;
-  const ref = useRef<HTMLLIElement>(null);
-  const missing = result.status === 'ready' && (
-    !detail || (commentId !== null && !detail.entries.some((message) => message.commentId === commentId))
+  const opened = result.status === 'ready' ? result.value : null;
+
+  // Re-reads after a change keep what is on screen, so the composer and any open editor stay mounted.
+  // They do not ask for the linked message: the viewer may have just deleted it.
+  const [reread, setReread] = useState<{ opened: Destination; view: TicketConversationViewDetail } | null>(null);
+  const rereads = useRef(0);
+  useEffect(() => () => { rereads.current += 1; }, []);
+  const refetch = useCallback(() => {
+    if (!opened) return;
+    const read = ++rereads.current;
+    namedConversations.getTicketConversation(ticketId, conversationId).then((view) => {
+      if (read !== rereads.current) return;
+      if (view) setReread({ opened, view });
+      else onUnavailable();
+    }).catch(() => {
+      // The messages already shown stay; the next change reads again.
+    });
+  }, [conversationId, namedConversations, onUnavailable, opened, ticketId]);
+  const searchMentions = useCallback(
+    (query: string) => namedConversations.searchTicketConversationMentions(ticketId, conversationId, query),
+    [conversationId, namedConversations, ticketId],
   );
+  const composer = useRef<ConversationComposerHandle>(null);
+
+  const ref = useRef<HTMLLIElement>(null);
+  const missing = result.status === 'ready' && (!opened || (commentId !== null && !(opened.view
+    ? opened.view.messages.some((message) => message.comment_id === commentId)
+    : opened.entries.some((entry) => entry.commentId === commentId))));
   useLayoutEffect(() => {
     if (missing) onUnavailable();
   }, [missing, onUnavailable]);
   useEffect(() => {
+    // Only on opening: a re-read must not take focus from the composer.
     const target = ref.current;
     if (!target) return;
     target.scrollIntoView?.({ block: 'center' });
     target.focus({ preventScroll: true });
-  }, [detail, commentId]);
+  }, [opened, commentId]);
+  const view = reread && reread.opened === opened ? reread.view : opened?.view ?? null;
   const acknowledge = namedConversations.acknowledgeTicketConversationMessages;
-  const acknowledged = useRef<typeof detail>(null);
+  const acknowledged = useRef<TicketConversationViewDetail | null>(null);
   useEffect(() => {
     // All activity is read-only, so only opening a named conversation acknowledges what it displays.
     // This effect runs after the message list commits, with the IDs from that exact render.
-    if (!detail?.conversation || missing || !detail.entries.length || acknowledged.current === detail) return;
-    acknowledged.current = detail;
-    acknowledge(ticketId, conversationId, detail.entries.map((message) => message.commentId))
-      .then((outcome) => { if (outcome.ok) onAcknowledged(); })
+    if (!view || missing || !view.messages.length || acknowledged.current === view) return;
+    acknowledged.current = view;
+    acknowledge(ticketId, conversationId, view.messages.map((message) => message.comment_id))
+      .then((outcome) => { if (outcome.ok) onAttentionChanged(); })
       .catch(() => { /* Leave unread state intact if acknowledgement fails. */ });
-  }, [acknowledge, conversationId, detail, missing, onAcknowledged, ticketId]);
+  }, [acknowledge, conversationId, missing, onAttentionChanged, ticketId, view]);
 
-  if (!detail || missing) {
+  if (!opened || missing) {
     return <DestinationStatus id={id} status={result.status} onRetry={result.retry} onReturn={() => onSelect(null)} />;
   }
 
-  const { conversation, entries } = detail;
+  const conversation = view?.conversation;
+  const writable = Boolean(conversation?.canPost && !readOnly);
+  const Composer = writable ? conversationComposer(view?.composer) : null;
+  const empty = <p className="text-sm text-muted-foreground">{t('navigator.noMessages')}</p>;
   return (
     <section id={`${id}-destination`} aria-labelledby={`${id}-heading`} className="min-w-0 space-y-block rounded-lg border border-border p-tile">
       <header className="space-y-title">
@@ -560,34 +591,75 @@ function ConversationDestination({
           <AttentionControls id={id} conversation={conversation} attention={attention} pending={pending} onChange={onChange} />
         )}
       </header>
-      {entries.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t('navigator.noMessages')}</p>
-      ) : (
-        <ol className="divide-y divide-border">
-          {entries.map((message) => {
-            const focused = message.commentId === commentId;
-            return (
-              <li key={message.commentId} id={`${isInDrawer ? `${id}-` : ''}comment-${message.commentId}`} ref={focused ? ref : undefined}
-                tabIndex={focused ? -1 : undefined} aria-current={focused ? 'true' : undefined}
-                className={`space-y-line py-list-row ${focused ? 'rounded ring-2 ring-primary' : ''}`}>
-                {activity && <p className="break-words text-sm font-medium">{message.conversationName ?? t('navigator.ticket')}</p>}
-                <time className="text-xs text-muted-foreground" dateTime={message.createdAt}>
-                  {formatDate(message.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}
-                </time>
-                <p className="whitespace-pre-wrap break-words text-sm">
-                  {extractTicketRichTextPlainText(message.note ?? message.markdownContent)}
-                </p>
-                {activity && (
-                  <Button id={`${id}-reply-${message.commentId}`} type="button" variant="ghost" size="sm"
-                    onClick={() => onSelect(message.conversationId, message.commentId)}>
-                    {t('navigator.reply')}
-                  </Button>
-                )}
-              </li>
-            );
-          })}
-        </ol>
+      {opened.entries && (opened.entries.length === 0 ? empty : (
+        <ActivityEntries id={id} entries={opened.entries} commentId={commentId} isInDrawer={isInDrawer} anchor={ref} onSelect={onSelect} />
+      ))}
+      {view && (view.messages.length === 0 ? empty : (
+        <NamedConversationMessages
+          id={id}
+          messages={view.messages}
+          userNames={view.userNames}
+          writable={writable && view.messagesEditable === true}
+          onReply={Composer ? (messageId) => composer.current?.replyTo(messageId) : undefined}
+          searchMentions={searchMentions}
+          onChanged={refetch}
+          isInDrawer={isInDrawer}
+          focusedId={commentId}
+          anchor={ref}
+        />
+      ))}
+      {Composer && view && (
+        <Suspense fallback={null}>
+          <Composer
+            ref={composer}
+            id={`${id}-composer`}
+            ticketId={ticketId}
+            conversationId={conversationId}
+            api={namedConversations}
+            messages={view.messages}
+            maxFileBytes={view.maxFileBytes ?? 0}
+            onDraftChanged={onAttentionChanged}
+            onMessagesChanged={refetch}
+          />
+        </Suspense>
       )}
     </section>
+  );
+}
+
+function ActivityEntries({ id, entries, commentId, isInDrawer, anchor, onSelect }: {
+  id: string;
+  entries: TicketConversationActivityEntry[];
+  commentId: string | null;
+  isInDrawer: boolean;
+  anchor: RefObject<HTMLLIElement | null>;
+  onSelect: SelectDestination;
+}) {
+  const { t } = useTranslation('features/tickets');
+  const { formatDate } = useFormatters();
+  return (
+    <ol className="divide-y divide-border">
+      {entries.map((message) => {
+        const focused = message.commentId === commentId;
+        return (
+          <li key={message.commentId} id={`${isInDrawer ? `${id}-` : ''}comment-${message.commentId}`} ref={focused ? anchor : undefined}
+            tabIndex={focused ? -1 : undefined} aria-current={focused ? 'true' : undefined}
+            className={`space-y-line py-list-row ${focused ? 'rounded ring-2 ring-primary' : ''}`}>
+            <p className="break-words text-sm font-medium">{message.conversationName ?? t('navigator.ticket')}</p>
+            <time className="text-xs text-muted-foreground" dateTime={message.createdAt}>
+              {formatDate(message.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}
+            </time>
+            <p className="whitespace-pre-wrap break-words text-sm">
+              {extractTicketRichTextPlainText(message.note ?? message.markdownContent)}
+            </p>
+            <ConversationFileList id={`${id}-activity-${message.commentId}`} files={message.files} />
+            <Button id={`${id}-reply-${message.commentId}`} type="button" variant="ghost" size="sm"
+              onClick={() => onSelect(message.conversationId, message.commentId)}>
+              {t('navigator.reply')}
+            </Button>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
