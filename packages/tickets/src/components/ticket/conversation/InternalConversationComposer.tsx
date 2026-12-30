@@ -5,6 +5,7 @@ import {
 } from 'react';
 import type { PartialBlock } from '@blocknote/core';
 import { formatBytes } from '@alga-psa/core/formatters';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { TextEditor } from '@alga-psa/ui/editor';
@@ -51,7 +52,9 @@ export const InternalConversationComposer = forwardRef<ConversationComposerHandl
     if (state.phase === 'loadFailed') {
       return (
         <div className="flex flex-wrap items-center gap-toolbar">
-          <p role="alert" className="text-sm text-destructive">{t('navigator.composer.loadFailed')}</p>
+          <Alert variant="destructive">
+            <AlertDescription>{t('navigator.composer.loadFailed')}</AlertDescription>
+          </Alert>
           <Button id={`${id}-reload-draft`} type="button" variant="outline" onClick={() => void session.load()}>
             {t('navigator.retry')}
           </Button>
@@ -142,16 +145,22 @@ export const InternalConversationComposer = forwardRef<ConversationComposerHandl
           </div>
         )}
         {state.error && (
-          <p role="alert" className="text-sm text-destructive">
-            {t(state.saveFailed && state.error === 'unknown' ? 'navigator.composer.saveFailed' : conversationErrorKey(state.error))}
-          </p>
+          <Alert variant="destructive">
+            <AlertDescription>
+              {t(state.saveFailed && state.error === 'unknown' ? 'navigator.composer.saveFailed' : conversationErrorKey(state.error))}
+            </AlertDescription>
+          </Alert>
         )}
         {state.uploadErrors.length > 0 && (
-          <ul role="alert" className="space-y-line text-sm text-destructive">
-            {state.uploadErrors.map((failure, index) => (
-              <li key={index} className="break-words">{failure.fileName}: {t(conversationErrorKey(failure.code))}</li>
-            ))}
-          </ul>
+          <Alert variant="destructive">
+            <AlertDescription>
+              <ul className="space-y-line">
+                {state.uploadErrors.map((failure, index) => (
+                  <li key={index} className="break-words">{failure.fileName}: {t(conversationErrorKey(failure.code))}</li>
+                ))}
+              </ul>
+            </AlertDescription>
+          </Alert>
         )}
         {state.saveFailed && (
           <Button id={`${id}-retry-save`} type="button" variant="outline" onClick={() => void session.flush()}>
