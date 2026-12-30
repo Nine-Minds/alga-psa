@@ -210,7 +210,7 @@
     "id": "F024",
     "area": "Drafts",
     "description": "A draft survives switching conversations and reloading the page",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 6"
     ]
@@ -354,7 +354,7 @@
     "id": "F040",
     "area": "Navigator",
     "description": "Selecting a named conversation shows its messages, audience heading and own composer",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 5"
     ]

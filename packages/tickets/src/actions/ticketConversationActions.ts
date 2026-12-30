@@ -15,12 +15,16 @@ import { readTicketConversationActivity, type TicketConversationActivityEntry } 
 import { hasLiveTicketSeatArrangement } from '../lib/conversations/seatEligibility';
 import {
   createInternalTicketConversation, readTicketConversation, ticketConversationOwner,
-  type CreateTicketConversationInput, type TicketConversationDetail,
+  type CreateTicketConversationInput,
 } from '../lib/conversations/ticketConversations';
+import { viewTicketConversation, type TicketConversationViewDetail } from '../lib/conversations/conversationView';
 
 export type {
   CreateTicketConversationInput, TicketConversationDetail, TicketConversationMessage,
 } from '../lib/conversations/ticketConversations';
+export type {
+  TicketConversationFile, TicketConversationViewDetail, TicketConversationViewMessage,
+} from '../lib/conversations/conversationView';
 
 export type CreateTicketConversationResult =
   | { ok: true; conversation: Conversation }
@@ -99,13 +103,14 @@ export const listTicketConversations = withOptionalAuth(async (user, ctx, ticket
 
 export const getTicketConversation = withOptionalAuth(async (
   user, ctx, ticketId: string, conversationId: string, commentId?: string,
-): Promise<TicketConversationDetail | null> => {
+): Promise<TicketConversationViewDetail | null> => {
   if (!user || !ctx || (commentId !== undefined && !isConversationUuid(commentId))) return null;
   const { tenant } = ctx;
   const db = await getConnection(tenant);
-  const detail = await readTicketConversation(db, { tenant, userId: user.user_id }, ticketConversationOwner(tenant, ticketId), conversationId);
+  const actor = { tenant, userId: user.user_id };
+  const detail = await readTicketConversation(db, actor, ticketConversationOwner(tenant, ticketId), conversationId);
   if (commentId !== undefined && !detail?.messages.some((message) => message.comment_id === commentId.toLowerCase())) return null;
-  return detail;
+  return detail && viewTicketConversation(db, actor, detail);
 });
 
 export const getTicketConversationActivity = withOptionalAuth(async (
