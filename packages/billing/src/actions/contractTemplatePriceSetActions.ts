@@ -11,6 +11,7 @@ import {
   deleteTemplatePriceSet,
   listTemplateCurrencies,
   resolveTemplateAmounts,
+  TemplateUnitRateZeroError,
   writeTemplatePriceSet,
   type TemplateAmountSlot,
 } from '@alga-psa/shared/billingClients/templateAmounts';
@@ -53,6 +54,10 @@ const templateNotFound = () =>
 function errorFrom(error: unknown): ContractTemplatePriceSetActionError | null {
   if (!(error instanceof Error)) return null;
   if (error.message.startsWith('Permission denied')) return permissionError(error.message);
+  // Before the text matching below: the message carries a service name.
+  if (error instanceof TemplateUnitRateZeroError) {
+    return actionError(error.message, 'msp/contract-lines:errors.service.unitRateZero', { service: error.serviceName });
+  }
   if (error.message.includes('not found')) return templateNotFound();
   if (
     error.message.includes("template's base currency") ||
