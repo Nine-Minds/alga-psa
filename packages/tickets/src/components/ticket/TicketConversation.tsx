@@ -400,6 +400,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     id: compId, editorKey, prefill: !readOnly && !streamHidden && !hideInternalTab ? prefill ?? navigatorPrefill : undefined,
     hasContent: showEditor && composeHasContent,
     disabled: isSubmitting,
+    scheduling: isScheduleToggle && !isInternalToggle,
     apply: (blocks) => {
       if (!showEditor) handleAddCommentClick('top');
       handleComposeContentChange(blocks);

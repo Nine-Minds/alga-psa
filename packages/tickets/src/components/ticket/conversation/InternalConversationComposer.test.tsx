@@ -2,7 +2,7 @@
  * T013 (S16): the named-conversation composer. The draft actions are an in-memory store with the
  * server's revision rules, so remounting the screen stands in for a reload.
  */
-import React, { useContext } from 'react';
+import React, { useContext, useState } from 'react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -18,6 +18,8 @@ import CommentItem from '../CommentItem';
 import { TicketConversationNavigator } from '../TicketConversationNavigator';
 import { nativeTicketDataSource } from '../../../lib/nativeTicketDataSource';
 import { DRAFT_SAVE_DELAY_MS, draftSession } from './draftSession';
+import { TicketMessageSharing } from './TicketMessageSharing';
+import type { PreparedDraftPrefill } from './usePreparedDraftPrefill';
 
 vi.mock('../../../actions/ticketConversationActions', () => ({
   getTicketConversationAttention: vi.fn(), acknowledgeTicketConversationMessages: vi.fn(),
@@ -217,14 +219,31 @@ function MainShareTestControls() {
   );
 }
 
-function view(flags: Record<string, boolean> = serving, readOnly = false) {
+function view(flags: Record<string, boolean> = serving, readOnly = false, {
+  ticketId = 'ticket-a', extra = null,
+}: { ticketId?: string; extra?: React.ReactNode } = {}) {
   return (
     <FeatureFlagBootstrapProvider initialFeatureFlags={flags}>
-      <TicketConversationNavigator id="navigator" ticketId="ticket-a" readOnly={readOnly}>
+      <TicketConversationNavigator id="navigator" ticketId={ticketId} readOnly={readOnly}>
         <MainShareTestControls />
+        {extra}
         <textarea aria-label="Native ticket composer" defaultValue="Unsent ticket reply" />
       </TicketConversationNavigator>
     </FeatureFlagBootstrapProvider>
+  );
+}
+
+function NativePublicationControls({ publishText }: { publishText: () => Promise<string> }) {
+  const { prefill } = useContext(TicketConversationViewContext);
+  const [inserted, setInserted] = useState<PreparedDraftPrefill>();
+  return (
+    <>
+      <button type="button" disabled={!prefill} onClick={() => setInserted(prefill)}>Capture inserted revision</button>
+      <button type="button" disabled={!inserted} onClick={async () => {
+        if (inserted) inserted.onPublished(await publishText());
+        setInserted(undefined);
+      }}>Publish inserted text</button>
+    </>
   );
 }
 
@@ -733,13 +752,65 @@ describe('T013 sharing and prepared draft lifecycle', () => {
     expect(get).not.toHaveBeenCalled();
   });
 
-  it('adds no S20 reads before the tenant has a named conversation', async () => {
-    rows = [];
-    render(view({ ...closed, 'capability:ticket-conversations:admit': true }));
-    await waitFor(() => expect(list).toHaveBeenCalled());
-    expect(screen.queryByRole('button', { name: 'Share' })).not.toBeInTheDocument();
-    expect(get).not.toHaveBeenCalled();
-    expect(shareDetails).not.toHaveBeenCalled();
+  it.each([closed, { ...closed, 'capability:ticket-conversations:admit': true }])(
+    'adds no S20 reads on an ordinary ticket with no continued service (%j)', async (flags) => {
+      rows = [];
+      await act(async () => { render(view(flags)); });
+      expect(list).toHaveBeenCalledTimes(flags['capability:ticket-conversations:admit'] ? 1 : 0);
+      expect(screen.queryByRole('button', { name: 'Share' })).not.toBeInTheDocument();
+      expect(get).not.toHaveBeenCalled();
+      expect(shareDetails).not.toHaveBeenCalled();
+    },
+  );
+
+  it('starts reads only after this served tenant’s ticket gains a readable conversation', async () => {
+    const elsewhere = { ...row('Elsewhere'), ownerId: 'ticket-elsewhere' };
+    const first = row('First conversation');
+    const nextList = deferred<Conversation[]>();
+    const allRows = [elsewhere];
+    list.mockImplementation(async (ticketId) => ticketId === 'ticket-b'
+      ? nextList.promise : allRows.filter((conversation) => conversation.ownerId === ticketId));
+    rows = allRows;
+    vi.mocked(conversationActions.getTicketConversationCreationAudiences).mockResolvedValue(['organization_private']);
+    vi.mocked(conversationActions.createTicketConversation).mockImplementation(async () => {
+      allRows.push(first);
+      return { ok: true, conversation: first };
+    });
+    const pageFor = (ticketId: string, count: number) => view(admitted, false, {
+      ticketId,
+      extra: Array.from({ length: count }, (_, index) => (
+        <TicketMessageSharing key={index} id={`batch-${index}`} commentId={`comment-${index}`} />
+      )),
+    });
+    const expectNoReads = () => {
+      expect(get).not.toHaveBeenCalled();
+      expect(shareDetails).not.toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: 'Share' })).not.toBeInTheDocument();
+    };
+    const page = render(pageFor('ticket-a', 2));
+    await screen.findByRole('button', { name: 'New conversation' });
+    expectNoReads();
+    await act(async () => page.rerender(pageFor('ticket-a', 5)));
+    expectNoReads();
+
+    await press('New conversation');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: first.name } });
+    await press('Create');
+    await screen.findByRole('heading', { name: first.name });
+    await choose('Ticket');
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Share' })).toHaveLength(6));
+    expect(get).toHaveBeenCalledWith('ticket-a', null);
+    expect(shareDetails).toHaveBeenCalledExactlyOnceWith('ticket-a',
+      ['main-reply', 'comment-0', 'comment-1', 'comment-2', 'comment-3', 'comment-4']);
+
+    get.mockClear();
+    shareDetails.mockClear();
+    await act(async () => page.rerender(pageFor('ticket-b', 6)));
+    expectNoReads();
+    await act(async () => nextList.resolve([]));
+    await act(async () => page.rerender(pageFor('ticket-b', 8)));
+    expectNoReads();
+    expect(list.mock.calls.map(([ticketId]) => ticketId)).toEqual(['ticket-a', 'ticket-a', 'ticket-b']);
   });
 
   it('shares a main reply to an authorized destination with only explicitly chosen files', async () => {
@@ -819,6 +890,7 @@ describe('T013 sharing and prepared draft lifecycle', () => {
     page.unmount();
     render(view(admitted));
     await press('Confirm native publication');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Clearing the prepared draft could not be confirmed');
     await press('Retry clearing draft');
     await waitFor(() => expect(consume.mock.calls).toEqual([
       ['ticket-a', { revision: 1, commentId: 'native-publication' }],
@@ -827,4 +899,66 @@ describe('T013 sharing and prepared draft lifecycle', () => {
     await waitFor(() => expect(current(null).payload).toBeNull());
     expect(prepareShare).toHaveBeenCalledTimes(1);
   });
+
+  it.each(['conflict', 'rejected result', 'interrupted request', 'conflict on retry'] as const)(
+    'reports file-bearing consumption after a native post (%s)', async (outcome) => {
+      const original = { revision: 4, payload: { ...payload('Older text'), selectedFileIds: ['chosen-file'] } };
+      const replacement = { revision: 5, payload: payload('Other tab’s text') };
+      store.set(null, original);
+      const native = deferred<string>();
+      const publishText = vi.fn(() => native.promise);
+      const filePublication = vi.fn();
+      consume.mockImplementation(async (_ticketId, { revision }) => {
+        if (current(null).revision !== revision) return conflict;
+        filePublication(current(null).payload?.selectedFileIds);
+        store.set(null, { revision: revision + 1, payload: null });
+        return { ok: true, result: null };
+      });
+      if (outcome === 'rejected result' || outcome === 'conflict on retry') {
+        consume.mockResolvedValueOnce({ ok: false, code: 'CONVERSATION_DRAFT_COMMENT_NOT_FOUND' });
+      } else if (outcome === 'interrupted request') {
+        consume.mockRejectedValueOnce(new Error('interrupted response'));
+      }
+      render(view(admitted, false, { extra: <NativePublicationControls publishText={publishText} /> }));
+      const capture = await screen.findByRole('button', { name: 'Capture inserted revision' });
+      await waitFor(() => expect(capture).toBeEnabled());
+      fireEvent.click(capture);
+      await press('Publish inserted text');
+      expect(consume).not.toHaveBeenCalled();
+      if (outcome === 'conflict' || outcome === 'conflict on retry') {
+        store.set(null, replacement);
+        // Refresh the current saved draft while the native request still holds the inserted revision.
+        await choose('Escalation');
+        await editor();
+        await choose('Ticket');
+        await waitFor(() => expect(capture).toBeEnabled());
+      }
+      const readCount = shareDetails.mock.calls.length;
+      const originalRequest = ['ticket-a', { revision: 4, commentId: 'native-publication' }];
+      await act(async () => native.resolve('native-publication'));
+      if (outcome !== 'conflict') {
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+          'The text was posted. Publication of the selected files could not be confirmed.',
+        );
+        await press('Retry clearing draft');
+      }
+      const expectConflict = outcome === 'conflict' || outcome === 'conflict on retry';
+      if (expectConflict) {
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+          'The text was posted. The selected files were not published, and the changed draft was kept.',
+        );
+        await waitFor(() => expect(capture).toBeEnabled());
+        expect(current(null)).toEqual(replacement);
+        expect(filePublication).not.toHaveBeenCalled();
+      } else {
+        await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+        await waitFor(() => expect(shareDetails.mock.calls.length).toBeGreaterThan(readCount));
+        expect(current(null).payload).toBeNull();
+        expect(filePublication).toHaveBeenCalledExactlyOnceWith(['chosen-file']);
+      }
+      expect(consume.mock.calls).toEqual(outcome === 'conflict' ? [originalRequest] : [originalRequest, originalRequest]);
+      expect(publishText).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('button', { name: 'Retry clearing draft' })).not.toBeInTheDocument();
+    },
+  );
 });

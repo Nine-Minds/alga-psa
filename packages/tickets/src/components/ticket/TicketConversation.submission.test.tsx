@@ -41,6 +41,15 @@ vi.mock('@alga-psa/ui/components/Switch', () => ({
   ),
 }));
 
+vi.mock('@alga-psa/ui/components/DateTimePicker', () => ({
+  DateTimePicker: ({ id, value, onChange }: {
+    id: string; value?: Date; onChange: (date: Date) => void;
+  }) => (
+    <input id={id} value={value?.toISOString() ?? ''}
+      onChange={(event) => onChange(new Date(event.target.value))} />
+  ),
+}));
+
 vi.mock('@alga-psa/ui/components/Label', () => ({
   Label: ({ children, ...props }: any) => <label {...props}>{children}</label>,
 }));
@@ -248,6 +257,46 @@ describe('TicketConversation comment submission', () => {
     fireEvent.click(container.querySelector('#ticket-conversation-add-comment-btn')!);
     await waitFor(() => expect(consume).toHaveBeenCalledWith(2, 'published-id'));
     expect(onAddNewComment).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([1, 0, undefined])('schedules the Entry editor text with prepared file count %s', async (fileCount) => {
+    const onPublished = vi.fn();
+    const onAddNewComment = vi.fn<TicketConversationProps['onAddNewComment']>().mockResolvedValue(true);
+    const { container } = renderConversation({
+      prefill: fileCount === undefined ? undefined : { content: 'Prepared answer', fileCount, revision: 2, onPublished },
+      onAddNewComment,
+    });
+    if (fileCount === undefined) {
+      fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
+    } else {
+      fireEvent.click(screen.getByRole('button', { name: 'sharing.insert' }));
+    }
+    const editor = screen.getByRole('textbox', { name: 'Native editor' });
+    const notice = () => container.querySelector('#ticket-conversation-prepared-draft-files');
+    const toggle = () => fireEvent.click(container.querySelector('#ticket-conversation-schedule-toggle')!);
+    fireEvent.change(editor, { target: { value: 'Text to schedule' } });
+    if (fileCount) expect(notice()?.textContent).toBe('sharing.insertedFiles');
+    toggle();
+    if (fileCount) expect(notice()?.textContent).toBe('sharing.scheduledFiles');
+    else expect(notice()).toBeNull();
+    toggle();
+    if (fileCount) expect(notice()?.textContent).toBe('sharing.insertedFiles');
+    toggle();
+    expect(screen.getByRole('textbox', { name: 'Native editor' })).toHaveValue('Text to schedule');
+    const submit = container.querySelector('#ticket-conversation-add-comment-btn')!;
+    expect(submit).toBeDisabled();
+    fireEvent.change(container.querySelector('#ticket-conversation-scheduled-publish-at')!, {
+      target: { value: '2099-08-23T13:30:00.000Z' },
+    });
+    fireEvent.click(submit);
+    await waitFor(() => expect(onAddNewComment).toHaveBeenCalledTimes(1));
+    expect(onAddNewComment.mock.calls[0][4]).toEqual({
+      publishAt: '2099-08-23T13:30:00.000Z', timeZone: expect.any(String),
+    });
+    expect(onAddNewComment.mock.calls[0][8]).toBeUndefined();
+    await waitFor(() => expect(editor).not.toBeInTheDocument());
+    expect(onPublished).not.toHaveBeenCalled();
+    if (fileCount !== undefined) expect(screen.getByRole('button', { name: 'sharing.insert' })).toBeVisible();
   });
 
   it('keeps exactly the typed Entry text on cancellation and only replaces it after confirmation', async () => {

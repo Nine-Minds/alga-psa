@@ -11,13 +11,14 @@ import type { ShareDestination } from './TicketConversationShareDialog';
 export type ShareSource = { commentId: string; conversationId: string | null };
 export type SelectConversation = (conversationId: string | null, commentId?: string | null) => void;
 
+type ConsumptionAttempt = { ticketId: string; revision: number; commentId: string; fileCount: number };
+
 export function useTicketConversationSharing({
-  ticketId, api, admitted, served, readOnly, rows, locationKey, mainSelected, select, ticketLabel,
+  ticketId, api, admitted, readOnly, rows, locationKey, mainSelected, select, ticketLabel,
 }: {
   ticketId: string;
   api?: TicketNamedConversationMethods;
   admitted: boolean;
-  served: boolean;
   readOnly?: boolean;
   rows: Conversation[];
   locationKey: string;
@@ -26,16 +27,16 @@ export function useTicketConversationSharing({
   ticketLabel: string;
 }) {
   // Until there is a named conversation to share with, leave the native stream hot path alone.
-  const sharing = admitted && (served || rows.length > 0) ? api?.sharing : undefined;
+  const sharing = admitted && rows.length > 0 ? api?.sharing : undefined;
   const writable = Boolean(sharing && !readOnly);
   const [draft, setDraft] = useState<{ ticketId: string; value: ConversationDraft } | null>(null);
   const [source, setSource] = useState<{ ticketId: string; locationKey: string; value: ShareSource } | null>(null);
   const [originVersion, setOriginVersion] = useState(0);
   const [preparedVersion, setPreparedVersion] = useState(0);
   const [draftVersion, setDraftVersion] = useState(0);
-  const [consumption, setConsumption] = useState<{
-    ticketId: string; revision: number; commentId: string; state: 'pending' | 'failed' | 'conflict';
-  } | null>(null);
+  const [consumption, setConsumption] = useState<
+    (ConsumptionAttempt & { state: 'pending' | 'failed' | 'conflict' }) | null
+  >(null);
   const currentTicket = useRef<string | null>(null);
   const readScope = useRef<{ ticketId: string; sharing: typeof sharing } | null>(null);
   const consuming = useRef(false);
@@ -75,10 +76,10 @@ export function useTicketConversationSharing({
     setDraftVersion((value) => value + 1);
   };
 
-  const consume = async (revision: number, commentId: string) => {
-    if (!sharing || currentTicket.current !== ticketId || consuming.current) return;
+  const consume = async (attempt: ConsumptionAttempt) => {
+    if (!sharing || currentTicket.current !== attempt.ticketId || consuming.current) return;
+    const { ticketId, revision, commentId } = attempt;
     consuming.current = true;
-    const attempt = { ticketId, revision, commentId };
     setConsumption({ ...attempt, state: 'pending' });
     try {
       const response = await sharing.consumePreparedTicketConversationDraft(ticketId, { revision, commentId });
@@ -133,13 +134,16 @@ export function useTicketConversationSharing({
     ...rows.filter((row) => row.canPost).map((row) => ({ conversationId: row.conversationId, label: row.name })),
   ] : [];
 
+  const fileCount = activeDraft?.payload?.selectedFileIds.length ?? 0;
   const prefill: PreparedDraftPrefill | undefined = mainSelected && activeDraft?.payload &&
     activeConsumption?.state !== 'pending' && activeConsumption?.revision !== activeDraft.revision
     ? {
       revision: activeDraft.revision,
       content: activeDraft.payload.content,
-      fileCount: activeDraft.payload.selectedFileIds.length,
-      onPublished: (commentId) => { void consume(activeDraft.revision, commentId); },
+      fileCount,
+      onPublished: (commentId) => {
+        void consume({ ticketId, revision: activeDraft.revision, commentId, fileCount });
+      },
     } : undefined;
 
   const close = useCallback(() => setSource(null), []);
@@ -164,7 +168,7 @@ export function useTicketConversationSharing({
     preparedVersion,
     consumption: activeConsumption,
     retryConsumption: () => {
-      if (activeConsumption?.state === 'failed') void consume(activeConsumption.revision, activeConsumption.commentId);
+      if (activeConsumption?.state === 'failed') void consume(activeConsumption);
     },
   };
 }

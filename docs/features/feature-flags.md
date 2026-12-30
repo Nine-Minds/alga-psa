@@ -373,7 +373,9 @@ the first tenant; until then the capability stays closed.
 - **Message sharing** is available in Community and Enterprise editions. Choose Share to prepare
   a private, editable draft for a writable destination on the same ticket. Select the files to copy and confirm before replacing
   a saved draft. Use **Insert prepared draft** in the ticket stream. The composer asks separately
-  before replacing unsent editor text. A successful Post or Send consumes the inserted revision.
+  before replacing unsent editor text. After an immediate Post or Send, the composer consumes the
+  inserted revision and publishes its selected files. Scheduling queues only the text and keeps
+  the prepared draft and its files private.
   Source links appear only when the technician can read the source.
 - **Named conversation composer:** selecting an `internal` named conversation shows its messages
   under a heading that names it, its audience and its kind. Technicians who may post there can post,
@@ -399,7 +401,7 @@ the first tenant; until then the capability stays closed.
   returns a permitted audience for the technician, and `TICKET_CONVERSATION_MESSAGE_ADDED` appears
   in the workflow designer and event catalog. Before the first conversation is created, an admitted
   tenant can list conversations via REST and gets an empty list. Sharing requests begin only
-  once there is a named conversation to share with.
+  once the current ticket has a named conversation the technician can read.
 - Turning the flag off stops creation and hides creation controls. A tenant with stored
   conversations remains served: the navigator, All activity, direct links, named conversation
   composer and drafts, file downloads, attention controls and close warning stay available within

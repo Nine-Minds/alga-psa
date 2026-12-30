@@ -120,7 +120,7 @@ export function TicketConversationNavigator({ id, ticketId, readOnly, isInDrawer
     if (!open) setListed(null);
   }, [open]);
   const share = useTicketConversationSharing({
-    ticketId, api: namedConversations, admitted: open && admitted, served: enabled, readOnly,
+    ticketId, api: namedConversations, admitted: open && admitted, readOnly,
     rows: listed?.ticketId === ticketId ? listed.rows : [],
     locationKey: JSON.stringify(target), mainSelected: !hidden, select: onSelect,
     ticketLabel: t('navigator.ticket'),
@@ -154,7 +154,9 @@ export function TicketConversationNavigator({ id, ticketId, readOnly, isInDrawer
       {consumption && consumption.state !== 'pending' && (
         <div className="flex flex-wrap items-center gap-toolbar">
           <p role="alert" className="text-sm text-destructive">
-            {t(consumption.state === 'conflict' ? 'sharing.consumeConflict' : 'sharing.consumeFailed')}
+            {consumption.state === 'conflict'
+              ? t(consumption.fileCount > 0 ? 'sharing.consumeConflictFiles' : 'sharing.consumeConflict')
+              : t(consumption.fileCount > 0 ? 'sharing.consumeFailedFiles' : 'sharing.consumeFailed')}
           </p>
           {consumption.state === 'failed' && (
             <Button id={`${id}-retry-draft-consumption`} type="button" variant="outline" onClick={share.retryConsumption}>

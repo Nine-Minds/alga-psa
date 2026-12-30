@@ -16,13 +16,14 @@ export interface PreparedDraftPrefill {
 
 /** One editor-only prefill. The caller keeps its native opening, submission and discard paths. */
 export function usePreparedDraftPrefill({
-  id, prefill, editorKey, hasContent, disabled, apply,
+  id, prefill, editorKey, hasContent, disabled, scheduling, apply,
 }: {
   id: string;
   prefill?: PreparedDraftPrefill;
   editorKey: number;
   hasContent: boolean;
   disabled?: boolean;
+  scheduling: boolean;
   apply: (blocks: PartialBlock[]) => void;
 }) {
   const { t } = useTranslation('features/tickets');
@@ -63,7 +64,13 @@ export function usePreparedDraftPrefill({
       </>
     ) : null,
     fileNotice: current && current.draft.fileCount > 0
-      ? <p className="text-sm text-muted-foreground">{t('sharing.insertedFiles', { count: current.draft.fileCount })}</p>
+      ? (
+        <p id={`${id}-prepared-draft-files`} role="status" className="text-sm text-muted-foreground">
+          {scheduling
+            ? t('sharing.scheduledFiles')
+            : t('sharing.insertedFiles', { count: current.draft.fileCount })}
+        </p>
+      )
       : null,
   };
 }

@@ -18,10 +18,13 @@
     "replaceEditor": "Replace editor text",
     "insertedFiles_one": "{{count}} selected file will be available in the ticket stream after publication.",
     "insertedFiles_other": "{{count}} selected files will be available in the ticket stream after publication.",
+    "scheduledFiles": "Only the text will be scheduled. The prepared draft and its selected files will stay private.",
     "originTicket": "Shared from the ticket stream",
     "originNamed": "Shared from a conversation",
-    "consumeFailed": "The message was published. The prepared draft could not be cleared.",
-    "consumeConflict": "The message was published. The saved draft changed and was kept.",
+    "consumeFailed": "The text was posted. Clearing the prepared draft could not be confirmed.",
+    "consumeFailedFiles": "The text was posted. Publication of the selected files could not be confirmed.",
+    "consumeConflict": "The text was posted. The saved draft changed and was kept.",
+    "consumeConflictFiles": "The text was posted. The selected files were not published, and the changed draft was kept.",
     "retryConsumption": "Retry clearing draft"
   },
   "importDialog": {

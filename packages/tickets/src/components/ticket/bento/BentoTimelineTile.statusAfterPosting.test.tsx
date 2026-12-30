@@ -35,8 +35,8 @@ vi.mock('next/dynamic', () => ({
 
 vi.mock('@alga-psa/core', () => ({
   getUserTimeZone: () => 'America/New_York',
-  zonedWallTimeToUtc: () => new Date('2026-08-23T13:30:00.000Z'),
-  dateToWallTimeString: () => '2026-08-23T09:30',
+  zonedWallTimeToUtc: () => new Date('2099-08-23T13:30:00.000Z'),
+  dateToWallTimeString: () => '2099-08-23T09:30',
 }));
 
 vi.mock('@alga-psa/ui/components/DateTimePicker', () => ({
@@ -270,6 +270,7 @@ describe('Grid prepared draft prefill', () => {
   it('preserves typed text on cancel, replaces after confirmation and sends the inserted revision', async () => {
     const consume = vi.fn();
     const onAddNewComment = vi.fn<BentoTimelineTileProps['onAddNewComment']>()
+      .mockResolvedValueOnce(false)
       .mockImplementation(async (...args) => { args[8]?.('grid-comment-id'); return true; });
     const prefill = { content: 'Prepared for Grid', fileCount: 1, revision: 5, onPublished: (commentId: string) => consume(5, commentId) };
     const page = renderTimeline({ prefill, onAddNewComment });
@@ -287,8 +288,50 @@ describe('Grid prepared draft prefill', () => {
     // A newer prepared revision arriving while the editor is open is independent of this send.
     page.rerender(<BentoTimelineTile {...defaultProps} onAddNewComment={onAddNewComment}
       prefill={{ ...prefill, revision: 6, onPublished: (commentId) => consume(6, commentId) }} />);
-    fireEvent.click(document.getElementById('ticket-timeline-composer-send')!);
+    const send = document.getElementById('ticket-timeline-composer-send')!;
+    fireEvent.click(send);
+    await waitFor(() => expect(send).toBeEnabled());
+    expect(onAddNewComment).toHaveBeenCalledTimes(1);
+    expect(consume).not.toHaveBeenCalled();
+    expect(editor()).toHaveValue('Prepared for Grid');
+    fireEvent.click(send);
     await waitFor(() => expect(consume).toHaveBeenCalledExactlyOnceWith(5, 'grid-comment-id'));
+  });
+
+  it.each([1, 0, undefined])('schedules the Grid editor text with prepared file count %s', async (fileCount) => {
+    const onPublished = vi.fn();
+    const onAddNewComment = vi.fn<BentoTimelineTileProps['onAddNewComment']>().mockResolvedValue(true);
+    renderTimeline({
+      prefill: fileCount === undefined ? undefined : { content: 'Prepared answer', fileCount, revision: 5, onPublished },
+      onAddNewComment,
+    });
+    if (fileCount !== undefined) fireEvent.click(screen.getByRole('button', { name: 'sharing.insert' }));
+    const editor = screen.getByRole('textbox', { name: 'Native editor' });
+    const notice = () => document.getElementById('ticket-timeline-prepared-draft-files');
+    const toggle = () => fireEvent.click(screen.getByRole('switch', { name: 'Schedule' }));
+    fireEvent.change(editor, { target: { value: 'Text to schedule' } });
+    if (fileCount) expect(notice()?.textContent).toBe('sharing.insertedFiles');
+    toggle();
+    if (fileCount) expect(notice()?.textContent).toBe('sharing.scheduledFiles');
+    else expect(notice()).toBeNull();
+    toggle();
+    if (fileCount) expect(notice()?.textContent).toBe('sharing.insertedFiles');
+    toggle();
+    expect(screen.getByRole('textbox', { name: 'Native editor' })).toHaveValue('Text to schedule');
+    const submit = document.getElementById('ticket-timeline-composer-send')!;
+    expect(submit).toBeDisabled();
+    fireEvent.change(document.getElementById('ticket-timeline-composer-scheduled-publish-at')!, {
+      target: { value: '2099-08-23T13:30:00.000Z' },
+    });
+    fireEvent.click(submit);
+    await waitFor(() => expect(onAddNewComment).toHaveBeenCalledTimes(1));
+    expect(onAddNewComment.mock.calls[0][4]).toEqual({
+      publishAt: '2099-08-23T13:30:00.000Z', timeZone: 'America/New_York',
+    });
+    expect(onAddNewComment.mock.calls[0][8]).toBeUndefined();
+    await waitFor(() => expect(editor).not.toBeInTheDocument());
+    expect(onPublished).not.toHaveBeenCalled();
+    if (fileCount !== undefined) expect(screen.getByRole('button', { name: 'sharing.insert' })).toBeVisible();
   });
 });
 

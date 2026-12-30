@@ -658,6 +658,7 @@ export function BentoTimelineTile({
     id, editorKey, prefill: !readOnly && !streamHidden ? prefill ?? navigatorPrefill : undefined,
     hasContent: showComposer && composeHasContent,
     disabled: isSubmitting,
+    scheduling: isScheduleToggle && isClientComposer,
     apply: (blocks) => {
       if (!showComposer) openComposer('top');
       onNewCommentContentChange(blocks);
