@@ -155,7 +155,6 @@
       "pdf": "PDF",
       "duplicate": "Duplica",
       "back": "Indietro",
-      "moreActions": "Altre azioni",
       "cancel": "Annulla",
       "previewPdf": "Anteprima PDF",
       "convertToSalesOrder": "Converti in ordine di vendita",
@@ -164,7 +163,6 @@
     },
     "headings": {
       "editQuote": "Modifica preventivo",
-      "editTemplate": "Modifica modello di preventivo",
       "newQuote": "Nuovo preventivo",
       "newTemplate": "Nuovo modello di preventivo",
       "quote": "Preventivo",
@@ -278,16 +276,13 @@
       "newTemplate": "Nuovo modello preventivo",
       "editQuote": "Modifica preventivo",
       "newQuote": "Nuovo preventivo",
-      "version": "v{{version}}",
-      "quoteTotalLabel": "Totale preventivo",
-      "totalsError": "Imposte e totale non sono aggiornati: modifica di nuovo le voci o ricarica la pagina."
+      "version": "v{{version}}"
     },
     "breadcrumb": {
       "newQuote": "Nuovo preventivo",
       "newQuoteTemplate": "Nuovo modello di preventivo"
     },
     "subtitle": {
-      "template": "Modello · {{description}}",
       "forClient": "Per {{clientName}}",
       "expires": "Scade il {{date}}"
     },

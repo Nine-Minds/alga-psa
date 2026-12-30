@@ -155,7 +155,6 @@
       "pdf": "PDF",
       "duplicate": "Duplicate",
       "back": "Back",
-      "moreActions": "More actions",
       "cancel": "Cancel",
       "previewPdf": "Preview PDF",
       "convertToSalesOrder": "Convert to sales order",
@@ -164,7 +163,6 @@
     },
     "headings": {
       "editQuote": "Edit quote",
-      "editTemplate": "Edit quote template",
       "newQuote": "New quote",
       "newTemplate": "New quote template",
       "quote": "Quote",
@@ -278,16 +276,13 @@
       "newTemplate": "New quote template",
       "editQuote": "Edit quote",
       "newQuote": "New quote",
-      "version": "v{{version}}",
-      "quoteTotalLabel": "Quote total",
-      "totalsError": "Tax and total are not current — try editing the line items again or reload."
+      "version": "v{{version}}"
     },
     "breadcrumb": {
       "newQuote": "New quote",
       "newQuoteTemplate": "New quote template"
     },
     "subtitle": {
-      "template": "Template · {{description}}",
       "forClient": "For {{clientName}}",
       "expires": "Expires {{date}}"
     },

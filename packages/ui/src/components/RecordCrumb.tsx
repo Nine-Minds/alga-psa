@@ -13,6 +13,8 @@ import { useInsideDialog } from './ModalityContext';
  */
 export interface PageCrumb {
   record?: string | null;
+  /** The record's number, shown before its name. The name is cut in a narrow bar, the number never. */
+  number?: string | null;
   /** The menu link of the list `record` belongs to, when the page's address names another list. */
   under?: string | null;
   title?: string | null;
@@ -34,32 +36,34 @@ function subscribe(listener: () => void) {
 
 const latest = (field: keyof PageCrumb) => published.findLast((crumb) => crumb[field])?.[field] ?? null;
 const latestRecord = () => latest('record');
+const latestNumber = () => published.findLast((crumb) => crumb.record)?.number ?? null;
 const latestUnder = () => published.findLast((crumb) => crumb.record)?.under ?? null;
 const latestTitle = () => latest('title');
 const latestTab = () => latest('tab');
 const nothing = () => null;
 
-function usePublishCrumb({ record, under, title, tab }: PageCrumb) {
+function usePublishCrumb({ record, number, under, title, tab }: PageCrumb) {
   // A drawer, quick view or dialog shows a record over a page; the trail belongs to that page.
   const insideOverlay = useInsideDialog();
 
   // A layout effect, so the name is replaced or cleared in the same paint as the page it belongs to.
   useLayoutEffect(() => {
     if (insideOverlay || (!record && !title && !tab)) return;
-    const crumb = { record, under, title, tab };
+    const crumb = { record, number, under, title, tab };
     publish([...published, crumb]);
     return () => publish(published.filter((other) => other !== crumb));
-  }, [insideOverlay, record, under, title, tab]);
+  }, [insideOverlay, record, number, under, title, tab]);
 }
 
 /**
- * Names the open record in the top bar: "Home > Tickets > All tickets > #TIC001047". Call it from a
- * record page that keeps its own header; a page with `PageHeader` passes `crumb` instead. Pass the
- * record's number or short name, or nothing while it loads. `under` is the menu link of the record's
- * list, for a record that opens on another list's address.
+ * Names the open record in the top bar: "Home > Tickets > All tickets > TIC001047 Printer is down".
+ * Call it from a record page that keeps its own header; a page with `PageHeader` passes `crumb`
+ * instead. Pass the record's own name, or nothing while it loads, and its `number` when people know it
+ * by one. `under` is the menu link of the record's list, for a record that opens on another list's
+ * address.
  */
-export function useRecordCrumb(label: string | null | undefined, { under }: Pick<PageCrumb, 'under'> = {}): void {
-  usePublishCrumb({ record: label, under });
+export function useRecordCrumb(label: string | null | undefined, { number, under }: Pick<PageCrumb, 'number' | 'under'> = {}): void {
+  usePublishCrumb({ record: label, number, under });
 }
 
 /**
@@ -85,8 +89,9 @@ export function PageHeaderCrumb(props: PageCrumb) {
 /** What the open page published, for the top bar. */
 export function usePageCrumb(): PageCrumb {
   const record = useSyncExternalStore(subscribe, latestRecord, nothing);
+  const number = useSyncExternalStore(subscribe, latestNumber, nothing);
   const under = useSyncExternalStore(subscribe, latestUnder, nothing);
   const title = useSyncExternalStore(subscribe, latestTitle, nothing);
   const tab = useSyncExternalStore(subscribe, latestTab, nothing);
-  return { record, under, title, tab };
+  return { record, number, under, title, tab };
 }

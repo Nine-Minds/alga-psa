@@ -64,6 +64,7 @@ export function SalesbuildrMappingManager({ counts, showOpportunities, ...props 
   return (
     <SettingsSection
       id="salesbuildr-mapping-card"
+      wide
       title={t('integrations.salesbuildr.records.title')}
       description={t('integrations.salesbuildr.records.description')}
     >

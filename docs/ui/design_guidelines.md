@@ -18,6 +18,8 @@ structure use those tokens.
 3. **Truncate, never overflow.** Every flex row that carries text needs
    `min-w-0` + `truncate` on the text and `flex-shrink-0` on badges/meta.
    Horizontal scrolling inside a card is a defect.
+   A row with long metadata wraps (`flex-wrap`, `basis-32` on the text), so that in a
+   narrow tile the metadata takes a second line instead of the room of the text.
 4. **Fail visible.** Loading = pulse skeleton; error = red boxed message;
    empty = quiet sentence with an action. Never a blank card.
 
@@ -67,9 +69,9 @@ factor: find the relation in this table and use its step.
 | Top bar to the first row | `page-top` | 8 |
 | First row (title, actions) to what it heads | `page-head` | 8 |
 | Any other row to what it heads, such as tabs to their content | `head` | 8 |
-| Block to block: sections, cards, tiles | `block` | 12 |
+| Block to block: sections, cards, tiles, main column to side column | `block` | 12 |
 | Group label to the card under it | `group-label` | 4 |
-| Control to control in a toolbar | `toolbar` | 8 |
+| Control to control in a toolbar, icon or chip to the text of its row | `toolbar` | 8 |
 | Card padding, sides / top and bottom | `p-card` (`card-x`, `card-y`) | 16 / 12 |
 | Card heading to the first field | `card-head` | 8 |
 | Title to its description | `title` | 2 |
@@ -207,7 +209,8 @@ the page, one `block` below them; `DataTable` puts it on its own card.
 
 | Role | Classes | Example |
 |---|---|---|
-| Page/hero title | `text-lg font-bold text-[rgb(var(--color-text-900))]` | Ticket title in the hero band |
+| Page title | `PageHeader` sets it (`text-2xl`) | Heading of a list, name of a client or contract |
+| Title in the ticket's hero band | `text-lg font-bold text-[rgb(var(--color-text-900))]` | Ticket title; the ticket keeps its own first box |
 | Tile/card title | `text-sm font-semibold text-[rgb(var(--color-text-800))] truncate` + leading `h-4 w-4` icon in `text-[rgb(var(--color-primary-500))]` | "Documents", "Next visit" |
 | Eyebrow / section label | `text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]` | "Tracked intervals" |
 | Row subject | `text-sm font-medium text-[rgb(var(--color-text-800))] truncate` | Schedule entry title |
@@ -308,7 +311,7 @@ are in `@alga-psa/ui/components/ListToolbar`.
   menu name, so a new list needs no new text. No second title under it.
 - **Actions**, in order: view switch and share menu (`controls`), secondary buttons, primary button
   last. Where the row is under 768 px wide, the secondary buttons go into a "More actions" menu
-  beside the primary button. `controls` and the primary button never fold. A menu item can't own a
+  beside the primary button; more than four of them already under 1280 px. `controls` and the primary button never fold. A menu item can't own a
   dialog, so the page holds the dialog's open state. A second create action takes `create: true`
   and stays out of the menu, see [Create buttons](#create-buttons).
 - **Live line.** A count, a total or a rule in force ("Credits expire after 90 days") is the
@@ -343,6 +346,70 @@ are in `@alga-psa/ui/components/ListToolbar`.
 
 Heading, live line, sentence, density and phone rules were decided with the operator on
 2026-12-27.
+
+### Record pages
+
+A record page shows one record: a client, a contract, an asset. It stands on the page as a list
+does, and its name is where a list has its heading. The pieces are in
+`@alga-psa/ui/components/RecordPage`; the tiles come from `@alga-psa/ui/components/bento`.
+
+```tsx
+<RecordPage>
+  <RecordHeading
+    back={<BackNav href="/msp/clients" backTo="clients" />}
+    media={<div className="flex h-control items-center"><ClientAvatar … /></div>}
+    title={client.client_name}
+    badges={<Badge variant="success">{t('active')}</Badge>}
+    actions={
+      <PageActions
+        id="client-actions"
+        secondary={[
+          { id: 'delete-client', label: t('delete'), icon: Trash2, onSelect: askDelete, destructive: true },
+          { id: 'print-client', label: t('print'), icon: Printer, onSelect: print },
+        ]}
+        primary={<Button id="edit-client" onClick={edit}>{t('editDetails')}</Button>}
+      />
+    }
+  />
+  <BentoBoard id="client-board" main={…} tiles={[{ key: 'timeline', zone: 'end', rank: 1, node: … }]} />
+</RecordPage>
+```
+
+- **Frame.** `RecordPage` is `ListPage`: it gives the bottom edge, or nothing with `edge="shell"`.
+  In billing the area gives the frame, and `BillingDashboard` hides the list heading while a record
+  is open (`openBillingRecord.ts`).
+- **First row.** Back arrow, logo or photo, name, status, and the buttons in the same row. The name
+  is the page's `<h1>`, in the size of a list heading. No word before it says what is done to it:
+  a template is named "Managed services", not "Edit quote template". A record that is not saved yet
+  is named by what it is: "New quote template".
+- **Buttons.** The primary button is last. The others fold into "More actions" where the row is
+  under 768 px wide, and more than four of them already under 1280 px, so that the name keeps its
+  line. An action that deletes the record is `destructive`: first in the row, last in the menu.
+  Every action of the record stands in this row, with no second menu elsewhere.
+- **The row scrolls away.** Nothing is pinned at the top. The breadcrumb names the record for as long
+  as the page is open.
+- **Under the row** comes one box with the figures and notices of the record, when it has them
+  (contract, asset), then the tabs, directly on the page. A record without tabs starts with its tiles.
+- **Sections** are `BentoTile`s: never a `Card` around several of them, and none around the page.
+- **Side column.** `BentoBoard` places it: beside the main column from 760 px of board width, 300 to
+  360 px wide, and under the main column below that. A `pinned` tile then stands above it. Two side
+  columns need 1440 px and tiles on both sides. The side column stays in view while the page scrolls.
+  One that is taller than the window is limited to its height and scrolls inside; when it is a single
+  tile, the tile keeps its heading and only its list scrolls.
+- **The board measures itself,** not the window. Inside a tile use container queries (`@3xl:`), because
+  an open menu takes 256 px.
+- **The ticket page** has the same board and side column, and keeps its own first box: its status
+  fields belong to its name. Its first row scrolls away like every other.
+
+| Relation on a record page | Step |
+|---|---|
+| First row to the summary, the tabs or the tiles | `page-head` (set by `RecordHeading`) |
+| Summary to the tabs, tile to tile, main column to side column | `block` (between tiles set by `BentoBoard`) |
+| Tabs to their content | `head` |
+
+The arrangement was chosen by the operator on real pages on 2026-12-30. Nine pages have it: client,
+contact, contract, project, shared project, asset, invoice panel, quote and quote template. The 33
+others are listed in `docs/plans/2026-12-19-page-chrome-consolidation.md`.
 
 ### Tables: which columns stay
 
@@ -528,19 +595,8 @@ height in the `soft` variant (tinted fill, neutral arrow) on every screen.
 <BackNav backTo="previous" />
 ```
 
-Pass it to the `back` slot of `PageHeader`. A record page with its own header puts it
-first in its title row, outside the part that wraps, so a long title wraps beside the
-arrow and not under it:
-
-```tsx
-<div className="flex items-start gap-3">
-  <BackNav href="/msp/billing?tab=client-contracts" backTo="contracts" />
-  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-    <h1>{contract.contract_name}</h1>
-    <Badge>{status}</Badge>
-  </div>
-</div>
-```
+Pass it to the `back` slot of `PageHeader`, or of `RecordHeading` on a record page. A long
+title then wraps beside the arrow and not under it.
 
 A screen without a title, such as "not found", puts the arrow first in the row of its
 message.
@@ -581,6 +637,7 @@ only `<h1>`, in one size on every screen.
 | Prop | Meaning |
 |---|---|
 | `back` | The `BackNav` of the page, first in the title row. It stays beside the title when the actions wrap. |
+| `media` | The logo or photo of a record, between the back control and the title. `h-control` high, so that it does not change the row. |
 | `title` | The text of the `<h1>`. No icon beside it. |
 | `badges` | Status badges beside the title. They stay outside the `<h1>`, so they are not part of the page's name. |
 | `subtitle` | One grey line under the title. Rendered inside a `<p>`, so pass text and inline elements only. |
@@ -588,7 +645,7 @@ only `<h1>`, in one size on every screen.
 | `id`, `titleId`, `className` | Stable ids for the header and the `<h1>`, and spacing. The look is not configurable. |
 
 A list page uses `ListPageHeading`, a `PageHeader` with the spacing of a list and a `summary`.
-See [List pages](#list-pages).
+See [List pages](#list-pages). A record page uses `RecordHeading`, see [Record pages](#record-pages).
 
 **Save actions.** "Save" when creating an entry, "Save changes" when editing one,
 "Saving…" (the single ellipsis character) while pending. Cancel
@@ -675,7 +732,8 @@ with the plus, beside the primary button. An `ActionTrigger` that starts somethi
 `create` too, instead of an icon.
 
 **Breadcrumbs.** The last crumb is the page you are on, as bold text. On a record
-page it is the record: Home > Tickets > All tickets > **#TIC001047**. Every crumb
+page it is the record's own name, with its number in front when people know it by one:
+Home > Tickets > All tickets > **TIC001047 Printer is down**. Every crumb
 before it is a link, with two exceptions that stay plain text:
 
 - A crumb never links to the page a later crumb names, or to the open page. "Tickets"
@@ -700,8 +758,9 @@ A page adds only its own name:
 - **Pass `crumb` to `PageHeader`** when the title is not plain text, when it is a
   sentence ("Activity feed for …"), or when the record opens on its list's URL
   (`?article=…`).
-- **A record page with its own header** calls `useRecordCrumb(label)`
-  (`@alga-psa/ui/components/RecordCrumb`).
+- **A record page** calls `useRecordCrumb(name, { number })`
+  (`@alga-psa/ui/components/RecordCrumb`). A record known by its number alone, such as an
+  invoice, passes the number as its name.
 - **A record that opens on another list's address** also names its own list, as a menu
   link: `useRecordCrumb(label, { under })`, or `crumbUnder` on `PageHeader`. A quote
   template opens on the Quotes address and passes the Quote Templates link.
@@ -710,7 +769,7 @@ A page adds only its own name:
   address, so that a reload or a shared link opens the same tab. The first tab is named
   too. A page that returns early while it loads renders `<TabCrumb label={…} />` instead.
 
-Use the record's number or short name, and pass nothing while it loads. A new, unsaved
+Use the record's own name, never the name of its list, and pass nothing while it loads. A new, unsaved
 record is named by what it is, in sentence case: "New quote". An open record is always
 the last crumb, so its tabs are not named. The name follows the record and clears when
 the page is left. Inside a `Drawer` or `Dialog` none of these do anything, so a quick
@@ -719,8 +778,9 @@ view never changes the trail of the page under it.
 Render a trail with `Breadcrumbs` (`@alga-psa/ui/components/Breadcrumbs`). Its `items`
 list the crumbs in order, and `iconOnly` shows a crumb's `icon` alone with its label
 kept for screen readers. The trail fits the width of its parent and stays on one line.
-As it narrows, the group goes first, then the list name is cut, and at the narrowest
-only the last crumb is left. The full text of a cut crumb shows on hover.
+A name that does not fit ends in "…"; the number before it is never cut. In a trail under
+672 px the group goes first, then the list name is cut, and at the narrowest only the last
+crumb is left. The full text of a cut crumb shows in a tooltip.
 
 ### How the rules are enforced
 
@@ -738,6 +798,7 @@ fall but never rise. The same check runs the rules' own tests.
 | `custom-rules/ui-settings-group` | On settings, profile and account screens, and in any file that uses `SettingsSection` or another part of the settings layout ("Settings pages" above): `CardHeader`, `CardTitle`, `CardDescription`, `<h2>` to `<h6>`, and a `SettingsSection` without a `description`. `<h4>` to `<h6>` inside a dialog, drawer or alert are not judged here; they belong to the dialogs and forms rules | `SettingsSection` with a `description`, and `SettingsPart` for a sub-heading | same file |
 | `custom-rules/ui-view-switcher-class` | A `<ViewSwitcher>` whose `className` sets a colour, border, height or text size | The shared look; see [View switcher](#view-switcher) | same file, no entries |
 | `custom-rules/ui-list-spacing` | In a file that renders `<ListPage>`: margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`) | The named steps, see [List pages](#list-pages) | same file |
+| `custom-rules/ui-record-spacing` | In a file that renders `<RecordPage>`, `<RecordHeading>` or `<BentoBoard>`: the same classes. Not inside a dialog, drawer or alert | The named steps, see [Record pages](#record-pages) | same file |
 | `custom-rules/ui-settings-spacing` | Inside a `SettingsSection`, its `className` and `actions` included: the same classes. Not inside a dialog, drawer or alert | The named steps, or no class where the group already gives the distance, see [Spacing rules](#spacing-rules) | same file |
 | `custom-rules/ui-create-button` | A button holding a plain plus icon (`Plus`, `PlusCircle`, …) or text that starts with "+ ". Icons like `UserPlus` don't count | `CreateButton`, see [Create buttons](#create-buttons) | same file |
 | `custom-rules/ui-table-column-kind` | A column of a `DataTable` (an object with a `title` and a `dataIndex`) without a `kind` of its own | The kind, see [Tables: column widths](#tables-column-widths) | none: every occurrence is an error |

@@ -498,7 +498,6 @@
     "assetTag": "Inventarienummer: {{tag}}",
     "actions": {
       "createTicket": "Lägg till ärende",
-      "menu": "Åtgärder",
       "refreshing": "Uppdaterar…",
       "refreshData": "Uppdatera data",
       "rebootDevice": "Starta om enhet",

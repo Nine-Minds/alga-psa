@@ -200,8 +200,8 @@ export const ProjectPhases: React.FC<ProjectPhasesProps> = ({
     <div className={styles.phasesPanel}>
       {/* Fixed header section */}
       <div className={styles.phasesPanelHeader}>
-        <h2 className="text-xl font-bold mb-2">{t('projectPhases.title', 'Project phases')}</h2>
-        <div className="flex gap-2 flex-wrap">
+        <h2 className="text-xl font-bold mb-head">{t('projectPhases.title', 'Project phases')}</h2>
+        <div className="flex gap-toolbar flex-wrap">
           {!createHidden && <CreateButton
             id="add-task-button"
             onClick={onAddTask}
