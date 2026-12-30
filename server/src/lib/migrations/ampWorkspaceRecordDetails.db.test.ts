@@ -115,12 +115,12 @@ async function exportPackage(source: Workspace) {
   return { record, bytes, path };
 }
 
-async function work(): Promise<void> {
+async function work(beforeApply?: (migrationJobId: string) => Promise<unknown>): Promise<void> {
   while (scheduled.length) {
     const { name, data } = scheduled.shift()!;
     const id = (await db('migration_jobs').where({ migration_job_id: data.migrationJobId }).first('job_id')).job_id ?? randomUUID();
     if (name === 'migration_prepare') await handleMigrationPrepareJob(id, data as any);
-    else await handleMigrationApplyJob({ id, data } as any, {});
+    else { await beforeApply?.(data.migrationJobId); await handleMigrationApplyJob({ id, data } as any, {}); }
   }
 }
 
@@ -330,9 +330,8 @@ describe('the details, tags and custom fields of a full transfer', { timeout: 18
       const target = await signUp(db, 'community', name);
       const { migrationJobId, review } = await uploadPackage(target, bytes);
       expect(review.state, JSON.stringify([review.blockers, review.found])).toBe('ready');
-      await change?.(migrationJobId);
       expect(await startTenantImport(migrationJobId, { fingerprint: review.fingerprint, acceptGaps: true, acceptReplacements: true })).toEqual({ ok: true });
-      await work();
+      await work(change);
       expect((await rows('migration_record_outcomes', target.tenant, { action: 'failed' })).map(row => row.errors)).toEqual([]);
       const found = async (table: string, label: string) => Object.fromEntries((await rows(table, target.tenant).where(label, 'like', 'Audience %'))
         .map(row => [row[label], [row.audience, row.is_client_visible]]));
