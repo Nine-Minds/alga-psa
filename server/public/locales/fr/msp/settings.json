@@ -2975,6 +2975,7 @@
         "contact_group_sharing": "le choix de ne pas partager les nouveaux tickets avec le groupe de contacts par défaut du client (ces tableaux arrivent avec le partage activé)",
         "calendar": "calendrier où ils se trouvent",
         "document_template": "modèle de document dont ils sont issus",
+        "shared_audience": "le partage avec l’équipe informatique du client (ces documents arrivent visibles uniquement par votre équipe)",
         "service_request": "condition de demande de service",
         "provider_offer_costs": "coûts saisis à la main ou depuis un fichier pour les offres d’un fournisseur connecté",
         "provider_cost_calculations": "prix calculés à partir des coûts d’un fournisseur connecté",

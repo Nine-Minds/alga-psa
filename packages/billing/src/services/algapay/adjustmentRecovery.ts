@@ -100,7 +100,7 @@ export async function readAlgaPayAdjustment(
         const canRetry = admissionEnabled && modes.includes(leg.kind === 'cash' ? 'refund' : 'credit') &&
           retryable(leg, latest, effects);
         return {
-          legId: leg.leg_id, kind: leg.kind, state: leg.state, amount: minor(leg.reserved_minor, 'entitlement', 1),
+          legId: leg.leg_id, replacesLegId: leg.replaces_leg_id, kind: leg.kind, state: leg.state, amount: minor(leg.reserved_minor, 'entitlement', 1),
           retry: canRetry && latest ? { failedAttemptId: latest.attempt_id } : null,
           attempts: history.map(attempt => ({
             attemptId: attempt.attempt_id, attemptNumber: attempt.attempt_number,
@@ -121,17 +121,34 @@ export async function readAlgaPayAdjustment(
   }, { isolationLevel: 'repeatable read', readOnly: true });
 }
 
-type RetryRejection = 'permission_denied' | 'stale_attempt' | 'ineligible' | 'over_limit' | 'source_unavailable';
-class RetryRejected extends Error {
-  constructor(readonly code: RetryRejection) {
+type RecoveryRejection = 'permission_denied' | 'stale_attempt' | 'ineligible' | 'over_limit' | 'source_unavailable';
+class RecoveryRejected extends Error {
+  constructor(readonly code: RecoveryRejection) {
     super(code);
   }
 }
 
-/** Resolve admission before taking database locks; authorization is rechecked at commit. */
-export async function retryAlgaPayAdjustmentLeg(
-  knex: Knex, tenant: string, user: IUserWithRoles, input: AdjustmentRetryInput,
-) {
+type RejectedRecovery = { kind: 'rejected'; code: RecoveryRejection | 'disabled' };
+type AcceptedRetry = {
+  kind: 'retry_accepted'; adjustmentId: string; legId: string; attemptId: string; attemptNumber: number;
+};
+type AcceptedConversion = {
+  kind: 'conversion_accepted'; adjustmentId: string; legId: string; failedAttemptId: string;
+  replacementLegId: string; attemptId: string;
+};
+
+function recoverAlgaPayAdjustmentLeg(
+  knex: Knex, tenant: string, user: IUserWithRoles, input: AdjustmentRetryInput, operation: 'retry',
+): Promise<RejectedRecovery | AcceptedRetry>;
+function recoverAlgaPayAdjustmentLeg(
+  knex: Knex, tenant: string, user: IUserWithRoles, input: AdjustmentRetryInput, operation: 'convert',
+): Promise<RejectedRecovery | AcceptedConversion>;
+
+// Resolve admission before taking database locks. Recheck database authorization at commit.
+async function recoverAlgaPayAdjustmentLeg(
+  knex: Knex, tenant: string, user: IUserWithRoles, input: AdjustmentRetryInput, operation: 'retry' | 'convert',
+): Promise<RejectedRecovery | AcceptedRetry | AcceptedConversion> {
+  if (knex.isTransaction) return { kind: 'rejected', code: 'source_unavailable' };
   if (!isAlgaPayAdjustmentStaff(user, tenant)) return { kind: 'rejected', code: 'permission_denied' } as const;
   if (!await isAlgaPayAdjustmentAdmissionEnabled(user, tenant)) return { kind: 'rejected', code: 'disabled' } as const;
   const { adjustmentId, legId, failedAttemptId } = input;
@@ -143,18 +160,19 @@ export async function retryAlgaPayAdjustmentLeg(
       const authorized = async () => {
         const principal = await readCurrentAlgaPayAdjustmentStaff(trx, user, tenant);
         return principal && await authorizeAlgaPayAdjustmentOperation(trx, principal, tenant, {
-          kind: 'retry', adjustmentId, legId,
+          kind: operation, adjustmentId, legId,
         });
       };
-      if (!adjustment || !await authorized()) throw new RetryRejected('permission_denied');
+      if (!adjustment || !await authorized()) throw new RecoveryRejected('permission_denied');
 
-      // Serialize against cash ingestion and admission. Invoice locks cover
-      // compensation across all settlements. Credit issuance takes the same
-      // invoice -> leg -> attempt suffix and never waits for a connection lock.
+      // Retry and conversion share connection -> invoice -> payment -> allocation
+      // -> leg -> latest attempt. Read committed lets the waiter see the winner's
+      // decision after acquiring these locks. Credit issuance shares the invoice
+      // -> leg -> attempt suffix and never waits for a connection lock.
       await lockAlgaPayConnectionSync(trx, tenant, adjustment.connection_id);
       const invoice = await tenantDb(trx, tenant).table('invoices')
         .where({ invoice_id: adjustment.source_invoice_id }).forUpdate().first('invoice_id');
-      if (!invoice) throw new RetryRejected('source_unavailable');
+      if (!invoice) throw new RecoveryRejected('source_unavailable');
       const payment = await tenantDb(trx, tenant).table('invoice_payments').where({
         invoice_id: adjustment.source_invoice_id, payment_id: adjustment.source_payment_id,
       }).forShare().first('payment_id');
@@ -163,26 +181,43 @@ export async function retryAlgaPayAdjustmentLeg(
         allocation_id: adjustment.source_allocation_id, alga_payment_id: adjustment.source_payment_id,
         transaction_id: adjustment.source_transaction_id,
       }).forShare().first('allocation_id');
-      if (!payment || !allocation) throw new RetryRejected('source_unavailable');
+      if (!payment || !allocation) throw new RecoveryRejected('source_unavailable');
       const leg = await ledger.legs().lockOne(ids);
       const latest = await ledger.attempts().latest(adjustmentId, legId);
-      if (!leg || !latest) throw new RetryRejected('ineligible');
+      if (!leg || !latest) throw new RecoveryRejected('ineligible');
       const attempt = await ledger.attempts().lockOne({ ...ids, attempt_id: latest.attempt_id });
-      if (!attempt) throw new RetryRejected('ineligible');
+      if (!attempt) throw new RecoveryRejected('ineligible');
 
-      const receipt = (attemptId: string, attemptNumber: number) =>
+      const converted = (replacementLegId: string, attemptId: string): AcceptedConversion => ({
+        kind: 'conversion_accepted' as const, adjustmentId, legId, failedAttemptId, replacementLegId, attemptId,
+      });
+      if (leg.state === 'replaced') {
+        if (operation === 'retry') throw new RecoveryRejected('ineligible');
+        if (attempt.attempt_id !== failedAttemptId) throw new RecoveryRejected('stale_attempt');
+        if (safeFailure(attempt) !== 'refund_failed') throw new RecoveryRejected('ineligible');
+        const replacement = await ledger.legs().findOne({ adjustment_id: adjustmentId, replaces_leg_id: legId, kind: 'credit' });
+        const initial = replacement && await ledger.attempts().findOne({
+          adjustment_id: adjustmentId, leg_id: replacement.leg_id, attempt_number: 1,
+        });
+        if (!replacement || !initial) throw new RecoveryRejected('ineligible');
+        if (!await authorized()) throw new RecoveryRejected('permission_denied');
+        return converted(replacement.leg_id, initial.attempt_id);
+      }
+
+      const receipt = (attemptId: string, attemptNumber: number): AcceptedRetry =>
         ({ kind: 'retry_accepted' as const, adjustmentId, legId, attemptId, attemptNumber });
       if (attempt.attempt_id !== failedAttemptId) {
+        if (operation === 'convert') throw new RecoveryRejected('stale_attempt');
         const previous = await ledger.attempts().findOne({ ...ids, attempt_id: failedAttemptId });
         if (previous && attempt.supersedes_attempt_number === previous.attempt_number && safeFailure(previous)) {
-          if (!await authorized()) throw new RetryRejected('permission_denied');
+          if (!await authorized()) throw new RecoveryRejected('permission_denied');
           return receipt(attempt.attempt_id, attempt.attempt_number);
         }
-        throw new RetryRejected('stale_attempt');
+        throw new RecoveryRejected('stale_attempt');
       }
 
       const effects = await ledger.effects().findMany(ids);
-      if (!retryable(leg, attempt, effects)) throw new RetryRejected('ineligible');
+      if (!retryable(leg, attempt, effects)) throw new RecoveryRejected('ineligible');
       const amount = minor(leg.reserved_minor, 'entitlement', 1);
       const source = await inspectAlgaPayRetryCapacity(trx, tenant, {
         invoiceId: adjustment.source_invoice_id,
@@ -190,7 +225,28 @@ export async function retryAlgaPayAdjustmentLeg(
         allocationId: adjustment.source_allocation_id,
         connectionId: adjustment.connection_id,
       }, legId, amount, adjustment.mode);
-      if (!source) throw new RetryRejected('over_limit');
+      if (!source) throw new RecoveryRejected('over_limit');
+
+      if (operation === 'convert') {
+        const now = new Date();
+        await ledger.legs().update(ids, { state: 'replaced', updated_at: now, resolved_at: now });
+        const [replacement] = await ledger.legs().insert({
+          adjustment_id: adjustmentId, connection_id: adjustment.connection_id,
+          billing_profile_id: adjustment.billing_profile_id, kind: 'credit',
+          reserved_minor: amount, replaces_leg_id: legId, state: 'reserved',
+        });
+        const allocations = await ledger.componentAllocations().findMany(ids);
+        await ledger.componentAllocations().insert(allocations.map(allocation => ({
+          ...allocation, leg_id: replacement.leg_id,
+        })));
+        // A reserved commandless attempt is the durable work consumed by the credit worker.
+        const [creditAttempt] = await ledger.attempts().insert({
+          adjustment_id: adjustmentId, leg_id: replacement.leg_id, connection_id: adjustment.connection_id,
+          attempt_number: 1, command_id: null, state: 'reserved',
+        });
+        if (!await authorized()) throw new RecoveryRejected('permission_denied');
+        return converted(replacement.leg_id, creditAttempt.attempt_id);
+      }
 
       const attemptId = randomUUID();
       const attemptNumber = attempt.attempt_number + 1;
@@ -198,14 +254,14 @@ export async function retryAlgaPayAdjustmentLeg(
       if (leg.kind === 'cash') {
         const route = { source, amounts: { cash: amount } };
         if (await cashEligibilityError(trx, tenant, route, adjustment.reason, true)) {
-          throw new RetryRejected('source_unavailable');
+          throw new RecoveryRejected('source_unavailable');
         }
         const { command, created } = await createKnexAlgaPaySyncTx(trx).insertCommand(tenant, {
           connectionId: adjustment.connection_id, delegationId: source.delegationId,
           operation: ALGAPAY_OPERATION_REFUND_CREATE, idempotencyKey: attemptId,
           payload: { ...cashRefundPayload(route, adjustment.reason), initiator_reference: attemptId },
         });
-        if (!created) throw new RetryRejected('stale_attempt');
+        if (!created) throw new RecoveryRejected('stale_attempt');
         commandId = command.command_id;
       }
       await ledger.attempts().insert({
@@ -214,10 +270,22 @@ export async function retryAlgaPayAdjustmentLeg(
         command_id: commandId, state: 'reserved',
       });
       await ledger.legs().update(ids, { state: 'reserved', updated_at: new Date(), resolved_at: null });
-      if (!await authorized()) throw new RetryRejected('permission_denied');
+      if (!await authorized()) throw new RecoveryRejected('permission_denied');
       return receipt(attemptId, attemptNumber);
     }, { isolationLevel: 'read committed', readOnly: false });
   } catch (error) {
-    return { kind: 'rejected' as const, code: error instanceof RetryRejected ? error.code : 'source_unavailable' as const };
+    return { kind: 'rejected' as const, code: error instanceof RecoveryRejected ? error.code : 'source_unavailable' as const };
   }
+}
+
+export function retryAlgaPayAdjustmentLeg(
+  knex: Knex, tenant: string, user: IUserWithRoles, input: AdjustmentRetryInput,
+) {
+  return recoverAlgaPayAdjustmentLeg(knex, tenant, user, input, 'retry');
+}
+
+export function convertAlgaPayAdjustmentLeg(
+  knex: Knex, tenant: string, user: IUserWithRoles, input: AdjustmentRetryInput,
+) {
+  return recoverAlgaPayAdjustmentLeg(knex, tenant, user, input, 'convert');
 }

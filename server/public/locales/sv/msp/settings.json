@@ -2975,6 +2975,7 @@
         "contact_group_sharing": "valet att inte dela nya ärenden med kundens standardkontaktgrupp (dessa tavlor kommer fram med delning påslagen)",
         "calendar": "kalender de finns i",
         "document_template": "dokumentmall de skapades från",
+        "shared_audience": "delning med kundens IT (dessa dokument kommer fram synliga endast för ditt team)",
         "service_request": "villkor för tjänstebegäran",
         "provider_offer_costs": "kostnader som har angetts för hand eller från en fil för en ansluten leverantörs erbjudanden",
         "provider_cost_calculations": "priser som har beräknats från en ansluten leverantörs kostnader",

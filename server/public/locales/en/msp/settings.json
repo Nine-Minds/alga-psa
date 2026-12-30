@@ -2975,6 +2975,7 @@
         "contact_group_sharing": "the choice not to share new tickets with the client’s default contact group (these boards arrive with sharing on)",
         "calendar": "calendar they are on",
         "document_template": "document template they were made from",
+        "shared_audience": "sharing with the client’s IT (these documents arrive visible to your team only)",
         "service_request": "service request condition",
         "provider_offer_costs": "costs entered by hand or from a file for the offers of a connected provider",
         "provider_cost_calculations": "prices calculated from the costs of a connected provider",

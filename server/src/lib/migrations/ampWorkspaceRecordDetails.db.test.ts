@@ -173,7 +173,7 @@ const CARRIED_BEFORE: Readonly<Record<string, string>> = {
 /** What stays at the source on purpose. */
 const LEFT_BEHIND: ReadonlyArray<readonly [reason: string, columns: Readonly<Record<string, string>>]> = [
   ['computed from a column that travels, or given here', { organizations: 'asset_prefix_normalized', contact_email_labels: 'normalized_label', contact_emails: 'normalized_email_address', contact_phone_labels: 'normalized_label',
-    contact_phones: 'normalized_phone_number', software: 'normalized_name', project_phases: 'wbs_code', projects: 'completion_timestamps wbs_code', work_items: 'status_id wbs_code', ticket_comments: 'markdown_content',
+    contact_phones: 'normalized_phone_number', software: 'normalized_name', document_folders: 'audience', project_phases: 'wbs_code', projects: 'completion_timestamps wbs_code', work_items: 'status_id wbs_code', ticket_comments: 'markdown_content',
     assets: 'asset_tag_claim_key asset_tag_legacy_exempt asset_tag_legacy_key asset_tag_managed asset_tag_normalized asset_tag_unmanaged_policy', workspaces: 'asset_tag_claims_required' }],
   ['a global row of the product, which has another identity in another installation; its name travels', { project_states: 'standard_status_id', service_types: 'standard_service_type_id', interaction_kinds: 'system_type_id',
     work_categories: 'standard_category_id', documents: 'shared_type_id' }],
@@ -311,6 +311,41 @@ describe('the details, tags and custom fields of a full transfer', { timeout: 18
     expect(record.exclusions.filter(boards)).toEqual([said]);
     const { review } = await uploadPackage(await signUp(db, 'community', 'Private desk IT, moved'), bytes);
     expect(review.gaps.filter(boards)).toEqual([said]);
+  });
+
+  it('restores who sees a document from whether clients see it, and says that sharing with the client’s IT stays behind', async () => {
+    const source = await signUp(db, 'community', 'Shared desk IT');
+    await finishTicketing(source);
+    const document = (document_name: string, audience: string) => rows('documents', source.tenant).insert({ tenant: source.tenant, document_id: randomUUID(), document_name,
+      user_id: source.admin, created_by: source.admin, is_client_visible: audience === 'requester', audience });
+    await document('Client handbook', 'requester');
+    await document('Team runbook', 'organization_private');
+    await rows('document_folders', source.tenant).insert({ tenant: source.tenant, folder_id: randomUUID(), folder_path: '/Handbooks', folder_name: 'Handbooks',
+      is_client_visible: true, audience: 'requester' });
+    const documents = ({ entity }: { entity?: string }) => entity === 'documents';
+    // What clients see travels already, so nothing is said of it.
+    expect((await exportPackage(source)).record.exclusions.filter(documents)).toEqual([]);
+
+    await document('Firewall notes for their IT', 'shared_it');
+    const { record, bytes } = await exportPackage(source);
+    const said = expect.objectContaining({ code: 'DETAILS_NOT_CARRIED', entity: 'documents', fields: 'shared_audience' });
+    expect(record.exclusions.filter(documents)).toEqual([said]);
+    const target = await signUp(db, 'community', 'Shared desk IT, moved');
+    const { migrationJobId, review } = await uploadPackage(target, bytes);
+    expect(review.gaps.filter(documents)).toEqual([said]);
+    expect(await startTenantImport(migrationJobId, { fingerprint: review.fingerprint, acceptGaps: true, acceptReplacements: true })).toEqual({ ok: true });
+    await work();
+    expect((await rows('migration_record_outcomes', target.tenant, { action: 'failed' })).map(row => row.errors)).toEqual([]);
+
+    // The audience agrees with the client view it arrived with; a document shared with the client's IT arrives private.
+    const restored = Object.fromEntries((await rows('documents', target.tenant).whereIn('document_name', ['Client handbook', 'Team runbook', 'Firewall notes for their IT'])
+      .select('document_name', 'audience', 'is_client_visible')).map(({ document_name, ...seen }) => [document_name, seen]));
+    expect(restored).toEqual({
+      'Client handbook': { audience: 'requester', is_client_visible: true },
+      'Team runbook': { audience: 'organization_private', is_client_visible: false },
+      'Firewall notes for their IT': { audience: 'organization_private', is_client_visible: false },
+    });
+    expect(await rows('document_folders', target.tenant, { folder_path: '/Handbooks' }).first('audience', 'is_client_visible')).toEqual({ audience: 'requester', is_client_visible: true });
   });
 
   // A column added to one of these tables shows up here. Carry it, declare it, or say in the list above why it stays.

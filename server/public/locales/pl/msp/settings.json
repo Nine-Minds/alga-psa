@@ -2981,6 +2981,7 @@
         "contact_group_sharing": "wybór, aby nie udostępniać nowych zgłoszeń domyślnej grupie kontaktów klienta (te tablice pojawią się z włączonym udostępnianiem)",
         "calendar": "kalendarz, w którym się znajdują",
         "document_template": "szablon dokumentu, z którego powstały",
+        "shared_audience": "udostępnianie działowi IT klienta (te dokumenty pojawią się jako widoczne tylko dla Twojego zespołu)",
         "service_request": "warunek dotyczący wniosku o usługę",
         "provider_offer_costs": "koszty wprowadzone ręcznie lub z pliku dla ofert połączonego dostawcy",
         "provider_cost_calculations": "ceny obliczone na podstawie kosztów połączonego dostawcy",

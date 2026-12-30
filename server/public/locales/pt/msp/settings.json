@@ -2975,6 +2975,7 @@
         "contact_group_sharing": "a opção de não compartilhar novos tickets com o grupo de contatos padrão do cliente (estes quadros chegam com o compartilhamento ativado)",
         "calendar": "calendário em que estão",
         "document_template": "modelo de documento do qual foram criados",
+        "shared_audience": "o compartilhamento com a TI do cliente (estes documentos chegam visíveis apenas para sua equipe)",
         "service_request": "condição de solicitação de serviço",
         "provider_offer_costs": "custos inseridos manualmente ou de um arquivo para as ofertas de um provedor conectado",
         "provider_cost_calculations": "preços calculados com os custos de um provedor conectado",
