@@ -17,6 +17,7 @@ import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import {
   SettingsField,
+  SettingsList,
   SettingsRow,
   SettingsSection,
   SettingsSections,
@@ -273,18 +274,20 @@ export default function Action1IntegrationSettings({ onConnectionChange }: { onC
             {t('integrations.rmm.action1.syncDevices', { defaultValue: 'Sync endpoints now' })}
           </Button>
         </SettingsRow>
-        <ListFilterToolbar
-          controller={list}
-          end={(
-            <span className="text-sm text-muted-foreground">{t('integrations.rmm.action1.mappingCount', {
-              defaultValue: '{{mapped}} of {{total}} organizations mapped', mapped: mappings.filter(mapping => mapping.client_id).length, total: mappings.length,
-            })}</span>
-          )}
-        />
-        {!settings ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.action1.loading', { defaultValue: 'Loading organizations…' })}</p>
-          : mappings.length === 0 ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.action1.emptyOrganizations', { defaultValue: 'No organizations found. Click Sync organizations to load them from Action1.' })}</p>
-          : list.rows.length === 0 ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.action1.noMatches', { defaultValue: 'No organizations match your search or filter.' })}</p>
-          : <DataTable id="action1-organization-mappings" columns={columns} pagination {...list.table} />}
+        <SettingsList>
+          <ListFilterToolbar
+            controller={list}
+            end={(
+              <span className="text-sm text-muted-foreground">{t('integrations.rmm.action1.mappingCount', {
+                defaultValue: '{{mapped}} of {{total}} organizations mapped', mapped: mappings.filter(mapping => mapping.client_id).length, total: mappings.length,
+              })}</span>
+            )}
+          />
+          {!settings ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.action1.loading', { defaultValue: 'Loading organizations…' })}</p>
+            : mappings.length === 0 ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.action1.emptyOrganizations', { defaultValue: 'No organizations found. Click Sync organizations to load them from Action1.' })}</p>
+            : list.rows.length === 0 ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.action1.noMatches', { defaultValue: 'No organizations match your search or filter.' })}</p>
+            : <DataTable id="action1-organization-mappings" columns={columns} pagination {...list.table} />}
+        </SettingsList>
         <p className="text-sm text-muted-foreground">{t('integrations.rmm.action1.userHelp', { defaultValue: 'Match the endpoint’s logged-on user to an existing Alga contact. Manual assignments are preserved.' })}</p>
       </SettingsSection>
       <SettingsSection
