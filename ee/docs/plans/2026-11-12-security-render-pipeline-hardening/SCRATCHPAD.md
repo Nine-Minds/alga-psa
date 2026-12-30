@@ -402,3 +402,58 @@ env USE_PREBUILT=true EDITION=ee NEXT_PUBLIC_EDITION=enterprise \
 Next.js 16.4.6 Turbopack exited zero for both editions and generated 78 static pages each. Community compiled in 3.7 minutes and Enterprise in 4.7 minutes. The existing dynamic filesystem and tracing warnings matched the prior builds in count (19 for Community and 20 for Enterprise). The earlier Community build and interrupted Enterprise compile were superseded after the zero-page fallback was corrected. Final build logs are in `/tmp/invoice-preview-repair/final`.
 
 `node scripts/guard-ce-workflows-next-build.mjs --skip-build` passed with the Community output mounted privately at `server/.next`. `node scripts/guard-ee-workflows-next-build.mjs /tmp/invoice-preview-repair/final/ee-next/invoice-preview-repair-ee` passed. Both client bundles include the invoice preview frame. `git diff --check bcaf3a72b41ca08f439ae9a3230dbde928a6df98` passed after review of the scoped diff.
+
+## PR #5143 review follow-up for stored templates and worksheet images
+
+Executable revision `5b78294ecbcb895c47e0b128a397b376718e6023` builds on `ab5abaec9fea81b73014bf60903dea51a01ae85f`.
+
+- The portal and staff invoice previews request their selected stored template by ID. The server loads it from the tenant template catalog and allows CSS grammar diagnostics that the renderer can safely omit. The AST structure still validates. Submitted ASTs always use strict authoring validation. In the portal Chromium fixture, the invoice total and adjacent font weight remain visible and the invalid width is absent. Invoice save, the submitted-AST render action and authoritative designer preview report the invalid width field. Preview actions return no HTML for that input.
+- Schema validation and image normalization recognize protocol-relative document-view references. The server compares their URL origin with the configured application origins before deciding whether to use the tenant-scoped document authorization and storage path. The Chromium portal fixture and generated PDF fixture verify decoded colors with authorized access. The denied viewer receives no protected bytes. The portal fixture checks that an unrelated protocol-relative origin causes no local storage read and that no HTTP requests leave any of the preview frames. Absolute remote images still use the public-image policy.
+- The shared asset resolver carries a failure flag for acquisition errors. The worksheet adapter distinguishes it from missing and non-inlinable images, preserving printable markers for both outcomes. The storage provider distinguishes a missing local file from other read failures and preserves the missing-file response. The PostgreSQL and Citus fixtures print both markers during the injected read failure, report one missing and one unavailable, then render the recovered image on retry and report one missing and zero unavailable.
+
+### Regression and verification evidence
+
+Private mount namespaces substituted the starting revision's production files while running the new tests. The portal preview rejected the invalid width and failed to display the invoice. The authorized protocol-relative PDF contained zero expected image pixels. The worksheet printed both markers but reported two missing images and zero unavailable.
+
+| Check | Result |
+| --- | --- |
+| Full client portal suite | 895 passed in 134 files. |
+| Full billing suite | 5,343 passed in 687 files. Six tests failed and the Webpack setup failure skipped two cases across four other files. All four suites reproduced on the starting revision. |
+| Focused portal action and component tests | 41 passed in four files, including 20 standalone Chromium cases. |
+| Focused billing package tests | 49 passed in nine files covering sandboxed frames, pagination, CSS validation and image resolution. |
+| Additional server-config render tests | 27 passed in seven files. The CSS semantics parity fixture failed independently on the starting revision and the repair. |
+| Generated-document DB integration | 31 passed on workspace PostgreSQL, and 31 passed on disposable Citus 12.1. The suite includes rendered image pixels, worksheet retry, and existing provenance, delivery and budget cases. |
+| Core rendering and safe fetch | 109 passed in three files. |
+| Document PNG rendering | 23 passed in two files. |
+| Storage package | 103 passed in 14 files. |
+| Label PDF route and print response handling | 57 passed in two server files. The staff label print dialog passed 40 tests. |
+| Document serving policy and ticket handoff | 11 passed across the two document-view route suites. |
+
+Tests used standalone Chromium, direct server action and service calls, and synthetic fixtures in disposable databases. The Seattle application container was running at entry. The scheduled reconciler brought it back after the initial stop. The reconciliation hold was engaged before the second stop, before edits and test runs. Prepare Human Review should begin with a stored invoice containing invalid CSS, then check authorized protocol-relative branding and finally worksheet outage recovery in the authenticated app.
+
+Billing, billing tooling tests, client portal and storage passed their package typechecks. Core passed `node_modules/.bin/tsc --noEmit -p packages/core/tsconfig.json`. The server typecheck exited zero with `NODE_OPTIONS=--max-old-space-size=16384 npm -w server run typecheck`.
+
+The following residual failures reproduced with starting-revision production files mounted in a private namespace.
+
+| Suite | Baseline result |
+| --- | --- |
+| `tests/quote/quotePdfGenerationService.test.ts` | Four failures. T083 expects an earlier call signature for page loading. T084, T084b and T084c encounter an unstubbed `documents` table. |
+| `src/services/pdfGenerationService.printSettings.test.ts` | One failure in the `page.pdf` print-options assertion. |
+| `src/services/pdfGenerationService.locale.test.ts` | One failure in quote and sales-order locale rendering. Workspace PostgreSQL rejects the fixture's `app_user` connection. |
+| `tests/previewPagination.bundle.test.ts` | The temporary Webpack project cannot resolve `@alga-psa/core/rendering/isolatedRendering`. Both cases are skipped by the failed setup. |
+| `src/actions/invoiceTemplatePreview.cssSemantics.integration.test.ts` under the server runner | One failure. The mixed layout HTML lacks the expected `image-1` element. Its other render suites passed. |
+
+The billing suite rewrote the tracked paired-label evidence PDF. Its original bytes were restored.
+
+The baseline command and outputs are in `/tmp/pr5143/base`. Standalone and build logs are in `/tmp/pr5143`.
+
+### Offline builds
+
+`NX_DAEMON=false npx nx build-deps server --parallel=3` completed all 74 tasks. Both Next.js 16.4.6 Turbopack builds used the prebuilt dependency graph, private output mounts, and a mounted config copy with build-cache persistence disabled. The tenant secrets directory was masked within the private mounts. An initial Community compile was stopped after finding it had captured an earlier core build. The results below use the final implementation.
+
+| Edition | Build result | Output guard |
+| --- | --- | --- |
+| Community | `npm -w server run build:turbo` exited zero, with 78 static pages and 19 existing build warnings. | `guard-ce-workflows-next-build.mjs --skip-build` passed against the privately mounted Community output. |
+| Enterprise | `npm -w server run build:enterprise:turbo` exited zero, with 78 static pages and 20 existing build warnings. | `guard-ee-workflows-next-build.mjs` passed against the Enterprise output. |
+
+GitHub reported conflicts with `main` at the start of the repair. The implementation carries forward the repository plan, original findings, test flags and source-card mapping. The repository's `source-findings.md` matches the immutable board copy byte for byte.
