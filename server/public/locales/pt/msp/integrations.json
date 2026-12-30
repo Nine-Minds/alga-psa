@@ -5157,7 +5157,54 @@
           "title": "O pacote do aplicativo do Teams está desatualizado",
           "warning": "Seu pacote do aplicativo do Teams está desatualizado — gere-o novamente e faça o upload de novo.",
           "regenerate": "Gerar pacote novamente",
-          "regenerating": "Gerando novamente..."
+          "regenerating": "Gerando novamente...",
+          "brandingWarning": "A marca do aplicativo mudou depois que o último pacote foi gerado. Gere o pacote novamente e envie-o de novo ao Teams; caso contrário, o Teams continuará mostrando o nome, o ícone e a cor antigos."
+        },
+        "branding": {
+          "title": "Marca do aplicativo",
+          "description": "Mostre o aplicativo do Teams com seu próprio nome, ícone e cor. O editor e os links de privacidade e termos continuam sendo os do AlgaPSA.",
+          "enabled": {
+            "label": "Usar minha marca",
+            "help": "Quando isto está desativado, o Teams mostra AlgaPSA. Seus valores são mantidos.",
+            "notConfigured": "Primeiro salve a configuração do Teams acima."
+          },
+          "name": {
+            "label": "Nome do aplicativo",
+            "help": "{{used}} de {{max}} caracteres. Usado no aplicativo, na guia dele e nos textos do bot."
+          },
+          "color": {
+            "label": "Cor de destaque",
+            "help": "O Teams pode mostrá-la atrás do ícone."
+          },
+          "icon": {
+            "label": "Ícone",
+            "help": "O ideal é uma imagem quadrada de pelo menos 192 x 192 pixels. PNG, JPEG, GIF, WebP ou SVG, de até 5 MB.",
+            "tenantLogo": "Logotipo do locatário",
+            "upload": "Imagem enviada",
+            "default": "Ícone do AlgaPSA",
+            "choose": "Escolher imagem",
+            "unavailable": "Não é possível ler o ícone salvo, por isso o pacote usa o ícone do AlgaPSA. Escolha o ícone novamente.",
+            "outlineFallback": "O Teams também precisa de um pequeno ícone branco em fundo transparente. Não é possível criá-lo a partir desta imagem, por isso um balão de fala simples é usado ali. Um logotipo com fundo transparente evita isso."
+          },
+          "preview": {
+            "label": "Pré-visualização",
+            "icon": "Ícone do aplicativo",
+            "outline": "Ícone pequeno do aplicativo"
+          },
+          "reset": "Redefinir para a marca do locatário",
+          "save": "Salvar marca",
+          "saved": "Marca do Teams salva.",
+          "errors": {
+            "load": "Falha ao carregar a marca do Teams",
+            "save": "Falha ao salvar a marca do Teams",
+            "icon": "Falha ao ler a imagem",
+            "nameRequired": "Insira um nome.",
+            "nameTooLong": "O Teams permite até {{max}} caracteres. Encurte o nome.",
+            "color": "Insira uma cor no formato #RRGGBB.",
+            "iconTooLarge": "A imagem é grande demais. Use uma de até 5 MB.",
+            "iconUnsupported": "Este arquivo não pode ser usado. Escolha uma imagem PNG, JPEG, GIF, WebP ou SVG.",
+            "iconMissing": "A marca do seu locatário não tem mais logotipo. Escolha outro ícone."
+          }
         }
       },
       "unavailable": {

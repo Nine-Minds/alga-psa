@@ -210,7 +210,7 @@
     "id": "F024",
     "area": "Drafts",
     "description": "A draft survives switching conversations and reloading the page",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 6"
     ]
@@ -354,7 +354,7 @@
     "id": "F040",
     "area": "Navigator",
     "description": "Selecting a named conversation shows its messages, audience heading and own composer",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 5"
     ]
@@ -471,7 +471,7 @@
     "id": "F053",
     "area": "Email send",
     "description": "Pro: a reviewed message is sent at most once, and an unknown outcome is shown and never retried automatically",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -480,7 +480,7 @@
     "id": "F054",
     "area": "Email send",
     "description": "Pro: each email conversation has its own mail thread and never includes ticket or other conversation history",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]

@@ -436,6 +436,62 @@ describe('templateAmounts (DB)', () => {
     });
   });
 
+  describe('writeTemplatePriceSet with null', () => {
+    const storedRows = async () =>
+      ((await t('contract_template_prices').where({ template_id: fx.templateId })) as any[])
+        .map((r) => `${r.currency_code}|${r.slot_key}|${r.rate}`)
+        .sort();
+
+    async function seedSets() {
+      fx = await seed();
+      const lineKey = key('line_base_rate', { template_line_id: fx.lines.bundle });
+      const seatKey = key('member_rate', { template_line_id: fx.lines.seat, service_id: fx.svc.seat });
+      for (const currency of ['EUR', 'GBP']) {
+        await writeTemplatePriceSet(db, tenantId, fx.templateId, currency, { [lineKey]: 280000, [seatKey]: 1400 }, null);
+      }
+      return { lineKey, seatKey };
+    }
+
+    it('deletes only its own slot and keeps the header, even for the last price', async () => {
+      const { lineKey, seatKey } = await seedSets();
+
+      await writeTemplatePriceSet(db, tenantId, fx.templateId, 'EUR', { [seatKey]: null }, null);
+      expect(await storedRows()).toEqual(
+        [`EUR|${lineKey}|280000`, `GBP|${lineKey}|280000`, `GBP|${seatKey}|1400`].sort(),
+      );
+
+      await writeTemplatePriceSet(db, tenantId, fx.templateId, 'EUR', { [lineKey]: null }, null);
+      expect(await storedRows()).toEqual([`GBP|${lineKey}|280000`, `GBP|${seatKey}|1400`].sort());
+      const resolved = await resolveTemplateAmounts(db, tenantId, fx.templateId, 'EUR');
+      expect(resolved.source).toBe('price_set');
+      expect(resolved.price_set_currencies).toEqual(['EUR', 'GBP']);
+      expect(resolved.amountBySlot.size).toBe(0);
+    });
+
+    it('is harmless for a slot with no row', async () => {
+      const { seatKey } = await seedSets();
+      await writeTemplatePriceSet(db, tenantId, fx.templateId, 'EUR', { [seatKey]: null }, null);
+      const before = await storedRows();
+      await writeTemplatePriceSet(db, tenantId, fx.templateId, 'EUR', { [seatKey]: null }, null);
+      expect(await storedRows()).toEqual(before);
+    });
+
+    it('writes nothing when any entry is invalid', async () => {
+      const { lineKey, seatKey } = await seedSets();
+      const before = await storedRows();
+      const invalid: Array<[Record<string, number | null>, RegExp]> = [
+        [{ [lineKey]: null, [seatKey]: -1 }, /non-negative integer/],
+        [{ [lineKey]: null, [seatKey]: 0 }, /above zero/],
+        [{ [lineKey]: null, [seatKey]: undefined as unknown as number }, /non-negative integer/],
+        [{ [lineKey]: null, 'line:nope:base_rate': null }, /current structure/],
+      ];
+      for (const [amounts, message] of invalid) {
+        await expect(writeTemplatePriceSet(db, tenantId, fx.templateId, 'EUR', amounts, null)).rejects.toThrow(message);
+      }
+      expect(await storedRows()).toEqual(before);
+    });
+  });
+
   describe('slotAmountsFromEdits', () => {
     it('maps every edit kind to slot keys and round-trips through a price set', async () => {
       fx = await seed();

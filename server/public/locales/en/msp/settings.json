@@ -3380,6 +3380,8 @@
           "sourceColumn": "Column in file",
           "sampleValues": "Sample values",
           "mapsTo": "Goes to",
+          "savedProposal": "Saved mapping",
+          "resetAutomatic": "Reset to automatic",
           "extraField": "Keep as extra field",
           "links": "One spreadsheet holds only one type of record, so these links cannot be found: {{fields}}. An import with values in such a column is refused.",
           "shared": "Several columns go to the same field: {{fields}}. Each record keeps only one of their values.",
