@@ -4,6 +4,7 @@ import React, { useMemo } from 'react';
 import { Card } from '@alga-psa/ui/components/Card';
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { usePortalDateFormatter } from './usePortalDateFormatter';
 
 interface BucketUsageHistoryData {
   period_start: string;
@@ -23,6 +24,7 @@ const BucketUsageHistoryChart: React.FC<BucketUsageHistoryChartProps> = React.me
   historyData
 }) => {
   const { t } = useTranslation('client-portal');
+  const { formatDayMonth } = usePortalDateFormatter();
 
   // Sort data by period start date
   const sortedData = useMemo(() => {
@@ -51,12 +53,6 @@ const BucketUsageHistoryChart: React.FC<BucketUsageHistoryChartProps> = React.me
     return Math.max(...sortedData.map(d => d.percentage_used), 100);
   }, [sortedData]);
 
-  // Format date for display
-  const formatDate = (dateStr: string) => {
-    const date = new Date(dateStr);
-    return `${date.getMonth() + 1}/${date.getDate()}`;
-  };
-
   if (sortedData.length === 0) {
     return null;
   }
@@ -66,7 +62,7 @@ const BucketUsageHistoryChart: React.FC<BucketUsageHistoryChartProps> = React.me
       <div className="flex justify-between items-start mb-4">
         <div>
           <h4 className="font-medium text-gray-900">{serviceName}</h4>
-          <p className="text-sm text-gray-500">{t('billing.bucketHistory.title', { defaultValue: 'Usage History' })}</p>
+          <p className="text-sm text-gray-500">{t('billing.bucketHistory.title', { defaultValue: 'Usage history' })}</p>
         </div>
         <div className="flex items-center text-sm">
           {trend.direction === 'up' && (
@@ -103,7 +99,7 @@ const BucketUsageHistoryChart: React.FC<BucketUsageHistoryChartProps> = React.me
             <div key={`${period.period_start}-${period.period_end}`} className="relative">
               <div className="flex items-center gap-2 mb-1">
                 <span className="text-xs text-gray-600 w-20">
-                  {formatDate(period.period_start)}
+                  {formatDayMonth(period.period_start)}
                 </span>
                 <div className="flex-1 bg-gray-200 rounded-full h-6 relative overflow-hidden">
                   <div
@@ -137,7 +133,7 @@ const BucketUsageHistoryChart: React.FC<BucketUsageHistoryChartProps> = React.me
       <div className="mt-4 pt-3 border-t">
         <div className="grid grid-cols-3 gap-2 text-center">
           <div>
-            <p className="text-xs text-gray-500">{t('billing.bucketHistory.avgUsage', { defaultValue: 'Avg Usage' })}</p>
+            <p className="text-xs text-gray-500">{t('billing.bucketHistory.avgUsage', { defaultValue: 'Avg usage' })}</p>
             <p className="text-sm font-medium">
               {Math.round(
                 sortedData.reduce((sum, d) => sum + d.percentage_used, 0) / sortedData.length

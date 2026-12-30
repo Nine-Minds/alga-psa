@@ -5,6 +5,7 @@ import { IUser, DeletionValidationResult } from '@alga-psa/types';
 import UserDetails from './UserDetails';
 import { useDrawer, DeleteEntityDialog } from "@alga-psa/ui";
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import type { ListTableProps } from '@alga-psa/ui/hooks/useListController';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import { getContactAvatarUrlAction, getUserAvatarUrlAction } from '@alga-psa/user-composition/actions/avatarActions';
 import { deleteUser } from '@alga-psa/users/actions/user-actions/userActions';
@@ -29,9 +30,11 @@ interface UserListProps {
   onDeleteSuccess: () => void;
   onUpdate: () => void;
   selectedClientId?: string | null;
+  /** Page, page size and sort, kept by the list controller of the screen. */
+  table: ListTableProps & { initialSorting?: Array<{ id: string; desc: boolean }> };
 }
 
-const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, selectedClientId = null }) => {
+const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, selectedClientId = null, table }) => {
   const { t } = useTranslation('msp/settings');
   const [userToDelete, setUserToDelete] = useState<IUser | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -41,17 +44,6 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
   const [userAvatars, setUserAvatars] = useState<Record<string, string | null>>({});
   const [userClients, setUserClients] = useState<Record<string, { client_id: string; client_name: string } | null>>({});
   const { openDrawer } = useDrawer();
-
-  // LEVERAGE: friction datatable-client-paging — re-derives page/size state + reset handler DataTable already owns internally
-  // Pagination state
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
-  // Handle page size change - reset to page 1
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-  };
 
   const resetDeleteState = useCallback(() => {
     setIsDeleteDialogOpen(false);
@@ -123,7 +115,7 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
         const map: Record<string, { client_id: string; client_name: string } | null> = {};
         result.forEach((row) => {
           map[row.user_id] = row.client_id
-            ? { client_id: row.client_id, client_name: row.client_name || 'Unnamed Client' }
+            ? { client_id: row.client_id, client_name: row.client_name || t('users.list.unnamedClient', { defaultValue: 'Unnamed client' }) }
             : null;
         });
         setUserClients((prev) => ({ ...prev, ...map }));
@@ -156,7 +148,7 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
       setDeleteValidation({
         canDelete: false,
         code: 'VALIDATION_FAILED',
-        message: error instanceof Error ? error.message : 'Failed to validate deletion',
+        message: error instanceof Error ? error.message : t('users.messages.error.validateDeletion', { defaultValue: 'Failed to validate deletion' }),
         dependencies: [],
         alternatives: []
       });
@@ -188,7 +180,7 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
       setDeleteValidation({
         canDelete: false,
         code: 'VALIDATION_FAILED',
-        message: error instanceof Error ? error.message : 'Failed to delete user',
+        message: error instanceof Error ? error.message : t('users.messages.error.deleteUser', { defaultValue: 'Failed to delete user' }),
         dependencies: [],
         alternatives: []
       });
@@ -228,6 +220,7 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
       title: t('users.table.firstName'),
       dataIndex: 'first_name',
       width: '15%',
+      minWidth: '150px',
       render: (firstName: string, record: IUser) => (
         <div className="flex items-center space-x-3">
           <UserAvatar
@@ -243,18 +236,23 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
     {
       title: t('users.table.lastName'),
       dataIndex: 'last_name',
-      width: '15%'
+      keep: 1,
+      width: '15%',
+      minWidth: '120px'
     },
     {
       title: t('users.table.email'),
       dataIndex: 'email',
+      keep: 2,
       width: '18%'
     },
     ...(hasClientUsers
       ? [{
           title: t('users.table.client'),
           dataIndex: 'client',
+          keep: 5,
           width: '15%',
+          minWidth: '130px',
           render: (_: any, record: IUser) => {
             const client = userClients[record.user_id];
             if (client === undefined) {
@@ -281,6 +279,7 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
     {
       title: t('users.table.role'),
       dataIndex: 'roles',
+      keep: 3,
       width: '12%',
       render: (roles: any[], record: IUser) => {
         if (!roles || roles.length === 0) {
@@ -298,7 +297,9 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
     {
       title: t('users.table.lastLogin'),
       dataIndex: 'last_login_at',
+      keep: 4,
       width: '17%',
+      minWidth: '130px',
       render: (lastLoginAt: string | null, record: IUser) => {
         if (!lastLoginAt) {
           return <span className="text-gray-400 text-sm">{t('users.table.never')}</span>;
@@ -322,6 +323,7 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
     {
       title: t('users.table.actions'),
       dataIndex: 'user_id',
+      keep: 'always' as const,
       width: '10%',
       render: (_: string, record: IUser) => (
         <DropdownMenu>
@@ -367,17 +369,12 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
 
   return (
     <div>
-      {/* LEVERAGE: friction datatable-paging-remount — remounts the whole table via key to force paging to apply (works around DataTable's internal paging state) */}
       <DataTable
-        key={`${currentPage}-${pageSize}`}
         id="users-table"
         data={visibleUsers}
         columns={columns}
         pagination={true}
-        currentPage={currentPage}
-        onPageChange={setCurrentPage}
-        pageSize={pageSize}
-        onItemsPerPageChange={handlePageSizeChange}
+        {...table}
       />
 
       <DeleteEntityDialog
@@ -385,7 +382,7 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
         isOpen={isDeleteDialogOpen}
         onClose={resetDeleteState}
         onConfirmDelete={handleConfirmDelete}
-        entityName={userToDelete ? `${userToDelete.first_name} ${userToDelete.last_name}` : 'this user'}
+        entityName={userToDelete ? `${userToDelete.first_name} ${userToDelete.last_name}` : t('users.list.thisUser', { defaultValue: 'this user' })}
         validationResult={deleteValidation}
         isValidating={isDeleteValidating}
         isDeleting={isDeleteProcessing}

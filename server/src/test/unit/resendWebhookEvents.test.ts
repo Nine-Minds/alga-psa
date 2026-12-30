@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import crypto from 'node:crypto';
 import {
+  extractResendDeliveryFeedback,
   mapResendWebhookToWorkflowEvents,
   verifyResendWebhookSignature,
 } from 'server/src/services/email/webhooks/resendWebhookEvents';
@@ -172,6 +173,67 @@ describe('mapResendWebhookToWorkflowEvents', () => {
       recipientEmail: 'recipient@example.com',
       source: 'resend',
     });
+  });
+
+  it('extracts delivered, bounced, and email.delivery_delayed feedback for AlgaPay status reporting', () => {
+    expect(
+      extractResendDeliveryFeedback({
+        type: 'email.delivered',
+        created_at: '2026-12-14T12:00:00Z',
+        data: {
+          email_id: 're_msg_1',
+          tags: [{ name: 'alga_tenant_id', value: 'tenant-123' }],
+        },
+      }),
+    ).toEqual({
+      tenantId: 'tenant-123',
+      providerMessageId: 're_msg_1',
+      status: 'delivered',
+      occurredAt: '2026-12-14T12:00:00Z',
+    });
+
+    expect(
+      extractResendDeliveryFeedback({
+        type: 'email.bounced',
+        created_at: '2026-12-14T12:01:00Z',
+        data: {
+          email_id: 're_msg_2',
+          smtp_message: '550 5.1.1 Mailbox unavailable',
+          tags: { alga_tenant_id: 'tenant-123' },
+        },
+      }),
+    ).toEqual({
+      tenantId: 'tenant-123',
+      providerMessageId: 're_msg_2',
+      status: 'bounced',
+      reason: '550 5.1.1 Mailbox unavailable',
+      occurredAt: '2026-12-14T12:01:00Z',
+    });
+
+    expect(
+      extractResendDeliveryFeedback({
+        type: 'email.delivery_delayed',
+        created_at: '2026-12-14T12:02:00Z',
+        data: {
+          email_id: 're_msg_3',
+          delay_reason: 'Recipient MX greylisting',
+          tags: { alga_tenant_id: 'tenant-123' },
+        },
+      }),
+    ).toEqual({
+      tenantId: 'tenant-123',
+      providerMessageId: 're_msg_3',
+      status: 'delayed',
+      reason: 'Recipient MX greylisting',
+      occurredAt: '2026-12-14T12:02:00Z',
+    });
+
+    expect(
+      extractResendDeliveryFeedback({
+        type: 'email.delivery_delayed',
+        data: { email_id: 're_sys_1', tags: { alga_tenant_id: 'system' } },
+      }),
+    ).toBeNull();
   });
 });
 

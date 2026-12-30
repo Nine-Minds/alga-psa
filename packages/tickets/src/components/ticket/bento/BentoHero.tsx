@@ -1,5 +1,6 @@
 'use client';
 
+import { assignableAgentsOf } from '../../../lib/assignableAgents';
 import { ticketCreatorName } from '../ticketCreatorName';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PartialBlock } from '@blocknote/core';
@@ -25,6 +26,7 @@ import { FieldConflictBanner } from '@alga-psa/ui/presence/FieldConflictBanner';
 import { useTicketDataSource } from '../TicketDataSourceContext';
 import { useDocumentsCrossFeature } from '@alga-psa/core/context/DocumentsCrossFeatureContext';
 import { computeSlaClocks, formatSlaLabel, type TicketSlaFields } from './slaClocks';
+import { HeroField } from './HeroField';
 import { useTeamAvatarUrl } from './useTeamAvatarUrl';
 import type { TicketLiveConflictState } from '../ticketLiveFields';
 import { useInboundEmailView } from '@alga-psa/ui/components/EmailHtmlViewer';
@@ -39,12 +41,13 @@ import { useRegisterUnsavedChanges, useOptionalActivityCrossFeature } from '@alg
 import { useDefaultNotificationSuppression } from '../../../lib/notificationSuppressionDefaults';
 import { useRegisterDismissGuard } from '@alga-psa/ui/components/DismissGuard';
 import { buildTicketAssignmentKey } from '../../../lib/ticketAssignmentKey';
-import { unresolvedAssigneeLabel } from '../../../lib/assigneeDisplay';
+import { savedAssigneeName, unresolvedAssigneeLabel } from '../../../lib/assigneeDisplay';
 import { usePageSaveShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import TicketNotificationSuppressionControl, {
   type TicketNotificationSuppressionValue,
 } from '../TicketNotificationSuppressionControl';
 import { CategoryPicker } from '../../CategoryPicker';
+import { filterPrioritiesForBoard } from '../../../lib/boardDefaultPriority';
 
 interface HeroSelectOption {
   value: string;
@@ -162,17 +165,6 @@ interface BentoHeroProps {
     documentIds: string[];
   }) => Promise<{ deletedDocumentIds: string[]; failures: Array<{ documentId: string; reason: string }> }>;
   resolveTicketAttachmentViewUrl?: (document: { document_id?: string; file_id?: string }) => string;
-}
-
-function HeroField({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
-  return (
-    <div className={`min-w-0 ${className ?? ''}`}>
-      <div className="text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-0.5">
-        {label}
-      </div>
-      {children}
-    </div>
-  );
 }
 
 /**
@@ -566,13 +558,11 @@ export function BentoHero({
   const displayedPriorityId = displayValue('priority_id');
   const priorityJsxOptions = useMemo<SelectOption[]>(
     () =>
-      priorityOptions
-        .filter((option) => option.value !== 'all')
-        .filter((option) => (
-          effectiveBoardConfig?.priority_type === 'itil'
-            ? Boolean(option.is_from_itil_standard)
-            : !option.is_from_itil_standard
-        ) || option.value === displayedPriorityId)
+      filterPrioritiesForBoard(
+        priorityOptions.filter((option) => option.value !== 'all'),
+        effectiveBoardConfig?.priority_type,
+        { keep: (option) => option.value === displayedPriorityId }
+      )
         .map((option) => ({
           value: option.value,
           textValue: option.label,
@@ -588,6 +578,11 @@ export function BentoHero({
         })),
     [priorityOptions, effectiveBoardConfig?.priority_type, displayedPriorityId],
   );
+
+  // D5: an ITIL ticket may hold a priority with no Impact/Urgency — a direct priority change
+  // clears the pair — and the hero is where that priority is changed.
+  const itilAssessmentMissing =
+    effectiveBoardConfig?.priority_type === 'itil' && !(ticket.itil_impact && ticket.itil_urgency);
 
   // The team currently assigned to the ticket, resolved from the teams pool so
   // the picker can sit beside a compact team badge (mirrors the legacy layout).
@@ -913,7 +908,7 @@ export function BentoHero({
                   containerClassName="mb-0"
                 />
               ) : (
-                <h2 ref={titleRef} className="text-lg font-bold text-[rgb(var(--color-text-900))] flex items-center gap-2 min-w-0">
+                <h2 ref={titleRef} className="min-h-control text-lg font-bold text-[rgb(var(--color-text-900))] flex items-center gap-2 min-w-0">
                   <span className="break-words">
                     {ticket.ticket_number ? (
                       <span className="mr-2 font-semibold text-[rgb(var(--color-text-400))]">#{ticket.ticket_number}</span>
@@ -1007,7 +1002,7 @@ export function BentoHero({
 
         {/* Metadata and the personal "My group" control span the full hero
             width under the title row. */}
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+        <div className="mt-fact flex flex-wrap items-center gap-x-4 gap-y-1.5">
           <div id={`${id}-meta-line`} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[rgb(var(--color-text-500))]">
             <p>
               {openedByName
@@ -1054,15 +1049,15 @@ export function BentoHero({
         </div>
 
         {hasUnsavedChanges ? (
-          <Alert id={`${id}-unsaved-changes-banner`} variant="warning" className="mt-3">
+          <Alert id={`${id}-unsaved-changes-banner`} variant="warning" className="mt-field">
             <AlertDescription>
-              {t('info.unsavedChanges', 'You have unsaved changes. Click "Save Changes" to apply them.')}
+              {t('info.unsavedChanges', 'You have unsaved changes. Click "Save changes" to apply them.')}
             </AlertDescription>
           </Alert>
         ) : null}
 
         {requiresDestinationStatusSelection ? (
-          <Alert id={`${id}-destination-status-warning`} variant="warning" className="mt-3">
+          <Alert id={`${id}-destination-status-warning`} variant="warning" className="mt-field">
             <AlertDescription>
               {t('bento.hero.selectDestinationStatus', 'Select a status for the new board before saving.')}
             </AlertDescription>
@@ -1071,8 +1066,8 @@ export function BentoHero({
 
         {/* Two balanced rows at hero width: triage state (status, owner,
             priority, reply) first, then routing (due, board, category). */}
-        <div className="@container mt-4">
-        <div className="grid grid-cols-2 @[720px]:grid-cols-4 gap-x-3 gap-y-3">
+        <div className="@container mt-field">
+        <div className="grid grid-cols-2 @[720px]:grid-cols-4 gap-field">
           <HeroField label={t('bento.hero.status', 'Status')}>
             {renderLiveField('status_id', '', (
               <CustomSelect
@@ -1096,7 +1091,7 @@ export function BentoHero({
                 onTeamSelect={async (teamId) => {
                   await onAssignTeam?.(teamId);
                 }}
-                users={availableAgents}
+                users={assignableAgentsOf(availableAgents)}
                 // LEVERAGE: pattern client-it-picker-group — TicketInfo and BentoHero each build the same Client IT userGroups from clientItUserIds
                 userGroups={clientItUserIds?.length
                   ? [{ label: t('info.clientItGroup', 'Client IT'), userIds: clientItUserIds }]
@@ -1110,9 +1105,9 @@ export function BentoHero({
                 size="sm"
                 placeholder={unresolvedAssigneeLabel({
                   savedAssigneeId: ticket.assigned_to,
-                  savedAssigneeName: ticket.assigned_to_name,
+                  savedAssigneeName: savedAssigneeName(ticket.assigned_to, ticket.assigned_to_name, availableAgents),
                   currentValue: displayValue('assigned_to'),
-                  selectableUserIds: availableAgents.map((user) => user.user_id),
+                  selectableUserIds: assignableAgentsOf(availableAgents).map((user) => user.user_id),
                 }) ?? t('bento.hero.notAssigned', 'Not assigned')}
                 disabled={workflowLocked || isFrozen('assigned_to')}
               />
@@ -1132,7 +1127,15 @@ export function BentoHero({
               </>
             ))}
           </HeroField>
-          <HeroField label={t('bento.hero.priority', 'Priority')}>
+          <HeroField
+            label={t('bento.hero.priority', 'Priority')}
+            // D5: changing the priority here clears Impact and Urgency, so say so when the ticket
+            // on an ITIL board carries no assessment.
+            note={itilAssessmentMissing
+              ? `${t('itil.impact', 'Impact')} × ${t('itil.urgency', 'Urgency')}: ${t('itil.notAssessed', 'Not assessed')}`
+              : undefined}
+            noteId={`${id}-itil-not-assessed`}
+          >
             {renderLiveField('priority_id', '', (
               <CustomSelect
                 id={`${id}-priority-select`}
@@ -1224,9 +1227,9 @@ export function BentoHero({
         </div>
         {/* With no description yet, tags and the description prompt share one row. */}
 
-        <div id={`${id}-description-section`} className="mt-3">
+        <div id={`${id}-description-section`} className="mt-field">
           {hasDescription || isEditingDescription ? (
-          <div className="flex items-center gap-2 mb-1">
+          <div className="flex items-center gap-2 mb-label">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
               {t('fields.description', 'Description')}
             </span>
@@ -1270,7 +1273,8 @@ export function BentoHero({
             <>
               <div
                 ref={descriptionBodyRef}
-                className={`text-sm ${descriptionExpanded ? '' : 'max-h-40 overflow-hidden'}`}
+                // The editor keeps 54px each side for its drag handles, which a reader never sees.
+                className={`text-sm [&_.bn-editor]:!px-0 ${descriptionExpanded ? 'max-h-[60vh] overflow-y-auto overscroll-contain pr-1' : 'max-h-40 overflow-hidden'}`}
               >
                 {emailView.body(
                   <RichTextViewer id={`${id}-description-view`} content={descriptionContent} />,
@@ -1280,6 +1284,7 @@ export function BentoHero({
                 <button
                   id={`${id}-description-expand`}
                   type="button"
+                  aria-expanded={descriptionExpanded}
                   className="text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline mt-1"
                   onClick={() => setDescriptionExpanded((value) => !value)}
                 >
@@ -1310,7 +1315,7 @@ export function BentoHero({
         {hasUnsavedChanges || isEditingDescription ? (
           <div
             id={`${id}-save-bar`}
-            className="mt-4 flex flex-wrap items-center gap-3 border-t border-[rgb(var(--color-border-200))] pt-3"
+            className="mt-field flex flex-wrap items-center gap-3 border-t border-[rgb(var(--color-border-200))] pt-field"
           >
             <TicketNotificationSuppressionControl
               idPrefix={`${id}-save-bar`}
@@ -1340,8 +1345,8 @@ export function BentoHero({
             >
               <span className="font-bold">
                 {isSaving
-                  ? t('info.saving', 'Saving...')
-                  : `${t('info.saveChanges', 'Save Changes')} *`}
+                  ? t('common:actions.saving')
+                  : `${t('common:actions.saveChanges')} *`}
               </span>
               {!isSaving ? <Save className="ml-2 h-4 w-4" /> : null}
             </Button>
@@ -1358,9 +1363,9 @@ export function BentoHero({
         isOpen={showCancelConfirm}
         onClose={() => setShowCancelConfirm(false)}
         onConfirm={resetPendingChanges}
-        title={t('info.discardChangesTitle', 'Discard Changes')}
-        message={t('info.discardChangesMessage', 'Are you sure you want to discard your unsaved changes?')}
-        confirmLabel={t('info.discardChanges', 'Discard Changes')}
+        title={t('info.discardChangesTitle', 'Discard changes')}
+        message={t('info.discardChangesMessage', 'You have unsaved changes. Are you sure you want to discard them?')}
+        confirmLabel={t('info.discardChanges', 'Discard changes')}
         cancelLabel={t('actions.cancel', 'Cancel')}
       />
       <ConfirmationDialog
@@ -1369,11 +1374,11 @@ export function BentoHero({
         onClose={() => descriptionUploadSession.setShowDraftCancelDialog(false)}
         onConfirm={descriptionUploadSession.deleteTrackedDraftClipboardImages}
         onCancel={descriptionUploadSession.keepDraftClipboardImages}
-        title={t('conversation.clipboardDraftCancelTitle', 'Pasted Images Detected')}
+        title={t('conversation.clipboardDraftCancelTitle', 'Pasted images detected')}
         message={t('info.clipboardDraftMessage', 'This description includes pasted images that were already uploaded as ticket documents. Keep them, or delete them permanently?')}
-        confirmLabel={t('conversation.deleteUploadedImages', 'Delete Images')}
-        thirdButtonLabel={t('conversation.keepUploadedImages', 'Keep Images')}
-        cancelLabel={t('quickAdd.continueEditing', 'Continue Editing')}
+        confirmLabel={t('conversation.deleteUploadedImages', 'Delete images')}
+        thirdButtonLabel={t('conversation.keepUploadedImages', 'Keep images')}
+        cancelLabel={t('quickAdd.continueEditing', 'Continue editing')}
         isConfirming={descriptionUploadSession.isDeletingDraftImages}
       />
     </BentoTile>

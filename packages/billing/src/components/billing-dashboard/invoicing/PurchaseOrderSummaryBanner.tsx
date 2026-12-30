@@ -22,7 +22,7 @@ export function PurchaseOrderSummaryBanner(props: {
         {poSummary?.po_number && (
           <div className="flex items-center justify-between">
             <span className="font-medium">
-              {t('purchaseOrder.labels.number', { defaultValue: 'PO Number' })}
+              {t('purchaseOrder.labels.number', { defaultValue: 'PO number' })}
             </span>
             <span>{poSummary.po_number}</span>
           </div>
@@ -31,19 +31,19 @@ export function PurchaseOrderSummaryBanner(props: {
           <div className="mt-2 space-y-1">
             <div className="flex items-center justify-between">
               <span className="font-medium">
-                {t('purchaseOrder.labels.authorized', { defaultValue: 'PO Authorized' })}
+                {t('purchaseOrder.labels.authorized', { defaultValue: 'PO authorized' })}
               </span>
               <span>{formatCurrency(poSummary.po_amount_cents / 100, currencyCode)}</span>
             </div>
             <div className="flex items-center justify-between">
               <span className="font-medium">
-                {t('purchaseOrder.labels.consumed', { defaultValue: 'PO Consumed (Finalized)' })}
+                {t('purchaseOrder.labels.consumed', { defaultValue: 'PO consumed (finalized)' })}
               </span>
               <span>{formatCurrency((poSummary.consumed_cents ?? 0) / 100, currencyCode)}</span>
             </div>
             <div className="flex items-center justify-between">
               <span className="font-medium">
-                {t('purchaseOrder.labels.remaining', { defaultValue: 'PO Remaining' })}
+                {t('purchaseOrder.labels.remaining', { defaultValue: 'PO remaining' })}
               </span>
               <span>{formatCurrency((poSummary.remaining_cents ?? 0) / 100, currencyCode)}</span>
             </div>

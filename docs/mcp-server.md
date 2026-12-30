@@ -150,6 +150,16 @@ directory, then provision the agent with its `client_id` (Entra `azp`/`appid`) o
 `sub` (Google) as the subject. The subject-claim guidance in the form names the right claim per
 provider.
 
+### Capabilities and event subscriptions
+
+`initialize` advertises `tools`. In a workspace where an Admin switched events on, it also advertises
+`capabilities.extensions["io.modelcontextprotocol/events"]` and the older top-level `capabilities.events`,
+and the server answers `server/discover` (protocol 2026-07-28) with the same capabilities. With events
+off, which is the default, `server/discover` and every `events/*` method answer `-32601`.
+
+A client can then subscribe to ticket events and receive them at its own callback URL.
+See [MCP event subscriptions](./mcp-events.md).
+
 ### Admin API reference (EE, session-admin or API-key auth)
 
 | Method | Path | |
@@ -159,6 +169,7 @@ provider.
 | GET/POST | `/api/v1/mcp/agents` | list / provision agents (duplicate `(issuer, subject)` → `409`) |
 | GET | `/api/v1/mcp/roles` | assignable MSP roles |
 | GET | `/api/v1/mcp/audit` | export agent audit (`?agentId=`, `?limit=`) |
+| GET/PUT | `/api/v1/mcp/events/settings` | read / change the event subscription switch (`{ "enabled": true }`) |
 
 ## Edition matrix
 
@@ -167,6 +178,7 @@ provider.
 | Local stdio connector (user-scoped) | ✓ | ✓ |
 | Registry endpoint (`/api/v1/meta/mcp-registry`) | ✓ | ✓ |
 | Remote MCP server (`/api/mcp`) + agent identity + IdP auth + audit | — | ✓ |
+| Ticket event subscriptions over MCP | — | ✓ |
 
 ## Migration note — existing IdP registrations without an audience
 

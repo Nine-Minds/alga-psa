@@ -6,7 +6,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('msp.securitySettings.title', { defaultValue: 'Security Settings' }),
+    title: t('msp.securitySettings.title', { defaultValue: 'Security settings' }),
   };
 }
 

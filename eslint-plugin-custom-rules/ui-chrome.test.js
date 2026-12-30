@@ -1,0 +1,196 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import tsParser from '@typescript-eslint/parser';
+import { RuleTester } from 'eslint';
+import uiBackNav from './ui-back-nav.js';
+import uiCreateButton from './ui-create-button.js';
+import uiListSpacing from './ui-list-spacing.js';
+import uiListFilter from './ui-list-filter.js';
+import uiPageHeading from './ui-page-heading.js';
+import uiRawButton from './ui-raw-button.js';
+import uiRawNumberField from './ui-raw-number-field.js';
+import uiSettingsGroup from './ui-settings-group.js';
+import uiViewSwitcherClass from './ui-view-switcher-class.js';
+
+RuleTester.describe = describe;
+RuleTester.it = it;
+
+const FIXTURES = path.join(path.dirname(fileURLToPath(import.meta.url)), '__fixtures__/ui-chrome');
+const options = [{ baselineFile: path.join(FIXTURES, 'baseline.json') }];
+
+const ruleTester = new RuleTester({
+  languageOptions: {
+    parser: tsParser,
+    parserOptions: { ecmaFeatures: { jsx: true } },
+  },
+});
+
+for (const { name, rule, fixture, count, occurrence, dir = '.' } of [
+  { name: 'ui-back-nav', rule: uiBackNav, fixture: 'back-nav', count: 11, occurrence: '<a href="/msp">← Home</a>' },
+  { name: 'ui-create-button', rule: uiCreateButton, fixture: 'create-button', count: 11, occurrence: '<Button>+ Extra</Button>' },
+  { name: 'ui-list-spacing', rule: uiListSpacing, fixture: 'list-spacing', count: 10, occurrence: '<ListPage className="p-6" />' },
+  { name: 'ui-list-filter', rule: uiListFilter, fixture: 'list-filter', count: 7, occurrence: '<SearchInput />' },
+  { name: 'ui-page-heading', rule: uiPageHeading, fixture: 'page-heading', count: 2, occurrence: '<h1>Extra</h1>' },
+  { name: 'ui-raw-button', rule: uiRawButton, fixture: 'raw-button', count: 2, occurrence: '<button>Extra</button>' },
+  { name: 'ui-settings-group', rule: uiSettingsGroup, fixture: 'settings-group', count: 10, occurrence: '<h2>Extra</h2>', dir: 'components/settings' },
+  { name: 'ui-settings-group by SettingsSection', rule: uiSettingsGroup, fixture: 'uses-settings-section', count: 3, occurrence: '<h4>Extra</h4>', dir: 'elsewhere' },
+  { name: 'ui-settings-group by SettingsPart', rule: uiSettingsGroup, fixture: 'uses-settings-part', count: 1, occurrence: '<h4>Extra</h4>', dir: 'elsewhere' },
+  { name: 'ui-view-switcher-class', rule: uiViewSwitcherClass, fixture: 'view-switcher-class', count: 10, occurrence: '<ViewSwitcher className="bg-white" />' },
+]) {
+  const filename = path.join(FIXTURES, dir, `${fixture}.fixture.tsx`);
+  const code = fs.readFileSync(filename, 'utf8');
+  const clean = fs.readFileSync(path.join(FIXTURES, 'clean.fixture.tsx'), 'utf8');
+  const cleanFile = path.join(FIXTURES, dir, 'clean.fixture.tsx');
+  const extra = `const extra = ${occurrence};\n`;
+  const lineCount = code.split('\n').length;
+
+  ruleTester.run(name, rule, {
+    valid: [
+      { name: 'shared controls and look-alikes are not counted', code: clean, filename: cleanFile, options },
+      { name: 'count equals the ceiling', code, filename, options },
+    ],
+    invalid: [
+      {
+        name: 'one more than the ceiling is reported on the surplus element',
+        code: `${code}${extra}`,
+        filename,
+        options,
+        errors: [{ messageId: 'overCeiling', data: { count: count + 1, ceiling: count }, line: lineCount }],
+      },
+      {
+        name: 'fewer than the ceiling asks to lower the baseline',
+        code: 'export {};',
+        filename,
+        options,
+        errors: [{ messageId: 'staleBaseline', data: { count: 0, ceiling: count }, line: 1 }],
+      },
+      {
+        name: 'a file outside the baseline has a ceiling of zero',
+        code: `${clean}${extra}`,
+        filename: cleanFile,
+        options,
+        errors: [{ messageId: 'overCeiling', data: { count: 1, ceiling: 0 } }],
+      },
+      {
+        name: 'collect mode reports every occurrence',
+        code,
+        filename,
+        options: [{ collect: true }],
+        errors: Array.from({ length: count }, () => ({ messageId: 'found' })),
+      },
+    ],
+  });
+}
+
+const fixtureCase = (name) => {
+  const filename = path.join(FIXTURES, `${name}.fixture.tsx`);
+  return { code: fs.readFileSync(filename, 'utf8'), filename };
+};
+
+ruleTester.run('ui-raw-number-field has no baseline', uiRawNumberField, {
+  valid: [{ name: 'shared controls and look-alikes', ...fixtureCase('clean') }],
+  invalid: [
+    {
+      name: 'reports every occurrence',
+      ...fixtureCase('number-field'),
+      errors: [
+        5, 9, 9, 10, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
+      ].map((line) => ({ messageId: 'found', line })),
+    },
+  ],
+});
+
+ruleTester.run('ui-list-spacing outside list pages', uiListSpacing, {
+  valid: [
+    {
+      name: 'a page without the list page frame is not counted',
+      code: 'const card = <div className="p-6 gap-4" />;',
+      filename: path.join(FIXTURES, 'dashboard.fixture.tsx'),
+      options,
+    },
+  ],
+  invalid: [],
+});
+
+ruleTester.run('ui-list-filter outside list screens', uiListFilter, {
+  valid: [{ name: 'a search field in a file without a DataTable', code: '<SearchInput />;', options }],
+  invalid: [],
+});
+
+const emptyList = (onClick, setup = 'const list = useListController({ id: "a", filters: [] });') =>
+  `function List() { ${setup} return <DataTable emptyState={<Button id="a-clear-filters" onClick={${onClick}}>Clear filters</Button>} />; }`;
+
+ruleTester.run('ui-list-filter and the clear button of an empty list', uiListFilter, {
+  valid: [
+    ['the reset of a list controller', 'list.reset'],
+    ['the reset of a list controller in a function', '() => list.reset()'],
+    ['emptying the search of a list controller', "() => list.search?.setDraft('')"],
+  ].map(([name, onClick]) => ({ name, code: emptyList(onClick), options })),
+  invalid: [
+    ['the reset of a form', 'form.reset', 'const form = useForm(); const list = useListController({ id: "a", filters: [] });'],
+    ['a reset without an object', 'reset', 'const { reset } = useListController({ id: "a", filters: [] });'],
+    ['the reset of a prop', 'props.list.reset'],
+    ['a controller of the same name in another function', '() => list.reset()', 'const list = useForm(); const Other = () => { const list = useListController({}); return list; };'],
+    ['more than the reset', '() => { list.reset(); setOpen(false); }'],
+    ['another call on the controller', "() => list.setFilter('status', 'all')"],
+    ['putting a text into the search', "() => list.search?.setDraft('open')"],
+  ].map(([name, onClick, setup]) => ({
+    name,
+    code: emptyList(onClick, setup),
+    options,
+    errors: [{ messageId: 'overCeiling', data: { count: 1, ceiling: 0 } }],
+  })),
+});
+
+const settingsFile = path.join(FIXTURES, 'components/settings/other.fixture.tsx');
+const otherFile = path.join(FIXTURES, 'dashboard.fixture.tsx');
+const surplus = (count, line) => [{ messageId: 'overCeiling', data: { count, ceiling: 0 }, ...(line && { line }) }];
+
+ruleTester.run('ui-settings-group scope, sub-headings and descriptions', uiSettingsGroup, {
+  valid: [
+    { name: 'a card title and a sub-heading on another page', code: 'const a = <Card><CardTitle>Open tickets</CardTitle><h4>Today</h4></Card>;', filename: otherFile },
+    { name: 'a described group outside the settings folders', code: 'const a = <SettingsSection title="A" description="B" />;', filename: otherFile },
+    { name: 'a description that a spread may carry', code: 'const a = <SettingsSection {...props} />;', filename: settingsFile },
+    { name: 'the UI kit test page', code: 'const a = <SettingsSection title="A"><h4>B</h4></SettingsSection>;', filename: '/repo/server/src/app/msp/test/ui-kit/page.tsx' },
+    { name: 'the SLA dashboard', code: 'const a = <CardTitle>Breaches</CardTitle>;', filename: '/repo/packages/sla/src/components/dashboard/SlaDashboard.tsx' },
+    ...['Dialog', 'DialogContent', 'ConfirmationDialog', 'Drawer', 'Alert', 'AlertDescription'].map((name) => ({
+      name: `a sub-heading inside <${name}>`,
+      code: `const a = <${name}><div><h4>A</h4><h5>B</h5><h6>C</h6></div></${name}>;`,
+      filename: settingsFile,
+    })),
+  ].map((test) => ({ ...test, options })),
+  invalid: [
+    ...['h4', 'h5', 'h6'].map((tag) => ({
+      name: `<${tag}> in a settings folder`,
+      code: `const a = <${tag}>A</${tag}>;`,
+      filename: settingsFile,
+      errors: surplus(1),
+    })),
+    { name: 'what stands before the first SettingsSection', code: 'const a = <CardTitle>A</CardTitle>;\nconst b = <SettingsSection title="B" description="C" />;', filename: otherFile, errors: surplus(1, 1) },
+    { name: 'a file that only imports a layout component', code: 'import { SettingsRow } from "@alga-psa/ui/components/SettingsSection";\nconst a = <h4>A</h4>;', filename: otherFile, errors: surplus(1, 2) },
+    { name: 'a form that a settings screen draws from another file', code: 'const a = <h4>A</h4>;', filename: '/repo/packages/sla/src/components/SlaPolicyForm.tsx', errors: surplus(1) },
+    ...['', 'description', 'description=""', 'description={""}', 'description={undefined}', 'description={null}'].map((attribute) => ({
+      name: `a group with ${attribute || 'no description'}`,
+      code: `const a = <SettingsSection title="A" ${attribute} />;`,
+      filename: settingsFile,
+      errors: surplus(1),
+    })),
+    ...['CardTitle', 'h2', 'h3'].map((tag) => ({
+      name: `<${tag}> inside a dialog`,
+      code: `const a = <Dialog><${tag}>A</${tag}></Dialog>;`,
+      filename: settingsFile,
+      errors: surplus(1),
+    })),
+    { name: 'a sub-heading inside a provider named after a drawer', code: 'const a = <DrawerProvider><h4>A</h4></DrawerProvider>;', filename: settingsFile, errors: surplus(1) },
+  ].map((test) => ({ ...test, options })),
+});
+
+it('the failure message links to the guideline section of the rule', () => {
+  const link = ({ meta: { messages } }) => (messages.overCeiling ?? messages.found).match(/design_guidelines\.md#[\w-]+/)[0];
+  assert.equal(link(uiRawButton), 'design_guidelines.md#page-chrome');
+  assert.equal(link(uiRawNumberField), 'design_guidelines.md#number-fields');
+  assert.equal(link(uiViewSwitcherClass), 'design_guidelines.md#view-switcher');
+});

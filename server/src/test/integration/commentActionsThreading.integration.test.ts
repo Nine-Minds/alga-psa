@@ -513,7 +513,7 @@ describe('ticket comment threading actions', () => {
       userRef.user = other;
       await expect(updateComment(commentId, { note: blockNote('Rewritten without ticket:update') }))
         .resolves.toMatchObject({ permissionError: 'Permission denied: Cannot update comment' });
-      await expect(deleteComment(commentId)).resolves.toMatchObject({ permissionError: 'Permission denied: Cannot delete ticket' });
+      await expect(deleteComment(commentId)).resolves.toMatchObject({ permissionError: 'Permission denied: Cannot delete comment' });
       expect(permission).toHaveBeenCalledWith(expect.objectContaining({ user_id: other.user_id }), 'ticket', 'update', expect.anything());
       const stored = await scopedDb().table('comments').where({ comment_id: commentId }).first();
       expect(stored).toBeTruthy();
@@ -585,7 +585,7 @@ describe('ticket comment threading actions', () => {
       userRef.user = other;
       await expect(updateComment(commentId, { note: blockNote('Rewritten by someone else') }))
         .resolves.toMatchObject({ actionError: 'You can only edit your own comments' });
-      await expect(deleteComment(commentId)).resolves.toMatchObject({ permissionError: 'Permission denied: Cannot delete ticket' });
+      await expect(deleteComment(commentId)).resolves.toMatchObject({ permissionError: 'Permission denied: Cannot delete comment' });
       expect((await scopedDb().table('comments').where({ comment_id: commentId }).first()).note).toContain('Original text');
 
       userRef.user = author;

@@ -2,7 +2,12 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Card } from '@alga-psa/ui/components/Card';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -10,7 +15,7 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { AlertCircle, Plus, Pencil, Power, Unlink } from 'lucide-react';
+import { AlertCircle, Pencil, Power, Unlink } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
@@ -37,6 +42,7 @@ const isReturnedActionError = (value: unknown) =>
 interface ContractDiscountsProps {
   contractId: string;
   clientContractId: string | null;
+  currencyCode: string;
   isReadOnly?: boolean;
 }
 
@@ -66,10 +72,10 @@ const emptyForm = (): DiscountFormState => ({
   is_active: true,
 });
 
-export function ContractDiscounts({ contractId, clientContractId, isReadOnly = false }: ContractDiscountsProps) {
+export function ContractDiscounts({ contractId, clientContractId, currencyCode, isReadOnly = false }: ContractDiscountsProps) {
   const { t } = useTranslation('msp/contracts');
   const [discounts, setDiscounts] = useState<ContractDiscountRecord[]>([]);
-  const [lines, setLines] = useState<Array<{ contract_line_id: string; contract_line_name?: string | null }>>([]);
+  const [lines, setLines] = useState<Array<{ contract_line_id: string; contract_line_name?: string | null; is_active: boolean }>>([]);
   const [serviceOptions, setServiceOptions] = useState<ContractLineServiceOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -95,6 +101,7 @@ export function ContractDiscounts({ contractId, clientContractId, isReadOnly = f
         ? lineResult.map((line) => ({
           contract_line_id: line.contract_line_id,
           contract_line_name: line.contract_line_name ?? null,
+          is_active: line.is_active !== false,
         }))
         : []);
       setServiceOptions(isReturnedActionError(serviceResult) ? [] : serviceResult);
@@ -110,12 +117,19 @@ export function ContractDiscounts({ contractId, clientContractId, isReadOnly = f
     load();
   }, [load]);
 
+  // A discount on a removed line applies to nothing, so the line is offered only to the
+  // discount that is already on it.
   const lineOptions = useMemo(
-    () => lines.map((line) => ({
-      value: line.contract_line_id,
-      label: line.contract_line_name || t('contractDiscounts.values.unnamedLine', { defaultValue: 'Unnamed line' }),
-    })),
-    [lines, t],
+    () => lines
+      .filter((line) => line.is_active || line.contract_line_id === editing?.contract_line_id)
+      .map((line) => {
+        const name = line.contract_line_name || t('contractDiscounts.values.unnamedLine', { defaultValue: 'Unnamed line' });
+        return {
+          value: line.contract_line_id,
+          label: line.is_active ? name : `${name} (${t('contractDiscounts.status.inactive', { defaultValue: 'Inactive' })})`,
+        };
+      }),
+    [lines, editing, t],
   );
 
   const handleToggleActive = async (discount: ContractDiscountRecord) => {
@@ -164,14 +178,12 @@ export function ContractDiscounts({ contractId, clientContractId, isReadOnly = f
         </div>
         {!isReadOnly && (
           <div className="flex gap-2 items-center">
-          <Button
+          <CreateButton
             id="add-contract-discount-button"
             type="button"
             onClick={() => { setEditing(null); setDialogOpen(true); }}
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            {t('contractDiscounts.actions.add', { defaultValue: 'Add Discount' })}
-          </Button>
+            label={t('contractDiscounts.actions.add', { defaultValue: 'Add discount' })}
+          />
           </div>
         )}
       </div>
@@ -265,6 +277,7 @@ export function ContractDiscounts({ contractId, clientContractId, isReadOnly = f
         <ContractDiscountDialog
           contractId={contractId}
           clientContractId={clientContractId}
+          currencyCode={currencyCode}
           lines={lineOptions}
           serviceOptions={serviceOptions}
           editing={editing}
@@ -282,6 +295,7 @@ export function ContractDiscounts({ contractId, clientContractId, isReadOnly = f
 interface ContractDiscountDialogProps {
   contractId: string;
   clientContractId: string | null;
+  currencyCode: string;
   lines: Array<{ value: string; label: string }>;
   serviceOptions: ContractLineServiceOption[];
   editing: ContractDiscountRecord | null;
@@ -292,6 +306,7 @@ interface ContractDiscountDialogProps {
 function ContractDiscountDialog({
   contractId,
   clientContractId,
+  currencyCode,
   lines,
   serviceOptions,
   editing,
@@ -378,21 +393,15 @@ function ContractDiscountDialog({
         : t('contractDiscounts.dialog.createTitle', { defaultValue: 'Add discount' })}
       className="max-w-lg"
       footer={(
-        <div className="flex justify-end space-x-2">
-          <Button id="cancel-contract-discount-button" type="button" variant="secondary" onClick={onClose} disabled={isSaving}>
-            {t('contractDiscounts.actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button
-            id="save-contract-discount-button"
-            type="button"
-            disabled={isSaving}
-            onClick={() => (document.getElementById('contract-discount-form') as HTMLFormElement | null)?.requestSubmit()}
-          >
-            {isSaving
-              ? t('contractDiscounts.actions.saving', { defaultValue: 'Saving…' })
-              : t('contractDiscounts.actions.save', { defaultValue: 'Save' })}
-          </Button>
-        </div>
+        <FormActions
+          id="contract-discount"
+          cancelId="cancel-contract-discount-button"
+          saveId="save-contract-discount-button"
+          mode={editing ? 'edit' : 'create'}
+          isSaving={isSaving}
+          onCancel={onClose}
+          onSave={() => (document.getElementById('contract-discount-form') as HTMLFormElement | null)?.requestSubmit()}
+        />
       )}
     >
       <DialogContent>
@@ -438,14 +447,23 @@ function ContractDiscountDialog({
                   ? t('contractDiscounts.fields.percentValue', { defaultValue: 'Percent (0–100)' })
                   : t('contractDiscounts.fields.fixedValue', { defaultValue: 'Amount' })}
               </Label>
-              <Input
-                id="contract-discount-value"
-                type="text"
-                inputMode="decimal"
-                value={form.value}
-                onChange={(e) => update('value', e.target.value)}
-                placeholder={form.discount_type === 'percentage' ? '10' : '50.00'}
-              />
+              {form.discount_type === 'percentage' ? (
+                <NumericInput
+                  id="contract-discount-value"
+                  min={0}
+                  max={100}
+                  value={textToNumber(form.value)}
+                  onChange={(value) => update('value', numberToText(value))}
+                />
+              ) : (
+                <CurrencyInput
+                  id="contract-discount-value"
+                  currencyCode={currencyCode}
+                  min={0}
+                  value={textToNumber(form.value)}
+                  onChange={(value) => update('value', numberToText(value))}
+                />
+              )}
             </div>
           </div>
 
@@ -492,7 +510,7 @@ function ContractDiscountDialog({
               placeholder={t('contractDiscounts.fields.linePlaceholder', { defaultValue: 'Optional: keep this discount line-scoped' })}
             />
             {editing?.attachment_kind === 'contract' && <p className="text-xs text-muted-foreground">
-              {t('contractDiscounts.dialog.contractAttachmentLineScopeLocked', { defaultValue: 'This discount is attached to this client contract. To make it line-scoped, detach it and create a line-scoped attachment.' })}
+              {t('contractDiscounts.dialog.contractAttachmentLineScopeLocked', { defaultValue: 'This discount is attached to this client contract. To make it line-scoped, detach it and create a line-scoped discount.' })}
             </p>}
           </div>}
 
@@ -517,12 +535,12 @@ function ContractDiscountDialog({
               <Label htmlFor="contract-discount-priority">
                 {t('contractDiscounts.fields.priority', { defaultValue: 'Priority' })}
               </Label>
-              <Input
+              <NumericInput
                 id="contract-discount-priority"
-                type="number"
-                value={form.priority}
-                onChange={(e) => update('priority', e.target.value)}
                 placeholder={t('contractDiscounts.fields.priorityPlaceholder', { defaultValue: 'Optional' })}
+                maxDecimals={0}
+                value={textToNumber(form.priority)}
+                onChange={(value) => update('priority', numberToText(value))}
               />
             </div>
           </div>
@@ -545,7 +563,7 @@ function ContractDiscountDialog({
           {form.scope === 'line' && (
             <div>
               <Label htmlFor="contract-discount-line">{t('contractDiscounts.fields.line', { defaultValue: 'Contract line' })}</Label>
-              <CustomSelect id="contract-discount-line" value={form.contract_line_id} onValueChange={(value) => update('contract_line_id', value)} options={lines} placeholder={t('contractDiscounts.fields.linePlaceholder', { defaultValue: 'Select a contract line' })} />
+              <CustomSelect id="contract-discount-line" value={form.contract_line_id} onValueChange={(value) => update('contract_line_id', value)} options={lines} placeholder={t('contractDiscounts.fields.linePlaceholder', { defaultValue: 'Optional: keep this discount line-scoped' })} />
             </div>
           )}
 

@@ -1,9 +1,19 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import ProjectModel from './project';
 
 type Row = Record<string, any>;
 type Tables = Record<string, Row[]>;
+
+// The task write itself is covered against a database; here only the mapping it is given matters.
+vi.mock('@alga-psa/shared/lib/projects/projectTaskWriteCore', () => ({
+  remapProjectTaskStatuses: async (trx: any, tenant: string, _actor: unknown, scope: { phaseId?: string }, map: Map<string, string>) => {
+    for (const task of trx.tables.project_tasks as Row[]) {
+      if (task.tenant !== tenant || task.phase_id !== scope.phaseId) continue;
+      task.project_status_mapping_id = map.get(task.project_status_mapping_id) ?? task.project_status_mapping_id;
+    }
+  },
+}));
 
 const columnKey = (column: string): string => {
   const dotIndex = column.lastIndexOf('.');
@@ -141,7 +151,10 @@ class FakeQuery implements PromiseLike<any> {
 }
 
 const createKnex = (tables: Tables) => {
-  return ((tableName: string) => new FakeQuery(tableName, tables)) as any;
+  const knex = ((tableName: string) => new FakeQuery(tableName, tables)) as any;
+  knex.tables = tables;
+  knex.transaction = async (work: (trx: unknown) => unknown) => work(knex);
+  return knex;
 };
 
 const standard = (id: string, stdId: string, opts: Partial<Row> = {}): Row => ({

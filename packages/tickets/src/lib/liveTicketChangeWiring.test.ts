@@ -32,3 +32,25 @@ describe('dashboard live change recovery wiring', () => {
     expect(reconcileCounts).toHaveBeenCalledOnce();
   });
 });
+
+it.each([
+  { categoryIds: ['hardware-board-one'] },
+  { excludeCategoryIds: ['hardware-board-one'] },
+  { where: { join: 'and', clauses: [{ path: 'category_id', operator: 'equals', value: 'hardware-board-one' }] } },
+  { where: { join: 'or', clauses: [{ path: 'subcategory_id', operator: 'not_in', value: ['server-board-one'] }] } },
+])('reconciles category membership through the authoritative query: %j', filters => {
+  const state = new ChangedSinceLoad();
+  state.load([], filters as any, 'viewer', Date.parse('2026-11-02T12:00:00Z'));
+  const change = event({ categoryIds: ['hardware-board-two', 'server-board-two'] });
+  const reconcileCounts = vi.fn();
+  handleTicketListChangeForDashboard(change, state, '', vi.fn(), reconcileCounts);
+  expect(reconcileCounts).toHaveBeenCalledOnce();
+  // The SQL counts response, rather than a raw-id guess, owns the indicator.
+  state.setFallbackSnapshot({ since: 0, asOf: Date.now(), newCount: 1, updatedCount: 0, boards: {} });
+  expect(state.getCounts()).toEqual({ newCount: 1, updatedCount: 0 });
+  // Even a repeated event must reconcile: the ticket can have left the query.
+  handleTicketListChangeForDashboard(change, state, '', vi.fn(), reconcileCounts);
+  expect(reconcileCounts).toHaveBeenCalledTimes(2);
+  state.setFallbackSnapshot({ since: 0, asOf: Date.now(), newCount: 0, updatedCount: 0, boards: {} });
+  expect(state.getCounts()).toEqual({ newCount: 0, updatedCount: 0 });
+});

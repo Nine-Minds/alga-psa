@@ -96,8 +96,15 @@ When using the `vault` provider, ensure these environment variables are set:
 
 - `VAULT_ADDR` - Vault server URL (e.g., `https://vault.example.com`)
 - `VAULT_TOKEN` - Authentication token for Vault
+- `VAULT_TOKEN_FILE` - Path of a file holding the token. It is read for every request, so a renewed token takes effect without a restart. Used instead of `VAULT_TOKEN` when both are set
 - `VAULT_APP_SECRET_PATH` - Path for application secrets (default: `kv/data/app/secrets`)
 - `VAULT_TENANT_SECRET_PATH_TEMPLATE` - Path template for tenant secrets (default: `kv/data/tenants/{tenantId}/secrets`)
+
+### App secret caching
+
+`VaultSecretProvider` caches the app secret document (`VAULT_APP_SECRET_PATH`) in each process for 60 seconds. Concurrent lookups share a single Vault read, so building the auth options no longer reads the same document once per OAuth setting on every server call. A failed read is not cached, and the next lookup tries Vault again.
+
+**Operational impact:** an app secret you edit directly in Vault can take up to a minute to reach a running process. Wait at least 60 seconds, or restart the pods, before testing a changed value. Tenant secrets (`VAULT_TENANT_SECRET_PATH_TEMPLATE`) are not cached and are read from Vault on every lookup, because they rotate (for example OAuth tokens) and another process may have just written one.
 
 ## Migration from Legacy Configuration
 
@@ -153,7 +160,7 @@ INFO: Building composite secret provider. Read chain: [env, filesystem], Write p
 
 ### Common Issues
 
-1. **Vault connection errors** - Check `VAULT_ADDR` and `VAULT_TOKEN`
+1. **Vault connection errors** - Check `VAULT_ADDR` and `VAULT_TOKEN`, or the file named in `VAULT_TOKEN_FILE`. If that file is missing or empty, each Vault request fails with an error that names the file
 2. **Missing filesystem secrets** - Ensure secret files exist in `/run/secrets/`
 3. **Permission errors** - Check file permissions on secret files (should be 600)
 
@@ -163,4 +170,5 @@ The system validates configuration at startup and will show descriptive error me
 ```
 Error: Invalid provider types in SECRET_READ_CHAIN: invalid. Supported types: env, filesystem, vault
 Error: VAULT_ADDR environment variable is required when using vault provider
+Error: VAULT_TOKEN_FILE or VAULT_TOKEN environment variable is required when using vault provider
 ```

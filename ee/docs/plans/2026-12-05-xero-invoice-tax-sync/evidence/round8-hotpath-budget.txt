@@ -1,0 +1,6 @@
+# Hot-path budget (TEST_DB_NAME=hotpath_<pid>, 5432); invoice.generate budget unchanged at 232
+ ✓ |node| src/test/contract/hotPathQueryBudget.db.test.ts (6 tests) 51708ms 400 MB heap used
+     ✓ measures the committed budget when the job runs on the last day of a month  3903ms 386 MB heap used
+     ✓ matches the committed per-step statement and lock budget  41244ms 379 MB heap used
+     ✓ never lands on the first or last calendar day of a month, in any timezone  1832ms 399 MB heap used
+      Tests  6 passed (6)

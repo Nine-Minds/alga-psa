@@ -1,6 +1,6 @@
 /**
  * Convert Quote API Route
- * POST /api/v1/quotes/[id]/convert - Convert to contract, invoice, or both
+ * POST /api/v1/quotes/[id]/convert - Convert to contract, invoice, both, or sales order
  */
 
 import { ApiQuoteController } from 'server/src/lib/api/controllers/ApiQuoteController';

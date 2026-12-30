@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Input } from '@alga-psa/ui/components/Input';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -22,6 +24,10 @@ export interface ListViewSaveDialogProps {
   /** Manage mode: offer Delete in the footer. */
   canDelete?: boolean;
   isSaving?: boolean;
+  /** The optional parts a view of this list keeps. */
+  keeps: { columns: boolean; density: boolean };
+  /** The list's current search text, which a view never keeps. */
+  currentSearch: string;
   onClose: () => void;
   onSubmit: (input: { name: string; visibility: ListViewVisibility }) => Promise<boolean>;
   onDelete?: () => void;
@@ -42,6 +48,8 @@ export function ListViewSaveDialog({
   isCurrentlyShared = false,
   canDelete = false,
   isSaving = false,
+  keeps,
+  currentSearch,
   onClose,
   onSubmit,
   onDelete,
@@ -76,6 +84,15 @@ export function ListViewSaveDialog({
     if (saved) onClose();
   };
 
+  const keptParts = [
+    t('listViews.dialog.keeps.filters', 'Filters'),
+    t('listViews.dialog.keeps.sort', 'Sort order'),
+    t('listViews.dialog.keeps.pageSize', 'Page size'),
+    t('listViews.dialog.keeps.columnWidths', 'Column widths'),
+    ...(keeps.columns ? [t('listViews.dialog.keeps.columns', 'Columns shown and their order')] : []),
+    ...(keeps.density ? [t('listViews.dialog.keeps.density', 'Row density')] : []),
+  ];
+
   const footer = (
     <div className="flex w-full items-center justify-between gap-2">
       <div>
@@ -91,19 +108,15 @@ export function ListViewSaveDialog({
           </Button>
         )}
       </div>
-      <div className="flex gap-2">
-        <Button id={`${id}-dialog-cancel-button`} type="button" variant="ghost" onClick={onClose} disabled={isSaving}>
-          {t('actions.cancel', 'Cancel')}
-        </Button>
-        <Button
-          id={`${id}-dialog-save-button`}
-          type="button"
-          disabled={isSaving}
-          onClick={() => (document.getElementById(formId) as HTMLFormElement | null)?.requestSubmit()}
-        >
-          {t('actions.save', 'Save')}
-        </Button>
-      </div>
+      <FormActions
+        id={`${id}-dialog`}
+        cancelId={`${id}-dialog-cancel-button`}
+        saveId={`${id}-dialog-save-button`}
+        mode={mode === 'create' ? 'create' : 'edit'}
+        isSaving={isSaving}
+        onCancel={onClose}
+        onSave={() => (document.getElementById(formId) as HTMLFormElement | null)?.requestSubmit()}
+      />
     </div>
   );
 
@@ -158,6 +171,22 @@ export function ListViewSaveDialog({
               },
             ]}
           />
+          <div id={`${id}-keeps-summary`} className="text-sm text-[rgb(var(--color-text-700))]">
+            <p className="font-medium">{t('listViews.dialog.keepsTitle', 'This view keeps')}</p>
+            <ul className="mt-1 list-disc pl-5">
+              {keptParts.map((part) => <li key={part}>{part}</li>)}
+            </ul>
+          </div>
+          {mode === 'create' && currentSearch && (
+            <Alert id={`${id}-search-not-saved-alert`} variant="info">
+              <AlertDescription className="break-words">
+                {t('listViews.dialog.searchNotSaved', {
+                  defaultValue: 'Your search "{{search}}" is not saved. Views never keep search text; use a filter to keep this narrowing.',
+                  search: currentSearch,
+                })}
+              </AlertDescription>
+            </Alert>
+          )}
         </form>
       </DialogContent>
     </Dialog>

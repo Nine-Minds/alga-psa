@@ -5,9 +5,11 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { useTenant } from '@alga-psa/ui/components/providers/TenantProvider';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { ClipboardList } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition, IMarketingCampaign, IMarketingCaptureForm } from '@alga-psa/types';
@@ -53,6 +55,7 @@ export function CaptureFormsList({
     {
       title: t('marketing.forms.columns.slug', 'Slug'),
       dataIndex: 'slug',
+      keep: 4,
       render: (value: string) => (
         <code className="rounded bg-[rgb(var(--color-border-100))] px-1.5 py-0.5 text-xs text-[rgb(var(--color-text-700))]">
           {value}
@@ -62,11 +65,13 @@ export function CaptureFormsList({
     {
       title: t('marketing.forms.columns.campaign', 'Campaign'),
       dataIndex: 'campaign_id',
+      keep: 3,
       render: (value: string | null) => campaignName(value),
     },
     {
       title: t('marketing.forms.columns.status', 'Status'),
       dataIndex: 'is_active',
+      keep: 1,
       sortable: false,
       render: (value: boolean, record: IMarketingCaptureForm) => (
         <div className="flex items-center gap-1.5">
@@ -84,6 +89,7 @@ export function CaptureFormsList({
     {
       title: t('marketing.forms.columns.captureUrl', 'Capture URL'),
       dataIndex: 'form_id',
+      keep: 2,
       sortable: false,
       render: (_value: string, record: IMarketingCaptureForm) => (
         <div className="flex items-center gap-1.5">
@@ -105,6 +111,7 @@ export function CaptureFormsList({
     {
       title: t('marketing.forms.columns.actions', 'Actions'),
       dataIndex: 'updated_at',
+      keep: 'always',
       sortable: false,
       render: (_value: string, record: IMarketingCaptureForm) => (
         <Button
@@ -124,23 +131,21 @@ export function CaptureFormsList({
   ];
 
   return (
-    <div className="p-6">
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-          {t('marketing.forms.title', 'Capture forms')}
-        </h1>
-        <Button
-          id="marketing-forms-new"
-          type="button"
-          size="sm"
-          onClick={() => {
-            setDialogFor(null);
-            setDialogOpen(true);
-          }}
-        >
-          {t('marketing.forms.new', 'New form')}
-        </Button>
-      </div>
+    <ListPage>
+      <ListPageHeading
+        title={t('marketing.forms.title', 'Capture forms')}
+        actions={
+          <CreateButton
+            id="marketing-forms-new"
+            type="button"
+            onClick={() => {
+              setDialogFor(null);
+              setDialogOpen(true);
+            }}
+            label={t('marketing.forms.new', 'New form')}
+          />
+        }
+      />
 
       {items.length === 0 ? (
         <EmptyState
@@ -151,7 +156,7 @@ export function CaptureFormsList({
             'Public forms turn inbound leads into contacts — and optionally into opportunity suggestions.'
           )}
           action={
-            <Button
+            <CreateButton
               id="marketing-forms-empty-new"
               type="button"
               size="sm"
@@ -159,9 +164,8 @@ export function CaptureFormsList({
                 setDialogFor(null);
                 setDialogOpen(true);
               }}
-            >
-              {t('marketing.forms.new', 'New form')}
-            </Button>
+              label={t('marketing.forms.new', 'New form')}
+            />
           }
         />
       ) : (
@@ -175,6 +179,6 @@ export function CaptureFormsList({
         campaigns={campaigns}
         onCompleted={() => router.refresh()}
       />
-    </div>
+    </ListPage>
   );
 }

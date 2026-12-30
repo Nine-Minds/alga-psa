@@ -19,7 +19,7 @@ The latter's missing ungrouped action selector is a separate editor issue.
 | Action ID | Purpose |
 | --- | --- |
 | `assets.get_maintenance` | Get a plan and occurrence using exactly one of `schedule_id`, `occurrence_id`, or linked `ticket_id`. |
-| `assets.create_maintenance_ticket` | Create a ticket for an open occurrence and link it atomically. Requires `occurrence_id`, `board_id`, an open `status_id` on that board, and `priority_id`. Optionally sets the ticket category via a single `category_id` field that accepts a primary category or one of its subcategories (mirroring the ticket UI category dropdown); a subcategory pick stores `category_id` as the parent and `subcategory_id` as the picked child. The category must exist and belong to the selected board. |
+| `assets.create_maintenance_ticket` | Create a ticket for an open occurrence and link it atomically. Requires `occurrence_id`, `board_id`, an open `status_id` on that board, and `priority_id`. Optionally sets the ticket category via a single `category_id` field that accepts a primary category or one of its subcategories (mirroring the ticket UI category dropdown); a subcategory pick stores `category_id` as the parent and `subcategory_id` as the picked child. The category must exist and belong to the selected board. Optionally sets the requester via `contact_id` (an active contact of the asset's client) or `use_client_default_contact`, and chooses who is notified via `notify`. |
 | `assets.complete_maintenance` | Complete an occurrence, write history, and create the next occurrence. Accepts `performed_at`, `notes`, and structured `maintenance_data`. |
 | `assets.skip_maintenance` | Skip an occurrence with a required `reason` and create the next occurrence. |
 | `assets.set_maintenance_paused` | Pause (`paused: true`) or resume (`paused: false`) a plan using its `schedule_id`. |
@@ -35,9 +35,16 @@ the asset. The action uses the normal shared ticket-creation service, including
 events and asset associations, then the same linking operation used by
 `createOccurrenceTicket` in the UI. The occurrence and plan are locked for the
 transaction. A retry returns the existing linked ticket with
-`already_linked: true`, rather than creating another ticket. Customer creation
-notifications are suppressed; internal notifications and workflow events remain
-enabled. Additional assignment or comments can use the existing ticket actions.
+`already_linked: true`, rather than creating another ticket.
+
+The ticket has no contact unless one is chosen. An explicit `contact_id` wins;
+otherwise `use_client_default_contact` uses the client's default contact, and the
+ticket is created without a contact if the client has none. `notify.contact`
+(default off) emails the customer that the ticket was created, and
+`notify.internal` (default on) notifies the assignee or dispatch team. Without
+`notify`, customer notifications are suppressed and internal notifications are
+sent, as before. Workflow events always run. Additional assignment or comments
+can use the existing ticket actions.
 
 ## Due maintenance to linked ticket
 

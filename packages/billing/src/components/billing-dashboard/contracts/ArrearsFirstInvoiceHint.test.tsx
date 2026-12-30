@@ -35,7 +35,7 @@ describe('ArrearsFirstInvoiceHint', () => {
   it('renders the formatted invoice date, inclusive covered dates and advance date', () => {
     render(<ArrearsFirstInvoiceHint {...props} />);
     expect(document.getElementById('hint')!.textContent).toBe(
-      'First invoice: the 2026-11-01 invoice covers 2026-10-20 – 2026-10-31 (billed in arrears). Choose In Advance to bill it on the invoice for the period starting 2026-10-01.',
+      'First invoice: the 2026-11-01 invoice covers 2026-10-20 – 2026-10-31 (billed in arrears). Choose In advance to bill it on the invoice for the period starting 2026-10-01.',
     );
     expect(document.getElementById('hint-bill-in-advance')).toBeNull();
   });

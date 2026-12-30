@@ -33,6 +33,7 @@ vi.mock('@alga-psa/billing/actions/serviceActions', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({
     t: (key: string, options?: Record<string, unknown>) => {
       const template = typeof options?.defaultValue === 'string' ? options.defaultValue : key;
@@ -113,6 +114,8 @@ describe('AddContractLinesDialog usage preset authoring', () => {
         isOpen
         onClose={vi.fn()}
         contractId="contract-1"
+        currencyCode="USD"
+        clientBillingCycle="monthly"
         onAdd={vi.fn(async () => {})}
       />
     );
@@ -153,5 +156,26 @@ describe('AddContractLinesDialog usage preset authoring', () => {
     expect(presetId).toBe('preset-usage');
     expect(overrides.services['svc-seat']).toEqual({ custom_rate: 9900 });
     expect(overrides.services['svc-seat']).not.toHaveProperty('quantity');
+  });
+
+  it.each([
+    { type: 'Usage', field: 'rate' },
+    { type: 'Hourly', field: 'hourly-rate' },
+  ])('copies the $type preset at its own rate after its rate was backspaced to empty', async ({ type, field }) => {
+    actionMocks.getContractLinePresets.mockResolvedValue([{ ...usagePreset, contract_line_type: type }]);
+    await renderAndExpandPreset();
+    fireEvent.click(document.getElementById('preset-preset-usage')!);
+
+    const rateInput = document.getElementById(`${field}-preset-usage-svc-seat`) as HTMLInputElement;
+    expect(rateInput.value).toBe('85.00');
+    // One character at a time: every shorter text is a number of its own until the field is empty.
+    while (rateInput.value) fireEvent.change(rateInput, { target: { value: rateInput.value.slice(0, -1) } });
+    expect(rateInput.value).toBe('');
+    fireEvent.blur(rateInput);
+    expect(rateInput.value).toBe('85.00');
+
+    fireEvent.click(document.getElementById('confirm-add-contract-lines')!);
+    await waitFor(() => expect(actionMocks.copyPresetToContractLine).toHaveBeenCalledTimes(1));
+    expect(actionMocks.copyPresetToContractLine.mock.calls[0][2]?.services?.['svc-seat']).toBeUndefined();
   });
 });

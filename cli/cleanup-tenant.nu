@@ -345,6 +345,8 @@ def "main cleanup" [
         # (CASCADE) and email_sending_logs.comment_thread_id (SET NULL); delete AFTER comments
         # and project_task_comments (which is removed at the project_task_comments line above).
         "comments" "comment_threads"
+        # comment_threads.conversation_id is NO ACTION: delete conversations AFTER comment_threads.
+        "conversations"
         "gmail_processed_history" "email_processed_messages"
         "email_reply_tokens" "email_sending_logs" "email_rate_limits"
 

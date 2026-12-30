@@ -104,7 +104,7 @@ describe('resolveCommentAuthor', () => {
     expect(resolved.avatarKind).toBe('contact');
   });
 
-  it('falls back to Unknown User when neither user nor contact can be resolved', () => {
+  it('falls back to Unknown user when neither user nor contact can be resolved', () => {
     const resolved = resolveCommentAuthor(
       {
         user_id: null,
@@ -117,7 +117,7 @@ describe('resolveCommentAuthor', () => {
     );
 
     expect(resolved.source).toBe('unknown');
-    expect(resolved.displayName).toBe('Unknown User');
+    expect(resolved.displayName).toBe('Unknown user');
     expect(resolved.avatarKind).toBe('unknown');
     expect(resolved.email).toBeUndefined();
   });
@@ -195,6 +195,6 @@ it.each([{ user_id: 'collision' }, { contact_id: 'collision' }, { actor_display_
     userMap: { collision: { user_id: 'collision', first_name: 'Local', last_name: 'Person', email: 'private@example.test', user_type: 'internal', avatarUrl: '/private-avatar' } },
     contactMap: { collision: { contact_id: 'collision', full_name: 'Local Contact', email: 'contact@example.test', avatarUrl: '/private-contact-avatar' } },
   });
-  expect(resolved.source).toBe('collaborator'); expect(resolved.displayName).toBe('Unknown User');
+  expect(resolved.source).toBe('collaborator'); expect(resolved.displayName).toBe('Unknown user');
   expect(resolved.email).toBeUndefined(); expect(resolved.avatarUrl).toBeNull(); expect(resolved.userId).toBeUndefined(); expect(resolved.contactId).toBeUndefined();
 });

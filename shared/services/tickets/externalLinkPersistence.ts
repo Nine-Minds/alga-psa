@@ -162,14 +162,14 @@ function normalizeEntityType(value: unknown): ExternalEntityLinkEntityType {
 }
 
 /**
- * A link is only useful if it resolves to a clickable http(s) destination.
- * Reject a create/update that would persist a row with nowhere to go — e.g. a
- * template system with no realm, or a generic system with no explicit URL.
+ * Require a safe destination unless the registry explicitly supports retained
+ * text identities. An explicit unsafe URL is never accepted.
  */
 export function assertLinkDestination(
   definition: ExternalSystemDefinition | null,
   link: Pick<IExternalEntityLink, 'external_id' | 'realm' | 'url'>,
 ): void {
+  if (definition?.allowTextIdentity && !link.url) return;
   if (!renderExternalLinkUrl(definition, link)) {
     throw new ExternalLinkValidationError(
       'url_required',
@@ -493,6 +493,7 @@ export async function persistExternalLinksForCreate(
       details: {
         system: row.system,
         system_label: resolveExternalSystem(tenantSystems, row.system)?.label ?? row.system,
+        system_label_key: resolveExternalSystem(tenantSystems, row.system)?.labelKey,
         external_id: row.external_id,
         relationship: row.relationship,
         entity_type: row.entity_type,

@@ -1,6 +1,6 @@
+import { mainStreamCommentSql, mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
 import type { Knex } from 'knex';
-import { forcedValue } from '@alga-psa/core/capability';
-import { resolveFlagTargeting } from '@alga-psa/core/features';
+import { isCapabilityServed } from '@alga-psa/core/capability';
 import { liveSeatArrangement, tenantDb } from '@alga-psa/db';
 import { commentAudienceSql } from '@alga-psa/shared/lib/commentAudience';
 import { resolveBoardNotificationAudience } from '@alga-psa/shared/lib/tickets/boardNotificationRules';
@@ -35,22 +35,14 @@ type Sponsor = ReturnType<typeof tenantDb>;
 /**
  * The gate: are seat notifications served for this tenant? The one place the slice asks.
  *
- * Off under the `FORCE_CAPABILITIES=co-managed-seat:off` kill switch (or a malformed value) and
- * for a tenant that `release-v2-0-feature` tenant targeting closes; on under `co-managed-seat:on`.
- * Otherwise requires an explicit tenant rollout opt-in, in addition to the client's live seat
- * arrangement checked by every resolver. Unset targeting stays off: an arrangement alone is not
- * rollout consent. Never evaluates PostHog: subscribers and workers call this.
- *
- * Until the `co-managed-seat` capability is registered (plan slice S6) this reads the same force
- * key and rollout flag that capability will own; once it is, the body becomes
- * `isCapabilityServed('co-managed-seat', tenant)`.
+ * The `co-managed-seat` capability answers: forced on or off by
+ * `FORCE_CAPABILITIES=co-managed-seat:on|off` (a malformed value forces off), otherwise the
+ * tenant's durable seat participation, in addition to the client's live seat arrangement checked
+ * by every resolver. `serves` never evaluates PostHog: subscribers and workers call this.
  */
-export function coManagedSeatNotificationsServed(tenant: string): boolean {
+export async function coManagedSeatNotificationsServed(tenant: string): Promise<boolean> {
   if (!uuid.test(tenant ?? '')) return false;
-  const forced = forcedValue(typeof process !== 'undefined' ? process.env.FORCE_CAPABILITIES : undefined, 'co-managed-seat');
-  if (forced === 'on') return true;
-  if (forced !== null) return false;
-  return resolveFlagTargeting('release-v2-0-feature', tenant) === true;
+  return isCapabilityServed('co-managed-seat', tenant);
 }
 
 // ---------------------------------------------------------------------------
@@ -144,7 +136,7 @@ export async function resolveCoManagedSeatHandoffNotice(
 ): Promise<CoManagedSeatHandoffNotice | null> {
   if (![input.sponsorTenant, input.operationId].every((id) => typeof id === 'string' && uuid.test(id))) return null;
   const tenant = input.sponsorTenant.toLowerCase();
-  if (!coManagedSeatNotificationsServed(tenant)) return null;
+  if (!await coManagedSeatNotificationsServed(tenant)) return null;
   const sponsor = tenantDb(db, tenant);
   const handoff = await sponsor.table('co_managed_seat_ticket_handoffs').where('operation_id', input.operationId.toLowerCase())
     .first('operation_id', 'ticket_id', 'arrangement_id', 'to_responsibility', 'actor_user_id', 'assigned_to', 'note');
@@ -249,7 +241,7 @@ export async function resolveCoManagedSeatSharedNoteRecipients(
   const { authorUserId } = input;
   if (![input.tenant, input.ticketId, input.commentId, authorUserId].every((id) => typeof id === 'string' && uuid.test(id))) return [];
   const tenant = input.tenant.toLowerCase();
-  if (!coManagedSeatNotificationsServed(tenant)) return [];
+  if (!await coManagedSeatNotificationsServed(tenant)) return [];
   const sponsor = tenantDb(db, tenant);
   const ticket = await sponsor.table('tickets').where('ticket_id', input.ticketId).first('client_id', 'board_id');
   const arrangement = ticket && await liveSeatArrangement(sponsor, ticket.client_id);
@@ -258,12 +250,13 @@ export async function resolveCoManagedSeatSharedNoteRecipients(
   const commentQuery = sponsor.table('comments as c').where({ 'c.comment_id': input.commentId, 'c.ticket_id': input.ticketId });
   sponsor.tenantJoin(commentQuery, 'comment_threads as th', 'c.thread_id', 'th.thread_id');
   sponsor.tenantJoin(commentQuery, 'comments as root', 'th.root_comment_id', 'root.comment_id');
+  commentQuery.whereRaw('?', [mainStreamThreadSql(db, 'th')]);
   const comment = await commentQuery.first({ audience: commentAudienceSql(db, 'th', 'root', 'c'), publish_state: 'c.publish_state' });
   if (comment?.audience !== 'shared_it' || comment.publish_state !== 'published') return [];
 
   const [assignees, authors, handoffActors] = await Promise.all([
     getAllTicketAssignees(db, tenant, input.ticketId),
-    sponsor.table('comments').where('ticket_id', input.ticketId).whereNotNull('user_id').distinct('user_id').pluck('user_id'),
+    sponsor.table('comments').where('ticket_id', input.ticketId).whereRaw('?', [mainStreamCommentSql(db, 'comments')]).whereNotNull('user_id').distinct('user_id').pluck('user_id'),
     sponsor.table('co_managed_seat_ticket_handoffs').where({ ticket_id: input.ticketId, arrangement_id: arrangement.arrangement_id })
       .distinct('actor_user_id').pluck('actor_user_id'),
   ]);

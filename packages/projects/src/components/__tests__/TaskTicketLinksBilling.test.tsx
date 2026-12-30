@@ -71,7 +71,7 @@ function createMockTicketIntegration(): TicketIntegrationContextType {
 }
 
 async function linkTicket(container: HTMLElement) {
-  fireEvent.click(screen.getByRole('button', { name: 'Link Ticket' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Link ticket' }));
   const pick = await screen.findByRole('button', { name: 'pick-ticket' });
   fireEvent.click(pick);
   const confirm = container.ownerDocument.querySelector('#confirm-link-button') as HTMLButtonElement;

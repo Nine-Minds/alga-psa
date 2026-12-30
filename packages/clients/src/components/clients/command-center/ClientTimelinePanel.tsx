@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { use, useCallback, useEffect, useRef, useState } from 'react';
 import { listClientTimeline } from '../../../actions/clientTimelineActions';
 import type {
+  ClientTimelinePage,
   ClientTimelineEvent,
   ClientTimelineEventType,
 } from '../../../lib/commandCenterTypes';
@@ -26,10 +27,12 @@ function isReturnedActionError(value: unknown): value is ActionMessageError | Ac
 interface ClientTimelinePanelProps {
   idPrefix: string;
   clientId: string;
-  formatMoney: (cents: number) => string;
+  formatMoney: (cents: number, currency?: string) => string;
   onEventClick: (event: ClientTimelineEvent) => void;
   /** AlgaDesk has no billing/inventory/materials surface: only ticket + interaction lanes. */
   isAlgaDeskMode?: boolean;
+  /** Server-started first page (default filter). When present the mount fetch is skipped. */
+  initial?: Promise<ClientTimelinePage | ActionMessageError | ActionPermissionError>;
   t: TFn;
 }
 
@@ -74,12 +77,17 @@ function relativeTime(iso: string, t: TFn, formatDate: FormatDate): string {
   return formatDate(iso, { year: 'numeric', month: '2-digit', day: '2-digit' });
 }
 
-export default function ClientTimelinePanel({ idPrefix, clientId, formatMoney, onEventClick, isAlgaDeskMode = false, t }: ClientTimelinePanelProps) {
-  const [events, setEvents] = useState<ClientTimelineEvent[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
+export default function ClientTimelinePanel({ idPrefix, clientId, formatMoney, onEventClick, isAlgaDeskMode = false, initial, t }: ClientTimelinePanelProps) {
+  const initialResult = initial ? use(initial) : null;
+  const initialPage = initialResult && !isReturnedActionError(initialResult) ? initialResult : null;
+  const skipFirstLoad = useRef(Boolean(initial));
+  const [events, setEvents] = useState<ClientTimelineEvent[]>(initialPage?.events ?? []);
+  const [nextCursor, setNextCursor] = useState<string | null>(initialPage?.nextCursor ?? null);
   const [filter, setFilter] = useState<FilterKey>('all');
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(!initial);
+  const [error, setError] = useState<string | null>(
+    initialResult && isReturnedActionError(initialResult) ? getErrorMessage(initialResult) : null,
+  );
   const { formatDate } = useFormatters();
 
   const filterTypes = isAlgaDeskMode ? ALGADESK_FILTER_TYPES : FILTER_TYPES;
@@ -110,6 +118,10 @@ export default function ClientTimelinePanel({ idPrefix, clientId, formatMoney, o
   }, [clientId, isAlgaDeskMode, t]);
 
   useEffect(() => {
+    if (skipFirstLoad.current) {
+      skipFirstLoad.current = false;
+      return;
+    }
     setEvents([]);
     setNextCursor(null);
     void loadPage(filter, null);
@@ -205,7 +217,7 @@ export default function ClientTimelinePanel({ idPrefix, clientId, formatMoney, o
                 {event.refLabel}
               </button>
               {event.summary ? <span className="text-[rgb(var(--color-text-600))]"> · {event.summary}</span> : null}
-              {event.amountCents != null ? <span className="text-[rgb(var(--color-text-500))]"> · {formatMoney(event.amountCents)}</span> : null}
+              {event.amountCents != null ? <span className="text-[rgb(var(--color-text-500))]"> · {formatMoney(event.amountCents, event.currencyCode)}</span> : null}
             </div>
             <div className="text-xs text-[rgb(var(--color-text-400))] mt-0.5">{relativeTime(event.occurredAt, t, formatDate)}</div>
           </li>

@@ -7,6 +7,13 @@ import type {
 
 export type TeamsNotificationChannelMode = 'activity_feed' | 'bot_dm' | 'both';
 
+/**
+ * Where this deployment may read the Teams bot's Bot Framework credentials.
+ * Mirrors the `teamsBot.credentialSource` deployment capability so the settings
+ * banner can name the thing the admin can actually change.
+ */
+export type TeamsBotCredentialSourceMode = 'env' | 'env_then_profile';
+
 /** Per-category delivery channel preference; absent categories default to 'activity_feed'. */
 export type TeamsNotificationChannels = Partial<Record<TeamsNotificationCategory, TeamsNotificationChannelMode>>;
 
@@ -30,6 +37,7 @@ export interface TeamsIntegrationStatusResponse {
     downloadRecordings: boolean;
     exposeRecordingsInPortal: boolean;
     botConnectorConfigured: boolean;
+    botCredentialSource: TeamsBotCredentialSourceMode;
   };
 }
 

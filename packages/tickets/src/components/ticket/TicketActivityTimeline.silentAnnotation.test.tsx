@@ -1,6 +1,9 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { TicketActivityRow, TicketTimelineEntry } from '@alga-psa/shared/lib/ticketActivity';
 
+import { interpolateFallback } from '@alga-psa/ui/lib/i18n/interpolateFallback';
 import { formatEntries } from './TicketActivityTimeline';
 
 function makeActivity(overrides: Partial<TicketActivityRow>): TicketActivityRow {
@@ -71,6 +74,31 @@ describe('TicketActivityTimeline silent annotations', () => {
     expect(entry.annotation).toBe('silent — no notifications');
   });
 
+  it('does not call a comment-carried status change silent', () => {
+    // "Status after posting": the customer's copy of this status change was
+    // dropped only because the comment posted with it is their notice. Saying
+    // "contact not notified" here would contradict the comment email that went
+    // out, on the very screen the composer lives on.
+    const [entry] = formatEntries([
+      activityEntry(
+        makeActivity({
+          event_type: 'TICKET_STATUS_CHANGED',
+          changes: { status_id: { old: 'In Progress', new: 'Waiting on Customer' } },
+          details: {
+            notification_suppression: {
+              suppress_contact_notifications: true,
+              suppress_internal_notifications: false,
+              contact_notification_carried_by_comment: true,
+            },
+          },
+        })
+      ),
+    ]);
+
+    expect(entry.title).toBe('Pat Agent changed the status');
+    expect(entry.annotation).toBe('contact notified in the comment');
+  });
+
   it('shows the visibility transition with localized labels in internal history', () => {
     const [entry] = formatEntries([activityEntry(makeActivity({
       event_type: 'TICKET_EXTERNAL_LINK_UPDATED', source: 'external_link',
@@ -81,11 +109,49 @@ describe('TicketActivityTimeline silent annotations', () => {
     expect(entry.actor).toBe('Pat Agent');
   });
 
+  it('repeats the annotation in the expanded details panel', () => {
+    // Source pin: the row's pill is the first answer, but the Event column clips it
+    // when the drawer is narrow, and the payload under it carries only raw flags —
+    // so "who was told" has to be readable in the panel as well.
+    const source = fs.readFileSync(path.resolve(__dirname, 'TicketActivityTimeline.tsx'), 'utf8');
+    expect(source).toContain('{selectedEntry.annotation}');
+  });
+
   it('does not annotate normal activity rows', () => {
     const [entry] = formatEntries([
       activityEntry(makeActivity({ details: {} })),
     ]);
 
     expect(entry.annotation).toBeUndefined();
+  });
+});
+
+
+describe('external-link activity system labels', () => {
+  const t = (key: string, options: Record<string, unknown> & { defaultValue: string }) => {
+    if (key === 'externalLinks.previousPsa') return 'Vorheriges PSA';
+    return interpolateFallback(options.defaultValue, options as Record<string, string>);
+  };
+  it.each(['TICKET_EXTERNAL_LINK_ADDED', 'TICKET_EXTERNAL_LINK_UPDATED', 'TICKET_EXTERNAL_LINK_REMOVED'])(
+    'translates the stored label key for %s', event_type => {
+      const [entry] = formatEntries([activityEntry(makeActivity({
+        event_type, details: { system: 'psa_import', system_label: 'Previous PSA', system_label_key: 'externalLinks.previousPsa', external_id: '42' },
+      }))], undefined, t);
+      expect(entry.title).toContain('Vorheriges PSA #42');
+      expect(entry.title).not.toContain('Previous PSA');
+    },
+  );
+  it('resolves older activities by stable system identity', () => {
+    const [entry] = formatEntries([activityEntry(makeActivity({
+      event_type: 'TICKET_EXTERNAL_LINK_ADDED', details: { system: 'psa_import', system_label: 'Previous PSA' },
+    }))], undefined, t);
+    expect(entry.title).toContain('Vorheriges PSA');
+  });
+  it.each([
+    { system: 'custom:vendor', system_label: 'Vendor chosen label' },
+    { system_label: 'Legacy label' },
+  ])('preserves custom and legacy snapshots: %j', details => {
+    const [entry] = formatEntries([activityEntry(makeActivity({ event_type: 'TICKET_EXTERNAL_LINK_UPDATED', details }))], undefined, t);
+    expect(entry.title).toContain(details.system_label);
   });
 });

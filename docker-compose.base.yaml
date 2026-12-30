@@ -53,6 +53,7 @@ x-environment: &shared-environment
   # ---- HOCUSPOCUS ----
   HOCUSPOCUS_PORT: ${HOCUSPOCUS_PORT}
   HOCUSPOCUS_URL: ${HOCUSPOCUS_URL}
+  HOCUSPOCUS_JWT_SECRET: ${HOCUSPOCUS_JWT_SECRET:-}
 
   # ---- EMAIL ----
   EMAIL_ENABLE: ${EMAIL_ENABLE:-false}

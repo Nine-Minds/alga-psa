@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const tenant = vi.hoisted(() => ({ configured: true, send: vi.fn() }));
+const tenant = vi.hoisted(() => ({ configured: true, send: vi.fn(), suspended: false }));
 vi.mock('../TenantEmailService', () => ({
   TenantEmailService: {
     getInstance: () => ({
@@ -15,7 +15,7 @@ vi.mock('../system/SystemEmailProviderFactory', () => ({
     createProvider: async () => ({ providerId: 'system-email-provider', providerType: 'smtp', sendEmail: async () => ({ success: true }) }),
   },
 }));
-vi.mock('@alga-psa/db', () => ({ tenantDb: vi.fn(), getConnection: vi.fn() }));
+vi.mock('@alga-psa/db', () => ({ tenantDb: vi.fn(), getConnection: vi.fn(), isTenantSuspended: async () => tenant.suspended }));
 
 import { SystemEmailService } from '../system/SystemEmailService';
 
@@ -25,6 +25,7 @@ describe('SystemEmailService tenant appointment fallback', () => {
 
   beforeEach(() => {
     tenant.configured = true;
+    tenant.suspended = false;
     tenant.send.mockReset();
     systemSend.mockReset();
     systemSend.mockResolvedValue({ success: true });
@@ -35,6 +36,15 @@ describe('SystemEmailService tenant appointment fallback', () => {
     const result = await service.sendTenantScopedEmail({ tenantId: 'tenant-1', to: 'a@example.test' }, 'scheduling');
     expect(result.success).toBe(true);
     expect(systemSend).toHaveBeenCalledOnce();
+    expect(tenant.send).not.toHaveBeenCalled();
+  });
+
+  it('does not fall back for a suspended tenant', async () => {
+    tenant.configured = false;
+    tenant.suspended = true;
+    await expect(service.sendTenantScopedEmail({ tenantId: 'tenant-1', to: 'a@example.test' }, 'scheduling'))
+      .resolves.toMatchObject({ success: false, metadata: { errorCode: 'TENANT_SUSPENDED' } });
+    expect(systemSend).not.toHaveBeenCalled();
     expect(tenant.send).not.toHaveBeenCalled();
   });
 

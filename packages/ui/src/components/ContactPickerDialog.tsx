@@ -113,15 +113,18 @@ const ContactPickerDialog = ({
     {
       title: t('dialogs.contactPicker.columns.email'),
       dataIndex: 'email',
+      keep: 1,
     },
     {
       title: t('dialogs.contactPicker.columns.phone'),
       dataIndex: 'default_phone_number',
+      keep: 2,
       render: (_, record) => getDefaultPhoneNumber(record),
     },
     {
       title: t('dialogs.contactPicker.columns.action'),
       dataIndex: 'contact_name_id',
+      keep: 'always',
       render: (_, record) => (
         <Button
           onClick={() => {

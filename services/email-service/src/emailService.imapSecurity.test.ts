@@ -48,13 +48,7 @@ vi.mock('@alga-psa/db', () => ({
 vi.mock('@alga-psa/core/secrets', () => ({
   getSecretProviderInstance: async () => ({ getTenantSecret: mocks.getTenantSecret }),
 }));
-vi.mock('undici', () => ({
-  request: mocks.tokenRequest,
-  Agent: vi.fn(function Agent(options: { connect: { lookup: Function } }) {
-    mocks.tokenAgentOptions.push(options);
-    return { close: async () => undefined };
-  }),
-}));
+vi.mock('axios', () => ({ default: { post: mocks.tokenRequest } }));
 vi.mock('node:dns', () => ({
   default: { promises: { lookup: (...args: unknown[]) => mocks.dnsLookup(...args) } },
 }));
@@ -162,13 +156,7 @@ describe('email-service IMAP outbound security', () => {
       if (name.includes('_refresh_token')) return 'endpoint-scoped-refresh-token';
       return 'mailbox-password';
     });
-    mocks.tokenRequest.mockImplementation(async () => ({
-      statusCode: 200,
-      headers: { 'content-type': 'application/json' },
-      body: Object.assign((async function* () {
-        yield Buffer.from(JSON.stringify({ access_token: 'listener-access-token', expires_in: 3600 }));
-      })(), { destroy: mocks.tokenBodyDestroyed }),
-    }));
+    mocks.tokenRequest.mockResolvedValue({ data: { access_token: 'listener-access-token', expires_in: 3600 } });
     mocks.imapConnect.mockRejectedValue(new Error('test socket closed after construction'));
     mocks.inboundAuthFailure.mockResolvedValue(undefined);
     mocks.inboundAccessSuccess.mockResolvedValue(undefined);
@@ -210,17 +198,14 @@ describe('email-service IMAP outbound security', () => {
   });
 
   it('posts with redirects disabled and never constructs an IMAP socket after a redirect response', async () => {
-    mocks.tokenRequest.mockResolvedValue({
-      statusCode: 302,
-      headers: { location: 'https://169.254.169.254/token' },
-      body: { destroy: mocks.tokenBodyDestroyed },
-    });
+    mocks.tokenRequest.mockRejectedValueOnce(new Error('Redirect rejected'));
     const service = await startListeners([providerRow()]);
-    await vi.waitFor(() => expect(mocks.tokenBodyDestroyed).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(mocks.tokenRequest).toHaveBeenCalledTimes(1));
     expect(mocks.tokenRequest).toHaveBeenCalledTimes(1);
     expect(mocks.tokenRequest).toHaveBeenCalledWith(
-      new URL('https://login.example.test/token'),
-      expect.objectContaining({ method: 'POST' })
+      'https://login.example.test/token',
+      expect.any(URLSearchParams),
+      expect.objectContaining({ maxRedirects: 0, proxy: false })
     );
     expect(mocks.imapConstructed).not.toHaveBeenCalled();
     await service.stop();
@@ -258,7 +243,7 @@ describe('email-service IMAP outbound security', () => {
     expect(mocks.getTenantSecret).toHaveBeenCalledWith('tenant-1', expectedNames.refreshToken);
     expect(mocks.getTenantSecret).toHaveBeenCalledWith('tenant-1', expectedNames.clientSecret);
     expect(mocks.tokenRequest).toHaveBeenCalledTimes(1);
-    const form = new URLSearchParams(mocks.tokenRequest.mock.calls[0][1].body);
+    const form = new URLSearchParams(mocks.tokenRequest.mock.calls[0][1]);
     expect(form.get('refresh_token')).toBe('endpoint-scoped-refresh-token');
     expect(form.get('client_secret')).toBe('endpoint-scoped-client-secret');
     expect(mocks.configUpdates).toContainEqual(expect.objectContaining({ access_token: 'listener-access-token' }));
@@ -267,13 +252,13 @@ describe('email-service IMAP outbound security', () => {
       auth: { accessToken: 'listener-access-token' },
     });
     const [clientOptions] = mocks.imapConstructed.mock.calls[0];
-    const resolvePinned = (lookup: Function) => new Promise((resolve, reject) =>
-      lookup('imap.example.test', { all: true }, (error: Error | null, addresses: unknown) =>
+    const resolvePinned = (lookup: Function, host = 'imap.example.test') => new Promise((resolve, reject) =>
+      lookup(host, { all: true }, (error: Error | null, addresses: unknown) =>
         error ? reject(error) : resolve(addresses)
       )
     );
     mocks.dnsLookup.mockResolvedValue([{ address: '169.254.169.254', family: 4 }]);
-    await expect(resolvePinned(mocks.tokenAgentOptions[0].connect.lookup)).resolves.toEqual([
+    await expect(resolvePinned(mocks.tokenRequest.mock.calls[0][2].lookup, 'login.example.test')).resolves.toEqual([
       { address: '93.184.216.34', family: 4 },
     ]);
     await expect(resolvePinned(clientOptions.tls.lookup)).resolves.toEqual([

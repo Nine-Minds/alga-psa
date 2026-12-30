@@ -2,8 +2,16 @@ import type { ComponentType } from 'react';
 import type { ExternalEntityMapping, CreateMappingData, UpdateMappingData } from '@alga-psa/integrations/actions';
 
 export type AccountingMappingEntityOption = {
+  active?: boolean;
+  rule?: import('@alga-psa/shared/billingClients/paymentTermRules').PaymentTermRule | null;
   id: string;
   name: string;
+  /**
+   * Label saved with the mapping (`metadata.externalDisplayName`) when `name`
+   * is translated, so stored data does not depend on who saved it. Falls back
+   * to `name` when absent.
+   */
+  storedName?: string;
   /**
    * Target-kind discriminator when the module offers more than one external
    * catalog (see AccountingMappingTargetConfig). Options without a kind are

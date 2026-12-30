@@ -7,7 +7,7 @@ import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import TeamAvatar from '@alga-psa/ui/components/TeamAvatar';
 import EntityChip from '@alga-psa/ui/components/EntityChip';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight, Users } from 'lucide-react';
 import { getUserTimeZone } from '@alga-psa/core';
 import type { CountryDateFormat } from '@alga-psa/core/i18n/countryDateFormat';
 import { ResponseStateBadge } from '@alga-psa/ui/components/tickets/ResponseStateBadge';
@@ -16,6 +16,7 @@ import {
   TICKET_COLUMNS,
   resolveTicketColumnOrder,
   resolveTicketColumnVisibility,
+  ticketColumnKeep,
   type TicketListColumnKey,
 } from './ticketColumnCatalog';
 import { formatTicketDateTime } from './ticketDateTimeFormat';
@@ -142,6 +143,12 @@ type TicketingDisplaySettings = {
 
 interface CreateTicketColumnsOptions {
   categories: ITicketCategory[];
+  /**
+   * R9 alias map (another board's copy of a standard category → the kept
+   * representative in `categories`). Lets the category subtitle resolve a
+   * ticket's own board-specific category id instead of reporting it unknown.
+   */
+  categoryAliases?: Readonly<Record<string, string>>;
   boards: IBoard[];
   displaySettings?: TicketingDisplaySettings;
   onTicketClick: (ticketId: string) => void;
@@ -168,7 +175,8 @@ interface CreateTicketColumnsOptions {
   teamAvatarUrls?: Record<string, string | null>;
   isBundleExpanded?: (masterTicketId: string) => boolean;
   onToggleBundleExpanded?: (masterTicketId: string) => void;
-  t?: (key: string, fallback: string) => string;
+  /** Translator bound to `features/tickets`. Required: a missing one shows the whole table in English. */
+  t: (key: string, fallback: string) => string;
   /** App locale. Without it the Created column formats in the browser's. */
   locale?: string;
   /** Country date shape. Without it the Created column falls to the system default. */
@@ -184,6 +192,7 @@ interface CreateTicketColumnsOptions {
 export function createTicketColumns(options: CreateTicketColumnsOptions): ColumnDefinition<ITicketListItem>[] {
   const {
     categories,
+    categoryAliases,
     boards: _boards,
     displaySettings,
     onTicketClick,
@@ -201,17 +210,16 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
     teamAvatarUrls = {},
     isBundleExpanded,
     onToggleBundleExpanded,
-    t: _t,
+    t,
     locale = 'en',
     dateFormat,
     columnOrder,
   } = options;
 
-  const t = _t ?? ((_key: string, fallback: string) => fallback);
-
   // Visibility + defaults come from the shared ticket-column catalog. Optional
-  // columns honor the tenant's stored choice; folded columns (ticket number,
-  // category) are not standalone here — they always render inside the Title cell.
+  // columns honor the tenant's stored choice; folded columns are not standalone
+  // here: ticket number and category render inside the Title cell, the contact
+  // group inside the Contact cell.
   const columnVisibility = resolveTicketColumnVisibility(displaySettings?.list?.columnVisibility);
 
   const showInlineTagsInTitle = columnVisibility.tags && showTags;
@@ -219,8 +227,8 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
 
   // Internal (MSP) response-state wording for the status-cell badge.
   const responseLabels = {
-    awaitingClient: t('responseState.awaitingClient', 'Awaiting Client'),
-    awaitingInternal: t('responseState.awaitingInternal', 'Awaiting Internal'),
+    awaitingClient: t('responseState.awaitingClient', 'Awaiting client'),
+    awaitingInternal: t('responseState.awaitingInternal', 'Awaiting internal'),
     awaitingClientTooltip: t('responseState.awaitingClientTooltip', 'Waiting for client to respond'),
     awaitingInternalTooltip: t('responseState.awaitingInternalTooltip', 'Client has responded, waiting for internal action'),
   };
@@ -243,7 +251,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
       render: (value: string, record: ITicketListItem) => {
         const isBundleMaster = !record.master_ticket_id && (record.bundle_child_count ?? 0) > 0;
         const showBundleToggle = showTicketNumberSubtitle && isBundleMaster && !!onToggleBundleExpanded;
-        const categoryLabel = formatCategoryLabel(record, categories);
+        const categoryLabel = formatCategoryLabel(record, categories, categoryAliases);
         return (
           <div className="flex items-start gap-2 overflow-hidden">
             {showBundleToggle && (
@@ -317,7 +325,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
                   className="w-fit rounded px-2 py-0.5 text-[11px] font-medium"
                   style={{ color: 'rgb(var(--color-secondary-700))', backgroundColor: 'rgb(var(--color-secondary-100))' }}
                 >
-                  Bundle · {record.bundle_child_count}
+                  {t('bundle.masterCount', 'Bundle · {{childCount}}').replace('{{childCount}}', String(record.bundle_child_count))}
                 </span>
               )}
               {showTicketNumberSubtitle &&
@@ -376,7 +384,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
                 style={{ backgroundColor: `rgb(${hue} / 0.14)`, borderColor: `rgb(${hue} / 0.30)` }}
               >
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: `rgb(${hue})` }} />
-                <span className="overflow-hidden text-ellipsis">{value || t('fields.noStatus', 'No Status')}</span>
+                <span className="overflow-hidden text-ellipsis">{value || t('fields.noStatus', 'No status')}</span>
               </span>
               {/* Response state degrades with the column width: full label → icon
                   → hidden. Thresholds are container queries on the status cell. */}
@@ -422,7 +430,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
                 className="h-3.5 w-[3px] shrink-0 rounded-full"
                 style={{ backgroundColor: record.priority_color || '#94a3b8' }}
               />
-              <span className="font-medium text-[rgb(var(--color-text-700))]">{value || t('fields.noPriority', 'No Priority')}</span>
+              <span className="font-medium text-[rgb(var(--color-text-700))]">{value || t('fields.noPriority', 'No priority')}</span>
             </div>
           );
         },
@@ -466,7 +474,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
               imageUrl={record.client_logo_url ?? null}
               tags={record.client_tags}
               maxBadges={2}
-              emptyLabel={t('fields.noClient', 'No Client')}
+              emptyLabel={t('fields.noClient', 'No client')}
               onClick={onClientClick && record.client_id ? () => onClientClick(record.client_id!) : undefined}
               extra={multiClient ? (
                 <span
@@ -494,17 +502,36 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
         // are already raised to the ~161px "natural" size), so it cannot reserve room for the
         // avatar + 6ch name + two tag badges. A fixed px width is the only way to set a floor.
         width: '200px',
-        render: (value: string | null, record: ITicketListItem) => (
-          <EntityChip
-            kind="contact"
-            id={record.contact_name_id || value}
-            name={value}
-            imageUrl={record.contact_avatar_url ?? null}
-            tags={record.contact_tags}
-            maxBadges={2}
-            onClick={onContactClick && record.contact_name_id ? () => onContactClick(record.contact_name_id!) : undefined}
-          />
-        ),
+        render: (value: string | null, record: ITicketListItem) => {
+          const contact = (
+            <EntityChip
+              kind="contact"
+              id={record.contact_name_id || value}
+              name={value}
+              imageUrl={record.contact_avatar_url ?? null}
+              tags={record.contact_tags}
+              maxBadges={2}
+              onClick={onContactClick && record.contact_name_id ? () => onContactClick(record.contact_name_id!) : undefined}
+            />
+          );
+          const group = record.contact_group_name;
+          if (!group) return contact;
+          const groupLabel = t('fields.contactGroup', 'Contact group');
+          return (
+            <div className="flex flex-col items-start gap-0.5 overflow-hidden">
+              {/* A ticket can have a group and no contact; the group then stands alone. */}
+              {value ? contact : null}
+              <span
+                className="flex max-w-full items-center gap-1 text-[11px] leading-tight text-[rgb(var(--color-text-500))]"
+                title={`${groupLabel}: ${group}`}
+              >
+                <Users className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span className="sr-only">{groupLabel}: </span>
+                <span className="truncate">{group}</span>
+              </span>
+            </div>
+          );
+        },
       }
     });
   }
@@ -529,7 +556,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
     columns.push({
       key: 'assigned_to',
       col: {
-        title: t('fields.assignedTo', 'Assigned To'),
+        title: t('fields.assignedTo', 'Assigned to'),
         dataIndex: 'assigned_to_name',
         width: '8%',
         render: (value: string | null, record: ITicketListItem) => {
@@ -566,7 +593,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
                 <Tooltip
                   content={
                     <div className="text-xs space-y-1.5">
-                      <div className="font-medium text-gray-300 mb-1">{t('info.additionalAgentsTooltip', 'Additional Agents:')}</div>
+                      <div className="font-medium text-gray-300 mb-1">{t('info.additionalAgentsTooltip', 'Additional agents:')}</div>
                       {additionalAgents.map((agent, i) => (
                         <div key={i} className="flex items-center gap-2">
                           <UserAvatar
@@ -604,7 +631,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
     columns.push({
       key: 'due_date',
       col: {
-        title: `${t('fields.dueDate', 'Due Date')} / ${t('fields.sla', 'SLA')}`,
+        title: `${t('fields.dueDate', 'Due date')} / ${t('fields.sla', 'SLA')}`,
         dataIndex: 'due_date',
         width: '9%',
         render: (value: string | null, record: ITicketListItem) => {
@@ -682,7 +709,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
     columns.push({
       key: 'created_by',
       col: {
-        title: t('fields.createdBy', 'Created By'),
+        title: t('fields.createdBy', 'Created by'),
         dataIndex: 'entered_by_name',
         width: '6%',
       }
@@ -694,7 +721,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
     columns.push({
       key: 'last_activity',
       col: {
-        title: t('fields.lastActivity', 'Last Activity'),
+        title: t('fields.lastActivity', 'Last activity'),
         dataIndex: 'latest_activity_at',
         width: '10%',
         render: (value: string | null, record: ITicketListItem) => {
@@ -746,5 +773,5 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
     });
   }
 
-  return columns.map(c => c.col);
+  return columns.map(({ key, col }) => ({ ...col, keep: ticketColumnKeep(key, columnOrder) }));
 }

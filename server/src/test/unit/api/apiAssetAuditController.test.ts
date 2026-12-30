@@ -20,7 +20,12 @@ const serviceState = vi.hoisted(() => ({
   throwOnRead: null as Error | null,
 }));
 
-const permissions = vi.hoisted(() => ({ read: true, update: true }));
+const permissions = vi.hoisted(() => ({
+  read: true,
+  update: true,
+  principalRead: true,
+  principalUpdate: true,
+}));
 
 vi.mock('@alga-psa/assets/lib/audits/service', () => ({
   AssetAuditService: class {
@@ -67,9 +72,20 @@ vi.mock('@/lib/productAccess', () => ({
 }));
 
 vi.mock('@/lib/auth/rbac', () => ({
-  hasPermission: vi.fn(async (_user: unknown, _resource: string, action: string) =>
-    action === 'read' ? permissions.read : permissions.update,
-  ),
+  hasPermission: vi.fn(async (user: { user_id?: string }, _resource: string, action: string) => {
+    if (user?.user_id === 'principal-1') {
+      return action === 'read' ? permissions.principalRead : permissions.principalUpdate;
+    }
+    return action === 'read' ? permissions.read : permissions.update;
+  }),
+}));
+
+vi.mock('@alga-psa/users/actions', () => ({
+  findUserByIdForApi: vi.fn(async (userId: string) => ({ user_id: userId, user_type: 'internal' })),
+}));
+
+vi.mock('@alga-psa/db', () => ({
+  runWithTenant: async (_tenant: string, callback: () => unknown) => callback(),
 }));
 
 vi.mock('@/lib/db/db', () => ({ getConnection: vi.fn(async () => ({})) }));
@@ -84,7 +100,10 @@ const ASSET = '33333333-3333-3333-3333-333333333333';
 const AUDIT = '44444444-4444-4444-4444-444444444444';
 const LOCATION = '55555555-5555-5555-5555-555555555555';
 
-function request(path: string, init?: { method?: string; body?: unknown }): NextRequest {
+function request(
+  path: string,
+  init?: { method?: string; body?: unknown; actAs?: boolean },
+): NextRequest {
   const req = new NextRequest(`http://localhost${path}`, {
     method: init?.method ?? 'GET',
     ...(init?.body === undefined
@@ -95,6 +114,7 @@ function request(path: string, init?: { method?: string; body?: unknown }): Next
     tenant: TENANT,
     userId: 'user-1',
     user: { user_id: 'user-1', tenant: TENANT, user_type: 'internal' },
+    ...(init?.actAs ? { apiKeyId: 'key-1', viaPrincipalUserId: 'principal-1' } : {}),
   } as never);
   return req;
 }
@@ -105,6 +125,8 @@ beforeEach(() => {
   serviceState.throwOnRead = null;
   permissions.read = true;
   permissions.update = true;
+  permissions.principalRead = true;
+  permissions.principalUpdate = true;
 });
 
 describe('ApiAssetAuditController', () => {
@@ -284,5 +306,81 @@ describe('ApiAssetAuditController', () => {
 
     expect(response.status).toBe(200);
     expect(serviceState.calls[0]).toMatchObject({ method: 'get' });
+  });
+
+  describe('act-as principal (PRD R5.2)', () => {
+    const createReq = () =>
+      request('/api/v1/asset-audits', {
+        method: 'POST',
+        body: { client_id: CLIENT },
+        actAs: true,
+      });
+
+    it('denies create when the principal lacks asset:update even though the user holds it', async () => {
+      permissions.update = true;
+      permissions.principalUpdate = false;
+
+      const response = await new ApiAssetAuditController().create(createReq());
+
+      expect(response.status).toBe(403);
+      expect(serviceState.calls).toHaveLength(0);
+    });
+
+    it('denies complete and markItem when the principal lacks asset:update', async () => {
+      permissions.principalUpdate = false;
+      const controller = new ApiAssetAuditController();
+
+      const complete = await controller.complete(
+        request(`/api/v1/asset-audits/${AUDIT}/complete`, { method: 'POST', actAs: true }),
+        { id: AUDIT },
+      );
+      const mark = await controller.markItem(
+        request(`/api/v1/asset-audits/${AUDIT}/items`, {
+          method: 'POST',
+          body: { asset_id: ASSET },
+          actAs: true,
+        }),
+        { id: AUDIT },
+      );
+
+      expect(complete.status).toBe(403);
+      expect(mark.status).toBe(403);
+      expect(serviceState.calls).toHaveLength(0);
+    });
+
+    it('denies list and get when the principal lacks asset:read even though the user holds it', async () => {
+      permissions.principalRead = false;
+      const controller = new ApiAssetAuditController();
+
+      const list = await controller.list(request('/api/v1/asset-audits', { actAs: true }));
+      const get = await controller.getById(request(`/api/v1/asset-audits/${AUDIT}`, { actAs: true }), {
+        id: AUDIT,
+      });
+
+      expect(list.status).toBe(403);
+      expect(get.status).toBe(403);
+      expect(serviceState.calls).toHaveLength(0);
+    });
+
+    it('denies create when the principal holds asset:update but the effective user does not', async () => {
+      permissions.update = false;
+      permissions.principalUpdate = true;
+
+      const response = await new ApiAssetAuditController().create(createReq());
+
+      expect(response.status).toBe(403);
+      expect(serviceState.calls).toHaveLength(0);
+    });
+
+    it('allows create when both hold asset:update and forwards the act-as context to the service', async () => {
+      const response = await new ApiAssetAuditController().create(createReq());
+
+      expect(response.status).toBe(201);
+      expect(serviceState.calls[0].method).toBe('start');
+      const ctx = serviceState.calls[0].args.find(
+        (arg) => arg && typeof arg === 'object' && 'viaPrincipalUserId' in (arg as object),
+      );
+      expect(ctx).toMatchObject({ tenant: TENANT, userId: 'user-1', viaPrincipalUserId: 'principal-1', apiKeyId: 'key-1' });
+    });
   });
 });

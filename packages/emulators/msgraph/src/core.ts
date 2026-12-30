@@ -392,6 +392,12 @@ export interface SeedPreset {
   savedAt: string;
 }
 
+/** Tenant-wide transcript switches, named after `Set-CsTeamsMeetingConfiguration`. */
+export interface TeamsMeetingConfiguration {
+  enableGraphTranscriptAccess: boolean;
+  enableAttributedTranscripts: boolean;
+}
+
 export interface OperationFault {
   status: number;
   body: unknown;
@@ -482,6 +488,21 @@ const DEFAULT_SIGNED_IN_USER: SignedInUser = {
   mail: 'support@example.test',
 };
 
+/** Real tenants start with both off; on here so seeded transcripts are readable. */
+const DEFAULT_TEAMS_MEETING_CONFIGURATION: TeamsMeetingConfiguration = {
+  enableGraphTranscriptAccess: true,
+  enableAttributedTranscripts: true,
+};
+
+export const UNATTRIBUTED_TRANSCRIPT_TYPE = 'application/vnd.microsoft.graph.transcript+text';
+
+/** Render a VTT transcript as Graph's format without speaker names. */
+export function unattributedTranscript(vtt: string): string {
+  return vtt
+    .replace(/^WEBVTT[^\n]*\n+/, '')
+    .replace(/<\/?v(\s[^>]*)?>/g, '');
+}
+
 const DEFAULT_BOT_CONFIG: BotConfig = {
   targetUrl: 'http://localhost:3000/api/teams/bot/messages',
   serviceUrl: 'http://localhost:4010',
@@ -546,6 +567,7 @@ export class MsGraphCore implements EmulatorCore {
   accessTokenTtlSeconds = 3600;
   rotateRefreshTokens = true;
   botConfig: BotConfig = { ...DEFAULT_BOT_CONFIG };
+  teamsMeetingConfiguration: TeamsMeetingConfiguration = { ...DEFAULT_TEAMS_MEETING_CONFIGURATION };
   private idCounter = 0;
   /** Optional delegation policies keyed by mailbox and OAuth client (the emulator's delegate identity). */
   private readonly mailboxFolderPermissions = new Map<string, { fullAccess: boolean; folders: Set<string> }>();
@@ -603,6 +625,7 @@ export class MsGraphCore implements EmulatorCore {
     // caches the discovered JWKS, so a reset between tests must not invalidate
     // tokens it has already learned how to verify.
     this.botConfig = { ...DEFAULT_BOT_CONFIG };
+    this.teamsMeetingConfiguration = { ...DEFAULT_TEAMS_MEETING_CONFIGURATION };
   }
 
   private newId(prefix: string): string {
@@ -1394,6 +1417,13 @@ export class MsGraphCore implements EmulatorCore {
     if (event) event.lastModifiedDateTime = this.env.clock.now().toISOString();
   }
 
+  listCalendarInstances(master: GraphCalendarEvent, start: number, end: number): GraphCalendarEvent[] {
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end) {
+      throw new GraphApiError(400, { error: { code: 'InvalidArgument', message: 'Provide an ordered instance date window' } });
+    }
+    return this.expandCalendarSeries(master, start, end);
+  }
+
   /**
    * Expand a series master into the occurrences overlapping [start, end), the
    * way calendarView/delta does. Instances are synthetic: Graph never returns
@@ -1801,6 +1831,7 @@ export class MsGraphCore implements EmulatorCore {
       accessTokenTtlSeconds: this.accessTokenTtlSeconds,
       rotateRefreshTokens: this.rotateRefreshTokens,
       botConfig: this.botConfig,
+      teamsMeetingConfiguration: this.teamsMeetingConfiguration,
       idCounter: this.idCounter,
     };
   }
@@ -1852,6 +1883,7 @@ export class MsGraphCore implements EmulatorCore {
     if (typeof snapshot.accessTokenTtlSeconds === 'number') this.accessTokenTtlSeconds = snapshot.accessTokenTtlSeconds;
     if (typeof snapshot.rotateRefreshTokens === 'boolean') this.rotateRefreshTokens = snapshot.rotateRefreshTokens;
     if (snapshot.botConfig) this.botConfig = { ...this.botConfig, ...snapshot.botConfig };
+    this.teamsMeetingConfiguration = { ...DEFAULT_TEAMS_MEETING_CONFIGURATION, ...(snapshot.teamsMeetingConfiguration ?? {}) };
     // Keep minting ids past the restored high-water mark so a restored run
     // cannot collide with what the previous run already handed to the app.
     if (typeof snapshot.idCounter === 'number') this.idCounter = snapshot.idCounter;
@@ -1973,6 +2005,7 @@ interface SeriesRule {
   type: string;
   interval: number;
   weekdays: number[];
+  weekStartsOn: number;
   dayOfMonth?: number;
   month?: number;
   ordinal?: number;
@@ -1994,9 +2027,10 @@ function graphRecurrenceToRule(recurrence: unknown): SeriesRule | null {
     .map((day: unknown) => GRAPH_WEEKDAY_INDEX[String(day).toLowerCase()])
     .filter((day: number | undefined) => day !== undefined) as number[];
   const ordinal = pattern.index ? GRAPH_INDEX_ORDINAL[String(pattern.index).toLowerCase()] : undefined;
+  const weekStartsOn = GRAPH_WEEKDAY_INDEX[String(pattern.firstDayOfWeek ?? 'sunday').toLowerCase()];
 
   if (!['daily', 'weekly', 'absolutemonthly', 'relativemonthly', 'absoluteyearly', 'relativeyearly'].includes(type)) return null;
-  if (type === 'weekly' && weekdays.length === 0) return null;
+  if (type === 'weekly' && (weekdays.length === 0 || weekStartsOn === undefined)) return null;
   if (type.startsWith('relative') && (weekdays.length === 0 || ordinal === undefined)) return null;
 
   const range = value?.range ?? {};
@@ -2012,6 +2046,7 @@ function graphRecurrenceToRule(recurrence: unknown): SeriesRule | null {
     type,
     interval,
     weekdays,
+    weekStartsOn,
     ...(Number.isInteger(pattern.dayOfMonth) ? { dayOfMonth: Number(pattern.dayOfMonth) } : {}),
     ...(Number.isInteger(pattern.month) ? { month: Number(pattern.month) } : {}),
     ...(ordinal === undefined ? {} : { ordinal }),
@@ -2048,12 +2083,14 @@ function expandSeriesSlots(
   const anchor = new Date(masterStart);
   const timeOfDay = masterStart - Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth(), anchor.getUTCDate());
   const slots: number[] = [];
+  let consumed = 0;
   const horizon = Math.min(windowEnd, rule.until ?? windowEnd);
   const pushDay = (year: number, month: number, day: number) => {
     const slot = Date.UTC(year, month, day) + timeOfDay;
     if (slot < masterStart) return;
     if (rule.until !== undefined && slot > rule.until) return;
-    if (rule.count !== undefined && slots.length >= rule.count) return;
+    if (rule.count !== undefined && consumed >= rule.count) return;
+    consumed++;
     if (slot + duration <= windowStart || slot >= horizon) return;
     slots.push(slot);
   };
@@ -2065,15 +2102,17 @@ function expandSeriesSlots(
     const weekMs = 7 * 24 * 60 * 60 * 1000;
     const dayMs = 24 * 60 * 60 * 1000;
     let cursor = Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth(), anchor.getUTCDate());
-    const weekAnchor = cursor - ((new Date(cursor).getUTCDay() + 6) % 7) * dayMs;
+    const startOfWeek = (day: number) =>
+      day - ((new Date(day).getUTCDay() - rule.weekStartsOn + 7) % 7) * dayMs;
+    const weekAnchor = startOfWeek(cursor);
     for (let guard = 0; guard < MAX_SLOTS && cursor + timeOfDay < horizon; guard += 1) {
       const date = new Date(cursor);
       const inInterval = rule.type === 'daily'
         ? true
         : rule.weekdays.includes(date.getUTCDay())
-          && Math.round((cursor - ((date.getUTCDay() + 6) % 7) * dayMs - weekAnchor) / weekMs) % rule.interval === 0;
+          && ((startOfWeek(cursor) - weekAnchor) / weekMs) % rule.interval === 0;
       if (inInterval) pushDay(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
-      if (rule.count !== undefined && slots.length >= rule.count) break;
+      if (rule.count !== undefined && consumed >= rule.count) break;
       cursor += stepDays * dayMs;
     }
     return slots;
@@ -2095,7 +2134,7 @@ function expandSeriesSlots(
         if (day !== null) pushDay(year, month, day);
       }
     }
-    if (rule.count !== undefined && slots.length >= rule.count) break;
+    if (rule.count !== undefined && consumed >= rule.count) break;
     month += monthlyStep;
     year += Math.floor(month / 12);
     month = ((month % 12) + 12) % 12;

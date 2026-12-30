@@ -70,6 +70,8 @@ vi.mock('@alga-psa/ui/context', () => ({
   }),
 }));
 
+vi.mock('../../../hooks/useContactCreatePermission', () => ({ useContactCreatePermission: () => true }));
+
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
     t: (_key: string, fallback?: string) => (typeof fallback === 'string' ? fallback : _key),
@@ -105,6 +107,7 @@ vi.mock('../TicketStopwatchControls', () => ({
 }));
 vi.mock('../TicketTimeEntries', () => ({ __esModule: true, default: () => null }));
 vi.mock('../TicketMaterialsCard', () => ({ __esModule: true, default: () => <div data-testid="s-materials" /> }));
+vi.mock('../TicketFixedFeeServicesCard', () => ({ __esModule: true, default: () => null }));
 vi.mock('../TicketWatchListCard', () => ({ __esModule: true, default: () => <div data-testid="s-watch-list" /> }));
 
 function baseProps(overrides: Partial<TicketBentoLayoutProps> = {}): TicketBentoLayoutProps {

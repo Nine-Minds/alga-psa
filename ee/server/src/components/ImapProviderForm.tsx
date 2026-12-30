@@ -4,45 +4,63 @@
 
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Button, Input, Label, Switch, Alert, AlertDescription, Card, CardContent, CardDescription, CardHeader, CardTitle, CustomSelect } from '@alga-psa/ui/components';
 import { Eye, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import type { TFunction } from 'i18next';
 import type { PublicEmailProvider } from '@alga-psa/integrations/components/email/types';
 import { createEmailProvider, updateEmailProvider } from '@alga-psa/integrations/actions/email-actions/emailProviderActions';
+import {
+  joinTrustedAuthservIds,
+  partitionTrustedAuthservIds,
+  splitTrustedAuthservIdsInput,
+} from '@alga-psa/shared/lib/email/trustedAuthservIds';
 import { getInboundTicketDefaults } from '@alga-psa/integrations/actions/email-actions/inboundTicketDefaultsActions';
 import {
   getErrorMessage,
   isActionMessageError,
 } from '@alga-psa/ui/lib/errorHandling';
 
-const eeImapProviderSchema = z.object({
-  providerName: z.string().min(1, 'Configuration name is required'),
+const TRUSTED_AUTHSERV_IDS_HELP_DEFAULT =
+  'Comma-separated authserv-ids, for example mx.example.net. Leave empty and Authentication-Results headers on this mailbox are not trusted: only DKIM-verified contact replies are credited, and internal-user attribution stays off. Only list your own receiving MTA\'s authserv-id, and only if that MTA strips or overrides inbound Authentication-Results headers that claim the same id.';
+
+const buildImapProviderSchema = (t: TFunction) => z.object({
+  providerName: z.string().min(1, t('forms.imap.validation.providerNameRequired', {
+    defaultValue: 'Configuration name is required',
+  })),
   senderDisplayName: z
     .string()
     .max(255)
-    .refine((value) => !/[\x00-\x1F\x7F"<>]/.test(value), 'Display name cannot contain quotes, angle brackets, or line breaks')
+    .refine((value) => !/[\x00-\x1F\x7F"<>]/.test(value), t('forms.imap.validation.senderDisplayNameInvalid', {
+      defaultValue: 'Display name cannot contain quotes, angle brackets, or line breaks',
+    }))
     .optional(),
   mailbox: z
     .string()
     .trim()
-    .min(1, 'Mailbox is required')
+    .min(1, t('forms.imap.validation.mailboxRequired', { defaultValue: 'Mailbox is required' }))
     .refine((value) => {
       const lower = value.toLowerCase();
       const isLocalPartOnly = /^[^\s@]+$/.test(lower);
       const isEmailLike = /^[^\s@]+@[^\s@]+$/.test(lower);
       return isLocalPartOnly || isEmailLike;
-    }, 'Valid mailbox is required (e.g. user@domain.com, user@localhost, user@test-server, or user)'),
-  host: z.string().min(1, 'IMAP host is required'),
+    }, t('forms.imap.validation.mailboxInvalid', {
+      defaultValue: 'Valid mailbox is required (e.g. user@domain.com, user@localhost, user@test-server, or user)',
+    })),
+  host: z.string().min(1, t('forms.imap.validation.hostRequired', { defaultValue: 'IMAP host is required' })),
   port: z.number().min(1).max(65535),
   secure: z.boolean(),
   allowStarttls: z.boolean(),
   authType: z.enum(['password', 'oauth2']),
-  username: z.string().min(1, 'IMAP username is required'),
+  username: z.string().min(1, t('forms.imap.validation.usernameRequired', {
+    defaultValue: 'IMAP username is required',
+  })),
   password: z.string().optional(),
   oauthAuthorizeUrl: z.string().optional(),
   oauthTokenUrl: z.string().optional(),
@@ -51,10 +69,22 @@ const eeImapProviderSchema = z.object({
   oauthScopes: z.string().optional(),
   isActive: z.boolean(),
   folderFilters: z.string().optional(),
+  trustedAuthservIds: z
+    .string()
+    .optional()
+    .superRefine((value, ctx) => {
+      const { invalid, overflow } = partitionTrustedAuthservIds(splitTrustedAuthservIdsInput(value));
+      if (invalid.length > 0) ctx.addIssue({ code: 'custom', message: t('forms.imap.validation.trustedAuthservIdsInvalid', {
+        defaultValue: 'Each authserv-id must be a single token with no spaces, ";" or "="',
+      }) });
+      else if (overflow) ctx.addIssue({ code: 'custom', message: t('forms.imap.validation.trustedAuthservIdsTooMany', {
+        defaultValue: 'Too many authserv-ids',
+      }) });
+    }),
   inboundTicketDefaultsId: z.string().guid().optional()
 });
 
-type EEImapProviderFormData = z.infer<typeof eeImapProviderSchema>;
+type EEImapProviderFormData = z.infer<ReturnType<typeof buildImapProviderSchema>>;
 
 interface EEImapProviderFormProps {
   tenant: string;
@@ -80,8 +110,10 @@ export function ImapProviderForm({
 
   const isEditing = !!provider;
 
+  const imapProviderSchema = useMemo(() => buildImapProviderSchema(t), [t]);
+
   const form = useForm<EEImapProviderFormData>({
-    resolver: zodResolver(eeImapProviderSchema) as any,
+    resolver: zodResolver(imapProviderSchema) as any,
     defaultValues: provider && provider.imapConfig ? {
       providerName: provider.providerName,
       senderDisplayName: provider.senderDisplayName || '',
@@ -100,6 +132,7 @@ export function ImapProviderForm({
       oauthScopes: provider.imapConfig.oauth_scopes || '',
       isActive: provider.isActive,
       folderFilters: provider.imapConfig.folder_filters?.join(', ') || '',
+      trustedAuthservIds: joinTrustedAuthservIds(provider.imapConfig.trusted_authserv_ids),
       inboundTicketDefaultsId: (provider as any).inboundTicketDefaultsId || undefined
     } : {
       senderDisplayName: '',
@@ -109,6 +142,7 @@ export function ImapProviderForm({
       authType: 'password',
       isActive: true,
       folderFilters: '',
+      trustedAuthservIds: '',
       inboundTicketDefaultsId: undefined
     }
   });
@@ -161,6 +195,8 @@ export function ImapProviderForm({
           oauth_scopes: data.oauthScopes || undefined,
           auto_process_emails: true,
           folder_filters: data.folderFilters ? data.folderFilters.split(',').map(f => f.trim()).filter(Boolean) : [],
+          // Always sent: the saved list round-trips unchanged, and an emptied field clears it.
+          trusted_authserv_ids: splitTrustedAuthservIdsInput(data.trustedAuthservIds),
           // Not exposed in UI (configured via env / defaults)
           max_emails_per_sync: 5,
           connection_timeout_ms: 10_000,
@@ -191,9 +227,9 @@ export function ImapProviderForm({
       }
 
       if (result.reconnectRequired) {
-        // The OAuth issuer changed, so the stored authorization was discarded.
+        // Destination and authentication changes both invalidate stored credentials.
         toast(t('imapForm.messages.reconnectRequired', {
-          defaultValue: 'OAuth settings changed. Reconnect the mailbox to authorize it with the new settings.',
+          defaultValue: 'Connection or authentication settings changed. Enter replacement credentials or reconnect OAuth before testing the connection.',
         }), { icon: '⚠️', duration: 8000 });
       }
 
@@ -244,7 +280,7 @@ export function ImapProviderForm({
         </CardHeader>
         <CardContent className="space-y-4">
           <div>
-            <Label htmlFor="providerName">{t('imapForm.fields.providerName', { defaultValue: 'Configuration Name' })}</Label>
+            <Label htmlFor="providerName">{t('imapForm.fields.providerName', { defaultValue: 'Configuration name' })}</Label>
             <Input
               id="providerName"
               {...form.register('providerName')}
@@ -256,7 +292,7 @@ export function ImapProviderForm({
             </p>
           </div>
           <div>
-            <Label htmlFor="senderDisplayName">{t('imapForm.fields.senderDisplayName', { defaultValue: 'Sender Display Name' })}</Label>
+            <Label htmlFor="senderDisplayName">{t('imapForm.fields.senderDisplayName', { defaultValue: 'Sender display name' })}</Label>
             <Input
               id="senderDisplayName"
               {...form.register('senderDisplayName')}
@@ -277,7 +313,21 @@ export function ImapProviderForm({
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label htmlFor="port">{t('imapForm.fields.port')}</Label>
-              <Input id="port" type="number" {...form.register('port', { valueAsNumber: true })} />
+              <Controller
+                control={form.control}
+                name="port"
+                render={({ field }) => (
+                  <NumericInput
+                    id="port"
+                    maxDecimals={0}
+                    min={1}
+                    max={65535}
+                    {...field}
+                    // Not undefined: the form library reads that as "back to the default".
+                    onChange={(value) => field.onChange(value ?? null)}
+                  />
+                )}
+              />
             </div>
             <div className="flex items-center justify-between pt-6">
               <Label htmlFor="secure">{t('imapForm.fields.useTls')}</Label>
@@ -407,6 +457,18 @@ export function ImapProviderForm({
             <Label htmlFor="folderFilters">{t('imapForm.fields.folderFilters')}</Label>
             <Input id="folderFilters" {...form.register('folderFilters')} error={form.formState.errors.folderFilters?.message} placeholder={t('imapForm.fields.folderFiltersPlaceholder')} />
           </div>
+          <div>
+            <Label htmlFor="trustedAuthservIds">{t('imapForm.fields.trustedAuthservIds', { defaultValue: 'Trusted Authentication-Results servers' })}</Label>
+            <Input
+              id="trustedAuthservIds"
+              {...form.register('trustedAuthservIds')}
+              error={form.formState.errors.trustedAuthservIds?.message}
+              placeholder={t('imapForm.fields.trustedAuthservIdsPlaceholder', { defaultValue: 'mx.example.net' })}
+            />
+            <p className="text-xs text-muted-foreground mt-1">
+              {t('imapForm.fields.trustedAuthservIdsHelp', { defaultValue: TRUSTED_AUTHSERV_IDS_HELP_DEFAULT })}
+            </p>
+          </div>
           <div className="flex items-center justify-between">
             <Label htmlFor="isActive">{t('imapForm.fields.active')}</Label>
             <Switch id="isActive" checked={form.watch('isActive')} onCheckedChange={(v) => form.setValue('isActive', v)} />
@@ -434,7 +496,7 @@ export function ImapProviderForm({
           {t('imapForm.actions.cancel')}
         </Button>
         <Button id="imap-submit-btn" type="submit" disabled={loading}>
-          {loading ? t('imapForm.actions.saving') : isEditing ? t('imapForm.actions.updateProvider') : t('imapForm.actions.createProvider')}
+          {loading ? t('common:actions.saving') : isEditing ? t('imapForm.actions.updateProvider') : t('imapForm.actions.createProvider')}
         </Button>
       </div>
     </form>

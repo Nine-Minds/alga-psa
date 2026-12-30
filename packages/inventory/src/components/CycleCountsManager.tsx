@@ -3,11 +3,13 @@
 import React, { useState, useCallback } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
@@ -255,6 +257,7 @@ export function CycleCountsManager({
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
+      keep: 1,
       render: (v: any) => {
         const meta = STATUS_BADGES[v] ?? { label: String(v), variant: 'secondary' as BadgeVariant };
         return (
@@ -267,16 +270,19 @@ export function CycleCountsManager({
     {
       title: t('counts.columns.progress', 'Progress'),
       dataIndex: 'line_count',
+      keep: 2,
       render: (_: any, rec) => t('counts.progressValue', '{{counted}} of {{total}} counted', { counted: rec.counted_count, total: rec.line_count }),
     },
     {
       title: t('counts.columns.started', 'Started'),
       dataIndex: 'started_at',
+      keep: 3,
       render: (v: any) => (v ? new Date(v).toLocaleDateString() : t('common.emptyValue', '—')),
     },
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'session_id',
+      keep: 'always',
       width: '120px',
       render: (_: any, rec) => (
         <Button id={`open-count-${rec.session_id}`} variant="outline" size="sm" onClick={() => openDetail(rec.session_id)}>
@@ -289,18 +295,16 @@ export function CycleCountsManager({
   const editable = detail?.status === 'in_progress';
 
   return (
-    <div className="p-6 space-y-4" id="cycle-counts-page">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">{t('counts.title', 'Cycle Counts')}</h1>
-          <p className="text-sm text-gray-500 mt-0.5">
-            {t('counts.subtitle', 'Blind per-location stock takes — variances apply through the movement ledger on approval.')}
-          </p>
-        </div>
-        <Button id="cycle-counts-start-button" onClick={openStart}>
-          {t('counts.startCount', 'Start count')}
-        </Button>
-      </div>
+    <ListPage edge="shell" id="cycle-counts-page">
+      <ListPageHeading
+        title={t('counts.title', 'Cycle counts')}
+        subtitle={t('counts.subtitle', 'Blind per-location stock takes — variances apply through the movement ledger on approval.')}
+        actions={
+          <Button id="cycle-counts-start-button" onClick={openStart}>
+            {t('counts.startCount', 'Start count')}
+          </Button>
+        }
+      />
 
       <DataTable id="cycle-counts-table" data={sessions} columns={columns} />
 
@@ -406,14 +410,14 @@ export function CycleCountsManager({
                         />
                       ) : (
                         <div className="w-40">
-                          <Input
+                          <NumericInput
                             id={`count-qty-${line.service_id}`}
                             label={t('counts.fields.countedQty', 'Counted quantity')}
-                            type="number"
-                            min={0}
                             disabled={!editable}
-                            value={entries[line.service_id] ?? ''}
-                            onChange={(e) => setEntries((prev) => ({ ...prev, [line.service_id]: e.target.value }))}
+                            maxDecimals={0}
+                            min={0}
+                            value={textToNumber(entries[line.service_id])}
+                            onChange={(value) => setEntries((prev) => ({ ...prev, [line.service_id]: numberToText(value) }))}
                           />
                         </div>
                       )}
@@ -426,7 +430,7 @@ export function CycleCountsManager({
                           disabled={busy !== null}
                           onClick={() => saveLine(line)}
                         >
-                          {busy === `line:${line.service_id}` ? t('common.saving', 'Saving…') : t('counts.saveCount', 'Save count')}
+                          {busy === `line:${line.service_id}` ? t('common:actions.saving') : t('counts.saveCount', 'Save count')}
                         </Button>
                       )}
 
@@ -469,6 +473,6 @@ export function CycleCountsManager({
           </div>
         )}
       </Dialog>
-    </div>
+    </ListPage>
   );
 }

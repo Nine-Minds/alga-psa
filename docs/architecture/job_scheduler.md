@@ -154,6 +154,7 @@ await scheduler.scheduleRecurringJob('daily-report', '0 0 * * *', {});
 | `cleanup-temporary-workflow-forms` | Clean up temporary forms | default |
 | `renew-microsoft-calendar-webhooks` | Renew MS calendar subscriptions | default |
 | `verify-google-calendar-pubsub` | Verify Google calendar setup | default |
+| `cleanup-expired-webhook-subscriptions` | Daily sweep that deletes expired webhook subscriptions, and MCP subscriptions whose owner is inactive or gone, with their secrets | default |
 | `cleanup-ai-session-keys` | Clean up AI sessions (EE only) | default |
 | `createClientContractLineCycles` | Create billing cycles | default |
 | `createNextTimePeriods` | Create time periods | default |

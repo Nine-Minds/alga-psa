@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getTicketOpenerAttachmentCount, isTicketOpenerComment } from './ticketOpenerComment';
+import { getTicketOpenerAttachmentCount, isOpenerOnlyThreadGroup, isTicketOpenerComment } from './ticketOpenerComment';
 
 describe('isTicketOpenerComment', () => {
   it('is true for object metadata with opensTicket', () => {
@@ -34,5 +34,23 @@ describe('getTicketOpenerAttachmentCount', () => {
     expect(getTicketOpenerAttachmentCount({ metadata: {} })).toBeNull();
     expect(getTicketOpenerAttachmentCount({ metadata: { attachmentCount: 0 } })).toBeNull();
     expect(getTicketOpenerAttachmentCount({ metadata: { attachmentCount: '2' } })).toBeNull();
+  });
+});
+
+describe('isOpenerOnlyThreadGroup', () => {
+  const opener = { metadata: { opensTicket: true } };
+  const reply = { metadata: {} };
+  it('is true for the opener alone', () => {
+    expect(isOpenerOnlyThreadGroup({ root: opener, comments: [opener] })).toBe(true);
+  });
+  it('is false for the opener with a reply', () => {
+    expect(isOpenerOnlyThreadGroup({ root: opener, comments: [opener, reply] })).toBe(false);
+  });
+  it('is false for a non-opener root', () => {
+    expect(isOpenerOnlyThreadGroup({ root: reply, comments: [reply] })).toBe(false);
+  });
+  it('reads metadata stored as a string', () => {
+    const stored = { metadata: JSON.stringify({ opensTicket: true }) };
+    expect(isOpenerOnlyThreadGroup({ root: stored, comments: [stored] })).toBe(true);
   });
 });

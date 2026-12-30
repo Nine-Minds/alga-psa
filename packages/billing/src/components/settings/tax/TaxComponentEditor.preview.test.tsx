@@ -22,6 +22,6 @@ it('previews compound taxes on prior taxes and independent taxes on the original
   expect(state.parentElement?.textContent).toContain('$5.00');
   expect(screen.getByText('City (2%, compound):').parentElement?.textContent).toContain('$2.10');
   expect(screen.getByText('Independent (3%):').parentElement?.textContent).toContain('$3.00');
-  expect(screen.getByText('Total Tax:').parentElement?.textContent).toContain('$10.10');
-  expect(screen.getByText('Total Tax:').parentElement?.textContent).toContain('10.10%');
+  expect(screen.getByText('Total tax:').parentElement?.textContent).toContain('$10.10');
+  expect(screen.getByText('Total tax:').parentElement?.textContent).toContain('10.10%');
 });

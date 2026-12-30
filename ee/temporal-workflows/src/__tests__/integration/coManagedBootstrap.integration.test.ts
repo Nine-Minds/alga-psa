@@ -25,12 +25,10 @@ import { buildTimeFixture, type Session } from '../../../../../server/src/test/i
 import { registerCoManagedTimeSource } from '../../../../../server/src/lib/co-managed/timeSource';
 import { registerCoManagedTimeEntryWorkContributor } from '../../../../../server/src/lib/co-managed/timeWorkContext';
 import '../../../../../packages/co-managed/src/capability';
-import { registerFeatureFlagChecker } from '../../../../../packages/core/src/lib/features';
 import { clearCapabilityCache } from '../../../../../packages/core/src/capability/testing';
 
 const delivery = vi.hoisted(() => ({ send: vi.fn() }));
 const actorState = vi.hoisted(() => ({ user: null as any, session: null as any }));
-const flag = vi.hoisted(() => ({ on: true }));
 const appliance = vi.hoisted(() => ({ check: async () => null })); // no appliance seat limit
 vi.mock('@alga-psa/db', async importOriginal => {
   const actual = await importOriginal<typeof import('@alga-psa/db')>();
@@ -75,7 +73,6 @@ beforeAll(async () => {
   process.env.NEXTAUTH_SECRET = 'co-managed-integration-test-secret';
   process.env.CAPABILITY_CACHE_TTL_MS = '0';
   process.env.NEXT_PUBLIC_BASE_URL = 'https://app.example.test';
-  registerFeatureFlagChecker(async () => flag.on);
   // What server instrumentation registers at boot.
   registerCoManagedTimeSource();
   registerCoManagedTimeEntryWorkContributor();
@@ -109,7 +106,7 @@ afterAll(async () => {
   } finally { await admin.destroy(); if (migrationWork) rmSync(migrationWork, { recursive: true, force: true }); }
 });
 
-afterEach(() => { delete process.env.FORCE_CAPABILITIES; flag.on = true; clearCapabilityCache(); });
+afterEach(() => { delete process.env.FORCE_CAPABILITIES; clearCapabilityCache(); });
 
 const hooks = {
   actAs: (user: any, session: Session) => {
@@ -221,7 +218,7 @@ describe.sequential('L6a2 capability neutrality', () => {
     await addNative(off);
     const offEntry = await off.logBillable(15);
     await off.approve(offEntry.entry_id);
-    // A tenant with durable participation stays served when only the release flag is off, so neutrality is proven with the kill switch.
+    // A tenant with durable participation stays served while it participates, so neutrality is proven with the kill switch.
     process.env.FORCE_CAPABILITIES = 'co-managed:off'; clearCapabilityCache();
     const result = await generateCapturing(off);
     expect(result.invoice).toBeTruthy();

@@ -4,12 +4,14 @@ import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import { IProjectPhase, IProjectTask, ProjectStatus, IProjectTaskDependency, IPriority, IStandardPriority, ITaskType } from '@alga-psa/types';
 import { ITag } from '@alga-psa/types';
 import { ITaskResource } from '@alga-psa/types';
-import { ChevronDown, ChevronRight, Pencil, Copy, Trash2, Link2, Ban, GitBranch, Calendar, GripVertical, Plus, CheckSquare, Paperclip, Zap, ClipboardList, Bug, Sparkles, TrendingUp, Flag, BookOpen, CheckCircle2, RotateCcw } from 'lucide-react';
+import { ChevronDown, ChevronRight, Pencil, Copy, Trash2, Link2, Ban, GitBranch, Calendar, GripVertical, CheckSquare, Paperclip, Zap, ClipboardList, Bug, Sparkles, TrendingUp, Flag, BookOpen, CheckCircle2, RotateCcw } from 'lucide-react';
 import { phaseBadgeClasses, type PhaseBillingBadge } from '@alga-psa/core';
 import { extractTaskDescriptionText } from '../lib/taskRichText';
 import { filterTasks } from '../lib/taskFilters';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { usePrintAction } from '@alga-psa/ui/components/PrintButton';
 import {
   PrintOptionsDialog,
@@ -91,24 +93,22 @@ const taskTypeIcons: Record<string, React.ComponentType<any>> = {
 // Click-to-edit hours cell: shows hours (stored value is in minutes); on click
 // becomes a number input, committing on blur/Enter and cancelling on Escape.
 function InlineHoursEdit({ minutes, onCommit }: { minutes: number | null; onCommit: (minutes: number | null) => void }) {
+  const { t } = useTranslation('features/projects');
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState<number | undefined>(undefined);
   const display = minutes != null ? (minutes / 60).toFixed(1) : '-';
 
   const begin = () => {
-    setDraft(minutes != null ? String(Number((minutes / 60).toFixed(2))) : '');
+    setDraft(minutes != null ? minutes / 60 : undefined);
     setEditing(true);
   };
   const commit = () => {
     setEditing(false);
-    const trimmed = draft.trim();
-    if (trimmed === '') {
+    if (draft === undefined) {
       if (minutes != null) onCommit(null);
       return;
     }
-    const hours = Number(trimmed);
-    if (!Number.isFinite(hours) || hours < 0) return;
-    const nextMinutes = Math.round(hours * 60);
+    const nextMinutes = Math.round(draft * 60);
     if (nextMinutes !== minutes) onCommit(nextMinutes);
   };
 
@@ -118,27 +118,27 @@ function InlineHoursEdit({ minutes, onCommit }: { minutes: number | null; onComm
         type="button"
         onClick={(e) => { e.stopPropagation(); begin(); }}
         className="text-[13px] text-[rgb(var(--color-text-700))] hover:text-[rgb(var(--color-primary-700))] cursor-text text-left w-full"
-        title="Click to edit"
+        title={t('taskList.clickToEdit', 'Click to edit')}
       >
         {display}
       </button>
     );
   }
   return (
-    <input
-      type="number"
-      min="0"
-      step="0.5"
+    <NumericInput
+      min={0}
+      step={0.5}
+      size="sm"
       autoFocus
       value={draft}
       onClick={(e) => e.stopPropagation()}
-      onChange={(e) => setDraft(e.target.value)}
+      onChange={setDraft}
       onBlur={commit}
       onKeyDown={(e) => {
         if (e.key === 'Enter') { e.preventDefault(); commit(); }
         else if (e.key === 'Escape') { setEditing(false); }
       }}
-      className="w-16 px-1 py-0.5 text-[13px] border border-[rgb(var(--color-border-300))] rounded bg-[rgb(var(--color-card))] text-[rgb(var(--color-text-900))] focus:outline-none focus:ring-1 focus:ring-primary-500"
+      containerClassName="w-16"
     />
   );
 }
@@ -335,12 +335,13 @@ export default function TaskListView({
     const regex = new RegExp(pattern, searchCaseSensitive ? '' : 'i');
 
     tasks.forEach(task => {
-      const matchesName = regex.test(task.task_name);
+      const name = task.task_name ?? '';
+      const matchesName = regex.test(name);
       const descText = taskDescriptionTextMap.get(task.task_id) ?? '';
       const matchesDescription = descText ? regex.test(descText) : false;
 
       // Auto-expand title if it matches and is long enough to be truncated
-      if (matchesName && task.task_name.length > 50) {
+      if (matchesName && name.length > 50) {
         newExpandedTitles.add(task.task_id);
       }
 
@@ -551,9 +552,9 @@ export default function TaskListView({
     tags: t('projectList.columns.tags', 'Tags'),
     assignee: t('tasks.assignee', 'Assignee'),
     est_hours: t('tasks.estHours', 'Est. Hours'),
-    actual_hours: t('tasks.actualHours', 'Actual Hours'),
-    start_date: t('startDate', 'Start Date'),
-    due_date: t('tasks.dueDate', 'Due Date'),
+    actual_hours: t('tasks.actualHours', 'Actual hours'),
+    start_date: t('startDate', 'Start date'),
+    due_date: t('tasks.dueDate', 'Due date'),
     attachments: t('tasks.attachments', 'Attachments'),
   }), [t]);
 
@@ -1107,7 +1108,7 @@ export default function TaskListView({
       key: 'task',
       label: t('tasks.taskName', 'Name'),
       header: t('tasks.taskName', 'Name'),
-      render: ({ task }) => task.task_name,
+      render: ({ task }) => task.task_name ?? t('taskList.hiddenName', 'Task name hidden'),
     },
     {
       key: 'phase',
@@ -1182,24 +1183,24 @@ export default function TaskListView({
     },
     {
       key: 'actual_hours',
-      label: t('tasks.actualHours', 'Actual Hours'),
-      header: t('tasks.actualHours', 'Actual Hours'),
+      label: t('tasks.actualHours', 'Actual hours'),
+      header: t('tasks.actualHours', 'Actual hours'),
       render: ({ task }) => task.actual_hours != null
         ? (task.actual_hours / 60).toFixed(1)
         : t('projectPrint.tasks.emptyValue', '-'),
     },
     {
       key: 'startDate',
-      label: t('startDate', 'Start Date'),
-      header: t('startDate', 'Start Date'),
+      label: t('startDate', 'Start date'),
+      header: t('startDate', 'Start date'),
       render: ({ task }) => task.start_date
         ? format(new Date(task.start_date), 'PP')
         : t('projectPrint.tasks.emptyValue', '-'),
     },
     {
       key: 'dueDate',
-      label: t('tasks.dueDate', 'Due Date'),
-      header: t('tasks.dueDate', 'Due Date'),
+      label: t('tasks.dueDate', 'Due date'),
+      header: t('tasks.dueDate', 'Due date'),
       render: ({ task }) => task.due_date
         ? format(new Date(task.due_date), 'PP')
         : t('projectPrint.tasks.emptyValue', '-'),
@@ -1253,7 +1254,7 @@ export default function TaskListView({
       `}</style>
       <div className="app-print-root app-print-only">
         <PrintableTable
-          title={t('projectPrint.tasks.title', 'Project Tasks')}
+          title={t('projectPrint.tasks.title', 'Project tasks')}
           subtitle={
             selectedTaskIds.size > 0
               ? t('projectPrint.tasks.subtitleSelected', '{{count}} selected tasks', {
@@ -1339,7 +1340,7 @@ export default function TaskListView({
                           <div
                             role="separator"
                             aria-orientation="vertical"
-                            aria-label={`Resize ${label} column`}
+                            aria-label={t('common:dataTable.resizeColumn', { defaultValue: 'Resize {{column}} column', column: label })}
                             onPointerDown={(e) => handleResizeStart(e, col)}
                             onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
                             onDoubleClick={(e) => { e.preventDefault(); e.stopPropagation(); handleResizeReset(col.key); }}
@@ -1363,16 +1364,14 @@ export default function TaskListView({
               <p className="text-base font-medium">{t('phases.noPhases', 'No phases to display')}</p>
               <p className="text-sm mt-1">{t('projectDetail.listViewEmptyMessage', 'Create phases and add tasks to see them here')}</p>
               {onAddPhase && (
-                <Button
+                <CreateButton
                   id="add-phase-empty-state"
                   variant="default"
                   size="sm"
                   className="mt-4"
                   onClick={onAddPhase}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  {t('projectPhases.addPhase', 'Add Phase')}
-                </Button>
+                  label={t('projectPhases.addPhase', 'Add phase')}
+                />
               )}
             </div>
           </div>
@@ -1407,7 +1406,7 @@ export default function TaskListView({
                               <div className="flex items-center gap-3">
                                 <h4 className="font-semibold text-[rgb(var(--color-text-900))]">{phaseGroup.phase.phase_name}</h4>
                                 <span className="chip-primary inline-flex items-center px-2 py-0.5 rounded text-xs font-medium">
-                                  {phaseGroup.totalTasks} {t(phaseGroup.totalTasks === 1 ? 'task' : 'tasks.title', phaseGroup.totalTasks === 1 ? 'task' : 'tasks')}
+                                  {phaseGroup.totalTasks} {t(phaseGroup.totalTasks === 1 ? 'task' : 'tasks.title', phaseGroup.totalTasks === 1 ? 'task' : 'Tasks')}
                                 </span>
                                 {phaseBillingBadges?.[phaseGroup.phase.phase_id] && (
                                   <Tooltip content={money(
@@ -1447,13 +1446,13 @@ export default function TaskListView({
                                   {phaseGroup.phase.start_date && (
                                     <span className="flex items-center gap-1">
                                       <Calendar className="w-3.5 h-3.5" />
-                                      {t('startDate', 'Start Date')}: {format(new Date(phaseGroup.phase.start_date), 'PP')}
+                                      {t('startDate', 'Start date')}: {format(new Date(phaseGroup.phase.start_date), 'PP')}
                                     </span>
                                   )}
                                   {phaseGroup.phase.end_date && (
                                     <span className="flex items-center gap-1">
                                       <Calendar className="w-3.5 h-3.5" />
-                                      {t('endDate', 'End Date')}: {format(new Date(phaseGroup.phase.end_date), 'PP')}
+                                      {t('endDate', 'End date')}: {format(new Date(phaseGroup.phase.end_date), 'PP')}
                                     </span>
                                   )}
                                 </div>
@@ -1498,7 +1497,7 @@ export default function TaskListView({
 
                               {/* Add Task button */}
                               {onAddTask && (
-                                <Button
+                                <CreateButton
                                   id={`add-task-${phaseGroup.phase.phase_id}`}
                                   variant="default"
                                   size="sm"
@@ -1506,10 +1505,8 @@ export default function TaskListView({
                                     e.stopPropagation();
                                     onAddTask(phaseGroup.phase.phase_id);
                                   }}
-                                >
-                                  <Plus className="h-4 w-4 mr-1" />
-                                  {t('projectPhases.addTask', 'Add Task')}
-                                </Button>
+                                  label={t('projectPhases.addTask', 'Add task')}
+                                />
                               )}
                             </div>
                           </div>
@@ -1654,7 +1651,8 @@ export default function TaskListView({
                                           </div>
                                         </td>
                                       );
-                                    case 'name':
+                                    case 'name': {
+                                      const name = task.task_name ?? '';
                                       return (
                                         <td key="name" className={`py-2.5 px-4 align-middle ${tdBorder}`}>
                                           <div className="min-w-0">
@@ -1665,9 +1663,9 @@ export default function TaskListView({
                                                 onClick={() => onTaskClick(task)}
                                                 title={!expandedTitles.has(task.task_id) ? task.task_name : undefined}
                                               >
-                                                {highlightSearchMatch(task.task_name, searchQuery, searchCaseSensitive, searchWholeWord)}
+                                                {name ? highlightSearchMatch(name, searchQuery, searchCaseSensitive, searchWholeWord) : t('taskList.hiddenName', 'Task name hidden')}
                                               </button>
-                                              {task.task_name.length > 50 && (
+                                              {name.length > 50 && (
                                                 <button
                                                   type="button"
                                                   onClick={(e) => {
@@ -1725,6 +1723,7 @@ export default function TaskListView({
                                           </div>
                                         </td>
                                       );
+                                    }
                                     case 'status': {
                                       const status = statusGroup.status;
                                       const statusColor = status.color || '#6B7280';
@@ -1876,7 +1875,7 @@ export default function TaskListView({
                                               <Tooltip
                                                 content={
                                                   <div className="text-xs space-y-1.5">
-                                                    <div className="font-medium text-gray-300 mb-1">{t('taskForm.additionalAgentsLabel', 'Additional Agents')}:</div>
+                                                    <div className="font-medium text-gray-300 mb-1">{t('taskForm.additionalAgentsLabel', 'Additional agents')}:</div>
                                                     {resources.map((resource, i) => {
                                                       const resourceUser = users.find(u => u.user_id === resource.additional_user_id);
                                                       const userName = resourceUser ? `${resourceUser.first_name} ${resourceUser.last_name}` : t('projectDetail.unknownUser', 'Unknown');
@@ -1921,7 +1920,7 @@ export default function TaskListView({
                                               onChange={(date) => onTaskUpdate(task.task_id, { start_date: date ?? null })}
                                               maxDate={task.due_date ? new Date(task.due_date) : undefined}
                                               clearable
-                                              placeholder={t('startDate', 'Start Date')}
+                                              placeholder={t('startDate', 'Start date')}
                                             />
                                           </td>
                                         );
@@ -1943,7 +1942,7 @@ export default function TaskListView({
                                               value={task.due_date ? new Date(task.due_date) : undefined}
                                               onChange={(date) => onTaskUpdate(task.task_id, { due_date: date ?? null })}
                                               clearable
-                                              placeholder={t('tasks.dueDate', 'Due Date')}
+                                              placeholder={t('tasks.dueDate', 'Due date')}
                                             />
                                           </td>
                                         );
@@ -2009,7 +2008,7 @@ export default function TaskListView({
                                               content={
                                                 checklist.items && checklist.items.length > 0 ? (
                                                   <div className="text-xs space-y-1 max-w-xs">
-                                                    <div className="font-medium text-gray-300 mb-1">{t('projectDetail.checklistItems', 'Checklist Items:')}</div>
+                                                    <div className="font-medium text-gray-300 mb-1">{t('projectDetail.checklistItems', 'Checklist items:')}</div>
                                                     {checklist.items.map((item, i) => (
                                                       <div key={i} className="flex items-center gap-1.5">
                                                         {item.completed ? (
@@ -2109,15 +2108,13 @@ export default function TaskListView({
         {/* Add Phase button */}
         {onAddPhase && (
           <div className="border-t border-[rgb(var(--color-border-100)/0.72)] p-3">
-            <Button
+            <CreateButton
               id="add-phase-list-view"
               variant="default"
               size="sm"
               onClick={onAddPhase}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              {t('projectPhases.addPhase', 'Add Phase')}
-            </Button>
+              label={t('projectPhases.addPhase', 'Add phase')}
+            />
           </div>
         )}
       </div>

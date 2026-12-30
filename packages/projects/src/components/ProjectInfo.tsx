@@ -8,6 +8,7 @@ import { calculateProjectCompletion } from '@alga-psa/projects/lib/projectUtils'
 import { projectScreenOffers } from '../lib/projectSurface';
 import { Download, Edit2, Mail, Package, Printer, Save, Settings2 } from 'lucide-react';
 import BackNav from '@alga-psa/ui/components/BackNav';
+import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ShareActionsMenu, type ShareAction } from '@alga-psa/ui/components/ShareActionsMenu';
 import { useDrawer } from "@alga-psa/ui";
@@ -87,7 +88,9 @@ export default function ProjectInfo({
   const { selectedTaskIds } = useTaskSelection();
   const selectedTaskCount = selectedTaskIds.size;
 
-  const [currentProject, setCurrentProject] = useState(project);
+  const [savedProject, setSavedProject] = useState<{ base: IProject; value: IProject } | null>(null);
+  const currentProject = savedProject?.base === project ? savedProject.value : project;
+  useRecordCrumb(currentProject.project_name);
   const [showTemplateDialog, setShowTemplateDialog] = useState(false);
   const [showExportDialog, setShowExportDialog] = useState(false);
   const [showStatusUpdateDialog, setShowStatusUpdateDialog] = useState(false);
@@ -129,6 +132,7 @@ export default function ProjectInfo({
           remainingHours: metrics.remainingHours || 0
         });
       } else {
+        setProjectMetrics(null);
         console.error('Error fetching project metrics:', metricsResult.reason);
       }
 
@@ -154,18 +158,14 @@ export default function ProjectInfo({
 
     fetchProjectMetrics();
     return () => { stale = true; };
-  }, [project.project_id, billingIntegration, sharedMode]);
-
-  useEffect(() => {
-    setCurrentProject(project);
-  }, [project]);
+  }, [project.project_id, project.budgeted_hours, billingIntegration, sharedMode]);
 
   const handleEditClick = () => {
     openDrawer(
       <ProjectDetailsEdit
         initialProject={currentProject}
         onSave={(updatedProject) => {
-          setCurrentProject(updatedProject);
+          setSavedProject({ base: project, value: updatedProject });
           if (onProjectUpdate) {
             onProjectUpdate(updatedProject);
           }
@@ -207,9 +207,9 @@ export default function ProjectInfo({
       <div className="flex items-center justify-between">
         <div className="flex items-center space-x-5">
           {sharedMode ? (
-            backHref ? <BackNav href={backHref}>{t('backToSharedTasks', '← Back to Shared Tasks')}</BackNav> : null
+            backHref ? <BackNav href={backHref} backTo="sharedTasks" /> : null
           ) : (
-            <BackNav href="/msp/projects">{t('backToProjects', '← Back to Projects')}</BackNav>
+            <BackNav href="/msp/projects" backTo="projects" />
           )}
 
           {/* Project number */}
@@ -237,7 +237,7 @@ export default function ProjectInfo({
             onClick={() => setShowTemplateDialog(true)}
           >
             <Save className="h-4 w-4 mr-2" />
-            {t('projectInfo.saveAsTemplate', 'Save as Template')}
+            {t('projectInfo.saveAsTemplate', 'Save as template')}
           </Button>
           <Button
             id="export-tasks-button"
@@ -247,8 +247,8 @@ export default function ProjectInfo({
           >
             <Download className="h-4 w-4 mr-2" />
             {selectedTaskCount > 0
-              ? t('export.exportSelected', 'Export {{count}} Selected', { count: selectedTaskCount })
-              : t('export.exportTasks', 'Export Tasks')}
+              ? t('export.exportSelected', 'Export {{count}} selected', { count: selectedTaskCount })
+              : t('export.exportTasks', 'Export tasks')}
           </Button>
           <Button
             id="send-status-update-button"
@@ -316,7 +316,7 @@ export default function ProjectInfo({
         </div>
         
         {/* Project Budget Section - takes remaining space */}
-        {projectMetrics && (
+        {Object.hasOwn(project, 'budgeted_hours') && projectMetrics && (
           <div className="flex items-center space-x-2 flex-1">
             <h5 className="font-bold text-gray-800 dark:text-gray-200">{t('projectInfo.budget', 'Budget:')}</h5>
             <div className="flex items-center space-x-3 flex-1">
@@ -331,7 +331,7 @@ export default function ProjectInfo({
                   showTooltip={true}
                   tooltipContent={
                     <div className="p-2">
-                      <p className="font-medium">{t('hoursUsage', 'Hours Usage')}</p>
+                      <p className="font-medium">{t('hoursUsage', 'Hours usage')}</p>
                       <p className="text-sm">{t('hoursUsedDetail', '{{spent}} of {{budgeted}} hours used', { spent: projectMetrics.spentHours.toFixed(1), budgeted: projectMetrics.budgetedHours.toFixed(1) })}</p>
                       <p className="text-sm">{t('hoursRemaining', '{{remaining}} hours remaining', { remaining: projectMetrics.remainingHours.toFixed(1) })}</p>
                       <p className="text-sm text-gray-300 mt-1">{t('projectInfo.hoursUsageDescription', 'Shows budget hours usage for the entire project')}</p>
@@ -419,7 +419,7 @@ function ProjectTasksShareMenu() {
     <ShareActionsMenu
       id="project-tasks-share-actions"
       triggerSize="sm"
-      tooltip={t('projectInfo.shareTooltip', { defaultValue: 'Print project tasks' })}
+      tooltip={t('projectInfo.shareTooltip', { defaultValue: 'Print, import and export' })}
       actions={actions}
     />
   );

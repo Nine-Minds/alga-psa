@@ -25,15 +25,17 @@ import {
 } from '../actions';
 import { getAllPriorities } from '@alga-psa/reference-data/actions';
 import { IPriority } from '@alga-psa/types';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Label } from '@alga-psa/ui/components/Label';
 import { AsyncClientPicker } from '@alga-psa/ui/components/AsyncClientPicker';
-import { Plus, Trash2, ChevronDown, Search } from 'lucide-react';
+import { Trash2, ChevronDown, Search } from 'lucide-react';
 import * as Accordion from '@radix-ui/react-accordion';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -251,10 +253,10 @@ function MultiSelectPanel({ id, label, placeholder, searchPlaceholder, items, se
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={searchPlaceholder || t('sla.policyForm.multiSelect.searchPlaceholder', { defaultValue: 'Search...' })}
-              className="pl-8 h-8 text-sm"
+              className="pl-8 text-sm"
               autoComplete="off"
             />
-            <Search className="absolute left-2.5 top-2 h-4 w-4 text-gray-400 pointer-events-none" />
+            <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 pointer-events-none" />
           </div>
         </div>
 
@@ -333,7 +335,7 @@ function MultiSelectPanel({ id, label, placeholder, searchPlaceholder, items, se
         type="button"
         variant="outline"
         onClick={() => { setIsOpen(!isOpen); setSearch(''); }}
-        className="w-full justify-between min-h-[38px] h-auto"
+        className="w-full justify-between min-h-control h-auto"
       >
         <span className={selectedItems.length === 0 ? 'text-gray-500' : ''}>
           {triggerLabel}
@@ -782,14 +784,14 @@ export function SlaPolicyForm({ policyId, boards, onSave, onCancel }: SlaPolicyF
       {/* Basic Info Section */}
       <Card>
         <CardHeader>
-          <CardTitle>{t('sla.policyForm.basics.title', { defaultValue: 'Basic Information' })}</CardTitle>
+          <CardTitle>{t('sla.policyForm.basics.title', { defaultValue: 'Basic information' })}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           {/* Name + Default checkbox */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Input
               id="sla-policy-name"
-              label={t('sla.policyForm.basics.policyName', { defaultValue: 'Policy Name' })}
+              label={t('sla.policyForm.basics.policyName', { defaultValue: 'Policy name' })}
               value={policyName}
               onChange={(e) => setPolicyName(e.target.value)}
               placeholder={t('sla.policyForm.basics.policyNamePlaceholder', { defaultValue: 'Enter policy name' })}
@@ -816,7 +818,7 @@ export function SlaPolicyForm({ policyId, boards, onSave, onCancel }: SlaPolicyF
 
           <CustomSelect
             id="sla-policy-business-hours"
-            label={t('sla.policyForm.basics.businessHours', { defaultValue: 'Business Hours Schedule' })}
+            label={t('sla.policyForm.basics.businessHours', { defaultValue: 'Business hours schedule' })}
             options={businessHoursOptions}
             value={businessHoursScheduleId}
             onValueChange={setBusinessHoursScheduleId}
@@ -829,7 +831,7 @@ export function SlaPolicyForm({ policyId, boards, onSave, onCancel }: SlaPolicyF
             {/* Board assignment */}
             <MultiSelectPanel
               id="sla-policy-boards"
-              label={t('sla.policyForm.basics.assignBoards', { defaultValue: 'Assign to Boards' })}
+              label={t('sla.policyForm.basics.assignBoards', { defaultValue: 'Assign to boards' })}
               searchPlaceholder={t('sla.policyForm.basics.searchBoards', { defaultValue: 'Search boards...' })}
               items={allBoards.map(b => ({ id: b.board_id, label: b.name }))}
               selectedIds={selectedBoardIds}
@@ -839,7 +841,7 @@ export function SlaPolicyForm({ policyId, boards, onSave, onCancel }: SlaPolicyF
             {/* Client assignment */}
             <div>
               <Label className="mb-1 block" htmlFor="sla-policy-clients">
-                {t('sla.policyForm.basics.assignClients', { defaultValue: 'Assign to Clients' })}
+                {t('sla.policyForm.basics.assignClients', { defaultValue: 'Assign to clients' })}
               </Label>
               {/* Searches and pages on the server; the selected clients are named from their ids. */}
               <AsyncClientPicker
@@ -857,7 +859,7 @@ export function SlaPolicyForm({ policyId, boards, onSave, onCancel }: SlaPolicyF
       {/* Response/Resolution Targets Section */}
       <Card>
         <CardHeader>
-          <CardTitle>{t('sla.policyForm.targets.title', { defaultValue: 'Response and Resolution Targets' })}</CardTitle>
+          <CardTitle>{t('sla.policyForm.targets.title', { defaultValue: 'Response and resolution targets' })}</CardTitle>
           <p className="text-sm text-muted-foreground mt-1">
             {t('sla.policyForm.targets.description', { defaultValue: 'Set the maximum time allowed to first respond to and fully resolve tickets for each priority level.' })}
           </p>
@@ -924,21 +926,16 @@ export function SlaPolicyForm({ policyId, boards, onSave, onCancel }: SlaPolicyF
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {/* Response Time */}
                         <div>
-                          <Label className="mb-1 block">{t('sla.policyForm.targets.responseTime', { defaultValue: 'Response Time' })}</Label>
+                          <Label className="mb-1 block">{t('sla.policyForm.targets.responseTime', { defaultValue: 'Response time' })}</Label>
                           {customResponseInputs[target.priority_id] ? (
                             <div className="flex items-center gap-2">
-                              <Input
+                              <NumericInput
                                 id={`sla-target-response-custom-${target.priority_id}`}
-                                type="number"
-                                min={1}
-                                value={target.response_time_minutes ?? ''}
-                                onChange={(e) => handleTargetChange(
-                                  target.priority_id,
-                                  'response_time_minutes',
-                                  e.target.value === '' ? null : parseInt(e.target.value, 10)
-                                )}
-                                placeholder={t('sla.policyForm.targets.minutesPlaceholder', { defaultValue: 'Minutes' })}
                                 className="w-32"
+                                maxDecimals={0}
+                                min={1}
+                                value={target.response_time_minutes}
+                                onChange={(value) => handleTargetChange(target.priority_id, 'response_time_minutes', value ?? null)}
                               />
                               <span className="text-sm text-gray-500">{t('sla.policyForm.targets.minutesUnit', { defaultValue: 'minutes' })}</span>
                               <Button
@@ -963,21 +960,16 @@ export function SlaPolicyForm({ policyId, boards, onSave, onCancel }: SlaPolicyF
 
                         {/* Resolution Time */}
                         <div>
-                          <Label className="mb-1 block">{t('sla.policyForm.targets.resolutionTime', { defaultValue: 'Resolution Time' })}</Label>
+                          <Label className="mb-1 block">{t('sla.policyForm.targets.resolutionTime', { defaultValue: 'Resolution time' })}</Label>
                           {customResolutionInputs[target.priority_id] ? (
                             <div className="flex items-center gap-2">
-                              <Input
+                              <NumericInput
                                 id={`sla-target-resolution-custom-${target.priority_id}`}
-                                type="number"
-                                min={1}
-                                value={target.resolution_time_minutes ?? ''}
-                                onChange={(e) => handleTargetChange(
-                                  target.priority_id,
-                                  'resolution_time_minutes',
-                                  e.target.value === '' ? null : parseInt(e.target.value, 10)
-                                )}
-                                placeholder={t('sla.policyForm.targets.minutesPlaceholder', { defaultValue: 'Minutes' })}
                                 className="w-32"
+                                maxDecimals={0}
+                                min={1}
+                                value={target.resolution_time_minutes}
+                                onChange={(value) => handleTargetChange(target.priority_id, 'resolution_time_minutes', value ?? null)}
                               />
                               <span className="text-sm text-gray-500">{t('sla.policyForm.targets.minutesUnit', { defaultValue: 'minutes' })}</span>
                               <Button
@@ -1003,54 +995,42 @@ export function SlaPolicyForm({ policyId, boards, onSave, onCancel }: SlaPolicyF
 
                       {/* Escalation Percentages */}
                       <div>
-                        <Label className="mb-2 block text-sm text-gray-600">{t('sla.policyForm.targets.escalationThresholds', { defaultValue: 'Escalation Thresholds (% of time elapsed)' })}</Label>
+                        <Label className="mb-2 block text-sm text-gray-600">{t('sla.policyForm.targets.escalationThresholds', { defaultValue: 'Escalation thresholds (% of time elapsed)' })}</Label>
                         <div className="grid grid-cols-3 gap-4">
                           <div>
-                            <Input
+                            <NumericInput
                               id={`sla-target-escalation-1-${target.priority_id}`}
-                              type="number"
+                              label={t('sla.policyForm.targets.level1', { defaultValue: 'Level 1 (%)' })}
+                              error={validationErrors[`escalation_1_${target.priority_id}`]}
+                              maxDecimals={0}
                               min={0}
                               max={200}
                               value={target.escalation_1_percent}
-                              onChange={(e) => handleTargetChange(
-                                target.priority_id,
-                                'escalation_1_percent',
-                                parseInt(e.target.value, 10) || 0
-                              )}
-                              label={t('sla.policyForm.targets.level1', { defaultValue: 'Level 1 (%)' })}
-                              error={validationErrors[`escalation_1_${target.priority_id}`]}
+                              onChange={(value) => handleTargetChange(target.priority_id, 'escalation_1_percent', value ?? 0)}
                             />
                           </div>
                           <div>
-                            <Input
+                            <NumericInput
                               id={`sla-target-escalation-2-${target.priority_id}`}
-                              type="number"
+                              label={t('sla.policyForm.targets.level2', { defaultValue: 'Level 2 (%)' })}
+                              error={validationErrors[`escalation_2_${target.priority_id}`]}
+                              maxDecimals={0}
                               min={0}
                               max={200}
                               value={target.escalation_2_percent}
-                              onChange={(e) => handleTargetChange(
-                                target.priority_id,
-                                'escalation_2_percent',
-                                parseInt(e.target.value, 10) || 0
-                              )}
-                              label={t('sla.policyForm.targets.level2', { defaultValue: 'Level 2 (%)' })}
-                              error={validationErrors[`escalation_2_${target.priority_id}`]}
+                              onChange={(value) => handleTargetChange(target.priority_id, 'escalation_2_percent', value ?? 0)}
                             />
                           </div>
                           <div>
-                            <Input
+                            <NumericInput
                               id={`sla-target-escalation-3-${target.priority_id}`}
-                              type="number"
+                              label={t('sla.policyForm.targets.level3', { defaultValue: 'Level 3 (%)' })}
+                              error={validationErrors[`escalation_3_${target.priority_id}`]}
+                              maxDecimals={0}
                               min={0}
                               max={200}
                               value={target.escalation_3_percent}
-                              onChange={(e) => handleTargetChange(
-                                target.priority_id,
-                                'escalation_3_percent',
-                                parseInt(e.target.value, 10) || 0
-                              )}
-                              label={t('sla.policyForm.targets.level3', { defaultValue: 'Level 3 (%)' })}
-                              error={validationErrors[`escalation_3_${target.priority_id}`]}
+                              onChange={(value) => handleTargetChange(target.priority_id, 'escalation_3_percent', value ?? 0)}
                             />
                           </div>
                         </div>
@@ -1069,37 +1049,35 @@ export function SlaPolicyForm({ policyId, boards, onSave, onCancel }: SlaPolicyF
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle>{t('sla.policyForm.thresholds.title', { defaultValue: 'Notification Thresholds' })}</CardTitle>
+              <CardTitle>{t('sla.policyForm.thresholds.title', { defaultValue: 'Notification thresholds' })}</CardTitle>
               <p className="text-sm text-muted-foreground mt-1">
                 {t('sla.policyForm.thresholds.description', { defaultValue: 'Configure when and how to notify team members as SLA deadlines approach or are breached.' })}
               </p>
             </div>
-            <Button
+            <CreateButton
               id="sla-add-threshold"
               variant="outline"
               size="sm"
               onClick={addThreshold}
-            >
-              <Plus className="w-4 h-4 mr-1" />
-              {t('sla.policyForm.thresholds.add', { defaultValue: 'Add Threshold' })}
-            </Button>
+              label={t('sla.policyForm.thresholds.add', { defaultValue: 'Add threshold' })}
+            />
           </div>
         </CardHeader>
         <CardContent>
           {thresholds.length === 0 ? (
             <div className="text-center text-gray-500 py-4">
-              {t('sla.policyForm.thresholds.empty', { defaultValue: 'No notification thresholds configured. Click "Add Threshold" to create one.' })}
+              {t('sla.policyForm.thresholds.empty', { defaultValue: 'No notification thresholds configured. Click "Add threshold" to create one.' })}
             </div>
           ) : (
             <Accordion.Root type="multiple" className="w-full space-y-2">
               {thresholds.map((threshold, index) => {
                 const recipients = [
                   threshold.notify_assignee && t('sla.policyForm.thresholds.recipientAssignee', { defaultValue: 'Assignee' }),
-                  threshold.notify_board_manager && t('sla.policyForm.thresholds.recipientBoardManagerShort', { defaultValue: 'Board Mgr' }),
-                  threshold.notify_escalation_manager && t('sla.policyForm.thresholds.recipientEscalationManagerShort', { defaultValue: 'Escalation Mgr' })
+                  threshold.notify_board_manager && t('sla.policyForm.thresholds.recipientBoardManagerShort', { defaultValue: 'Board mgr' }),
+                  threshold.notify_escalation_manager && t('sla.policyForm.thresholds.recipientEscalationManagerShort', { defaultValue: 'Escalation mgr' })
                 ].filter(Boolean);
                 const channels = threshold.channels.map(c => c === 'in_app'
-                  ? t('sla.policyForm.thresholds.channelInApp', { defaultValue: 'In-App' })
+                  ? t('sla.policyForm.thresholds.channelInApp', { defaultValue: 'In-app' })
                   : t('sla.policyForm.thresholds.channelEmail', { defaultValue: 'Email' }));
 
                 return (
@@ -1151,25 +1129,21 @@ export function SlaPolicyForm({ policyId, boards, onSave, onCancel }: SlaPolicyF
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           <div>
-                            <Input
+                            <NumericInput
                               id={`sla-threshold-percent-${index}`}
-                              type="number"
+                              label={t('sla.policyForm.thresholds.percentLabel', { defaultValue: 'Threshold (%)' })}
+                              error={validationErrors[`threshold_percent_${index}`]}
+                              maxDecimals={0}
                               min={0}
                               max={200}
                               value={threshold.threshold_percent}
-                              onChange={(e) => handleThresholdChange(
-                                threshold.id,
-                                'threshold_percent',
-                                parseInt(e.target.value, 10) || 0
-                              )}
-                              label={t('sla.policyForm.thresholds.percentLabel', { defaultValue: 'Threshold (%)' })}
-                              error={validationErrors[`threshold_percent_${index}`]}
+                              onChange={(value) => handleThresholdChange(threshold.id, 'threshold_percent', value ?? 0)}
                             />
                           </div>
                           <div>
                             <CustomSelect
                               id={`sla-threshold-type-${index}`}
-                              label={t('sla.policyForm.thresholds.typeLabel', { defaultValue: 'Notification Type' })}
+                              label={t('sla.policyForm.thresholds.typeLabel', { defaultValue: 'Notification type' })}
                               options={getNotificationTypeOptions(t)}
                               value={threshold.notification_type}
                               onValueChange={(value) => handleThresholdChange(
@@ -1196,7 +1170,7 @@ export function SlaPolicyForm({ policyId, boards, onSave, onCancel }: SlaPolicyF
                             />
                             <Checkbox
                               id={`sla-threshold-notify-board-manager-${index}`}
-                              label={t('sla.policyForm.thresholds.recipientBoardManager', { defaultValue: 'Board Manager' })}
+                              label={t('sla.policyForm.thresholds.recipientBoardManager', { defaultValue: 'Board manager' })}
                               checked={threshold.notify_board_manager}
                               onChange={(e) => handleThresholdChange(
                                 threshold.id,
@@ -1206,7 +1180,7 @@ export function SlaPolicyForm({ policyId, boards, onSave, onCancel }: SlaPolicyF
                             />
                             <Checkbox
                               id={`sla-threshold-notify-escalation-manager-${index}`}
-                              label={t('sla.policyForm.thresholds.recipientEscalationManager', { defaultValue: 'Escalation Manager' })}
+                              label={t('sla.policyForm.thresholds.recipientEscalationManager', { defaultValue: 'Escalation manager' })}
                               checked={threshold.notify_escalation_manager}
                               onChange={(e) => handleThresholdChange(
                                 threshold.id,
@@ -1219,7 +1193,7 @@ export function SlaPolicyForm({ policyId, boards, onSave, onCancel }: SlaPolicyF
 
                         <div>
                           <Label className="mb-2 block text-sm text-gray-600">
-                            {t('sla.policyForm.thresholds.channelsLabel', { defaultValue: 'Notification Channels' })}
+                            {t('sla.policyForm.thresholds.channelsLabel', { defaultValue: 'Notification channels' })}
                             {validationErrors[`threshold_channels_${index}`] && (
                               <span className="text-red-600 ml-2">{validationErrors[`threshold_channels_${index}`]}</span>
                             )}
@@ -1227,7 +1201,7 @@ export function SlaPolicyForm({ policyId, boards, onSave, onCancel }: SlaPolicyF
                           <div className="flex gap-4">
                             <Checkbox
                               id={`sla-threshold-channel-in-app-${index}`}
-                              label={t('sla.policyForm.thresholds.channelInApp', { defaultValue: 'In-App' })}
+                              label={t('sla.policyForm.thresholds.channelInApp', { defaultValue: 'In-app' })}
                               checked={threshold.channels.includes('in_app')}
                               onChange={() => toggleThresholdChannel(threshold.id, 'in_app')}
                             />
@@ -1265,10 +1239,10 @@ export function SlaPolicyForm({ policyId, boards, onSave, onCancel }: SlaPolicyF
           disabled={isSaving}
         >
           {isSaving
-            ? t('sla.policyForm.actions.saving', { defaultValue: 'Saving...' })
+            ? t('common:actions.saving')
             : isEditMode
-              ? t('sla.policyForm.actions.saveChanges', { defaultValue: 'Save Changes' })
-              : t('sla.policyForm.actions.create', { defaultValue: 'Create Policy' })}
+              ? t('common:actions.saveChanges')
+              : t('sla.policyForm.actions.create', { defaultValue: 'Create policy' })}
         </Button>
       </div>
     </div>

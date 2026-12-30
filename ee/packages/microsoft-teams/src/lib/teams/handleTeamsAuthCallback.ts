@@ -3,7 +3,8 @@ import { getTeamsAvailability } from './teamsAvailability';
 import { resolveTeamsTabAuthState, type TeamsTabAuthState } from './resolveTeamsTabAuthState';
 import { redirectToAppPath } from '@alga-psa/core/redirectToAppPath';
 import { buildTeamsReauthPath } from './buildTeamsReauthUrl';
-import { isBotConnectorConfigured, sendBotActivity } from './bot/teamsBotConnector';
+import { sendBotActivity } from './bot/teamsBotConnector';
+import { isBotConnectorConfigured } from './bot/teamsBotCredentials';
 import { findTeamsConversationReferenceByConversationId } from './bot/teamsConversationReferences';
 import { buildTeamsAdaptiveCard, buildAdaptiveImBackAction } from './bot/teamsAdaptiveCards';
 
@@ -158,7 +159,7 @@ async function sendTeamsBotWelcomeCard(params: {
   userName: string | null;
 }): Promise<void> {
   try {
-    if (!isBotConnectorConfigured()) {
+    if (!(await isBotConnectorConfigured(params.tenantId))) {
       return;
     }
 
@@ -189,6 +190,7 @@ async function sendTeamsBotWelcomeCard(params: {
 
     try {
       await sendBotActivity({
+        tenant: params.tenantId,
         serviceUrl: reference.serviceUrl,
         conversationId: params.conversationId,
         activity: welcomeActivity,
@@ -196,6 +198,7 @@ async function sendTeamsBotWelcomeCard(params: {
     } catch {
       // Hero-card fallback for clients that reject adaptive content.
       await sendBotActivity({
+        tenant: params.tenantId,
         serviceUrl: reference.serviceUrl,
         conversationId: params.conversationId,
         activity: {

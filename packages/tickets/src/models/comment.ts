@@ -1,3 +1,5 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
+import { resolveVoicemailComments } from '@alga-psa/shared/lib/ticketCallArtifacts';
 import { reconcileCommentAttachments, withdrawCommentAttachments } from '@shared/lib/ticketCommentAttachments';
 import type { Knex } from 'knex';
 import type { IComment } from '@alga-psa/types';
@@ -5,9 +7,14 @@ import { tenantDb, withTransaction } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
 import { isInteractiveUserType, isMspPrincipalUserType } from '@alga-psa/types';
 import {
-  CommentAudienceError, admitInternalReaderAudienceSql, isCommentAudience, nativeReplyAudience, nativeThreadAudience,
-  type CommentAudienceReader, type InternalReaderIdentity,
+  CommentAudienceError,
+  admitInternalReaderAudienceSql,
+  isCommentAudience,
+  nativeReplyAudience,
+  nativeThreadAudience,
+  type InternalReaderIdentity,
 } from '@alga-psa/shared/lib/commentAudience';
+import { type ContentAudienceReader } from '@alga-psa/shared/lib/contentAudience';
 import { HumanWorkOwnerRequiredError } from '@alga-psa/shared/lib/humanWork/HumanWorkOwnerRequiredError';
 
 function tenantScopedTable<Row extends object = Record<string, unknown>>(
@@ -93,6 +100,9 @@ const Comment = {
       // are tenant-co-located via tenantJoin.
       const commentsQuery = tenantScopedTable<IComment>(knexOrTrx, 'comments', tenant).select(
         'comments.*',
+        // Keep PostgreSQL microseconds for conversation and Grid timeline ordering.
+        // A distinct alias avoids duplicating `created_at` alongside `comments.*` under Citus.
+        knexOrTrx.raw(`to_char(?? AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ??`, ['comments.created_at', 'created_at_iso']),
         'bm.source_comment_id as bundle_mirror_source_comment_id',
         'mt.ticket_id as bundle_source_ticket_id',
         'mt.ticket_number as bundle_source_ticket_number'
@@ -104,11 +114,18 @@ const Comment = {
 
       const audience = internalReader ? admitInternalReaderAudienceSql(knexOrTrx, tenant, internalReader) : null;
       if (audience) commentsQuery.whereRaw('?', [audience.commentVisible('comments.comment_id')]);
-      const comments = await commentsQuery
+      const rows = await commentsQuery
         .where('comments.ticket_id', ticket_id)
+        .whereRaw('?', [mainStreamCommentSql(knexOrTrx, 'comments')])
         .orderBy('comments.created_at', 'asc');
 
+      const comments = await resolveVoicemailComments(knexOrTrx, tenant, rows);
       return (comments as Array<Record<string, unknown>>).map((comment) => {
+        const createdAtIso = comment.created_at_iso;
+        delete comment.created_at_iso;
+        if (createdAtIso !== undefined) {
+          comment.created_at = createdAtIso;
+        }
         const sourceCommentId = comment.bundle_mirror_source_comment_id as string | null | undefined;
         const masterTicketId = (comment.bundle_source_ticket_id as string | null) ?? null;
         const masterTicketNumber = (comment.bundle_source_ticket_number as string | null) ?? null;
@@ -135,11 +152,12 @@ const Comment = {
     try {
       const query = tenantScopedTable<IComment>(knexOrTrx, 'comments', tenant)
         .select('comments.*')
-        .where('comments.comment_id', id);
+        .where('comments.comment_id', id)
+        .whereRaw('?', [mainStreamCommentSql(knexOrTrx, 'comments')]);
       const audience = internalReader ? admitInternalReaderAudienceSql(knexOrTrx, tenant, internalReader) : null;
       if (audience) query.whereRaw('?', [audience.commentVisible('comments.comment_id')]);
       const comment = await query.first();
-      return comment;
+      return comment && (await resolveVoicemailComments(knexOrTrx, tenant, [comment]))[0];
     } catch (error) {
       console.error(`Error getting comment with id ${id}:`, error);
       throw error;
@@ -148,7 +166,7 @@ const Comment = {
 
   /** Owns a transaction when given a plain connection: attachment claims take row locks with the insert. */
   insert: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, comment: Omit<IComment, 'tenant'>, collaboration?: CommentCollaborationContext,
-    audienceAuthor?: CommentAudienceReader | null): Promise<string> =>
+    audienceAuthor?: ContentAudienceReader | null): Promise<string> =>
     (await Comment.insertRecord(knexOrTrx, tenant, comment, collaboration, audienceAuthor)).comment_id!,
 
   /** Return the stored, normalized row for callers that publish it in the same transaction. */
@@ -157,7 +175,7 @@ const Comment = {
    * (see `NativeCommentAuthor`); omitted, the author is whoever `author_type` has always implied.
    */
   insertRecord: (knexOrTrx: Knex | Knex.Transaction, tenant: string, comment: Omit<IComment, 'tenant'>, collaboration?: CommentCollaborationContext,
-    audienceAuthor?: CommentAudienceReader | null): Promise<IComment> => withTransaction(knexOrTrx, async (trx) => {
+    audienceAuthor?: ContentAudienceReader | null): Promise<IComment> => withTransaction(knexOrTrx, async (trx) => {
     try {
       logger.info('Inserting comment:', comment);
 
@@ -231,12 +249,15 @@ const Comment = {
             'parent.thread_id',
             'parent.deleted_at',
             'thread.is_internal as thread_is_internal',
-            'thread.collaboration_audience as thread_audience'
+            'thread.collaboration_audience as thread_audience',
+            'thread.conversation_id as thread_conversation_id'
           )
           .where('parent.comment_id', parentCommentId)
           .first();
 
-        if (!parent) {
+        // A named conversation's thread is refused as if the parent did not exist. This must stay
+        // ahead of the client re-root below, which would otherwise publish the reply.
+        if (!parent || parent.thread_conversation_id) {
           throw new Error('Parent comment not found');
         }
 
@@ -354,6 +375,7 @@ const Comment = {
       const existingComment = await tenantScopedTable<IComment>(trx, 'comments', tenant)
         .select('comment_id', 'parent_comment_id', 'thread_id', 'user_id')
         .where('comment_id', id)
+        .whereRaw('?', [mainStreamCommentSql(trx, 'comments')])
         .first();
 
       if (!existingComment) {
@@ -427,12 +449,13 @@ const Comment = {
   }),
 
   /** Delete a row already loaded by the command, retaining thread/attachment semantics. */
-  deleteRecord: (knexOrTrx: Knex | Knex.Transaction, tenant: string, existingComment: IComment): Promise<void> => withTransaction(knexOrTrx, async (trx) => {
+  deleteRecord: (knexOrTrx: Knex | Knex.Transaction, tenant: string, existingComment: IComment,
+    { withdrawNativeAttachments = true } = {}): Promise<void> => withTransaction(knexOrTrx, async (trx) => {
     const id = existingComment.comment_id;
     try {
       if (existingComment.tenant !== tenant || !id) throw new Error('Invalid comment identity');
 
-      await withdrawCommentAttachments(trx, tenant, id);
+      if (withdrawNativeAttachments) await withdrawCommentAttachments(trx, tenant, id);
 
       const child = await tenantScopedTable<IComment>(trx, 'comments', tenant)
         .select('comment_id')

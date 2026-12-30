@@ -13,6 +13,7 @@
  *
  * Providers are held on globalThis so duplicated module instances (split Next bundles) share one registry.
  */
+import { globalSlot } from '@alga-psa/core/globalSlot';
 import type { PredicateClause, PredicateGroup } from '@alga-psa/predicates';
 import type { AuthorizationSubject } from '@alga-psa/authorization/kernel/contracts';
 
@@ -34,11 +35,7 @@ export interface TicketListViewProviderInput {
 /** Null when the subject has no views. May be async only to consult a release gate for subjects it recognises. */
 export type TicketListViewProvider = (input: TicketListViewProviderInput) => Promise<readonly TicketListViewDefinition[] | null> | readonly TicketListViewDefinition[] | null;
 
-const STORE_KEY = Symbol.for('alga.tickets.listViewProviders');
-const providers = (): Map<string, TicketListViewProvider> => {
-  const host = globalThis as unknown as Record<symbol, Map<string, TicketListViewProvider> | undefined>;
-  return (host[STORE_KEY] ??= new Map());
-};
+const providers = globalSlot('alga.tickets.listViewProviders', () => new Map<string, TicketListViewProvider>());
 
 /** Idempotent per id: registering again replaces the earlier registration. */
 export function registerTicketListViewProvider(id: string, provider: TicketListViewProvider): void {

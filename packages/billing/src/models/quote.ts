@@ -1,4 +1,5 @@
 import { assertQuoteLifecycleTransition, recordQuoteLifecycleTransition, transitionQuoteStatus, type QuoteLifecycleOptions } from '@alga-psa/shared/lib/quotes/quoteLifecycleEvents';
+import { quoteLineImageOf, resolveQuoteLineImage } from '@alga-psa/shared/lib/quotes/quoteLineImages';
 import type { Knex } from 'knex';
 import { REVISABLE_QUOTE_STATUSES, type IQuote, type IQuoteItem, type IQuoteListItem, type IQuoteWithClient, type PaginatedResult, type QuoteStatus } from '@alga-psa/types';
 import { tenantDb, withTransaction } from '@alga-psa/db';
@@ -10,6 +11,7 @@ import { canTransitionQuoteStatus } from '../schemas/quoteSchemas';
 import { recalculateQuoteFinancials } from '../services/quoteCalculationService';
 import { prepareQuoteTermsForDb } from '../lib/quoteTermsContent';
 import { revoke as revokeQuoteAccessLinks } from '../services/quoteAccessLinks';
+import { releaseQuoteImageFiles } from '../services/quoteImageFiles';
 
 function formatDisplayQuoteNumber(quote: Pick<IQuote, 'quote_number' | 'quote_id' | 'version'>): string {
   const baseNumber = quote.quote_number ?? `Draft ${quote.quote_id}`;
@@ -384,8 +386,13 @@ const Quote = {
       throw new Error('Tenant context is required for deleting quote');
     }
 
-    return deleteEntityWithValidation('quote', quoteId, knexOrTrx, tenant, async (trx, tenantId) => {
+    let imageFileIds: string[] = [];
+    const result = await deleteEntityWithValidation('quote', quoteId, knexOrTrx, tenant, async (trx, tenantId) => {
       const db = tenantDb(trx, tenantId);
+      imageFileIds = await db.table('quote_items')
+        .where({ quote_id: quoteId })
+        .whereNotNull('image_file_id')
+        .pluck('image_file_id');
       // FK CASCADE doesn't reach quote_activities while it's a Citus-local table; delete explicitly.
       await db.table('quote_activities')
         .where({ quote_id: quoteId })
@@ -398,6 +405,8 @@ const Quote = {
         .where({ quote_id: quoteId })
         .del();
     });
+    if (result.deleted) await releaseQuoteImageFiles(knexOrTrx, tenant, imageFileIds);
+    return result;
   },
 
   async createRevision(
@@ -475,6 +484,7 @@ const Quote = {
           .insert({
             tenant,
             ...itemData,
+            ...(item.image_document_id || item.image_file_id ? await resolveQuoteLineImage(trx, tenant, { copyOf: quoteLineImageOf(item) }) : {}),
             quote_id: revisedQuote.quote_id,
             applies_to_item_id: appliesToItemId,
           })

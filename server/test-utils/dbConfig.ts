@@ -120,9 +120,20 @@ export async function createTestDbConnection(
   const databaseName = options.databaseName || TEST_DB_NAME;
   // The EE integration runner supplies a disposable CE+EE overlay. Every
   // per-file recreate must use it, not revert the database to CE-only schema.
-  const migrationsDir = options.migrationsDir || process.env.TEST_MIGRATIONS_DIR || path.join(serverRoot, 'migrations');
+  const defaultMigrationsDir = process.env.TEST_MIGRATIONS_DIR || path.join(serverRoot, 'migrations');
+  const migrationsDir = options.migrationsDir || defaultMigrationsDir;
   const seedsDir = options.seedsDir || path.join(serverRoot, 'seeds', 'dev');
   const runSeeds = options.runSeeds ?? true;
+
+  if (
+    options.migrationsDir &&
+    path.resolve(options.migrationsDir) !== path.resolve(defaultMigrationsDir) &&
+    (!options.databaseName || options.databaseName === TEST_DB_NAME)
+  ) {
+    throw new Error(
+      `createTestDbConnection({ migrationsDir }) must also pass an isolated databaseName (not ${TEST_DB_NAME}) so custom migrations do not corrupt subsequent suites`
+    );
+  }
 
   verifyTestDatabase(databaseName);
 
@@ -375,24 +386,57 @@ function templateCloningEnabled(): boolean {
   return process.env.TEST_DB_TEMPLATE_CLONE !== '0' && process.env.TEST_DB_BACKEND !== 'citus';
 }
 
-function hashDirectory(hash: ReturnType<typeof createHash>, dir: string): void {
-  let entries: fs.Dirent[];
+function hashDirectory(
+  hash: ReturnType<typeof createHash>,
+  dir: string,
+  activeDirs: Set<string> = new Set(),
+): void {
+  let realDir: string;
   try {
-    entries = fs.readdirSync(dir, { withFileTypes: true });
+    realDir = fs.realpathSync(dir);
   } catch {
     hash.update(`missing:${dir}`);
     return;
   }
-  for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
-    if (entry.name === '__tests__' || entry.name === 'node_modules') continue;
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      hash.update(`dir:${entry.name}/`);
-      hashDirectory(hash, full);
-    } else if (entry.isFile()) {
-      hash.update(`file:${entry.name}:`);
-      hash.update(fs.readFileSync(full));
+  if (activeDirs.has(realDir)) return;
+  activeDirs.add(realDir);
+
+  let entries: fs.Dirent[];
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    activeDirs.delete(realDir);
+    hash.update(`missing:${dir}`);
+    return;
+  }
+  try {
+    for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+      if (entry.name === '__tests__' || entry.name === 'node_modules') continue;
+      const full = path.join(dir, entry.name);
+      let isDir = entry.isDirectory();
+      let isFile = entry.isFile();
+      if (entry.isSymbolicLink()) {
+        // Merged EE test harnesses populate migration directories with symlinks;
+        // follow them so distinct subsets never collapse onto the same template hash.
+        try {
+          const stat = fs.statSync(full);
+          isDir = stat.isDirectory();
+          isFile = stat.isFile();
+        } catch {
+          hash.update(`broken-link:${entry.name}`);
+          continue;
+        }
+      }
+      if (isDir) {
+        hash.update(`dir:${entry.name}/`);
+        hashDirectory(hash, full, activeDirs);
+      } else if (isFile) {
+        hash.update(`file:${entry.name}:`);
+        hash.update(fs.readFileSync(full));
+      }
     }
+  } finally {
+    activeDirs.delete(realDir);
   }
 }
 

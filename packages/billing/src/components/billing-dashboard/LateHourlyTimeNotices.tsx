@@ -57,33 +57,39 @@ export function LateHourlyTimeNotices({ notices }: LateHourlyTimeNoticesProps) {
                 {
                   title: t('automaticInvoices.lateTime.columns.technician', { defaultValue: 'Technician' }),
                   dataIndex: 'technicianName',
+                  keep: 4,
                   render: (value) => (value as string | null) ?? '',
                 },
                 {
                   title: t('automaticInvoices.lateTime.columns.service', { defaultValue: 'Service' }),
                   dataIndex: 'serviceName',
+                  keep: 5,
                   render: (value, record: ILateHourlyTimeNotice) =>
                     [value as string | null, record.workItemLabel].filter(Boolean).join(' · '),
                 },
                 {
                   title: t('automaticInvoices.lateTime.columns.workDate', { defaultValue: 'Work date' }),
                   dataIndex: 'workDate',
+                  keep: 3,
                   render: (value) => day(value as string),
                 },
                 {
                   title: t('automaticInvoices.lateTime.columns.hours', { defaultValue: 'Hours' }),
                   dataIndex: 'billableMinutes',
+                  keep: 1,
                   render: (value) => hours(Number(value)),
                 },
                 {
                   title: t('automaticInvoices.lateTime.columns.closedPeriod', { defaultValue: 'Closed service period' }),
                   dataIndex: 'closedPeriodStart',
+                  keep: 6,
                   render: (_value, record: ILateHourlyTimeNotice) =>
                     `${day(record.closedPeriodStart)} – ${day(record.closedPeriodEnd)}`,
                 },
                 {
                   title: t('automaticInvoices.lateTime.columns.status', { defaultValue: 'Status' }),
                   dataIndex: 'disposition',
+                  keep: 2,
                   render: (value) => value === 'outside_lookback'
                     ? <Badge variant="warning">{t('automaticInvoices.lateTime.outsideLookback', { defaultValue: 'Outside lookback — not billed' })}</Badge>
                     : <Badge variant="info">{t('automaticInvoices.lateTime.nextInvoice', { defaultValue: 'Bills on next invoice' })}</Badge>,

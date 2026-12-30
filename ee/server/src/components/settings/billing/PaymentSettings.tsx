@@ -12,6 +12,7 @@ import toast from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -127,20 +128,18 @@ const PaymentLinkExpirationSelector: React.FC<PaymentLinkExpirationSelectorProps
 
       {showCustomInput && (
         <div className="flex items-center gap-2 pl-2">
-          <Input
-            type="number"
+          <NumericInput
+            className="w-24"
+            disabled={disabled}
+            maxDecimals={0}
             min={PAYMENT_LINK_EXPIRATION_MIN_HOURS}
             max={PAYMENT_LINK_EXPIRATION_MAX_HOURS}
             value={customHours}
-            onChange={(e) => {
-              const parsed = parseInt(e.target.value, 10);
-              const hours = Number.isNaN(parsed)
-                ? 168
-                : Math.min(PAYMENT_LINK_EXPIRATION_MAX_HOURS, Math.max(PAYMENT_LINK_EXPIRATION_MIN_HOURS, parsed));
-              handleCustomHoursChange(hours);
-            }}
-            className="w-24"
-            disabled={disabled}
+            onChange={(hours) => handleCustomHoursChange(
+                hours === undefined
+                  ? 168
+                  : Math.min(PAYMENT_LINK_EXPIRATION_MAX_HOURS, Math.max(PAYMENT_LINK_EXPIRATION_MIN_HOURS, hours))
+              )}
           />
           <span className="text-sm text-gray-500">
             {t('payment.expiration.hoursUnit', { formatted: formatHours(customHours) })}
@@ -629,7 +628,7 @@ export const PaymentSettings: React.FC = () => {
                 {savingSettings ? (
                   <>
                     <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                    {t('payment.settings.actions.saving')}
+                    {t('common:actions.saving')}
                   </>
                 ) : (
                   t('payment.settings.actions.save')

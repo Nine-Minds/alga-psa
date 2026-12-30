@@ -9,9 +9,9 @@
  * the kernel for every list read, so no view, client filter or board filter can widen it.
  *
  * Offered only to a subject the seat resolver governs who holds a live scope, and only while the
- * seat shape is released for the tenant (`release-v2-0-feature` on, `co-managed-seat` served).
+ * seat shape is released for the tenant (`co-managed-seat` served).
  * Recognising a seat technician reads the facts loaded with the subject, so every other principal
- * resolves to "no views" without a query or a flag evaluation.
+ * resolves to "no views" without a query or a gate evaluation.
  *
  * Registration is a side effect of importing this module; `./capability` imports it.
  */

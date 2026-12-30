@@ -78,12 +78,13 @@ describe('contacts header mapping', () => {
     });
   });
 
-  it('preserves existing asset header inference', async () => {
-    const path = await writeSpreadsheet('assets.csv', 'Asset Name,Asset Type,Serial Number,MAC Address\n');
+  it('preserves existing asset header inference and maps Asset Tag to asset_tag', async () => {
+    const path = await writeSpreadsheet('assets.csv', 'Asset Name,Asset Type,Serial Number,Asset Tag,MAC Address\n');
     await expect(inferSpreadsheetMapping(path, 'assets')).resolves.toEqual({
       'Asset Name': 'name',
       'Asset Type': 'asset_type_name',
       'Serial Number': 'serial_number',
+      'Asset Tag': 'asset_tag',
     });
   });
 

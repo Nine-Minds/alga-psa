@@ -137,6 +137,7 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
       {
         title: '',
         dataIndex: 'contractLineId',
+        keep: 'always',
         width: '40px',
         render: (_value: unknown, record: RateReviewRow, index: number) => (
           <Checkbox
@@ -152,23 +153,27 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
       {
         title: t('rateReview.columns.contract', { defaultValue: 'Contract' }),
         dataIndex: 'contractName',
+        keep: 'always',
         render: (_value: unknown, record: RateReviewRow) => record.contractName ?? '—',
       },
       {
         title: t('rateReview.columns.currentRate', { defaultValue: 'Current rate' }),
         dataIndex: 'storedRateCents',
+        keep: 3,
         render: (_value: unknown, record: RateReviewRow) =>
           record.storedRateCents === null ? '—' : money(record.storedRateCents, record.currency),
       },
       {
         title: t('rateReview.columns.catalogRate', { defaultValue: 'Catalog rate' }),
         dataIndex: 'resolvedRateCents',
+        keep: 2,
         render: (_value: unknown, record: RateReviewRow) =>
           record.resolvedRateCents === null ? '—' : money(record.resolvedRateCents, record.currency),
       },
       {
         title: t('rateReview.columns.proposed', { defaultValue: 'Proposed' }),
         dataIndex: 'proposed',
+        keep: 1,
         render: (_value: unknown, record: RateReviewRow) => (
           <Badge
             variant={
@@ -186,6 +191,7 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
       {
         title: t('rateReview.columns.confidence', { defaultValue: 'Confidence' }),
         dataIndex: 'reason',
+        keep: 4,
         render: (_value: unknown, record: RateReviewRow) => confidenceLabel(record, t),
       },
     ],

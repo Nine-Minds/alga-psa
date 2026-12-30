@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { IProjectPhase, IProjectTask, ProjectStatus } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@alga-psa/ui/components/Popover';
@@ -20,7 +21,6 @@ import {
   Download,
   GanttChart,
   HelpCircle,
-  Plus,
   SlidersHorizontal,
   Unlink,
 } from 'lucide-react';
@@ -883,17 +883,11 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
           action={
             phases.length === 0 ? (
               onAddPhase && (
-                <Button id="gantt-empty-add-phase" onClick={onAddPhase}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  {ganttT('addPhase', 'Add phase')}
-                </Button>
+                <CreateButton id="gantt-empty-add-phase" onClick={onAddPhase} label={ganttT('addPhase', 'Add phase')} />
               )
             ) : (
               onAddTask && firstPhaseId && (
-                <Button id="gantt-empty-add-task" onClick={() => onAddTask(firstPhaseId)}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  {ganttT('addTask', 'Add task')}
-                </Button>
+                <CreateButton id="gantt-empty-add-task" onClick={() => onAddTask(firstPhaseId)} label={ganttT('addTask', 'Add task')} />
               )
             )
           }
@@ -1136,7 +1130,7 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
               className="sticky left-0 z-10 flex items-end justify-between px-3 pb-1 bg-white border-r border-gray-200 text-xs font-medium text-gray-500"
               style={{ width: LEFT_COLUMN_WIDTH, minWidth: LEFT_COLUMN_WIDTH }}
             >
-              {ganttT('taskColumn', 'Phase / Task')}
+              {ganttT('taskColumn', 'Phase / task')}
               <Tooltip content={allCollapsed ? ganttT('expandAll', 'Expand all phases') : ganttT('collapseAll', 'Collapse all phases')}>
                 <Button
                   id="gantt-toggle-all-phases"
@@ -1217,23 +1211,19 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
                         </Tooltip>
                       </button>
                       {onAddTask && canEdit && (
-                        <Tooltip content={ganttT('addTaskToPhase', 'Add task to this phase')}>
-                          <Button
-                            id={`gantt-add-task-${row.phase.phase_id}`}
-                            variant="ghost"
-                            size="sm"
-                            className="p-1 h-auto w-auto text-gray-400 hover:text-gray-600 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
-                            aria-label={ganttT('addTaskToPhase', 'Add task to this phase')}
-                            onClick={() => onAddTask(row.phase.phase_id)}
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                          </Button>
-                        </Tooltip>
+                        <CreateButton
+                          id={`gantt-add-task-${row.phase.phase_id}`}
+                          variant="ghost"
+                          collapse="always"
+                          className="h-auto min-h-0 w-auto p-1 text-gray-400 hover:text-gray-600 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity [&_svg]:h-3.5 [&_svg]:w-3.5"
+                          onClick={() => onAddTask(row.phase.phase_id)}
+                          label={ganttT('addTask', 'Add task')}
+                        />
                       )}
                       {/* Same chip and completion figure as the task list's phase header. */}
                       {summary && (
                         <span className="chip-primary inline-flex flex-shrink-0 items-center rounded px-2 py-0.5 text-xs font-medium">
-                          {summary.total} {t(summary.total === 1 ? 'task' : 'tasks.title', summary.total === 1 ? 'task' : 'tasks')}
+                          {summary.total} {t(summary.total === 1 ? 'task' : 'tasks.title', summary.total === 1 ? 'task' : 'Tasks')}
                         </span>
                       )}
                       {summary && summary.total > 0 && (

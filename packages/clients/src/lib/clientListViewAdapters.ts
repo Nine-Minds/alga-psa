@@ -5,6 +5,7 @@ import {
   type ContactListViewFilters,
   type TableListLiveState,
 } from '@alga-psa/list-views';
+import { CLIENT_LIST_COLUMNS, CONTACT_LIST_COLUMNS, normalizeListColumns } from './clientListColumns';
 
 /**
  * Named views for the Clients and Contacts lists. Both keep their filters in
@@ -32,6 +33,8 @@ export function createClientListViewAdapter(context: {
 }): ListViewAdapter<ClientListLiveState, ClientListViewFilters> {
   return createTableListViewAdapter<ClientListViewFilters>({
     listKey: 'clients',
+    capturesColumns: true,
+    normalizeColumns: (columns) => normalizeListColumns(CLIENT_LIST_COLUMNS, columns),
     filterKeys: ['status', 'clientType', 'lifecycle', 'tags'],
     defaults: {
       filters: DEFAULT_CLIENT_LIST_FILTERS,
@@ -45,13 +48,17 @@ export function createClientListViewAdapter(context: {
   });
 }
 
+/** `knownTags` / `knownClientIds` undefined means "not verified": nothing is dropped. */
 export function createContactListViewAdapter(context: {
   defaultPageSize: number;
   knownTags?: ReadonlySet<string>;
+  knownClientIds?: ReadonlySet<string>;
 }): ListViewAdapter<ContactListLiveState, ContactListViewFilters> {
   return createTableListViewAdapter<ContactListViewFilters>({
     listKey: 'contacts',
-    filterKeys: ['status', 'tags'],
+    capturesColumns: true,
+    normalizeColumns: (columns) => normalizeListColumns(CONTACT_LIST_COLUMNS, columns),
+    filterKeys: ['status', 'tags', 'clientIds'],
     defaults: {
       filters: DEFAULT_CONTACT_LIST_FILTERS,
       sort: DEFAULT_CONTACT_LIST_SORT,
@@ -60,6 +67,7 @@ export function createContactListViewAdapter(context: {
     sanitizeFilters: (filters, collector) => ({
       ...filters,
       tags: collector.keepList('tags', filters.tags, context.knownTags),
+      clientIds: collector.keepList('clientIds', filters.clientIds, context.knownClientIds),
     }),
   });
 }

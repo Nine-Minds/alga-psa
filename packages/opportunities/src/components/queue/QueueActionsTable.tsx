@@ -38,10 +38,12 @@ export function QueueActionsTable({
     {
       title: t('opportunities.queue.table.client', 'Client'),
       dataIndex: 'client_name',
+      keep: 1,
     },
     {
       title: t('opportunities.queue.table.value', 'Value'),
       dataIndex: 'mrr_cents',
+      keep: 3,
       render: (_value, item) => {
         const value = opportunityValueParts(
           item.mrr_cents,
@@ -60,6 +62,7 @@ export function QueueActionsTable({
     {
       title: t('opportunities.queue.table.due', 'Due'),
       dataIndex: 'next_action_due',
+      keep: 2,
       render: (_value, item) => item.days_overdue > 0 ? (
         <Badge variant="error" size="sm">
           {t('opportunities.queue.daysOverdue', '{{count}} days overdue', { count: item.days_overdue })}
@@ -77,6 +80,7 @@ export function QueueActionsTable({
     {
       title: t('opportunities.queue.table.actions', 'Actions'),
       dataIndex: 'opportunity_id',
+      keep: 'always',
       render: (_value, item) => {
         const id = `opportunity-queue-table-${item.opportunity_id}`;
         return (

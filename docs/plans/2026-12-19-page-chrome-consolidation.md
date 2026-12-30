@@ -1,0 +1,1792 @@
+# Page chrome consolidation
+
+Ticket: alga-2026-0003661
+
+Back navigation, page headers, save actions and breadcrumbs differ from screen to
+screen. This series moves them into shared controls in `@alga-psa/ui`. The target
+rules are in [Page chrome](../ui/design_guidelines.md#page-chrome), and the design
+decisions behind each control are in the [leverage ledger](./leverage-ledger.md)
+(`page-back-nav`, `page-header-row`, `form-save-actions`,
+`header-breadcrumb-trail`).
+
+## Series
+
+| Card | Scope | Status |
+|---|---|---|
+| 1 | Lint rules, label check, baselines, guidelines, ledger | Merged (#4908) |
+| 2 | Revise `BackNav`: it owns the arrow, takes `href` or `onBack` plus a `backTo` key, and drops `variant` and `size`. Migrate back navigation package by package, billing first. | In review |
+| 3 | `PageHeader` with back slot, title, subtitle and actions; `ListPageHeading` becomes a caller. Migrate list pages, then detail pages. | In review |
+| 4 | `FormActions`, where `mode="create" \| "edit"` picks the label. Consolidate labels across the 10 locales. | In review |
+| 5 | Render the header breadcrumb through the shared `Breadcrumbs`. | In review |
+| 8 | Sentence case, part 1: the written rule, `tools/i18n/sentence-case.cjs` with a CI check, and the most-used screens converted. | In review |
+| 9 | Sentence case for billing, contracts, invoicing, quotes, inventory and client portal billing. | Implemented |
+| 12 | Copy English labels into code fallbacks and supply missing values. | Implemented |
+| 13 | Sentence case for the remaining screens and a strict check for labels and fallbacks. | Implemented |
+
+Every later card updates this table, lowers the affected chrome baselines
+and runs the sentence case check.
+
+```sh
+npm run lint:ui-chrome:baseline
+node tools/i18n/check-chrome-labels.cjs --write-baseline
+node tools/i18n/sentence-case.cjs --check
+```
+
+## Starting totals
+
+Recorded on 2026-12-19, when card 1 generated the baselines.
+
+| Lint rule | Occurrences | Files |
+|---|---|---|
+| `ui-back-nav` | 64 | 51 |
+| `ui-page-heading` | 182 | 172 |
+| `ui-raw-button` | 646 | 302 |
+
+The lint baseline lists 466 files; some appear under more than one rule.
+
+| Label class (English, outside `common.json`) | Keys |
+|---|---|
+| "Save" | 78 |
+| "Save changes" | 41 |
+| "Saving…" or "Saving..." | 124 |
+| "Cancel" | 203 |
+| Starts with "Back" | 82 |
+| Contains "←" | 13 |
+
+The label baseline lists 45 namespaces. Three of the "←" keys are keyboard hints
+(gantt, designer, meeting mode), not back labels.
+
+## After card 2
+
+| Measure | Start | After card 2 |
+|---|---|---|
+| `ui-back-nav` | 64 in 51 files | 13 in 11 files |
+| Labels that start with "Back" | 82 | 37 |
+| Labels that contain "←" | 13 | 7 |
+
+The lint baseline lists 451 files and the label baseline 44 namespaces. The other
+rules and label classes did not change.
+
+The labels that remain are "Back" steps in wizards and dialogs, keyboard hints,
+buttons that return inside one screen ("Back to grid", "Back to editing"), the
+strings of the controls below, and nine keys that no code read before card 2.
+
+### Back controls left, and why
+
+| Control | Count | Why it stays |
+|---|---|---|
+| `ProfitabilityReport` "All Clients", "All Agreements" | 2 | They clear a drill-down filter inside a card. |
+| `InputMappingEditor` | 1 | Not a back control: "←" is part of a tooltip on the auto-map button. |
+| `Sidebar` "Back to Main" | 2 | The settings menu, which is navigation rather than page chrome. |
+| `server/src/context/DrawerContext.tsx` | 1 | The icon in the drawer frame. |
+| `FormBuilder` | 1 | The title bar of a full-screen editor; it shows the name of the parent record. |
+| `PaymentSuccessContent`, `PaymentUnavailable` | 2 | The main action at the end of a flow, outside the normal page frame. |
+| Both forgot-password pages | 2 | Same. |
+| `master_terms`, `privacy_policy` | 2 | Same. They are the last callers of `server/src/components/common/BackButton.tsx`. |
+
+## After card 3
+
+| Measure | Start | After card 3 |
+|---|---|---|
+| `ui-page-heading` | 182 in 172 files | 77 in 67 files |
+
+The lint baseline lists 361 files. The other rules and label classes did not change.
+
+`PageHeader` has one title size and no icon slot. Besides back, title, subtitle and
+actions it takes `badges`, for the status badge that detail screens show beside the
+title.
+
+### Page titles left, and why
+
+| Titles | Count | Why they stay |
+|---|---|---|
+| Teams tab cards | 10 | Shown inside Microsoft Teams, outside the normal page frame. |
+| Sign-in, session hand-off, email verification | 6 | No back control or actions; a different frame. |
+| Public acceptance, quote, payment, card setup and survey pages; quick-call pop-ups | 9 | Same. |
+| Error pages, not-found page, redirect notice | 4 | Same. |
+| Print headers of reports | 5 | Styled by `print.css`, shown only on paper. |
+| Client portal page titles and the portal top bar | 15 | The top bar already shows the page title, so these screens show two. The fix is to remove one, which changes the portal frame. |
+| Record summary cards: `TicketDetails`, `TicketInfo`, `ProjectInfo`, `ContractHeader`, `ContactBentoLayout`, `AssetBentoLayout`, `AssetDetailDrawerClient`, `OpportunityDetailView`, `CredentialAuditScreen`, `PlatformUpdateDetail` | 10 | The title is tied to inline editing, tags or status chips and needs its own design. |
+| Chat greeting, flow designer banner, onboarding wizard, licence purchase result and notice cards | 7 | Text inside a card or a wizard step rather than a page header. |
+| Developer and example pages: `msp/test/*`, extension debug console, workflow form examples, `TaskInbox` | 9 | Not customer screens. |
+| `master_terms`, `privacy_policy` | 2 | Legal documents. |
+
+## After the back control change
+
+Decided on 2026-12-22, after the first look at card 3 in the browser, and done in the
+same pull request: a back button on its own row wastes height, and a full "Back to
+Contacts" button beside a name crowds it. `BackNav` is now an arrow-only button at the
+start of the title row. "Back to \<destination\>" is its tooltip and accessible name.
+This replaces the first rule, "top-left, above the page title".
+
+`PageHeader` moved its `back` slot into the title row, which covers its callers. Every
+`BackNav` placed by hand was checked:
+
+| Screens | Position of the arrow |
+|---|---|
+| Client, contact | Before the logo or avatar. In the client drawer "Open in new tab" keeps its row. |
+| Contract, contract template, opportunity, quote, quote form, preset, authorization bundle | First in the title row. The template's badges moved beside its name. |
+| Site audit | Moved to `PageHeader`: the client name is the title and the statuses are badges. |
+| Export, migration job, webhook deliveries, QuickBooks wizard, RMM provider, provider credentials, Entra | First in the title row of the panel or card. |
+| Portal: project, quote, appointment, knowledge base article, site audit, request | First in the title row. "Download PDF" of a quote moved into the same row. |
+| Portal ticket | First in the row with the ticket number and dates, like the MSP ticket page. |
+| Platform notice | First in the title row; the title now comes before the notice banner. |
+| Appointment request, interaction and contact drawers; document opened from a notification | First in the title row of the drawer's content. |
+| Ticket, project, timesheet, board editor, SLA policy, credentials, layout editors, equipment sheet | Already first in the row; only the look changed. |
+| Ticket or task opened from a notification; `ListDetailLayout` on a narrow screen | At the left edge of the content, level with its first row. The content brings its own header. |
+| Error and "not found" states | First in the row of the message. |
+
+### Open for the burn-down card
+
+About 50 MSP screens write their page title as an `<h2>`, which `ui-page-heading`
+does not count. Card 3 moved one of them, the knowledge base article editor. The
+burn-down card migrates the rest and widens the rule.
+
+## After card 4
+
+| Measure | Start | After card 4 |
+|---|---|---|
+| Labels that read "Save" | 78 | 1 |
+| Labels that read "Save changes" | 41 | 0 |
+| Labels that read "Saving…" or "Saving..." | 124 | 0 |
+| Labels that read "Cancel" | 203 | 181 |
+| `ui-raw-button` | 646 | 644 |
+
+The label baseline lists 43 namespaces. 107 Save rows in 103 files use
+`FormActions`. The other forms keep their own buttons and read the labels from
+`common:actions.*`.
+
+### Save labels left, and why
+
+| Label | Why it stays |
+|---|---|
+| "Save" in `AccountingMappingBulkGrid` | A column title, not a button. |
+| "Save" in in-place editors: comments, notes, ticket description and properties, contract line rows, project phases, credit settings, work item picker | They edit one value where it stands. The guidelines name this as the one exception to "Save changes". |
+| "Create…", "Add…" and "Update…" with an object | They name the action. |
+| "Save settings", "Save configuration", "Save template" and similar | They name what is saved. About 100 labels, in mixed case. |
+| "Save changes *" on boards, tickets, contracts and contract line presets | The mark shows unsaved changes. The text comes from `common:actions.saveChanges`. |
+| 181 "Cancel" labels | Their buttons are outside `FormActions`: confirmation dialogs, wizards and the forms above. |
+
+### Forms left outside `FormActions`
+
+| Forms | Why |
+|---|---|
+| `DraftInvoiceDetailsCard` | Cancel is also disabled when nothing changed. |
+| Datto RMM and Tactical RMM settings, `PermissionsMatrix`, `KBArticleEditor`, team details | The row mixes in icons or other actions. |
+| Boards, tickets, contract details, preset services | The "*" for unsaved changes. |
+| Dialogs whose create label is "Create…" or "Add…" | `FormActions` has one create label, "Save". |
+
+### Rows that still put Cancel on the right
+
+Card 4 did not change the wording of these primary buttons, so their order is
+unchanged too. The dialogs-and-forms cards move them.
+
+| Row | Primary button |
+|---|---|
+| `VisibilityGroupsSettings` | "Save group" / "Create group" |
+| `ContactBentoLayout` notes | "Save notes" |
+| `UniFiCredentialsPanel` add key | "Save Configuration" / "Add key" |
+| `AnswerMappingSection` rule form | "Save rule" |
+| `ClientPortalDomainSettings` | "Save Domain" / "Update Domain" |
+| `AddStatusColumnControls` | "Add Status" |
+
+## After card 5
+
+The lint and label baselines did not change: no lint rule or label class counts
+breadcrumbs. The raw palette class ceiling for `Header.tsx` in
+`themeContract.paletteBaseline.ts` went from 23 to 20. The MSP top bar renders its
+trail through `Breadcrumbs`. The last crumb is the open page or record. Each crumb
+before it is a link, unless a later crumb opens the same page or the install does not
+have the page.
+
+### Two crumbs that open the same list
+
+Changed on 2026-12-22, after the operator's review of the ticket page. The first
+version linked both "Tickets" and "All tickets" to `/msp/tickets` and never named the
+ticket. With the back arrow, that made three ways to one place. The trail now ends at the
+record, "All tickets" is the link to the list, and "Tickets" is plain text.
+
+This narrows the first rule, "every crumb except the current page is a link". A group
+whose first page is not in the rest of the trail is still a link: "Documents" on a
+Knowledge Base article opens All Documents.
+
+### Record pages that name their record
+
+| Page | Label | How |
+|---|---|---|
+| Ticket, also a shared customer ticket | Number, "#TIC001047" | `useRecordCrumb` |
+| Client, contact, project, opportunity | Name or title | `useRecordCrumb` |
+| Contract, contract template | Name | `useRecordCrumb` |
+| Quote, quote template | Number, or the template's title; "New quote" or "New quote template" until saved | `useRecordCrumb` |
+| Knowledge base article, contact activity, report, workflow, workflow run, co-managed archive record | Name | `crumb` on `PageHeader` |
+| Asset, license, site audit, service request, recurring ticket, ticket template, canned response, project template, extension | Name | `PageHeader` title, no change on the page |
+
+Contracts and quotes open under `/msp/billing`. Their trail names the list too since the
+follow-up below.
+
+### Record pages without a label yet
+
+Their trail still ends at the list, or at the page's heading where the menu names no page.
+
+| Page | Component |
+|---|---|
+| Time sheet | `TimeSheetHeader` |
+| Equipment sheet of a contact or user | `HolderEquipmentSheet` |
+| Service request form builder | `ServiceRequestFormBuilderPage` |
+| Platform update | `PlatformUpdateDetail` |
+| Survey response, survey template form | `/msp/surveys/responses/[id]`, `/msp/surveys/settings/[templateId]/form` |
+| Invoice, tax rate, contract line preset | Billing tabs |
+| Invoice, quote and document layouts | `InvoiceTemplateEditor`, `QuoteDocumentTemplateEditor`, `DocumentTemplateEditor` |
+| Records inside a settings page: boards, webhooks, migrations, exports, policies | Their settings components |
+
+"Edit asset" and project staging show the page's title as the last crumb, not the
+record's name.
+
+### Trails left outside `Breadcrumbs`
+
+| Trail | Why it stays |
+|---|---|
+| Documents folder path (`FolderBreadcrumb`) | Moves between folders inside one page. |
+| Invoice designer hierarchy (`DesignerShell`) | Selects a layout element; it does not navigate. |
+| Client portal top bar (`ClientPortalTopBar`) | The portal has its own frame. |
+
+### Follow-up: billing, settings and inventory trails
+
+The first version matched the menu on the path alone and knew only the main menu and the
+settings list. Billing matched nothing, Teams and Ticketing read "Settings > General", and
+Users had no "Settings" before it. The trail now reads the query string too and holds
+every sidebar section under its area. The trails that `QuoteForm` and `RunStudioShell`
+drew inside the page are gone; a run now reads Home > Workflows > Control Panel > run.
+
+The open tab is the last crumb where the page keeps it in the address:
+
+| Tab | Screens |
+|---|---|
+| Named | Settings: Security, Profile, Integrations, Ticketing, Notifications, Interactions, Projects, Opportunities, SLA, Time Entry, Billing, Imports & Exports. Billing: Invoicing, Quotes |
+| Not named, a reload loses it | Settings: Email, Extensions. Billing: Client Contracts, Reports, Payments, the layout editors. Inventory: RMA |
+| Not named, outside this follow-up | Client, asset, contract and project records, the Opportunities hub, Survey settings, the Workflow control panel, the Entra console, the old `/msp/settings/notifications` page |
+
+### Pages the menu does not name
+
+The trail of these pages is Home and the page's own heading, or "Dashboard" where the page
+has no text heading:
+
+- `/msp/account`, `/msp/add-ons`, `/msp/search`, `/msp/quote-approvals`,
+  `/msp/quote-document-templates`, `/msp/call`, `/msp/chat`, `/msp/onboarding`,
+  `/msp/share_document`, `/msp/platform-updates/[notificationId]`
+- `/msp/surveys/analytics`, `/msp/surveys/responses`, `/msp/surveys/settings` and the
+  pages below them. The menu names only `/msp/surveys/dashboard`.
+- `/msp/co-management/` pages other than `export` and `sla`
+
+Under Settings, Extensions and Inventory a page without an entry of its own shows the area
+and its heading: Home > Settings > MCP Server.
+
+### Narrow screens
+
+The trail follows the width of the top bar, not of the screen. On the ticket page:
+
+| Screen | Sidebar | Trail |
+|---|---|---|
+| 1440 px | Open | Home > Tickets > All tickets > #TIC001047 |
+| 1280 px | Open | Home > All tickets > #TIC001047 |
+| 390 px | Collapsed | Home > All tickets > #TIC001047 |
+| 390 px | Open | #TIC001047 |
+
+## After card 8
+
+The rule is in [Capitalisation](../ui/design_guidelines.md#capitalisation). Only
+letter case changed: no wording, key or layout.
+
+| Measure | Start | After card 8 | After card 12 |
+|---|---|---|---|
+| English values in title case | 6,948 in 51 namespaces | 5,255 in 42 namespaces | 1,449 in 20 namespaces |
+| In-code defaults that differ from the English value | 416 | 385 | 7 |
+
+CI checks each language and namespace separately, except for German, which
+gets [human review](#german-labels-for-human-review). English also has a ceiling
+for defaults.
+
+### Namespaces converted
+
+| Namespace | Title case before | Defaults after card 12 |
+|---|---|---|
+| `common` | 325 | 0 |
+| `features/tickets` | 402 | 0 |
+| `features/projects` | 372 | 0 |
+| `msp/clients` | 330 | 0 |
+| `msp/contacts` | 86 | 3 |
+| `msp/core` | 84 | 0 |
+| `msp/time-entry` | 64 | 0 |
+| `msp/dashboard` | 24 | 0 |
+| `projects` | 3 | 0 |
+
+Card 12 aligned the defaults in these namespaces except for three developer
+descriptions in `msp/contacts`.
+
+Three more English values in `msp/settings:dashboardWelcome` quote the dashboard
+heading. The Appearance help and both previews now match the default and branded
+headings. The rest of Settings stays in part 2.
+
+### Things part 2 should know
+
+- Check references to menu labels when converting the remaining
+  namespaces. Examples include "Billing → Accounting Exports" in
+  `msp/integrations` and "Settings > Client Portal" in `msp/onboarding`.
+- "Go to team settings" describes the destination. The tab is called "Teams"
+  and its heading is "Team Management". The client and contact messages
+  refer to the "General settings" heading by name.
+- Ticket activity and live updates keep the existing "Unknown User" author
+  value. The UI uses "Unknown user" when it needs a label for a missing name.
+- `Windows` is on the list of names, so the tool misses "Maintenance Windows" in
+  `msp/integrations`.
+- 'Mark as Inactive' in `deletionValidation.ts` is a token that
+  `DeleteEntityDialog` compares; the screen shows the translated text.
+- Names saved as data keep their case: ticket and task statuses, interaction types,
+  the "Main Office" location, CSV column headers, the "New Task" template name,
+  the "No Status Specified" import column and the "Ad-hoc Entry" schedule title.
+
+### Languages after review
+
+The operator’s 2026-12-22 plan approval extended the English-only brief to
+the same nine namespaces in every translation. The subsequent correction
+reserved German for manual review. The eight other translations received
+case changes.
+
+The original `--locales` count compared each translation to the English at
+`fa064f5b9c` across the whole tree. It included proper names, quoted references
+and German nouns. The next two columns use the reviewed rules on the nine
+namespaces above. The last column counts candidates across all other namespaces.
+These still need review for names, saved values and local grammar.
+
+| Language | Original matches | Before | After | Left for part 2 and why |
+|---|---:|---:|---:|---|
+| English | — | 1,690 | 0 | 5,255 outside scope |
+| Afrikaans | 453 | 3 | 0 | 325 outside scope. Preserve the capital after an initial ’n. |
+| Dutch | 711 | 51 | 0 | 589 outside scope. Check geographical adjectives. |
+| French | 744 | 59 | 0 | 591 outside scope. Preserve spaced guillemets and place names. |
+| Italian | 774 | 46 | 0 | 676 outside scope. Check abbreviations and keys. |
+| Polish | 730 | 48 | 0 | 699 outside scope. Preserve polite forms of address, including “Twoim” and “Twoich”. |
+| Portuguese | 1,186 | 209 | 0 | 975 outside scope. Check plan names and product references. |
+| Spanish | 753 | 56 | 0 | 627 outside scope. Check named actions and keys. |
+| Swedish | 605 | 6 | 0 | 476 outside scope. Keep label starts inside ”quotes”. |
+| German | 3,655 | 11 for review | 11 for review | Manual review only. The English heuristic counts nouns. |
+
+The 478 translated edits and 1,693 English edits change case only. Two English
+values from the first pass were restored for the import column and the matching
+contact role examples. The reviewed counts exclude exceptions, including the
+following texts left for a person.
+
+- French `features/tickets:dashboard.allMatchingSelected_one` contains “votre Les
+  filtres”. This needs a wording decision. In `msp/clients:quickAddClient.websiteUrl`,
+  “Web” may be a proper name.
+- Polish `msp/clients:clientServiceOverlapMatrix.legendTitle` has “Matrixa”, which
+  may be a name. `clientContractLineGuide.troubleshooting.issueReportingItem1`
+  mentions the identifier `Contract_line_id`. Confirm the identifier before editing.
+- Portuguese `common:pages.errors.teamsTabUnavailable` uses “Equipes” where other
+  messages name Teams. In `msp/clients:clientContractLineGuide.scenarios`,
+  `scenario1Title` and `scenario3Title` may use “Bucket” as a plan name.
+- Italian `common:clients.validation.companySize.invalid` and
+  `clients.validation.annualRevenue.invalid` use “Mln” in quoted input examples.
+  Confirm the accepted abbreviation before changing those examples.
+
+#### German labels for human review
+
+German files are unchanged. Compare the terms in `tools/i18n/de/glossary.json`
+in context. “zum Bearbeiten” and “Ohne Speichern verlassen” use nominalised
+verbs and need no change.
+
+| Keys | Text to review | Reason |
+|---|---|---|
+| `features/tickets:itil.impactOptions.two`, `urgencyOptions.two`, `impactLevels.2`, `urgencyLevels.2` under `itil` | Mittel-Hoch | The second adjective is lower case in the matrix axes. |
+| The same four paths with `four` or `4` | Mittel-Niedrig | Same distinction between a label and an adjective. |
+| `features/tickets:responseState.awaitingInternal` | Warten auf Intern | Check whether “Intern” names a status. |
+| `msp/clients:clientsPage.selectedSingle` and `selectedPlural` | {{count}} Ausgewählt | The participle follows a count. |
+
+#### Part 2 workflow
+
+1. Record `--locales af,de,es,fr,it,nl,pl,pt,sv` before changing English. Run
+   `node tools/i18n/sentence-case.cjs --report <language> <namespace>` for English
+   and each non-German translation. Use whole namespaces.
+2. Review phrases, calendar terms, keyboard keys, proper names and references
+   in each language. Pin shared and local exceptions in `sentence-case-names.json`.
+   Keep saved names, CSV samples, customer documents and uncertain labels intact.
+   List uncertain keys and reasons. Review German separately with its glossary.
+3. Run `--write <language> <namespace>` for each reviewed language. Check defaults
+   and menu comparisons for English, update translated assertions, and compare
+   keys, placeholders and case-folded text. Generate pseudo-locales from English.
+4. Run `node scripts/validate-translations.cjs`, `node tools/i18n/audit-all.cjs`,
+   `node scripts/find-missing-i18n-keys.cjs` and the i18n self-tests. Run the
+   sentence case check with `--check` and record counts by language.
+
+## After card 9
+
+Billing screens now use “Create contract”, “Billing frequency” and “Line items”.
+A reference to a control keeps its first capital, as in “Contract lines tab” or
+“Save as template”. Merchant Console keeps both capitals.
+
+### Values changed by namespace
+
+The table counts case edits after reviewing names and references. All ten
+namespaces have zero title-case findings in all nine languages. The last column
+shows the remaining defaults after card 12 aligned all ten namespaces.
+
+| Namespace | en | af | es | fr | it | nl | pl | pt | sv | Defaults after card 12 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `msp/contracts` | 460 | 1 | 4 | 4 | 12 | 10 | 8 | 41 | 0 | 0 |
+| `msp/invoicing` | 307 | 4 | 14 | 7 | 7 | 7 | 11 | 20 | 4 | 0 |
+| `msp/billing-settings` | 221 | 4 | 9 | 11 | 7 | 4 | 7 | 25 | 3 | 0 |
+| `msp/contract-lines` | 190 | 0 | 3 | 4 | 4 | 7 | 2 | 26 | 0 | 0 |
+| `msp/quotes` | 126 | 0 | 3 | 3 | 3 | 3 | 5 | 12 | 0 | 0 |
+| `msp/billing` | 120 | 2 | 8 | 3 | 4 | 4 | 4 | 21 | 4 | 0 |
+| `msp/service-catalog` | 94 | 0 | 1 | 0 | 3 | 4 | 1 | 13 | 0 | 0 |
+| `features/billing` | 77 | 0 | 1 | 1 | 1 | 1 | 1 | 5 | 0 | 0 |
+| `features/inventory` | 38 | 0 | 1 | 0 | 0 | 0 | 0 | 31 | 0 | 0 |
+| `msp/credits` | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 0 |
+| Total | 1,673 | 11 | 44 | 33 | 41 | 40 | 39 | 197 | 11 | 0 |
+
+### Whole-tree totals
+
+The first column of counts records `--locales` at `2a67a91b6f`, before the
+English pass. It counts matches to English title case. The baseline columns
+count each language independently. Review excluded 80 English and 410
+translated candidates from rewriting, including keyboard keys, examples,
+named controls and saved text.
+
+| Language | English matches before | Baseline before | Baseline after |
+|---|---:|---:|---:|
+| English | — | 5,255 | 3,502 |
+| Afrikaans | 437 | 325 | 293 |
+| Spanish | 681 | 627 | 527 |
+| French | 609 | 591 | 499 |
+| Italian | 712 | 676 | 586 |
+| Dutch | 642 | 589 | 496 |
+| Polish | 662 | 699 | 604 |
+| Portuguese | 966 | 975 | 714 |
+| Swedish | 527 | 476 | 413 |
+| German | 2,829 | Manual review | Unchanged |
+
+The new printed column header, saved copy suffix and default quote template
+name keep their original case. The ghost usage and margin CSV section titles
+follow their screens. Their column headers are unchanged. The stock units CSV
+keeps its original English and Portuguese column headers even where the table
+now uses sentence case. “Standard Quote Grouped” keeps the template name
+stored in the layout metadata.
+
+### German labels for human review
+
+German files are unchanged. These are candidates after checking the German
+glossary and excluding nouns, nominalised verbs and formal pronouns.
+
+| Keys | Text to review | Reason |
+|---|---|---|
+| `msp/contracts:quickStart.steps.reviewCreate.title`, `msp/contracts:wizard.steps.reviewCreate` | Überprüfen & Erstellen | Check the second verb after the conjunction. |
+| `msp/contracts:templateWizard.steps.reviewPublish` | Überprüfen & Veröffentlichen | Same coordinated verbs. |
+| `msp/invoicing:purchaseOrder.labels.remaining` | PO Verbleibend | The participle follows the abbreviation. |
+| `msp/billing-settings:clientTaxSettings.advanced.taxSourceOverride.effective.pendingExternal` | Ausstehend Extern | Check whether the second adjective names a separate status. |
+| `msp/service-catalog:taxRateDetail.fields.isActive` | Ist Aktiv | The adjective follows the verb. |
+| `msp/billing:payments.status.offline` | Getrennt (Offline) | Check whether the parenthesis names a status. |
+
+### Wording for human review
+
+- Portuguese uses “Husa.” in `msp/contracts:contractOverview.stats.estimatedMonthlyValue`.
+- French uses “Algue PSA” in `msp/billing-settings:tax.source.options.internal.label`
+  and `msp/invoicing:externalTax.reconciliationView.summary.internal`.
+- Polish uses “Algi” and Swedish uses “Algas” in
+  `msp/billing-settings:clientTaxSettings.advanced.taxSourceOverride.tooltip`.
+  Confirm the intended product spelling with a native speaker.
+
+### Namespaces left for part 2
+
+| Namespace | Title case |
+|---|---|
+| `msp/integrations` | 654 |
+| `msp/settings` | 567 |
+| `msp/assets` | 254 |
+| `msp/workflows` | 239 |
+| `msp/email-providers` | 211 |
+| `client-portal` | 193 |
+| `msp/onboarding` | 183 |
+| `metadata` | 133 |
+| `msp/schedule` | 125 |
+| `msp/admin` | 89 |
+| `msp/profile` | 89 |
+| `msp/service-requests` | 83 |
+| `msp/account` | 81 |
+| `msp/reports` | 63 |
+| `features/documents` | 61 |
+| `msp/extensions` | 57 |
+| `msp/surveys` | 55 |
+| `msp/licensing` | 54 |
+| `msp/calendar` | 50 |
+| `msp/user-activities` | 48 |
+| `msp/knowledge-base` | 41 |
+| `documents` | 34 |
+| `msp/auth` | 34 |
+| `features/appointments` | 31 |
+| `msp/dispatch` | 21 |
+| `msp/jobs` | 19 |
+| `msp/chat` | 9 |
+| `msp/opportunities` | 8 |
+| `client-portal/service-requests` | 7 |
+| `msp/credentials` | 5 |
+| `msp/hour-blocks` | 2 |
+| `msp/keyboard-shortcuts` | 2 |
+
+Browser tab titles come from `metadata`, so a converted screen still has a
+title-case tab name until part 2.
+
+## After card 11
+
+Settings now shows “Default time zone” and onboarding shows “Add new board”
+and “Import standard categories”. Accounting mappings use “Add client mapping”
+and “QuickBooks customer”. Setup instructions keep the labels users look for
+in other products, including “Sales Tax Liability” and “APIs & Services”.
+
+### Values changed by namespace
+
+All twelve namespaces have zero title-case findings in all nine languages.
+The counts below compare the locale values with `5c29c6abdf`. The final
+column reflects card 12, which aligned all 85 defaults in these namespaces.
+
+| Namespace | en | af | es | fr | it | nl | pl | pt | sv | Defaults after card 12 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `msp/integrations` | 376 | 6 | 33 | 41 | 36 | 39 | 44 | 44 | 0 | 0 |
+| `msp/settings` | 508 | 5 | 26 | 26 | 38 | 23 | 27 | 60 | 9 | 0 |
+| `msp/email-providers` | 170 | 0 | 8 | 2 | 3 | 5 | 0 | 4 | 0 | 0 |
+| `msp/onboarding` | 148 | 0 | 5 | 4 | 5 | 5 | 4 | 24 | 0 | 0 |
+| `msp/admin` | 63 | 1 | 1 | 2 | 3 | 1 | 4 | 4 | 0 | 0 |
+| `msp/profile` | 83 | 0 | 0 | 0 | 1 | 0 | 0 | 6 | 0 | 0 |
+| `msp/account` | 61 | 1 | 6 | 2 | 54 | 2 | 55 | 11 | 0 | 0 |
+| `msp/extensions` | 56 | 1 | 0 | 0 | 1 | 1 | 1 | 2 | 1 | 0 |
+| `msp/licensing` | 48 | 1 | 2 | 2 | 2 | 2 | 1 | 5 | 1 | 0 |
+| `msp/auth` | 34 | 0 | 0 | 0 | 3 | 0 | 0 | 2 | 0 | 0 |
+| `msp/jobs` | 17 | 0 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 0 |
+| `msp/credentials` | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Total | 1,568 | 15 | 82 | 79 | 146 | 78 | 136 | 165 | 11 | 0 |
+
+### Whole-tree totals
+
+“English matches before” counts shared findings from `--locales` before this
+pass. Each baseline counts that language independently. Shared names and
+units such as Outlook Calendar and French Mo also lowered counts outside
+these twelve namespaces. No other locale files changed.
+
+Of 2,043 English candidates, 476 kept their capitals. “Maintenance windows”
+needed a separate edit because Windows is also a product. Microsoft Teams,
+Level, Resend, Stripe Payments and AI Assistant keep their names. References
+to our own controls use the first capital, as in “Click Sync companies”.
+The marketplace and seat labels use ordinary sentence case.
+
+| Language | English matches before | Baseline before | Baseline after |
+|---|---:|---:|---:|
+| English | — | 3,502 | 1,449 |
+| Afrikaans | 404 | 293 | 34 |
+| Spanish | 587 | 527 | 100 |
+| French | 537 | 499 | 98 |
+| Italian | 633 | 586 | 99 |
+| Dutch | 552 | 496 | 98 |
+| Polish | 585 | 604 | 73 |
+| Portuguese | 716 | 714 | 211 |
+| Swedish | 469 | 413 | 63 |
+| German | 2,053 | Manual review | Unchanged |
+
+### German labels for human review
+
+German files are unchanged. After checking the German glossary, these
+adjectives and participles merit review. Nouns and nominalised verbs keep
+their capitals.
+
+| Keys | Text to review | Reason |
+|---|---|---|
+| `msp/integrations` under `integrations.entra.settings.actions`, `reviewRemap` and `hideReviewRemap` | Prüfen / Neu zuordnen | Check whether “Neu” starts a separate command after the slash. |
+| `msp/integrations` under `integrations.rmm`, NinjaOne sync toasts and the Tactical, Datto and Tanium success messages | Erstellt, Aktualisiert, Gelöscht, Installiert/Aktualisiert, Fehlgeschlagen | Check the participles after commas and the slash in the sync counts. |
+| `msp/settings` under `ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1` and `msp/onboarding` under `ticketingConfigStep.itil.matrix.urgency` | Mittel-Hoch, Mittel-Niedrig | Check the second adjective in each urgency heading. |
+| `msp/settings` under `ticketing.boards.itilInfo.priorityMatrix.impact` | Mittel-Hohe Auswirkung (2), Mittel-Niedrige Auswirkung (4) | Check the adjective following the hyphen. |
+
+### Wording for human review
+
+- Portuguese uses “Microsoft Entrada” for Microsoft Entra, “Nível” for Level,
+  “Tânio” for Tanium and “Equipes” for Teams in `msp/integrations`. It also
+  uses “Reenviar” for Resend in `msp/email-providers` and “X-Chave de
+  Idempotência” in the header example in `msp/profile`.
+- `integrations.providersWorkbench.title` in Spanish, French, Italian, Dutch,
+  Polish and Portuguese still reads “Provider credentials”. English now
+  refers to Google or Microsoft setup. The wording is unchanged in each pack.
+- The examples “Finance Reviewer West”, “Acme Support” and “Client Onboarding
+  Call” were treated as names. The standard onboarding categories, priority
+  names, migration file names and CSV headers retain their spelling.
+
+### Namespaces left for the final sentence-case card
+
+| Namespace | English title case |
+|---|---:|
+| `msp/assets` | 253 |
+| `msp/workflows` | 239 |
+| `client-portal` | 192 |
+| `metadata` | 133 |
+| `msp/schedule` | 125 |
+| `msp/service-requests` | 81 |
+| `msp/reports` | 63 |
+| `features/documents` | 61 |
+| `msp/surveys` | 55 |
+| `msp/user-activities` | 48 |
+| `msp/calendar` | 44 |
+| `msp/knowledge-base` | 41 |
+| `documents` | 34 |
+| `features/appointments` | 31 |
+| `msp/dispatch` | 21 |
+| `msp/chat` | 9 |
+| `msp/opportunities` | 8 |
+| `client-portal/service-requests` | 7 |
+| `msp/hour-blocks` | 2 |
+| `msp/keyboard-shortcuts` | 2 |
+
+Browser tab titles from `metadata` stay in title case until the next card.
+The purchase layouts already use `msp/licensing` for their titles, so they
+follow the licensing labels.
+
+## After card 12
+
+The starting count was 376 defaults across 154 files. Of those, 364 had
+different wording and 12 differed only in case. Another 27 calls left
+the namespace unstated. Of these 403 findings, 340 were aligned automatically
+and 52 by hand. The custom table page size also now uses the same label as
+the four preset sizes. English title-case counts stayed at 1,449 in 20 namespaces.
+
+Seven defaults await a wording decision, two in `msp/assets`, three in
+`msp/contacts` and two in `msp/workflows`. All other ceilings are zero.
+Four smart search calls still choose between ticket and project labels at
+runtime. See [Label may be the wrong one](./2026-12-23-sentence-case-fallbacks.md) for each original text.
+
+The hour block rate now gets the currency, the tax backfill gets its eligible
+count and quote lines get their phase. Draft quotes use `quoteId` in all
+languages. Tax rate creation, contacts CSV reading and task dismissal pass
+the error message. Invoice preview supplies the missing template explanation.
+Client tax settings also display the translated effective source.
+
+## After card 13
+
+“Manage Requests” now reads “Manage requests” and “Asset Tag” reads
+“Asset tag”. The asset list opens with “Asset workspace”. Browser tabs
+follow the same rule as page titles. The four English feature references
+use “AI Assistant”. The greeting still says “Your favorite AI assistant”.
+
+### Title case applied at render time
+
+The schedule legend and entry popup now share the translated work item
+labels. CSS and formatting helpers can bring title case back even when the
+locale check passes. The following places outside card 13 still use
+`capitalize` or capitalise each word in code. Review them on a later card,
+keeping tenant names and exported data intact.
+
+| Area | Places to review |
+|---|---|
+| Time entry | `SelectedWorkItem.tsx:32`, `time-sheet/utils.ts:211` (`formatWorkItemType`), `TimeSheetApproval.tsx:151,399` |
+| Priorities and permissions | `PrioritySettings.tsx:246`, `PermissionsMatrix.tsx:73,575,648,741` |
+| Clients | `ServiceCatalog.tsx:95`, `OverallInteractionsFeed.tsx:371`, `QuickAddInteraction.tsx:992` |
+| Tickets | `TicketEmailNotifications.tsx:99`, `TicketDetails.tsx:4025,4055`, `TicketExternalLinksSection.tsx:85` |
+| Inventory | `PoLandedCostDialog.tsx:232,237` |
+| Projects | `TemplateTasksStep.tsx:602`, `projectTaskExportActions.ts:91` (export) |
+| Billing | `TransformsWorkspace.tsx:1303`, `QuoteExternalSourceLine.tsx:13`, `quoteItemCadence.ts:116`, `QuoteDocumentTemplateEditor.tsx:355`, `documentBindingCatalog.ts:460` |
+| Marketplace billing | `MarketplaceBillingIssueQueueTab.tsx:84`, `marketplace/operationsService.ts:165` |
+| Email log and migration | `EmailLogsClient.tsx:216`, `MigrationRunPanel.tsx:115` |
+| Account and profile settings | `AccountManagement.tsx:887`, `AiUsageSection.tsx:83`, `ConnectSsoClient.tsx:552` |
+| Core chat context | `product-chat/context.tsx:50` (screen names in `msp/core`) |
+
+### Values changed by namespace
+
+These counts compare the locale files with `f8b324f490`. They include the
+[six approved wording changes](./2026-12-23-sentence-case-fallbacks.md#held-for-the-operator-resolved-in-card-13)
+in each language. All other changes to language packs are case only.
+The generated `xx` and `yy` packs follow English.
+
+| Namespace | en | af | es | fr | it | nl | pl | pt | sv | de |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `client-portal` | 190 | 0 | 4 | 1 | 5 | 1 | 0 | 13 | 0 | 0 |
+| `client-portal/service-requests` | 7 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `common` | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `documents` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `features/appointments` | 31 | 0 | 1 | 1 | 1 | 1 | 0 | 2 | 0 | 0 |
+| `features/documents` | 61 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
+| `metadata` | 133 | 0 | 0 | 0 | 2 | 0 | 0 | 10 | 0 | 0 |
+| `msp/assets` | 249 | 2 | 20 | 17 | 10 | 14 | 6 | 30 | 2 | 2 |
+| `msp/calendar` | 32 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
+| `msp/chat` | 9 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `msp/contacts` | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 |
+| `msp/dispatch` | 21 | 0 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 0 |
+| `msp/hour-blocks` | 2 | 0 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 0 |
+| `msp/keyboard-shortcuts` | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 0 |
+| `msp/knowledge-base` | 41 | 0 | 0 | 0 | 0 | 1 | 0 | 1 | 0 | 0 |
+| `msp/opportunities` | 3 | 0 | 2 | 1 | 1 | 1 | 1 | 7 | 0 | 0 |
+| `msp/reports` | 63 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `msp/schedule` | 105 | 0 | 1 | 1 | 4 | 2 | 2 | 8 | 0 | 0 |
+| `msp/service-requests` | 72 | 0 | 11 | 11 | 11 | 11 | 1 | 13 | 0 | 0 |
+| `msp/settings` | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `msp/surveys` | 49 | 0 | 2 | 2 | 2 | 2 | 2 | 10 | 0 | 0 |
+| `msp/user-activities` | 48 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 0 |
+| `msp/workflows` | 223 | 5 | 7 | 8 | 7 | 6 | 7 | 41 | 4 | 2 |
+| **Total** | 1347 | 9 | 52 | 45 | 46 | 42 | 22 | 156 | 9 | 6 |
+
+The check now requires zero findings in every namespace. It checks English
+and eight translations, plus English code defaults, including calendar and
+workflow components under `ee/packages`. The baseline has been removed.
+The four claim and unclaim messages now include the error returned by the
+action. The four shared smart search calls described in card 12 still choose
+a namespace at runtime.
+
+### Capitals kept
+
+[The names list](../../tools/i18n/sentence-case-names.json) records the exact
+keys and spellings for English and each translation.
+
+| Where | Reason |
+|---|---|
+| `documents` under `labels.*` and `time.quantityHours` | The 34 English findings and their translations are printed on customer documents, including invoices, quotes, sales orders and packing slips. The screen namespace `features/documents` follows sentence case. |
+| Document name | “Untitled Document” is saved as an editable name. Its placeholder matches the saved default. |
+| Assets and service request examples | Dell Latitude, MacBook Air, Galaxy, Monterey, Windows Server, Ubuntu Server and NinjaOne Remote are product names. Customer Success is a sample department. |
+| Calendar, schedule and appointments | Microsoft Outlook Calendar, Google Calendar, Teams, Graph, Application Access Policy and OnlineMeetings.ReadWrite.All refer to products, a policy or a permission. References to Providers, Settings, Calendar, Authorize, User hours, Service rules, Verify and Scheduling name controls or sections. |
+| Client portal, assets, dispatch and opportunities | Settings, Documents, Technician dispatch, Create opportunity, Proposed, Mark lost and Opportunities name destinations, controls or a stage. Dana is a person. MSP Admin names a role. |
+| Service requests and surveys | Answer mapping, Publish validation and Add tab name controls. The form builder and survey creation paths save the rating defaults as authored text. Both sets keep “Very Poor”, “Below Average”, “Above Average” and “Very Good”. The example rating list mirrors those values. |
+| Workflows | JSON Schema names the standard. Ada Lovelace and the example roles are names. Delete and Backspace are keys. Workflow control panel, Form builder, Advanced, Try, Catch, Then, Else, Run, Transform and its listed actions, List, Quick ask, Settings and Insert field identify controls or steps. A new sentence follows the issues placeholder. |
+| Other languages | Localised references retain the first word of the named control. Keyboard keys, units such as French “Go”, inflected names, Polish forms of address and Italian “Le” follow local usage. |
+
+### Workflow names outside the locale files
+
+The shared catalog now matches the English labels for the Data store group,
+seven nodes and 18 actions. The designer recognises both the older English
+defaults and the displayed labels when changing an action. It leaves custom
+names alone. No saved workflow is rewritten.
+
+The 147 action names below still appear in title case in search and action
+lists. They have no `designer.actions` label in `msp/workflows`. The runtime
+uses them as saved step names, so changing them requires tracking their old
+defaults too. This card limits that change to actions with translated labels.
+The files are under `shared/workflow/runtime/actions` and its
+`businessOperations` directory.
+
+| Source | Action names kept |
+|---|---|
+| `activities.ts` | Find Activity Group, Add to Activity Group, Remove from Activity Groups |
+| `assets.ts` | Find Tickets for Asset |
+| `clients.ts` | Find Client, Search Clients, Create Client, Edit Client, Archive Client, Delete Client, Duplicate Client, Add Tag to Client, Assign Client to Ticket, Add Note to Client, Add Interaction to Client |
+| `contacts.ts` | Find Contact, Search Contacts, Create Contact, Edit Contact, Deactivate Contact, Delete Contact, Duplicate Contact, Add Tag to Contact, Assign Contact to Ticket, Add Note to Contact, Add Interaction to Contact, Add Contact to Client, Move Contact to Client |
+| `crm.ts` | Create Activity Type, Update Activity Status, Create Quote, Add Quote Item, Create Quote from Template, Find Quotes, Submit Quote for Approval, Convert Quote, Tag CRM Activity, Create Activity Note, Find CRM Activities, Update CRM Activity, Schedule CRM Activity, Send Quote |
+| `email.ts` | Send Email |
+| `inventory.ts` | Get Inventory Availability, Find Inventory Units, Adjust Inventory Stock, Create Purchase Order Draft |
+| `notifications.ts` | Send In-App Notification |
+| `opportunities.ts` | Create Opportunity, Generate Opportunity Suggestions, Find Opportunities, Update Opportunity, Set Opportunity Next Action |
+| `projects.ts` | Create Project Task, Find Project, Search Projects, Find Project Phase, Search Project Phases, Find Project Task, Search Project Tasks, Update Project, Update Project Phase, Update Project Task, Move Project Task, Assign Project Task, Duplicate Project Task, Delete Project Task, Delete Project Phase, Delete Project, Link Ticket to Project Task, Add Tag to Project, Add Tag to Project Task |
+| `scheduling.ts` | Assign User (Schedule Entry), Create Schedule Entry, Find Schedule Entry, Search Schedule Entries, Reschedule Entry, Reassign Entry, Cancel Entry, Complete Entry |
+| `tags.ts` | Add Tags, Remove Tags |
+| `tickets.ts` | Create Ticket, Add Ticket Comment, Update Ticket Fields, Assign Ticket, Close Ticket, Link Ticket Entity, Find Ticket Linked Entities, Add Ticket Attachment, Find Ticket |
+| `time.ts` | Create Time Entry, Summarize Time Entries, Find Time Billing Blockers, Validate Time Entries, Submit Time Sheet, Approve Time Sheet, Request Time Sheet Changes, Reverse Time Sheet Approval, Add Time Sheet Comment, Find or Create Time Sheet, Get Time Sheet, Find Time Sheets, Set Time Entry Approval Status, Request Time Entry Changes, Get Time Entry, Find Time Entries, Update Time Entry, Delete Time Entry |
+| `registerEmailWorkflowActions.ts` | Parse Email Reply, Find Ticket by Reply Token, Find Ticket by Thread, Resolve Existing Ticket, Find Contact by Email, Resolve Ticket Defaults, Resolve Ticket Context, Create Ticket from Email, Create Ticket + Initial Comment, Create Comment from Email, Create Comment from Parsed Email, Process Email Attachment, Process Email Attachments (Batch), Convert HTML to Blocks, Create Human Task (Email Failure), Send Ticket Acknowledgement, Create Client from Email, Get Client by ID, Create or Find Contact, Save Email-Client Association |
+| `registerTransformActions.ts` | Compose Text, Regex Match, Regex Extract, Regex Replace, Truncate Text, Concat Text, Replace Text, Split Text, Join Text, Lowercase Text, Uppercase Text, Trim Text, Coalesce Value, Build Object, Pick Fields, Rename Fields, Append Array, Build Array |
+
+### German labels for human review
+
+Only the six approved wording changes were translated. Review the following
+capitalisation separately. German nouns and nominalised verbs keep capitals.
+
+| Namespace and key | Text to review |
+|---|---|
+| `msp/assets:assetDashboardClient.filters.rmmManaged.managed` | RMM Verwaltet |
+| `msp/assets:assetMetricsBanner.securityStatuses.missingPatches` | {{count}} Fehlende Patches |
+| `msp/assets:assetMetricsBanner.openTickets.active` | [{{count}} Aktiv] |
+| `msp/assets:securityPatchingPanel.patchStatus.missingPatches` | - {{count}} Kritisch OS Patches fehlen. |
+| `msp/service-requests:editor.execution.itilImpact` and `itilUrgency`, options 2 and 4 | Mittel-Hoch and Mittel-Niedrig |
+| `itilImpact`, options 1, 2, 4 and 5, and `itilUrgency`, option 4 | Check Kritische, Wichtige, Minimale, Keine and Geringfügige inside the parentheses. |
+| `msp/schedule:availabilitySettings.exceptions.form.user.label` and `features/appointments:step1.ticketLabel` | Check Optional inside the parentheses. |
+| `msp/workflows:schedules.dialog.fields.nonBusinessDaysOnly` | Confirm the compound noun in “Nur Nicht-Werktage”. |
+
+### Wording for human review
+
+Portuguese still refers to Tanium as “Tânio” in the asset vitals panel and
+Teams as “Equipes” in the tab title. The portal sign-in link reads “Acesse o
+portal entrar”. These translations need a wording review separate from casing.
+
+## UI tightening
+
+Follow-up series: controls and gaps in the MSP app are too large for the amount of
+data on a screen. The rules and values are in
+[Sizes and spacing](../ui/design_guidelines.md#sizes-and-spacing).
+
+| Card | Scope | Status |
+|---|---|---|
+| 1 | Named sizes and spacing steps for the whole product, shared controls and both shells read them, and five screens reworked: ticket list, ticket page, client list, billing settings, Add client dialog | Implemented |
+| Settings layout | General, Users, Teams, Language, Appearance, Client portal, Price books, Pricing policies, Time entry, Notifications, Email, Experimental features, and the page frame of every settings tab | Implemented |
+| Settings layout A | Work management: Ticketing, Tags, SLA, Projects, Assets, Interactions, Opportunities | Implemented |
+| Settings layout B | Data and integration: Secrets, Imports and exports, Integrations with Entra, Extensions, MCP server | Implemented |
+| Settings layout C | Profile, account, Security and License in the MSP app; company settings, profile and account in the client portal | Implemented |
+| Tables 1 | Which columns stay in a narrow table, and the hidden-columns notice in the header row | Implemented |
+| Tables 2 | Column widths and how spare space is shared | Planned |
+| Others | Remaining screens, and the burn-down of sizes that screens set themselves | Planned |
+
+### Chosen values
+
+- Spacing follows how closely two things belong together: 4 inside a pair, 8 from a row to
+  what it heads, 12 between fields and between blocks.
+- Controls are 34 px, on touch screens 40 px. The top bar is 55 px (operator, 2026-12-26,
+  after 32 and 49 were tried in the app).
+- One set of sizes for the MSP app, the client portal and the public pages (operator,
+  2026-12-25). An earlier version had a second, roomier set and a list of pages that joined the
+  tighter one; both are gone.
+- When a screen's own size disagrees with the shared one, the shared one wins and the
+  screen's override is deleted.
+- Settings sections put the title and description at the left and the controls at the
+  right, tables included. The heading stands above only when a table hides a column at the
+  right in a 1440 px window, or for two panes side by side.
+- Dropdowns, pickers, dates and number fields have one width in every settings group,
+  `--ui-short-control-width` (operator, 2026-12-26). `SettingsSection` sets it. Cards B and C
+  delete the width classes on such controls when they move a screen.
+- A settings page has no card around all its groups. The title and the sentence of that card
+  are the page title and subtitle (operator, 2026-12-26).
+- The ticket title that appears on scroll stands in the top row, not on a line of its own. It
+  takes the width that is left, and a narrow row does not show it.
+- Client cards stand in `CardColumns`, 12, 24, 36 or 48 to a page. The other card grids take it
+  in the list pages card.
+- The side menus of the MSP app and the client portal have identical paddings (operator,
+  2026-12-24). Both read `packages/ui/src/components/sideMenu.tsx`.
+- A shared `Card` part has the same padding and title gap on every screen, and a screen
+  cannot override them. This card removed five such overrides: the error and loading cards
+  in `ClientDashboard`, the error card in `ClientDevicesPage`, and the tile headers in
+  `AccountingIntegrationsSetup` and `TelephonyIntegrationSettings`.
+
+### Visible mismatches left
+
+| What | Where |
+|---|---|
+| Pages outside the five have the shared controls, cards and page edge, but keep the gaps they set themselves. Pages that add their own `p-6` stand 36 px from the menu | Every other page of the MSP app, the client portal and the public pages, until its card |
+| Drawer padding is 24 px | `Drawer`: the screens inside are laid out for it |
+| About 310 buttons set their own height, almost all of them 32 px or less, or `h-auto` | Across the packages. About 100 are the 32 px icon button of a table row or a card heading, which has no field beside it. The 32 px ones in a row of controls now take the step |
+| 300 to 400 shared controls and cards set their own padding | Across the packages |
+| 27 `CardContent` elements set `pt-6`, so the card has 24 px above its content and 12 px below. Without a `CardHeader` they need the card step at the top | `git grep -E '<CardContent[^>]*pt-6'`: co-managed, licence, migration, telephony, inbound email and knowledge base screens, among others |
+| About 100 sizes set by a screen have no effect, before and after this card | `Input`, `TextArea`, `Card` parts, `TreeSelect`, `CustomTabs`: the shared class wins |
+| Raw `<button>` elements don't read the variables | The `ui-raw-button` entries in the chrome baseline |
+| Loading placeholders of 36 to 40 px stand in for 34 px fields | `h-9` and `h-10` skeletons in the screens |
+| Card grids with holes under short cards | Every grid of cards but the client list. In Firefox the client list too |
+| Documents still offers 9, 18, 27 or 36 cards to a page | `Documents` |
+| Own control sizes | Extension iframes |
+
+### Settings screens and tabs
+
+91 screens and tabs, all moved. Security (10 tabs) and License moved in card C and are not
+in the 91.
+
+| Area | Screens and tabs | Moved | Card |
+|---|---|---|---|
+| Billing: general, cost rates, numbering, payments | 4 | 4 | 1 |
+| Billing: price books, pricing policies | 2 | 2 | Settings layout |
+| General, Users, Teams, Language, Appearance, Client portal | 6 | 6 | Settings layout |
+| Time entry: time period settings, time periods | 2 | 2 | Settings layout |
+| Notifications: settings, email templates, email branding, email categories, telemetry, internal categories | 6 | 6 | Settings layout |
+| Notifications, second copy at `/msp/settings/notifications` | 5 | 5 | Settings layout |
+| Email: inbound, outbound, quarantine queue | 3 | 3 | Settings layout |
+| Experimental features | 1 | 1 | Settings layout |
+| Ticketing 7, Tags 1, SLA 5, Projects 4, Assets 1, Interactions 2, Opportunities 4 | 24 | 24 | A |
+| Secrets 1, Imports and exports 2, Extensions 5, MCP server 1 | 9 | 9 | B |
+| Integrations 10, Entra 1 | 11 | 11 | B2 |
+| MSP profile 8, MSP account 1, portal company settings 4, portal profile 4, portal account 1 | 18 | 18 | C |
+
+The heading stands above the content on Price books, Pricing policies, Email branding and
+the quarantine queue. The lists on Users and Teams stand on the page without a card, because
+the title of their card became the page title.
+
+In card C the heading stands above on Keyboard shortcuts (two panes), the lists in Policies,
+Service principals, the API keys of all users, and User management in the client portal.
+Their tables hide a column at the right in a 1440 px window. Pages of the MSP main menu use
+`SettingsPageFrame edge="bottom"` and pages of the client portal `edge="shell"`, because the
+shell already gives the rest of the page edge. The co-managed customer shell gave none, so it
+now gives the same edge as the other MSP shells, to all its pages. `/msp/add-ons` shows the
+groups of Account management and has the same frame; it is not one of the counted screens.
+Left out of card C:
+
+- the calendar connections group on the Calendar tab of the profile, which is the Integrations
+  screen. It moved in card B2
+- the co-managed seat pool tile on Account management, shared with the co-managed screens
+
+#### Card A: work management
+
+Page titles. The menu, the breadcrumb and the browser tab keep their short names. A sentence
+under each title says what the page is for (operator, 2026-12-26).
+
+| Page | Title before | Title now | Sentence |
+|---|---|---|---|
+| Ticketing | Admin settings, with "Ticket settings" under it | Ticket settings | New |
+| Tags | Tags | Tag settings | Moved from the screen |
+| SLA | SLA settings | SLA settings | Unchanged |
+| Projects | Projects, with "Project settings" under it | Project settings | New |
+| Assets | Assets | Asset settings | New |
+| Interactions | Interactions, with "Interaction settings" under it | Interaction settings | New |
+| Opportunities | Opportunities | Opportunity settings | New |
+
+What each of the 24 became:
+
+| Screen or tab | Groups | Table |
+|---|---|---|
+| Ticketing: Display | Default reply visibility, response state tracking, ticket display preferences (with list columns and tags); one Save | |
+| Ticketing: Ticket numbering | Number format | |
+| Ticketing: Boards | Boards | 7 columns, heading above |
+| Ticketing: Priorities | Priorities | At the right |
+| Ticketing: Categories | Categories | At the right |
+| Ticketing: Checklist templates | Checklist templates | 6 columns, at the right |
+| Ticketing: External systems | Two groups | At the right |
+| Tags | Display on chips, with a part each for contacts and clients | |
+| SLA: Policies | SLA policies | At the right |
+| SLA: Business hours | Business hours | At the right |
+| SLA: Pause rules | Two groups | |
+| SLA: Escalation | Escalation managers | 4 columns, at the right |
+| SLA: Dashboard | Not a setting: tiles and charts on the shared gaps | |
+| Projects: Project numbering | Number format | |
+| Projects: Project statuses | Project statuses | At the right |
+| Projects: Task statuses | Task statuses | A list to drag, no table |
+| Projects: Task priorities | Priorities | At the right |
+| Assets | Types, statuses, numbering, client prefixes, tag audit, checkout, remote access links | 4 tables, at the right |
+| Interactions: Types | Interaction types | At the right |
+| Interactions: Statuses | Interaction statuses | 5 columns, at the right |
+| Opportunities: Stages and steps | Stages and steps, follow-up reminders | |
+| Opportunities: Suggestions | Suggestion sources | |
+| Opportunities: Numbering | Number format | |
+| Opportunities: Email drafting | Email drafting | |
+
+Boards is the only list with its heading above: at the right two of its seven columns hide.
+The counts come from `computeColumnFit` at 790 and 1124 px, with English and German titles,
+not from a browser. Columns that had no `minWidth` now have one.
+
+Left as they were: the inside of the board editor, the SLA policy form and the schedule
+details. They no longer stand in a card, or in a card inside a card.
+
+`NumberingSettings` draws its own group. A caller that is a group itself passes `fieldsOnly`:
+Billing numbering and the asset numbering group.
+
+Card B: the heading stands above the content on Saved connections (6 columns), Exports (7) and
+Allowed download hosts (5). In a 1440 window they do not fit at the right in every language. The
+lists of Secrets and Extensions stand on the page without a card. The page of one import and of
+one export has one title now; its panels are as they were.
+
+#### Card B2: integrations
+
+| Where | Title before | Title now |
+|---|---|---|
+| Integrations, page | Integrations, with the tab name in a grey box under it | Integration settings, with the sentence of the open tab |
+| Menu, breadcrumb, browser tab | Integrations | Integrations |
+| Entra setup | Integrations, then Set up Microsoft Entra | Set up Microsoft Entra |
+| Entra console | Integrations, then Microsoft Entra | Microsoft Entra |
+
+A tab with a choice of providers opens on a list with no provider open (operator, 2026-12-27).
+`ProviderList` draws it: one row per provider, or two cards on the Providers tab. `ProviderHeader`
+above an opened provider says its name and state, so its first group is called Overview or
+Connection and not the name again.
+
+What each of the 11 became:
+
+| Screen or tab | Groups | Heading above |
+|---|---|---|
+| Accounting | List of five, then the groups of the provider | Mapping groups, onboarding wizard |
+| RMM | List, then the groups of the provider | Tactical 6 columns, Xcitium 5, NinjaOne 7, Huntress 7, Tanium 6, Level 6, Datto 6, UniFi 5 and 7. Action1 has 4 and stands at the right |
+| IT documentation | Hudu: connection, and one group per manager | |
+| Communication | Teams, 3CX, Yeastar, Zoom Phone, Teams Phone | Teams audit log 6, Teams delivery log 6 |
+| Calendar | The two ways to add one, and one group per calendar | |
+| Identity | Microsoft Entra, with its state and a link to its page | |
+| Sales and quoting | Salesbuildr: connection, mapping, sync | |
+| Providers | Google, Microsoft | |
+| Payments | Stripe, with the customer import | |
+| Marketplace | Totals, and one group per connection | Inspection, 7 columns |
+| Entra | Setup: one group per step. Console: one or more per tab | Tenant mapping 9, history 7, clients 5, review queue |
+
+The column counts were judged from the widths in the code, not measured in a browser.
+The Calendar tab of the profile shows the same groups as Integrations: Calendar.
+
+Left as they were: the inbound email screen, single sign-on, tax import and CSV export panels,
+the call log of a phone provider, and all dialogs.
+
+Smaller follow-ups:
+
+- Fold `/msp/settings/notifications` into the Notifications tab. They show the same components.
+- Use one way of saving per screen. Billing general and Client portal save some groups on
+  change and others with a button.
+- Derive the settings menu and the tab registry from one list
+  (`settings-tabs-twice` in the [ledger](leverage-ledger.md)).
+
+### Tables: which columns stay
+
+The rule is in [Tables: which columns stay](../ui/design_guidelines.md#tables-which-columns-stay).
+The operator asked on 2026-12-28 for an order on every table, by what is most essential in it, so
+every table is listed below, not only the four proof screens.
+
+The proof screens and why:
+
+| Screen | Never leaves | Leaves first, then to the right | Why |
+|---|---|---|---|
+| Ticket list | Checkbox, title, row menu | Columns that are off by default, board, contact, priority, due date / SLA, assigned to, client, status | People scan it for what is open, for whom and who has it. The board is usually already the filter |
+| Clients | Checkbox, name, row menu | Created, URL, type, address, tags, account manager, phone | It is opened to reach a client: phone and account manager answer that |
+| Finalized invoices | Checkbox, invoice number, row menu | Auto-pay, accounting sync, finalized date, status, amount, client | Whose invoice and how much. Auto-pay is empty for most clients |
+| Xero bulk item mapping | Save, Alga service, Ignore, status | Extra fields, map to, Xero target | The target is what the grid is for. Save and Ignore are the only way to act on a row, and status is the only place that says why a row wasn't saved |
+
+Visible changes on every table:
+
+- The strip "6 columns hidden. Show all" is gone. The button "+6 →" in the header row replaces it, on a
+  pale purple fill like the strip had.
+- After "Show all", a table that has room for all its columns shows no notice. Before, the strip stayed.
+- Columns that hide are no longer the ones without a set width, but the ones the order names.
+- Row actions stay in every language. On about 90 tables, by a text scan, they stayed only in English.
+- A checkbox column with a set width and its record name stay together at phone width.
+
+Changes on single screens:
+
+- Xero bulk item mapping has no size list of its own any more. Its columns have a `minWidth`, as in
+  other settings tables, and the two checkbox columns are 72 px. All six columns fit from 714 px
+  (824 before). The four that never leave need 374 px, so at phone width the grid scrolls sideways
+  to status, with Ignore still in view.
+- The checkbox column of the draft and finalized invoices is 50 px, as its screen always asked. The
+  table made it 96.
+- A title column may shrink to 140 px (180 before), so the ticket list fits a 390 px window.
+- The client's ticket tab uses the order of the ticket list.
+
+Left as it is:
+
+- Finalized invoices at 390 px scroll sideways: the list shares its row with the invoice preview
+  (operator, 2026-12-28).
+- The task lists of projects, project templates and the client portal are not `DataTable`s and keep
+  their own hidden-columns row.
+- Extension iframes use the table of `packages/ui-kit`.
+
+#### Every table and its order
+
+Read from the column definitions on 2026-12-28. "Row actions" says how the table knows that column:
+**marked** with `keep: 'always'`, by its **id**, or — when there is none. No table depends on the
+English word any more.
+
+**assets**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `AssetDashboardClient` | Checkbox, Name | Details, Import source, Group, Manufacturer, Model, Location, Tag, Patching, Coverage, Type, Assigned to, Due, Held by, Status, Agent, Client | id |
+| `AssetAuditDetail` | Asset | Marked at, Method, Type, Marked by, Serial / tag, Result | marked |
+| `AssetAuditsList` | Audit | Shared, Started by, Expected, Present, Completed, Started, Location, Unexpected, Missing, Status, Client | — |
+| `CheckoutLedger` | Item | Source, Note, Acceptance, Checked in, Checked out, Client, Due, Holder | — |
+| `CustodyQueue` | Asset | Purpose, Location, Ticket, Days held, Follow up, Holder, Client, Next action | marked |
+| `LicenseDetail` | Holder | Note, Checked out, Expected check-in | marked |
+| `LicensesList` | License | Expires, Client, Seats | marked |
+| `AssetNumberingSettings` | Client | Prefix | id |
+| `AssetStatusesManager` | Drag handle, Status | Built-in, In use, Lifecycle | id |
+| `AssetTypesManager` | Name | Order, Fields, Identifier | id |
+| `RemoteAccessLinksManager` | Checkbox, Button label | URL template | id |
+| `SoftwareInventoryTab` | Name | Install date, Publisher, Version | marked |
+
+**auth**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `PermissionsMatrix` (role) | Resource | Special actions, Delete, Update, Create, Read | — |
+| `PermissionsMatrix` (resource) | Role | Special actions, Delete, Update, Create, Read | — |
+| `RoleManagement` | Role name | Description, Portal | id |
+
+**billing**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `ErroredSyncOpsDialog` | Item | Export batch, When, Operation, Error | — |
+| `AutomaticInvoices` (ready) | Checkbox, Client / group | Service period, Amount, Status | — |
+| `AutomaticInvoices` (history) | Client | Cadence source, Assignment scope, Invoice window, Service period, Invoice | marked |
+| `BillingCycles` | Client | Contract, Anchor, Current billing cycle | marked |
+| `ContractLines` (contractLine) | Contract line name | Is custom, Billing frequency, Contract line type | marked |
+| `ContractLines` (planService) | Service name | Unit of measure, Custom rate, Quantity | id |
+| `CreditApplicationUI` | Amount available, Select | Created, Expiration | marked |
+| `FixedContractLinePresetServicesList` | Service name | Billing method, Category, Pricing, Default rate, Quantity | marked |
+| `FixedContractLineServicesList` | Service name | Category, Billing method, Default rate, Quantity | marked |
+| `InactiveLineWorkNotices` | Client | Technician, Service, Work date, Quantity, Contract line | — |
+| `InvoiceTemplates` | Template name | Type, Default | marked |
+| `LateHourlyTimeNotices` | Client | Closed service period, Service, Technician, Work date, Status, Hours | — |
+| `UsageTracking` | Client | Contract line, Usage date, Quantity, Service | marked |
+| `ContractLinesOverview` | Contract line name | Billing frequency, Contract line type | marked |
+| `GenericContractLineServicesList` | Service name | Derived config type, Billing method, Service type, Unit of measure, Custom rate, Quantity | marked |
+| `ClientContractsTab` (clientContract) | Client | Source template, PO, Billing frequency, Start date, End date, Status, Contract name | marked |
+| `ClientContractsTab` (upcomingRenewal) | Client | Type, Renewal draft, Renewal, Days until due, Status, Decision due, Contract | marked |
+| `ClientContractsTab` (lapsedAutoRenew) | Client | Renewal draft, Days since end, Term ended, Contract | marked |
+| `ContractDetail` | Invoice #, Preview | Invoice date, Due date, Status, Amount | marked |
+| `Contracts` (template) | Contract name | Description, Status | marked |
+| `Contracts` (clientContract) | Client | Source template, Start date, End date, Status, Contract name | marked |
+| `Contracts` (Drafts) | Contract name | Created, Last modified, Client | marked |
+| `PricingSchedules` | Effective date | Notes, End date, Applies to, Custom rate | marked |
+| `TemplatesTab` | Template name | Description, Status | marked |
+| `DocumentTemplatesPage` | Name | Source, Default, Class | marked |
+| `DraftsTab` | Checkbox, Invoice number | Quickbooks sync, Invoice date, Due date, Status, Amount, Client | marked |
+| `FinalizedTab` | Checkbox, Invoice number | Auto-pay, Quickbooks sync, Finalized date, Status, Amount, Client | marked |
+| `ProjectBillingReviewTab` | Checkbox, Project | Trigger, Days waiting, Description, Client, Amount | marked |
+| `QuoteApprovalDashboard` | Quote # | Quote date, Valid until, Status, Title, Amount, Client | — |
+| `QuoteDocumentTemplatesPage` | Name | Source, Default | marked |
+| `QuoteTemplatesList` | Title | Created, Currency, Items | marked |
+| `quotes/QuotesTab` | Quote # | Date, Title, Status, Total, Client | marked |
+| `ContractReports` (revenue) | Contract | Status, Total billed (YTD), Monthly recurring, Client | — |
+| `ContractReports` (expiration) | Contract | Auto-renew, Monthly value, Days until expiration, End date, Client | — |
+| `ContractReports` (bucketUsage) | Client | Valid from, Status, Rate / hr, Remaining value, Expires, Overage, Utilization, Total hours, Used hours, Remaining, Contract, Service | — |
+| `ProfitabilityReport` | Client, agreement or ticket | Attribution, EHR, Hours, Material cost, Labor cost, Margin %, Revenue, Margin | — |
+| `SpendByBillingProfileReport` | Billing profile | Charges, Tax, Net, Fell back to default, Change, Total | — |
+| `CreditsTable` | Client | Description, Status, Expires, Balance | marked |
+| `HourBlocksSection` | Block | Source, Expiration, Value, Status, Remaining | marked |
+| `ExternalTaxBatchImportDashboard` | Invoice | Created, System, Amount, Client | marked |
+| `CostRatesSettings` | User | Effective to, Effective from, Status, Hourly cost | marked |
+| `PriceChangeRolloutDialog` | Client | Delta, Line, Contract, Rate at date, New | — |
+| `ProductsManager` | Checkbox, Product | Label, Tax rate, Type, Category, SKU, Active, Pricing | marked |
+| `RateReviewDialog` | Checkbox, Contract | Confidence, Current rate, Catalog rate, Proposed | — |
+| `ServiceCatalogManager` | Checkbox, Service name | Contracts, Tax rate, Unit, Service type, Billing method, Pricing | marked |
+| `ServiceCategoriesSettings` | Name | Order, Description | marked |
+| `ServiceTypeSettings` | Name | Order, Description | marked |
+| `TaxComponentEditor` | Name | Seq, Date range, Compound tax, Rate | id |
+| `TaxHolidayManager` | Start date | Status, Description, End date | id |
+| `TaxRegionsAndRates` | Row arrow, Region | Rates, Current rate | id |
+| `TaxThresholdEditor` | Min amount | Max amount, Rate | id |
+
+**client-portal**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `AppointmentsPage` | Service | Technician, Status, Date & time | marked |
+| `ClientDevicesPage` | Name | Updated, Location, Type, Assigned to, Status | marked |
+| `ClientEquipmentPage` | Name | Quantity, Held by, Acceptance, Due back | — |
+| `HoursByServiceTab` | Service | Service type, Hours | — |
+| `InvoicesTab` | Invoice # | Invoice date, Status, Amount | marked |
+| `billing/QuotesTab` | Quote # | Date, Title, Status, Amount | — |
+| `UsageMetricsTab` | Service | Unit of measure, Quantity | — |
+| `ClientCheckoutLedgerPage` | Item | Returned, Checked out, Type, Qty, Held by, Expected back, Status | — |
+| `ProjectsOverviewPage` | Project name, Details | Project #, Start date, End date, Status | marked |
+| `ClientAuditReportDetail` | Device | Location, Type, Serial / tag | — |
+| `ClientAuditReportList` | Location | Devices not expected here, Devices found, Devices not found, Audited | — |
+| `ClientWarrantyReport` | Device | Location, Type, Serial / tag, Time remaining, Warranty ends | — |
+| `UserManagementSettings` | First name | Phone, Last login, Roles, Status, Email, Last name | id |
+| `TicketList` | Title | Priority, Due date, Assigned to, Last updated, Status | — |
+
+**clients**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `ClientChecklistsTab` | Name | Items, Status | — |
+| `ClientContractAssignment` | Contract name | Billing profile, Description, Contract lines, Start date, Renewal, End date, Status | marked |
+| `ClientContractLineDashboard` (invoice) | Invoice number | Invoice date, Due date, Status, Balance due, Amount | — |
+| `ClientContractLineDashboard` (hours) | Service | Hours | — |
+| `ClientContractLineDashboard` (usage) | Service | Unit, Quantity | — |
+| `ClientEquipmentTab` (salesOrder) | Order number | Ordered, Amount, Status | — |
+| `ClientEquipmentTab` (equipment) | Product, Asset | SKU, Delivered, Serial number | marked |
+| `ClientEquipmentTab` (rma) | RMA number | Opened, Serial number, Product, Status | — |
+| `ClientsImportDialog` | Client name | Row, Exists, Email, Issues, Status | — |
+| `ClientsList` | Checkbox, Name | Created, URL, Type, Address, Tags, Account manager, Phone | marked |
+| `ServiceCatalog` | Service name | Unit of measure, Category, Default rate | marked |
+| `ClientSoftwareView` | Title | Versions, Last seen, Assets | — |
+| `ClientContactsList` | Checkbox, Name | Portal invitation, Location, Role, Phone number, Email | id |
+| `Contacts` | Name | Created, Tags, Location, Phone number, Email, Client | id |
+| `ContactsImportDialog` | Name | Row, Exists, Email, Issues, Status | — |
+| `OverallInteractionsFeed` | Title | Status, User, Contact, Date, Client | — |
+
+**ee**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `Schedules` | Schedule | Last error, Last fire, Trigger type, Workflow, Next fire / run at, Status | marked |
+| `WorkflowList` | Checkbox, Name | Version, Last modified, Trigger, Status | id |
+| `ClientMarketplaceAllocationsPanel` (pool) | Product | Attribution source, Effective window, Shared pool, Status, Attributed quantity | — |
+| `ClientMarketplaceAllocationsPanel` (subscription) | Product | Term, Provider, Status, Subscription, Attributed quantity | — |
+| `MarketplacePriceBookPreviewPanel` | Product | Row, Source of authority, Suggested retail, Supplier offer, Wholesale cost, MSP sell price (catalogue) | — |
+| `MarketplacePricingPoliciesPanel` | Policy | Version, Cost authority, Repricing timing, Status, Rule | marked |
+| `ProductMarketplacePanel` | Offer / SKU | Source of authority, Vendor, Term, Effective wholesale cost | marked |
+| `ServicePrincipalKeysDialog` | Description | Last used, Expires, Status | marked |
+| `ServicePrincipalsSettingsTab` | Name | Created by, Last used, Act-as, Type, Active keys, Roles, Status | marked |
+| `Extensions` | Extension | Domain, Author, Version | marked |
+| `Action1IntegrationSettings` | Action1 organization | Last sync, Match user to contact, Alga client | — |
+| `DattoRmmIntegrationSettings` | Datto site | Billing profile, Default contact, People, Auto-sync, Alga client | — |
+| `EntraTenantMappingTable` | Entra tenant | Primary domain, Default role, Provisioning mode override, Portal access group, Suggested client, Status, Select client | marked |
+| `LevelIoIntegrationSettings` | Level group | Billing profile, Default contact, People, Auto sync, Mapped client | — |
+| `SalesbuildrIntegrationSettings` | Type | Finished, Checked, Conflicts, Sent, Need attention, Result | — |
+| `TaniumIntegrationSettings` | External scope | Billing profile, Default contact, People, Auto sync, Mapped client | — |
+| `UniFiCredentialsPanel` | Key | Last checked, Consoles reached, Type, Last error, Status | marked |
+| `UniFiIntegrationSettings` | UniFi site | Default contact, Reached by, Auto sync, Mapped client | — |
+| `XcitiumDeviceBrowser` | Checkbox, Device | Enrollment owner, Operating system, Alga asset, Status | — |
+| `XcitiumIntegrationSettings` | Xcitium company | Last import, Match owner to contact, Alga client | marked |
+| `EntraClientsTab` | Client | Users, Last sync, Result | marked |
+| `EntraConsole` | Client | Made inactive, Changed, Created, Linked, Result | — |
+| `EntraDiagnosticsDialog` | Client, Details | Tenant, Remedy, Status | marked |
+| `EntraHistoryTab` | When | Succeeded, Clients, Trigger, Scope, Failed, Result | — |
+| `huntress/OrganizationMappingManager` | Huntress organization | Billing profile, Default contact, People, Status, Create tickets, Alga client | — |
+| `ninjaone/OrganizationMappingManager` | NinjaOne organization | Billing profile, Default contact, People, Status, Auto-sync, Alga company | — |
+| `SalesbuildrMappingManager` | AlgaPSA record | Status, Salesbuildr record | marked |
+| `SalesbuildrOrdersTable` | Order | Received, Status | marked |
+| `PolicyManagement` | Bundle | Type, Updated, Assignments, Status | marked |
+| `SsoBulkAssignmentForm` | Checkbox, Email | Last login, Status, Name, Linked providers | — |
+| `WorkflowEventList` | Event | Payload, Schema, Correlation, Matched run, Created, Status | — |
+| `WorkflowLaunchSkipsDrawer` | Received | Message, Reason, Event | — |
+| `WorkflowRunDetailsPanel` (log) | Timestamp | Correlation, Event, Step, Level, Message | — |
+| `WorkflowRunDetailsPanel` (audit) | Timestamp | Details, User, Operation | — |
+| `WorkflowRunDetailsPanel` (stepTimeline) | Step path | Next retry, Attempt, Started, Type, Duration, Error, Status | marked |
+| `SmartSearchResults` | Match, plus those of the list searched | As the list searched | marked |
+
+**integrations**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `AccountingMappingBulkGrid` | Save, Alga service, Ignore, Status | Extra fields, Map to, Xero target | — |
+| `AccountingMappingModuleView` | Alga record | Extra fields, External record | marked |
+| `InboundQuarantineQueue` | Subject | Ticket, Mailbox, Status, Received, Reason, Sender | marked |
+| `RmmUserContactMappingPanel` | Signed-in user | Devices, Matched by, Contact | — |
+| `TacticalRmmIntegrationSettings` | Tactical organization | Billing profile, Default contact, People, Auto-sync, Alga client | — |
+
+**inventory**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `ClientStockPoolsSection` | Product | Checked out, Location, On hand | marked |
+| `CycleCountsManager` | Location | Started, Progress, Status | marked |
+| `GhostUsageReport` | Ticket # | Category, Board, Assigned to, Closed by, Closed, AI verdict, Client, Title | marked |
+| `InventoryValueReport` | Product | Unit cost, Location, Quantity, Value | — |
+| `LoanersManager` | Serial | Contact, Loaned, Product, Due, Client | marked |
+| `MarginReport` | Product | Qty sold, COGS, Margin %, Revenue, Margin | — |
+| `PurchaseOrdersManager` | PO number | Expected, Received, Amount, Status, Vendor | marked |
+| `RmaManager` (case) | RMA # | Ticket, Type, Credit at stake, Returned unit, Vendor, Return by, Client, Status | marked |
+| `RmaManager` (dead) | RMA # | Client, Returned unit, Days remaining, Due date, Credit at stake, Vendor | — |
+| `SalesOrdersManager` | SO number | Currency, Invoice mode, Invoiceable, Fulfillment, Amount, Status, Client | marked |
+| `StockLocationsManager` | Name | Assigned to, Type, Status, Stock | marked |
+| `StockLocationsManager` (stock) | Product | SKU, On hand, Available | — |
+| `StockOverview` | Checkbox, Product | SKU, Status, Available | marked |
+| `StockOverview` (level) | Location | On hand, Available | — |
+| `StockUnitsManager` | Serial number | MAC address, Unit cost, Warranty expires, Client, Location, Status, Product | marked |
+| `TransfersManager` | From | Received, Dispatched, Status, To | marked |
+| `VendorBillsManager` | Bill # | PO, Due, Status, Total, Vendor | marked |
+| `VendorsManager` | Vendor | Payment terms, Status, Contact, Email | marked |
+| `WriteOffsReport` (user) | User | Events, Found / added, Written off, Net | — |
+| `WriteOffsReport` (row) | When | By, Reason, Location, Type, Value, Qty, Product | — |
+
+**jobs**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `JobHistoryTable` | Job name | Created, Completed, Started, Status | — |
+| `RecentJobsDataTable` | Job name | Duration, Ended, Started, Status | — |
+
+**marketing**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `CampaignsList` | Name | End, Start, Status | marked |
+| `CaptureFormsList` | Name | Slug, Campaign, Capture URL, Status | marked |
+| `ChannelsList` | Name | Active, Handle / URL, Platform | marked |
+| `ContentLibrary` | Title | Updated, Variants, Campaign | marked |
+| `PostsQueue` | Content | Campaign, Channel, Scheduled, Status | marked |
+| `SequencesView` | Contact | Next send, Progress, State | marked |
+
+**msp-composition**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `MspClientAssets` (group) | Name | Location, People, Members, Kind | — |
+| `MspClientAssets` | Name | Location, Patching, Coverage, Held by, Agent | — |
+| `MspClientTickets` | Title | Columns off by default, Board, Contact, Priority, Due date / SLA, Assigned to, Status | — |
+| `MspContactTickets` | Title | Columns off by default, Board, Contact, Priority, Due date / SLA, Assigned to, Client, Status | — |
+
+**notifications**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `EmailTemplates` | Name | Language, Subject | marked |
+| `InternalNotificationCategories` | Name | Description, Default for users, Priority, Enabled | marked |
+| `NotificationCategories` | Name | Description, Default for users, Enabled | marked |
+
+**opportunities**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `PipelineList` | Deal | Owner, One-time, Confidence, Next action, Recurring, Stage | — |
+| `QueueActionsTable` | Next action | Value, Due, Client | marked |
+| `OpportunityReportsView` | Stage | One-time, Recurring, Deals, Weighted forecast | — |
+
+**projects**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `PhaseTaskImportDialog` | Task | Row, Status, Phase, Issues, Valid | — |
+| `Projects` | Project name | Created, Contact, Tags, Number, Project manager, Deadline, Status, Client | id |
+| `ProjectTemplatesList` | Name | Last used, Times used, Description, Category | marked |
+| `ProjectStatusSettings` | Name | Order, Status | id |
+
+**reference-data**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `PrioritySettings` | Name | Order, Color, Type | id |
+
+**scheduling**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `AvailabilitySettings` (configuredUsers) | User name | Status | id |
+| `AvailabilitySettings` (configuredServices) | Service name | Max per day, Without contract, Duration (min) | id |
+| `time-entry/TimePeriodList` | Start date | Last day | marked |
+| `ManagerApprovalDashboard` | Checkbox, Employee | Status, Period | id |
+| `time-entry/TimePeriodList` | Checkbox, Period | Last entry, Days logged, Hours entered, Status | id |
+
+**server**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `MyRequestsTable` | Request, Details | Ticket, Submitted, Status | marked |
+| `EmailLogsClient` | Time | Ticket, Subject, Status, Recipient | — |
+| `AnswerMappingSection` | Checkbox, Question | Rule id, Destination, Field | id |
+| `ServiceRequestsManagementPage` | Name | Description, Updated, State | marked |
+| `SubmissionMappingPanel` | Question | Destination, Before, Detail, After, Result, Target | — |
+| `CoManagedArchive` | Client | Files, Records, Archived | id |
+| `CoManagedCombinedOverview` | Client | Seats allocated, Seats used, Access type, State | id |
+| `CoManagedCustomerTickets` | Ticket | Board, Entered, Priority, Customer, Status, Title | — |
+| `CoManagedDelegatedAdministration` | Technician | Can edit, Record | id |
+| `CoManagedOverview` | Client | Workspace, Seats, Status | id |
+| `CoManagedPolicyEditors` | Name | Access | marked |
+| `CoManagedPolicyPanel` (grant) | Shared | Access | — |
+| `CoManagedPolicyPanel` (assignment) | Assigned | Role | — |
+| `CoManagedProjectTaskQueue` (task) | Task | Assigned to, Organization, Project | — |
+| `CoManagedProjectTaskQueue` (project) | Project | Access, Organization | — |
+| `CoManagedRelationshipHistory` | Event | Revision, By, When | — |
+| `CoManagedSeatPanel` | Name | Email, Status | id |
+| `CoManagedSeatSharedProjects` | Project, Shared with technicians | — | marked |
+| `QualifiedTicketList` | Checkbox, Ticket | Updated, Workspace, Responsible organization, Priority, Status, Title | — |
+| `OpportunityForecastView` | Deal | Currency, Why it is counted, Floor | — |
+| `PriceBookImportDialog` (row) | Item | Row, Kind, Currency, Item action, Change, Current price, Outcome, New price | — |
+| `PriceBookImportDialog` (impact) | Client | Pricing basis, Service period, Line, Contract, Rate | — |
+| `PriceBooksTab` (reactivationImpact) | Client | Hourly and usage rates, Currency, Pricing basis, Service period, Contract line, Current → restored, Contract | — |
+| `PriceBooksTab` (reactivationItem) | Item | Currency, Kind, Current, Restored | — |
+| `PriceBooksTab` | Name | Applied, Applied by, Currencies, Items, Effective date, Status | id |
+| `ChecklistTemplatesSettings` | Name | Description, Available to, Items, Status | marked |
+| `ExternalSystemsSettings` | Label | Key, URL template | id |
+| `InteractionStatusSettings` | Name | Order, Default, Status | id |
+| `InteractionTypeSettings` | Name | Order | marked |
+| `SeatTechnicianUsers` | Name | Client, Email, Status | id |
+| `TeamDetails` | Member | Role | id |
+| `UserList` | First name | Client, Last login, Role, Email, Last name | marked |
+| `AllowedDownloadHostsCard` (builtin) | Host, Allowed | Used for | marked |
+| `AllowedDownloadHostsCard` (custom) | Host | Added by, Added on, Note | marked |
+| `McpServerSettings` (idp) | Provider | Directory, Status | — |
+| `McpServerSettings` (agent) | Name | Provider, Agent ID, Status | marked |
+| `McpServerSettings` (audit) | When | Status, Result, Action | — |
+| `ApiKeysSetup` | Description | Created, Last used, Expires, Status | id |
+| `SecretsManagement` | Name | Description, Last accessed, Last updated | id |
+| `AdminApiKeysSetup` | User | Created, Rate limit, Last used, Expires, Status, Description | id |
+| `AdminWebhooksSetup` (inbound) | Name | Last delivery, Handler, Active | marked |
+| `AdminWebhooksSetup` (outbound) | Name | Connection, Expires, Owner, Last delivery, Success, Status | marked |
+| `AdminWebhooksSetup` (inboundDelivery) | Received | Duration, Response, Status | marked |
+| `UserRoleAssignment` | User | Email, Roles | marked |
+
+**sla**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `BusinessHoursSettings` (schedule) | Name | Timezone | marked |
+| `BusinessHoursSettings` (holiday) | Holiday name | Date | marked |
+| `EscalationManagerSettings` | Board | Level 3, Level 2, Level 1 | — |
+| `SlaPolicyList` | Name | Description, Default | marked |
+
+**tickets**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `TicketImportDialog` | Title | Row, Client, Issues, Status | — |
+| `CannedResponsesPage` | Name | Preview, Available to, Category, Status | id |
+| `RecurringClientsSection` | Client | Assets, Overrides, Location, Contact, Active, Next due | id |
+| `RecurringHistorySection` | Due | Reason, Ticket, Status, Client | — |
+| `RecurringTicketsClientSection` | Name | Overrides, Active, Status, Schedule, Next due | marked |
+| `RecurringTicketsPage` | Name | Clients, Status, Schedule, Next due | — |
+| `BoardsSettings` | Name | Automation, Statuses, SLA policy, Ticket load, Default agent | id |
+| `CategoriesSettings` | Name | Order, Board | marked |
+| `TicketTemplatesPage` | Name | Schedules, Checklist items, Board, Client, Ticket title, Status | id |
+| `SeatEffortCard` | Date | Notes, Duration | — |
+| `TicketActivityTimeline` | Event, Details button | Source, Actor, When | marked |
+| `TicketEmailNotifications` | Time | Error, Subject, Status, Recipient | — |
+| `TicketingDashboard` | Checkbox, Title | Columns off by default, Board, Contact, Priority, Due date / SLA, Assigned to, Client, Status | marked |
+
+**ui**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `ContactPickerDialog` | Name | Phone, Email | marked |
+| `SpreadsheetColumnMappingStep` | Source column, Maps to | Sample values | marked |
+| `RecordsImportProgress` | Name | Row, Detail, Message, Status | — |
+
+**user-activities**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `ActivitiesDataTable` | Title | Type, Priority, Status, Due date | id |
+
+## List filters
+
+Lists differ in where search and filters sit, when Reset shows, how long a search waits
+and whether filters survive opening a record. This series gives them one toolbar and one
+way to keep the filters. The rules are in
+[List filters](../ui/design_guidelines.md#list-filters).
+
+| Card | Scope | Status |
+|---|---|---|
+| 1 | Audit, written rules and the lint rule `ui-list-filter`. | Implemented |
+| 2 | A shared list controller (filters, search delay, page reset, page address), and `DataTable` owns client-side paging. Proven on `ApiKeysSetup`, `EmailLogsClient` and `Clients`. | Implemented |
+| 3 | Settings lists: the screens under [Settings lists](#settings-lists-card-3). | Implemented |
+| 4 | Entity lists: the screens under [Entity lists](#entity-lists-card-4) and [Other lists](#other-lists-card-4). | Implemented |
+| 5 | The ticket list: one description per filter, from which the count, the chips and the clear actions follow. Every list on the controller has this from card 2. | Implemented |
+
+Cards 3 to 5 lower the `ui-list-filter` ceilings with `npm run lint:ui-chrome:baseline`.
+
+Decided by the operator for every list, 2026-12-28:
+
+- All filters stand in the row, or all of them behind the Filters button. A row that kept
+  some would have to guess which ones matter most.
+- A filter's name stands inside its control and gives way to the chosen value.
+- An on/off filter is a switch in the filter row.
+- A group of buttons that filters becomes a dropdown. Counts stand in the texts of its options.
+- A search over rows that are already loaded filters on each key.
+- A filter that a link sets, such as the ticket in the quarantine queue, shows as a chip that can
+  be removed.
+
+The ticket list has 17 filters, described in `ticketListFilters.tsx`. They fit on one line
+only in a very wide window, so it mostly shows search in the row and every filter behind the
+button. How it uses the shared layer:
+
+- A filter with several values, such as the boards to include and to exclude, gives one chip
+  per value (`chips`).
+- Each filter reads its value from the ticket filters and writes it back, also the
+  conditions of saved links (`where`).
+- **The one exception:** `TicketingDashboardContainer` keeps the page address and the loading
+  (`address: false` with `kept`). They carry more than filters: `where`, a step in the
+  browser's history for each board tab, the filters remembered for the user, and a first page
+  that the server sends with the screen.
+- "Bundled" stays with the view controls. It gives no chip and does not count as a filter, and
+  Reset turns it back on.
+
+### Starting totals for list filters
+
+Recorded on 2026-12-26. 213 of the 2,304 `.tsx` files the lint rules cover render a
+`DataTable`. Two lists use the shared toolbar: `TicketingDashboard` and
+`QualifiedTicketList`.
+
+| `ui-list-filter` | Occurrences | Files |
+|---|---|---|
+| Search fields | 61 | 53 |
+| "Clear filters" and "Reset" buttons | 34 | 30 |
+| Total | 95 | 62 |
+
+A file can hold both kinds, so the files do not add up. The other rules did not change.
+The lint baseline lists 406 files.
+
+| Area, by folder | Occurrences | Files |
+|---|---|---|
+| Settings | 21 | 17 |
+| Billing | 18 | 10 |
+| Inventory | 14 | 7 |
+| Assets | 8 | 5 |
+| Clients, contacts, interactions | 6 | 4 |
+| Workflows (EE) | 6 | 4 |
+| Client portal | 6 | 3 |
+| Client and contact ticket tabs | 4 | 2 |
+| Email logs, co-managed | 4 | 3 |
+| Projects | 3 | 2 |
+| Tickets | 3 | 3 |
+| Integrations and inbound email | 2 | 2 |
+
+The rule does not see every list. These are in the audit with a count of 0:
+
+- 21 files with a `DataTable` whose filters are only dropdowns, toggles or tabs. The rule
+  cannot tell them from the fields of a form.
+- 32 screens whose filters are in another file than the table, or that show cards or a
+  plain table instead of a `DataTable`.
+
+### Totals after the settings lists
+
+Recorded on 2026-12-28 with `npm run lint:ui-chrome:baseline`.
+
+| `ui-list-filter` | Occurrences | Files |
+|---|---|---|
+| Before card 3 | 54 | 42 |
+| After card 3 | 39 | 29 |
+
+`EntraClientsTab` keeps one: the "Clear filters" button of its empty state, which now calls the
+reset of the shared controller.
+
+### Totals after the entity lists
+
+Recorded on 2026-12-29 with `npm run lint:ui-chrome:baseline`.
+
+| Rule | Before card 4 | After card 4 |
+|---|---|---|
+| `ui-list-filter` | 39 in 29 files | 12 in 10 files |
+| `ui-list-spacing` | 1010 | 973 |
+| `ui-raw-button` | 614 | 605 |
+
+The 12 that remain are not toolbar controls: the "Clear filters" button of eight empty states,
+which calls the reset of the controller, the item picker of `CoManagedPolicyEditors`, and three
+searches in `Contracts`, which only tests import.
+
+### Totals after the ticket list
+
+Recorded on 2026-12-29 with `npm run lint:ui-chrome:baseline`.
+
+| Rule | Before card 5 | After card 5 |
+|---|---|---|
+| `ui-list-filter` | 12 in 10 files | 4 in 2 files |
+| `ui-list-spacing` | 973 | 972 |
+
+The rule no longer counts a clear button that calls the reset, or empties the search, of a
+`useListController` of the same file. That took out the eight empty states. The four that
+remain stay: three searches in `Contracts`, the old contracts screen, and the item picker of
+`CoManagedPolicyEditors`.
+
+### What the audit found
+
+113 screens have filters and do not use the shared toolbar.
+
+| Question | Screens |
+|---|---|
+| Keeps every filter when you open a record and come back | 6: five in the page address, one in user preferences |
+| Keeps part of the state: a saved view, one filter, a tab or a folder | 6 |
+| Reads a filter from the address but never writes it | 6 |
+| Keeps no filter | 95 |
+| Has no way to reset | 64 |
+| Shows a reset only while a filter is active (on some, for one filter only) | 27 |
+| Always shows a reset | 11 |
+| Offers a reset only when nothing matches | 8 |
+| Has the reset inside a menu, dialog or panel | 3 |
+
+69 of the screens have a text search. It waits 300 ms on 22 of them, 250 ms on four,
+500 ms on three and 350 ms on one. The others search on every key press, or when the user
+presses Enter or a button.
+
+### Audit
+
+"Filtering" says whether the browser or the server narrows the list. "State kept in" is
+where the filters are when the user comes back. "Debounce" is the wait after the last key
+press; "–" means none. "Reset" says when a reset shows. "Count" is the number of
+`ui-list-filter` occurrences in the file.
+
+#### Settings lists (card 3)
+
+The table shows the screens as the audit found them, and "Status" says what became of them. A
+moved screen uses `ListFilterToolbar` and `useListController`, with the filters it had and the
+same starting values. The filters are in the page address, except in dialogs and in the delivery
+logs of inbound webhooks. A list inside a settings section uses `wide`.
+
+Differences from the usual pattern:
+
+- `MigrationResultsPanel`, `AiUsageSection` and the two Teams logs keep their plain tables, and
+  `AiUsageSection` its "Load more".
+- `SalesbuildrMappingManager` has an address prefix per tab, so each tab keeps its own filters.
+- `EmailTemplates` still starts with the default language of the workspace. Reset shows every
+  language, as it did before.
+- `UserManagement`, `PermissionsMatrix`, `UserRoleAssignment`, `AdminWebhooksSetup` and
+  `SalesbuildrMappingManager` switch between lists. The open one is in the address as well
+  (`useAddressView`).
+- The columns are unchanged. `DataTable` has no way yet to declare which columns stay, which hide
+  first and what kind each one is, so there was nothing to declare.
+- The delivery logs of inbound webhooks still show no page after the first ten rows, because the
+  table is not told how many rows there are. This was so before.
+
+| Screen | Route | Filters | Position | Filtering | State kept in | Debounce, ms | Reset | Count | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| `UserManagement` | `/msp/settings/users` | search, status, client (portal users) | search first, actions right; table in `UserList` | client | nowhere | – | none | 0 | moved |
+| `ApiKeysSetup` | `/msp/profile`, API keys | search, status, last used, expires | shared toolbar (card 2) | client | page address | 500 | active | 0 | card 2 |
+| `AdminApiKeysSetup` | `/msp/security-settings`, API keys | search, status, last used, expires | search first | client | nowhere | 300 | active | 2 | moved |
+| `AdminSessionManagement` | `/msp/security-settings`, sessions | search, user, login method, user type, two dates | labelled grid in a panel, search first; not a `DataTable` | client | nowhere | – | active | 0 | moved |
+| `UserRoleAssignment` | `/msp/security-settings`, user roles | show inactive (toggle) | card header, right | client | nowhere | – | none | 0 | moved |
+| `AdminWebhooksSetup` | `/msp/security-settings`, webhooks | owner (outbound), status (deliveries) | header row, right | server | owner scope read from the URL, never written | – | none | 0 | moved |
+| `PermissionsMatrix` | `/msp/security-settings`, permissions | role, resource | own row, left | client; role loads from the server | nowhere | – | none | 0 | moved |
+| `PolicyManagement` | `/msp/security-settings`, policies | search, show archived (toggle) | card header, right | server | nowhere | 250 | none | 1 | moved |
+| `SsoBulkAssignmentForm` | `/msp/security-settings`, single sign-on | search | above the table, left | server | nowhere | 350 | none | 1 | moved |
+| `SecretsManagement` | `/msp/settings/secrets` | search | own row, left | client | nowhere | – | none | 1 | moved |
+| `AssetTypesManager` | `/msp/settings/assets` | search | own row, left | client | nowhere | – | none | 1 | moved |
+| `BoardsSettings` | `/msp/settings?tab=ticketing`, boards | search | own row, left | client | nowhere | – | none | 1 | moved |
+| `CategoriesSettings` | `/msp/settings?tab=ticketing`, categories | board | title row, right | client | nowhere | – | none | 0 | moved |
+| `ChecklistTemplatesSettings` | `/msp/settings?tab=ticketing`, checklist templates | client | own row, left | client | nowhere | – | active | 1 | moved |
+| `EmailTemplates` | `/msp/settings?tab=notifications` | languages (checkbox menu) | title row, right | client | nowhere | – | inside the menu | 0 | moved |
+| `InboundQuarantineQueue` | `/msp/settings/email/quarantine` | mailbox, reason, status, ticket (from a link) | own row, left | server | nowhere | – | ticket only, active | 1 | moved |
+| `EmailProviderList` | `/msp/settings/email` | search, provider | own row; cards, not a `DataTable` | client | nowhere | – | none | 0 | moved |
+| `AccountingMappingBulkGrid` | `/msp/settings/integrations`, accounting mappings | search, mapping status | search first | client | nowhere | – | none | 1 | moved |
+| `Action1IntegrationSettings` | `/msp/settings/integrations`, Action1 | search, mapping status | search first | client | nowhere | – | none | 1 | moved |
+| `XcitiumIntegrationSettings` | `/msp/settings/integrations`, Xcitium | search, mapping status | search first | client | nowhere | – | none | 1 | moved |
+| `XcitiumDeviceBrowser` | same, device dialog | search, import status | search first, in a dialog | client | nowhere | – | none | 1 | moved |
+| `SalesbuildrMappingManager` | `/msp/settings/integrations`, Salesbuildr | search, mapping status | search first | server | nowhere | 300 | none | 1 | moved |
+| `EntraClientsTab` | `/msp/settings/integrations`, Entra clients | search, sync state (button group) | search first | client | nowhere | – | empty state only | 2 | moved |
+| `EntraHistoryTab` | `/msp/settings/integrations`, Entra history | trigger (button group), two toggles | own row, left | client | nowhere | – | none | 0 | moved |
+| `TeamsAuditLogViewer` | `/msp/settings/integrations`, Teams audit log | surface, action (text) | own row; not a `DataTable` | server | nowhere | – | none | 0 | moved |
+| `TeamsDeliveryLogViewer` | `/msp/settings/integrations`, Teams deliveries | status, category | own row; not a `DataTable` | server | nowhere | – | none | 0 | moved |
+| `MarketplacePricingPoliciesPanel` | `/msp/settings/billing` | show archived (toggle) | own row, left | server | nowhere | – | none | 0 | moved |
+| `MigrationResultsPanel` | `/msp/settings/import-export` | entity, action | above the results; not a `DataTable` | server | nowhere | – | none | 0 | moved |
+| `AiUsageSection` | `/msp/account` | feature | card header, right; not a `DataTable` | server | nowhere | – | none | 0 | moved |
+
+#### Entity lists (card 4)
+
+Products, services and tax rates open under Billing, so they are here although their files
+are in the settings folders.
+
+As above, the table shows the screens as the audit found them. A moved screen has the filters
+and the starting values it had, on `ListFilterToolbar` and `useListController`. The filters are in
+the page address; a list under a tab, beside another list or inside a record has a prefix there.
+
+What a user sees differently, beside the common pattern:
+
+- **"Apply" and "Search" buttons are gone**: automatic invoices, project deadline, survey
+  responses, stock units, workflow runs, run logs, event catalog. A filter applies at once.
+- **Groups of buttons are dropdowns** with the counts in the options: AlgaPay collections and
+  review queue, workflow runs ("Active workflows"), skipped launches. "Last 24h" and "Last 7d" of
+  the runs stand in the period filter. Tabs stay tabs: quotes, asset audits, appointments,
+  automatic invoices.
+- **Links that filter are chips**: sales orders, returns, the signal of the customer ticket list.
+- **Project tasks**: the board, the list and the timeline share one filter row. "Word", "Aa" and
+  "Primary" are the switches "Whole word", "Case sensitive" and "Primary assignee only". The view
+  switcher, the spacing and the pin stay in the row above.
+- **My activities** still remembers the filters for the user. A link with filters wins for that
+  visit and is not remembered.
+- **The workflow task drawer** lost the activity filters behind its button. The loader ignores
+  them, so they never did anything.
+- **The maintenance command center** finds its client in the client picker, as every other list, not
+  among the clients of the loaded visits. The picker offers inactive clients too.
+- **Portal notifications**: the read and unread boxes of the old dialog are gone, because the tabs
+  say the same.
+
+Faults the move put right:
+
+- The category filter of the client and contact ticket tabs sends every chosen and every excluded
+  category. Before, only the first chosen one reached the server.
+- `section=events&eventType=…` opens the workflow events filtered; the list never read it.
+- The page buttons of the event catalog load the page asked for, not the one before.
+- Sales orders keep the kit of a link after an order changes.
+- Choosing a phase or a task keeps the rest of the address of a project page, with the filters and
+  the way back to the project list.
+- Reset of the project list resets the status too.
+- The end date of the survey responses includes that day.
+
+What stays outside the pattern:
+
+- The drawers and dialogs (appointment requests, skipped launches, workflow tasks, stock of a
+  location, software of an asset) start clean and leave the address alone. The same holds for a
+  run's steps and logs, unless the run has a page of its own.
+- Page size of `Contacts` and `ProjectTemplatesList`, layouts, column widths and view modes stay
+  preferences.
+- The folder tree of the portal documents and the category tree of its knowledge base stay
+  navigation beside the list.
+- `MaintenanceCommandCenter`, `KitManager` and the others that are not a `DataTable` keep the way
+  they show their results.
+- The columns are unchanged. `DataTable` has no way yet to declare which columns stay and which
+  hide first, so there was nothing to declare.
+
+| Screen | Route | Filters | Position | Filtering | State kept in | Debounce, ms | Reset | Count | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| `Clients` | `/msp/clients` | search, status, lifecycle, type, tags, saved views | shared toolbar (card 2); table in `ClientsList` | server | page address, saved view included; layout and page size in preferences | 500 | active | 0 | card 2 |
+| `Contacts` | `/msp/contacts` | search, tags, clients, status, saved views | search first | server; client in the unpaged variant | saved view id in the URL, filters nowhere; page size in preferences | 300 | active | 2 | moved |
+| `ClientContactsList` | `/msp/clients/[id]`, contacts | status, location, invitation, search | search last, after a "Show:" label | status and search on the server, the rest client | nowhere | 300 | none | 1 | moved |
+| `ClientSoftwareView` | `/msp/clients/[id]`, software | search | search first, export right | server | nowhere | 300 | none | 1 | moved |
+| `MspClientTickets` | `/msp/clients/[id]`, tickets | board, status, priority, assignee, category, search, tags | search sixth of seven | server; tags also client | nowhere | 500 | active | 2 | moved |
+| `MspContactTickets` | `/msp/contacts/[id]`, tickets | board, status, priority, assignee, category, search, tags | search sixth of seven | server; tags also client | nowhere | 500 | active | 2 | moved |
+| `MspClientAssets` | `/msp/clients/[id]`, assets | asset type | header row | server | nowhere | – | none | 0 | moved |
+| `OverallInteractionsFeed` | `/msp/interactions` | search, type, user, client, contact, status, two times | search first, Filters button with a count, panel below | server | nowhere | 300 | always, disabled when idle, in the panel | 2 | moved |
+| `InteractionsFeed` | client and contact records | search, type, dates | search first, Filters button opens a dialog; not a `DataTable` | client | nowhere | – | in the dialog | 0 | moved |
+| `Projects` | `/msp/projects` | search, status, project status, client, contact, manager, deadline, tags, saved views | search first | client; search ids from the server | URL | 300 | active | 2 | moved |
+| `ProjectTemplatesList` | `/msp/projects/templates` | search, category | search first | server | nowhere; page size in preferences | – | none | 1 | moved |
+| `AssetDashboardClient` | `/msp/assets` | search, source id, client, status, type, agent status, RMM, group, ownership, custody, holder, overdue, acceptance, audit, saved views | search first, the rest in a second group | server | saved view id in the URL, filters nowhere | 250 | always, disabled when idle | 4 | moved |
+| `AssetAuditsList` | `/msp/assets/audits` | client, location, status, started | own row, left | server | nowhere | – | none | 0 | moved |
+| `AssetAuditDetail` | `/msp/assets/audits/[id]` | search, result (tabs) | search under the tabs | client | nowhere | – | none | 1 | moved |
+| `CheckoutLedger` | `/msp/assets/checkouts` | item kind, holder kind, client, status, acceptance, two dates | own row, left | server | nowhere | – | active | 1 | moved |
+| `CustodyQueue` | `/msp/assets/custody` | client, location, holder, purpose, only mine (checkbox) | own row under the tabs | server | nowhere | – | none | 0 | moved |
+| `LicensesList` | `/msp/assets/licenses` | search, client | search first | server | nowhere | 300 | none | 1 | moved |
+| `SoftwareInventoryTab` | `/msp/assets/[id]`, software | search, category | search first | server | search read from the URL, never written | 300 | none | 1 | moved |
+| `AssetSoftwareInventory` | asset drawer | search | section header; not a `DataTable` | server | nowhere | 300 | none | 0 | moved |
+| `MaintenanceCommandCenter` | `/msp/assets/maintenance` | search, status, client, asset type, plan type, due dates | search first, "due" fields in a panel; not a `DataTable` | server | nowhere | – | always, in the panel | 0 | moved |
+| `AutomaticInvoices` | `/msp/billing?tab=invoicing` | view (tabs), window open, charge type, currency, period, client; history: search | Filters button with a count, client field last; history search in the title row, right | client name, period and history on the server, the rest client | client name in the URL, the rest nowhere | 300 | active, in the popover | 3 | moved |
+| `DraftsTab` | `/msp/billing?tab=invoicing`, drafts | search | own row, left | server | nowhere | 300 | none | 1 | moved |
+| `FinalizedTab` | `/msp/billing?tab=invoicing`, finalized | search | own row, left | server | nowhere | 300 | none | 1 | moved |
+| `BillingCycles` | `/msp/billing?tab=billing-cycles` | search, period | card header, search first, "Search" button applies the period | server | nowhere | 300 | none | 1 | moved |
+| `UsageTracking` | `/msp/billing?tab=usage-tracking` | client, service, period (from a link) | own row, left | server | service and period can come from a link | – | always; client and period also have their own clear | 3 | moved |
+| `ContractLinesOverview` | `/msp/billing?tab=contract-lines` | search, type | search first | client | nowhere | – | active | 2 | moved |
+| `ClientContractsTab` | `/msp/billing?tab=client-contracts` | contracts: search; renewals: window, search | search left; the renewal window sits in the section title row, right | client | nowhere | – | none | 2 | moved |
+| `TemplatesTab` | `/msp/billing?tab=contract-templates` | search | search left, actions right | client | nowhere | – | none | 1 | moved |
+| `QuotesTab` | `/msp/billing?tab=quotes` | status (tabs), client | own row, left | client | status tab in the URL, client nowhere | – | none | 0 | moved |
+| `QuoteApprovalDashboard` | `/msp/quote-approvals` | status | own row, left | server | nowhere | – | none | 0 | moved |
+| `CreditsTable` | `/msp/billing/credits` | client, status | own row, left | server | client read from the URL, never written | – | client only, active | 1 | moved |
+| `ProductsManager` | `/msp/billing?tab=products` | search, active, category, type | search first | server | nowhere | 300 | none | 1 | moved |
+| `ServiceCatalogManager` | `/msp/billing?tab=service-catalog` | search, type, billing method | search first, actions right | server | nowhere | 300 | empty state only | 2 | moved |
+| `TaxRegionsAndRates` | `/msp/billing?tab=tax-rates` | search | own row, left | client | nowhere | – | none | 1 | moved |
+| `MarketplaceBillingIssueQueueTab` | `/msp/billing?tab=marketplace-issues` | search, status, severity | search first; not a `DataTable` | search client, the rest server | nowhere | – | none | 0 | moved |
+| `AlgaPayCollectionsPanel` | `/msp/billing?tab=payments`, collections | status (button group with counts) | above the list; not a `DataTable` | client | nowhere | – | none | 0 | moved |
+| `AlgaPayReviewQueuePanel` | `/msp/billing?tab=payments`, review queue | kind | card header; not a `DataTable` | client | nowhere | – | none | 0 | moved |
+| `StockOverview` | `/msp/inventory/stock` | search, needs attention (toggle button) | search first | client | "needs attention" read from the URL, never written | – | empty state only | 2 | moved |
+| `StockUnitsManager` | `/msp/inventory/units` | search by, status, client, search | search last, applied with Enter or a button | search server, the rest client | nowhere | – | empty state only | 2 | moved |
+| `StockLocationsManager` | `/msp/inventory/locations` | search, show inactive (toggle); stock dialog: search | search first | client | nowhere | – | empty state only | 3 | moved |
+| `LoanersManager` | `/msp/inventory/loaners` | overdue, search | search last | client | nowhere | – | empty state only | 2 | moved |
+| `PurchaseOrdersManager` | `/msp/inventory/purchase-orders` | search, status, vendor | search first | client | status read from the URL, never written | – | empty state only | 2 | moved |
+| `SalesOrdersManager` | `/msp/inventory/sales-orders` | "ready to invoice" and service, both from a link | banner above the table with a clear link | client | URL | – | active, in the banner | 2 | moved |
+| `RmaManager` | `/msp/inventory/rma` | status, from a link | banner above the table with a clear link | client | URL | – | active, in the banner | 1 | moved |
+| `VendorBillsManager` | `/msp/inventory/vendor-bills` | status | own row, left | client | nowhere | – | none | 0 | moved |
+| `KitManager` | `/msp/inventory/kits` | search, status | search first, above a side list; not a `DataTable` | client | nowhere | – | none | 0 | moved |
+
+#### Other lists (card 4)
+
+These 38 screens are outside the areas the series named at first. Card 4 took them all, except
+the two that stand in a side pane.
+
+| Screen | Route | Filters | Position | Filtering | State kept in | Debounce, ms | Reset | Count | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| `CannedResponsesPage` | `/msp/tickets/canned-responses` | search, category, show inactive (toggle) | search first; the toggle is in the page header | server | nowhere | 250 | none | 1 | moved |
+| `TicketTemplatesPage` | `/msp/tickets/templates` | client, show inactive (toggle) | own row, left | server | nowhere | – | client only, active | 1 | moved |
+| `RecurringTicketsPage` | `/msp/tickets/recurring` | status | own row, left | server | nowhere | – | none | 0 | moved |
+| `RecurringHistorySection` | `/msp/tickets/recurring`, history | status, client | section, left | server | nowhere | – | none | 0 | moved |
+| `TicketActivityTimeline` | `/msp/tickets/[id]`, activity | entry type, event type, source, actor type | own row; reset right | client | nowhere | – | always, disabled when idle | 1 | moved |
+| `CoManagedOverview` | `/msp/co-managed` | search | section title row, right | server | nowhere | – | none | 1 | moved |
+| `CoManagedProjectTaskQueue` | `/msp/co-management/tasks` | assigned to | own row, left | server | nowhere | – | none | 0 | moved |
+| `EmailLogsClient` | `/msp/email-logs` | search by recipient, ticket, status, two dates | shared toolbar (card 2) | server | page address | 500 | active | 0 | card 2 |
+| `ServiceRequestsManagementPage` | `/msp/service-requests` | show archived (toggle) | own row, left | client | nowhere | – | none | 0 | moved |
+| `WorkflowList` | `/msp/workflow-editor` | search, status, trigger | search first | server | URL | 300 | empty state only | 2 | moved |
+| `Schedules` | `/msp/workflow-control?section=schedules` | search, workflow, trigger, status | search first | server | URL | – | none | 1 | moved |
+| `EventsCatalogV2` | `/msp/workflow-control?section=event-catalog` | search, category, status, source, sort | search first, with an "Apply" button; not a `DataTable` | server | nowhere; view mode in browser storage | – | always | 0 | moved |
+| `WorkflowEventList` | `/msp/workflow-control?section=events` | event name, correlation key, status, two dates | two search fields first | server | nowhere | 300 | active | 2 | moved |
+| `WorkflowRunList` | `/msp/workflow-control?section=runs` | search, status, workflow, version, two dates, sort | search first, with an "Apply filters" button; not a `DataTable` | server | nowhere | – | always | 0 | moved |
+| `WorkflowDeadLetterQueue` | `/msp/workflow-control?section=dead-letter` | minimum retries | own row; not a `DataTable` | server | nowhere | – | none | 0 | moved |
+| `WorkflowLaunchSkipsDrawer` | workflow drawer, skipped launches | time window, reason | in a drawer | server | nowhere | – | none | 0 | moved |
+| `WorkflowRunDetailsPanel` | workflow run | steps: status, type, collapse (toggle); logs: search, level | steps in the card, logs with an "Apply" button | steps client, logs server | nowhere | – | always (logs) | 1 | moved |
+| `PostsQueue` | `/msp/marketing/posts` | status, channel, campaign, two dates | own row, left | server | nowhere | – | none | 0 | moved |
+| `CredentialsScreen` | `/msp/credentials` | search, client, source | search first; not a `DataTable` | client | nowhere | – | client only, active | 0 | moved |
+| `CredentialAuditScreen` | `/msp/credentials/audit` | operation (checkboxes), user, client, dates | filter card, reset in its header; not a `DataTable` | server | nowhere | – | active | 0 | moved |
+| `DocumentFilters` | `/msp/documents` | search, type, entity, uploaded by, visibility, two dates, sort | side pane that collapses; not a `DataTable` | server | folder in the URL, filters nowhere; pane state in preferences | – | always | 0 | open |
+| `HuduDocumentsTab` | `/msp/documents`, Hudu | search | header row; not a `DataTable` | server | nowhere | 300 | none | 0 | moved |
+| `KBArticleFilters` | `/msp/knowledge-base` | search, status, audience, type, category, client, tags | side pane; not a `DataTable` | server | nowhere | – | active | 0 | open |
+| `ActivitiesTableFilters` | `/msp/user-activities` | types, show closed, search, client, priority, opportunities, board, status, project, tags, two date ranges | always-open panel, search in its second row; table in `ActivitiesDataTable` | server | preferences | – | always; client and dates also have their own clear | 0 | moved |
+| `NotificationInlineFilters` | `/msp/user-activities`, notifications | category, dates | own row; not a `DataTable` | server | nowhere | – | active | 0 | moved |
+| `WorkflowTaskListDrawer` | `/msp/user-activities`, workflow tasks drawer | search, the activity filters, sort | search first, Filters button opens the panel; not a `DataTable` | search client, the rest server | nowhere | – | in the panel | 0 | moved |
+| `ResponseFilters` | `/msp/surveys/responses` | template, technician, client, dates | own row with an "Apply" button; not a `DataTable` | server | nowhere | – | always | 0 | moved |
+| `AppointmentRequestsPanel` | `/msp/schedule`, requests drawer | status | in a drawer; not a `DataTable` | client | nowhere | – | none | 0 | moved |
+| `ProjectDetail` | `/msp/projects/[id]`, tasks | search, tags, assignee, priority, type | own row, repeated for list and board views; not a `DataTable` | client | nowhere | – | search only, active | 0 | moved |
+| `TicketList` | `/client-portal/tickets` | status, response state, priority, category, search | search last | status on the server, the rest client after the fetch | nowhere | 500 | active | 2 | moved |
+| `ProjectsOverviewPage` | `/client-portal/projects` | search, status | search first | server | nowhere | – | active | 2 | moved |
+| `ClientDevicesPage` | `/client-portal/devices` | search, type, status | search first | server | nowhere | 250 | active | 2 | moved |
+| `ClientCheckoutLedgerPage` | `/client-portal/checkouts` | status, item kind | own row, left | server | nowhere | – | none | 0 | moved |
+| `AppointmentsPage` | `/client-portal/appointments` | status (tabs with counts) | card header, left | server and client | nowhere | – | none | 0 | moved |
+| `UserManagementSettings` | `/client-portal/client-settings`, users | search | search left, action right | client | nowhere | – | none | 1 | moved |
+| `ClientDocumentsPage` | `/client-portal/documents` | search, folder | header row; not a `DataTable` | server | nowhere | – | none | 0 | moved |
+| `ClientKBPage` | `/client-portal/knowledge-base` | search, tags, category | header row; not a `DataTable` | server | nowhere | – | none | 0 | moved |
+| `ClientNotificationsList` | `/client-portal/profile`, notifications | category, priority, dates | Filters button opens a dialog; not a `DataTable` | server | nowhere | – | active | 0 | moved |
+
+#### Left out, and why
+
+| Screen | Why it stays | Count |
+|---|---|---|
+| `Contracts` | Three searches in a component that only tests import; `ClientContractsTab` and `TemplatesTab` replaced it. Delete it rather than migrate it. | 3 |
+| `CoManagedPolicyEditors` | The search picks items to add; it does not filter the table. | 1 |
+| `DocumentFilters`, `KBArticleFilters` | **Open.** The filters stand in a side pane, not above the list. Whether that pane stays needs a decision first. | 0 |
+| Metrics dialog of `EventsCatalogV2` | From and to of a chart, with its own refresh: parameters of a report, not filters of a list. | 0 |
+| `PhaseTaskImportDialog`, `PriceBookImportDialog` | "Which rows" dropdown over an import preview, one step of a dialog. | 0 |
+| `ContractReports`, `ProfitabilityReport`, `SpendByBillingProfileReport`, `GhostUsageReport`, `MarginReport`, `WriteOffsReport`, `OpportunityForecastView`, `HoursByServiceTab`, `UsageMetricsTab` | Report parameters (period, currency, board): a report always has them, so there is nothing to reset to. | 0 |
+| `SurveyAnalyticsView` | A report too, but it shared its filter bar with `SurveyResponsesView`, so both moved. | 0 |
+| `WorkItemListPanel` | The narrow panel that work items are dragged from, not a list page. | 0 |
+| `AttentionStream`, `ClientTimelinePanel` | Category buttons on a dashboard card. | 0 |
+| `ReportsHub`, `SearchPageClient` | A catalogue of cards, and the search page itself. | 0 |
+
+### Counted controls that are not toolbar controls
+
+Nine of the first 95 occurrences are not part of a toolbar.
+
+| Control | Count | Where | Now |
+|---|---|---|---|
+| "Clear filters" inside the message shown when nothing matches | 8 | `WorkflowList`, `LoanersManager`, `PurchaseOrdersManager`, `StockLocationsManager`, `StockOverview`, `StockUnitsManager`, `EntraClientsTab`, `ServiceCatalogManager` | Not counted since card 5: they clear the list controller of the same file. "Clear search" of `StockLocationsManager` empties only the search and leaves "Show inactive" on. |
+| Search that picks items to add | 1 | `CoManagedPolicyEditors` | Counted. The rule cannot tell it apart, and a ceiling costs nothing while the file does not change. |
+
+The searches in the device dialog of `XcitiumDeviceBrowser` and the stock dialog of
+`StockLocationsManager` do filter a table, so they count as toolbar controls.

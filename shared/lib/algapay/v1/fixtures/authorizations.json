@@ -1,0 +1,51 @@
+{
+  "createPayerSessionRequest": {
+    "customer_reference": "prof_acme_002",
+    "purpose": "autopay_authorization",
+    "allowed_methods": ["ach_debit", "card"],
+    "currency": "USD",
+    "max_amount": 500000
+  },
+  "createPayerSessionResponse": {
+    "session_id": "psess_sandbox_001",
+    "customer_reference": "prof_acme_002",
+    "purpose": "autopay_authorization",
+    "hosted_url": "https://sandbox.pay.algapay.com/p/pstok_01jalgapay_001",
+    "expires_at": "2027-01-01T12:30:00Z",
+    "created_at": "2027-01-01T12:00:00Z"
+  },
+  "revokeAuthorizationRequest": {
+    "reason": "Payer revoked autopay mandate in portal",
+    "initiator_reference": "usr_portal_001"
+  },
+  "revokeAuthorizationResponse": {
+    "authorization": {
+      "authorization_reference": "authz_sandbox_ach_001",
+      "customer_reference": "prof_acme_002",
+      "method": "ach_debit",
+      "masked_label": "Checking ••••4821",
+      "max_amount": 500000,
+      "currency": "USD",
+      "status": "revoked",
+      "created_at": "2027-01-01T11:30:00Z",
+      "updated_at": "2027-01-05T09:00:00Z",
+      "revoked_at": "2027-01-05T09:00:00Z",
+      "revoked_reason": "Payer revoked autopay mandate in portal"
+    }
+  },
+  "revokeAuthorizationAlreadyRevokedResponse": {
+    "authorization": {
+      "authorization_reference": "authz_sandbox_ach_001",
+      "customer_reference": "prof_acme_002",
+      "method": "ach_debit",
+      "masked_label": "Checking ••••4821",
+      "max_amount": 500000,
+      "currency": "USD",
+      "status": "revoked",
+      "created_at": "2027-01-01T11:30:00Z",
+      "updated_at": "2027-01-05T09:00:00Z",
+      "revoked_at": "2027-01-05T09:00:00Z",
+      "revoked_reason": "Payer revoked autopay mandate in portal"
+    }
+  }
+}

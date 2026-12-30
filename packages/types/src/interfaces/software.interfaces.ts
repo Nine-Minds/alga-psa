@@ -166,6 +166,81 @@ export interface UpdateSoftwareCatalogRequest {
 }
 
 /**
+ * One title in a full-replace software write (REST PUT or the Software tab).
+ *
+ * `name` and `publisher` are the catalog identity: together they decide which
+ * software_catalog row the install lands on. For the per-device fields an
+ * OMITTED key keeps the stored value and an explicit `null` clears it.
+ */
+export interface ReplaceAssetSoftwareItem {
+  name: string;
+  publisher?: string | null;
+  version?: string | null;
+  install_date?: string | null;
+  size_bytes?: number | null;
+}
+
+/**
+ * Body of a full-replace software write: titles absent from `software` are
+ * marked uninstalled (their history is kept). An empty array is valid and
+ * marks everything uninstalled.
+ */
+export interface ReplaceAssetSoftwareRequest {
+  software: ReplaceAssetSoftwareItem[];
+}
+
+export interface ReplaceAssetSoftwareResult {
+  /** Titles newly installed or reinstalled by this write. */
+  installed: number;
+  uninstalled: number;
+  /** Titles currently installed on the asset after the write. */
+  total_current: number;
+}
+
+/** What one device records about a title: omitted keeps the stored value, `null` clears it. */
+export interface AssetSoftwareEntryFields {
+  version?: string | null;
+  install_date?: string | null;
+  size_bytes?: number | null;
+}
+
+/** A title added by title: `name` + `publisher` resolve (or create) its catalog row. */
+export interface AddAssetSoftwareEntryParams extends AssetSoftwareEntryFields {
+  name: string;
+  publisher?: string | null;
+  software_id?: never;
+}
+
+/**
+ * A title the asset already has, edited by its catalog id.
+ *
+ * The id is the only safe identity for an existing row, because the
+ * `normalized_name` it was stored under depends on which writer created it:
+ * the shared RMM sync strips punctuation, the NinjaOne sync only lowercases.
+ * Re-deriving the identity from the displayed title would miss those rows and
+ * install a duplicate beside the one on screen.
+ */
+export interface EditAssetSoftwareEntryParams extends AssetSoftwareEntryFields {
+  software_id: string;
+  name?: never;
+  publisher?: never;
+}
+
+/** One title added or edited on a single device from the Software tab. */
+export type UpsertAssetSoftwareEntryParams =
+  | AddAssetSoftwareEntryParams
+  | EditAssetSoftwareEntryParams;
+
+export interface UpsertAssetSoftwareEntryResult {
+  software_id: string;
+  installed: boolean;
+}
+
+export interface MarkAssetSoftwareUninstalledResult {
+  uninstalled: boolean;
+}
+
+/**
  * Software change event (for audit/reporting)
  */
 export interface SoftwareChangeEvent {

@@ -10,15 +10,15 @@ import {
   Layers,
   MapPin,
   MoreVertical,
-  PlusCircle,
   Settings,
+  Plus,
 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Card, CardHeader, CardTitle, CardContent } from '@alga-psa/ui/components/Card';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -53,6 +53,8 @@ import { TaxRateDetailPanel } from '../../billing-dashboard/TaxRateDetailPanel';
 import { TaxCapReadout } from '../../billing-dashboard/TaxCapFields';
 import { TaxRegionDialog } from './TaxRegionDialog';
 import { TaxRateDialog } from './TaxRateDialog';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 interface RegionRow extends ITaxRegion {
   summary: RegionRateSummary | undefined;
@@ -88,10 +90,7 @@ export function TaxRegionsAndRates() {
   const [rates, setRates] = useState<ITaxRate[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [query, setQuery] = useState('');
   const [expandedCodes, setExpandedCodes] = useState<Set<string>>(() => new Set());
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(PAGE_SIZE);
   const [isToggling, setIsToggling] = useState(false);
 
   const [regionDialog, setRegionDialog] = useState<{ open: boolean; region: ITaxRegion | null }>({ open: false, region: null });
@@ -162,14 +161,18 @@ export function TaxRegionsAndRates() {
     });
   }, [regions, rates, today]);
 
-  const visibleRows = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) {
-      return rows;
-    }
-    return rows.filter((row) =>
-      row.region_name.toLowerCase().includes(needle) || row.region_code.toLowerCase().includes(needle));
-  }, [rows, query]);
+  const list = useListController({
+    id: 'tax-regions',
+    search: { placeholder: t('tax.regions.search.placeholder', { defaultValue: 'Search regions' }) },
+    filters: [],
+    rows,
+    match: (row, { search }) => {
+      const needle = search.trim().toLowerCase();
+      return !needle || row.region_name.toLowerCase().includes(needle) || row.region_code.toLowerCase().includes(needle);
+    },
+    pageSize: PAGE_SIZE,
+    address: { prefix: 'taxRegions.' },
+  });
 
   const toggleExpanded = (regionCode: string) => {
     setExpandedCodes((current) => {
@@ -242,7 +245,7 @@ export function TaxRegionsAndRates() {
     try {
       const result: DeleteTaxRateResult = await deleteTaxRate(rateToDelete.tax_rate_id);
       if (!result.success) {
-        setDeleteValidation(result);
+        setDeleteValidation(isActionMessageError(result) ? { ...result, message: result.actionError } : result);
         return;
       }
       resetDelete();
@@ -316,6 +319,7 @@ export function TaxRegionsAndRates() {
     {
       title: '',
       dataIndex: 'region_code',
+      keep: 'always',
       width: '3%',
       render: (_, row) => {
         const expanded = expandedCodes.has(row.region_code);
@@ -331,6 +335,7 @@ export function TaxRegionsAndRates() {
     {
       title: t('tax.regions.columns.region', { defaultValue: 'Region' }),
       dataIndex: 'region_name',
+      keep: 'always',
       render: (_, row) => (
         <div className="min-w-0">
           <div className="flex items-center gap-2">
@@ -350,12 +355,14 @@ export function TaxRegionsAndRates() {
     {
       title: t('tax.regions.columns.currentRate', { defaultValue: 'Current rate' }),
       dataIndex: 'effectivePercentage',
+      keep: 1,
       width: '22%',
       render: (_, row) => renderCurrentRate(row),
     },
     {
       title: t('tax.regions.columns.rates', { defaultValue: 'Rates' }),
       dataIndex: 'summary',
+      keep: 2,
       width: '10%',
       render: (_, row) => <span className="tabular-nums">{row.summary?.rates.length ?? 0}</span>,
     },
@@ -387,6 +394,7 @@ export function TaxRegionsAndRates() {
               }}
               disabled={!permissions.canCreate}
             >
+              <Plus className="h-4 w-4 mr-2" />
               {t('tax.regions.rates.actions.add', { defaultValue: 'Add rate' })}
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -424,7 +432,7 @@ export function TaxRegionsAndRates() {
     const regionRates = [...(row.summary?.rates ?? [])].sort((a, b) =>
       Temporal.PlainDate.compare(toPlainDate(b.start_date), toPlainDate(a.start_date)));
     const addButton = (
-      <Button
+      <CreateButton
         id={`add-tax-rate-button-${row.region_code}`}
         size="sm"
         variant="outline"
@@ -433,10 +441,8 @@ export function TaxRegionsAndRates() {
           openRateEditor(row, null);
         }}
         disabled={!permissions.canCreate}
-      >
-        <PlusCircle className="mr-2 h-4 w-4" />
-        {t('tax.regions.rates.actions.add', { defaultValue: 'Add rate' })}
-      </Button>
+        label={t('tax.regions.rates.actions.add', { defaultValue: 'Add rate' })}
+      />
     );
 
     if (regionRates.length === 0) {
@@ -584,17 +590,19 @@ export function TaxRegionsAndRates() {
   }
 
   const addRegionButton = (
-    <Button id="add-tax-region-button" size="sm" onClick={() => setRegionDialog({ open: true, region: null })}>
-      <PlusCircle className="mr-2 h-4 w-4" />
-      {t('tax.regions.actions.add', { defaultValue: 'Add Tax Region' })}
-    </Button>
+    <CreateButton
+      id="add-tax-region-button"
+      size="sm"
+      onClick={() => setRegionDialog({ open: true, region: null })}
+      label={t('tax.regions.actions.add', { defaultValue: 'New tax region' })}
+    />
   );
 
   return (
     <Card id="tax-regions-and-rates-card">
       <CardHeader>
         <div className="flex items-center justify-between gap-4">
-          <CardTitle>{t('tax.regions.title', { defaultValue: 'Tax Regions and Rates' })}</CardTitle>
+          <CardTitle>{t('tax.regions.title', { defaultValue: 'Tax regions and rates' })}</CardTitle>
           {regions.length > 0 && addRegionButton}
         </div>
       </CardHeader>
@@ -622,24 +630,11 @@ export function TaxRegionsAndRates() {
           />
         ) : (
           <>
-            <SearchInput
-              id="tax-regions-search"
-              className="max-w-sm"
-              placeholder={t('tax.regions.search.placeholder', { defaultValue: 'Search regions' })}
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setCurrentPage(1);
-              }}
-              onClear={() => {
-                setQuery('');
-                setCurrentPage(1);
-              }}
-            />
-            {visibleRows.length === 0 ? (
+            <ListFilterToolbar controller={list} />
+            {list.rows.length === 0 ? (
               <EmptyState
                 title={t('tax.regions.empty.noMatch', {
-                  query: query.trim(),
+                  query: list.query.search.trim(),
                   defaultValue: 'No regions match "{{query}}"',
                 })}
                 className="py-8"
@@ -648,17 +643,11 @@ export function TaxRegionsAndRates() {
               <DataTable
                 id="tax-regions-table"
                 columns={columns}
-                data={visibleRows}
+                data={list.rows}
                 onRowClick={(row) => toggleExpanded(row.region_code)}
                 expandedRowRender={renderRatesPanel}
                 pagination={true}
-                currentPage={currentPage}
-                onPageChange={setCurrentPage}
-                pageSize={pageSize}
-                onItemsPerPageChange={(size) => {
-                  setPageSize(size);
-                  setCurrentPage(1);
-                }}
+                {...list.paging}
               />
             )}
           </>

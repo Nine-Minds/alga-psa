@@ -323,6 +323,17 @@ export function hasRawMimeOverCapSkipReason(emailData: any): boolean {
   return entries.some((entry: any) => entry?.reason === 'raw_mime_over_max_bytes');
 }
 
+/**
+ * Can the raw MIME be archived as the `original_email` artifact? True only when the payload
+ * itself carries the raw source (the ingress cap left it in) and it fits `maxBytes`. A provider
+ * download or a synthesised message is not proof: the caller must then keep today's body.
+ */
+export function isOriginalEmailArchivable(emailData: any, maxBytes: number = MAX_ATTACHMENT_BYTES): boolean {
+  if (hasRawMimeOverCapSkipReason(emailData)) return false;
+  const raw = maybeExtractRawMimeFromEmailData(emailData);
+  return Boolean(raw && raw.length > 0 && raw.length <= maxBytes);
+}
+
 export function buildDeterministicRfc822Message(emailData: any): Buffer {
   const messageId = sanitizeHeaderValue(
     emailData?.id || `fallback-${sha256(JSON.stringify(emailData || {})).slice(0, 16)}`

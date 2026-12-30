@@ -59,7 +59,7 @@ const day = (value: unknown): ISO8601String => {
   return toISODate(toPlainDate(String(value).slice(0, 10)));
 };
 
-const startDay = (value: Date | string): ISO8601String =>
+export const startDay = (value: Date | string): ISO8601String =>
   (value instanceof Date ? value : new Date(value)).toISOString().slice(0, 10);
 
 /** First day (inclusive) whose time is still inside the lookback for an invoice period ending at `periodEndExclusive`. */
@@ -153,16 +153,12 @@ export async function loadCarriedForwardWindows(
   return carried.sort((a, b) => a.startInclusive.localeCompare(b.startInclusive));
 }
 
-/**
- * Approved, uninvoiced hourly entries assigned to a contract line and dated in a
- * CLOSED window: those that will bill on the next invoice, and those older than
- * the lookback (listed as `outside_lookback`; they are not billed).
- */
-export async function findLateApprovedHourlyTime(
+/** Approved, uninvoiced billable entries assigned to active, or to inactive, contract lines. */
+export async function loadUnbilledLineTime(
   knex: Knex,
   tenant: string,
-  options: { clientId?: string; today?: ISO8601String } = {},
-): Promise<ILateHourlyTimeNotice[]> {
+  options: { clientId?: string; lineIsActive: boolean },
+): Promise<any[]> {
   const db = tenantDb(knex, tenant);
   const query = db.table<any>('time_entries');
   db.tenantJoin(query, 'contract_lines as cl', 'cl.contract_line_id', 'time_entries.contract_line_id');
@@ -180,25 +176,52 @@ export async function findLateApprovedHourlyTime(
     .where('time_entries.invoiced', false)
     .whereRaw(commercialTimeEntrySql('time_entries'))
     .where('time_entries.billable_duration', '>', 0)
-    .whereNotNull('time_entries.contract_line_id');
+    .whereNotNull('time_entries.contract_line_id')
+    .whereRaw(options.lineIsActive ? 'cl.is_active IS TRUE' : 'cl.is_active IS NOT TRUE');
   if (options.clientId) {
     query.whereRaw('COALESCE(t.client_id, p.client_id) = ?', [options.clientId]);
   }
-  const entries = (await query.select(
+  return await query.select(
     'time_entries.entry_id',
     'time_entries.start_time',
     'time_entries.billable_duration',
     'time_entries.contract_line_id',
+    'time_entries.service_id',
     knex.raw('COALESCE(t.client_id, p.client_id) as client_id'),
     'c.client_name',
     'cl.contract_line_name',
+    'cl.contract_line_type',
     'sc.service_name',
     't.ticket_number',
     't.title as ticket_title',
     'pt.task_name as project_task_name',
+    'p.project_id',
     'u.first_name',
     'u.last_name',
-  )) as any[];
+  );
+}
+
+/** The work item and technician of a loaded entry, as an operator recognises them. */
+export const describeLineTime = (entry: any): { workItemLabel: string | null; technicianName: string | null } => ({
+  workItemLabel: entry.ticket_number
+    ? `#${entry.ticket_number}${entry.ticket_title ? ` ${entry.ticket_title}` : ''}`
+    : entry.project_task_name ?? null,
+  technicianName: [entry.first_name, entry.last_name].filter(Boolean).join(' ') || null,
+});
+
+/**
+ * Approved, uninvoiced hourly entries assigned to an active contract line and dated in a
+ * CLOSED window: those that will bill on the next invoice, and those older than
+ * the lookback (listed as `outside_lookback`; they are not billed).
+ * Work on inactive lines is listed by findUnbilledWorkOnInactiveLines.
+ */
+export async function findLateApprovedHourlyTime(
+  knex: Knex,
+  tenant: string,
+  options: { clientId?: string; today?: ISO8601String } = {},
+): Promise<ILateHourlyTimeNotice[]> {
+  const db = tenantDb(knex, tenant);
+  const entries = await loadUnbilledLineTime(knex, tenant, { clientId: options.clientId, lineIsActive: true });
   if (entries.length === 0) return [];
 
   const lineIds = [...new Set(entries.map((entry) => entry.contract_line_id as string))];
@@ -228,9 +251,6 @@ export async function findLateApprovedHourlyTime(
       .filter((period) => period.start >= window.endExclusive)
       .sort((a, b) => a.start.localeCompare(b.start))[0];
     const cutoff = lookbackCutoff(billedOn?.endExclusive ?? today);
-    const workItemLabel = entry.ticket_number
-      ? `#${entry.ticket_number}${entry.ticket_title ? ` ${entry.ticket_title}` : ''}`
-      : entry.project_task_name ?? null;
     notices.push({
       entryId: entry.entry_id,
       clientId: entry.client_id,
@@ -238,8 +258,7 @@ export async function findLateApprovedHourlyTime(
       contractLineId: lineId,
       contractLineName: entry.contract_line_name ?? null,
       serviceName: entry.service_name ?? null,
-      workItemLabel,
-      technicianName: [entry.first_name, entry.last_name].filter(Boolean).join(' ') || null,
+      ...describeLineTime(entry),
       workDate: startDay(entry.start_time),
       billableMinutes: Number(entry.billable_duration),
       closedPeriodStart: window.source.servicePeriodStart,

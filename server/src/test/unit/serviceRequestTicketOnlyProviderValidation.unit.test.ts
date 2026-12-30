@@ -85,9 +85,11 @@ describe('ticket-only execution provider description', () => {
   it('renders as a filled two-column table in notification email HTML', () => {
     const html = convertBlockNoteToHTML(JSON.parse(buildTicketDescription(ctx(payload), {})));
 
-    expect(html).toContain('<table>');
-    expect(html).toContain('Employee Name');
-    expect(html).toContain('Jane Doe');
+    const cell = (value: string) =>
+      `<td style="border:1px solid #9ca3af;padding:6px 10px;vertical-align:top;">${value}</td>`;
+    expect(html).toContain('<table style="border-collapse:collapse;max-width:100%;"><tbody>');
+    expect(html).toContain(`<tr>${cell('<strong>Employee Name</strong>')}${cell('Jane Doe')}</tr>`);
+    expect(html).toContain(`<tr>${cell('<strong>Department</strong>')}${cell('Finance &amp; Ops')}</tr>`);
     expect(html).not.toContain('employee_name');
   });
 

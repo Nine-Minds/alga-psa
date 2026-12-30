@@ -36,3 +36,44 @@ export function formatLocalizedCalendarDate(
     timeZone: 'UTC',
   }).format(new Date(Date.UTC(year, month - 1, day)));
 }
+
+/**
+ * The strict form of the same idea, moved down from `@alga-psa/tickets`:
+ * `YYYY-MM-DD` in, a caller-chosen style out. Ticket title templates and the
+ * shared form vocabulary both format floating dates this way, and a form
+ * package must not reach up into a feature package to do it. Unlike
+ * {@link formatLocalizedCalendarDate} it takes no Date and no other shape: a
+ * value that is not a calendar date is a programming error, not a fallback.
+ *
+ * Reached as `@alga-psa/core/calendarDate`; the package index keeps exporting
+ * `formatCalendarDate` from `lib/dateTimeUtils`, which is a different contract
+ * (pattern strings, nullable input).
+ */
+
+/** A BCP-47 locale that this runtime supports, else `en`. */
+export function resolveLocale(locale: string | null | undefined): string {
+  if (!locale) return 'en';
+  try {
+    return Intl.DateTimeFormat.supportedLocalesOf([locale])[0] ?? 'en';
+  } catch {
+    return 'en';
+  }
+}
+
+const CALENDAR_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** True when `value` has the `YYYY-MM-DD` shape {@link formatCalendarDate} accepts. */
+export function isCalendarDate(value: string): boolean {
+  return CALENDAR_DATE_PATTERN.test(value);
+}
+
+/**
+ * Formats a calendar date (`YYYY-MM-DD`, no time, no zone) as floating UTC midnight, so the server's time
+ * zone never shifts the day. An invalid locale falls back to `en`; a value that is not `YYYY-MM-DD` throws.
+ */
+export function formatCalendarDate(ymd: string, locale: string | null | undefined, style: Intl.DateTimeFormatOptions): string {
+  const match = CALENDAR_DATE_PATTERN.exec(ymd);
+  if (!match) throw new Error(`Invalid date "${ymd}" (expected YYYY-MM-DD)`);
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  return new Intl.DateTimeFormat(resolveLocale(locale), { ...style, timeZone: 'UTC' }).format(date);
+}

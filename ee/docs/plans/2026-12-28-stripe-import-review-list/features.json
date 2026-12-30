@@ -1,0 +1,227 @@
+[
+  {
+    "id": "F001",
+    "description": "Matching returns one outcome for every listed Stripe customer (already linked, one match, several candidates, no match) with name, email and candidate clients and profiles",
+    "implemented": true,
+    "prdRefs": [
+      "FR1"
+    ]
+  },
+  {
+    "id": "F002",
+    "description": "Customers with no matching client appear in the review list instead of being dropped",
+    "implemented": true,
+    "prdRefs": [
+      "FR1"
+    ]
+  },
+  {
+    "id": "F003",
+    "description": "Matching several Alga clients and several Stripe customers matching one profile are reported as separate, correctly worded reasons",
+    "implemented": true,
+    "prdRefs": [
+      "FR1"
+    ]
+  },
+  {
+    "id": "F004",
+    "description": "A truncated Stripe listing is announced and points to the file route",
+    "implemented": true,
+    "prdRefs": [
+      "FR1"
+    ]
+  },
+  {
+    "id": "F005",
+    "description": "The row target is a tagged union: existing profile, new profile under an existing client, new client, or do not import",
+    "implemented": true,
+    "prdRefs": [
+      "FR2"
+    ]
+  },
+  {
+    "id": "F006",
+    "description": "The review list shows one row per Stripe customer with name and email first and no client or billing profile ids",
+    "implemented": true,
+    "prdRefs": [
+      "UX / UI Notes"
+    ]
+  },
+  {
+    "id": "F007",
+    "description": "A clear match is prefilled; ambiguous and unmatched rows start at Needs a choice with their candidates offered first",
+    "implemented": true,
+    "prdRefs": [
+      "FR2"
+    ]
+  },
+  {
+    "id": "F008",
+    "description": "A user can pick any active client and one of its active billing profiles for a row with the standard pickers",
+    "implemented": true,
+    "prdRefs": [
+      "FR2"
+    ]
+  },
+  {
+    "id": "F009",
+    "description": "Several Stripe customers matching one client appear together and can each be assigned to a different billing profile",
+    "implemented": true,
+    "prdRefs": [
+      "FR2"
+    ]
+  },
+  {
+    "id": "F010",
+    "description": "A user can create a named billing profile for the chosen client from a row; duplicate names are rejected on the row",
+    "implemented": true,
+    "prdRefs": [
+      "FR4"
+    ]
+  },
+  {
+    "id": "F011",
+    "description": "A user can create a client from a row, with editable name and billing email defaulted from Stripe",
+    "implemented": true,
+    "prdRefs": [
+      "FR5"
+    ]
+  },
+  {
+    "id": "F012",
+    "description": "A new client whose name already exists offers linking to the existing client",
+    "implemented": true,
+    "prdRefs": [
+      "FR5"
+    ]
+  },
+  {
+    "id": "F013",
+    "description": "Several rows can share one new client, each with its own billing profile",
+    "implemented": true,
+    "prdRefs": [
+      "FR5"
+    ]
+  },
+  {
+    "id": "F014",
+    "description": "Changing a row's choice makes no Stripe request and disables no other control",
+    "implemented": true,
+    "prdRefs": [
+      "FR3"
+    ]
+  },
+  {
+    "id": "F015",
+    "description": "Any row, including the only one, can be set to Don't import and back, keeping its details and full contrast",
+    "implemented": true,
+    "prdRefs": [
+      "FR3",
+      "UX / UI Notes"
+    ]
+  },
+  {
+    "id": "F016",
+    "description": "Choosing the same billing profile on two rows blocks both at once and each names the other",
+    "implemented": true,
+    "prdRefs": [
+      "FR3"
+    ]
+  },
+  {
+    "id": "F017",
+    "description": "Payment methods load in batches with visible progress while rows stay editable",
+    "implemented": true,
+    "prdRefs": [
+      "UX / UI Notes"
+    ]
+  },
+  {
+    "id": "F018",
+    "description": "A customer that fails to load shows the error and Retry on its own row without failing the others",
+    "implemented": true,
+    "prdRefs": [
+      "UX / UI Notes"
+    ]
+  },
+  {
+    "id": "F019",
+    "description": "Status wording replaces Include, Skip, Adopt and Conflict; every Can't import row shows its reason",
+    "implemented": true,
+    "prdRefs": [
+      "UX / UI Notes"
+    ]
+  },
+  {
+    "id": "F020",
+    "description": "Rows can be filtered by status with counts, and Needs a choice sorts first",
+    "implemented": true,
+    "prdRefs": [
+      "UX / UI Notes"
+    ]
+  },
+  {
+    "id": "F021",
+    "description": "A disabled Import button is accompanied by the reason",
+    "implemented": true,
+    "prdRefs": [
+      "UX / UI Notes"
+    ]
+  },
+  {
+    "id": "F022",
+    "description": "Uploaded or pasted rows fill in targets on the same list; unresolved lines show the supplied text and can be corrected with the pickers",
+    "implemented": true,
+    "prdRefs": [
+      "Users and Primary Flows"
+    ]
+  },
+  {
+    "id": "F023",
+    "description": "Reviewing writes nothing to AlgaPSA or Stripe; clients and profiles are created only when their row executes",
+    "implemented": true,
+    "prdRefs": [
+      "FR6"
+    ]
+  },
+  {
+    "id": "F024",
+    "description": "The server rechecks each row at execute, reports a changed row as changed, and continues with the others",
+    "implemented": true,
+    "prdRefs": [
+      "FR7"
+    ]
+  },
+  {
+    "id": "F025",
+    "description": "Execution creates the client and profile, verifies the Stripe metadata stamp, then writes the mapping and payment methods",
+    "implemented": true,
+    "prdRefs": [
+      "FR7"
+    ]
+  },
+  {
+    "id": "F026",
+    "description": "A row that fails after creating a client or profile names it, and a later review matches it instead of creating another",
+    "implemented": true,
+    "prdRefs": [
+      "FR8"
+    ]
+  },
+  {
+    "id": "F027",
+    "description": "Results name the customer, client, and any client or profile created, and failed or undecided rows can be imported without starting over",
+    "implemented": true,
+    "prdRefs": [
+      "FR9"
+    ]
+  },
+  {
+    "id": "F028",
+    "description": "Create choices are offered and accepted only with the matching permissions, and all ids resolve inside the caller's tenant",
+    "implemented": true,
+    "prdRefs": [
+      "Security / Permissions"
+    ]
+  }
+]

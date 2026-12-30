@@ -166,6 +166,7 @@ function dorothyPhone(): void {
     contact_name_id: 'contact-dorothy',
     full_name: 'Dorothy Gale',
     client_id: 'client-oz',
+    is_inactive: false,
     normalized_phone_number: '15551234567',
     phone_number: '+1 (555) 123-4567',
   });
@@ -360,6 +361,7 @@ describe('ingestChat', () => {
       contact_name_id: 'contact-scarecrow',
       full_name: 'Scarecrow',
       client_id: 'client-oz',
+      is_inactive: false,
       normalized_phone_number: '15551234567',
       phone_number: '+1 (555) 123-4567',
     });

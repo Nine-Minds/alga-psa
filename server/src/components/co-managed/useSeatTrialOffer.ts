@@ -37,9 +37,9 @@ export function deriveSeatTrialStory(offer: SeatTrialOffer | null): SeatTrialSto
 /**
  * The single reader of the seat trial offer for a client (or the tenant, with no client): the offer, its
  * loading state, a `reload()` and the derived story. The trial card and the Enable chooser both take
- * this, so one read and one refresh path feed both.
+ * this, so one read and one refresh path feed both. `enabled=false` starts no read.
  */
-export function useSeatTrialOffer(clientId?: string) {
+export function useSeatTrialOffer(clientId?: string, enabled = true) {
   const [offer, setOffer] = useState<SeatTrialOffer | null>(null);
   const [loading, setLoading] = useState(true);
   const generation = useRef(0);
@@ -55,10 +55,12 @@ export function useSeatTrialOffer(clientId?: string) {
     }
   }, [clientId]);
   useEffect(() => {
+    // Disabled: no read (the caller has nothing to show the offer in).
+    if (!enabled) return;
     setOffer(null);
     setLoading(true);
     void reload();
     return () => { generation.current += 1; };
-  }, [reload]);
+  }, [reload, enabled]);
   return { offer, loading, reload, story: deriveSeatTrialStory(offer) };
 }

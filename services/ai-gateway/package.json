@@ -40,6 +40,6 @@
     "postcss": ">=8.5.23",
     "@vitest/mocker": ">=4.1.11 <5",
     "qs": ">=6.16.0",
-    "vitest": "^4.1.11"
+    "vitest": "$vitest"
   }
 }

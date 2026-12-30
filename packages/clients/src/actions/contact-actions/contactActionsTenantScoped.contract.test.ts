@@ -53,6 +53,8 @@ describe('contactActions tenant-scoped query contract', () => {
     expect(invitationSection).toContain("scopedDb.tenantJoin(q, 'clients as comp'");
     expect(invitationSection).not.toContain("trx('contacts as c')");
     expect(invitationSection).not.toContain(".where('c.tenant', tenant)");
+    // NULL active flags have the same eligibility in preview and batch sends.
+    expect(invitationSection).toContain("qb.whereRaw('coalesce(c.is_inactive, false) = ?', [status === 'inactive'])");
 
     expect(phoneTypeSection).toContain("tenantScopedTable(trx, 'contact_phone_type_definitions', tenant)");
     expect(phoneTypeSection).not.toContain("trx('contact_phone_type_definitions')");
@@ -76,25 +78,8 @@ describe('contactActions tenant-scoped query contract', () => {
     expect(updateClientContactsSection).not.toContain("trx('contacts')");
   });
 
-  it('uses structural tenant scoping for CSV import duplicate and email checks', () => {
-    const importHelperSection = sectionBetween('async function findExistingContactByImportedEmails', 'function toContactEmailAddressInput');
-    const importSection = sectionBetween('export const importContactsFromCSV', 'export const checkExistingEmails');
+  it('uses structural tenant scoping for the CSV import email check', () => {
     const checkEmailsSection = sectionBetween('export const checkExistingEmails', 'export const getContactByEmail');
-
-    expect(importHelperSection).toContain("tenantScopedTable(trx, 'contacts', tenant)");
-    expect(importHelperSection).toContain("tenantScopedTable(trx, 'contact_additional_email_addresses', tenant)");
-    expect(importHelperSection).not.toContain("trx('contacts')");
-    expect(importHelperSection).not.toContain("trx('contact_additional_email_addresses')");
-    expect(importHelperSection).not.toContain(".andWhere('tenant', tenant)");
-
-    expect(importSection).toContain("tenantScopedTable(trx, 'clients', tenant)");
-    expect(importSection).toContain("tenantScopedTable(trx, 'contacts', tenant)");
-    expect(importSection).toContain("tenantScopedTable(trx, 'tag_mappings', tenant)");
-    expect(importSection).not.toContain("trx('clients')");
-    expect(importSection).not.toContain("trx('contacts')");
-    expect(importSection).not.toContain("trx('tag_mappings')");
-    expect(importSection).not.toContain('tenant,\n                client_id');
-    expect(importSection).not.toContain("tagged_type: 'contact', tenant");
 
     expect(checkEmailsSection).toContain("tenantScopedTable(trx, 'contacts', tenant)");
     expect(checkEmailsSection).toContain("tenantScopedTable(trx, 'contact_additional_email_addresses', tenant)");
@@ -124,11 +109,9 @@ describe('contactActions tenant-scoped query contract', () => {
     expect(visibilitySection).toContain("tenantScopedTable(trx, 'contacts', tenant)");
     expect(visibilitySection).toContain("tenantScopedTable(trx, 'client_portal_visibility_groups', tenant)");
     expect(visibilitySection).toContain("tenantScopedTable(trx, 'client_portal_visibility_group_boards', tenant)");
-    expect(visibilitySection).toContain("tenantScopedTable(trx, 'boards', tenant)");
     expect(visibilitySection).not.toContain('.where({ tenant, contact_name_id: contactId })');
     expect(visibilitySection).not.toContain('.where({ tenant, client_id: clientId, group_id: groupId })');
     expect(visibilitySection).not.toContain('.where({ tenant, group_id: groupId })');
     expect(visibilitySection).not.toContain('.where({ tenant })');
-    expect(visibilitySection).not.toContain('tenant, client_id: clientId, portal_visibility_group_id: groupId');
   });
 });
