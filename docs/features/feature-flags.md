@@ -358,11 +358,16 @@ the first tenant; until then the capability stays closed.
 - **Workflow Designer and Events Catalog:** `TICKET_CONVERSATION_MESSAGE_ADDED` is visible when
   the tenant can start new conversations or is still served because it has stored conversations.
 - **Ticket screen (Entry, embedded drawers and Grid):** uses the server's capability decision. The
-  navigator lists readable named conversations with the viewer's unread count and personal draft
-  marker, plus the shared Done state. Opening a named conversation acknowledges the messages shown
-  there. Readers can follow or unfollow, and technicians with conversation write access can mark
-  it Done or reopen it. Selecting Ticket opens the existing stream and composer without an unread
-  count. Served tenants get an advisory warning during ticket closure when the technician can read
+  navigator lists only readable conversations alongside Ticket and the read-only All activity view.
+  Named conversations show the viewer's unread count and personal draft marker, plus the shared Done
+  state. Opening a named conversation acknowledges the messages shown there. Readers can follow or
+  unfollow, and technicians with conversation write access can mark it Done or reopen it. Selecting
+  Ticket opens the existing stream and composer without an unread count.
+  All activity orders authorized messages and replies chronologically and labels their sources. It
+  leaves unread state unchanged. Reply opens the source at the original message. Standalone
+  conversation and message links support reload, Back and Forward. Drawers keep selection in memory.
+  Unavailable conversation and message links show the same message and offer a return to the ticket.
+  Served tenants get an advisory warning during ticket closure when the technician can read
   open email conversations on that ticket. The warning lookup runs only during closure and never
   delays or blocks the ticket write.
 - **Ticket REST API:** API-key callers can list, create and read named conversations under
@@ -373,7 +378,8 @@ the first tenant; until then the capability stays closed.
 
 **Behavior:**
 - When disabled (default): creation is closed. Tenants without named conversations see the native
-  ticket screen and the browser does not request the named list. The capability probe and all four
+  ticket screen without the navigator, the All activity read, or conversation URL selection.
+  The capability probe and all four
   REST operations return HTTP 404 for a tenant with no stored conversations.
 - When enabled: `ticket-conversations` is admitted for the tenant (`admitted: true`, and
   `served: true` once it has a conversation). New conversation appears on tickets where the server
@@ -381,15 +387,15 @@ the first tenant; until then the capability stays closed.
   in the workflow designer and event catalog. Before the first conversation is created, an admitted
   tenant can list conversations via REST and gets an empty list.
 - Turning the flag off stops creation and hides creation controls. A tenant with stored
-  conversations remains served: the navigator, attention controls and close warning stay available
-  within the technician's permissions. REST callers can still list, read and post, and their workflow
-  event remains in the catalog and event history. With the flag off and no stored conversations,
-  all four REST operations return HTTP 404 and the workflow event stays hidden.
+  conversations remains served: the navigator, All activity, direct links, attention controls and
+  close warning stay available within the technician's permissions. REST callers can still list, read
+  and post, and their workflow event remains in the catalog and event history. With the flag off and
+  no stored conversations, all four REST operations return HTTP 404 and the workflow event stays hidden.
 - `FORCE_CAPABILITIES=ticket-conversations:off` closes admission and continued service regardless of
   the flag or stored conversations: it hides the conversation controls and close warning, stops
-  navigator, attention and warning reads, and hides the workflow event and its schema from the
-  catalog and event history. Delivery pauses with pending intents retained. All four REST operations
-  return HTTP 404. Stored data is retained.
+  navigator, activity, attention and warning reads, disables conversation link resolution, and hides
+  the workflow event and its schema from the catalog and event history. Delivery pauses with pending
+  intents retained. All four REST operations return HTTP 404. Stored data is retained.
 - Pro parts (email conversations, held-reply release, AI) are also closed by edition and tier:
   `isTicketConversationsProAvailable(tenantId)` from `@alga-psa/licensing` is `false` on Community
   and below Pro. It does not read the flag, and the flag does not open it.

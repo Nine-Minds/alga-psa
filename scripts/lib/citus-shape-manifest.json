@@ -255,6 +255,7 @@
     "contract_templates": "distributed",
     "contracts": "distributed",
     "conversation_drafts": "distributed",
+    "conversation_lineage": "distributed",
     "conversation_file_publications": "distributed",
     "conversation_files": "distributed",
     "conversation_message_events": "distributed",

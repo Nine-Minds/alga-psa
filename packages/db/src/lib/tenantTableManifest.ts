@@ -630,6 +630,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'comment_threads', deletion: 'ordered', clientKeyed: { by: 'alternatives', parents: [[{ column: 'ticket_id', table: 'tickets' }], [{ column: 'project_task_id', table: 'project_tasks', parentColumn: 'task_id' }, { column: 'phase_id', table: 'project_phases' }, { column: 'project_id', table: 'projects' }]] } },
   { table: 'conversation_ai_runs', deletion: 'ordered', export: { rank: 8.5 }, citus: 'distributed' },
   { table: 'conversation_drafts', deletion: 'ordered', export: { rank: 8 }, citus: 'distributed' },
+  { table: 'conversation_lineage', deletion: 'ordered', export: { rank: 9 }, citus: 'distributed' },
   { table: 'conversation_message_publications', deletion: 'ordered', export: { rank: 8 }, citus: 'distributed' },
   { table: 'conversation_notification_deliveries', deletion: 'ordered', export: { rank: 8.3 }, citus: 'distributed' },
   { table: 'conversation_message_events', deletion: 'ordered', export: { rank: 8.1 }, citus: 'distributed' },

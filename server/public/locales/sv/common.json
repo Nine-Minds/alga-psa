@@ -2621,6 +2621,7 @@
   },
   "backTo": {
     "previous": "Tillbaka",
+    "ticket": "Tillbaka till ärendet",
     "tickets": "Tillbaka till ärenden",
     "cannedResponses": "Tillbaka till färdiga svar",
     "ticketTemplates": "Tillbaka till ärendemallar",
