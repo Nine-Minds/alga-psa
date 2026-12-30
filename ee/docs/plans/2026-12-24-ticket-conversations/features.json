@@ -696,7 +696,7 @@
     "id": "F078",
     "area": "AI",
     "description": "AI controls are absent when AI is unavailable, and every other conversation feature still works",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 9"
     ]

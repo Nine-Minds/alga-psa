@@ -3751,6 +3751,24 @@
     "readFailed": "Hierdie gesprek is nie beskikbaar nie.",
     "choice": "{{name}} · {{kind}} · {{audience}}",
     "metadata": "{{kind}} · {{audience}}",
+    "askAi": {
+      "mode": "Vra KI",
+      "audience": "Die vraag en antwoord is sigbaar vir {{audience}}.",
+      "sources": "Brongesprekke",
+      "noSources": "Geen gesprekke is as bronne beskikbaar nie.",
+      "question": "Vraag",
+      "tooLong": "Verkort die vraag.",
+      "pending": "Antwoord word gegenereer…",
+      "running": "Die antwoord word nog gegenereer.",
+      "unconfirmed": "Die versoek kon nie bevestig word nie. Gaan die antwoordstatus na.",
+      "refused": "Die gekose gesprekke kon nie hierdie vraag beantwoord nie.",
+      "conflict": "Hierdie versoek bots met ’n vorige versoek. Probeer weer.",
+      "failed": "KI kon nie ’n antwoord genereer nie. Probeer weer.",
+      "discarded": "Die antwoord kon nie geplaas word nie. Probeer weer met die huidige gesprekke.",
+      "succeeded": "Die vraag en antwoord is geplaas.",
+      "check": "Gaan antwoordstatus na",
+      "back": "Terug na plasing"
+    },
     "composer": {
       "loading": "U konsep word gelaai…",
       "loadFailed": "Kon nie u konsep laai nie. Die gestoorde teks is onveranderd.",
@@ -3794,6 +3812,7 @@
       "general": "Dit het nie gewerk nie. U teks is behou; probeer weer."
     },
     "messages": {
+      "aiAuthor": "KI",
       "unknownAuthor": "Onbekende gebruiker",
       "reply": "Antwoord",
       "edit": "Wysig",

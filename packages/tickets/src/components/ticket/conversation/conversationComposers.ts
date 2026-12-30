@@ -1,4 +1,5 @@
 import { lazy } from 'react';
+import { conversationComposerModes } from '@enterprise/components/tickets/conversationComposerModes';
 import type { ConversationComposer } from './composerTypes';
 
 // Loaded on demand: the editor stays out of ticket screens that never open a named conversation.
@@ -12,4 +13,8 @@ const composers: Record<string, ConversationComposer> = {
 
 export function conversationComposer(composerId: string | null | undefined): ConversationComposer | null {
   return composerId && Object.hasOwn(composers, composerId) ? composers[composerId] : null;
+}
+
+export function conversationComposerMode(composerId: string) {
+  return Object.hasOwn(conversationComposerModes, composerId) ? conversationComposerModes[composerId] : null;
 }

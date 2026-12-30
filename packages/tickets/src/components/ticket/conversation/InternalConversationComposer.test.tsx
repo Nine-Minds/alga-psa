@@ -621,6 +621,37 @@ describe('native composers', () => {
     expect(source).not.toMatch(/conversation\/|InternalConversationComposer/);
   });
 
+  it('T029 keeps the ordinary composer available without a paid mode in the admitted Community composition', async () => {
+    vi.mocked(conversationActions.getTicketConversationCreationAudiences).mockResolvedValue(['organization_private']);
+    render(view({ ...serving, 'capability:ticket-conversations:admit': true }));
+    await choose('Escalation');
+    await type('Community note');
+    expect(postButton()).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Ask AI' })).not.toBeInTheDocument();
+    expect(document.querySelector('[id$="-ask-ai-form"]')).toBeNull();
+  });
+
+  it('shows persisted AI authorship in named messages and All activity even with admission off', async () => {
+    const conversation = rows[0];
+    read.mockResolvedValue({
+      conversation, composer: 'internal', messagesEditable: true,
+      messages: [{
+        comment_id: 'answer', thread_id: 'exchange', parent_comment_id: null, user_id: null, author_type: 'ai',
+        note: 'Persisted model answer', markdown_content: null, created_at: '2026-12-24T12:00:00.000Z',
+      }],
+    });
+    vi.mocked(conversationActions.getTicketConversationActivity).mockResolvedValue([{
+      commentId: 'answer', conversationId: conversation.conversationId, conversationName: conversation.name,
+      authorType: 'ai', note: 'Persisted model answer', markdownContent: null, createdAt: '2026-12-24T12:00:00.000Z',
+    }]);
+    render(view());
+    await choose('Escalation');
+    expect(await screen.findByText('AI', { exact: true })).toBeVisible();
+    expect(screen.queryByText('Unknown user')).not.toBeInTheDocument();
+    await choose('All activity');
+    expect(await screen.findByText('AI', { exact: true })).toBeVisible();
+  });
+
   it('makes no named-conversation request with the flag off', () => {
     render(view(closed));
     expect(screen.getByRole('textbox')).toHaveValue('Unsent ticket reply');

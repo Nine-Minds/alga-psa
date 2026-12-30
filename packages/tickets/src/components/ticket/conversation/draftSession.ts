@@ -152,7 +152,7 @@ export class DraftSession {
     return this.enqueue(async () => {
       try {
         const response = await this.api.getTicketConversationDraft(this.ticketId, this.conversationId);
-        if (!response.ok) return this.update({ phase: 'loadFailed', error: response.code });
+        if (response.ok === false) return this.update({ phase: 'loadFailed', error: response.code });
         await this.adopt(response.result, 'ready');
       } catch {
         this.update({ phase: 'loadFailed', error: 'unknown' });
@@ -199,7 +199,7 @@ export class DraftSession {
         form.set('fileId', fileId);
         form.set('file', file);
         const response = await this.api.uploadTicketConversationFile(this.ticketId, this.conversationId, form);
-        if (response.ok) {
+        if (response.ok === true) {
           const { fileName, size } = response.file;
           this.update({ files: new Map(this.state.files).set(response.file.fileId, { fileName, size }) });
           this.edit({ fileIds: [...this.state.fileIds, response.file.fileId] });
@@ -247,7 +247,7 @@ export class DraftSession {
         // An unconfirmed save may have created the row, so only a clean, unstored draft skips the server.
         if (this.stored || this.state.saveFailed) {
           const response = await this.api.discardTicketConversationDraft(this.ticketId, this.conversationId, this.revision);
-          if (!response.ok) {
+          if (response.ok === false) {
             if (response.code === 'CONVERSATION_DRAFT_CONFLICT') await this.reconcile(EMPTY);
             else this.update({ error: response.code });
             return;
@@ -394,7 +394,7 @@ export class DraftSession {
             selectedFileIds: local.fileIds, extensionFields: local.extensionFields,
           },
         });
-      if (response.ok) {
+      if (response.ok === true) {
         this.revision = response.result;
         // `NO_TEXT` is stored for an empty editor; the editor still counts as empty.
         this.saved = snapshot;
@@ -416,7 +416,7 @@ export class DraftSession {
    */
   private async reconcile(attempted: Local, clearing = false) {
     const response = await this.api.getTicketConversationDraft(this.ticketId, this.conversationId);
-    if (!response.ok) {
+    if (response.ok === false) {
       this.update({ saveFailed: true, error: response.code });
       return;
     }
@@ -454,7 +454,7 @@ export class DraftSession {
       this.update({ error: 'unknown' });
       return;
     }
-    if (!response.ok) {
+    if (response.ok === false) {
       if (response.code === 'CONVERSATION_DRAFT_CONFLICT') {
         await this.reconcile(EMPTY).catch(() => this.update({ error: 'unknown' }));
         return;

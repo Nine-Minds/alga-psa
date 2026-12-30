@@ -3753,6 +3753,24 @@
     "readFailed": "Cette conversation est indisponible.",
     "choice": "{{name}} · {{kind}} · {{audience}}",
     "metadata": "{{kind}} · {{audience}}",
+    "askAi": {
+      "mode": "Interroger l’IA",
+      "audience": "La question et la réponse seront visibles pour {{audience}}.",
+      "sources": "Conversations sources",
+      "noSources": "Aucune conversation ne peut servir de source.",
+      "question": "Question",
+      "tooLong": "Raccourcissez la question.",
+      "pending": "Génération de la réponse…",
+      "running": "La réponse est toujours en cours de génération.",
+      "unconfirmed": "La demande n’a pas pu être confirmée. Vérifiez l’état de la réponse.",
+      "refused": "Les conversations sélectionnées ne permettent pas de répondre à cette question.",
+      "conflict": "Cette demande est en conflit avec une demande précédente. Réessayez.",
+      "failed": "L’IA n’a pas pu générer de réponse. Réessayez.",
+      "discarded": "La réponse n’a pas pu être publiée. Réessayez avec les conversations actuelles.",
+      "succeeded": "La question et la réponse ont été publiées.",
+      "check": "Vérifier l’état de la réponse",
+      "back": "Revenir à la rédaction"
+    },
     "composer": {
       "loading": "Chargement de votre brouillon…",
       "loadFailed": "Impossible de charger votre brouillon. Le texte enregistré est inchangé.",
@@ -3796,6 +3814,7 @@
       "general": "L'opération a échoué. Votre texte a été conservé ; réessayez."
     },
     "messages": {
+      "aiAuthor": "IA",
       "unknownAuthor": "Utilisateur inconnu",
       "reply": "Répondre",
       "edit": "Modifier",

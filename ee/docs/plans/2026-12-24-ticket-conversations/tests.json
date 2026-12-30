@@ -274,7 +274,7 @@
     "implemented": true,
     "coverage": {
       "S35": "Server-side Ask AI tested with a local provider, including source admission, attributed publication, attention, failure handling, and completion-time authorization of sources counted in the omission notice.",
-      "S36": "Composer controls and availability UI remain.",
+      "S36": "Composer tests exercise source narrowing, draft preservation, retries and navigation. Local-provider integration tests cover flag and provider availability, authenticated action inputs, narrowed publication and fresh reads with explicit AI authorship.",
       "S37": "Full-source synthesis or refusal, confirmed draft replacement, and protection against late generation are covered."
     },
     "featureIds": [
@@ -288,7 +288,10 @@
   {
     "id": "T029",
     "description": "Community build: internal conversations, drafts, navigator, attention and sharing work end to end with no Pro entry point and no runtime import from ee",
-    "implemented": false,
+    "implemented": true,
+    "coverage": {
+      "S36": "Flag-on Community composition covers internal creation, post and reply, draft restoration, attention and the prepared-share service. The browser fixture covers ticket navigation and ordinary composer and attention controls. Sharing has service coverage because the sharing controls are unavailable on this branch."
+    },
     "featureIds": [
       "F002",
       "F013",

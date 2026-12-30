@@ -75,6 +75,9 @@ import { registerCoManagedSeatPeopleProjector } from '@alga-psa/co-managed/seatP
 vi.mock('../../../../ee/server/src/lib/conversations/registerEmailConversationKind', () => {
   throw new Error('Community boot loaded the Enterprise email registration');
 });
+vi.mock('../../../../ee/server/src/components/tickets/conversationComposerModes', () => {
+  throw new Error('Community boot loaded the Enterprise composer modes');
+});
 vi.mock('@alga-psa/ee-email-conversations', () => {
   throw new Error('Community boot loaded the Enterprise email engine');
 });
@@ -574,6 +577,50 @@ describe('Community conversation composition', () => {
       .rejects.toMatchObject({ code: 'CONVERSATION_KIND_UNAVAILABLE' });
     await expect(createConversation(db, tech, owner, input())).resolves.toMatchObject({ kind: 'internal' });
     expect(await rows(tenant)).toMatchObject([{ kind: 'internal' }]);
+  });
+});
+
+it('T029 serves the flag-on Community conversation journey without a paid composer mode', async () => {
+  const { registerEmailConversationKindAtBoot } = await import('../../lib/conversations/emailConversationBoot');
+  const { conversationComposerMode } = await import('@alga-psa/tickets/components/ticket/conversation/conversationComposers');
+  await registerEmailConversationKindAtBoot();
+  setFlag(true);
+  const { owner, tech } = await world();
+  const ticketId = owner.ownerId;
+  signIn(tech);
+  expect(await listTicketConversations(ticketId)).toEqual([]);
+  const { conversationId } = await createViaAction(ticketId, actionInput({ name: 'Community triage' }));
+  expect(await listTicketConversations(ticketId)).toMatchObject([{ conversationId, kind: 'internal' }]);
+  expect(await getTicketConversation(ticketId, conversationId)).toMatchObject({ composer: 'internal', messages: [] });
+  expect(conversationComposerMode('internal')).toBeNull();
+  const draft = draftInput(0, 'Saved notes');
+  expect(await saveTicketConversationDraft(ticketId, conversationId, draft)).toEqual({ ok: true, result: 1 });
+  expect(await getTicketConversationDraft(ticketId, conversationId))
+    .toEqual({ ok: true, result: { revision: 1, payload: draft.payload } });
+  const post = await publishTicketConversationDraft(ticketId, conversationId, { revision: 1, operationId: randomUUID() });
+  if (!post.ok) throw new Error(post.code);
+  expect(await saveTicketConversationDraft(ticketId, conversationId, draftInput(2, 'A reply', post.result.commentId)))
+    .toEqual({ ok: true, result: 3 });
+  const reply = await publishTicketConversationDraft(ticketId, conversationId, { revision: 3, operationId: randomUUID() });
+  if (!reply.ok) throw new Error(reply.code);
+  expect(await getTicketConversation(ticketId, conversationId)).toMatchObject({
+    messages: expect.arrayContaining([
+      expect.objectContaining({ comment_id: post.result.commentId, author_type: 'internal' }),
+      expect.objectContaining({ comment_id: reply.result.commentId, parent_comment_id: post.result.commentId }),
+    ]),
+  });
+  expect(await getTicketConversationActivity(ticketId)).toEqual(expect.arrayContaining([
+    expect.objectContaining({ conversationId, commentId: reply.result.commentId }),
+  ]));
+  expect(await setTicketConversationFollowing(ticketId, conversationId, false)).toEqual({ ok: true });
+  expect(await getTicketConversationAttention(ticketId)).toEqual(expect.arrayContaining([
+    expect.objectContaining({ conversationId, follow: 'off' }),
+  ]));
+  expect(await prepareConversationShare(appDb, tech, owner, {
+    sourceCommentId: reply.result.commentId, destinationConversationId: null, expectedRevision: 0,
+  })).toBe(1);
+  expect(await getConversationDraft(appDb, tech, owner, null)).toMatchObject({
+    revision: 1, payload: { content: expect.stringContaining('A reply') },
   });
 });
 

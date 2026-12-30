@@ -614,6 +614,7 @@ function ConversationDestination({
             id={`${id}-composer`}
             ticketId={ticketId}
             conversationId={conversationId}
+            audienceLabel={conversation?.kind === 'internal' ? audienceLabel(t, conversation.audience) : undefined}
             api={namedConversations}
             messages={view.messages}
             maxFileBytes={view.maxFileBytes ?? 0}
@@ -648,6 +649,7 @@ function ActivityEntries({ id, entries, commentId, isInDrawer, anchor, onSelect 
             <time className="text-xs text-muted-foreground" dateTime={message.createdAt}>
               {formatDate(message.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}
             </time>
+            {message.authorType === 'ai' && <p className="text-sm font-medium">{t('navigator.messages.aiAuthor')}</p>}
             <p className="whitespace-pre-wrap break-words text-sm">
               {extractTicketRichTextPlainText(message.note ?? message.markdownContent)}
             </p>

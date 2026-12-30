@@ -3,6 +3,8 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import knexFactory, { type Knex } from 'knex';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { runWithApiKeyUser } from '@alga-psa/auth';
+import type { IUserWithRoles } from '@alga-psa/types';
 import type { ConversationActor } from '@alga-psa/conversations';
 import {
   consumePreparedConversationDraft, discardConversationDraft, getConversationDraft,
@@ -23,6 +25,9 @@ import { createTestDbConnection } from '../../../../../server/test-utils/dbConfi
 import { runConversationAi } from '../../lib/conversationAi/run';
 import type { ConversationAiGenerate } from '../../lib/conversationAi/provider';
 import { synthesizeConversation, type SynthesizeConversationInput } from '../../lib/conversationAi/synthesize';
+import { getAskAiComposerSources, submitAskAiComposerQuestion } from '../../lib/conversationAi/actions';
+import { viewTicketConversation } from '@alga-psa/tickets/lib/conversations/conversationView';
+import { readTicketConversationActivity } from '@alga-psa/tickets/lib/conversations/ticketConversationActivity';
 import type { ConversationAiOutput } from '../../lib/conversationAi/context';
 
 const PRIVATE = 'organization_private';
@@ -34,6 +39,17 @@ const INSTRUCTIONS = 'fixture-secret-instructions';
 const ANSWER = 'fixture-secret-answer';
 const validResponse = { text: ANSWER, requestedTools: false, stopped: true };
 
+// Supply the authenticated fixture identity at the server-action boundary.
+vi.mock('@alga-psa/auth', async importOriginal => ({
+  ...await importOriginal() as typeof import('@alga-psa/auth'),
+  withAuth: (action: Function) => (...args: unknown[]) => action(
+    { user_id: fixture.staff.userId, user_type: 'internal' }, { tenant: fixture.tenant }, ...args,
+  ),
+}));
+vi.mock('@alga-psa/db', async importOriginal => ({
+  ...await importOriginal() as typeof import('@alga-psa/db'),
+  createTenantKnex: async () => ({ knex: app, tenant: fixture.tenant }),
+}));
 vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: async () => admin }));
 vi.mock('@alga-psa/core/features', async importOriginal => ({
   ...await importOriginal() as typeof import('@alga-psa/core/features'),
@@ -116,6 +132,9 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   vi.stubEnv('FORCE_CAPABILITIES', 'ticket-conversations:on');
+  vi.stubEnv('DEBUG', '');
+  vi.stubEnv('FEATURE_FLAG_TENANTS__TICKET_CONVERSATIONS', undefined);
+  vi.stubEnv('FEATURE_FLAG_TENANTS__AI_ASSISTANT_ACTIVATION', undefined);
   vi.stubEnv('AI_GATEWAY_BYPASS', 'true');
   vi.stubEnv('AI_CHAT_PROVIDER', 'vertex');
   vi.stubEnv('VERTEX_OPENAPI_BASE_URL', `http://127.0.0.1:${(providerServer.address() as AddressInfo).port}`);
@@ -497,6 +516,80 @@ describe('T028 Ask AI', () => {
     expect(complete).toHaveBeenCalledTimes(1);
     expect(await scoped('conversation_message_publications').select()).toHaveLength(2);
     expect(notify).toHaveBeenCalledTimes(1);
+  });
+
+  async function enableComposer() {
+    vi.stubEnv('FEATURE_FLAG_TENANTS__TICKET_CONVERSATIONS', fixture.tenant);
+    vi.stubEnv('FEATURE_FLAG_TENANTS__AI_ASSISTANT_ACTIVATION', fixture.tenant);
+    await scoped('tenant_settings').insert({
+      tenant: fixture.tenant, settings: JSON.stringify({ experimentalFeatures: { aiAssistant: true } }),
+    });
+  }
+
+  it('T028 exposes admitted sources and the published AI author through fresh ticket reads', async () => {
+    await enableComposer();
+    const { ticketId, sharedId, privateId, staff } = fixture;
+    expect(await getAskAiComposerSources(ticketId, sharedId)).toEqual([
+      { conversationId: sharedId, name: `AI fixture ${SHARED}` },
+    ]);
+    expect(await getAskAiComposerSources(ticketId, privateId)).toHaveLength(2);
+    const result = await submitAskAiComposerQuestion(ticketId, privateId, {
+      operationId: randomUUID(), question: REQUEST, sourceConversationIds: [sharedId],
+    });
+    expect(result.status).toBe('succeeded');
+    if (result.status !== 'succeeded') throw new Error('Expected a published exchange');
+    expect(complete).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      sources: [expect.objectContaining({ commentId: fixture.sources[1].commentId })],
+    }));
+    const fresh = await readTicketConversation(app, staff, owner(), privateId);
+    expect(fresh).not.toBeNull();
+    const view = await viewTicketConversation(app, staff, fresh!);
+    expect(view.messages).toEqual(expect.arrayContaining([
+      expect.objectContaining({ comment_id: result.question.commentId, author_type: 'internal', user_id: staff.userId }),
+      expect.objectContaining({ comment_id: result.answer.commentId, author_type: 'ai', user_id: null, isOwn: false }),
+    ]));
+    expect(await readTicketConversationActivity(app, staff, owner())).toEqual(expect.arrayContaining([
+      expect.objectContaining({ commentId: result.answer.commentId, authorType: 'ai' }),
+    ]));
+    expect(publishEvent).not.toHaveBeenCalled();
+  });
+
+  it.each(['flag off', 'kill switch', 'below Pro', 'AI disabled', 'provider unavailable', 'resolver throws', 'email', 'main stream'])(
+    'T028 hides Ask AI and refuses submission with %s', async (condition) => {
+      await enableComposer();
+      const { ticketId, sharedId, staff } = fixture;
+      let destination: string = sharedId;
+      if (condition === 'flag off') vi.stubEnv('FEATURE_FLAG_TENANTS__TICKET_CONVERSATIONS', '');
+      if (condition === 'kill switch') vi.stubEnv('FORCE_CAPABILITIES', 'ticket-conversations:off');
+      if (condition === 'below Pro') await scoped('tenants').update({ plan: 'essentials' });
+      if (condition === 'AI disabled') await scoped('tenant_settings').update({ settings: '{}' });
+      if (condition === 'provider unavailable') vi.stubEnv('DEBUG', 'true');
+      if (condition === 'resolver throws') {
+        resolveProvider.mockRejectedValueOnce(new Error('Resolver failed')).mockRejectedValueOnce(new Error('Resolver failed'));
+      }
+      if (condition === 'email') await scoped('conversations').where({ conversation_id: sharedId }).update({ kind: 'email' });
+      if (condition === 'main stream') destination = '';
+      expect(await getAskAiComposerSources(ticketId, destination)).toBeNull();
+      const result = await submitAskAiComposerQuestion(ticketId, destination, {
+        operationId: randomUUID(), question: REQUEST, sourceConversationIds: [sharedId],
+      });
+      expect(['unavailable', 'refused']).toContain(result.status);
+      expect(complete).not.toHaveBeenCalled();
+      await expectNoPublication();
+      if (condition === 'flag off') expect(await readTicketConversation(app, staff, owner(), sharedId)).not.toBeNull();
+    },
+  );
+
+  it('T028 limits the composer actions to a signed-in session', async () => {
+    await enableComposer();
+    const { staff, sharedId, ticketId, tenant } = fixture;
+    await runWithApiKeyUser({ user_id: staff.userId, tenant } as IUserWithRoles, async () => {
+      expect(await getAskAiComposerSources(ticketId, sharedId)).toBeNull();
+      expect(await submitAskAiComposerQuestion(ticketId, sharedId, {
+        operationId: randomUUID(), question: REQUEST, sourceConversationIds: [sharedId],
+      })).toEqual({ status: 'unavailable' });
+    });
+    await expectNoPublication();
   });
 
   it('lists only the audience intersection and passes only the narrowed sources as untrusted data', async () => {

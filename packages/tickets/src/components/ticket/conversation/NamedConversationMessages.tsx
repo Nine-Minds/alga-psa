@@ -100,7 +100,7 @@ function Message({ id, message, userNames, writable, onReply, searchMentions, on
       tabIndex={focused ? -1 : undefined} aria-current={focused ? 'true' : undefined}
       className={`space-y-line py-list-row ${focused ? 'rounded ring-2 ring-primary' : ''}`}>
       <div className="flex flex-wrap items-baseline gap-toolbar">
-        <span className="text-sm font-medium">{message.authorName || t('navigator.messages.unknownAuthor')}</span>
+        <span className="text-sm font-medium">{message.author_type === 'ai' ? t('navigator.messages.aiAuthor') : message.authorName || t('navigator.messages.unknownAuthor')}</span>
         <time className="text-xs text-muted-foreground" dateTime={message.created_at}>
           {formatDate(message.created_at, { dateStyle: 'medium', timeStyle: 'short' })}
         </time>

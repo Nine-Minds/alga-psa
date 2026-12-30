@@ -3753,6 +3753,24 @@
     "readFailed": "Esta conversa está indisponível.",
     "choice": "{{name}} · {{kind}} · {{audience}}",
     "metadata": "{{kind}} · {{audience}}",
+    "askAi": {
+      "mode": "Perguntar à IA",
+      "audience": "A pergunta e a resposta ficarão visíveis para {{audience}}.",
+      "sources": "Conversas de origem",
+      "noSources": "Não há conversas disponíveis como fonte.",
+      "question": "Pergunta",
+      "tooLong": "Encurte a pergunta.",
+      "pending": "Gerando uma resposta…",
+      "running": "A resposta ainda está sendo gerada.",
+      "unconfirmed": "Não foi possível confirmar a solicitação. Verifique o status da resposta.",
+      "refused": "Não foi possível responder à pergunta com as conversas selecionadas.",
+      "conflict": "A solicitação entra em conflito com outra anterior. Tente novamente.",
+      "failed": "A IA não conseguiu gerar uma resposta. Tente novamente.",
+      "discarded": "Não foi possível publicar a resposta. Tente novamente com as conversas atuais.",
+      "succeeded": "A pergunta e a resposta foram publicadas.",
+      "check": "Verificar status da resposta",
+      "back": "Voltar à publicação"
+    },
     "composer": {
       "loading": "Carregando seu rascunho…",
       "loadFailed": "Não foi possível carregar seu rascunho. O texto salvo não foi alterado.",
@@ -3796,6 +3814,7 @@
       "general": "Não deu certo. Seu texto foi mantido; tente novamente."
     },
     "messages": {
+      "aiAuthor": "IA",
       "unknownAuthor": "Usuário desconhecido",
       "reply": "Responder",
       "edit": "Editar",
