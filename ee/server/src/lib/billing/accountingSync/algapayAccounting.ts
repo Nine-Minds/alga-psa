@@ -2,47 +2,86 @@ import type { Knex } from 'knex';
 import { algapayAdjustmentTables, algapayTables, tenantDb } from '@alga-psa/db';
 import { getStoredQboCredentialsMap } from '@alga-psa/integrations/lib/qbo/qboClientService';
 import { getStoredXeroConnections } from '@alga-psa/integrations/lib/xero/xeroClientService';
-import { resolveXeroDefaultSelection } from '@alga-psa/integrations/lib/xero/xeroRealmIdentity';
 import { getAccountingSyncSettings } from '@alga-psa/billing/services/accountingSync/accountingSyncSettings';
 import { minor, sumMinor } from '@alga-psa/billing/services/algapay/adjustmentQuoteCalculation';
 import type {
+  AdjustmentAccountingConnections,
   AdjustmentAccountingResult,
   ConfirmedAdjustmentPosting,
 } from '@alga-psa/billing/services/accountingSync/algapayAccounting';
 
-async function resolveDestination(trx: Knex.Transaction, tenant: string) {
-  const [{ defaultRealm }, qbo, xero] = await Promise.all([
-    getAccountingSyncSettings(trx, tenant),
+export async function readAdjustmentAccountingConnections(tenant: string): Promise<AdjustmentAccountingConnections> {
+  const [qbo, xero] = await Promise.allSettled([
     getStoredQboCredentialsMap(tenant, { strict: true }),
     getStoredXeroConnections(tenant, { strict: true }),
   ]);
-  const companies = Object.keys(qbo);
-  const connections = Object.keys(xero);
-  if (!companies.length && !connections.length) return null;
-
-  // The generic export resolver has fallback defaults. Accounting obligations
-  // need a deliberate destination whenever there is more than one candidate.
-  const xeroDefault = resolveXeroDefaultSelection(xero, defaultRealm);
-  const company = defaultRealm
-    ? companies.find(id => id === defaultRealm)
-    : connections.length === 0 && companies.length === 1 ? companies[0] : undefined;
-  const connection = xeroDefault.status === 'resolved'
-    ? xeroDefault.connectionId
-    : !defaultRealm && companies.length === 0 && connections.length === 1 ? connections[0] : undefined;
-  if (xeroDefault.status === 'ambiguous' || Boolean(company) === Boolean(connection)) {
-    throw new Error('Select an unambiguous accounting organisation before posting this AlgaPay adjustment');
-  }
-  if (company) {
-    if (!company.trim() || qbo[company]?.realmId !== company) {
-      throw new Error('The stored QuickBooks connection has an inconsistent company identity');
+  const candidates: AdjustmentAccountingConnections['candidates'] = [];
+  const unavailableProviders: AdjustmentAccountingConnections['unavailableProviders'] = [];
+  if (qbo.status === 'fulfilled') {
+    for (const [targetRealm, credentials] of Object.entries(qbo.value)) {
+      candidates.push({
+        adapterType: 'quickbooks_online', targetRealm,
+        organisationId: targetRealm.trim() && credentials?.realmId === targetRealm ? targetRealm : null,
+      });
     }
-    return { adapter_type: 'quickbooks_online', target_realm: company, target_organisation_id: company };
+  } else {
+    unavailableProviders.push('quickbooks_online');
   }
-  const target = connection ? xero[connection] : undefined;
-  if (!target || !connection?.trim() || target.connectionId !== connection || !target.xeroTenantId?.trim()) {
-    throw new Error('The stored Xero connection has an inconsistent organisation identity');
+  if (xero.status === 'fulfilled') {
+    for (const [targetRealm, connection] of Object.entries(xero.value)) {
+      candidates.push({
+        adapterType: 'xero', targetRealm,
+        organisationId: targetRealm.trim() && connection?.connectionId === targetRealm &&
+          typeof connection.xeroTenantId === 'string' && connection.xeroTenantId.trim() ? connection.xeroTenantId : null,
+      });
+    }
+  } else {
+    unavailableProviders.push('xero');
   }
-  return { adapter_type: 'xero', target_realm: connection, target_organisation_id: target.xeroTenantId };
+  return { tenant, observedAt: new Date().toISOString(), candidates, unavailableProviders };
+}
+
+async function resolveDestination(
+  trx: Knex.Transaction,
+  tenant: string,
+  connections?: AdjustmentAccountingConnections,
+) {
+  if (connections && connections.tenant !== tenant) throw new Error('Accounting identity belongs to a different tenant');
+  if (connections && !connections.candidates.length && !connections.unavailableProviders.length) return null;
+
+  // Read settings through the posting transaction. The credential snapshot
+  // contains only identities and was obtained before acquiring posting locks.
+  const { defaultRealm } = await getAccountingSyncSettings(trx, tenant);
+  const candidates = connections?.candidates ?? [];
+  const matches = defaultRealm
+    ? candidates.filter(candidate => candidate.targetRealm === defaultRealm || candidate.organisationId === defaultRealm)
+    : candidates;
+  const [selected] = matches;
+  const reason = !connections || connections.unavailableProviders.length ? 'connection_identity_unavailable'
+    : matches.length > 1 ? 'ambiguous_destination'
+    : !selected ? 'stale_destination'
+    : !selected.organisationId ? 'invalid_destination_identity'
+    : null;
+
+  if (reason || !selected?.organisationId) {
+    return {
+      adapter_type: 'algapay_unresolved',
+      target_realm: null,
+      target_organisation_id: null,
+      prerequisite: {
+        reason,
+        defaultRealm,
+        candidates,
+        observedAt: connections?.observedAt ?? null,
+        unavailableProviders: connections?.unavailableProviders ?? [],
+      },
+    };
+  }
+  return {
+    adapter_type: selected.adapterType,
+    target_realm: selected.targetRealm,
+    target_organisation_id: selected.organisationId,
+  };
 }
 
 async function readComponents(trx: Knex.Transaction, posting: ConfirmedAdjustmentPosting) {
@@ -148,6 +187,7 @@ async function buildPayload(trx: Knex.Transaction, posting: ConfirmedAdjustmentP
 export async function persistAdjustmentAccounting(
   trx: Knex.Transaction,
   posting: ConfirmedAdjustmentPosting,
+  connections?: AdjustmentAccountingConnections,
 ): Promise<AdjustmentAccountingResult> {
   const { adjustment, effect } = posting;
   const tenant = adjustment.tenant;
@@ -156,26 +196,30 @@ export async function persistAdjustmentAccounting(
   }
   const operations = () => tenantDb(trx, tenant).table('accounting_sync_operations');
   const binding = { algapay_effect_id: effect.effect_id };
-  const existing = await operations().where(binding).first('op_id');
-  if (existing) return { status: 'queued', operationId: existing.op_id };
+  const existing = await operations().where(binding).first('op_id', 'target_realm');
+  if (existing) return { status: existing.target_realm ? 'queued' : 'blocked', operationId: existing.op_id };
 
-  const destination = await resolveDestination(trx, tenant);
+  const destination = await resolveDestination(trx, tenant, connections);
   if (!destination) return { status: 'not_configured' };
 
+  const { prerequisite, ...route } = destination;
   const [inserted] = await operations().insert({
     tenant,
     ...binding,
-    ...destination,
+    ...route,
     operation: posting.kind,
     alga_entity_type: 'algapay_adjustment_effect',
     alga_entity_id: effect.effect_id,
     status: 'pending',
-    payload: await buildPayload(trx, posting),
+    payload: {
+      ...await buildPayload(trx, posting),
+      ...(prerequisite && { destinationPrerequisite: prerequisite }),
+    },
   })
     .onConflict(trx.raw('(tenant, algapay_effect_id) WHERE algapay_effect_id IS NOT NULL') as unknown as string)
     .ignore()
-    .returning('op_id');
-  const operation = inserted ?? await operations().where(binding).first('op_id');
+    .returning(['op_id', 'target_realm']);
+  const operation = inserted ?? await operations().where(binding).first('op_id', 'target_realm');
   if (!operation) throw new Error('Could not persist the confirmed AlgaPay accounting effect');
-  return { status: 'queued', operationId: operation.op_id };
+  return { status: operation.target_realm ? 'queued' : 'blocked', operationId: operation.op_id };
 }

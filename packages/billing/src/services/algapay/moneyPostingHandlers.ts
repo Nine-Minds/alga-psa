@@ -56,7 +56,7 @@ import type {
 import type { AlgaPaySyncTx } from './syncStore';
 import { ALGAPAY_PROVIDER } from './types';
 import { correlateAdjustmentRefund, type MatchedRefund, type RefundEvidence } from './adjustmentRefundEvidence';
-import { queueAdjustmentAccounting } from '../accountingSync/algapayAccounting';
+import { prepareAdjustmentAccounting, queueAdjustmentAccounting, type AdjustmentAccountingConnections } from '../accountingSync/algapayAccounting';
 import { postConsumedRefundCorrection } from './consumedRefundCorrection';
 import type { AlgaPayCommandHandlerContext } from './syncRegistryCore';
 
@@ -104,6 +104,7 @@ interface TargetInvoiceRow {
 }
 
 interface MoneyExecutionContext {
+  accountingConnections?: AdjustmentAccountingConnections;
   collectionEnabled?: boolean;
   tenant: string;
   connectionId: string;
@@ -1640,11 +1641,11 @@ async function applyReversalCorrection(
           },
         };
         if (adjustment.mode === 'repayment') {
-          await queueAdjustmentAccounting(trx, { ...posting, kind: 'algapay_repayment_reversal' });
+          await queueAdjustmentAccounting(trx, { ...posting, kind: 'algapay_repayment_reversal' }, ctx.accountingConnections);
         } else {
           const { effect: correction, noteInvoiceId } =
             await postConsumedRefundCorrection(trx, ctx.tenant, matchedRefund, input.amount, now);
-          await queueAdjustmentAccounting(trx, { ...posting, kind: 'algapay_cash_correction', correction, noteInvoiceId });
+          await queueAdjustmentAccounting(trx, { ...posting, kind: 'algapay_cash_correction', correction, noteInvoiceId }, ctx.accountingConnections);
         }
       },
     } : {}),
@@ -2171,6 +2172,7 @@ export async function replayDeferredRefund(
   originalTransactionId: string,
 ) {
   const callbacks: Array<() => Promise<void>> = [];
+  const accountingConnections = ctx.store.rootKnex ? await prepareAdjustmentAccounting(ctx.tenant) : undefined;
   await ctx.store.connectionTransaction(ctx.tenant, ctx.connectionId, async tx => {
     if (!tx.knexTx) return;
     const pending = await algapayTables(tx.knexTx, ctx.tenant).transactionIdentities()
@@ -2189,6 +2191,7 @@ export async function replayDeferredRefund(
         clock: ctx.clock,
         externalReferenceResolver: ctx.externalReferenceResolver,
         onAfterCommit: callback => { callbacks.push(callback); },
+        accountingConnections,
         eventId: deferred.eventId,
         occurredAt: new Date(deferred.occurredAt),
       }, deferred.evidence);
@@ -2808,6 +2811,7 @@ function buildEventExecutionContext(ctx: AlgaPayEventHandlerContext): MoneyExecu
     trx: ctx.tx.knexTx,
     rootKnex: ctx.rootKnex,
     collectionEnabled: ctx.collectionEnabled,
+    accountingConnections: ctx.accountingConnections,
     clock: ctx.clock,
     externalReferenceResolver: ctx.externalReferenceResolver,
     onAfterCommit: ctx.onAfterCommit ?? (() => undefined),
@@ -2979,6 +2983,7 @@ export async function reconcileMoneyFromSnapshot(
     trx: ctx.tx.knexTx,
     rootKnex: ctx.rootKnex,
     collectionEnabled: ctx.collectionEnabled,
+    accountingConnections: ctx.accountingConnections,
     clock: ctx.clock,
     externalReferenceResolver: ctx.externalReferenceResolver,
     onAfterCommit: ctx.onAfterCommit ?? (() => undefined),

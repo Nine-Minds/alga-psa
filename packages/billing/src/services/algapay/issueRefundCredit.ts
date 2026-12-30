@@ -9,7 +9,7 @@ import {
   type AlgapayAdjustmentRow,
 } from '@alga-psa/db';
 import { lockTenantBilling } from '../../lib/billing/billingMutationLock';
-import { queueAdjustmentAccounting } from '../accountingSync/algapayAccounting';
+import { prepareAdjustmentAccounting, queueAdjustmentAccounting, type AdjustmentAccountingConnections } from '../accountingSync/algapayAccounting';
 import { numberCreditNote, postNegativeInvoiceCredit } from '../../lib/negativeInvoiceCredit';
 
 interface RefundCreditRequest {
@@ -89,7 +89,12 @@ async function resolveLegacyProfile(
 export async function issueRefundCredit(
   connection: Knex | Knex.Transaction,
   { tenant, adjustmentId, legId, attemptId, leaseToken }: RefundCreditRequest,
+  preparedConnections?: AdjustmentAccountingConnections,
 ) {
+  // A caller-owned transaction can supply identities read before it took any locks.
+  const accountingConnections = connection.isTransaction
+    ? preparedConnections
+    : await prepareAdjustmentAccounting(tenant);
   return withTransaction(connection, async (trx) => {
     const ledger = algapayAdjustmentTables(trx, tenant);
     const db = tenantDb(trx, tenant);
@@ -247,7 +252,7 @@ export async function issueRefundCredit(
       amount_minor: amount,
     });
 
-    await queueAdjustmentAccounting(trx, { adjustment, effect, kind: 'algapay_spendable_credit' });
+    await queueAdjustmentAccounting(trx, { adjustment, effect, kind: 'algapay_spendable_credit' }, accountingConnections);
 
     const resolvedAt = leaseToken ? await creditWorkTime(trx) : new Date();
     if (leaseToken && !ownsCreditWork(attempt, leaseToken, resolvedAt)) {
