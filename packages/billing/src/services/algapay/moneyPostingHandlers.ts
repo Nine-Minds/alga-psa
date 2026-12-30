@@ -57,7 +57,7 @@ import type { AlgaPaySyncTx } from './syncStore';
 import { ALGAPAY_PROVIDER } from './types';
 import {
   CONTRADICTORY_REFUND, DEFERRED_REFUND_SUCCESS, REFUND_ENTITLEMENT_ALREADY_PAID,
-  REFUND_IDENTITY, REFUND_IDENTITY_VERIFIED,
+  REFUND_IDENTITY_PREFIX, REFUND_IDENTITY_VERIFIED, refundIdentityDedupeKey, refundIdentityDiscrepancies,
 } from './adjustmentRefundConflict';
 import { correlateAdjustmentRefund, type MatchedRefund, type RefundEvidence } from './adjustmentRefundEvidence';
 import { postConsumedRefundCorrection } from './consumedRefundCorrection';
@@ -174,11 +174,12 @@ export async function recordReconciliationDiscrepancyInTx(
     ...(input.historyMetadata ? { metadata: input.historyMetadata } : {}),
   };
 
-  const existing = await algapayTables(trx, tenant)
-    .reconciliationDiscrepancies()
-    .where({ connection_id: connectionId, dedupe_key: safeDedupeKey })
-    .forUpdate()
-    .first();
+  const existingQuery = input.transactionId && input.conflictKind === 'identity' &&
+    safeDedupeKey.startsWith(REFUND_IDENTITY_PREFIX)
+    ? refundIdentityDiscrepancies(trx, tenant, connectionId).where({ transaction_id: input.transactionId })
+    : algapayTables(trx, tenant).reconciliationDiscrepancies()
+      .where({ connection_id: connectionId, dedupe_key: safeDedupeKey });
+  const existing = await existingQuery.forUpdate().first();
 
   if (existing) {
     const prevHistory = normalizeHistory(existing.history);
@@ -232,6 +233,13 @@ export async function recordReconciliationDiscrepancyInTx(
   return { row: inserted as AlgapayReconciliationDiscrepancyRow, created: true };
 }
 
+interface DiscrepancyResolution {
+  action: string;
+  note: string;
+  actorId?: string | null;
+  metadata?: Record<string, unknown>;
+}
+
 /**
  * Marks an open discrepancy resolved (by dedupe_key) and appends an immutable resolution
  * history entry without mutating earlier entries.
@@ -241,12 +249,7 @@ export async function resolveReconciliationDiscrepancyByDedupeKeyInTx(
   tenant: string,
   connectionId: string,
   dedupeKey: string,
-  resolution: {
-    action: string;
-    note: string;
-    actorId?: string | null;
-    metadata?: Record<string, unknown>;
-  },
+  resolution: DiscrepancyResolution,
   now: Date,
 ): Promise<AlgapayReconciliationDiscrepancyRow | null> {
   const safeDedupeKey = sanitizeSyncDetail(dedupeKey, 200);
@@ -256,6 +259,16 @@ export async function resolveReconciliationDiscrepancyByDedupeKeyInTx(
     .forUpdate()
     .first();
   if (!existing) return null;
+  return resolveLockedReconciliationDiscrepancy(trx, tenant, existing, resolution, now);
+}
+
+async function resolveLockedReconciliationDiscrepancy(
+  trx: Knex.Transaction,
+  tenant: string,
+  existing: AlgapayReconciliationDiscrepancyRow,
+  resolution: DiscrepancyResolution,
+  now: Date,
+) {
   const prevHistory = normalizeHistory(existing.history);
   if (existing.status === 'resolved' &&
     (resolution.action !== REFUND_IDENTITY_VERIFIED || prevHistory.at(-1)?.action === REFUND_IDENTITY_VERIFIED)) {
@@ -274,7 +287,7 @@ export async function resolveReconciliationDiscrepancyByDedupeKeyInTx(
 
   const [updated] = await algapayTables(trx, tenant)
     .reconciliationDiscrepancies()
-    .where({ connection_id: connectionId, discrepancy_id: existing.discrepancy_id })
+    .where({ connection_id: existing.connection_id, discrepancy_id: existing.discrepancy_id })
     .update({
       status: 'resolved',
       resolved_at: existing.resolved_at ?? now,
@@ -287,10 +300,8 @@ export async function resolveReconciliationDiscrepancyByDedupeKeyInTx(
 }
 
 async function resolveVerifiedRefundIdentity(ctx: MoneyExecutionContext, evidence: RefundEvidence) {
-  const dedupeKey = `${REFUND_IDENTITY}:${evidence.transactionId}`;
-  const discrepancy = await algapayTables(ctx.trx, ctx.tenant).reconciliationDiscrepancies().where({
-    connection_id: ctx.connectionId, dedupe_key: dedupeKey, conflict_kind: 'identity',
-  }).first();
+  const discrepancy = await refundIdentityDiscrepancies(ctx.trx, ctx.tenant, ctx.connectionId)
+    .where({ transaction_id: evidence.transactionId }).forUpdate().first();
   if (!discrepancy) return;
   if (evidence.status === 'failed') {
     // A replay of the original failure event is not new evidence. A fresh
@@ -299,7 +310,7 @@ async function resolveVerifiedRefundIdentity(ctx: MoneyExecutionContext, evidenc
     if (!ctx.snapshotGeneratedAt || !detection ||
       !(Date.parse(ctx.snapshotGeneratedAt) > Date.parse(detection.at))) return;
   }
-  await resolveReconciliationDiscrepancyByDedupeKeyInTx(ctx.trx, ctx.tenant, ctx.connectionId, dedupeKey, {
+  await resolveLockedReconciliationDiscrepancy(ctx.trx, ctx.tenant, discrepancy, {
     action: REFUND_IDENTITY_VERIFIED,
     note: 'Matched authoritative refund evidence to the original command and settlement.',
     metadata: {
@@ -2141,7 +2152,7 @@ async function applyRefundEvidence(
       }).first() : undefined;
     if (delegation) await loadLockedInvoiceInTx(trx, tenant, delegation.invoice_id);
     await recordBothDiscrepancies(ctx, {
-      dedupeKey: `${REFUND_IDENTITY}:${incoming.transactionId}`,
+      dedupeKey: refundIdentityDedupeKey(incoming.transactionId),
       conflictKind: 'identity',
       delegationId: delegation?.delegation_id,
       invoiceId: delegation?.invoice_id,

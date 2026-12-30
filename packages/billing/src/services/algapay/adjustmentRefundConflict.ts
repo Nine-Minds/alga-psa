@@ -1,11 +1,25 @@
+import { createHash } from 'node:crypto';
 import { algapayAdjustmentTables, algapayTables, type AlgapayAdjustmentLegRow, type AlgapayAdjustmentRow } from '@alga-psa/db';
 import type { Knex } from 'knex';
 
 export const REFUND_ENTITLEMENT_ALREADY_PAID = 'refund_entitlement_already_paid';
 export const CONTRADICTORY_REFUND = 'refund_contradictory_success';
 export const DEFERRED_REFUND_SUCCESS = 'deferred_refund_success';
-export const REFUND_IDENTITY = 'refund_identity';
+const LEGACY_REFUND_IDENTITY_PREFIX = 'refund_identity:';
+export const REFUND_IDENTITY_PREFIX = 'refund_identity_v2:';
 export const REFUND_IDENTITY_VERIFIED = 'refund_identity_verified';
+
+export function refundIdentityDedupeKey(transactionId: string) {
+  return REFUND_IDENTITY_PREFIX + createHash('sha256').update(transactionId).digest('hex');
+}
+
+// The stored financial identifier survives diagnostic redaction on historical rows.
+export function refundIdentityDiscrepancies(trx: Knex.Transaction, tenant: string, connectionId: string) {
+  return algapayTables(trx, tenant).reconciliationDiscrepancies()
+    .where({ connection_id: connectionId, conflict_kind: 'identity' })
+    .whereRaw('(starts_with(dedupe_key, ?) OR starts_with(dedupe_key, ?))',
+      [REFUND_IDENTITY_PREFIX, LEGACY_REFUND_IDENTITY_PREFIX]);
+}
 
 /** Scope a quarantined identity to its persisted failure, even when the incoming allocation is wrong. */
 export async function hasUnresolvedRefundIdentity(
@@ -17,10 +31,8 @@ export async function hasUnresolvedRefundIdentity(
     original_transaction_id: sourceTransactionId,
     transaction_kind: 'refund_failed',
   }).select('transaction_id');
-  return Boolean(await pay.reconciliationDiscrepancies()
-    .where({ connection_id: connectionId, conflict_kind: 'identity' })
+  return Boolean(await refundIdentityDiscrepancies(trx, tenant, connectionId)
     .whereIn('transaction_id', failedRefunds)
-    .whereRaw('dedupe_key = ? || transaction_id', [`${REFUND_IDENTITY}:`])
     // Staff acknowledgment alone cannot overturn quarantined financial evidence.
     .whereRaw("coalesce(history->-1->>'action', '') <> ?", [REFUND_IDENTITY_VERIFIED])
     .first('discrepancy_id'));

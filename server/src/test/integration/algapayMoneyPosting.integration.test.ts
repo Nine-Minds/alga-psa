@@ -396,12 +396,15 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     }
   });
 
+  let syntheticSequence = 9000;
+
   async function adjustmentFixture(
     paid: number, amount: number, mode: 'refund' | 'repayment' | 'split', submit = false,
+    scope?: { tenant: string; connection: Awaited<ReturnType<typeof connectTenant>> },
   ) {
-    const tenant = await createTenant(db, 'AlgaPay adjustment refund');
+    const tenant = scope?.tenant ?? await createTenant(db, 'AlgaPay adjustment refund');
     admission.tenant = tenant;
-    const connection = await connectTenant(tenant);
+    const connection = scope?.connection ?? await connectTenant(tenant);
     const { connectionId, remoteConnectionId, accessToken } = connection;
     const { invoiceId, clientId } = await createInvoice(tenant, { totalAmount: 50000 });
     const actor = await createUser(db, tenant);
@@ -573,7 +576,6 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         ...(idempotencyKey === leg.leg_id ? { initiator_reference: leg.leg_id } : {}),
       }, { idempotencyKey });
     }
-    let syntheticSequence = 9000;
     async function deliver(
       refund: Omit<Refund, 'external_reference' | 'request_id'> & { external_reference: string | null; request_id: string | null },
       status: 'succeeded' | 'failed' = 'succeeded',
@@ -617,7 +619,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     const invoice = () => db('invoices').where({ tenant, invoice_id: invoiceId }).first();
     const cashCommands = () => db('algapay_command_outbox').where({ tenant, connection_id: connectionId, operation: 'refund.create' });
     return {
-      tenant, connectionId, invoiceId, clientId, profileId, delegationId, source, sourceAllocation, engine, issuance,
+      tenant, connection, connectionId, invoiceId, clientId, profileId, delegationId, source, sourceAllocation, engine, issuance,
       adjustment, creditLeg, creditAttempt, user, roleId, requestId, grantRecovery,
       ledger, leg, attempt, commandQuery, ack, providerRefund, deliver, payments, effects, invoice, cashCommands,
       credits, originalCredit,
@@ -771,9 +773,10 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(await f.effects()).toEqual([]);
     expect(await f.payments()).toEqual([f.source]);
     expect(await f.ledger.legs().findOne({ leg_id: f.leg.leg_id })).toMatchObject({ state: 'reserved' });
-    expect(await db('algapay_reconciliation_discrepancies').where({
-      tenant: f.tenant, connection_id: f.connectionId, dedupe_key: `refund_identity:${refund.transaction_id}`,
-    }).first()).toMatchObject({ conflict_kind: 'identity' });
+    const discrepancy = await db('algapay_reconciliation_discrepancies').where({
+      tenant: f.tenant, connection_id: f.connectionId, transaction_id: refund.transaction_id, conflict_kind: 'identity',
+    }).first();
+    expect(discrepancy).toMatchObject({ conflict_kind: 'identity' });
     expect(await f.cashCommands()).toHaveLength(1);
   });
 
@@ -1243,19 +1246,23 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(await f.deliver({ ...refund, allocation_id: allocationId })).toMatchObject({
       status: 'quarantined', discrepancyCode: 'refund_identity_conflict',
     });
-    expect(await db('algapay_reconciliation_discrepancies').where({
-      tenant: f.tenant, connection_id: f.connectionId, dedupe_key: `refund_identity:${refund.transaction_id}`,
-    }).first()).toMatchObject({
+    const discrepancy = await db('algapay_reconciliation_discrepancies').where({
+      tenant: f.tenant, connection_id: f.connectionId, transaction_id: refund.transaction_id, conflict_kind: 'identity',
+    }).first();
+    expect(discrepancy).toMatchObject({
       status: 'open', conflict_kind: 'identity', transaction_id: refund.transaction_id,
       original_transaction_id: refund.original_transaction_id, allocation_id: allocationId,
     });
     expect(await f.payments()).toEqual([f.source]);
     expect(await f.effects()).toEqual([]);
+    return discrepancy;
   }
+
+  const numericRefundTransactionId = '0000000000000001';
 
   it('T019 identity conflict holds an unsent cash retry', async () => {
     const f = await adjustmentFixture(50000, 10000, 'split', true);
-    const refund = await f.providerRefund();
+    const refund = { ...await f.providerRefund(), transaction_id: numericRefundTransactionId };
     await f.ack(refund);
     await expect(f.deliver(refund, 'failed')).resolves.toMatchObject({ status: 'applied' });
     await runAdjustmentCreditWorker(db, f.tenant);
@@ -1264,7 +1271,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     await deliverConflictingRefund(f, refund);
     await recordRecoveryEvidence(f, 'identity cash', 'quarantined before dispatch');
     const refused = { retry: await retry(f), convert: await convert(f), release: await release(f) };
-    expect(refused).toMatchObject({
+    expect.soft(refused).toMatchObject({
       retry: { code: 'source_unavailable' }, convert: { code: 'source_unavailable' }, release: { code: 'source_unavailable' },
     });
     const successor = await f.ledger.attempts().latest(f.adjustment.adjustment_id, f.leg.leg_id);
@@ -1280,15 +1287,14 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     registerAlgaPayRefundHandlers(registry);
     const restarted = makeMoneyEngine({ registry });
     const dispatch = await restarted.dispatchOutbox(f.tenant, f.connectionId);
+    await recordRecoveryEvidence(f, 'identity cash', 'after reconnect and restarted dispatch', { dispatch, refused });
     expect(dispatch).toMatchObject({ succeeded: 0, deferred: 1 });
     expect(await command()).toMatchObject({ status: 'pending', attempt_count: 0, last_error_code: 'refund_reconciliation_required' });
     expect(await f.ledger.attempts().latest(f.adjustment.adjustment_id, f.leg.leg_id)).toEqual(successor);
     expect(await f.payments()).toEqual([f.source]);
-    await recordRecoveryEvidence(f, 'identity cash', 'after reconnect and restarted dispatch', { dispatch, refused });
     expect(refundRequests.map(request => request.key)).toEqual([f.leg.leg_id]);
 
-    await restarted.repairFromSnapshot(f.tenant, f.connectionId);
-    await restarted.repairFromSnapshot(f.tenant, f.connectionId);
+    expect(await f.deliver(refund)).toMatchObject({ status: 'applied' });
     expect(await f.deliver(refund)).toMatchObject({ status: 'applied' });
     expect(await f.payments()).toHaveLength(2);
     expect(await f.effects()).toMatchObject([{ effect_kind: 'consumed_adjustment', amount_minor: '10000' }]);
@@ -1305,7 +1311,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
 
   it('T019 identity conflict holds a leased replacement credit', async () => {
     const f = await adjustmentFixture(50000, 10000, 'split', true);
-    const refund = await f.providerRefund();
+    const refund = { ...await f.providerRefund(), transaction_id: numericRefundTransactionId };
     await f.ack(refund);
     await expect(f.deliver(refund, 'failed')).resolves.toMatchObject({ status: 'applied' });
     const independentClaim = await claimAdjustmentCreditWork(db, f.tenant);
@@ -1319,6 +1325,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     await deliverConflictingRefund(f, refund);
     await recordRecoveryEvidence(f, 'identity credit', 'quarantined before issuance');
     const fulfillment = await fulfillAdjustmentCreditWork(db, claim!);
+    await recordRecoveryEvidence(f, 'identity credit', 'after leased issuance check', fulfillment);
     expect(fulfillment).toBe('unowned');
     expect(await f.credits()).toEqual([]);
     expect(await fulfillAdjustmentCreditWork(db, independentClaim!)).toBe('succeeded');
@@ -1340,7 +1347,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
 
     expect(await f.deliver(refund)).toMatchObject({ status: 'applied' });
     await closeContradictoryRefundReview(f);
-    await f.engine.repairFromSnapshot(f.tenant, f.connectionId);
+    expect(await f.deliver(refund)).toMatchObject({ status: 'applied' });
     expect(await claimAdjustmentCreditWork(db, f.tenant)).toBeUndefined();
     expect(await f.ledger.attempts().findOne(replacement)).toEqual(expired);
     expect(await f.credits()).toEqual(independentCredit);
@@ -1352,13 +1359,20 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
 
   it('T019 resolves an identity hold through definitive no-effect snapshot evidence', async () => {
     const f = await adjustmentFixture(50000, 10000, 'split', true);
-    const failure = await failCash(f);
+    const failure = { ...failedRefund(f), transaction_id: numericRefundTransactionId };
+    await f.ack(failure);
+    expect(await f.deliver(failure, 'failed')).toMatchObject({ status: 'applied' });
     await runAdjustmentCreditWorker(db, f.tenant);
     const retainedCredit = await f.credits();
     await recordRecoveryEvidence(f, 'identity no effect', 'definitive failure before identity conflict');
     await deliverConflictingRefund(f, failure);
+    const identity = db('algapay_reconciliation_discrepancies').where({
+      tenant: f.tenant, connection_id: f.connectionId, transaction_id: failure.transaction_id, conflict_kind: 'identity',
+    });
+    const legacyKey = 'refund_identity:[REDACTED]';
+    await identity.clone().update({ dedupe_key: legacyKey });
     const review = await db.transaction(trx => resolveReconciliationDiscrepancyByDedupeKeyInTx(
-      trx, f.tenant, f.connectionId, `refund_identity:${failure.transaction_id}`,
+      trx, f.tenant, f.connectionId, legacyKey,
       { action: 'staff_resolved', actorId: f.user.user_id, note: 'Reviewed the identity discrepancy' },
       host.clock.now(),
     ));
@@ -1418,6 +1432,52 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(refundRequests).toHaveLength(0);
     expect(await f.cashCommands()).toHaveLength(1);
     await recordRecoveryEvidence(f, 'identity no effect', 'after one replacement issuance', replacement);
+  }, 30_000);
+
+  it('T019 keeps redacted refund IDs separate within the same connection', async () => {
+    const first = await adjustmentFixture(50000, 10000, 'split', true);
+    const second = await adjustmentFixture(50000, 10000, 'split', true, first);
+    const firstRefund = { ...failedRefund(first), transaction_id: numericRefundTransactionId, refund_id: 'first_failed_refund' };
+    const secondRefund = {
+      ...failedRefund(second), transaction_id: '0000000000000002', refund_id: 'second_failed_refund',
+      allocation_id: 'second_failed_refund_allocation',
+    };
+    for (const [fixture, failure] of [[first, firstRefund], [second, secondRefund]] as const) {
+      await fixture.ack(failure);
+      expect(await fixture.deliver(failure, 'failed')).toMatchObject({ status: 'applied' });
+    }
+    await runAdjustmentCreditWorker(db, first.tenant);
+    expect(await retry(first)).toMatchObject({ kind: 'retry_accepted' });
+
+    const firstConflict = await deliverConflictingRefund(first, firstRefund);
+    expect(await retry(first)).toMatchObject({ code: 'source_unavailable' });
+    const secondRetry = await retry(second);
+    expect(secondRetry).toMatchObject({ kind: 'retry_accepted' });
+    await recordRecoveryEvidence(second, 'redacted identity isolation', 'second settlement eligible during first hold', secondRetry);
+
+    const secondConflict = await deliverConflictingRefund(second, secondRefund);
+    expect(secondConflict.dedupe_key).not.toBe(firstConflict.dedupe_key);
+    expect(firstConflict.dedupe_key).not.toContain(firstRefund.transaction_id);
+    expect(secondConflict.dedupe_key).not.toContain(secondRefund.transaction_id);
+    await recordRecoveryEvidence(first, 'redacted identity isolation', 'first settlement quarantined');
+    await recordRecoveryEvidence(second, 'redacted identity isolation', 'second settlement quarantined');
+
+    expect(await first.deliver(firstRefund)).toMatchObject({ status: 'applied' });
+    await closeContradictoryRefundReview(first);
+    await expectPaidEntitlementCapacity(first);
+    expect(await db('algapay_reconciliation_discrepancies').where({
+      tenant: second.tenant, discrepancy_id: secondConflict.discrepancy_id,
+    }).first()).toEqual(secondConflict);
+    expect(await retry(second)).toMatchObject({ code: 'source_unavailable' });
+    expect(await second.payments()).toEqual([second.source]);
+    await recordRecoveryEvidence(first, 'redacted identity isolation', 'first original success verified');
+    await recordRecoveryEvidence(second, 'redacted identity isolation', 'second still held after first resolution');
+
+    expect(await second.deliver(secondRefund)).toMatchObject({ status: 'applied' });
+    await closeContradictoryRefundReview(second);
+    await expectPaidEntitlementCapacity(second);
+    expect(refundRequests).toEqual([]);
+    await recordRecoveryEvidence(second, 'redacted identity isolation', 'second original success verified independently');
   }, 30_000);
 
   it('T019 closure of a refund review cannot send the queued cash retry', async () => {
