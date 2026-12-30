@@ -8,7 +8,10 @@ export * from './storagePath';
 export { transferConversationFile, uploadConversationFile, type ConversationFileUpload } from './transfer';
 export { readConversationFile, type ConversationFileContent } from './read';
 export { resolveReadableFile } from './access';
-export * from './publication';
+export {
+  abandonConversationFilePublication, assertPublishableSource, prepareConversationFilePublication, publicationCopyId,
+  publishConversationFilePublication,
+} from './publication';
 export * from './descriptors';
 export * from './retention';
 export * from './cleanup';

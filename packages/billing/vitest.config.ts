@@ -175,6 +175,8 @@ export default defineConfig({
       // clearing, discount lines staying unsited, the remove-location
       // move/delete choice, and the create-from-template item override.
       'src/components/billing-dashboard/quotes/QuoteForm.locations.test.tsx',
+      'src/components/billing-dashboard/quotes/QuoteLineItemsEditor.taxUnresolved.test.tsx',
+      'src/components/billing-dashboard/quotes/quoteLineItemDraft.test.ts',
       'src/components/billing-dashboard/quotes/QuoteDecisionLine.test.tsx',
       'src/components/billing-dashboard/quotes/QuoteLineImage.test.tsx',
       'src/components/billing-dashboard/quotes/QuoteExternalSourceLine.test.tsx',
@@ -243,6 +245,9 @@ export default defineConfig({
       'src/components/billing-dashboard/contracts/ContractTemplateDetail.hourlyTerms.test.tsx',
       'src/components/billing-dashboard/contracts/ContractTemplateDetail.manageServices.test.tsx',
       'src/components/billing-dashboard/contracts/template-wizard/steps/TemplateReviewContractStep.unitRate.test.tsx',
+      // A $0 unit price is refused in the template wizard and in "Pricing by currency".
+      'src/components/billing-dashboard/contracts/template-wizard/TemplateWizard.unitRateZero.test.tsx',
+      'src/components/billing-dashboard/contracts/TemplatePricingSection.unitRateZero.test.tsx',
       // Contract-line service rates are stored in minor units; the services list
       // must not re-scale them. Listed for the same reason as above.
       'src/components/billing-dashboard/contract-lines/GenericContractLineServicesList.customRate.test.tsx',

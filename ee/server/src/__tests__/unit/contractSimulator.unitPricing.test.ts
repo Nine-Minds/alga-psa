@@ -90,6 +90,8 @@ interface BillOptions {
   diagnostics?: SimulationDiagnostic[];
   /** Overrides the default period within `month`. */
   period?: { start: string; endExclusive: string };
+  /** Further members of the same line. */
+  siblings?: ScenarioLineService[];
 }
 
 async function bill(
@@ -113,7 +115,7 @@ async function bill(
     enable_overtime: false,
     overtime_threshold: null,
     overtime_rate: null,
-    services: [member],
+    services: [member, ...(options.siblings ?? [])],
   };
   const { start, endExclusive } = options.period ?? { start: `${month}-01`, endExclusive: `${month}-28` };
   const timing: ResolvedBillingTiming = {
@@ -330,5 +332,86 @@ describe("unit pricing on a line with its own recurring price", () => {
       { configuration: { configuration_type: "Fixed", base_rate: 8_000, pricing_basis: "unit" } },
     );
     expect(await totalAt(edited, 50_000)).toBe(80_000);
+  });
+});
+
+describe("a Fixed service with a custom rate and no saved pricing", () => {
+  const CATALOG = 15_000;
+  const CUSTOM = 9_000;
+  const custom = (
+    pricingBasis: "unit" | undefined,
+    overrides: Partial<ScenarioLineService> = {},
+  ) =>
+    service("service", pricing([]), {
+      unit_pricing: undefined,
+      quantity: 3,
+      configuration_quantity: 3,
+      custom_rate: CUSTOM,
+      configuration_custom_rate: CUSTOM,
+      default_rate: CATALOG,
+      legacy_default_rate: CATALOG,
+      configuration: { configuration_type: "Fixed", base_rate: null, pricing_basis: pricingBasis },
+      ...overrides,
+    });
+  const totalOf = async (member: ScenarioLineService, siblings: ScenarioLineService[] = []) =>
+    (await bill(member, "2027-01", "cc-1", { siblings })).total;
+
+  it("bills a per-unit member quantity times its configuration custom rate", async () => {
+    expect(await totalOf(custom("unit"))).toBe(27_000);
+  });
+
+  it("bills the custom rate when there is no catalog price", async () => {
+    expect(await totalOf(custom("unit", { default_rate: null, legacy_default_rate: null }))).toBe(27_000);
+  });
+
+  it("ignores a rate stored only on the service row", async () => {
+    const member = custom("unit", { configuration_custom_rate: null, service_custom_rate: CUSTOM });
+    expect(await totalOf(member)).toBe(45_000);
+  });
+
+  it("lets the base rate beat the custom rate", async () => {
+    const member = custom("unit", {
+      configuration: { configuration_type: "Fixed", base_rate: 8_000, pricing_basis: "unit" },
+    });
+    expect(await totalOf(member)).toBe(24_000);
+  });
+
+  it("lets an applicable saved revision beat both", async () => {
+    const member = custom("unit", {
+      unit_pricing: pricing([revision({ quantity: 2 })]),
+      configuration: { configuration_type: "Fixed", base_rate: 8_000, pricing_basis: "unit" },
+    });
+    expect(await totalOf(member)).toBe(15_000);
+  });
+
+  it("prices a catalog-policy revision from the catalog, not the custom rate", async () => {
+    // The revision, not the baseline columns, prices the period.
+    const member = custom("unit", {
+      unit_pricing: pricing(
+        [revision({ quantity: 2, price_policy: "catalog", unit_rate_cents: null })],
+        {
+          catalog_prices: [{
+            price_id: "price", service_id: "svc", currency_code: "USD", rate: CATALOG,
+            effective_date: "2026-01-01", created_at: null, display_order: 0, is_retired: false,
+          }],
+        },
+      ),
+    });
+    expect(await totalOf(member)).toBe(30_000);
+  });
+
+  it("leaves a bundle member at the catalog price, as real billing does", async () => {
+    expect(await totalOf(custom(undefined))).toBe(45_000);
+  });
+
+  it("leaves a multi-member bundle at its members' catalog prices", async () => {
+    const sibling = custom(undefined, {
+      configuration_id: "cfg-b",
+      service_id: "svc-b",
+      custom_rate: null,
+      configuration_custom_rate: null,
+      default_rate: 2_000,
+    });
+    expect(await totalOf(custom(undefined), [sibling])).toBe(51_000);
   });
 });

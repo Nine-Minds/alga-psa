@@ -197,3 +197,55 @@ describe("ScenarioPanel on a line with its own recurring price", () => {
     expect(rateButton("support")).toBeNull();
   });
 });
+
+describe("ScenarioPanel Fixed rate without saved pricing", () => {
+  const fixed = (
+    serviceId: string,
+    pricingBasis: "unit" | undefined,
+    overrides: Partial<ScenarioLineService> = {},
+  ): ScenarioLineService => ({
+    ...member(serviceId, "service"),
+    unit_pricing: undefined,
+    default_rate: 15_000,
+    custom_rate: 9_000,
+    configuration_custom_rate: 9_000,
+    configuration: { configuration_type: "Fixed", base_rate: null, pricing_basis: pricingBasis },
+    ...overrides,
+  });
+  const lineOf = (...services: ScenarioLineService[]): ScenarioLine => ({ ...line, services });
+
+  it.each([
+    ["a per-unit service's configuration custom rate", "unit", {}, "$90.00"],
+    ["a per-unit service's base rate over its custom rate", "unit", {
+      configuration: { configuration_type: "Fixed", base_rate: 8_000, pricing_basis: "unit" },
+    }, "$80.00"],
+    ["the catalog price for a service-row rate", "unit", {
+      configuration_custom_rate: null, service_custom_rate: 9_000,
+    }, "$150.00"],
+    ["the catalog price for a bundle member's custom rate", undefined, {}, "$150.00"],
+  ] as const)("shows %s", (_label, basis, overrides, shown) => {
+    renderPanel(lineOf(fixed("seat", basis, overrides)));
+    expect(rateButton("seat").textContent).toBe(shown);
+  });
+
+  it.each([
+    ["a per-unit service", [fixed("seat", "unit")]],
+    ["a bundle with several members", [fixed("seat", undefined), fixed("support", undefined)]],
+    ["a service with no rate", [fixed("seat", undefined, { default_rate: null })]],
+  ] as const)("records no edit when %s is opened and left unchanged", (_label, services) => {
+    const { onRateChange } = renderPanel(lineOf(...services));
+    for (const service of services) editRate(service.service_id);
+    expect(onRateChange).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["changed", "80", 8_000],
+    ["cleared", "", null],
+  ] as const)("records a %s rate", (_label, value, cents) => {
+    const { onRateChange } = renderPanel(lineOf(fixed("seat", "unit", {
+      configuration: { configuration_type: "Fixed", base_rate: 7_000, pricing_basis: "unit" },
+    })));
+    editRate("seat", value);
+    expect(onRateChange).toHaveBeenCalledWith("line-1", "seat", "Fixed", cents);
+  });
+});

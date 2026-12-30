@@ -2619,6 +2619,7 @@
   },
   "backTo": {
     "previous": "Zurück",
+    "ticket": "Zurück zum Ticket",
     "tickets": "Zurück zu den Tickets",
     "cannedResponses": "Zurück zu den Textbausteinen",
     "ticketTemplates": "Zurück zu den Ticket-Vorlagen",

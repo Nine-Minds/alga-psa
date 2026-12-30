@@ -114,6 +114,7 @@ export async function issueRefundCredit(
     const db = tenantDb(trx, tenant);
     const adjustment = await ledger.adjustments().findOne({ adjustment_id: adjustmentId });
     if (!adjustment) throw new Error('Refund credit adjustment not found');
+    if (adjustment.mode === 'repayment') throw new Error('Repayment adjustments are cash-only');
 
     // Follow billing mutation lock order: tenant billing, source invoice,
     // fulfillment leg, then attempt. Read the effect after acquiring the leg.
@@ -148,7 +149,7 @@ export async function issueRefundCredit(
     let entitledAmount = Number(adjustment.credit_minor);
     if (leg.replaces_leg_id) {
       const replaced = await ledger.legs().findOne({ adjustment_id: adjustmentId, leg_id: leg.replaces_leg_id });
-      if (replaced?.kind !== 'cash' || replaced.state !== 'replaced' || adjustment.mode === 'repayment') {
+      if (replaced?.kind !== 'cash' || replaced.state !== 'replaced') {
         throw new Error('Refund credit does not have a valid replacement entitlement');
       }
       entitledAmount = Number(replaced.reserved_minor);

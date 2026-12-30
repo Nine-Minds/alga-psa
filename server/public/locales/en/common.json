@@ -2621,6 +2621,7 @@
   },
   "backTo": {
     "previous": "Back",
+    "ticket": "Back to ticket",
     "tickets": "Back to tickets",
     "cannedResponses": "Back to canned responses",
     "ticketTemplates": "Back to ticket templates",

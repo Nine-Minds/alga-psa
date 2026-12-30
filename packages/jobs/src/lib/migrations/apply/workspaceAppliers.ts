@@ -18,6 +18,7 @@ import { WORKSPACE_MAPPING } from './workspaceMapping';
 import { auditHistoryRow } from './auditHistory';
 import { TAG_REFERRER_TYPES, TAG_TARGET_TYPES, folderRuleEntityType, nativeTagOwner } from './documentTargetTypes';
 import { carriedSourceNumber, restoredProjectNumber } from './carriedHistory';
+import { DOCUMENT_AUDIENCE_ENTITIES, restoredAudience } from './documentAudience';
 import { nativeOwnerType, settleFolder } from './documentFolders';
 import { arrivingRule } from './marketplaceRules';
 import { freePosition, matchSeededRow } from './seededRowMatching';
@@ -186,6 +187,7 @@ class WorkspaceApplier implements EntityApplier {
     if (this.entityType === 'work_items') native.wbs_code = id;
     if (this.entityType === 'document_text') { native.created_by_id ??= context.actorUserId; native.updated_by_id = native.created_by_id; }
     if (this.entityType === 'documents') { native.user_id = context.actorUserId; native.created_by ??= context.actorUserId; }
+    if (DOCUMENT_AUDIENCE_ENTITIES.has(this.entityType)) Object.assign(native, restoredAudience(payload));
     if (this.entityType === 'historical_people') { native.actor_tenant = randomUUID(); native.actor_user_id = randomUUID(); }
     if (this.entityType === 'document_folder_rules') {
       // A rule for content AMP has no entity for travels under the native

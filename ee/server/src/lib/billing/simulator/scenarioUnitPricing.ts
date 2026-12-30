@@ -30,6 +30,18 @@ export function isUnitPricingResolved(pricing: ScenarioEffectiveUnitPricing): bo
   return isScheduledUnitRateValid(pricing.quantity, pricing.rateCents);
 }
 
+/**
+ * The rate a Fixed service bills at when no saved revision applies, in the
+ * order real billing picks it. Only a per-unit service is priced by its own
+ * custom rate; a bundle never reads it, and neither reads the service row's.
+ */
+export function baselineFixedRateCents(service: ScenarioLineService): number | null {
+  const config = service.configuration;
+  if (config.configuration_type !== "Fixed") return null;
+  const customRate = config.pricing_basis === "unit" ? service.configuration_custom_rate : null;
+  return config.base_rate ?? customRate ?? service.default_rate;
+}
+
 /** Null when no saved revision covers `boundary`: the baseline fields apply. */
 export function resolveScenarioUnitPricing(
   service: ScenarioLineService,
