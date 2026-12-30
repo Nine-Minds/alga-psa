@@ -88,7 +88,7 @@ export async function listConversationShareFiles(db: Knex, actor: ConversationAc
     const source = await readShareMessage(trx, actor, owner, commentId);
     if (!source) throw new ConversationError('CONVERSATION_NOT_FOUND');
     const operations = await shareSourceFileOperations(trx, owner, source);
-    const files = [];
+    const files: Array<{ fileId: string; fileName: string; size: number }> = [];
     for (const operationId of operations) {
       files.push(...await listProtectedShareFiles(trx, actor, owner, source.conversation_id, operationId));
     }

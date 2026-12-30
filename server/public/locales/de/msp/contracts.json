@@ -1506,7 +1506,8 @@
       "baseCurrency": "(Basis)",
       "changeBaseCurrency": "Basiswährung ändern",
       "changeBaseConfirm": "Basiswährung auf {{currency}} ändern? Bestehende Beträge werden NICHT umgerechnet: Sie behalten ihren Zahlenwert und werden als {{currency}} gelesen.",
-      "noSlots": "Diese Vorlage enthält noch keine Beträge, die bepreist werden müssen."
+      "noSlots": "Diese Vorlage enthält noch keine Beträge, die bepreist werden müssen.",
+      "unitRateZero": "Geben Sie für „{{service}}“ einen Preis über null ein oder lassen Sie das Feld leer und legen Sie den Preis beim Erstellen des Vertrags fest."
     },
     "discounts": {
       "title": "Standardvertragsrabatte",
@@ -2618,7 +2619,7 @@
       "title": "Simulationshinweise",
       "scheduleWithoutFixedFee": "{{period}}: Der geplante Satz von {{rate}} hat bei {{line}} nichts verändert. Ein Preisplan ersetzt eine Pauschale, und diese Linie hat keine – ihre Services werden pro Einheit abgerechnet oder sind einzeln bepreiste Produkte.",
       "scheduleWithoutService": "{{period}}: Der geplante Satz von {{rate}} hat bei {{line}} nichts verändert. Die Linie hat keinen Service, auf dem die Pauschale abgerechnet werden kann, daher wird zu diesem Satz nichts in Rechnung gestellt.",
-      "missingPrice": "{{serviceName}} hat keinen Preis in {{currencyCode}} für den Zeitraum {{period}} und wird dort daher ausgelassen. Fügen Sie einen Katalog- oder Servicesatz hinzu, um die Position einzubeziehen.",
+      "missingPrice": "{{serviceName}} hat keinen Preis in {{currencyCode}} für den Zeitraum {{period}} und wird dort daher ausgelassen, sodass der Gesamtbetrag unvollständig ist. Fügen Sie einen Katalog- oder Servicesatz hinzu, um die Position einzubeziehen.",
       "unnamedLine": "Vertragslinie"
     },
     "emptyScenario": {

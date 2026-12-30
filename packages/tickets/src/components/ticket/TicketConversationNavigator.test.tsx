@@ -429,6 +429,21 @@ describe('S17 ticket conversation destinations', () => {
     }
   });
 
+  it('shows the files of an attachment-only message in All activity', async () => {
+    history.replaceState(null, '', '/msp/tickets/ticket-a?conversation=all');
+    list.mockResolvedValue([sharedRow]);
+    activity.mockResolvedValue([{
+      ...namedActivity, note: JSON.stringify([{ type: 'paragraph', content: [] }]),
+      files: [{ fileId: 'file-a', fileName: 'diagnostics.log', size: 2048 }],
+    }]);
+    render(view(serving));
+    const feed = await screen.findByRole('region', { name: 'All activity' });
+    const link = await within(feed).findByRole('link', { name: 'diagnostics.log (2 KB)' });
+    expect(link).toHaveAttribute('href', '/api/conversation-files/file-a');
+    expect(link).toHaveAttribute('download', 'diagnostics.log');
+    expect(link).toHaveAttribute('id', 'ticket-navigator-activity-message-a-file-file-a');
+  });
+
   it.each(['?conversation=arbitrary', '?conversation=', '?conversation=all', '?conversation=a&conversation=b',
     '#comment-unknown', '#comment-%ZZ', '?conversation=arbitrary#comment-unknown',
   ])('uses the same neutral presentation without readable rows for %s', async (suffix) => {

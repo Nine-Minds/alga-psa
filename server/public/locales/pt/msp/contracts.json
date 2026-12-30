@@ -1506,7 +1506,8 @@
       "baseCurrency": "(moeda base)",
       "changeBaseCurrency": "Alterar moeda base",
       "changeBaseConfirm": "Alterar a moeda base para {{currency}}? Os valores existentes NÃO são convertidos: mantêm o valor numérico e passam a ser lidos como {{currency}}.",
-      "noSlots": "Este modelo ainda não tem valores para precificar."
+      "noSlots": "Este modelo ainda não tem valores para precificar.",
+      "unitRateZero": "Insira um preço acima de zero para \"{{service}}\" ou deixe em branco e defina o preço ao criar o contrato."
     },
     "discounts": {
       "title": "Descontos padrão do contrato",
@@ -2618,7 +2619,7 @@
       "title": "Notas da simulação",
       "scheduleWithoutFixedFee": "{{period}}: a tarifa programada de {{rate}} não alterou nada em {{line}}. Um plano de preços substitui uma taxa fixa, e esta linha não tem nenhuma: os seus serviços são faturados por unidade ou são produtos com preço individual.",
       "scheduleWithoutService": "{{period}}: a tarifa programada de {{rate}} não alterou nada em {{line}}. A linha não tem nenhum serviço sobre o qual faturar a taxa, portanto nada é faturado com essa tarifa.",
-      "missingPrice": "{{serviceName}} não tem preço em {{currencyCode}} para o período {{period}}, por isso é omitido nesse período. Adicione uma tarifa de catálogo ou de serviço para o incluir.",
+      "missingPrice": "{{serviceName}} não tem preço em {{currencyCode}} para o período {{period}}, por isso é omitido nesse período e o total está incompleto. Adicione uma tarifa de catálogo ou de serviço para o incluir.",
       "unnamedLine": "Linha de contrato"
     },
     "emptyScenario": {

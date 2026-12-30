@@ -1506,7 +1506,8 @@
       "baseCurrency": "(moneda base)",
       "changeBaseCurrency": "Cambiar moneda base",
       "changeBaseConfirm": "¿Cambiar la moneda base a {{currency}}? Los importes existentes NO se convierten: conservan su valor numérico y se interpretan como {{currency}}.",
-      "noSlots": "Esta plantilla aún no tiene importes que valorar."
+      "noSlots": "Esta plantilla aún no tiene importes que valorar.",
+      "unitRateZero": "Introduzca un precio superior a cero para \"{{service}}\" o déjelo en blanco y establezca el precio al crear el contrato."
     },
     "discounts": {
       "title": "Descuentos de contrato predeterminados",
@@ -2618,7 +2619,7 @@
       "title": "Notas de la simulación",
       "scheduleWithoutFixedFee": "{{period}}: la tarifa programada de {{rate}} no cambió nada en {{line}}. Un plan de precios reemplaza una cuota fija, y esta línea no tiene ninguna: sus servicios se facturan por unidad o son productos con precio individual.",
       "scheduleWithoutService": "{{period}}: la tarifa programada de {{rate}} no cambió nada en {{line}}. La línea no tiene ningún servicio sobre el que facturar la cuota, por lo que no se factura nada a esa tarifa.",
-      "missingPrice": "{{serviceName}} no tiene precio en {{currencyCode}} para el periodo {{period}}, por lo que se omite en él. Agregue una tarifa de catálogo o de servicio para incluirlo.",
+      "missingPrice": "{{serviceName}} no tiene precio en {{currencyCode}} para el periodo {{period}}, por lo que se omite en él y el total está incompleto. Agregue una tarifa de catálogo o de servicio para incluirlo.",
       "unnamedLine": "Línea de contrato"
     },
     "emptyScenario": {

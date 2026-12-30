@@ -84,7 +84,7 @@ export function useTicketConversationSharing({
     try {
       const response = await sharing.consumePreparedTicketConversationDraft(ticketId, { revision, commentId });
       if (currentTicket.current !== ticketId) return;
-      if (response.ok) {
+      if (response.ok === true) {
         setConsumption(null);
         setOriginVersion((value) => value + 1);
         invalidateDraft();

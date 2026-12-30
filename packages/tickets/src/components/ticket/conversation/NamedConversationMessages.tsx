@@ -2,7 +2,6 @@
 
 import { lazy, Suspense, useCallback, useState, type RefObject } from 'react';
 import type { PartialBlock } from '@blocknote/core';
-import { formatBytes } from '@alga-psa/core/formatters';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { ReactionDisplay } from '@alga-psa/ui/components/ReactionDisplay';
@@ -14,6 +13,7 @@ import type { TicketConversationViewMessage } from '../../../actions/ticketConve
 import { extractTicketRichTextPlainText } from '../../../lib/ticketRichText';
 import { TicketMessageSharing } from './TicketMessageSharing';
 import { useTicketDataSource } from '../TicketDataSourceContext';
+import { ConversationFileList } from './ConversationFileList';
 
 // Only an edit needs the editor, so reading messages does not load it.
 const TextEditor = lazy(() => import('@alga-psa/ui/editor').then((module) => ({ default: module.TextEditor })));
@@ -133,18 +133,7 @@ function Message({ id, message, conversationId, readOnly, userNames, writable, o
         <p className="whitespace-pre-wrap break-words text-sm">{extractTicketRichTextPlainText(body)}</p>
       )}
 
-      {message.files && message.files.length > 0 && (
-        <ul className="space-y-line">
-          {message.files.map((file) => (
-            <li key={file.fileId}>
-              <a id={`${elementId}-file-${file.fileId}`} className="break-all text-sm text-[rgb(var(--badge-info-text))] underline"
-                href={`/api/conversation-files/${file.fileId}`} download={file.fileName}>
-                {file.fileName} ({formatBytes(file.size)})
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ConversationFileList id={elementId} files={message.files} />
 
       {writable ? (
         <ReactionDisplay id={elementId} reactions={reactions} userNames={userNames} onToggle={react} onAdd={react} />

@@ -70,7 +70,7 @@ export function TicketConversationShareDialog({ id, ticketId, sourceCommentId, d
       });
       if (!active.current) return;
       setConfirm(null);
-      if (response.ok) {
+      if (response.ok === true) {
         onPrepared(conversationId);
       } else if (response.code === 'CONVERSATION_DRAFT_CONFLICT') {
         const latest = await readDraft(conversationId);
@@ -93,7 +93,7 @@ export function TicketConversationShareDialog({ id, ticketId, sourceCommentId, d
 
   async function readDraft(conversationId: string | null) {
     const response = await api.getTicketConversationDraft(ticketId, conversationId);
-    if (!response.ok) throw new Error(response.code);
+    if (response.ok === false) throw new Error(response.code);
     return response.result;
   }
 

@@ -200,7 +200,7 @@
   {
     "id": "T021",
     "description": "Test mailbox: two email conversations on one ticket send to separate recipients with separate threads, no ticket history, no customer copy and no new contacts or users",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F051",
       "F054",
@@ -211,7 +211,7 @@
   {
     "id": "T022",
     "description": "A change to sender, recipients, body or one file byte after review blocks the send and keeps the draft; double submit sends once; an unknown outcome is not retried; a seat technician cannot send",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F052",
       "F053",
