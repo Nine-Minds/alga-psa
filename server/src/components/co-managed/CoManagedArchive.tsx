@@ -115,12 +115,12 @@ export default function CoManagedArchive() {
   const clientName = (name: string | null) => name ?? t('archive.unknownClient', { defaultValue: 'Unnamed client' });
 
   const columns: ColumnDefinition<CoManagedArchiveSummary>[] = [
-    { title: t('archive.columns.client', { defaultValue: 'Client' }), dataIndex: 'clientName', id: 'client',
+    { title: t('archive.columns.client', { defaultValue: 'Client' }), dataIndex: 'clientName', kind: 'name', id: 'client',
       render: (_v, row) => <span className="font-semibold text-[rgb(var(--color-text-900))]">{clientName(row.clientName)}</span> },
-    { title: t('archive.columns.sealed', { defaultValue: 'Archived' }), dataIndex: 'sealedAt', keep: 1, id: 'sealed', width: '12rem', render: (_v, row) => date(row.sealedAt) },
-    { title: t('archive.columns.evidence', { defaultValue: 'Records' }), dataIndex: 'evidenceCount', keep: 2, id: 'evidence', width: '8rem' },
-    { title: t('archive.columns.files', { defaultValue: 'Files' }), dataIndex: 'fileCount', keep: 3, id: 'files', width: '8rem' },
-    { title: t('archive.columns.actions', { defaultValue: 'Actions' }), dataIndex: 'operationId', id: 'actions', sortable: false, width: '9rem',
+    { title: t('archive.columns.sealed', { defaultValue: 'Archived' }), dataIndex: 'sealedAt', kind: 'date', keep: 1, id: 'sealed', render: (_v, row) => date(row.sealedAt) },
+    { title: t('archive.columns.evidence', { defaultValue: 'Records' }), dataIndex: 'evidenceCount', kind: 'number', keep: 2, id: 'evidence' },
+    { title: t('archive.columns.files', { defaultValue: 'Files' }), dataIndex: 'fileCount', kind: 'number', keep: 3, id: 'files' },
+    { title: t('archive.columns.actions', { defaultValue: 'Actions' }), dataIndex: 'operationId', kind: 'actions', id: 'actions', sortable: false,
       render: (_v, row) => <Button id={`co-managed-archive-open-${row.operationId}`} variant="outline" size="xs"
         disabled={opening !== null} aria-busy={opening === row.operationId}
         onClick={(event) => { event.stopPropagation(); openRecord(row.operationId); }}>
