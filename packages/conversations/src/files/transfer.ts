@@ -1,7 +1,7 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { ConversationFileError } from './errors';
-import { assertActor, assertOwnerAccess, FILES } from './access';
+import { assertActor, assertOwnerAccess, FILES, PUBLICATIONS } from './access';
 import { assertConversationFileBytes, isConversationFileUuid, sha256Hex, snapshotConversationFile, type ConversationFileSnapshot } from './snapshot';
 import { getConversationFileOwner } from './owners';
 import { assertConversationFilePath, conversationFilePath } from './storagePath';
@@ -37,6 +37,11 @@ export async function transferConversationFile(db: Knex, actorInput: Conversatio
     // The owner may have been deleted since the caller was authorized. No row, no upload.
     if (await getConversationFileOwner(ownerInput.ownerType)?.holdOwner?.(trx, actor.tenant, ownerId) === false) {
       throw new ConversationFileError('FILE_NOT_FOUND');
+    }
+    if (binding) {
+      const receipt = await owner.table(PUBLICATIONS).where('operation_id', binding.publicationOperationId)
+        .forShare().first('status');
+      if (!receipt || receipt.status === 'abandoned') return conflict();
     }
     // An id whose object still waits to be removed cannot be written again.
     if (await owner.table('file_upload_session_files').where('file_id', fileId).first('file_id')) return conflict();

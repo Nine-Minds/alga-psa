@@ -38,3 +38,5 @@ export {
 } from './drafts';
 export { reconcileConversationMessageEvents } from './messageWorkflowDelivery';
 export { registerConversationNotificationDispatcher, type ConversationNotificationKey } from './messageNotificationDispatch';
+export { prepareConversationShare, type PrepareConversationShareInput } from './sharing';
+export { getConversationShareOrigin, type ConversationShareOrigin } from './shareLineage';

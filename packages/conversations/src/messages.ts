@@ -15,6 +15,7 @@ import { getBoundConversationKind, type ConversationKindRegistration } from './k
 import type { ConversationFileRow } from './files/types';
 import { CONVERSATION_FILE_OWNER_TYPE } from './files/owners';
 import { publishConversationFilePublication } from './files/publication';
+import { publishShareFiles } from './shareFiles';
 import { CONVERSATION_FILE_MAX_COUNT } from './limits';
 import { dispatchConversationMessageEvent } from './messageWorkflowDelivery';
 import type {
@@ -126,7 +127,7 @@ export function bindReviewedConversationPublisher(definition: ConversationKindRe
 
 /** How a message enters the writer. A reviewed send is a `post`, so an AI purpose cannot carry a review. */
 type ConversationWrite =
-  | { purpose: 'post'; review?: ReviewedPublication & { registration: ConversationKindRegistration } }
+  | { purpose: 'post'; review?: ReviewedPublication & { registration: ConversationKindRegistration }; sharedFileOperationId?: string | null }
   | { purpose: 'ai_question' | 'ai_answer' };
 
 /** The direct internal publisher. Its transaction (or savepoint) owns the operation claim,
@@ -135,9 +136,10 @@ type ConversationWrite =
  * posts omit it. It bypasses native ticket comment processing. */
 export function publishConversationMessage(
   db: Knex | Knex.Transaction, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string,
-  input: PostConversationMessageInput, parentCommentId: string | null, draftRevision: number | null = null,
+  input: PostConversationMessageInput, parentCommentId: string | null, draftRevision: number | null = null, sharedFileOperationId?: string | null,
 ): Promise<ConversationMessagePublication> {
-  return writeConversationMessage(db, actor, owner, conversationId, input, parentCommentId, draftRevision, { purpose: 'post' });
+  return writeConversationMessage(db, actor, owner, conversationId, input, parentCommentId, draftRevision,
+    { purpose: 'post', sharedFileOperationId });
 }
 
 async function writeConversationMessage(
@@ -145,7 +147,8 @@ async function writeConversationMessage(
   input: PostConversationMessageInput, parentCommentId: string | null, draftRevision: number | null,
   intent: ConversationWrite,
 ): Promise<ConversationMessagePublication> {
-  const review = intent.purpose === 'post' ? intent.review : undefined;
+  const { review, sharedFileOperationId }: Extract<ConversationWrite, { purpose: 'post' }> =
+    intent.purpose === 'post' ? intent : { purpose: 'post' };
   const { operationId, content } = input ?? {};
   if (!isConversationUuid(operationId) || typeof content !== 'string' || !content.trim() ||
       content.includes('\0') || /\p{Surrogate}/u.test(content)) {
@@ -189,6 +192,7 @@ async function writeConversationMessage(
       ...(intent.purpose === 'post' ? [] : [intent.purpose]),
       // Appended only when present, so receipts of messages without files still replay.
       ...(fileIds.length ? [fileIds] : []),
+      ...(sharedFileOperationId ? [sharedFileOperationId] : []),
       ...(review ? [review.envelopeHash] : []),
     ])).digest('hex');
 
@@ -218,7 +222,10 @@ async function writeConversationMessage(
 
     const threadId = parentId === null ? randomUUID() : await resolveReplyThread(trx, conversation, parentId);
     if (authorType === 'internal') await assertMentionsReadable(trx, conversation, content);
-    if (fileIds.length) await publishMessageFiles(trx, conversation, authorId, operationId, fileIds, review?.verifyCopy);
+    if (fileIds.length) {
+      if (sharedFileOperationId) await publishShareFiles(trx, actor, owner, conversationId, sharedFileOperationId, fileIds);
+      else await publishMessageFiles(trx, conversation, authorId, operationId, fileIds, review?.verifyCopy);
+    }
     await review?.beforeWrite?.(trx);
 
     if (parentId === null) {
