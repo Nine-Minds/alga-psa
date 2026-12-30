@@ -34,7 +34,7 @@ export interface MatchedRefund {
 
 type Correlation =
   | { kind: 'legacy' | 'conflict' }
-  | { kind: 'awaiting_identity'; delegation: AlgapayInvoiceDelegationRow }
+  | { kind: 'awaiting_identity'; delegation: AlgapayInvoiceDelegationRow; pinnedAttempt?: AlgapayAdjustmentAttemptRow }
   | { kind: 'matched'; match: MatchedRefund };
 
 interface RefundCommandClaim {
@@ -95,7 +95,9 @@ export async function correlateAdjustmentRefund(
 
   // Plausibility comes from the persisted command and applied original
   // settlement. An envelope may omit its route, but it must not contradict it.
-  async function deferAgainstOriginalSettlement(candidates: RefundCommandClaim[]): Promise<Correlation> {
+  async function deferAgainstOriginalSettlement(
+    candidates: RefundCommandClaim[], pinnedAttempt?: AlgapayAdjustmentAttemptRow,
+  ): Promise<Correlation> {
     const settlement = await pay.transactionIdentities().where({
       connection_id: connectionId, transaction_id: evidence.originalTransactionId,
       transaction_kind: 'payment', currency_code: evidence.currency,
@@ -132,7 +134,7 @@ export async function correlateAdjustmentRefund(
         allocation_id: adjustment.source_allocation_id, invoice_id: adjustment.source_invoice_id,
         alga_payment_id: adjustment.source_payment_id, currency_code: evidence.currency,
       }).first();
-      if (allocation?.applied_at) return { kind: 'awaiting_identity', delegation: originalDelegation };
+      if (allocation?.applied_at) return { kind: 'awaiting_identity', delegation: originalDelegation, pinnedAttempt };
     }
     return { kind: 'conflict' };
   }
@@ -157,7 +159,7 @@ export async function correlateAdjustmentRefund(
   }
   // Command replay may see the same incomplete envelope after acknowledgment.
   // Keep it deferred until evidence supplies a request to validate.
-  if (!evidence.requestId) return deferAgainstOriginalSettlement(claims);
+  if (!evidence.requestId) return deferAgainstOriginalSettlement(claims, attempt);
   if (!delegation || (delegation.remote_request_id && delegation.remote_request_id !== evidence.requestId)) {
     return { kind: 'conflict' };
   }

@@ -55,7 +55,7 @@ import type {
 } from './syncRegistryCore';
 import type { AlgaPaySyncTx } from './syncStore';
 import { ALGAPAY_PROVIDER } from './types';
-import { CONTRADICTORY_REFUND } from './adjustmentRefundConflict';
+import { CONTRADICTORY_REFUND, DEFERRED_REFUND_SUCCESS } from './adjustmentRefundConflict';
 import { correlateAdjustmentRefund, type MatchedRefund, type RefundEvidence } from './adjustmentRefundEvidence';
 import { postConsumedRefundCorrection } from './consumedRefundCorrection';
 import type { AlgaPayCommandHandlerContext } from './syncRegistryCore';
@@ -1990,7 +1990,7 @@ function mergeRefundEvidence(prior: RefundEvidence, incoming: RefundEvidence): R
 }
 
 async function postContradictoryRefund(
-  ctx: MoneyExecutionContext, match: MatchedRefund, evidence: RefundEvidence,
+  ctx: MoneyExecutionContext, match: MatchedRefund, evidence: RefundEvidence, pendingEventId?: string | null,
 ) {
   const { adjustment, attempt, refundId } = match;
   // The earlier local resolution stays intact. Record the processor movement
@@ -2054,6 +2054,7 @@ async function postContradictoryRefund(
       source_payment_id: adjustment.source_payment_id,
       failure_event_id: attempt.outcome_evidence?.event_id,
       failure_snapshot_reversal_id: attempt.outcome_evidence?.snapshot_reversal_id,
+      deferred_success_event_id: pendingEventId,
     },
   }, now);
   return outcome;
@@ -2065,6 +2066,8 @@ async function applyRefundEvidence(
 ): Promise<Exclude<AlgaPayEventHandlerOutcome, void>> {
   const { tenant, connectionId, trx } = ctx;
   const existing = await findTransactionIdentityInTx(trx, tenant, connectionId, incoming.transactionId);
+  const pendingSuccess = existing?.transaction_kind === 'refund_failed' && incoming.status === 'succeeded'
+    ? existing.metadata?.[DEFERRED_REFUND_SUCCESS] as DeferredRefundEvidence | undefined : undefined;
   const deferred = existing?.transaction_kind === DEFERRED_REFUND_KIND
     ? existing.metadata?.deferred_refund as DeferredRefundEvidence | undefined : undefined;
   const conflict = async () => {
@@ -2101,14 +2104,15 @@ async function applyRefundEvidence(
     };
     primary = { ...incoming, status: deferred.evidence.status, snapshotReversalId: null };
   }
-  const evidence = deferred ? mergeRefundEvidence(deferred.evidence, primary) : incoming;
+  const pending = deferred ?? pendingSuccess;
+  const evidence = pending ? mergeRefundEvidence(pending.evidence, primary) : incoming;
   if (!evidence) return conflict();
 
   const route = await resolveDelegationForMoneyEvent(ctx, evidence.requestId, evidence.externalReference);
   const correlation = await correlateAdjustmentRefund(
     trx, tenant, connectionId, evidence, route.ok ? route.delegation : null, ctx.externalReferenceResolver,
   );
-  if (correlation.kind === 'conflict' || (deferred && correlation.kind === 'legacy')) return conflict();
+  if (correlation.kind === 'conflict' || (pending && correlation.kind === 'legacy')) return conflict();
   if (correlation.kind === 'awaiting_identity') {
     if (!existing) {
       const now = ctx.clock();
@@ -2136,8 +2140,39 @@ async function applyRefundEvidence(
         updated_at: now,
       } as never);
     } else if (!deferred) {
-      // An already-recorded legacy refund requires no second posting.
-      return existing?.applied_at ? { status: 'applied' } : conflict();
+      if (existing.transaction_kind === 'refund_failed' && evidence.status === 'succeeded' && correlation.pinnedAttempt) {
+        const attempt = correlation.pinnedAttempt;
+        const prior = attempt.outcome_evidence;
+        if (!existing.applied_at || existing.original_transaction_id !== evidence.originalTransactionId ||
+          existing.delegation_id !== correlation.delegation.delegation_id ||
+          Number(existing.amount_minor) !== evidence.amount || existing.currency_code !== evidence.currency ||
+          existing.metadata?.payment_id !== evidence.paymentId || existing.metadata?.refund_id !== attempt.remote_ref ||
+          attempt.state !== 'failed' || attempt.failure_code !== 'refund_failed' || !attempt.resolved_at ||
+          prior?.status !== 'failed' || prior.refund_id !== attempt.remote_ref ||
+          prior.transaction_id !== evidence.transactionId || prior.allocation_id !== evidence.allocationId) return conflict();
+
+        // Serialize the new hold with credit issuance, which uses the invoice lock.
+        await tenantDb(trx, tenant).table('invoices')
+          .where({ invoice_id: correlation.delegation.invoice_id }).forUpdate().first('invoice_id');
+        if (!pendingSuccess) {
+          await algapayTables(trx, tenant).transactionIdentities()
+            .where({ connection_id: connectionId, transaction_id: evidence.transactionId })
+            .update({
+              updated_at: ctx.clock(),
+              metadata: JSON.stringify({
+                ...existing.metadata,
+                [DEFERRED_REFUND_SUCCESS]: {
+                  evidence: { ...evidence, reason: sanitizeSyncDetail(evidence.reason, 300), failureReason: null },
+                  eventId: ctx.eventId,
+                  occurredAt: ctx.occurredAt.toISOString(),
+                } satisfies DeferredRefundEvidence,
+              }),
+            } as never);
+        }
+        return { status: 'ignored' };
+      }
+      // A replay of an already-recorded outcome requires no second posting.
+      return existing.applied_at ? { status: 'applied' } : conflict();
     } else if (opposite || (!deferred.eventId && ctx.eventId) ||
       OPTIONAL_REFUND_IDENTITIES.some(key => evidence[key] !== deferred.evidence[key])) {
       const primaryEventId = deferred.eventId ?? (primary === incoming ? ctx.eventId : null);
@@ -2195,7 +2230,11 @@ async function applyRefundEvidence(
         return { status: 'applied' };
       }
       if (evidence.status === 'succeeded' && existing.transaction_kind === 'refund_failed' && !allocation) {
-        return postContradictoryRefund(ctx, match, evidence);
+        const outcome = await postContradictoryRefund(ctx, match, evidence, pendingSuccess?.eventId);
+        if (outcome.status === 'applied' && pendingSuccess?.eventId) {
+          await ctx.tx.updateEventInboxStatus(tenant, connectionId, pendingSuccess.eventId, 'applied', ctx.clock());
+        }
+        return outcome;
       }
     }
     if (recordedEvidence && (recordedEvidence.status !== evidence.status ||

@@ -24,6 +24,7 @@ import { readFinalizedAdjustmentLines } from './adjustmentQuoteLines';
 import { isAlgaPayConfigured, loadAlgaPayServerConfig } from './connectionConfig';
 import { ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH } from './publishHandlers';
 import { deriveAlgaPayInvoiceExternalRef } from './publishPolicy';
+import { DEFERRED_REFUND_SUCCESS } from './adjustmentRefundConflict';
 import { ALGAPAY_OPERATION_REFUND_CREATE } from './refundHandlers';
 import { ALGAPAY_PROVIDER } from './types';
 
@@ -925,6 +926,7 @@ async function loadQuoteStates(
     if (failure.transaction_kind !== 'refund_failed' || !failure.applied_at) continue;
     const original = sourceByTxn(failure.connection_id, failure.original_transaction_id);
     if (!original) continue;
+    requireEvidence(!failure.metadata?.[DEFERRED_REFUND_SUCCESS], 'Reconcile pending AlgaPay refund success evidence.');
     requireEvidence(failure.currency_code === currency
       && (failure.delegation_id == null || failure.delegation_id === original.delegationId)
       && (failure.metadata?.payment_id == null || failure.metadata.payment_id === original.remotePaymentId)
