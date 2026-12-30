@@ -922,6 +922,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     const failure = failedRefund(f);
     await f.ack(failure);
     expect(await f.deliver(failure, 'failed')).toMatchObject({ status: 'applied' });
+    return failure;
   }
 
   async function raceRecovery(f: AdjustmentFixture, conversionFirst: boolean) {
@@ -1056,7 +1057,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
 
   it.each([true, false])('T017 serializes retry and conversion (conversion first: %s)', async conversionFirst => {
     const f = await adjustmentFixture(50000, 10000, 'split', true);
-    await failCash(f);
+    const failure = await failCash(f);
     await runAdjustmentCreditWorker(db, f.tenant);
     const [originalCredit] = await f.credits();
     expect(Number(originalCredit.remaining_amount)).toBe(5000);
@@ -1133,6 +1134,9 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       expiration_date: null, is_expired: false,
       billing_profile_id: f.profileId, currency_code: f.adjustment.currency_code,
     });
+    expect(await f.deliver(failure, 'failed')).toMatchObject({ status: 'applied' });
+    expect(await db('algapay_reconciliation_discrepancies').where({ tenant: f.tenant, connection_id: f.connectionId }))
+      .toEqual([]);
     expect(await f.ledger.attempts().latest(f.adjustment.adjustment_id, f.leg.leg_id)).toEqual(originalAttempt);
     expect(await adjustmentDetail(f)).toMatchObject({
       outcome: 'complete',
@@ -1154,6 +1158,12 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(await convert(f)).toEqual(accepted);
     expect(await fulfillAdjustmentCreditWork(db, claim!)).toBe('succeeded');
     expect(await claimAdjustmentCreditWork(db, f.tenant)).toBeUndefined();
+    expect(await f.deliver(failure, 'succeeded')).toMatchObject({
+      status: 'quarantined', discrepancyCode: 'refund_identity_conflict',
+    });
+    expect(await f.deliver({ ...failure, allocation_id: 'different_failed_allocation' }, 'failed')).toMatchObject({
+      status: 'quarantined', discrepancyCode: 'refund_identity_conflict',
+    });
     expect(await f.cashCommands()).toEqual(originalCommands);
     expect(await f.ledger.legs().findMany(ids)).toHaveLength(3);
     expect(await f.ledger.attempts().findMany(ids)).toHaveLength(3);
