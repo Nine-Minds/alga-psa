@@ -2009,8 +2009,12 @@ async function postContradictoryRefund(
     ledger.legs().findOne({ adjustment_id: ids.adjustment_id, replaces_leg_id: ids.leg_id }),
     ledger.effects().findOne({ ...ids, effect_kind: 'consumed_adjustment' }),
   ]);
+  const failedReplacementAttempt = replacement?.kind === 'credit' && replacement.state === 'failed'
+    ? await ledger.attempts().latest(ids.adjustment_id, replacement.leg_id)
+    : undefined;
   const unfulfilledSuccessor = latest?.state === 'reserved' ||
-    (replacement?.kind === 'credit' && ['reserved', 'processing', 'failed'].includes(replacement.state));
+    (replacement?.kind === 'credit' && ['reserved', 'processing'].includes(replacement.state)) ||
+    (failedReplacementAttempt?.state === 'failed' && !failedReplacementAttempt.outcome_evidence?.release);
   // An unsent successor still represents the original price correction.
   // Preserve released, potentially transmitted and completed resolutions
   // for finance review, including credit already issued.

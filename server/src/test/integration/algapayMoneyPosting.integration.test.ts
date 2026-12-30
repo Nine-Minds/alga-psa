@@ -1672,9 +1672,11 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     }).orderBy('total_amount')).toEqual(notes);
   }, 30_000);
 
-  it('converts an ordinary refund once, preserving its exact allocation through rollback and credit retry', async () => {
+  it.each(['retry', 'release'] as const)('T019 preserves the converted refund allocation through issuance rollback and %s', async recovery => {
     const f = await adjustmentFixture(50000, 10021, 'refund', true);
-    await failCash(f);
+    const refund = await f.providerRefund();
+    await f.ack(refund);
+    expect(await f.deliver(refund, 'failed')).toMatchObject({ status: 'applied' });
     const ids = { adjustment_id: f.adjustment.adjustment_id };
     const cashIds = { ...ids, leg_id: f.leg.leg_id };
     const before = await f.ledger.legs().findMany(ids);
@@ -1717,6 +1719,54 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       const failed = await f.ledger.attempts().latest(f.adjustment.adjustment_id, accepted.replacementLegId);
       expect(failed).toMatchObject({ state: 'failed', failure_code: 'credit_issuance_failed' });
       await admin.raw('ALTER TABLE algapay_adjustment_effects DROP CONSTRAINT ??', [effectCheck]);
+      if (recovery === 'release') {
+        const receipt = await releaseAlgaPayAdjustmentLeg(db, f.tenant, f.user, {
+          ...recoveryInput(f, failed!), resolution: 'Finance approved release after credit issuance rolled back',
+        });
+        expect(receipt).toMatchObject({ kind: 'release_accepted', amount: 10021 });
+        const audit = await f.ledger.attempts().latest(ids.adjustment_id, replacementIds.leg_id);
+        expect(audit?.outcome_evidence).toMatchObject({
+          ...failed!.outcome_evidence,
+          release: { actor_id: f.user.user_id, amount_minor: 10021, released_at: expect.any(String),
+            resolution: 'Finance approved release after credit issuance rolled back' },
+        });
+        await recordRecoveryEvidence(f, 'released replacement', 'after finance releases the failed replacement', receipt);
+
+        await f.engine.repairFromSnapshot(f.tenant, f.connectionId);
+        expect(await f.ledger.effects().findMany(ids)).toEqual([]);
+        await recordRecoveryEvidence(f, 'released replacement', 'late cash success opens reconciliation');
+        await closeContradictoryRefundReview(f);
+        expect(await f.deliver(refund)).toMatchObject({ status: 'applied' });
+        expect(await f.deliver(refund, 'failed')).toMatchObject({ status: 'applied' });
+        await f.engine.repairFromSnapshot(f.tenant, f.connectionId);
+        await f.engine.dispatchOutbox(f.tenant, f.connectionId);
+        await runAdjustmentCreditWorker(db, f.tenant);
+
+        expect(await f.ledger.attempts().latest(ids.adjustment_id, replacementIds.leg_id)).toEqual(audit);
+        expect(await f.ledger.attempts().latest(ids.adjustment_id, f.leg.leg_id)).toMatchObject({
+          outcome_evidence: { status: 'failed', contradictory_success: { transaction_id: refund.transaction_id } },
+        });
+        expect(await retry(f, failed!)).toMatchObject({ code: 'ineligible' });
+        expect(await convert(f)).toMatchObject({ code: 'ineligible' });
+        expect(await claimAdjustmentCreditWork(db, f.tenant)).toBeUndefined();
+        expect(await f.cashCommands()).toHaveLength(1);
+        expect(refundRequests).toHaveLength(1);
+        expect(await f.credits()).toEqual(f.originalCredit);
+        expect(await f.ledger.effects().findMany(ids)).toEqual([]);
+        expect(Number((await f.invoice()).credit_applied)).toBe(0);
+        expect((await f.payments()).map(row => Number(row.amount)).sort()).toEqual([-10021, 50000]);
+        expect(await db('transactions').where({ tenant: f.tenant, invoice_id: f.invoiceId, type: 'payment_reversal' }))
+          .toHaveLength(1);
+        const [{ state }] = await db.transaction(trx => inspectAlgaPayAdjustmentSettlements(trx, f.tenant, f.invoiceId));
+        expect(calculateSettlementCapacity(state, 'credit')).toMatchObject({
+          maximumGross: 39979, invoice: { reversed: 10021, issuedCredit: 0, reserved: 0 },
+        });
+        expect(await db('algapay_reconciliation_discrepancies').where({
+          tenant: f.tenant, dedupe_key: `refund_contradictory_success:${f.attempt.attempt_id}`,
+        })).toMatchObject([{ status: 'resolved', history: [{ action: 'detected' }, { action: 'staff_resolved' }] }]);
+        await recordRecoveryEvidence(f, 'released replacement', 'after closure and repeated evidence');
+        return;
+      }
       expect(await retry(f, failed!)).toMatchObject({ kind: 'retry_accepted', attemptNumber: 2 });
       await runAdjustmentCreditWorker(db, f.tenant);
       await runAdjustmentCreditWorker(db, f.tenant);
