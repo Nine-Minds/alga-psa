@@ -9,6 +9,7 @@ import { FixedMemberRatePairError } from '@alga-psa/shared/billingClients/fixedM
 import { TEMPLATE_RATE_TIERS_UNSUPPORTED } from '../lib/billing/contractLineMembership';
 import { FixedServiceBasisError } from '../lib/fixedServiceBasis';
 import { isRecurringUnitRevisionError } from '../lib/billing/recurringUnitRevisionError';
+import { fixedServiceBasisActionError } from './fixedServiceBasisActionError';
 
 export type ContractLineServiceActionError = ActionMessageError | ActionPermissionError;
 
@@ -22,14 +23,7 @@ export function contractLineServiceActionErrorFrom(error: unknown): ContractLine
   }
 
   if (error instanceof FixedServiceBasisError) {
-    const key = {
-      quantity_invalid: 'unitQuantityInvalid',
-      unit_quantity_not_whole: 'unitQuantityNotWhole',
-      unit_rate_required: 'unitRateInvalid',
-      pricing_basis_invalid: 'pricingBasisInvalid',
-      unit_rate_zero: 'unitRateZero',
-    }[error.issue];
-    return actionError(error.message, `msp/contract-lines:errors.service.${key}`, { service: error.serviceName });
+    return fixedServiceBasisActionError(error);
   }
 
   if (error instanceof Error) {
