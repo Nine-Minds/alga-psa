@@ -2,9 +2,9 @@
 // Merge-time migration freshness check (alga-2026-0003907). A PR's CI can be weeks
 // old, so this asks again, against current main: would any migration the PR adds
 // break the age half of migration-lint rule 6 if it merged now? It also refuses a
-// PR that gives a merged migration a different timestamp, however new, because
-// databases that ran the old name would break. A rename that keeps the timestamp
-// is exempt, and `allow 6` does not waive the refusal.
+// PR that renames a merged migration to any other filename, because databases
+// record migrations by filename. Only a move between the CE and EE folders that
+// keeps the exact filename is allowed, and `allow 6` does not waive the refusal.
 //
 //   node scripts/ci/check-migration-freshness.mjs [--base <ref>] [--head <ref>] [--repo <path>]
 //
@@ -28,7 +28,8 @@ const MIGRATION_FILE = /^\d{8,14}_.+\.(cjs|js)$/;
 const DEFAULT_REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 const isMigration = (file) => MIGRATION_DIRS.includes(path.posix.dirname(file)) && MIGRATION_FILE.test(path.posix.basename(file));
-const description = (file) => path.posix.basename(file).replace(/^\d+_/, '');
+const basename = (file) => path.posix.basename(file);
+const description = (file) => basename(file).replace(/^\d+_/, '');
 
 function runGit(repo, args) {
   const res = spawnSync('git', args, { cwd: repo, encoding: 'utf8', maxBuffer: 1 << 28 });
@@ -94,23 +95,25 @@ export async function checkMigrationFreshness({ repo = DEFAULT_REPO, base = 'ori
     'diff', '--name-status', '-z', '-M', '--no-relative', '--diff-filter=ADR',
     mergeBase.stdout.trim(), headCommit.sha, '--', ...MIGRATION_DIRS.map((dir) => `:(top)${dir}`),
   ]));
-  const deleted = changes.filter((c) => c.status === 'D' && isMigration(c.file)).map((c) => c.file);
+  // Migrations run by filename, so a filename that only changed folders (CE/EE)
+  // is a move, whatever git paired it with. `gone` is what really disappeared.
+  const removed = changes.map((c) => (c.status === 'D' ? c.file : c.from)).filter((file) => file && isMigration(file));
+  const arriving = changes.filter((c) => c.status !== 'D' && isMigration(c.file));
+  const removedNames = new Set(removed.map(basename));
+  const arrivingNames = new Set(arriving.map((c) => basename(c.file)));
+  const gone = removed.filter((old) => !arrivingNames.has(basename(old)));
 
   const added = [];
   const renamed = [];
-  for (const { status, from, file } of changes) {
-    if (status === 'D' || !isMigration(file) || onBase.has(file)) continue;
+  for (const { from, file } of arriving) {
+    if (onBase.has(file) || removedNames.has(basename(file))) continue;
     const timestamp = timestampOf(file);
-    if (status === 'R' && isMigration(from)) {
-      if (timestampOf(from) !== timestamp) renamed.push({ file, timestamp, renamedFrom: from });
-      continue;
-    }
-    // A rename rewritten too heavily for git to pair shows up as delete + add with
-    // the same description. Keeping the timestamp too (a move between the CE and EE
-    // folders) is exempt, like a rename git did pair.
-    const originals = deleted.filter((old) => description(old) === description(file));
-    if (originals.some((old) => timestampOf(old) === timestamp)) continue;
-    if (originals.length) renamed.push({ file, timestamp, renamedFrom: originals[0] });
+    // A rename rewritten too heavily for git to pair shows up as delete + add,
+    // so also match what is gone by description, then by timestamp.
+    const original = gone.includes(from) ? from
+      : gone.find((old) => description(old) === description(file))
+        ?? gone.find((old) => timestampOf(old) === timestamp);
+    if (original) renamed.push({ file, timestamp, renamedFrom: original });
     else added.push({ file, timestamp });
   }
 

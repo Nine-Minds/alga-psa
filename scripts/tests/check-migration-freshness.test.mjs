@@ -211,14 +211,66 @@ test('a heavily rewritten move between CE and EE that keeps the filename is not 
   assert.equal(r.cli().status, 0);
 });
 
-test('a rename that keeps the timestamp is exempt', async (t) => {
+const REWORDED = 'server/migrations/20240315120000_reworded.cjs';
+const REWRITTEN = 'exports.up = async (knex) => knex.schema.dropTable("x");\n';
+
+function assertSameTimestampRenameRefused(out) {
+  assert.equal(out.status, 1, out.stdout + out.stderr);
+  assert.ok(out.stdout.includes(`\n${REWORDED}\n`), out.stdout);
+  assert.ok(out.stdout.includes(`restore the original name, ${NEWEST}, and put any further schema change in a new migration`), out.stdout);
+  assert.match(out.stdout, /1 problem\(s\) in 1 new migration/);
+}
+
+test('a rename that keeps the timestamp is refused', (t) => {
   const r = scratchRepo(t);
-  r.write('server/migrations/20240101000000_old.cjs');
-  r.commit('main gets an old one');
-  r.git('branch', '-f', 'main', 'HEAD');
-  r.git('mv', 'server/migrations/20240101000000_old.cjs', 'server/migrations/20240101000000_reworded.cjs');
+  r.git('mv', NEWEST, REWORDED);
   r.commit('rename');
-  assert.deepEqual((await r.check()).checked, []);
+  assert.match(r.git('diff', '--name-status', '-M', 'main', 'pr'), /^R100\t/m);
+  assertSameTimestampRenameRefused(r.cli());
+});
+
+test('a same-timestamp rename rewritten too heavily for git to pair is refused', (t) => {
+  const r = scratchRepo(t);
+  r.git('rm', '-q', NEWEST);
+  r.write(REWORDED, REWRITTEN);
+  r.commit('rename and rewrite');
+  assert.match(r.git('diff', '--name-status', '-M', 'main', 'pr'), /^D\t/m);
+  assertSameTimestampRenameRefused(r.cli());
+});
+
+test('a plain move between CE and EE is not refused', async (t) => {
+  const r = scratchRepo(t);
+  fs.mkdirSync(path.join(r.repo, 'ee/server/migrations'), { recursive: true });
+  r.git('mv', NEWEST, `ee/${NEWEST}`);
+  r.commit('move');
+  assert.deepEqual((await r.check()).problems, []);
+  assert.equal(r.cli().status, 0);
+});
+
+test('moving two migrations that share a timestamp is not a rename of one into the other', async (t) => {
+  const r = scratchRepo(t);
+  const other = 'server/migrations/20240315120000_other.cjs';
+  r.write(other);
+  r.commit('main gets a second one with the same timestamp');
+  r.git('branch', '-f', 'main', 'HEAD');
+  r.git('rm', '-q', NEWEST, other);
+  r.write(`ee/${NEWEST}`, REWRITTEN);
+  r.write(`ee/${other}`, 'exports.down = async (knex) => knex.raw("select 2");\n');
+  r.commit('move and rewrite both');
+  assert.doesNotMatch(r.git('diff', '--name-status', '-M', 'main', 'pr'), /^R/m);
+  assert.deepEqual((await r.check()).problems, []);
+  assert.equal(r.cli().status, 0);
+});
+
+test('a new migration may share the timestamp of one that only changed folders', async (t) => {
+  const r = scratchRepo(t);
+  r.git('rm', '-q', NEWEST);
+  r.write(`ee/${NEWEST}`, REWRITTEN);
+  r.write(REWORDED, 'exports.down = async (knex) => knex.raw("select 2");\n');
+  r.commit('move one, add another');
+  const result = await r.check();
+  assert.deepEqual(result.checked, [REWORDED]);
+  assert.deepEqual(result.problems, []);
 });
 
 test('the lint annotation for rule 6 is honoured', (t) => {
