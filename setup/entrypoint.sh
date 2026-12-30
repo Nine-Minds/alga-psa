@@ -218,6 +218,10 @@ main() {
             # leaves them unresolvable in the combined directory.
             log "Copying migration utils..."
             cp -R /app/server/migrations/utils /app/server/combined-migrations/ 2>/dev/null || true
+            if [ -d /app/ee/server/migrations/utils ]; then
+                mkdir -p /app/server/combined-migrations/utils
+                cp -R /app/ee/server/migrations/utils/. /app/server/combined-migrations/utils/
+            fi
 
             # Enterprise permission catalog entries. The setup images stage them
             # here; the Enterprise server image already carries them in utils.
