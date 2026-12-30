@@ -116,8 +116,8 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
     );
   },
 }));
-vi.mock('@alga-psa/list-views/hooks', () => ({ useListViews: () => ({ isLoading: false, views: [] }) }));
-vi.mock('@alga-psa/list-views/components', () => ({ ListViewPicker: () => null }));
+vi.mock('@alga-psa/list-views/hooks', async (original) => ({ ...(await original<object>()), useListViews: () => ({ isLoading: false, views: [] }) }));
+vi.mock('@alga-psa/list-views/components', () => ({ ListViewMenu: () => null }));
 vi.mock('@alga-psa/user-composition/hooks', () => ({
   useUserPreference: () => ({ value: 10, setValue: vi.fn() }),
 }));

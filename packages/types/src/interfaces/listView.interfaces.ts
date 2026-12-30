@@ -28,6 +28,33 @@ export interface ListViewColumns {
   sizing?: Record<string, number>;
 }
 
+/**
+ * A column of a list as people choose it. The view control, the list view adapter and the table
+ * read the same description.
+ */
+export interface ListColumn {
+  /** The table's column id. Saved views store it, so it never changes. */
+  id: string;
+  /** Translation key in the catalog's namespace. Empty for a `fixed` column, which is not listed. */
+  labelKey: string;
+  /** English text behind `labelKey`. */
+  label: string;
+  /** Names the record: listed, but always shown and not moved. */
+  required?: boolean;
+  /** Keeps its end of the table and is not listed: the checkbox column, the row menu. */
+  fixed?: 'first' | 'last';
+  hiddenByDefault?: boolean;
+  /** Joined the list after views were saved. A stored view that does not name it keeps it hidden. */
+  addedLater?: boolean;
+}
+
+export interface ListColumnCatalog {
+  /** Translation namespace of the labels. */
+  namespace: string;
+  /** In default order. */
+  columns: readonly ListColumn[];
+}
+
 export interface ListViewSettings<F = Record<string, unknown>> {
   /** List-specific filter document, typed by the list's adapter. */
   filters?: F;

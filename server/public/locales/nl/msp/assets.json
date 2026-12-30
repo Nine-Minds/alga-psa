@@ -154,6 +154,7 @@
       "details": "Details",
       "status": "Status",
       "agent": "Medewerker",
+      "agentStatus": "Agentstatus",
       "client": "Klant",
       "location": "Locatie",
       "actions": "Acties",
@@ -204,7 +205,6 @@
       "status": "Status",
       "type": "Type",
       "agent": "Tussenpersoon",
-      "columns": "Kolommen",
       "client": {
         "loading": "Klanten laden…",
         "placeholder": "Klant"
@@ -241,21 +241,6 @@
       "acceptance": {
         "any": "Elke acceptatie"
       }
-    },
-    "columns": {
-      "select": "selecteren",
-      "name": "naam",
-      "asset_tag": "activatag",
-      "asset_type": "activatype",
-      "details": "details",
-      "status": "status",
-      "agent_status": "status van agent",
-      "client_name": "naam van de klant",
-      "location": "locatie",
-      "actions": "acties",
-      "import_source": "importbron",
-      "held_by": "In bezit van",
-      "due": "Vervalt"
     },
     "print": {
       "title": "Assets",

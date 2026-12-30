@@ -10,10 +10,15 @@ const adapter = createTableListViewAdapter<ContactListViewFilters>({
     filters: { status: 'active' },
     sort: { by: 'full_name', direction: 'asc' },
     pageSize: 10,
-    columnVisibility: { name: true, email: true, phone: false },
-    columnOrder: ['name', 'email'],
   },
-  capturesColumns: true,
+  columnCatalog: {
+    namespace: 'common',
+    columns: [
+      { id: 'name', labelKey: 'name', label: 'Name' },
+      { id: 'email', labelKey: 'email', label: 'Email' },
+      { id: 'phone', labelKey: 'phone', label: 'Phone', hiddenByDefault: true },
+    ],
+  },
   sanitizeFilters: (filters, collector) => ({
     ...filters,
     tags: collector.keepList('tags', filters.tags, new Set(['vip'])),
@@ -83,6 +88,8 @@ describe('createTableListViewAdapter', () => {
     expect(baseline.pageSize).toBe(50);
     expect(baseline.columnOrder).toEqual(['name', 'email']);
     expect(adapter.differs(baseline, null)).toBe(false);
+    expect(adapter.differs({ ...baseline, columnOrder: ['email', 'name'] }, null)).toBe(true);
+    expect(adapter.differs({ ...baseline, columnSizing: { name: 240 } }, null)).toBe(true);
   });
 
   it('drops dead references and reports them', () => {

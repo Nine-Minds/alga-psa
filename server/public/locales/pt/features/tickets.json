@@ -743,13 +743,6 @@
       "selectAllMatching_few": "Selecione todos os tickets {{count}} que correspondem aos seus filtros",
       "selectAllMatching_many": "Selecione todos os tickets {{count}} que correspondem aos seus filtros"
     },
-    "spacing": {
-      "compact": "Compactar",
-      "spacious": "Espaçoso",
-      "decrease": "Diminuir o espaçamento da lista de tickets",
-      "increase": "Aumentar o espaçamento da lista de tickets",
-      "reset": "Redefinir o espaçamento da lista de tickets"
-    },
     "print": {
       "action": "Imprimir",
       "selectedAction_one": "Imprimir selecionado ({{count}})",
@@ -811,16 +804,9 @@
       "sla": "SLA"
     },
     "viewMenu": {
-      "label": "Exibição",
-      "columns": "Colunas",
-      "density": "Densidade",
-      "saveBoardDefault": "Salvar como visualização padrão deste quadro",
-      "saveTenantDefault": "Salvar como visualização padrão para todos",
-      "resetToTenant": "Redefinir para o padrão do locatário",
-      "unsavedChanges": "Esta visualização difere do padrão salvo",
       "saved": "Visualização padrão salva",
       "saveFailed": "Falha ao salvar a visualização padrão",
-      "reset": "Redefinir para o padrão do locatário",
+      "reset": "Este quadro agora usa o padrão para todos",
       "resetFailed": "Falha ao redefinir a visualização"
     },
     "allMatchingSelected_few": "Todos os tickets {{count}} que correspondem aos seus filtros são selecionados.",

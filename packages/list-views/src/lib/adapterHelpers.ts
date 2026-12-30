@@ -29,10 +29,10 @@ function sortKeysDeep(value: unknown): unknown {
  * `differs` expressed through `capture` and `apply`: the live state differs
  * from a view when capturing it gives a different document than capturing the
  * state the view would produce. Comparing captured projections means anything
- * a view does not store (search text, current page) can never make it dirty.
+ * a view does not store (search text, current page) can never make it read as changed.
  *
  * The search rule, for every list: search text is never view state. No adapter
- * captures it, applying a view clears it, and the picker and save dialog tell
+ * captures it, applying a view clears it, and the view menu and save dialog tell
  * the user so (`searchText` on useListViews).
  */
 export function differsByCapture<TLive, F>(

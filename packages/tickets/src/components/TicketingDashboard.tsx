@@ -94,12 +94,13 @@ import { useCapability, useRangeSelection } from '@alga-psa/ui/hooks';
 import type { TicketingDisplaySettings } from '../actions/ticketDisplaySettings';
 import { toast } from 'react-hot-toast';
 import { handleError, isActionMessageError, isActionPermissionError, getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
-import { createTicketColumns, TICKET_COLUMNS } from '@alga-psa/tickets/lib';
+import { createTicketColumns, resolveTicketColumnOrder, resolveTicketColumnVisibility, TICKET_COLUMNS, TICKET_LIST_COLUMNS } from '@alga-psa/tickets/lib';
+import type { TicketListViewFilters } from '@alga-psa/list-views';
+import type { ListViewsController } from '@alga-psa/list-views/hooks';
+import { ListViewMenu } from '@alga-psa/list-views/components';
 import BoardHeader from './BoardHeader';
-import TicketViewMenu from './TicketViewMenu';
 import {
   captureTicketViewSettings,
-  ticketViewDiffersFromSaved,
   TICKET_VIEW_DENSITY_DEFAULT,
   TICKET_VIEW_DENSITY_STEP,
   type ResolvedTicketViewSettings,
@@ -239,17 +240,11 @@ interface TicketingDashboardProps {
    */
   viewPresentation?: ResolvedTicketViewSettings;
   onViewPresentationChange?: (update: Partial<ResolvedTicketViewSettings>) => void;
-  /** The resolved baseline for the active tab, for the "differs from saved" dot. */
-  savedViewSettings?: TicketViewSettings | null;
   /** True when this tab has a stored document of its own (Reset has work to do). */
   hasStoredDefaultView?: boolean;
   onSavedViewChanged?: (boardId: string | null, saved: TicketViewSettings | null) => void;
-  /**
-   * Named-view picker, rendered beside the View menu (the container owns its state).
-   * It is given the search box's live text: the container's `searchQuery` lags it by
-   * the debounce and is empty during a smart search.
-   */
-  renderListViewPicker?: (searchText: string) => React.ReactNode;
+  /** The saved views of the list. The container owns their state. */
+  listViews?: ListViewsController<TicketListViewFilters>;
   /** Controlled column widths for the ticket table (named views capture and apply them). */
   columnSizing?: Record<string, number>;
   onColumnSizingChange?: (columnSizing: Record<string, number>) => void;
@@ -407,10 +402,9 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   useAlgaDeskQuickAddForm = false,
   viewPresentation,
   onViewPresentationChange,
-  savedViewSettings,
   hasStoredDefaultView = false,
   onSavedViewChanged,
-  renderListViewPicker,
+  listViews,
   columnSizing,
   onColumnSizingChange,
   listCallout,
@@ -981,9 +975,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     [boards, selectedBoard]
   );
 
-  // The live view, projected into the same shape as what is stored, so the
-  // "differs from saved" comparison is between like and like. Board scope and
-  // search are excluded by capture, so they can never make a view look dirty.
+  // What saving a default stores. Capture leaves out board scope and search.
   const liveViewSettings = useMemo<TicketViewSettings>(() => captureTicketViewSettings({
     filters: { ...filterValues, sortBy, sortDirection },
     columnVisibility: viewPresentation?.columnVisibility,
@@ -991,11 +983,6 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     tagsInlineUnderTitle: viewPresentation?.tagsInlineUnderTitle,
     densityLevel: viewPresentation?.densityLevel,
   }), [filterValues, sortBy, sortDirection, viewPresentation]);
-
-  const viewIsDirty = useMemo(
-    () => ticketViewDiffersFromSaved(liveViewSettings, savedViewSettings),
-    [liveViewSettings, savedViewSettings]
-  );
 
   // Where a save goes depends on which tab is active: a board tab writes that
   // board's document, the All-tickets tab writes the tenant layer that already
@@ -1042,7 +1029,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         return;
       }
       onSavedViewChanged?.(selectedBoard, null);
-      toast.success(t('dashboard.viewMenu.reset', 'Reset to tenant default'));
+      toast.success(t('dashboard.viewMenu.reset', 'This board now uses the default for everyone'));
     } catch (error) {
       handleError(error, t('dashboard.viewMenu.resetFailed', 'Failed to reset the view'));
     } finally {
@@ -1844,7 +1831,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       categories,
       categoryAliases,
       boards,
-      // The live view outranks the tenant document here: the View menu is
+      // The live view outranks the tenant document here: the view menu is
       // interaction state layered over the resolved board->tenant->catalog
       // result, so what the user just toggled must win over what was stored.
       displaySettings: viewPresentation
@@ -2247,7 +2234,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
 
     return TICKET_COLUMNS.map((column) => {
       const dataIndexKey = column.dataIndex;
-      const label = t(column.titleKey, column.titleFallback);
+      const label = t(column.labelKey, column.label);
       const knownRenderer = renderByDataIndex[dataIndexKey];
 
       return {
@@ -2556,20 +2543,31 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                   />
                 </div>
                 <div className="h-6 w-px bg-gray-200 mx-1 shrink-0" />
-                {renderListViewPicker?.(searchDraft)}
-                {viewPresentation && onViewPresentationChange && (
-                  <TicketViewMenu
-                    id={`${id}-view-menu`}
-                    view={viewPresentation}
-                    onChange={onViewPresentationChange}
-                    isDirty={viewIsDirty}
-                    canManageDefaults={canManageViewDefaults}
-                    scope={selectedBoard ? 'board' : 'tenant'}
-                    onSaveDefault={handleSaveDefaultView}
-                    onResetDefault={handleResetDefaultView}
-                    hasStoredDefault={hasStoredDefaultView}
-                    isSaving={isSavingView}
-                    t={t as (key: string, fallback: string) => string}
+                {listViews && viewPresentation && onViewPresentationChange && (
+                  <ListViewMenu
+                    id="tickets-view-picker"
+                    // The box's live text: the container's `searchQuery` lags it by the
+                    // debounce and is empty during a smart search.
+                    controller={{ ...listViews, currentSearch: searchDraft.trim() }}
+                    columns={{
+                      catalog: TICKET_LIST_COLUMNS,
+                      value: viewPresentation,
+                      onChange: (next) => onViewPresentationChange({
+                        columnVisibility: resolveTicketColumnVisibility(next?.columnVisibility),
+                        columnOrder: resolveTicketColumnOrder(next?.columnOrder),
+                      }),
+                    }}
+                    density={{ value: ticketListDensityLevel, onChange: handleTicketListDensityChange, step: TICKET_VIEW_DENSITY_STEP }}
+                    defaults={{
+                      source: selectedBoard && hasStoredDefaultView ? 'board' : 'everyone',
+                      manage: canManageViewDefaults ? {
+                        scope: selectedBoard ? 'board' : 'everyone',
+                        canReset: hasStoredDefaultView,
+                        isSaving: isSavingView,
+                        onSave: handleSaveDefaultView,
+                        onReset: handleResetDefaultView,
+                      } : undefined,
+                    }}
                   />
                 )}
               </>}

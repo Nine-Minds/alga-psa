@@ -17,7 +17,8 @@ import { FormFieldComponent, ButtonComponent } from '@alga-psa/ui/ui-reflection/
 import { CommonActions } from '@alga-psa/ui/ui-reflection/actionBuilders';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
-import { OPTIONAL_CLIENT_COLUMNS, type ListColumnPreferences } from '../../lib/clientListColumns';
+import type { ListColumnState } from '@alga-psa/list-views';
+import { OPTIONAL_CLIENT_COLUMNS } from '../../lib/clientListColumns';
 
 
 interface ClientsListProps {
@@ -45,7 +46,7 @@ interface ClientsListProps {
     /** From the list: a link to a client, and opening it, with the way back to this list. */
     recordHref: (href: string) => string;
     openRecord: (href: string) => void;
-    tableColumns: ListColumnPreferences;
+    tableColumns: ListColumnState;
 }
 
 // Component for client selection checkbox

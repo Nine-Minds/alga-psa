@@ -47,9 +47,6 @@ const listViewActions = vi.hoisted(() => ({
   setMyDefaultListView: vi.fn(),
 }));
 vi.mock('@alga-psa/list-views/actions/listViewActions', () => listViewActions);
-vi.mock('@alga-psa/list-views/components', () => ({
-  ListViewPicker: () => null,
-}));
 
 // The real preference hook runs; only its server actions are stubbed, so the
 // assertions below are about calls the browser would actually have made.
@@ -224,24 +221,6 @@ describe('ticket list startup server actions', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
 
     expect(window.location.search).toBe('');
-  });
-
-  it('tells the view picker the search text the dashboard has typed', async () => {
-    render(
-      <TicketingDashboardContainer
-        consolidatedData={consolidatedData}
-        currentUser={currentUser}
-        initialFilters={INITIAL_FILTERS}
-        initialListViewCollection={collection()}
-      />,
-    );
-
-    await waitFor(() => expect(dashboardProps).not.toBeNull());
-    const renderPicker = dashboardProps?.renderListViewPicker as (searchText: string) => React.ReactElement<{
-      controller: { currentSearch: string };
-    }>;
-    expect(renderPicker(' printer ').props.controller.currentSearch).toBe('printer');
-    expect(renderPicker('').props.controller.currentSearch).toBe('');
   });
 
   it('still loads the views and the preferences when the server supplies neither', async () => {

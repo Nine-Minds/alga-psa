@@ -5,7 +5,7 @@ import {
   type ContactListViewFilters,
   type TableListLiveState,
 } from '@alga-psa/list-views';
-import { CLIENT_LIST_COLUMNS, CONTACT_LIST_COLUMNS, normalizeListColumns } from './clientListColumns';
+import { CLIENT_LIST_COLUMNS, CONTACT_LIST_COLUMNS } from './clientListColumns';
 
 /**
  * Named views for the Clients and Contacts lists. Both keep their filters in
@@ -33,8 +33,7 @@ export function createClientListViewAdapter(context: {
 }): ListViewAdapter<ClientListLiveState, ClientListViewFilters> {
   return createTableListViewAdapter<ClientListViewFilters>({
     listKey: 'clients',
-    capturesColumns: true,
-    normalizeColumns: (columns) => normalizeListColumns(CLIENT_LIST_COLUMNS, columns),
+    columnCatalog: CLIENT_LIST_COLUMNS,
     filterKeys: ['status', 'clientType', 'lifecycle', 'tags'],
     defaults: {
       filters: DEFAULT_CLIENT_LIST_FILTERS,
@@ -56,8 +55,7 @@ export function createContactListViewAdapter(context: {
 }): ListViewAdapter<ContactListLiveState, ContactListViewFilters> {
   return createTableListViewAdapter<ContactListViewFilters>({
     listKey: 'contacts',
-    capturesColumns: true,
-    normalizeColumns: (columns) => normalizeListColumns(CONTACT_LIST_COLUMNS, columns),
+    columnCatalog: CONTACT_LIST_COLUMNS,
     filterKeys: ['status', 'tags', 'clientIds'],
     defaults: {
       filters: DEFAULT_CONTACT_LIST_FILTERS,

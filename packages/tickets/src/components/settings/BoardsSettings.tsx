@@ -303,7 +303,7 @@ function describeBoardSavedView(
     // the way the list header does, in the reader's language.
     const column = TICKET_COLUMNS.find((c) => c.dataIndex === filters.sortBy);
     const fieldLabel = column
-      ? tTickets(column.titleKey, { defaultValue: column.titleFallback })
+      ? tTickets(column.labelKey, { defaultValue: column.label })
       : (filters.sortBy as string);
     const direction = filters.sortDirection === 'asc' ? '\u2191' : '\u2193';
     parts.push(
@@ -314,7 +314,7 @@ function describeBoardSavedView(
     const stored = view.columnVisibility as Partial<Record<TicketListColumnKey, boolean>>;
     const visibility = resolveTicketColumnVisibility(stored);
     // A folded column shows inside another cell, whatever an older view stored for it.
-    const visible = TICKET_COLUMNS.filter((column) => column.kind !== 'folded' && visibility[column.key]).length;
+    const visible = TICKET_COLUMNS.filter((column) => column.kind !== 'folded' && visibility[column.id]).length;
     parts.push(
       // `columns`, not `count`: `count` is reserved by i18next for plural
       // resolution, and we have declared no plural forms for this key.

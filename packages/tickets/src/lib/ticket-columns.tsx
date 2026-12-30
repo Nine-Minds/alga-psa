@@ -132,7 +132,7 @@ type TicketListSettings = {
  * they keep their existing special handling and the order applies to the rest.
  */
 const REORDERABLE_COLUMN_KEYS: ReadonlySet<string> = new Set(
-  TICKET_COLUMNS.filter((column) => column.kind === 'optional').map((column) => column.key)
+  TICKET_COLUMNS.filter((column) => column.kind === 'optional').map((column) => column.id)
 );
 
 type TicketingDisplaySettings = {

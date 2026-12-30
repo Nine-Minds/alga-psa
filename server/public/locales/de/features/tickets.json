@@ -703,13 +703,6 @@
       "selectAllMatching_one": "Alle {{count}} Tickets entsprechend Ihrer Filter auswählen",
       "selectAllMatching_other": "Alle {{count}} Tickets entsprechend Ihrer Filter auswählen"
     },
-    "spacing": {
-      "compact": "Kompakt",
-      "spacious": "Geräumig",
-      "decrease": "Abstand in der Ticketliste verringern",
-      "increase": "Abstand in der Ticketliste vergrößern",
-      "reset": "Abstand in der Ticketliste zurücksetzen"
-    },
     "print": {
       "action": "Drucken",
       "selectedAction_one": "Auswahl drucken ({{count}})",
@@ -765,16 +758,9 @@
       "sla": "SLA"
     },
     "viewMenu": {
-      "label": "Ansicht",
-      "columns": "Spalten",
-      "density": "Dichte",
-      "saveBoardDefault": "Als Standardansicht dieses Boards speichern",
-      "saveTenantDefault": "Als Standardansicht für alle speichern",
-      "resetToTenant": "Auf Mandantenstandard zurücksetzen",
-      "unsavedChanges": "Diese Ansicht weicht vom gespeicherten Standard ab",
       "saved": "Standardansicht gespeichert",
       "saveFailed": "Standardansicht konnte nicht gespeichert werden",
-      "reset": "Auf Mandantenstandard zurücksetzen",
+      "reset": "Dieses Board verwendet jetzt den Standard für alle",
       "resetFailed": "Ansicht konnte nicht zurückgesetzt werden"
     },
     "responsibility": {
