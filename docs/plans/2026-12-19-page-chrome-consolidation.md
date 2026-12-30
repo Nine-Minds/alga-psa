@@ -1045,7 +1045,7 @@ What each screen became, and what a user sees:
 | Email: inbound, rules, defaults | Groups with descriptions | Shared empty states; names of rules and defaults are plain row text |
 | Email: outbound | Diagnostics has a description | DNS status is a shared badge, the hint about the zone a shared notice, values have the height of a field |
 | Tax source, default tax rate | One group each | No info icon, its text is in the description. "Save settings" and "Save default" read "Save changes", at the left |
-| Tax regions, tax rate detail | Groups; facts one per line | "New tax region" under the table; the rates of a region are a shared table with "Add rate" at the left under it |
+| Tax regions, tax rate detail | Groups; facts one per line | "New tax region" under the table; the rates of a region are a `DataTable` with "Add rate" at the left under it: in a narrow window it hides columns behind "+3" instead of scrolling. Both tables have no word over their row menus |
 | Tax components, brackets, holidays | Parts | No info icon, its text is the help text. "Add" under the table; the preview is a part without a tint |
 | Cost rates | As before | The empty text is a plain line without a dashed box |
 | Payment terms, credit | As before | Fields and rows of the parts use the named steps |
@@ -1060,8 +1060,12 @@ What each screen became, and what a user sees:
 | SLA business hours | The open schedule is three parts | Working hours are plain lines; "Add holiday" under the table; shared empty state |
 | License | "Try Pro for 15 days" is a normal group | No tint and no crown icon |
 
-Not checked in a browser: the card had no running app. Look at every screen above in light and
-dark, at 1440, 1024 and 390 px, in English and German.
+The tables of the export detail and the feeds of a pulled migration stand in an `overflow-x-auto`
+block now, so at 390 px the table scrolls and not the page.
+
+Checked in a browser: only Tax regions, at 1440, 1024 and 390 px, light, in English. Still to check:
+every other screen above in light and dark, at the three widths, in English and German. Check 390 px
+with the sidebar collapsed: open, it leaves 134 px, where the app shell overflows on its own.
 
 Button rows inside a group that the cards before had not judged:
 

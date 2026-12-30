@@ -428,32 +428,34 @@ const FeedTable = ({ feeds }: { feeds: readonly MigrationPullFeedStatus[] }): Re
   if (feeds.length === 0) return null;
   const unknown = t('importExport.migration.pull.columns.unknown', { defaultValue: '—' });
   return (
-    <Table data-testid="amp-pull-feeds">
-      <TableHeader>
-        <TableRow>
-          <TableHead>{t('importExport.migration.pull.columns.feed', { defaultValue: 'Data' })}</TableHead>
-          <TableHead className="text-right">{t('importExport.migration.pull.columns.atSource', { defaultValue: 'At source' })}</TableHead>
-          <TableHead className="text-right">{t('importExport.migration.pull.columns.selected', { defaultValue: 'Selected' })}</TableHead>
-          <TableHead className="text-right">{t('importExport.migration.pull.columns.received', { defaultValue: 'Received' })}</TableHead>
-          <TableHead>{t('importExport.migration.pull.columns.state', { defaultValue: 'State' })}</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {feeds.map((feed) => (
-          <TableRow key={feed.feed}>
-            <TableCell className="font-medium text-foreground">{feed.feed}</TableCell>
-            <TableCell className="text-right tabular-nums">{feed.atSource ?? unknown}</TableCell>
-            <TableCell className="text-right tabular-nums">{feed.selected ?? unknown}</TableCell>
-            <TableCell className="text-right tabular-nums">{feed.state === 'excluded' ? unknown : feed.received}</TableCell>
-            <TableCell>
-              <Badge variant={feed.state === 'stored' ? 'success' : feed.state === 'failed' ? 'error' : feed.state === 'pulling' ? 'info' : 'default-muted'}>
-                {t(`importExport.migration.pull.feedState.${feed.state}`, { defaultValue: feed.state })}
-              </Badge>
-            </TableCell>
+    <div className="overflow-x-auto">
+      <Table data-testid="amp-pull-feeds">
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t('importExport.migration.pull.columns.feed', { defaultValue: 'Data' })}</TableHead>
+            <TableHead className="text-right">{t('importExport.migration.pull.columns.atSource', { defaultValue: 'At source' })}</TableHead>
+            <TableHead className="text-right">{t('importExport.migration.pull.columns.selected', { defaultValue: 'Selected' })}</TableHead>
+            <TableHead className="text-right">{t('importExport.migration.pull.columns.received', { defaultValue: 'Received' })}</TableHead>
+            <TableHead>{t('importExport.migration.pull.columns.state', { defaultValue: 'State' })}</TableHead>
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+        </TableHeader>
+        <TableBody>
+          {feeds.map((feed) => (
+            <TableRow key={feed.feed}>
+              <TableCell className="font-medium text-foreground">{feed.feed}</TableCell>
+              <TableCell className="text-right tabular-nums">{feed.atSource ?? unknown}</TableCell>
+              <TableCell className="text-right tabular-nums">{feed.selected ?? unknown}</TableCell>
+              <TableCell className="text-right tabular-nums">{feed.state === 'excluded' ? unknown : feed.received}</TableCell>
+              <TableCell>
+                <Badge variant={feed.state === 'stored' ? 'success' : feed.state === 'failed' ? 'error' : feed.state === 'pulling' ? 'info' : 'default-muted'}>
+                  {t(`importExport.migration.pull.feedState.${feed.state}`, { defaultValue: feed.state })}
+                </Badge>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   );
 };
 

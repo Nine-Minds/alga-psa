@@ -213,41 +213,43 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
                 title={t('importExport.export.detail.artifacts', { defaultValue: 'Artifacts' })}
                 description={t('importExport.export.detail.artifactsDescription', { defaultValue: 'The files this export made. The SHA-256 value shows whether a downloaded file is complete and unchanged.' })}
               >
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{t('importExport.export.columns.formats', { defaultValue: 'Formats' })}</TableHead>
-                      <TableHead>{t('importExport.export.columns.size', { defaultValue: 'Size' })}</TableHead>
-                      <TableHead>{t('importExport.export.columns.sha256', { defaultValue: 'SHA-256' })}</TableHead>
-                      <TableHead className="text-right">{t('importExport.export.columns.actions', { defaultValue: 'Actions' })}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {record.artifacts.map(artifact => (
-                      <TableRow key={artifact.kind}>
-                        <TableCell>{exportArtifactLabel(artifact.kind, t)}</TableCell>
-                        <TableCell>{formatMigrationBytes(artifact.size, i18n.language)}</TableCell>
-                        <TableCell className="font-mono text-xs break-all">{artifact.sha256}</TableCell>
-                        <TableCell className="text-right">
-                          {details?.canManage && displayState === 'completed' && (
-                            <Button
-                              id={`tenant-export-detail-download-${artifact.kind}-button`}
-                              variant="outline"
-                              size="sm"
-                              onClick={() => {
-                                setError(null);
-                                if (exportDisplayState(record) !== 'completed') setError(exportDownloadError('EXPORT_EXPIRED'));
-                                else download(record.exportJobId, artifact.kind);
-                              }}
-                            >
-                              {t('importExport.export.actions.download', { defaultValue: 'Download {{format}}', format: exportArtifactLabel(artifact.kind, t) })}
-                            </Button>
-                          )}
-                        </TableCell>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>{t('importExport.export.columns.formats', { defaultValue: 'Formats' })}</TableHead>
+                        <TableHead>{t('importExport.export.columns.size', { defaultValue: 'Size' })}</TableHead>
+                        <TableHead>{t('importExport.export.columns.sha256', { defaultValue: 'SHA-256' })}</TableHead>
+                        <TableHead className="text-right">{t('importExport.export.columns.actions', { defaultValue: 'Actions' })}</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                    </TableHeader>
+                    <TableBody>
+                      {record.artifacts.map(artifact => (
+                        <TableRow key={artifact.kind}>
+                          <TableCell>{exportArtifactLabel(artifact.kind, t)}</TableCell>
+                          <TableCell>{formatMigrationBytes(artifact.size, i18n.language)}</TableCell>
+                          <TableCell className="font-mono text-xs break-all">{artifact.sha256}</TableCell>
+                          <TableCell className="text-right">
+                            {details?.canManage && displayState === 'completed' && (
+                              <Button
+                                id={`tenant-export-detail-download-${artifact.kind}-button`}
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  setError(null);
+                                  if (exportDisplayState(record) !== 'completed') setError(exportDownloadError('EXPORT_EXPIRED'));
+                                  else download(record.exportJobId, artifact.kind);
+                                }}
+                              >
+                                {t('importExport.export.actions.download', { defaultValue: 'Download {{format}}', format: exportArtifactLabel(artifact.kind, t) })}
+                              </Button>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
               </SettingsSection>
             )}
 
@@ -296,24 +298,26 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
                   {t('importExport.export.detail.noDownloads', { defaultValue: 'No one has downloaded this export yet.' })}
                 </p>
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{t('importExport.export.columns.downloadedAt', { defaultValue: 'Downloaded' })}</TableHead>
-                      <TableHead>{t('importExport.export.columns.downloadedBy', { defaultValue: 'By' })}</TableHead>
-                      <TableHead>{t('importExport.export.columns.formats', { defaultValue: 'Formats' })}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {(details?.downloads ?? []).map(download => (
-                      <TableRow key={download.downloadId}>
-                        <TableCell>{formatMigrationTimestamp(download.downloadedAt, i18n.language)}</TableCell>
-                        <TableCell>{details?.userNames[download.userId] ?? '—'}</TableCell>
-                        <TableCell>{exportArtifactLabel(download.artifactKind, t)}</TableCell>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>{t('importExport.export.columns.downloadedAt', { defaultValue: 'Downloaded' })}</TableHead>
+                        <TableHead>{t('importExport.export.columns.downloadedBy', { defaultValue: 'By' })}</TableHead>
+                        <TableHead>{t('importExport.export.columns.formats', { defaultValue: 'Formats' })}</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                    </TableHeader>
+                    <TableBody>
+                      {(details?.downloads ?? []).map(download => (
+                        <TableRow key={download.downloadId}>
+                          <TableCell>{formatMigrationTimestamp(download.downloadedAt, i18n.language)}</TableCell>
+                          <TableCell>{details?.userNames[download.userId] ?? '—'}</TableCell>
+                          <TableCell>{exportArtifactLabel(download.artifactKind, t)}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
               )}
             </SettingsSection>
           </>
