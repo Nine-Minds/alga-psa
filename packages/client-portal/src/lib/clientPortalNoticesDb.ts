@@ -21,6 +21,17 @@ import {
 
 type Conn = Knex | Knex.Transaction;
 
+/**
+ * The caller's client read scope, ANDed onto a query over `clients` aliased `c`. Every read of
+ * client rows here takes one, so an MSP user restricted to some clients never sees, previews or
+ * targets the others. Build it once per request (the actions use createClientScopeContext).
+ */
+export interface ClientReadNarrowing {
+  /** False when nothing narrows this caller; `apply` is then a no-op. */
+  readonly narrowed: boolean;
+  apply<T extends Knex.QueryBuilder>(query: T): T;
+}
+
 export const NOTICES_TABLE = 'client_portal_notices';
 export const TARGETS_TABLE = 'client_portal_notice_targets';
 export const DISMISSALS_TABLE = 'client_portal_notice_dismissals';
@@ -94,18 +105,19 @@ export function targetIdsForInput(input: Pick<ClientPortalNoticeInput, 'audience
 // Target existence (application-enforced relations)
 // ---------------------------------------------------------------------------
 
-/** Returns the ids that do NOT exist in this tenant for the given target type. */
+/** Returns the ids that do NOT exist in this tenant for the given target type (a client outside `clients` does not exist). */
 export async function findMissingTargetIds(
   conn: Conn,
   tenant: string,
   targetType: NoticeTargetType,
   ids: string[],
+  clients: ClientReadNarrowing,
 ): Promise<string[]> {
   if (ids.length === 0) return [];
   const db = tenantDb(conn, tenant);
   const rows: Array<{ id: string }> =
     targetType === 'client'
-      ? await db.table('clients').select({ id: 'client_id' }).whereIn('client_id', ids)
+      ? await clients.apply(db.table('clients as c').select({ id: 'c.client_id' }).whereIn('c.client_id', ids))
       : await db.table('tag_definitions').select({ id: 'tag_id' }).where('tagged_type', 'client').whereIn('tag_id', ids);
   const found = new Set(rows.map((r) => r.id));
   return ids.filter((id) => !found.has(id));
@@ -120,13 +132,14 @@ export async function selectClientsWithAnyTag(
   conn: Conn,
   tenant: string,
   tagIds: string[],
+  clients: ClientReadNarrowing,
 ): Promise<NamedTarget[]> {
   if (tagIds.length === 0) return [];
   const db = tenantDb(conn, tenant);
   const query = db.table('clients as c').distinct({ id: 'c.client_id', name: 'c.client_name' });
   db.tenantJoin(query, 'tag_mappings as tm', 'c.client_id', 'tm.tagged_id');
   query.where('tm.tagged_type', 'client').whereIn('tm.tag_id', tagIds);
-  return query;
+  return clients.apply(query);
 }
 
 /** Names of the tenant's clients matching an audience selection, sorted. Read-only. */
@@ -134,17 +147,18 @@ export async function previewAudienceClientNames(
   conn: Conn,
   tenant: string,
   audience: NoticeAudienceSelection,
+  clients: ClientReadNarrowing,
 ): Promise<string[]> {
   const db = tenantDb(conn, tenant);
   let rows: Array<{ name: string }>;
   if (audience.audienceType === 'all') {
-    rows = await db.table('clients').select({ name: 'client_name' });
+    rows = await clients.apply(db.table('clients as c').select({ name: 'c.client_name' }));
   } else if (audience.audienceType === 'clients') {
     rows = audience.targetIds.length === 0
       ? []
-      : await db.table('clients').select({ name: 'client_name' }).whereIn('client_id', audience.targetIds);
+      : await clients.apply(db.table('clients as c').select({ name: 'c.client_name' }).whereIn('c.client_id', audience.targetIds));
   } else {
-    rows = await selectClientsWithAnyTag(conn, tenant, audience.targetIds);
+    rows = await selectClientsWithAnyTag(conn, tenant, audience.targetIds, clients);
   }
   return Array.from(new Set(rows.map((r) => r.name))).sort((a, b) => a.localeCompare(b));
 }
@@ -166,21 +180,22 @@ async function resolveTargetNames(
   conn: Conn,
   tenant: string,
   targets: Array<{ target_type: NoticeTargetType; target_id: string }>,
+  clients: ClientReadNarrowing,
 ) {
   const db = tenantDb(conn, tenant);
   const clientIds = Array.from(new Set(targets.filter((t) => t.target_type === 'client').map((t) => t.target_id)));
   const tagIds = Array.from(new Set(targets.filter((t) => t.target_type === 'tag').map((t) => t.target_id)));
-  const [clients, tags] = await Promise.all([
+  const [clientRows, tagRows] = await Promise.all([
     clientIds.length
-      ? db.table('clients').select({ id: 'client_id', name: 'client_name' }).whereIn('client_id', clientIds)
+      ? clients.apply(db.table('clients as c').select({ id: 'c.client_id', name: 'c.client_name' }).whereIn('c.client_id', clientIds))
       : Promise.resolve([]),
     tagIds.length
       ? db.table('tag_definitions').select({ id: 'tag_id', name: 'tag_text' }).where('tagged_type', 'client').whereIn('tag_id', tagIds)
       : Promise.resolve([]),
   ]);
   return {
-    clientNames: new Map<string, string>(clients.map((r: any): [string, string] => [r.id, r.name])),
-    tagNames: new Map<string, string>(tags.map((r: any): [string, string] => [r.id, r.name])),
+    clientNames: new Map<string, string>(clientRows.map((r: any): [string, string] => [r.id, r.name])),
+    tagNames: new Map<string, string>(tagRows.map((r: any): [string, string] => [r.id, r.name])),
   };
 }
 
@@ -193,11 +208,11 @@ export function compareNoticesForAdmin(a: Pick<NoticeRow, 'severity' | 'created_
   return (SEVERITY_RANK[a.severity] ?? 99) - (SEVERITY_RANK[b.severity] ?? 99) || toTime(b.created_at) - toTime(a.created_at);
 }
 
-export async function listNoticesWithAudience(conn: Conn, tenant: string, now: Date): Promise<NoticeListItem[]> {
+export async function listNoticesWithAudience(conn: Conn, tenant: string, now: Date, clients: ClientReadNarrowing): Promise<NoticeListItem[]> {
   const notices = (await tenantDb(conn, tenant).table(NOTICES_TABLE).select('*')) as NoticeRow[];
   notices.sort(compareNoticesForAdmin);
   const targets = await loadTargets(conn, tenant, notices.map((n) => n.notice_id));
-  const names = await resolveTargetNames(conn, tenant, targets);
+  const names = await resolveTargetNames(conn, tenant, targets, clients);
 
   return notices.map((n) => {
     const mine = targets.filter((t) => t.notice_id === n.notice_id);
@@ -221,11 +236,11 @@ export async function listNoticesWithAudience(conn: Conn, tenant: string, now: D
   });
 }
 
-export async function getNoticeDetail(conn: Conn, tenant: string, noticeId: string, now: Date): Promise<NoticeDetail | null> {
+export async function getNoticeDetail(conn: Conn, tenant: string, noticeId: string, now: Date, clients: ClientReadNarrowing): Promise<NoticeDetail | null> {
   const n = (await tenantDb(conn, tenant).table(NOTICES_TABLE).where({ notice_id: noticeId }).first()) as NoticeRow | undefined;
   if (!n) return null;
   const targets = await loadTargets(conn, tenant, [noticeId]);
-  const names = await resolveTargetNames(conn, tenant, targets);
+  const names = await resolveTargetNames(conn, tenant, targets, clients);
   const named = (type: NoticeTargetType, map: Map<string, string>): NamedTarget[] =>
     targets
       .filter((t) => t.target_type === type && map.has(t.target_id))
@@ -246,6 +261,29 @@ export async function getNoticeDetail(conn: Conn, tenant: string, noticeId: stri
     audience_clients: named('client', names.clientNames),
     audience_tags: named('tag', names.tagNames),
   };
+}
+
+/**
+ * The notice's client targets the caller cannot read. The editor never shows them, so an edit
+ * that keeps the `clients` audience must carry them over rather than drop them. Empty when
+ * nothing narrows the caller.
+ */
+export async function unreadableClientTargetIds(
+  conn: Conn,
+  tenant: string,
+  noticeId: string,
+  clients: ClientReadNarrowing,
+): Promise<string[]> {
+  if (!clients.narrowed) return [];
+  const ids = (await loadTargets(conn, tenant, [noticeId]))
+    .filter((t) => t.target_type === 'client')
+    .map((t) => t.target_id);
+  if (ids.length === 0) return [];
+  const readable = await clients.apply(
+    tenantDb(conn, tenant).table('clients as c').select({ id: 'c.client_id' }).whereIn('c.client_id', ids),
+  );
+  const visible = new Set(readable.map((r: { id: string }) => r.id));
+  return ids.filter((id) => !visible.has(id));
 }
 
 // ---------------------------------------------------------------------------

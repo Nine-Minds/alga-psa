@@ -1,10 +1,12 @@
 'use server';
 
 import { hasPermission, withAuth } from '@alga-psa/auth';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import { permissionError, type ActionPermissionErrorShape } from '@alga-psa/ui/lib/errorHandling';
 import { isUuidShaped } from '@alga-psa/validation';
 import type { Knex } from 'knex';
+import type { IUserWithRoles } from '@alga-psa/types';
 import {
   NOTICE_AUDIENCE_TYPES,
   normalizeNoticeInput,
@@ -20,7 +22,9 @@ import {
   listNoticesWithAudience,
   previewAudienceClientNames,
   targetIdsForInput,
+  unreadableClientTargetIds,
   updateNotice,
+  type ClientReadNarrowing,
   type NoticeAudienceSelection,
   type NoticeDetail,
   type NoticeListItem,
@@ -83,10 +87,21 @@ async function guard(
   return null;
 }
 
+/**
+ * The caller's client read scope for this request. Settings permission decides whether the
+ * caller may manage notices; it does not widen which clients they may see. A client outside
+ * the scope is never named in a list, detail or preview, and cannot be targeted.
+ */
+async function clientReadNarrowing(knex: Knex, tenant: string, user: IUserWithRoles): Promise<ClientReadNarrowing> {
+  const scope = await createClientScopeContext(knex, tenant, user);
+  return scope.narrowing('client', 'c');
+}
+
 async function validateAndCheckTargets(
   knex: Knex | Knex.Transaction,
   tenant: string,
   rawInput: unknown,
+  clients: ClientReadNarrowing,
 ): Promise<{ input: ClientPortalNoticeInput } | NoticeActionFailure> {
   const result = validateNoticeInput(rawInput);
   if (!result.valid) return { success: false, code: 'validation', errors: result.errors };
@@ -97,7 +112,7 @@ async function validateAndCheckTargets(
     const malformed = ids.filter((id) => !isUuidShaped(id));
     if (malformed.length > 0) return { success: false, code: 'invalid_targets', missingTargetIds: malformed };
     const missing = await findMissingTargetIds(
-      knex, tenant, input.audience_type === 'clients' ? 'client' : 'tag', ids,
+      knex, tenant, input.audience_type === 'clients' ? 'client' : 'tag', ids, clients,
     );
     if (missing.length > 0) return { success: false, code: 'invalid_targets', missingTargetIds: missing };
   }
@@ -108,7 +123,7 @@ export const listClientPortalNotices = withAuth(async (user, { tenant }): Promis
   const { knex } = await createTenantKnex();
   const denied = await guard(user, knex, 'read');
   if (denied) return denied;
-  return listNoticesWithAudience(knex, tenant, new Date());
+  return listNoticesWithAudience(knex, tenant, new Date(), await clientReadNarrowing(knex, tenant, user));
 });
 
 export const getClientPortalNotice = withAuth(async (user, { tenant }, noticeId: string): Promise<GetClientPortalNoticeResult> => {
@@ -116,7 +131,7 @@ export const getClientPortalNotice = withAuth(async (user, { tenant }, noticeId:
   const denied = await guard(user, knex, 'read');
   if (denied) return denied;
   if (!isUuidShaped(noticeId)) return { success: false as const, code: 'not_found' as const };
-  const notice = await getNoticeDetail(knex, tenant, noticeId, new Date());
+  const notice = await getNoticeDetail(knex, tenant, noticeId, new Date(), await clientReadNarrowing(knex, tenant, user));
   if (!notice) return { success: false as const, code: 'not_found' as const };
   return { success: true as const, notice };
 });
@@ -125,9 +140,10 @@ export const createClientPortalNotice = withAuth(async (user, { tenant }, rawInp
   const { knex } = await createTenantKnex();
   const denied = await guard(user, knex, 'update');
   if (denied) return denied;
+  const clients = await clientReadNarrowing(knex, tenant, user);
 
   return withTransaction(knex, async (trx) => {
-    const checked = await validateAndCheckTargets(trx, tenant, rawInput);
+    const checked = await validateAndCheckTargets(trx, tenant, rawInput, clients);
     if (!('input' in checked)) return checked;
     const noticeId = await insertNotice(trx, tenant, user.user_id, checked.input);
     return { success: true as const, noticeId };
@@ -144,11 +160,20 @@ export const updateClientPortalNotice = withAuth(async (user, { tenant }, notice
   const denied = await guard(user, knex, 'update');
   if (denied) return denied;
   if (!isUuidShaped(noticeId)) return { success: false as const, code: 'not_found' as const };
+  const clients = await clientReadNarrowing(knex, tenant, user);
 
   return withTransaction(knex, async (trx) => {
-    const checked = await validateAndCheckTargets(trx, tenant, rawInput);
+    const checked = await validateAndCheckTargets(trx, tenant, rawInput, clients);
     if (!('input' in checked)) return checked;
-    const found = await updateNotice(trx, tenant, noticeId, checked.input);
+    let input = checked.input;
+    if (input.audience_type === 'clients') {
+      // Targets the caller cannot see were never in their form; keep them instead of dropping them.
+      const hidden = await unreadableClientTargetIds(trx, tenant, noticeId, clients);
+      if (hidden.length > 0) {
+        input = { ...input, audience_client_ids: Array.from(new Set([...(input.audience_client_ids ?? []), ...hidden])) };
+      }
+    }
+    const found = await updateNotice(trx, tenant, noticeId, input);
     if (!found) return { success: false as const, code: 'not_found' as const };
     return { success: true as const, noticeId };
   });
@@ -177,5 +202,6 @@ export const previewClientPortalNoticeAudience = withAuth(async (user, { tenant 
   const targetIds = Array.isArray(audience.targetIds) ? audience.targetIds : [];
   const malformed = targetIds.filter((id) => !isUuidShaped(id));
   if (malformed.length > 0) return { success: false as const, code: 'invalid_targets' as const, missingTargetIds: malformed };
-  return previewAudienceClientNames(knex, tenant, { audienceType: audience.audienceType, targetIds });
+  const clients = await clientReadNarrowing(knex, tenant, user);
+  return previewAudienceClientNames(knex, tenant, { audienceType: audience.audienceType, targetIds }, clients);
 });

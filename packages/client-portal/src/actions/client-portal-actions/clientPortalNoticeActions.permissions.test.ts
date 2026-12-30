@@ -23,6 +23,9 @@ vi.mock('@alga-psa/db', () => ({
   withTransaction: (...args: any[]) => withTransactionMock(...args),
   tenantDb: vi.fn(),
 }));
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: async () => ({ narrowing: async () => ({ narrowed: false, apply: (q: any) => q }) }),
+}));
 vi.mock('../../lib/clientPortalNoticesDb', async (importOriginal) => ({
   ...(await importOriginal<any>()),
   ...dbLib,

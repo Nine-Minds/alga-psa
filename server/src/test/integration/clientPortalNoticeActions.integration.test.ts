@@ -6,6 +6,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'node:crypto';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
 import { createTenant, createClient, createUser } from '../../../test-utils/testDataFactory';
@@ -58,6 +59,11 @@ describeDb('client portal notice actions (DB-backed)', () => {
     await db(DISMISSALS).where({ tenant }).delete();
     await db(TARGETS).where({ tenant }).delete();
     await db(NOTICES).where({ tenant }).delete();
+    await db('authorization_bundle_assignments').where({ tenant }).delete();
+    await db('authorization_bundle_rules').where({ tenant }).delete();
+    await db('authorization_bundles').where({ tenant }).update({ published_revision_id: null });
+    await db('authorization_bundle_revisions').where({ tenant }).delete();
+    await db('authorization_bundles').where({ tenant }).delete();
     await db('tag_mappings').where({ tenant }).delete();
     await db('tag_definitions').where({ tenant }).delete();
     await db('clients').where({ tenant }).delete();
@@ -156,4 +162,67 @@ describeDb('client portal notice actions (DB-backed)', () => {
     currentUser = other;
     await actions.deleteClientPortalNotice(created.noticeId);
   }, 30_000);
+
+  /** Publishes a bundle narrowing client:read to `allowedClientIds` for `targetUserId`. */
+  async function restrictClientReads(targetUserId: string, allowedClientIds: string[]): Promise<void> {
+    const bundleId = randomUUID();
+    const revisionId = randomUUID();
+    await db('authorization_bundles').insert({
+      tenant, bundle_id: bundleId, bundle_key: `notice-scope-${bundleId.slice(0, 8)}`,
+      name: `Notice client scope ${bundleId.slice(0, 8)}`, is_system: false, status: 'active',
+    });
+    await db('authorization_bundle_revisions').insert({
+      tenant, revision_id: revisionId, bundle_id: bundleId, revision_number: 1, lifecycle_state: 'published',
+    });
+    await db('authorization_bundles').where({ tenant, bundle_id: bundleId }).update({ published_revision_id: revisionId });
+    await db('authorization_bundle_rules').insert({
+      tenant, bundle_id: bundleId, revision_id: revisionId, resource_type: 'client', action: 'read',
+      template_key: 'selected_clients', effect: 'narrow', config: JSON.stringify({ selectedClientIds: allowedClientIds }), position: 0,
+    });
+    await db('authorization_bundle_assignments').insert({
+      tenant, bundle_id: bundleId, target_type: 'user', target_id: targetUserId, status: 'active',
+    });
+  }
+
+  it('honours the caller client read scope: hidden clients are never named, previewed or targeted, and edits keep them', async () => {
+    const admin = currentUser;
+    // An unrestricted admin targets A and B.
+    const created: any = await actions.createClientPortalNotice(base() as any);
+    expect(created.success).toBe(true);
+    const noticeId: string = created.noticeId;
+
+    // A second MSP user with settings permission but client:read narrowed to A (and C, which carries the vip tag).
+    const restrictedId = await createUser(db, tenant);
+    await restrictClientReads(restrictedId, [clientA, clientC]);
+    currentUser = { user_id: restrictedId, tenant, user_type: 'internal' };
+    try {
+      const list: any = await actions.listClientPortalNotices();
+      expect(list.find((n: any) => n.notice_id === noticeId).audience_client_names).toEqual(['Acme Alpha']);
+      const got: any = await actions.getClientPortalNotice(noticeId);
+      expect(got.notice.audience_clients).toEqual([{ id: clientA, name: 'Acme Alpha' }]);
+
+      expect(await actions.previewClientPortalNoticeAudience({ audienceType: 'all', targetIds: [] })).toEqual(['Acme Alpha', 'Gamma LLC']);
+      expect(await actions.previewClientPortalNoticeAudience({ audienceType: 'clients', targetIds: [clientA, clientB] })).toEqual(['Acme Alpha']);
+      expect(await actions.previewClientPortalNoticeAudience({ audienceType: 'tags', targetIds: [tagId] })).toEqual(['Gamma LLC']);
+
+      // Targeting a client outside the scope is refused like an unknown one, and writes nothing.
+      const before = await db(NOTICES).where({ tenant }).count({ c: '*' }).first();
+      expect(await actions.createClientPortalNotice(base({ audience_client_ids: [clientB] }) as any))
+        .toEqual({ success: false, code: 'invalid_targets', missingTargetIds: [clientB] });
+      expect(await db(NOTICES).where({ tenant }).count({ c: '*' }).first()).toEqual(before);
+
+      // Editing with the form the restricted user saw (only A, plus C added) keeps the hidden B target.
+      const edited: any = await actions.updateClientPortalNotice(noticeId, base({ audience_client_ids: [clientA, clientC] }) as any);
+      expect(edited).toEqual({ success: true, noticeId });
+      const targets = await db(TARGETS).where({ tenant, notice_id: noticeId });
+      expect(targets.map((t) => t.target_id).sort()).toEqual([clientA, clientB, clientC].sort());
+    } finally {
+      currentUser = admin;
+    }
+
+    // The unrestricted admin still sees every target.
+    const got: any = await actions.getClientPortalNotice(noticeId);
+    expect(got.notice.audience_clients.map((c: any) => c.name)).toEqual(['Acme Alpha', 'Beta Corp', 'Gamma LLC']);
+    await actions.deleteClientPortalNotice(noticeId);
+  }, 60_000);
 });
