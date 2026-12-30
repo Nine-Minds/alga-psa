@@ -1116,6 +1116,7 @@
       "settled": "Settled",
       "card": "Card",
       "ach_debit": "Bank debit (ACH)",
+      "maskedMethodUnavailable": "Afgeschermde betaalgegevens niet beschikbaar",
       "methodUnavailable": "Method unavailable",
       "compensation": "Compensation",
       "mode": {
@@ -1182,6 +1183,7 @@
       "confirm": "Confirm adjustment",
       "confirmRepayment": "Confirm refund and repayment request",
       "receipt": "Adjustment receipt",
+      "earlierSubmissionAccepted": "Een eerdere aanvraag is al geaccepteerd. Het ontvangstbewijs staat hieronder.",
       "checkingSubmission": "Checking the submission…",
       "awaitingReceipt": "The outcome is unknown. Refresh this receipt before taking further action.",
       "uncertain": "No confirmation was received. Check the receipt. A retry uses the same submission.",

@@ -255,9 +255,12 @@ describeDb('AlgaPay adjustment staff action access (T003)', () => {
     for (const result of await requestAll(fixture)) {
       expect(result).toEqual({ actionError: expect.not.stringContaining('provider diagnostic'), messageKey: `${key}.disabled` });
     }
-    vi.stubEnv('NEXT_PUBLIC_DISABLE_FEATURE_FLAGS', 'true');
     context.admission.mockClear();
-    for (const result of await requestAll(fixture)) expect(result).toHaveProperty('messageKey', `${key}.disabled`);
+    for (const env of ['DISABLE_FEATURE_FLAGS', 'NEXT_PUBLIC_DISABLE_FEATURE_FLAGS'] as const) {
+      vi.stubEnv('NEXT_PUBLIC_DISABLE_FEATURE_FLAGS', undefined);
+      vi.stubEnv(env, 'true');
+      for (const result of await requestAll(fixture)) expect(result).toHaveProperty('messageKey', `${key}.disabled`);
+    }
     expect(context.admission).not.toHaveBeenCalled();
     expect(context.connect).not.toHaveBeenCalled();
   });
@@ -286,7 +289,7 @@ describeDb('AlgaPay adjustment staff action access (T003)', () => {
     for (const result of await Promise.all(discover(fixture))) {
       if (modes.length) {
         expect(result).toMatchObject({ kind: 'settlements', settlements: [{
-          source: fixture.source, method: 'card', settledAt: date.toISOString(),
+          source: fixture.source, method: 'card', maskedMethodLabel: null, settledAt: date.toISOString(),
           choices: modes.map(mode => ({ mode, maximumGross: 50000, unavailableMessageKey: null })),
         }] });
         expect(JSON.stringify(result)).not.toContain(fixture.remotePaymentId);

@@ -1116,6 +1116,7 @@
       "settled": "11111",
       "card": "11111",
       "ach_debit": "11111",
+      "maskedMethodUnavailable": "11111",
       "methodUnavailable": "11111",
       "compensation": "11111",
       "mode": {
@@ -1182,6 +1183,7 @@
       "confirm": "11111",
       "confirmRepayment": "11111",
       "receipt": "11111",
+      "earlierSubmissionAccepted": "11111",
       "checkingSubmission": "11111",
       "awaitingReceipt": "11111",
       "uncertain": "11111",

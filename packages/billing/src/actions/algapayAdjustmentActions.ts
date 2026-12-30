@@ -113,6 +113,9 @@ async function discover(
       source: publicSource(source),
       settledAt,
       method,
+      // The v1 payment snapshots and money events carry a method type only.
+      // A payer authorization's masked label does not identify this settlement.
+      maskedMethodLabel: null as string | null,
       billingProfileName,
       currencyFractionDigits: currencyFractionDigits(source.currency, 'en'),
       lineLimits: limits.lines.map(line => ({ ...line, description: descriptions.get(line.lineId) ?? null })),

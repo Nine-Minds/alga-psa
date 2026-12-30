@@ -83,12 +83,19 @@ const collection: AlgaPayCollectionItem = {
   canRefund: true, canWithdraw: false,
 };
 
+const collections = params.has('multiple') ? [
+  collection,
+  ...['other', 'unmasked'].map(suffix => ({
+    ...collection, itemKey: `txn-${suffix}`, transactionReference: `txn-${suffix}`, paymentReference: `payment-${suffix}`,
+  })),
+] : [collection];
+
 const summaryCounts = {} as AlgaPayOperationsOverview['summaryCounts'];
 const refreshed = () => { document.documentElement.dataset.refreshed = 'true'; };
 const root = document.getElementById('root');
 if (root) {
   createRoot(root).render(params.get('surface') === 'collections'
-    ? <AlgaPayCollectionsPanel collections={[collection]} feeSummary={[]} summaryCounts={summaryCounts}
+    ? <AlgaPayCollectionsPanel collections={collections} feeSummary={[]} summaryCounts={summaryCounts}
         canRefund={canRefund} canWithdraw={false} locale={locale} onActionCompleted={refreshed} />
     : <AlgaPayInvoiceTimelinePanel invoiceId={invoiceId} isFinalized readOnly={params.has('readOnly')} onUpdated={refreshed} />);
 }

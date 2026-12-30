@@ -1116,6 +1116,7 @@
       "settled": "Settled",
       "card": "Card",
       "ach_debit": "Bank debit (ACH)",
+      "maskedMethodUnavailable": "Detalles enmascarados del pago no disponibles",
       "methodUnavailable": "Method unavailable",
       "compensation": "Compensation",
       "mode": {
@@ -1182,6 +1183,7 @@
       "confirm": "Confirm adjustment",
       "confirmRepayment": "Confirm refund and repayment request",
       "receipt": "Adjustment receipt",
+      "earlierSubmissionAccepted": "Ya se aceptó una solicitud anterior. Su comprobante aparece a continuación.",
       "checkingSubmission": "Checking the submission…",
       "awaitingReceipt": "The outcome is unknown. Refresh this receipt before taking further action.",
       "uncertain": "No confirmation was received. Check the receipt. A retry uses the same submission.",

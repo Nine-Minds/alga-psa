@@ -15,6 +15,7 @@ export function AlgaPayAdjustmentReceipt({ receipt, locale }: { receipt: Adjustm
   const invoice = `/msp/invoices/${encodeURIComponent(receipt.source.invoiceId)}`;
   return (
     <div className="space-y-2">
+      <p className="font-semibold">{label(`mode.${receipt.mode}`)} · {money(receipt.gross)}</p>
       <p className="font-medium">{label(`outcome.${receipt.outcome}`)} · {formatAlgaPayTimestamp(receipt.createdAt, locale)}</p>
       <dl className="space-y-2">
         {receipt.legs.map(leg => {

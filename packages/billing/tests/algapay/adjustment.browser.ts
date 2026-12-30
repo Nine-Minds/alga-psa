@@ -3,6 +3,8 @@ import { chromium, expect as browserExpect, type Browser, type Page } from '@pla
 import { build, type Plugin } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import billing from '../../vitest.config';
 import { calculateAdjustmentQuote, calculateSettlementCapacity, type AdjustmentQuoteState } from '../../src/services/algapay/adjustmentQuoteCalculation';
 import { deriveSelectedLineGross } from '../../src/lib/invoiceAdjustmentAllocation';
@@ -74,13 +76,17 @@ async function mount(options: {
   readOnly?: boolean;
   reopenTab?: boolean;
   paid?: number;
+  withPriorAdjustments?: boolean;
+  manualCredit?: boolean;
   modes?: Array<Input['mode']>;
   locale?: 'fr';
   blockCash?: boolean;
   multiple?: boolean;
   behavior?: Array<'timeout' | 'lost' | 'stale' | 'conflict' | 'late-original'>;
 } ) {
-  const context = await browser.newContext();
+  const context = await browser.newContext(process.env.S28_CAPTURE_DIR
+    ? { viewport: { width: 1440, height: 1500 } }
+    : undefined);
   async function newPage() {
     const page = await context.newPage();
     page.setDefaultTimeout(4000);
@@ -88,23 +94,38 @@ async function mount(options: {
     return page;
   }
   const calls: Array<{ action: string; input: unknown }> = [];
-  const paid = options.paid ?? 50000;
+  const paid = options.paid ?? (options.multiple ? 15000 : 50000);
   const state: AdjustmentQuoteState = {
     tenant: 'fixture', source: {
       ...source, currency: 'USD', clientId: 'client', billingProfileId: 'profile', billingProfileActive: true,
       settled: paid, allocated: paid, transactionId: 'txn-500', delegationId: 'delegation', remotePaymentId: 'payment-500',
     },
-    invoiceGross: 50000, netPaid: paid, creditApplied: 0, availableFutureCredit: 0, lines: [sourceLine],
+    invoiceGross: 50000, netPaid: options.multiple ? 3 * paid : paid, creditApplied: 0, availableFutureCredit: 0, lines: [sourceLine],
     priorCorrections: [], commitments: [],
-    policy: { autoApplyEnabled: true, applicationOrder: 'oldest_first', eligibleServiceTypeIds: null, serviceTypeRestrictionMode: 'all' },
+    policy: { autoApplyEnabled: !options.manualCredit, applicationOrder: 'oldest_first', eligibleServiceTypeIds: null, serviceTypeRestrictionMode: 'all' },
   };
-  let accepted: (AdjustmentSubmission & { adjustmentId: string }) | undefined;
+  const acceptedSubmissions: Array<AdjustmentSubmission & { adjustmentId: string }> = [];
+  let accepted: typeof acceptedSubmissions[number] | undefined;
+  let admission = options.admission;
+  function accept(submission: AdjustmentSubmission) {
+    accepted = { ...submission, adjustmentId: randomUUID() };
+    acceptedSubmissions.push(accepted);
+    return accepted;
+  }
+  if (options.withPriorAdjustments) {
+    state.availableFutureCredit = 2000;
+    state.commitments = [
+      { id: 'issued', kind: 'issued_credit', source: state.source, amount: 2000, restoresReceivable: false },
+      { id: 'pending', kind: 'reservation', source: state.source, amount: 3000, restoresReceivable: false },
+    ];
+  }
   let cashState = 'reserved';
   let creditState = 'reserved';
   let revision = 0;
   const behavior = [...options.behavior ?? []];
   const mode = options.modes ?? ['refund', 'repayment', 'credit', 'split'];
-  let delayQuote: (() => Promise<void>) | undefined;
+  let delayQuote: Promise<void> | undefined;
+  let delaySubmit: Promise<void> | undefined;
   let mapping = true;
   let remaining = sourceLine.gross;
 
@@ -117,7 +138,8 @@ async function mount(options: {
     if (!gross) return fixtureError('lineSelectionInvalid');
     const cash = input.mode === 'credit' ? 0 : input.mode === 'split' ? input.cash! : gross;
     const amount = { currency: 'USD', fractionDigits: 2, gross, cash, futureCredit: gross - cash };
-    const result = calculateAdjustmentQuote(state, input.mode === 'repayment'
+    const selected = { ...state, source: { ...state.source, ...input.source } };
+    const result = calculateAdjustmentQuote(selected, input.mode === 'repayment'
       ? { ...amount, mode: input.mode }
       : { ...amount, mode: input.mode, selection: input.selection.kind === 'lines' ? input.selection : {
         kind: 'custom', mapping: { adjustmentItemId: 'adjustment-item', lines: [{
@@ -137,11 +159,11 @@ async function mount(options: {
     const input: unknown = route.request().postDataJSON();
     calls.push({ action, input });
     if (action === 'invoice' || action === 'collections') {
-      if (options.admission === 'closed') return route.fulfill({ json: fixtureError('disabled') });
-      if (options.admission === 'denied') return route.fulfill({ json: fixtureError('permissionDenied') });
+      if (admission === 'closed') return route.fulfill({ json: fixtureError('disabled') });
+      if (admission === 'denied') return route.fulfill({ json: fixtureError('permissionDenied') });
       const eligible = {
           source: { ...source, currency: 'USD', allocated: paid },
-          billingProfileName: 'Main billing profile', method: 'card', settledAt: '2026-12-20T12:00:00Z',
+          billingProfileName: 'Main billing profile', method: 'card', maskedMethodLabel: options.multiple ? 'Visa •••• 1234' : null, settledAt: '2026-12-20T12:00:00Z',
           lineLimits: [{ ...sourceLine, gross: remaining, description: 'Managed services' }],
           choices: mode.map(value => ({
             mode: value, maximumGross: Math.min(remaining, calculateSettlementCapacity(state, value).maximumGross),
@@ -149,21 +171,32 @@ async function mount(options: {
               ? 'msp/billing:payments.adjustments.refundsDisabled' : null,
           })),
       };
-      const alternate = { ...eligible, source: { ...eligible.source, allocationId: 'allocation-other' },
-        settledAt: '2026-12-21T12:00:00Z' };
+      const alternate = { ...eligible, source: {
+        ...eligible.source, paymentId: '22222222-2222-4222-8222-222222222223', allocationId: 'allocation-other',
+      },
+        maskedMethodLabel: 'Mastercard •••• 4821' };
+      const unmasked = { ...eligible, source: {
+        ...eligible.source, paymentId: '22222222-2222-4222-8222-222222222224', allocationId: 'allocation-unmasked',
+      }, maskedMethodLabel: null };
+      const reference = (input as { transactionReference?: string }).transactionReference;
+      const settlements = options.multiple && action === 'invoice' ? [eligible, alternate, unmasked]
+        : [reference === 'txn-other' ? alternate : reference === 'txn-unmasked' ? unmasked : eligible];
       return route.fulfill({ json: {
         kind: 'settlements', actorId, invoiceNumber: 'INV-500', clientName: 'Northwind',
-        settlements: options.multiple ? [eligible, alternate] : [eligible],
+        settlements,
       } });
     }
     if (action === 'quote') {
       const outcome = quote(input as Input);
       const hold = delayQuote;
       delayQuote = undefined;
-      await hold?.();
+      await hold;
       return route.fulfill({ json: outcome });
     }
     if (action === 'submit') {
+      const hold = delaySubmit;
+      delaySubmit = undefined;
+      await hold;
       const fault = behavior.shift();
       if (fault === 'stale') {
         revision++;
@@ -174,15 +207,15 @@ async function mount(options: {
       const submission = input as AdjustmentSubmission;
       if (fault === 'late-original') {
         const original = calls.find(call => call.action === 'submit')!.input as AdjustmentSubmission;
-        accepted = { ...original, adjustmentId: randomUUID() };
+        accept(original);
       }
       if (accepted?.submissionKey === submission.submissionKey) {
         return route.fulfill({ json: fixtureError('submissionConflict') });
       }
-      accepted = { ...submission, adjustmentId: randomUUID() };
+      const receipt = accept(submission);
       if (fault === 'lost') return route.abort();
       return route.fulfill({ json: {
-        kind: 'reserved', adjustmentId: accepted.adjustmentId, currency: 'USD', gross: submission.gross,
+        kind: 'reserved', adjustmentId: receipt.adjustmentId, mode: receipt.mode, currency: 'USD', gross: receipt.gross,
         legs: [
           ...(submission.cash ? [{ legId: 'cash', kind: 'cash', amount: submission.cash }] : []),
           ...(submission.futureCredit ? [{ legId: 'credit', kind: 'credit', amount: submission.futureCredit }] : []),
@@ -207,18 +240,19 @@ async function mount(options: {
       const success = legs.filter(leg => leg.state === 'succeeded').length;
       return route.fulfill({ json: {
         kind: 'adjustment', source: { ...source, transactionId: 'txn-500' }, mode: accepted.mode, adjustmentId: accepted.adjustmentId, currency: 'USD', createdAt: '2026-12-20T12:00:00Z',
+        gross: current.gross, cash: current.cash, futureCredit: current.futureCredit,
         outcome: success === legs.length ? 'complete' : success ? 'partially_complete' : 'pending', legs,
       } });
     }
     return route.fulfill({ json: { commandId: 'legacy', amountMinor: 100, remainingRefundableMinor: paid - 100 } });
   });
-  const query = new URLSearchParams(Object.entries(options).filter(([, value]) => value !== undefined)
+  const query = new URLSearchParams(Object.entries({ ...options, paid }).filter(([, value]) => value !== undefined)
     .map(([key, value]) => [key, String(value)]));
   const page = await newPage();
   if (!options.reopenTab) page.once('close', () => { void context.close().catch(() => {}); });
   await page.goto(`http://adjustment.test/?${query}`);
   return {
-    page, calls,
+    page, calls, acceptedSubmissions,
     async reopen() {
       await page.close();
       const reopened = await newPage();
@@ -226,13 +260,19 @@ async function mount(options: {
       return reopened;
     },
     close: () => context.close(),
+    closeAdmission() { admission = 'closed'; },
     setRemaining(value: number) { remaining = value; },
     resolveLegs(cash: string, credit: string) { cashState = cash; creditState = credit; },
     setMapping(value: boolean) { mapping = value; },
     holdQuote() {
       let release!: () => void;
       const pending = new Promise<void>(resolve => { release = resolve; });
-      delayQuote = () => pending;
+      delayQuote = pending;
+      return release;
+    },
+    holdSubmit() {
+      let release!: () => void;
+      delaySubmit = new Promise<void>(resolve => { release = resolve; });
       return release;
     },
   };
@@ -260,7 +300,17 @@ async function fillCustom(page: Page, mode: Input['mode'], gross: number, cash?:
 }
 
 async function expectAmount(page: Page, label: string, value: string) {
-  await browserExpect(page.getByText(label, { exact: true }).locator('..').locator('dd')).toHaveText(value);
+  const preview = page.getByRole('heading', { name: 'Projected outcome after completion' }).locator('..');
+  await browserExpect(preview.getByText(label, { exact: true }).locator('..').locator('dd')).toHaveText(value);
+}
+
+// Opt-in captures use synthetic data and omit network payloads and browser storage.
+async function capture(page: Page, surface: string, scenario: string) {
+  if (!process.env.S28_CAPTURE_DIR) return;
+  const directory = join(process.env.S28_CAPTURE_DIR, surface);
+  await mkdir(directory, { recursive: true });
+  await page.screenshot({ path: join(directory, scenario + '.png'), animations: 'disabled' });
+  await writeFile(join(directory, scenario + '.aria.txt'), await page.locator('body').ariaSnapshot());
 }
 
 describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
@@ -273,7 +323,8 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
       } else {
         await browserExpect(legacy).toBeVisible();
         await legacy.click();
-        await browserExpect(page.getByRole('dialog')).toBeVisible();
+        await browserExpect(page.getByRole('dialog', { name: 'Issue AlgaPay refund' })).toBeVisible();
+        if (gate === 'closed') await capture(page, surface, 'legacy-refund');
       }
       await browserExpect(page.getByRole('button', { name: 'Refund or Issue Credit' })).toHaveCount(0);
       expect(calls.map(call => call.action)).toEqual(gate === 'closed' ? [surface] : []);
@@ -295,6 +346,7 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
       }
       await browserExpect(dialog.getByRole('radio', { name: modes[0] === 'credit' ? modeLabel.credit : modeLabel.refund })).toBeChecked();
       if (modes.length < 4) await browserExpect(dialog.getByText(/Ask a billing administrator/).first()).toBeVisible();
+      if (modes.length === 1) await capture(page, surface, 'credit-permissions');
     } finally { await page.close(); }
   });
 
@@ -305,240 +357,426 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
       await browserExpect(page.getByRole('button', { name: 'Refund or Issue Credit' })).toHaveCount(0);
     } finally { await page.close(); }
   });
-});
 
-it.each([
-  ['refund', 500, 500, 500, 0, 0, 500],
-  ['refund', 100, 100, 100, 0, 0, 500],
-  ['credit', 150, 0, 0, 150, 0, 500],
-  ['split', 150, 100, 100, 50, 0, 500],
-  ['repayment', 75, 75, 0, 0, 75, 500],
-  ['refund', 100, 100, 100, 0, 200, 300],
-  ['repayment', 100, 100, 0, 0, 300, 300],
-] as const)('projects %s %i from the authoritative quote', async (mode, gross, cash, offset, credit, due, paid) => {
-  const { page, calls } = await mount({ surface: mode === 'credit' || mode === 'split' ? 'collections' : 'invoice', paid: paid * 100 });
-  try {
-    await open(page);
-    await fillCustom(page, mode, gross, mode === 'split' ? cash : undefined, mode === 'split' ? credit : undefined);
-    await page.getByRole('button', { name: 'Preview adjustment' }).click();
-    const dollars = (amount: number) => `USD ${amount.toFixed(2)}`;
-    await expectAmount(page, 'Original invoice gross', 'USD 500.00');
-    await expectAmount(page, 'Cash returned to original method', dollars(cash));
-    await expectAmount(page, 'Immediate price correction on this invoice', dollars(offset));
-    await expectAmount(page, 'New non-expiring account credit', dollars(credit));
-    await expectAmount(page, 'Resulting amount due', dollars(due));
-    await expectAmount(page, 'Resulting net payment', dollars(paid - cash));
-    await browserExpect(page.getByText(/Confirm in USD/)).toBeVisible();
-    expect(calls.filter(call => call.action === 'submit')).toHaveLength(0);
-    if (mode === 'repayment') {
-      await browserExpect(page.getByText(/customer will owe/)).toContainText(dollars(due));
-      await page.getByRole('button', { name: 'Confirm refund and repayment request' }).click();
-      await browserExpect(page.getByText('Pending fulfillment')).toBeVisible();
+  it.each([
+    ['refund', 500, 500, 500, 0, 0, 500],
+    ['refund', 100, 100, 100, 0, 0, 500],
+    ['credit', 150, 0, 0, 150, 0, 500],
+    ['split', 150, 100, 100, 50, 0, 500],
+    ['repayment', 75, 75, 0, 0, 75, 500],
+    ['refund', 100, 100, 100, 0, 200, 300],
+    ['repayment', 100, 100, 0, 0, 300, 300],
+  ] as const)('projects %s %i from the authoritative quote', async (mode, gross, cash, offset, credit, due, paid) => {
+    const { page, calls, acceptedSubmissions } = await mount({ surface, paid: paid * 100, manualCredit: mode === 'credit' });
+    try {
+      await open(page);
+      await fillCustom(page, mode, gross, mode === 'split' ? cash : undefined, mode === 'split' ? credit : undefined);
+      await page.getByLabel('Private staff notes').fill('Approved by billing');
+      await page.getByLabel('Customer-facing text').fill('Service adjustment');
+      await page.getByRole('button', { name: 'Preview adjustment' }).click();
+      const dollars = (amount: number) => `USD ${amount.toFixed(2)}`;
+      await expectAmount(page, 'Original invoice gross', 'USD 500.00');
+      await expectAmount(page, 'Original payment', dollars(paid));
+      await expectAmount(page, 'Prior adjustments on this allocation', dollars(0));
+      await expectAmount(page, 'Pending reservations on this allocation', dollars(0));
+      await expectAmount(page, 'Remaining eligibility before this adjustment', dollars(paid));
+      await expectAmount(page, 'Cash returned to original method', dollars(cash));
+      await expectAmount(page, 'Immediate price correction on this invoice', dollars(offset));
+      await expectAmount(page, 'New non-expiring account credit', dollars(credit));
+      await expectAmount(page, 'Resulting amount due', dollars(due));
+      await expectAmount(page, 'Resulting net payment', dollars(paid - cash));
+      await browserExpect(page.getByText(/Confirm in USD/)).toBeVisible();
+      expect(calls.filter(call => call.action === 'submit')).toHaveLength(0);
+      const dialog = page.getByRole('dialog');
+      const confirmation = dialog.getByRole('button', {
+        name: mode === 'repayment' ? 'Confirm refund and repayment request' : 'Confirm adjustment',
+        exact: true,
+      });
+      if (mode === 'repayment') {
+        await browserExpect(dialog.getByRole('region', { name: 'Repayment', exact: true }).getByRole('radio')).toBeChecked();
+        await browserExpect(dialog.getByRole('status').filter({ hasText: /customer will owe/ })).toContainText(dollars(due));
+      }
+      if (mode === 'credit') {
+        await browserExpect(dialog.getByText(/Authorized staff apply account credit manually/)).toBeVisible();
+      }
+      await browserExpect(confirmation).toHaveAccessibleDescription(new RegExp(`Confirm in USD.*${cash.toFixed(2)}.*${offset.toFixed(2)}.*${credit.toFixed(2)}`));
+      await capture(page, surface, `${mode}-${gross}-paid-${paid}-preview`);
+      await confirmation.click();
+      const receipt = dialog.getByRole('status').filter({ hasText: 'Pending fulfillment' });
+      await browserExpect(receipt).toContainText(`${modeLabel[mode]} · ${dollars(gross)}`);
+      await browserExpect(receipt).toContainText('Delivery status unavailable');
       const payload = calls.find(call => call.action === 'submit')?.input;
-      expect(payload).toMatchObject({ cash: cash * 100, futureCredit: 0, mode: 'repayment' });
-      expect(payload).not.toHaveProperty('selection');
-    }
-  } finally { await page.close(); }
-});
+      expect(payload).toMatchObject({
+        source, cash: cash * 100, futureCredit: credit * 100, gross: gross * 100, mode,
+        reason: 'Approved service adjustment', staffNotes: 'Approved by billing', clientSafeText: 'Service adjustment',
+      });
+      if (mode === 'repayment') expect(payload).not.toHaveProperty('selection');
+      else expect(payload).toMatchObject({ selection: { kind: 'custom' } });
+      expect(acceptedSubmissions).toEqual([{ ...payload as AdjustmentSubmission, adjustmentId: expect.any(String) }]);
+      await capture(page, surface, `${mode}-${gross}-paid-${paid}-receipt`);
+    } finally { await page.close(); }
+  });
 
-it('shows disabled remedies and validates custom mapping, amount precision, and split totals', async () => {
-  const { page, setMapping } = await mount({ surface: 'collections', blockCash: true });
-  try {
-    const dialog = await open(page);
-    await browserExpect(dialog.getByRole('radio', { name: modeLabel.refund })).toBeDisabled();
-    await browserExpect(dialog.getByText(/Enable refunds/).first()).toBeVisible();
-    await fillCustom(page, 'credit', 0.001);
-    await page.getByRole('button', { name: 'Preview adjustment' }).click();
-    await browserExpect(dialog.getByRole('alert')).toContainText('positive amount');
-    await page.getByLabel('Adjustment gross amount').fill('150');
-    setMapping(false);
-    await page.getByRole('button', { name: 'Preview adjustment' }).click();
-    await browserExpect(dialog.getByRole('alert')).toContainText('revenue and tax mappings');
-    await browserExpect(dialog.getByRole('button', { name: 'Confirm adjustment' })).toHaveCount(0);
-  } finally { await page.close(); }
+  it('shows disabled remedies and validates custom mapping, amount precision, and split totals', async () => {
+    const { page, setMapping } = await mount({ surface, blockCash: true });
+    try {
+      const dialog = await open(page);
+      await browserExpect(dialog.getByRole('radio', { name: modeLabel.refund })).toBeDisabled();
+      await browserExpect(dialog.getByText(/Enable refunds/).first()).toBeVisible();
+      await capture(page, surface, 'disabled-remedy');
+      await fillCustom(page, 'credit', 0.001);
+      await page.getByRole('button', { name: 'Preview adjustment' }).click();
+      await browserExpect(dialog.getByRole('alert')).toContainText('positive amount');
+      await page.getByLabel('Adjustment gross amount').fill('150');
+      setMapping(false);
+      await page.getByRole('button', { name: 'Preview adjustment' }).click();
+      await browserExpect(dialog.getByRole('alert')).toContainText('revenue and tax mappings');
+      await browserExpect(dialog.getByRole('button', { name: 'Confirm adjustment' })).toHaveCount(0);
+    } finally { await page.close(); }
 
-  const split = await mount({ surface: 'invoice' });
-  try {
-    const dialog = await open(split.page);
-    await fillCustom(split.page, 'split', 150, 100, 49);
-    await split.page.getByRole('button', { name: 'Preview adjustment' }).click();
-    await browserExpect(dialog.getByRole('alert')).toContainText('add up');
-    await split.page.getByLabel('Account credit', { exact: true }).fill('0');
-    await split.page.getByRole('button', { name: 'Preview adjustment' }).click();
-    await browserExpect(dialog.getByRole('alert')).toContainText('two positive amounts');
-  } finally { await split.page.close(); }
-});
+    const split = await mount({ surface });
+    try {
+      const dialog = await open(split.page);
+      await fillCustom(split.page, 'split', 150, 100, 49);
+      await split.page.getByRole('button', { name: 'Preview adjustment' }).click();
+      await browserExpect(dialog.getByRole('alert')).toContainText('add up');
+      await split.page.getByLabel('Account credit', { exact: true }).fill('0');
+      await split.page.getByRole('button', { name: 'Preview adjustment' }).click();
+      await browserExpect(dialog.getByRole('alert')).toContainText('two positive amounts');
+    } finally { await split.page.close(); }
+  });
 
-it('selects whole lines, quantities and partial gross and ignores an obsolete preview', async () => {
-  const { page, calls, holdQuote } = await mount({ surface: 'invoice' });
-  try {
-    await open(page);
-    await page.getByLabel('Reason for adjustment').fill('Service adjustment');
-    const line = page.getByRole('combobox', { name: 'Adjustment for Managed services' });
-    const changeLine = async (option: string) => {
-      await line.click();
-      await page.getByRole('option', { name: option, exact: true }).click();
-    };
-    await changeLine('Whole remaining line');
-    await page.getByRole('button', { name: 'Preview adjustment' }).click();
-    await expectAmount(page, 'Cash returned to original method', 'USD 500.00');
-    await changeLine('Partial quantity');
-    await page.getByLabel('Quantity to adjust').fill('1.5');
-    const release = holdQuote();
-    await page.getByRole('button', { name: 'Preview adjustment' }).click();
-    await expect.poll(() => calls.filter(call => call.action === 'quote').length).toBe(2);
-    await changeLine('Partial gross amount');
-    await page.getByLabel('Line gross amount').fill('100');
-    await page.getByRole('button', { name: 'Preview adjustment' }).click();
-    await expectAmount(page, 'Cash returned to original method', 'USD 100.00');
-    const obsolete = page.waitForResponse(response => response.url().endsWith('/action/quote'));
-    release();
-    await obsolete;
-    await expectAmount(page, 'Cash returned to original method', 'USD 100.00');
-    await changeLine('Partial quantity');
-    await page.getByLabel('Quantity to adjust').fill('1.5');
-    await page.getByRole('button', { name: 'Preview adjustment' }).click();
-    await expectAmount(page, 'Cash returned to original method', 'USD 150.00');
-    await browserExpect(page.getByText('Tax component 1 · USD 15.00')).toBeVisible();
-  } finally { await page.close(); }
-});
+  it('selects whole lines, quantities and partial gross and ignores an obsolete preview', async () => {
+    const { page, calls, holdQuote, acceptedSubmissions } = await mount({ surface });
+    try {
+      await open(page);
+      await page.getByLabel('Reason for adjustment').fill('Service adjustment');
+      const line = page.getByRole('combobox', { name: 'Adjustment for Managed services' });
+      const changeLine = async (option: string) => {
+        await line.click();
+        await page.getByRole('option', { name: option, exact: true }).click();
+      };
+      await changeLine('Whole remaining line');
+      await page.getByRole('button', { name: 'Preview adjustment' }).click();
+      await expectAmount(page, 'Cash returned to original method', 'USD 500.00');
+      await changeLine('Partial quantity');
+      await page.getByLabel('Quantity to adjust').fill('1.5');
+      const release = holdQuote();
+      await page.getByRole('button', { name: 'Preview adjustment' }).click();
+      await expect.poll(() => calls.filter(call => call.action === 'quote').length).toBe(2);
+      await changeLine('Partial gross amount');
+      await page.getByLabel('Line gross amount').fill('100');
+      await page.getByRole('button', { name: 'Preview adjustment' }).click();
+      await expectAmount(page, 'Cash returned to original method', 'USD 100.00');
+      const obsolete = page.waitForResponse(response => response.url().endsWith('/action/quote'));
+      release();
+      await obsolete;
+      await expectAmount(page, 'Cash returned to original method', 'USD 100.00');
+      await changeLine('Partial quantity');
+      await page.getByLabel('Quantity to adjust').fill('1.5');
+      await page.getByRole('button', { name: 'Preview adjustment' }).click();
+      await expectAmount(page, 'Cash returned to original method', 'USD 150.00');
+      await browserExpect(page.getByText('Tax component 1 · USD 15.00')).toBeVisible();
+      await browserExpect(page.getByText(/Account credit applies automatically/)).toBeVisible();
+      await capture(page, surface, 'partial-quantity-preview');
+      await page.getByRole('button', { name: 'Confirm adjustment' }).click();
+      await browserExpect(page.getByText('Pending fulfillment')).toBeVisible();
+      expect(acceptedSubmissions).toMatchObject([{
+        source, gross: 15000, cash: 15000,
+        selection: { kind: 'lines', lines: [{ lineId: sourceLine.lineId, kind: 'quantity', quantity: '1.5' }] },
+      }]);
+    } finally { await page.close(); }
+  });
 
-it('requires renewed confirmation for a stale quote and recovers a lost response on reload', async () => {
-  const { page, calls, resolveLegs, setRemaining } = await mount({ surface: 'collections', behavior: ['stale', 'lost'] });
-  try {
-    await open(page);
-    await fillCustom(page, 'split', 150, 100, 50);
-    await page.getByRole('button', { name: 'Preview adjustment' }).click();
-    const confirm = page.getByRole('button', { name: 'Confirm adjustment' });
-    await confirm.evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
-    await browserExpect(page.getByRole('alert')).toContainText('quote has changed');
-    await browserExpect(confirm).toBeVisible();
-    expect(calls.filter(call => call.action === 'submit')).toHaveLength(1);
-    await confirm.click();
-    await browserExpect(page.getByText('Pending fulfillment')).toBeVisible();
-    const [first, second] = calls.filter(call => call.action === 'submit').map(call => call.input as AdjustmentSubmission);
-    expect(second.expectedQuoteRevision).not.toBe(first.expectedQuoteRevision);
-    await page.reload();
-    const receipt = await open(page);
-    await browserExpect(receipt.getByRole('status')).toContainText('Pending fulfillment');
-    resolveLegs('failed', 'succeeded');
-    await receipt.getByRole('button', { name: 'Refresh receipt' }).click();
-    await browserExpect(receipt.getByRole('status')).toContainText('Partially complete');
-    await browserExpect(receipt.getByRole('status')).toContainText('AlgaPay confirmed the refund failed');
-    await browserExpect(receipt.getByRole('status')).toContainText('Credit issued');
-    await browserExpect(receipt.getByRole('link', { name: 'View credit note' })).toBeVisible();
-    resolveLegs('succeeded', 'succeeded');
-    await receipt.getByRole('button', { name: 'Refresh receipt' }).click();
-    await browserExpect(receipt.getByRole('status')).toContainText('Complete');
-    await browserExpect(receipt.getByRole('status')).toContainText('Cash returned');
-    setRemaining(35000);
-    await receipt.getByRole('button', { name: 'Start another adjustment' }).click();
-    await browserExpect(receipt.getByText(/350\.00\s+remaining/)).toBeVisible();
-    expect(calls.filter(call => call.action === 'collections').at(-1)?.input)
-      .toMatchObject({ transactionReference: 'txn-500' });
-  } finally { await page.close(); }
-});
+  it('requires renewed confirmation for a stale quote and recovers a lost response on reload', async () => {
+    const { page, calls, resolveLegs, setRemaining, acceptedSubmissions } = await mount({ surface, behavior: ['stale', 'lost'] });
+    try {
+      await open(page);
+      await fillCustom(page, 'split', 150, 100, 50);
+      await page.getByRole('button', { name: 'Preview adjustment' }).click();
+      const confirm = page.getByRole('button', { name: 'Confirm adjustment' });
+      await confirm.evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
+      await browserExpect(page.getByRole('alert')).toContainText('quote has changed');
+      await browserExpect(confirm).toBeVisible();
+      await capture(page, surface, 'stale-reconfirm');
+      expect(calls.filter(call => call.action === 'submit')).toHaveLength(1);
+      await confirm.click();
+      await browserExpect(page.getByText('Pending fulfillment')).toBeVisible();
+      const [first, second] = calls.filter(call => call.action === 'submit').map(call => call.input as AdjustmentSubmission);
+      expect(second.expectedQuoteRevision).not.toBe(first.expectedQuoteRevision);
+      expect(second.submissionKey).toBe(first.submissionKey);
+      expect(acceptedSubmissions).toMatchObject([second]);
+      await page.reload();
+      const receipt = await open(page);
+      await browserExpect(receipt.getByRole('status').filter({ hasText: 'Pending fulfillment' })).toBeVisible();
+      await capture(page, surface, 'stale-lost-receipt-reload');
+      resolveLegs('failed', 'succeeded');
+      await receipt.getByRole('button', { name: 'Refresh receipt' }).click();
+      await browserExpect(receipt.getByRole('status')).toContainText('Partially complete');
+      await browserExpect(receipt.getByRole('status')).toContainText('AlgaPay confirmed the refund failed');
+      await browserExpect(receipt.getByRole('status')).toContainText('Credit issued');
+      await browserExpect(receipt.getByRole('link', { name: 'View credit note' })).toBeVisible();
+      resolveLegs('succeeded', 'succeeded');
+      await receipt.getByRole('button', { name: 'Refresh receipt' }).click();
+      await browserExpect(receipt.getByRole('status')).toContainText('Complete');
+      await browserExpect(receipt.getByRole('status')).toContainText('Cash returned');
+      setRemaining(35000);
+      await receipt.getByRole('button', { name: 'Start another adjustment' }).click();
+      await browserExpect(receipt.getByText(/350\.00\s+remaining/)).toBeVisible();
+      expect(calls.filter(call => call.action === surface).at(-1)?.input)
+        .toEqual(surface === 'collections' ? { invoiceId: source.invoiceId, transactionReference: 'txn-500' }
+          : { invoiceId: source.invoiceId });
+    } finally { await page.close(); }
+  });
 
-it('retries only the identical submission after a timeout and reload', async () => {
-  const { page, calls } = await mount({ surface: 'invoice', behavior: ['timeout'] });
-  try {
-    await open(page);
-    await fillCustom(page, 'refund', 100);
-    await page.getByRole('button', { name: 'Preview adjustment' }).click();
-    await page.getByRole('button', { name: 'Confirm adjustment' }).click();
-    await browserExpect(page.getByRole('alert')).toContainText('No confirmation');
-    await page.reload();
-    await open(page);
-    await page.getByRole('button', { name: 'Retry same submission' }).click();
-    await browserExpect(page.getByText('Pending fulfillment')).toBeVisible();
-    const submissions = calls.filter(call => call.action === 'submit');
-    expect(submissions).toHaveLength(2);
-    expect(submissions[1].input).toEqual(submissions[0].input);
-  } finally { await page.close(); }
-});
+  it('retries only the identical submission after a timeout and reload', async () => {
+    const { page, calls } = await mount({ surface, behavior: ['timeout'] });
+    try {
+      await open(page);
+      await fillCustom(page, 'refund', 100);
+      await page.getByRole('button', { name: 'Preview adjustment' }).click();
+      await page.getByRole('button', { name: 'Confirm adjustment' }).click();
+      await browserExpect(page.getByRole('alert')).toContainText('No confirmation');
+      await page.reload();
+      await open(page);
+      await page.getByRole('button', { name: 'Retry same submission' }).click();
+      await browserExpect(page.getByText('Pending fulfillment')).toBeVisible();
+      const submissions = calls.filter(call => call.action === 'submit');
+      expect(submissions).toHaveLength(2);
+      expect(submissions[1].input).toEqual(submissions[0].input);
+    } finally { await page.close(); }
+  });
 
-it('restores the reviewed line draft and requotes after a timeout, reload and stale retry', async () => {
-  const { page, calls } = await mount({ surface: 'invoice', behavior: ['timeout', 'stale'] });
-  try {
-    await open(page);
-    await page.getByRole('radio', { name: modeLabel.split, exact: true }).check();
-    await page.getByRole('combobox', { name: 'Adjustment for Managed services' }).click();
-    await page.getByRole('option', { name: 'Partial quantity' }).click();
-    await page.getByLabel('Quantity to adjust').fill('1.5');
-    await page.getByLabel('Cash refund', { exact: true }).fill('100');
-    await page.getByLabel('Reason for adjustment').fill('Restore the saved draft');
-    await page.getByRole('button', { name: 'Preview adjustment' }).click();
-    await page.getByRole('button', { name: 'Confirm adjustment' }).click();
-    await browserExpect(page.getByRole('alert')).toContainText('No confirmation');
-    await page.reload();
-    await open(page);
-    await page.getByRole('button', { name: 'Retry same submission' }).click();
-    await browserExpect(page.getByRole('alert')).toContainText('quote has changed');
-    await browserExpect(page.getByRole('radio', { name: modeLabel.split, exact: true })).toBeChecked();
-    await browserExpect(page.getByLabel('Quantity to adjust')).toHaveValue('1.5');
-    await browserExpect(page.getByLabel('Cash refund', { exact: true })).toHaveValue('100.00');
-    await browserExpect(page.getByLabel('Reason for adjustment')).toHaveValue('Restore the saved draft');
-    const confirm = page.getByRole('button', { name: 'Confirm adjustment' });
-    await browserExpect(confirm).toBeVisible();
-    expect(calls.filter(call => call.action === 'quote')).toHaveLength(2);
-    expect(calls.filter(call => call.action === 'submit')).toHaveLength(2);
-    await confirm.click();
-    await browserExpect(page.getByText('Pending fulfillment')).toBeVisible();
-    const submissions = calls.filter(call => call.action === 'submit').map(call => call.input as AdjustmentSubmission);
-    expect(submissions[1]).toEqual(submissions[0]);
-    expect(submissions[2]).toEqual({ ...submissions[0], expectedQuoteRevision: submissions[2].expectedQuoteRevision });
-    expect(submissions[2].expectedQuoteRevision).not.toBe(submissions[0].expectedQuoteRevision);
-  } finally { await page.close(); }
-});
+  it('restores the reviewed line draft and requotes after a timeout, reload and stale retry', async () => {
+    const { page, calls } = await mount({ surface, behavior: ['timeout', 'stale'] });
+    try {
+      await open(page);
+      await page.getByRole('radio', { name: modeLabel.split, exact: true }).check();
+      await page.getByRole('combobox', { name: 'Adjustment for Managed services' }).click();
+      await page.getByRole('option', { name: 'Partial quantity' }).click();
+      await page.getByLabel('Quantity to adjust').fill('1.5');
+      await page.getByLabel('Cash refund', { exact: true }).fill('100');
+      await page.getByLabel('Reason for adjustment').fill('Restore the saved draft');
+      await page.getByRole('button', { name: 'Preview adjustment' }).click();
+      await page.getByRole('button', { name: 'Confirm adjustment' }).click();
+      await browserExpect(page.getByRole('alert')).toContainText('No confirmation');
+      await page.reload();
+      await open(page);
+      await page.getByRole('button', { name: 'Retry same submission' }).click();
+      await browserExpect(page.getByRole('alert')).toContainText('quote has changed');
+      await browserExpect(page.getByRole('radio', { name: modeLabel.split, exact: true })).toBeChecked();
+      await browserExpect(page.getByLabel('Quantity to adjust')).toHaveValue('1.5');
+      await browserExpect(page.getByLabel('Cash refund', { exact: true })).toHaveValue('100.00');
+      await browserExpect(page.getByLabel('Reason for adjustment')).toHaveValue('Restore the saved draft');
+      const confirm = page.getByRole('button', { name: 'Confirm adjustment' });
+      await browserExpect(confirm).toBeVisible();
+      expect(calls.filter(call => call.action === 'quote')).toHaveLength(2);
+      expect(calls.filter(call => call.action === 'submit')).toHaveLength(2);
+      await confirm.click();
+      await browserExpect(page.getByText('Pending fulfillment')).toBeVisible();
+      const submissions = calls.filter(call => call.action === 'submit').map(call => call.input as AdjustmentSubmission);
+      expect(submissions[1]).toEqual(submissions[0]);
+      expect(submissions[2]).toEqual({ ...submissions[0], expectedQuoteRevision: submissions[2].expectedQuoteRevision });
+      expect(submissions[2].expectedQuoteRevision).not.toBe(submissions[0].expectedQuoteRevision);
+    } finally { await page.close(); }
+  });
 
-it.each([false, true])('recovers an orphaned locator from a new tab (late original: %s)', async late => {
-  const fixture = await mount({ surface: 'collections', reopenTab: true, behavior: late ? ['timeout', 'late-original'] : ['timeout'] });
-  try {
-    await open(fixture.page);
-    await fillCustom(fixture.page, 'refund', 100);
-    await fixture.page.getByRole('button', { name: 'Preview adjustment' }).click();
-    await fixture.page.getByRole('button', { name: 'Confirm adjustment' }).click();
-    await browserExpect(fixture.page.getByRole('alert')).toContainText('No confirmation');
-    const page = await fixture.reopen();
-    await open(page);
-    expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
-    await page.getByRole('button', { name: 'Re-enter adjustment details' }).click();
-    await fillCustom(page, 'refund', late ? 150 : 100);
-    await page.getByRole('button', { name: 'Preview adjustment' }).click();
-    const confirm = page.getByRole('button', { name: 'Confirm adjustment' });
-    await browserExpect(confirm).toBeVisible();
-    expect(fixture.calls.filter(call => call.action === 'submit')).toHaveLength(1);
-    await confirm.click();
-    await browserExpect(page.getByText('Pending fulfillment')).toBeVisible();
-    const submissions = fixture.calls.filter(call => call.action === 'submit');
-    const original = submissions[0].input as AdjustmentSubmission;
-    expect(submissions).toHaveLength(2);
-    expect(submissions[1].input).toMatchObject({ submissionKey: original.submissionKey, gross: late ? 15000 : 10000 });
-    await browserExpect(page.getByRole('dialog').getByRole('status').filter({ hasText: 'Pending fulfillment' }))
-      .toContainText('USD 100.00');
-  } finally { await fixture.close(); }
-});
+  it.each([false, true])('recovers an orphaned locator from a new tab (late original: %s)', async late => {
+    const fixture = await mount({ surface, reopenTab: true, behavior: late ? ['timeout', 'late-original'] : ['timeout'] });
+    try {
+      await open(fixture.page);
+      await fillCustom(fixture.page, 'refund', 100);
+      await fixture.page.getByRole('button', { name: 'Preview adjustment' }).click();
+      await fixture.page.getByRole('button', { name: 'Confirm adjustment' }).click();
+      await browserExpect(fixture.page.getByRole('alert')).toContainText('No confirmation');
+      const page = await fixture.reopen();
+      await open(page);
+      expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+      await page.getByRole('button', { name: 'Re-enter adjustment details' }).click();
+      if (late) await capture(page, surface, 'race-reenter');
+      await fillCustom(page, late ? 'repayment' : 'refund', 100);
+      await page.getByRole('button', { name: 'Preview adjustment' }).click();
+      const confirm = page.getByRole('button', { name: late ? 'Confirm refund and repayment request' : 'Confirm adjustment' });
+      await browserExpect(confirm).toBeVisible();
+      expect(fixture.calls.filter(call => call.action === 'submit')).toHaveLength(1);
+      await confirm.click();
+      await browserExpect(page.getByText('Pending fulfillment')).toBeVisible();
+      const submissions = fixture.calls.filter(call => call.action === 'submit');
+      const original = submissions[0].input as AdjustmentSubmission;
+      expect(submissions).toHaveLength(2);
+      expect(submissions[1].input).toMatchObject({ submissionKey: original.submissionKey, gross: 10000, mode: late ? 'repayment' : 'refund' });
+      await browserExpect(page.getByRole('dialog').getByRole('status').filter({ hasText: 'Pending fulfillment' }))
+        .toContainText('USD 100.00');
+      expect(fixture.acceptedSubmissions).toMatchObject([original]);
+      if (late) {
+        const receipt = page.getByRole('status').filter({ hasText: 'Pending fulfillment' });
+        await browserExpect(page.getByRole('dialog').getByRole('alert')).toHaveCount(0);
+        await browserExpect(receipt).toContainText('An earlier submission was already accepted');
+        await browserExpect(receipt).toContainText('Refund to original payment method · USD 100.00');
+        await browserExpect(receipt).not.toContainText('Refund and request repayment');
+        await capture(page, surface, 'race-accepted-original');
+        await page.reload();
+        const dialog = await open(page);
+        await browserExpect(dialog.getByRole('status').filter({ hasText: 'Pending fulfillment' }))
+          .toContainText('Refund to original payment method · USD 100.00');
+        await browserExpect(dialog.getByRole('alert')).toHaveCount(0);
+        await capture(page, surface, 'race-receipt-reload');
+        fixture.resolveLegs('succeeded', 'reserved');
+        await dialog.getByRole('button', { name: 'Refresh receipt' }).click();
+        await browserExpect(dialog.getByRole('button', { name: 'Start another adjustment' })).toBeVisible();
+        fixture.setRemaining(40000);
+        await dialog.getByRole('button', { name: 'Start another adjustment' }).click();
+        await browserExpect(dialog.getByText('Up to USD 400.00 eligible for this choice.')).toBeVisible();
+        await capture(page, surface, 'race-refreshed-limits');
+        expect(fixture.acceptedSubmissions).toHaveLength(1);
+      }
+    } finally { await fixture.close(); }
+  });
 
-it('supports keyboard-only opening and focus return with a French preview', async () => {
-  const { page } = await mount({ surface: 'invoice', locale: 'fr' });
-  try {
-    const trigger = page.getByRole('button', { name: 'Rembourser ou émettre un avoir' });
-    await trigger.focus();
-    await page.keyboard.press('Enter');
-    const dialog = page.getByRole('dialog', { name: 'Rembourser ou émettre un avoir' });
-    await browserExpect(dialog).toBeVisible();
-    await browserExpect(dialog.getByRole('radio', { name: /Rembourser sur/ })).toBeFocused();
-    await page.keyboard.press('ArrowDown');
-    await browserExpect(dialog.getByRole('radio', { name: 'Émettre un avoir' })).toBeChecked();
-    await dialog.getByRole('radio', { name: 'Montant TTC personnalisé' }).check();
-    await page.getByLabel('Montant TTC de l’ajustement').fill('150,50');
-    await page.getByLabel('Motif de l’ajustement').fill('Avoir approuvé');
-    await page.getByRole('button', { name: 'Prévisualiser l’ajustement' }).click();
-    await browserExpect(page.getByRole('heading', { name: 'Résultat prévu après exécution' })).toBeFocused();
-    await browserExpect(page.getByText(/Confirmez en USD/)).toContainText('150,50');
-    await page.keyboard.press('Escape');
-    await browserExpect(trigger).toBeFocused();
-  } finally { await page.close(); }
+  it('confirms and recovers with keyboard focus and live status in French', async () => {
+    const { page, holdSubmit, calls, acceptedSubmissions } = await mount({ surface, locale: 'fr', behavior: ['stale', 'lost'] });
+    try {
+      async function tabTo(control: ReturnType<Page['getByRole']>) {
+        await browserExpect(control).toBeVisible();
+        for (let attempt = 0; attempt < 40; attempt++) {
+          if (await control.evaluate(element => element === document.activeElement)) return;
+          await page.keyboard.press('Tab');
+        }
+        await browserExpect(control).toBeFocused();
+      }
+      const trigger = page.getByRole('button', { name: 'Rembourser ou émettre un avoir' });
+      await tabTo(trigger);
+      await page.keyboard.press('Enter');
+      const dialog = page.getByRole('dialog', { name: 'Rembourser ou émettre un avoir' });
+      await browserExpect(dialog.getByRole('radio', { name: /Rembourser sur/ })).toBeFocused();
+      await browserExpect(dialog.getByText(/Détails masqués/)).toBeVisible();
+      await page.keyboard.press('ArrowDown');
+      await browserExpect(dialog.getByRole('radio', { name: 'Émettre un avoir' })).toBeChecked();
+      await tabTo(dialog.getByRole('radio', { name: 'Lignes de la facture initiale' }));
+      await page.keyboard.press('ArrowDown');
+      await browserExpect(dialog.getByRole('radio', { name: 'Montant TTC personnalisé' })).toBeChecked();
+      await tabTo(dialog.getByRole('textbox', { name: 'Montant TTC de l’ajustement' }));
+      await page.keyboard.type('150,50');
+      await tabTo(dialog.getByRole('textbox', { name: 'Motif de l’ajustement' }));
+      await page.keyboard.type('Avoir approuvé');
+      await tabTo(dialog.getByRole('button', { name: 'Prévisualiser l’ajustement' }));
+      await page.keyboard.press('Enter');
+      const preview = dialog.getByRole('heading', { name: 'Résultat prévu après exécution' });
+      await browserExpect(preview).toBeFocused();
+      const confirm = dialog.getByRole('button', { name: 'Confirmer l’ajustement', exact: true });
+      await browserExpect(confirm).toHaveAccessibleDescription(/Confirmez en USD.*150,50/);
+      await capture(page, surface, 'fr-keyboard-preview');
+      await tabTo(confirm);
+      const release = holdSubmit();
+      await page.keyboard.press('Enter');
+      const checking = dialog.getByRole('status').filter({ hasText: 'Vérification de la demande…' });
+      try {
+        await browserExpect(checking).toHaveAttribute('aria-live', 'polite');
+        expect(await checking.ariaSnapshot()).toMatch(/status:[\s\S]*Vérification de la demande…/);
+        await browserExpect(dialog.getByRole('heading', { name: 'Reçu de l’ajustement' })).toBeFocused();
+      } finally { release(); }
+      await browserExpect(dialog.getByRole('alert')).toContainText('L’aperçu de l’ajustement a changé');
+      await browserExpect(dialog.getByRole('status').filter({ hasText: 'La récupération utilise la clé d’origine' })).toBeVisible();
+      await browserExpect(preview).toBeFocused();
+      await capture(page, surface, 'fr-keyboard-stale');
+      await tabTo(confirm);
+      await page.keyboard.press('Enter');
+      const status = dialog.getByRole('status').filter({ hasText: 'Exécution en attente' });
+      await browserExpect(status).toHaveAttribute('aria-atomic', 'true');
+      const announcement = await status.ariaSnapshot();
+      expect(announcement).toMatch(/status:[\s\S]*Émettre un avoir · 150,50 USD[\s\S]*Exécution en attente/);
+      await browserExpect(dialog.getByRole('heading', { name: 'Reçu de l’ajustement' })).toBeFocused();
+      await browserExpect(dialog.getByRole('alert')).toHaveCount(0);
+      await capture(page, surface, 'fr-keyboard-receipt');
+      const submissions = calls.filter(call => call.action === 'submit').map(call => call.input as AdjustmentSubmission);
+      expect(submissions).toHaveLength(2);
+      expect(submissions[1]).toMatchObject({ submissionKey: submissions[0].submissionKey, mode: 'credit', gross: 15050 });
+      expect(acceptedSubmissions).toMatchObject([submissions[1]]);
+      await page.keyboard.press('Escape');
+      await browserExpect(trigger).toBeFocused();
+    } finally { await page.close(); }
+  });
+
+  it('identifies same-date and same-amount settlements and quotes the selected allocation', async () => {
+    const { page, calls, acceptedSubmissions } = await mount({ surface, multiple: true, behavior: ['conflict'] });
+    try {
+      const dialog = page.getByRole('dialog', { name: 'Refund or Issue Credit' });
+      const trigger = (reference: string) => (surface === 'collections'
+        ? page.getByRole('row').filter({ has: page.getByText(reference, { exact: true }) })
+        : page).getByRole('button', { name: 'Refund or Issue Credit', exact: true });
+      const picker = dialog.getByRole('combobox', { name: 'Invoice payment allocation' });
+
+      await trigger('payment-500').click();
+      await browserExpect(dialog.locator('dd').getByText('Visa •••• 1234', { exact: true })).toBeVisible();
+      await capture(page, surface, 'masked-settlement-visa');
+      await fillCustom(page, 'refund', 100);
+      await dialog.getByRole('button', { name: 'Preview adjustment' }).click();
+      await expectAmount(page, 'Cash returned to original method', 'USD 100.00');
+
+      if (surface === 'invoice') {
+        await picker.click();
+        const first = page.getByRole('option', { name: /Payment 1.*USD 150[.]00.*Visa •••• 1234/ });
+        const second = page.getByRole('option', { name: /Payment 2.*USD 150[.]00.*Mastercard •••• 4821/ });
+        const unspecified = page.getByRole('option', { name: /Payment 3.*USD 150[.]00.*Masked payment details unavailable/ });
+        await browserExpect(first).toBeVisible();
+        expect((await first.innerText()).split(' · ')[1]).toBe((await second.innerText()).split(' · ')[1]);
+        await capture(page, surface, 'masked-settlement-options');
+        await unspecified.click();
+      } else {
+        await page.keyboard.press('Escape');
+        await trigger('payment-unmasked').click();
+      }
+      await browserExpect(dialog.locator('dd').getByText('Card · Masked payment details unavailable', { exact: true })).toBeVisible();
+      await capture(page, surface, 'masked-settlement-unavailable');
+      if (surface === 'invoice') {
+        await picker.click();
+        await page.getByRole('option', { name: /Mastercard •••• 4821/ }).click();
+      } else {
+        await page.keyboard.press('Escape');
+        await trigger('payment-other').click();
+      }
+      await browserExpect(dialog.locator('dd').getByText('Mastercard •••• 4821', { exact: true })).toBeVisible();
+      await capture(page, surface, 'masked-settlement-mastercard');
+      await browserExpect(dialog.getByRole('button', { name: 'Confirm adjustment' })).toHaveCount(0);
+      await fillCustom(page, 'credit', 150);
+      await dialog.getByRole('button', { name: 'Preview adjustment' }).click();
+      await expectAmount(page, 'New non-expiring account credit', 'USD 150.00');
+      await dialog.getByRole('button', { name: 'Confirm adjustment' }).click();
+      await browserExpect(dialog.getByRole('alert')).toContainText('already used');
+      await browserExpect(dialog.getByRole('button', { name: 'Re-enter adjustment details' })).toBeEnabled();
+      await browserExpect(dialog.getByRole('button', { name: 'Refresh receipt' })).toBeEnabled();
+      const submissions = calls.filter(call => call.action === 'submit');
+      expect(submissions).toHaveLength(1);
+      expect(submissions[0]?.input).toMatchObject({ source: { allocationId: 'allocation-other' }, mode: 'credit' });
+      expect(acceptedSubmissions).toHaveLength(0);
+    } finally { await page.close(); }
+  });
+
+  it('previews prior and pending amounts and leaves the receipt readable when admission closes', async () => {
+    const { page, closeAdmission, acceptedSubmissions } = await mount({ surface, withPriorAdjustments: true });
+    try {
+      await open(page);
+      await fillCustom(page, 'credit', 451);
+      const preview = page.getByRole('button', { name: 'Preview adjustment' });
+      await preview.click();
+      await browserExpect(page.getByRole('dialog').getByRole('alert')).toContainText('within the eligible balance');
+      await fillCustom(page, 'credit', 150);
+      await preview.click();
+      await expectAmount(page, 'Prior adjustments on this allocation', 'USD 20.00');
+      await expectAmount(page, 'Pending reservations on this allocation', 'USD 30.00');
+      await expectAmount(page, 'Remaining eligibility before this adjustment', 'USD 450.00');
+      await expectAmount(page, 'New non-expiring account credit', 'USD 150.00');
+      await expectAmount(page, 'Available credit from this invoice', 'USD 170.00');
+      await capture(page, surface, 'prior-and-pending-preview');
+      await page.getByRole('button', { name: 'Confirm adjustment' }).click();
+      await browserExpect(page.getByText('Pending fulfillment')).toBeVisible();
+      closeAdmission();
+      await page.reload();
+      const dialog = await open(page, 'Adjustment receipt');
+      await browserExpect(dialog.getByRole('status')).toContainText('Issue account credit · USD 150.00');
+      expect(acceptedSubmissions).toMatchObject([{ mode: 'credit', gross: 15000, futureCredit: 15000, cash: 0 }]);
+    } finally { await page.close(); }
+  });
 });
 
 it('keeps the read-only invoice timeline free of adjustment controls', async () => {
@@ -547,27 +785,5 @@ it('keeps the read-only invoice timeline free of adjustment controls', async () 
     await browserExpect(page.getByRole('button', { name: /AlgaPay payment activity/ })).toBeVisible();
     await browserExpect(page.getByRole('button', { name: 'Refund or Issue Credit' })).toHaveCount(0);
     expect(calls).toEqual([]);
-  } finally { await page.close(); }
-});
-
-it('quotes the selected allocation and discards the previous allocation’s preview', async () => {
-  const { page, calls } = await mount({ surface: 'collections', multiple: true, behavior: ['conflict'] });
-  try {
-    const dialog = await open(page);
-    await fillCustom(page, 'refund', 100);
-    await dialog.getByRole('button', { name: 'Preview adjustment' }).click();
-    await expectAmount(page, 'Cash returned to original method', 'USD 100.00');
-    await dialog.getByRole('combobox', { name: 'Invoice payment allocation' }).click();
-    await page.getByRole('option', { name: /Payment 2/ }).click();
-    await browserExpect(dialog.getByRole('button', { name: 'Confirm adjustment' })).toHaveCount(0);
-    await fillCustom(page, 'credit', 150);
-    await dialog.getByRole('button', { name: 'Preview adjustment' }).click();
-    await expectAmount(page, 'New non-expiring account credit', 'USD 150.00');
-    await dialog.getByRole('button', { name: 'Confirm adjustment' }).click();
-    await browserExpect(dialog.getByRole('alert')).toContainText('already used');
-    await browserExpect(dialog.getByRole('button', { name: 'Confirm adjustment' })).toHaveCount(0);
-    const submissions = calls.filter(call => call.action === 'submit');
-    expect(submissions).toHaveLength(1);
-    expect(submissions[0]?.input).toMatchObject({ source: { allocationId: 'allocation-other' }, mode: 'credit' });
   } finally { await page.close(); }
 });

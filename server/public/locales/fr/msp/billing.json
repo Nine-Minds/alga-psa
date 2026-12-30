@@ -1116,6 +1116,7 @@
       "settled": "Réglé",
       "card": "Carte",
       "ach_debit": "Prélèvement bancaire (ACH)",
+      "maskedMethodUnavailable": "Détails masqués du paiement indisponibles",
       "methodUnavailable": "Moyen de paiement indisponible",
       "compensation": "Indemnisation",
       "mode": {
@@ -1182,6 +1183,7 @@
       "confirm": "Confirmer l’ajustement",
       "confirmRepayment": "Confirmer le remboursement et la demande de nouveau paiement",
       "receipt": "Reçu de l’ajustement",
+      "earlierSubmissionAccepted": "Une demande précédente a déjà été acceptée. Son reçu figure ci-dessous.",
       "checkingSubmission": "Vérification de la demande…",
       "awaitingReceipt": "Le résultat est inconnu. Actualisez ce reçu avant toute autre action.",
       "uncertain": "Aucune confirmation n’a été reçue. Vérifiez le reçu. Toute nouvelle tentative reprend la même demande.",

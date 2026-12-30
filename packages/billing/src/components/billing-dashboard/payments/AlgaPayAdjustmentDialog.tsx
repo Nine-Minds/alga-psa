@@ -25,6 +25,12 @@ type Reservation = Extract<Awaited<ReturnType<typeof submitAlgaPayAdjustmentActi
 
 const namespace = 'payments.adjustments';
 
+function paymentMethod(settlement: AdjustmentSettlement, label: (key: string) => string) {
+  if (settlement.maskedMethodLabel) return settlement.maskedMethodLabel;
+  const unavailable = label('maskedMethodUnavailable');
+  return settlement.method ? `${label(settlement.method)} · ${unavailable}` : unavailable;
+}
+
 const receiptPrefix = (invoiceId: string) => `algapay-adjustment:${invoiceId}:`;
 
 function storageKey(actorId: string, { source }: AdjustmentSettlement) {
@@ -109,7 +115,7 @@ export function AlgaPayAdjustmentDialog({ isOpen, onClose, discovery: initialDis
                   number: index + 1,
                   date: formatAlgaPayTimestamp(item.settledAt, locale) ?? '—',
                   amount: formatExactCurrencyFromMinorUnits(item.source.allocated, item.source.currency, locale),
-                }),
+                }) + ' · ' + paymentMethod(item, key => t(`${namespace}.${key}`)),
               }))}
             />
           )}
@@ -151,15 +157,18 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
   const [submissionKey, setSubmissionKey] = useState(() => storedKey(slot));
   const [reservation, setReservation] = useState<Reservation>();
   const [receipt, setReceipt] = useState<AdjustmentReceipt>();
+  const [recoveredEarlier, setRecoveredEarlier] = useState(false);
   const [message, setMessage] = useState<string>();
   const [recovery, setRecovery] = useState<{ restore?: ReviewedAdjustment }>();
   const [draft, setDraft] = useState(0);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
   const readVersion = useRef(0);
+  const conflicted = useRef(false);
   const notified = useRef(Boolean(submissionKey));
   const phaseHeading = useRef<HTMLHeadingElement>(null);
   const invoiceId = settlement.source.invoiceId;
+  const showReceipt = Boolean(submissionKey && !recovery);
 
   function notifyReservation() {
     if (notified.current) return;
@@ -167,7 +176,7 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
     onReserved();
   }
 
-  async function checkReceipt(key: string) {
+  async function checkReceipt(key: string, retrying = false) {
     const version = ++readVersion.current;
     try {
       const result = await readAlgaPayAdjustmentAction({ invoiceId, submissionKey: key });
@@ -175,6 +184,8 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
       if ('kind' in result && result.kind === 'adjustment') {
         sessionStorage.removeItem(receiptLocation(slot, key));
         setRecovery(undefined);
+        setMessage(undefined);
+        if (retrying || conflicted.current) setRecoveredEarlier(true);
         setReceipt(result);
         notifyReservation();
         return true;
@@ -193,8 +204,8 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
   }, [slot]);
 
   useEffect(() => {
-    if (submissionKey) phaseHeading.current?.focus();
-  }, [submissionKey]);
+    if (showReceipt) phaseHeading.current?.focus();
+  }, [showReceipt, receipt?.adjustmentId]);
 
   function getRetry(): Submission | undefined {
     try {
@@ -214,7 +225,7 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
     setMessage(undefined);
     const key = payload.submissionKey;
     try {
-      if (retry && await checkReceipt(key)) return;
+      if (retry && await checkReceipt(key, true)) return;
       const result = await submitAlgaPayAdjustmentAction(payload);
       if ('kind' in result && result.kind === 'reserved') {
         sessionStorage.removeItem(receiptLocation(slot, key));
@@ -225,16 +236,16 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
         return;
       }
       const errorKey = 'messageKey' in result ? result.messageKey : undefined;
-      setMessage(resolveAlgaPayActionError(result, (name, opts) => t(name, opts), t(`${namespace}.uncertain`)));
       if (errorKey === 'msp/billing:payments.adjustments.staleQuote') {
         setRecovery({ restore: payload });
         setDraft(value => value + 1);
       } else {
-        void checkReceipt(key);
+        if (errorKey === 'msp/billing:payments.adjustments.submissionConflict') conflicted.current = true;
+        if (await checkReceipt(key)) return;
       }
+      setMessage(resolveAlgaPayActionError(result, (name, opts) => t(name, opts), t(`${namespace}.uncertain`)));
     } catch {
-      setMessage(t(`${namespace}.uncertain`));
-      void checkReceipt(key);
+      if (!await checkReceipt(key)) setMessage(t(`${namespace}.uncertain`));
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -273,8 +284,8 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
   }
 
   const retry = submissionKey && !receipt && !reservation ? getRetry() : undefined;
-  const money = (minor: number) => formatExactCurrencyFromMinorUnits(minor, settlement.source.currency, locale);
   const label = (key: string) => t(`${namespace}.${key}`);
+  const money = (minor: number, currency = settlement.source.currency) => formatExactCurrencyFromMinorUnits(minor, currency, locale);
 
   return (
     <>
@@ -282,78 +293,85 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
         <div><dt>{label('profile')}</dt><dd>{settlement.billingProfileName}</dd></div>
         <div><dt>{label('currency')}</dt><dd>{settlement.source.currency}</dd></div>
         <div><dt>{label('paymentDate')}</dt><dd>{formatAlgaPayTimestamp(settlement.settledAt, locale) ?? '—'}</dd></div>
-        <div><dt>{label('paymentMethod')}</dt><dd>{label(settlement.method ?? 'methodUnavailable')}</dd></div>
+        <div><dt>{label('allocation')}</dt><dd>{money(settlement.source.allocated)}</dd></div>
+        <div><dt>{label('paymentMethod')}</dt><dd>{paymentMethod(settlement, label)}</dd></div>
         <div><dt>{label('paymentStatus')}</dt><dd>{label('settled')}</dd></div>
       </dl>
       {message && <p role="alert" className="text-sm text-destructive">{message}</p>}
-      <div hidden={Boolean(submissionKey) && !recovery}>
+      <div hidden={showReceipt}>
         <AlgaPayAdjustmentEditor key={draft} id={id} settlement={settlement} locale={locale} restore={recovery?.restore} onConfirm={confirm} />
       </div>
-      {submissionKey && (
-        <section className="space-y-3" aria-busy={busy}>
-          {recovery && <p>{label('recoveryUsesOriginalKey')}</p>}
-          <h3 tabIndex={-1} ref={phaseHeading} className="font-semibold">{label('receipt')}</h3>
-          <div role="status" aria-live="polite">
-            {receipt ? <AlgaPayAdjustmentReceipt receipt={receipt} locale={locale} />
-              : reservation ? (
-                <>
-                  <p>{label('reserved')}</p>
-                  <ul>{reservation.legs.map(leg => (
-                    <li key={leg.legId}>{label(leg.kind)} · {money(leg.amount)} · {label('state.reserved')}</li>
-                  ))}</ul>
-                </>
-              ) : <p>{label(busy ? 'checkingSubmission' : 'awaitingReceipt')}</p>}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button id={`refresh-adjustment-${id}`} variant="outline" disabled={busy} onClick={async () => {
-              setBusy(true);
-              const found = await checkReceipt(submissionKey);
-              setMessage(found ? undefined : label('awaitingReceipt'));
-              setBusy(false);
+      <section className="space-y-3">
+        {recovery && <p role="status">{label('recoveryUsesOriginalKey')}</p>}
+        {submissionKey && <h3 tabIndex={-1} ref={phaseHeading} className="font-semibold">{label('receipt')}</h3>}
+        <div role="status" aria-live="polite" aria-atomic="true">
+          {receipt ? (
+            <>
+              {recoveredEarlier && <p>{label('earlierSubmissionAccepted')}</p>}
+              <AlgaPayAdjustmentReceipt receipt={receipt} locale={locale} />
+            </>
+          ) : reservation ? (
+            <>
+              <p className="font-semibold">{label(`mode.${reservation.mode}`)} · {money(reservation.gross, reservation.currency)}</p>
+              <p>{label('reserved')}</p>
+              <ul>{reservation.legs.map(leg => (
+                <li key={leg.legId}>{label(leg.kind)} · {money(leg.amount, reservation.currency)} · {label('state.reserved')}</li>
+              ))}</ul>
+              <p>{label('accounting')} · {label('accountingUnavailable')}</p>
+            </>
+          ) : submissionKey && <p>{label(busy ? 'checkingSubmission' : 'awaitingReceipt')}</p>}
+        </div>
+        {submissionKey && <div className="flex flex-wrap gap-2">
+          <Button id={`refresh-adjustment-${id}`} variant="outline" disabled={busy} onClick={async () => {
+            setBusy(true);
+            const found = await checkReceipt(submissionKey);
+            if (!found) setMessage(current => current ?? label('awaitingReceipt'));
+            setBusy(false);
+          }}>
+            {label('refreshReceipt')}
+          </Button>
+          {!receipt && !reservation && !recovery && (!retry || message) && (
+            <Button id={`recover-draft-${id}`} disabled={busy} onClick={() => {
+              setRecovery({ restore: retry });
+              setDraft(value => value + 1);
             }}>
-              {label('refreshReceipt')}
+              {label('recoverDraft')}
             </Button>
-            {!receipt && !reservation && !recovery && (!retry || message) && (
-              <Button id={`recover-draft-${id}`} disabled={busy} onClick={() => {
-                setRecovery({ restore: retry });
-                setDraft(value => value + 1);
-              }}>
-                {label('recoverDraft')}
-              </Button>
-            )}
-            {retry && !recovery && <Button id={`retry-adjustment-${id}`} disabled={busy} onClick={() => void send(retry, true)}>
-              {label('retrySubmission')}
-            </Button>}
-            {receipt?.outcome === 'complete' && (
-              <Button id={`new-adjustment-${id}`} variant="outline" disabled={busy} onClick={async () => {
-                if (inFlight.current) return;
-                inFlight.current = true;
-                setBusy(true);
-                setMessage(undefined);
-                try {
-                  if (!await onRefreshDiscovery()) {
-                    setMessage(label('eligibilityRefreshFailed'));
-                    return;
-                  }
-                  clearReceipt(slot, submissionKey);
-                  setSubmissionKey(storedKey(slot));
-                  setReceipt(undefined);
-                  setReservation(undefined);
-                  notified.current = false;
-                  setDraft(value => value + 1);
-                } catch {
+          )}
+          {retry && !recovery && <Button id={`retry-adjustment-${id}`} disabled={busy} onClick={() => void send(retry, true)}>
+            {label('retrySubmission')}
+          </Button>}
+          {receipt?.outcome === 'complete' && (
+            <Button id={`new-adjustment-${id}`} variant="outline" disabled={busy} onClick={async () => {
+              if (inFlight.current) return;
+              inFlight.current = true;
+              setBusy(true);
+              setMessage(undefined);
+              try {
+                if (!await onRefreshDiscovery()) {
                   setMessage(label('eligibilityRefreshFailed'));
-                } finally {
-                  inFlight.current = false;
-                  setBusy(false);
+                  return;
                 }
-              }}>
-                {label('newAdjustment')}
-              </Button>
-            )}
-          </div>
-        </section>
-      )}
+                clearReceipt(slot, submissionKey);
+                setSubmissionKey(storedKey(slot));
+                setReceipt(undefined);
+                setReservation(undefined);
+                setRecoveredEarlier(false);
+                conflicted.current = false;
+                notified.current = false;
+                setDraft(value => value + 1);
+              } catch {
+                setMessage(label('eligibilityRefreshFailed'));
+              } finally {
+                inFlight.current = false;
+                setBusy(false);
+              }
+            }}>
+              {label('newAdjustment')}
+            </Button>
+          )}
+        </div>}
+      </section>
     </>
   );
 }
