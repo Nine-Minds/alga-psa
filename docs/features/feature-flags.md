@@ -343,7 +343,9 @@ Controls access to the AlgaPay payment connection and collection integration acr
 
 #### `alga-pay-adjustments`
 
-The server checks this flag and `alga-pay` before staff can discover eligible settlements from an invoice or Collections or request an adjustment quote. Admission defaults to closed. Missing or unavailable evaluations and the global feature-flag bypass also close admission. Each request checks the staff member's current permissions and client scope. Legacy AlgaPay operations use their existing gates.
+The MSP invoice payment timeline and Billing → Payments → Collections share a **Refund or Issue Credit** dialog. It previews and confirms ordinary refunds, non-expiring credit, split adjustments, and refunds that restore an amount due. The receipt shows reserved and fulfilled effects from the adjustment ledger.
+
+The dialog requires a resolved, enabled `alga-pay` flag and server admission under the existing `alga-pay-adjustments` decision. Admission defaults to closed. Missing or unavailable server evaluations and `DISABLE_FEATURE_FLAGS=true` close admission. When admission is closed, both surfaces retain the existing permission-gated refund dialog. When `alga-pay` is off or unresolved, the surfaces expose no new adjustment controls. Discovery, quote, and submission enforce staff permissions and source scope. Cash requires `algapay:refund`, credit requires `credit:create`, and split requires both.
 
 ### 15. `ticket-conversations`
 Rollout flag for the `ticket-conversations` capability (see [Capabilities](#capabilities)), which

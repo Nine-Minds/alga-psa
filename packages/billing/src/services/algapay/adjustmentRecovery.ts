@@ -4,12 +4,13 @@ import {
   type AlgapayAdjustmentAttemptRow, type AlgapayAdjustmentEffectRow, type AlgapayAdjustmentLegRow,
   type AlgapayAdjustmentRow,
 } from '@alga-psa/db';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import type { IUserWithRoles } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { type AdjustmentRetryInput } from './adjustmentActionInput';
 import {
   authorizeAlgaPayAdjustmentOperation, hasAlgaPayAdjustmentScope, isAlgaPayAdjustmentAdmissionEnabled,
-  isAlgaPayAdjustmentStaff, readCurrentAlgaPayAdjustmentStaff,
+  isAlgaPayAdjustmentStaff, readAlgaPayAdjustmentInvoice, readCurrentAlgaPayAdjustmentStaff,
   resolveAlgaPayAdjustmentPermissions,
 } from './adjustmentAuthorization';
 import { inspectAlgaPayRetryCapacity } from './adjustmentQuote';
@@ -56,7 +57,8 @@ function retryable(leg: AlgapayAdjustmentLegRow, attempt: AlgapayAdjustmentAttem
 }
 
 export async function readAlgaPayAdjustment(
-  knex: Knex, tenant: string, user: IUserWithRoles, adjustmentId: string, admissionEnabled: boolean,
+  knex: Knex, tenant: string, user: IUserWithRoles,
+  locator: string | { invoiceId: string; submissionKey: string }, admissionEnabled: boolean,
 ) {
   return knex.transaction(async trx => {
     const ledger = algapayAdjustmentTables(trx, tenant);
@@ -64,9 +66,12 @@ export async function readAlgaPayAdjustment(
     if (!principal) return null;
     const modes = await resolveAlgaPayAdjustmentPermissions(trx, principal, tenant);
     if (!modes.length) return null;
-    const ids = { adjustment_id: adjustmentId };
-    const adjustment = await ledger.adjustments().findOne(ids);
+    const adjustment = await ledger.adjustments().findOne(typeof locator === 'string'
+      ? { adjustment_id: locator }
+      : { source_invoice_id: locator.invoiceId, submission_key: locator.submissionKey, actor_user_id: principal.user_id });
     if (!adjustment || !await hasAlgaPayAdjustmentScope(trx, principal, tenant, adjustment)) return null;
+    const adjustmentId = adjustment.adjustment_id;
+    const ids = { adjustment_id: adjustmentId };
     const [legs, attempts, effects] = await Promise.all([
       ledger.legs().findMany(ids, { column: 'kind' }),
       ledger.attempts().findMany(ids, { column: 'attempt_number' }),
@@ -74,6 +79,22 @@ export async function readAlgaPayAdjustment(
     ]);
 
     if (!legs.some(leg => modes.includes(leg.kind === 'cash' ? 'refund' : 'credit'))) return null;
+
+    const applicationIds = effects.flatMap(effect =>
+      effect.effect_kind === 'credit_application' && effect.credit_allocation_id ? [effect.credit_allocation_id] : []);
+    const applicationInvoices = new Map<string, string>();
+    if (applicationIds.length) {
+      const scope = await createClientScopeContext(trx, tenant, principal);
+      const allocations = await tenantDb(trx, tenant).table('credit_allocations')
+        .whereIn('allocation_id', applicationIds).select('allocation_id', 'invoice_id');
+      for (const { allocation_id, invoice_id } of allocations) {
+        const target = await readAlgaPayAdjustmentInvoice(trx, tenant, scope, invoice_id);
+        if (target?.client_id === adjustment.client_id && target.billing_profile_id === adjustment.billing_profile_id
+          && target.currency_code === adjustment.currency_code) {
+          applicationInvoices.set(allocation_id, invoice_id);
+        }
+      }
+    }
 
     return {
       kind: 'adjustment' as const,
@@ -112,7 +133,9 @@ export async function readAlgaPayAdjustment(
             effectId: effect.effect_id, kind: effect.effect_kind, attemptId: effect.attempt_id,
             transactionId: effect.transaction_id, reversalPaymentId: effect.reversal_payment_id,
             creditNoteInvoiceId: effect.credit_note_invoice_id, creditTrackingId: effect.credit_tracking_id,
-            creditAllocationId: effect.credit_allocation_id, amount: minor(effect.amount_minor, 'effect amount', 1),
+            creditAllocationId: effect.credit_allocation_id,
+            applicationInvoiceId: effect.credit_allocation_id ? applicationInvoices.get(effect.credit_allocation_id) ?? null : null,
+            amount: minor(effect.amount_minor, 'effect amount', 1),
             postedAt: effect.posted_at.toISOString(),
           })),
         };

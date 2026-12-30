@@ -3,14 +3,14 @@
 import { withAuth } from '@alga-psa/auth';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { currencyFractionDigits } from '@alga-psa/core/formatters';
-import { createTenantKnex, type AlgapayAdjustmentMode } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, type AlgapayAdjustmentMode } from '@alga-psa/db';
 import { actionError, permissionError, type ActionMessageErrorShape } from '@alga-psa/ui/lib/errorHandling';
 import type { IUserWithRoles } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import type { z } from 'zod';
-import { getInvoiceAdjustmentLineLimits } from '../lib/invoiceAdjustmentAllocation';
+import { deriveSelectedLineGross, getInvoiceAdjustmentLineLimits } from '../lib/invoiceAdjustmentAllocation';
 import {
-  adjustmentDetailInput, adjustmentRetryInput, adjustmentCollectionsInput, adjustmentInvoiceInput, adjustmentQuoteInput, adjustmentSourceInput, adjustmentSubmissionInput,
+  adjustmentReceiptInput, adjustmentRetryInput, adjustmentCollectionsInput, adjustmentInvoiceInput, adjustmentPreviewInput, adjustmentSourceInput, adjustmentSubmissionInput,
 } from '../services/algapay/adjustmentActionInput';
 import {
   isAlgaPayAdjustmentAdmissionEnabled, isAlgaPayAdjustmentStaff,
@@ -19,7 +19,7 @@ import {
 import {
   calculateSettlementCapacity, inspectAlgaPayAdjustmentSettlements,
 } from '../services/algapay/adjustmentQuote';
-import { quoteAlgaPayAdjustmentForInput, type CashEligibilityError } from '../services/algapay/adjustmentQuoteForInput';
+import { cashEligibilityError, quoteAlgaPayAdjustmentForInput, type CashEligibilityError } from '../services/algapay/adjustmentQuoteForInput';
 import { readAlgaPayAdjustment, retryAlgaPayAdjustmentLeg } from '../services/algapay/adjustmentRecovery';
 import { submitAlgaPayAdjustment } from '../services/algapay/adjustmentSubmission';
 import { AdjustmentQuoteError, sumMinor, type AdjustmentQuoteState } from '../services/algapay/adjustmentQuoteCalculation';
@@ -60,7 +60,7 @@ function withAdjustmentAdmission<Input extends ScopedInput, RawInput, Result>(
   read: (
     trx: Knex.Transaction, tenant: string, input: Input,
     invoice: NonNullable<Awaited<ReturnType<typeof readAlgaPayAdjustmentInvoice>>>,
-    modes: readonly AlgapayAdjustmentMode[],
+    modes: readonly AlgapayAdjustmentMode[], actorId: string,
   ) => Promise<Result>,
 ) {
   return withAuth(async (user: IUserWithRoles, { tenant }, input: RawInput) => {
@@ -83,7 +83,7 @@ function withAdjustmentAdmission<Input extends ScopedInput, RawInput, Result>(
         const invoiceId = 'source' in parsed.data ? parsed.data.source.invoiceId : parsed.data.invoiceId;
         const invoice = await readAlgaPayAdjustmentInvoice(trx, tenant, clientScope, invoiceId);
         if (!invoice) return inaccessible();
-        return read(trx, tenant, parsed.data, invoice, modes);
+        return read(trx, tenant, parsed.data, invoice, modes, user.user_id);
       }, { isolationLevel: 'repeatable read', readOnly: true });
     } catch {
       // Query/provider diagnostics can contain payment identifiers and untrusted text.
@@ -97,34 +97,42 @@ async function discover(
   transactionReference?: string,
 ) {
   const settlements = await inspectAlgaPayAdjustmentSettlements(trx, tenant, invoiceId, transactionReference);
-  return settlements.map(({ state, method, settledAt, billingProfileName }) => {
+  if (!settlements.length) return [];
+  const charges = await tenantDb(trx, tenant).table('invoice_charges')
+    .where({ invoice_id: invoiceId }).select('item_id', 'description');
+  const descriptions = new Map(charges.map(row => [row.item_id, row.description as string | null]));
+  return Promise.all(settlements.map(async ({ state, method, settledAt, billingProfileName }) => {
     const { lines, priorCorrections, source } = state;
     const limits = getInvoiceAdjustmentLineLimits(lines, priorCorrections, source.currency);
     if (limits.kind !== 'limits') throw new AdjustmentQuoteError('unresolved_evidence', 'Invalid original line limits.');
     const lineCapacity = sumMinor(limits.lines.map(line => line.gross));
+    const cashError = modes.includes('refund')
+      ? await cashEligibilityError(trx, tenant, { source, amounts: { cash: 1 } }, 'Adjustment', false)
+      : null;
     return {
       source: publicSource(source),
       settledAt,
       method,
       billingProfileName,
       currencyFractionDigits: currencyFractionDigits(source.currency, 'en'),
-      lineLimits: limits.lines,
+      lineLimits: limits.lines.map(line => ({ ...line, description: descriptions.get(line.lineId) ?? null })),
       choices: modes.map(mode => {
         const capacity = calculateSettlementCapacity(state, mode);
         const maximumGross = mode === 'repayment' ? capacity.maximumGross : Math.min(capacity.maximumGross, lineCapacity);
-        return {
-          mode, capacity, maximumGross,
-          unavailableMessageKey: maximumGross < (mode === 'split' ? 2 : 1) ? `${keys}.noCapacity` : null,
-        };
+        const unavailableMessageKey = mode !== 'credit' && cashError
+          ? `${keys}.${cashErrors[cashError][0]}`
+          : maximumGross < (mode === 'split' ? 2 : 1) ? `${keys}.noCapacity` : null;
+        return { mode, capacity, maximumGross, unavailableMessageKey };
       }),
     };
-  });
+  }));
 }
 
 export const discoverAlgaPayInvoiceAdjustmentsAction = withAdjustmentAdmission(
   adjustmentInvoiceInput,
-  async (trx, tenant, { invoiceId }, invoice, modes) => ({
+  async (trx, tenant, { invoiceId }, invoice, modes, actorId) => ({
     kind: 'settlements' as const,
+    actorId,
     invoiceNumber: invoice.invoice_number,
     clientName: invoice.client_name,
     settlements: await discover(trx, tenant, invoiceId, modes),
@@ -133,8 +141,9 @@ export const discoverAlgaPayInvoiceAdjustmentsAction = withAdjustmentAdmission(
 
 export const discoverAlgaPayCollectionsAdjustmentsAction = withAdjustmentAdmission(
   adjustmentCollectionsInput,
-  async (trx, tenant, { invoiceId, transactionReference }, invoice, modes) => ({
+  async (trx, tenant, { invoiceId, transactionReference }, invoice, modes, actorId) => ({
     kind: 'settlements' as const,
+    actorId,
     invoiceNumber: invoice.invoice_number,
     clientName: invoice.client_name,
     settlements: await discover(trx, tenant, invoiceId, modes, transactionReference),
@@ -142,8 +151,26 @@ export const discoverAlgaPayCollectionsAdjustmentsAction = withAdjustmentAdmissi
 );
 
 export const quoteAlgaPayAdjustmentAction = withAdjustmentAdmission(
-  adjustmentQuoteInput,
-  async (trx, tenant, input, invoice) => {
+  adjustmentPreviewInput,
+  async (trx, tenant, preview, invoice) => {
+    let input;
+    if ('gross' in preview) {
+      input = preview;
+    } else {
+      const { source, selection, mode } = preview;
+      const settlements = await inspectAlgaPayAdjustmentSettlements(trx, tenant, source.invoiceId);
+      const settlement = settlements.find(({ state }) => state.source.connectionId === source.connectionId
+        && state.source.paymentId === source.paymentId && state.source.allocationId === source.allocationId);
+      if (!settlement) return inaccessible();
+      const { lines, priorCorrections } = settlement.state;
+      const gross = deriveSelectedLineGross(lines, priorCorrections, invoice.currency_code, selection.lines);
+      if (gross === null) return actionError('Check the remaining quantities, gross amounts and original tax details.', `${keys}.lineSelectionInvalid`);
+      const cash = mode === 'credit' ? 0 : mode === 'refund' ? gross : preview.cash!;
+      if (mode === 'split' && cash >= gross) {
+        return actionError('Enter a cash amount greater than zero and less than the selected lines total.', `${keys}.splitAmountsInvalid`);
+      }
+      input = { ...preview, gross, cash, futureCredit: gross - cash };
+    }
     const result = await quoteAlgaPayAdjustmentForInput(trx, tenant, input, invoice.currency_code);
     if (result.kind === 'cash_unavailable') return cashUnavailable(result.code);
     if (result.kind === 'needs_resolution') {
@@ -152,7 +179,7 @@ export const quoteAlgaPayAdjustmentAction = withAdjustmentAdmission(
       ) as ActionMessageErrorShape;
       return { ...error, resolutionIssues: result.issues };
     }
-    if (result.kind === 'invalid') return invalid();
+    if (result.kind === 'invalid') return actionError('Check the original line amounts, quantities and tax details before previewing again.', `${keys}.lineSelectionInvalid`);
     if (result.kind === 'unavailable') {
       if (result.code === 'open_dispute') return openDispute();
       return result.code === 'capacity_exceeded'
@@ -201,16 +228,16 @@ export const submitAlgaPayAdjustmentAction = withAuth(async (
 });
 
 export const readAlgaPayAdjustmentAction = withAuth(async (
-  user: IUserWithRoles, { tenant }, input: z.input<typeof adjustmentDetailInput>,
+  user: IUserWithRoles, { tenant }, input: z.input<typeof adjustmentReceiptInput>,
 ) => {
   if (!isAlgaPayAdjustmentStaff(user, tenant)) return { kind: 'rejected', code: 'permission_denied' } as const;
-  const parsed = adjustmentDetailInput.safeParse(input);
+  const parsed = adjustmentReceiptInput.safeParse(input);
   if (!parsed.success) return { kind: 'rejected', code: 'invalid_input' } as const;
   try {
     const { knex, tenant: connectionTenant } = await createTenantKnex();
     if (connectionTenant !== tenant) return { kind: 'rejected', code: 'permission_denied' } as const;
     const admissionEnabled = await isAlgaPayAdjustmentAdmissionEnabled(user, tenant);
-    return await readAlgaPayAdjustment(knex, tenant, user, parsed.data.adjustmentId, admissionEnabled)
+    return await readAlgaPayAdjustment(knex, tenant, user, 'adjustmentId' in parsed.data ? parsed.data.adjustmentId : parsed.data, admissionEnabled)
       ?? { kind: 'rejected', code: 'permission_denied' } as const;
   } catch {
     return { kind: 'rejected', code: 'source_unavailable' } as const;

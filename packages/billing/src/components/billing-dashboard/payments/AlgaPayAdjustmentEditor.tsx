@@ -1,0 +1,333 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { decimalTextToMinorUnits, formatExactCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
+import { Button } from '@alga-psa/ui/components/Button';
+import { CurrencyTextInput } from '@alga-psa/ui/components/CurrencyInput';
+import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { Input } from '@alga-psa/ui/components/Input';
+import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
+import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { TextArea } from '@alga-psa/ui/components/TextArea';
+import { quoteAlgaPayAdjustmentAction, type submitAlgaPayAdjustmentAction } from '../../../actions/algapayAdjustmentActions';
+import type { AdjustmentLineSelection } from '../../../lib/invoiceAdjustmentAllocation';
+import type { AdjustmentSettlement } from './AlgaPayAdjustmentDialog';
+import { resolveAlgaPayActionError } from './algaPayFormatting';
+
+type Submission = Parameters<typeof submitAlgaPayAdjustmentAction>[0];
+export type ReviewedAdjustment = Omit<Extract<Submission, { mode: 'repayment' }>, 'submissionKey'>
+  | Omit<Exclude<Submission, { mode: 'repayment' }>, 'submissionKey'>;
+type Preview = Parameters<typeof quoteAlgaPayAdjustmentAction>[0];
+type Quote = Extract<Awaited<ReturnType<typeof quoteAlgaPayAdjustmentAction>>, { kind: 'quoted' }>['quote'];
+type Mode = Submission['mode'];
+type LineEdit = { kind: 'none' | AdjustmentLineSelection['kind']; quantity?: string; amount?: string };
+
+const namespace = 'payments.adjustments';
+const ordinaryModes = ['refund', 'credit', 'split'] as const;
+
+interface Props {
+  id: string;
+  settlement: AdjustmentSettlement;
+  locale: string;
+  stale: number;
+  onConfirm: (reviewed: ReviewedAdjustment) => void;
+}
+
+export function AlgaPayAdjustmentEditor({ id, settlement, locale, stale, onConfirm }: Props) {
+  const { t } = useTranslation('msp/billing');
+  const label = (key: string) => t(`${namespace}.${key}`);
+  const { currency, invoiceId, paymentId, allocationId, connectionId } = settlement.source;
+  const money = (amount: number) => formatExactCurrencyFromMinorUnits(amount, currency, locale);
+  function positiveMinor(text: string | undefined) {
+    try {
+      const value = decimalTextToMinorUnits(text ?? '', currency, locale);
+      return value || null;
+    } catch {
+      return null;
+    }
+  }
+  const available = (mode: Mode) => settlement.choices.find(choice => choice.mode === mode && !choice.unavailableMessageKey);
+  const [mode, setMode] = useState<Mode | undefined>(() =>
+    ordinaryModes.find(choice => available(choice)));
+  const [selection, setSelection] = useState<'lines' | 'custom'>('lines');
+  const [edits, setEdits] = useState<Record<string, LineEdit>>({});
+  const [gross, setGross] = useState('');
+  const [cash, setCash] = useState('');
+  const [credit, setCredit] = useState('');
+  const [reason, setReason] = useState('');
+  const [staffNotes, setStaffNotes] = useState('');
+  const [clientSafeText, setClientSafeText] = useState('');
+  const [error, setError] = useState<string>();
+  const [loading, setLoading] = useState(false);
+  const [review, setReview] = useState<{ quote: Quote; reviewed: ReviewedAdjustment }>();
+  const version = useRef(0);
+  const lastStale = useRef(stale);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  function change(update: () => void) {
+    version.current++;
+    setReview(undefined);
+    setError(undefined);
+    setLoading(false);
+    update();
+  }
+
+  function buildPreview(): Preview | undefined {
+    if (!mode || !available(mode) || !reason.trim()) {
+      setError(label('invalidInput'));
+      return;
+    }
+    const common = {
+      source: { invoiceId, paymentId, allocationId, connectionId },
+      reason: reason.trim(),
+      staffNotes: staffNotes.trim() || undefined,
+      clientSafeText: clientSafeText.trim() || undefined,
+    };
+    const minorCash = positiveMinor(cash);
+    if (mode === 'split' && !minorCash) {
+      setError(label('splitAmountsInvalid'));
+      return;
+    }
+    if (mode !== 'repayment' && selection === 'lines') {
+      const lines: AdjustmentLineSelection[] = [];
+      const decimal = new Intl.NumberFormat(locale).formatToParts(1.1).find(part => part.type === 'decimal')?.value ?? '.';
+      for (const line of settlement.lineLimits) {
+        const edit = edits[line.lineId];
+        if (!edit || edit.kind === 'none') continue;
+        if (edit.kind === 'whole') lines.push({ kind: 'whole', lineId: line.lineId });
+        if (edit.kind === 'quantity') {
+          const quantity = edit.quantity?.trim().replace(decimal, '.') ?? '';
+          if (!/^\d+(?:\.\d{1,6})?$/.test(quantity) || Number(quantity) <= 0 || Number(quantity) > Number(line.quantity)) {
+            setError(label('lineSelectionInvalid'));
+            return;
+          }
+          lines.push({ kind: 'quantity', lineId: line.lineId, quantity });
+        }
+        if (edit.kind === 'gross') {
+          const amount = positiveMinor(edit.amount);
+          if (!amount || amount > line.gross) {
+            setError(label('lineSelectionInvalid'));
+            return;
+          }
+          lines.push({ kind: 'gross', lineId: line.lineId, gross: amount });
+        }
+      }
+      if (!lines.length) {
+        setError(label('selectLines'));
+        return;
+      }
+      return { ...common, mode, selection: { kind: 'lines', lines }, ...(mode === 'split' && minorCash && { cash: minorCash }) };
+    }
+    const amount = positiveMinor(gross);
+    if (!amount || amount > (available(mode)?.maximumGross ?? 0)) {
+      setError(label('amountInvalid'));
+      return;
+    }
+    if (mode === 'repayment') return { ...common, mode, gross: amount, cash: amount, futureCredit: 0 };
+    const cashAmount = mode === 'refund' ? amount : mode === 'credit' ? 0 : minorCash!;
+    const creditAmount = mode === 'split' ? positiveMinor(credit) : amount - cashAmount;
+    if (creditAmount === null || amount - cashAmount !== creditAmount) {
+      setError(label('splitEquality'));
+      return;
+    }
+    return { ...common, mode, gross: amount, cash: cashAmount, futureCredit: creditAmount, selection: { kind: 'custom' } };
+  }
+
+  async function preview() {
+    const requestVersion = ++version.current;
+    setReview(undefined);
+    setError(undefined);
+    const input = buildPreview();
+    if (!input) return;
+    setLoading(true);
+    try {
+      const result = await quoteAlgaPayAdjustmentAction(input);
+      if (requestVersion !== version.current) return;
+      if (!('kind' in result) || result.kind !== 'quoted') {
+        setError(resolveAlgaPayActionError(result, (key, opts) => t(key, opts), label('previewUnavailable')));
+        return;
+      }
+      const { quote } = result;
+      const { gross, cash, futureCredit } = quote.amounts;
+      setReview({
+        quote,
+        reviewed: { ...input, gross, cash, futureCredit, expectedQuoteRevision: quote.version },
+      });
+    } catch {
+      if (requestVersion === version.current) setError(label('previewUnavailable'));
+    } finally {
+      if (requestVersion === version.current) setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (stale !== lastStale.current) {
+      lastStale.current = stale;
+      void preview();
+    }
+    // Refresh the current draft only after a definitive stale-quote response.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stale]);
+
+  useEffect(() => {
+    if (review) heading.current?.focus();
+  }, [review]);
+
+  function option(value: Mode) {
+    const choice = settlement.choices.find(item => item.mode === value);
+    const reasonKey = choice?.unavailableMessageKey;
+    return {
+      value,
+      label: label(`mode.${value}`),
+      disabled: !available(value),
+      description: !choice ? label('requestPermission') : reasonKey ? t(reasonKey) : undefined,
+    };
+  }
+
+  return (
+    <form className="space-y-4" onSubmit={event => { event.preventDefault(); void preview(); }}>
+      <RadioGroup id={`adjustment-mode-${id}`} name={`adjustment-mode-${id}`} label={label('compensation')}
+        options={ordinaryModes.map(option)} value={mode} onChange={value => change(() => setMode(value as Mode))} />
+      <section className="space-y-2 border-t pt-3" aria-label={label('repaymentSection')}>
+        <RadioGroup id={`adjustment-repayment-${id}`} name={`adjustment-mode-${id}`} label={label('repaymentSection')}
+          options={[option('repayment')]} value={mode} onChange={() => change(() => setMode('repayment'))} />
+        <p className="text-sm">{label('repaymentWarning')}</p>
+      </section>
+
+      {mode && (
+        <>
+          <p className="text-sm">
+            {t(`${namespace}.eligibleAmount`, { amount: money(available(mode)?.maximumGross ?? 0) })}
+          </p>
+          {mode !== 'repayment' && (
+            <RadioGroup id={`adjustment-selection-${id}`} name={`adjustment-selection-${id}`}
+              label={label('selection')} value={selection}
+              options={[{ value: 'lines', label: label('originalLines') }, { value: 'custom', label: label('customGross') }]}
+              onChange={value => change(() => setSelection(value as typeof selection))} />
+          )}
+          {mode !== 'repayment' && selection === 'lines' ? (
+            <fieldset className="space-y-3">
+              <legend className="font-medium">{label('originalLines')}</legend>
+              {settlement.lineLimits.map((line, index) => {
+                const edit = edits[line.lineId] ?? { kind: 'none' };
+                const name = line.description || t(`${namespace}.lineNumber`, { number: index + 1 });
+                const fieldId = `adjustment-line-${id}-${index}`;
+                const update = (next: LineEdit) => change(() => setEdits(current => ({ ...current, [line.lineId]: next })));
+                return (
+                  <div key={line.lineId} className="grid gap-2 rounded border p-3 sm:grid-cols-2">
+                    <div>
+                      <p className="font-medium">{name}</p>
+                      <p className="text-sm">{t(`${namespace}.remainingLine`, {
+                        amount: money(line.gross), quantity: new Intl.NumberFormat(locale, { maximumFractionDigits: 6 }).format(Number(line.quantity)),
+                      })}</p>
+                    </div>
+                    <CustomSelect id={fieldId} label={t(`${namespace}.lineSelection`, { line: name })}
+                      value={edit.kind} disabled={!line.gross} onValueChange={kind => update({ kind: kind as LineEdit['kind'] })}
+                      options={(['none', 'whole', 'quantity', 'gross'] as const).map(kind => ({
+                        value: kind, label: label(`lineKind.${kind}`),
+                      }))} />
+                    {edit.kind === 'quantity' && <Input id={`${fieldId}-quantity`} label={label('quantity')} inputMode="decimal"
+                      value={edit.quantity ?? ''} maxLength={32} onChange={event => update({ ...edit, quantity: event.target.value })} />}
+                    {edit.kind === 'gross' && <CurrencyTextInput id={`${fieldId}-amount`} label={label('lineGross')} currencyCode={currency}
+                      value={edit.amount ?? ''} onChange={amount => update({ ...edit, amount })} />}
+                  </div>
+                );
+              })}
+            </fieldset>
+          ) : (
+            <CurrencyTextInput id={`adjustment-gross-${id}`} label={label('gross')} currencyCode={currency}
+              value={gross} onChange={amount => change(() => setGross(amount))} />
+          )}
+          {mode === 'split' && (
+            <div className="grid gap-2 sm:grid-cols-2">
+              <CurrencyTextInput id={`adjustment-cash-${id}`} label={label('cash')} currencyCode={currency}
+                value={cash} onChange={amount => change(() => setCash(amount))} />
+              {selection === 'custom' ? (
+                <CurrencyTextInput id={`adjustment-credit-${id}`} label={label('credit')} currencyCode={currency}
+                  value={credit} onChange={amount => change(() => setCredit(amount))} />
+              ) : <p className="self-end text-sm">{label('splitLineRemainder')}</p>}
+            </div>
+          )}
+          <p className="text-sm">{label('noPaymentDetails')}</p>
+          <TextArea id={`adjustment-reason-${id}`} label={label('reason')} maxLength={500} required
+            value={reason} onChange={event => change(() => setReason(event.target.value))} />
+          <TextArea id={`adjustment-notes-${id}`} label={label('staffNotes')} maxLength={500}
+            value={staffNotes} onChange={event => change(() => setStaffNotes(event.target.value))} />
+          <TextArea id={`adjustment-customer-text-${id}`} label={label('clientSafeText')} maxLength={500}
+            value={clientSafeText} onChange={event => change(() => setClientSafeText(event.target.value))} />
+          <Button id={`adjustment-preview-${id}`} type="submit" disabled={loading || !available(mode)}>
+            {label(loading ? 'loadingPreview' : 'preview')}
+          </Button>
+        </>
+      )}
+      {error && <p role="alert" className="text-destructive">{error}</p>}
+      <div role="status" aria-live="polite">{loading && label('loadingPreview')}</div>
+      {review && (
+        <section className="space-y-3 rounded border p-3">
+          <h3 tabIndex={-1} ref={heading} className="font-semibold">{label('projected')}</h3>
+          <AdjustmentPreview quote={review.quote} settlement={settlement} locale={locale} />
+          {mode === 'repayment' && (
+            <p className="font-medium" role="status">
+              {t(`${namespace}.repaymentDue`, { due: money(review.quote.projected.amountDue), currency })}
+            </p>
+          )}
+          <p id={`adjustment-confirmation-${id}`}>{t(`${namespace}.confirmation`, {
+            currency, cash: money(review.quote.amounts.cash), credit: money(review.quote.amounts.futureCredit),
+            offset: money(review.quote.amounts.immediateCorrection),
+          })}</p>
+          <Button id={`adjustment-confirm-${id}`} type="button" aria-describedby={`adjustment-confirmation-${id}`}
+            onClick={() => onConfirm(review.reviewed)}>
+            {label(mode === 'repayment' ? 'confirmRepayment' : 'confirm')}
+          </Button>
+        </section>
+      )}
+    </form>
+  );
+}
+
+function AdjustmentPreview({ quote, settlement, locale }: { quote: Quote; settlement: AdjustmentSettlement; locale: string }) {
+  const { t } = useTranslation('msp/billing');
+  const { capacity, current, projected, amounts, policy } = quote;
+  const money = (minor: number) =>
+    (minor < 0 ? '−' : '') + formatExactCurrencyFromMinorUnits(Math.abs(minor), quote.source.currency, locale);
+  const rows = [
+    ['originalGross', capacity.invoice.original], ['sourcePayment', capacity.payment.original],
+    ['priorAdjustments', capacity.allocation.successful], ['pendingReservations', capacity.allocation.pending],
+    ['remainingEligibility', Math.min(capacity.maximumGross, settlement.choices.find(choice => choice.mode === quote.mode)?.maximumGross ?? 0)],
+    ['currentDue', current.amountDue], ['cashReturned', amounts.cash], ['immediateOffset', amounts.immediateCorrection],
+    ['futureCredit', amounts.futureCredit], ['availableCredit', projected.availableFutureCredit],
+    ['netPaid', projected.netPaid], ['amountDue', projected.amountDue],
+  ] as const;
+  return (
+    <>
+      <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
+        {rows.map(([key, minor]) => (
+          <div key={key} className="contents"><dt>{t(`${namespace}.${key}`)}</dt><dd className="text-right tabular-nums">{money(minor)}</dd></div>
+        ))}
+      </dl>
+      {quote.lines.length > 0 && (
+        <ul className="space-y-2 border-t pt-2 text-sm" aria-label={t(`${namespace}.quotedLines`)}>
+          {quote.lines.map(line => {
+            const index = settlement.lineLimits.findIndex(original => original.lineId === line.lineId);
+            return (
+              <li key={line.lineId}>
+                {settlement.lineLimits[index]?.description || t(`${namespace}.lineNumber`, { number: index + 1 })}
+                {' · '}{money(line.gross)}
+                {Number(line.quantity) > 0 && ` · ${t(`${namespace}.quotedQuantity`, {
+                  quantity: new Intl.NumberFormat(locale, { maximumFractionDigits: 6 }).format(Number(line.quantity)),
+                })}`}
+                <ul className="pl-4">
+                  <li>{t(`${namespace}.quotedRevenue`, { amount: money(line.revenue) })}</li>
+                  {line.taxes.map((tax, taxIndex) => (
+                    <li key={tax.taxId}>{t(`${namespace}.quotedTax`, { number: taxIndex + 1, amount: money(tax.amount) })}</li>
+                  ))}
+                </ul>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <p className="text-sm">{t(`${namespace}.${policy.autoApplyEnabled ? 'autoCredit' : 'manualCredit'}`)}</p>
+    </>
+  );
+}

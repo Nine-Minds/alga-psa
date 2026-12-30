@@ -50,6 +50,18 @@ vi.mock('@alga-psa/auth/actions/permissionActions', () => ({
   checkCurrentUserPermissions: (...args: unknown[]) => checkPermsMock(...args),
 }));
 vi.mock('../../src/actions/algapayConnectionActions', () => connActionsMock);
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: true, resolved: true, loading: false }),
+}));
+
+vi.mock('../../src/actions/algapayAdjustmentActions', () => {
+  const closed = () => Promise.resolve({
+    actionError: 'AlgaPay adjustments are disabled for this account.',
+    messageKey: 'msp/billing:payments.adjustments.disabled',
+  });
+  return { discoverAlgaPayInvoiceAdjustmentsAction: closed, discoverAlgaPayCollectionsAdjustmentsAction: closed };
+});
+
 vi.mock('../../src/actions/algapayOperationsActions', () => opsActionsMock);
 vi.mock('../../src/actions/algapayDelegationActions', () => delegationActionsMock);
 
@@ -493,7 +505,7 @@ describe('S14: Billing -> Payments Staff Operations UI', () => {
     }
 
     // Issue partial refund from collections row (verifying reversed + pending + remaining match Timeline dialog)
-    fireEvent.click(screen.getByRole('button', { name: /^Refund$/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Refund$/i }));
     const refundDialog = await screen.findByRole('dialog');
     expect(within(refundDialog).getByText(/€250\.00/)).toBeInTheDocument(); // alreadyRefundedOrReversedMinor
     expect(within(refundDialog).getByText(/€150\.00/)).toBeInTheDocument(); // pendingRefundMinor

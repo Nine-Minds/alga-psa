@@ -1,0 +1,315 @@
+'use client';
+
+import { formatExactCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
+import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { Dialog, DialogContent, DialogDescription } from '@alga-psa/ui/components/Dialog';
+import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import {
+  readAlgaPayAdjustmentAction,
+  submitAlgaPayAdjustmentAction,
+  type discoverAlgaPayInvoiceAdjustmentsAction,
+} from '../../../actions/algapayAdjustmentActions';
+import { AlgaPayAdjustmentEditor, type ReviewedAdjustment } from './AlgaPayAdjustmentEditor';
+import { AlgaPayAdjustmentReceipt, type AdjustmentReceipt } from './AlgaPayAdjustmentReceipt';
+import { formatAlgaPayTimestamp, resolveAlgaPayActionError } from './algaPayFormatting';
+
+export type AdjustmentDiscovery = Extract<
+  Awaited<ReturnType<typeof discoverAlgaPayInvoiceAdjustmentsAction>>, { kind: 'settlements' }
+>;
+export type AdjustmentSettlement = AdjustmentDiscovery['settlements'][number];
+type Submission = Parameters<typeof submitAlgaPayAdjustmentAction>[0];
+type Reservation = Extract<Awaited<ReturnType<typeof submitAlgaPayAdjustmentAction>>, { kind: 'reserved' }>;
+
+const namespace = 'payments.adjustments';
+
+const receiptPrefix = (invoiceId: string) => `algapay-adjustment:${invoiceId}:`;
+
+function storageKey(actorId: string, { source }: AdjustmentSettlement) {
+  return receiptPrefix(source.invoiceId) + JSON.stringify([actorId, source.paymentId, source.allocationId]);
+}
+
+function receiptLocation(slot: string, submissionKey: string) {
+  return `${slot}:${submissionKey}`;
+}
+
+function receiptKeys(prefix: string) {
+  try {
+    const keys: string[] = [];
+    for (let index = localStorage.length - 1; index >= 0; index--) {
+      const location = localStorage.key(index);
+      const key = location?.startsWith(prefix) ? localStorage.getItem(location) : null;
+      if (key) keys.push(key);
+    }
+    return keys;
+  } catch {
+    return [];
+  }
+}
+
+function storedKey(slot: string): string | null {
+  return receiptKeys(`${slot}:`)[0] ?? null;
+}
+
+export function savedAdjustmentKeys(invoiceId: string) {
+  return receiptKeys(receiptPrefix(invoiceId));
+}
+
+function clearReceipt(slot: string, key: string) {
+  const location = receiptLocation(slot, key);
+  localStorage.removeItem(location);
+  sessionStorage.removeItem(location);
+}
+
+interface Props {
+  isOpen: boolean;
+  onClose: () => void;
+  discovery?: AdjustmentDiscovery;
+  locale: string;
+  onReserved: () => void;
+}
+
+export function AlgaPayAdjustmentDialog({ isOpen, onClose, discovery, locale, onReserved }: Props) {
+  const id = useId();
+  const { t } = useTranslation('msp/billing');
+  const [selected, setSelected] = useState<string>();
+  const settlements = discovery?.settlements ?? [];
+  const keyFor = (settlement: AdjustmentSettlement) => storageKey(discovery?.actorId ?? '', settlement);
+  const settlement = settlements.find(item => keyFor(item) === selected)
+    ?? settlements.find(item => storedKey(keyFor(item)))
+    ?? settlements[0];
+
+  return (
+    <Dialog id={`adjustment-${id}`} isOpen={isOpen} onClose={() => {
+      onClose();
+      setSelected(undefined);
+    }} title={t(`${namespace}.title`)} className="max-w-3xl" forceModal>
+      {isOpen && discovery && settlement && (
+        <DialogContent className="space-y-4">
+          <DialogDescription>
+            {t(`${namespace}.sourceDescription`, {
+              invoice: discovery.invoiceNumber ?? t(`${namespace}.invoice`),
+              client: discovery.clientName,
+            })}
+          </DialogDescription>
+          {settlements.length > 1 && (
+            <CustomSelect
+              id={`adjustment-allocation-${id}`}
+              label={t(`${namespace}.allocation`)}
+              value={keyFor(settlement)}
+              onValueChange={setSelected}
+              options={settlements.map((item, index) => ({
+                value: keyFor(item),
+                label: t(`${namespace}.allocationOption`, {
+                  number: index + 1,
+                  date: formatAlgaPayTimestamp(item.settledAt, locale) ?? '—',
+                  amount: formatExactCurrencyFromMinorUnits(item.source.allocated, item.source.currency, locale),
+                }),
+              }))}
+            />
+          )}
+          <AdjustmentAllocation
+            key={keyFor(settlement)}
+            id={id}
+            slot={keyFor(settlement)}
+            settlement={settlement}
+            locale={locale}
+            onReserved={onReserved}
+          />
+        </DialogContent>
+      )}
+    </Dialog>
+  );
+}
+
+function AdjustmentAllocation({ id, slot, settlement, locale, onReserved }: {
+  id: string;
+  slot: string;
+  settlement: AdjustmentSettlement;
+  locale: string;
+  onReserved: () => void;
+}) {
+  const { t } = useTranslation('msp/billing');
+  const [submissionKey, setSubmissionKey] = useState(() => storedKey(slot));
+  const [reservation, setReservation] = useState<Reservation>();
+  const [receipt, setReceipt] = useState<AdjustmentReceipt>();
+  const [message, setMessage] = useState<string>();
+  const [stale, setStale] = useState(0);
+  const [draft, setDraft] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
+  const readVersion = useRef(0);
+  const notified = useRef(Boolean(submissionKey));
+  const phaseHeading = useRef<HTMLHeadingElement>(null);
+  const invoiceId = settlement.source.invoiceId;
+
+  function notifyReservation() {
+    if (notified.current) return;
+    notified.current = true;
+    onReserved();
+  }
+
+  async function checkReceipt(key: string) {
+    const version = ++readVersion.current;
+    try {
+      const result = await readAlgaPayAdjustmentAction({ invoiceId, submissionKey: key });
+      if (readVersion.current !== version) return false;
+      if ('kind' in result && result.kind === 'adjustment') {
+        sessionStorage.removeItem(receiptLocation(slot, key));
+        setReceipt(result);
+        notifyReservation();
+        return true;
+      }
+    } catch {
+      // Read failures leave the original submission locator in place.
+    }
+    return false;
+  }
+
+  useEffect(() => {
+    const key = storedKey(slot);
+    if (key) void checkReceipt(key);
+    // Read the original key when this allocation is opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slot]);
+
+  useEffect(() => {
+    if (submissionKey) phaseHeading.current?.focus();
+  }, [submissionKey]);
+
+  function getRetry(): Submission | undefined {
+    try {
+      const saved = submissionKey && sessionStorage.getItem(receiptLocation(slot, submissionKey));
+      if (!saved) return;
+      const payload = JSON.parse(saved) as Submission;
+      if (payload.submissionKey === submissionKey) return payload;
+    } catch {
+      // The locator can still recover accepted work.
+    }
+  }
+
+  async function send(payload: Submission, retry: boolean) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setMessage(undefined);
+    const key = payload.submissionKey;
+    try {
+      if (retry && await checkReceipt(key)) return;
+      const result = await submitAlgaPayAdjustmentAction(payload);
+      if ('kind' in result && result.kind === 'reserved') {
+        sessionStorage.removeItem(receiptLocation(slot, key));
+        setReservation(result);
+        void checkReceipt(key);
+        notifyReservation();
+        return;
+      }
+      const errorKey = 'messageKey' in result ? result.messageKey : undefined;
+      setMessage(resolveAlgaPayActionError(result, (name, opts) => t(name, opts), t(`${namespace}.uncertain`)));
+      if (errorKey === 'msp/billing:payments.adjustments.staleQuote') {
+        clearReceipt(slot, key);
+        setSubmissionKey(null);
+        setStale(value => value + 1);
+      } else if (!retry && errorKey && errorKey !== 'msp/billing:payments.adjustments.submissionFailed'
+        && errorKey !== 'msp/billing:payments.adjustments.submissionConflict') {
+        clearReceipt(slot, key);
+        setSubmissionKey(null);
+      } else {
+        void checkReceipt(key);
+      }
+    } catch {
+      setMessage(t(`${namespace}.uncertain`));
+      void checkReceipt(key);
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  }
+
+  function confirm(reviewed: ReviewedAdjustment) {
+    if (inFlight.current) return;
+    const previousKey = storedKey(slot);
+    if (previousKey) {
+      setSubmissionKey(previousKey);
+      void checkReceipt(previousKey);
+      return;
+    }
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    const key = `s28-${Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('x')}`;
+    const payload = { ...reviewed, submissionKey: key };
+    try {
+      // Keep the reviewed payload in this tab only until a definitive response.
+      // Other tabs and later sessions store only the opaque receipt locator.
+      const location = receiptLocation(slot, key);
+      sessionStorage.setItem(location, JSON.stringify(payload));
+      localStorage.setItem(location, key);
+    } catch {
+      setMessage(t(`${namespace}.storageUnavailable`));
+      return;
+    }
+    setSubmissionKey(key);
+    void send(payload, false);
+  }
+
+  const retry = submissionKey && !receipt && !reservation ? getRetry() : undefined;
+  const money = (minor: number) => formatExactCurrencyFromMinorUnits(minor, settlement.source.currency, locale);
+  const label = (key: string) => t(`${namespace}.${key}`);
+
+  return (
+    <>
+      <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+        <div><dt>{label('profile')}</dt><dd>{settlement.billingProfileName}</dd></div>
+        <div><dt>{label('currency')}</dt><dd>{settlement.source.currency}</dd></div>
+        <div><dt>{label('paymentDate')}</dt><dd>{formatAlgaPayTimestamp(settlement.settledAt, locale) ?? '—'}</dd></div>
+        <div><dt>{label('paymentMethod')}</dt><dd>{label(settlement.method ?? 'methodUnavailable')}</dd></div>
+        <div><dt>{label('paymentStatus')}</dt><dd>{label('settled')}</dd></div>
+      </dl>
+      {message && <p role="alert" className="text-sm text-destructive">{message}</p>}
+      <div hidden={Boolean(submissionKey)}>
+        <AlgaPayAdjustmentEditor key={draft} id={id} settlement={settlement} locale={locale} stale={stale} onConfirm={confirm} />
+      </div>
+      {submissionKey && (
+        <section className="space-y-3" aria-busy={busy}>
+          <h3 tabIndex={-1} ref={phaseHeading} className="font-semibold">{label('receipt')}</h3>
+          <div role="status" aria-live="polite">
+            {receipt ? <AlgaPayAdjustmentReceipt receipt={receipt} locale={locale} />
+              : reservation ? (
+                <>
+                  <p>{label('reserved')}</p>
+                  <ul>{reservation.legs.map(leg => (
+                    <li key={leg.legId}>{label(leg.kind)} · {money(leg.amount)} · {label('state.reserved')}</li>
+                  ))}</ul>
+                </>
+              ) : <p>{label(busy ? 'checkingSubmission' : 'awaitingReceipt')}</p>}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button id={`refresh-adjustment-${id}`} variant="outline" disabled={busy} onClick={async () => {
+              setBusy(true);
+              const found = await checkReceipt(submissionKey);
+              setMessage(found ? undefined : label('awaitingReceipt'));
+              setBusy(false);
+            }}>
+              {label('refreshReceipt')}
+            </Button>
+            {retry && <Button id={`retry-adjustment-${id}`} disabled={busy} onClick={() => void send(retry, true)}>
+              {label('retrySubmission')}
+            </Button>}
+            {receipt?.outcome === 'complete' && (
+              <Button id={`new-adjustment-${id}`} variant="outline" onClick={() => {
+                clearReceipt(slot, submissionKey);
+                setSubmissionKey(null);
+                setReceipt(undefined);
+                setReservation(undefined);
+                notified.current = false;
+                setDraft(value => value + 1);
+              }}>
+                {label('newAdjustment')}
+              </Button>
+            )}
+          </div>
+        </section>
+      )}
+    </>
+  );
+}

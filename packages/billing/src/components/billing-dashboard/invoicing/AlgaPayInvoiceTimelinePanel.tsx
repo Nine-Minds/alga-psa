@@ -19,6 +19,7 @@ import {
   formatMinorAmount,
   isAlgaPayActionFailure,
 } from '../payments/algaPayFormatting';
+import { AlgaPayAdjustmentEntry } from '../payments/AlgaPayAdjustmentEntry';
 import { AlgaPayRefundDialog } from '../payments/AlgaPayRefundDialog';
 
 export interface AlgaPayInvoiceTimelinePanelProps {
@@ -71,7 +72,8 @@ export const AlgaPayInvoiceTimelinePanel: React.FC<AlgaPayInvoiceTimelinePanelPr
   refreshKey = 0,
   onUpdated,
 }) => {
-  const { enabled: algaPayEnabled } = useFeatureFlag('alga-pay', { defaultValue: false });
+  const flag = useFeatureFlag('alga-pay', { defaultValue: false });
+  const algaPayEnabled = flag.enabled;
   const { t } = useTranslation('msp/invoicing');
   const { locale } = useFormatters();
 
@@ -221,21 +223,29 @@ export const AlgaPayInvoiceTimelinePanel: React.FC<AlgaPayInvoiceTimelinePanelPr
             </span>
           ) : null}
 
-          {showRefundButton ? (
-            <Button
-              id="algapay-invoice-refund-button"
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setFeedback(null);
-                setRefundDialogOpen(true);
-              }}
-            >
-              <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-              {t('invoicePreview.algapay.issueRefund', { defaultValue: 'Issue refund' })}
-            </Button>
-          ) : null}
+          {!readOnly && (
+            <AlgaPayAdjustmentEntry
+              enabled={flag.enabled && flag.resolved && !flag.loading && !flag.error}
+              invoiceId={invoiceId}
+              locale={locale}
+              onReserved={() => { void loadTimeline(); onUpdated?.(); }}
+              legacy={showRefundButton ? (
+                <Button
+                  id="algapay-invoice-refund-button"
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setFeedback(null);
+                    setRefundDialogOpen(true);
+                  }}
+                >
+                  <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                  {t('invoicePreview.algapay.issueRefund', { defaultValue: 'Issue refund' })}
+                </Button>
+              ) : null}
+            />
+          )}
         </div>
       </div>
 

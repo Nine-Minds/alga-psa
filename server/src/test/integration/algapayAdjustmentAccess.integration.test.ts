@@ -604,7 +604,7 @@ describeDb('AlgaPay adjustment submission (T004, T008, T009)', () => {
   });
 
   async function request(
-    input: Parameters<typeof quoteAlgaPayAdjustmentAction>[0] = quoteInput(fixture, 'split'),
+    input: ReturnType<typeof quoteInput> = quoteInput(fixture, 'split'),
     submissionKey = randomUUID(),
   ) {
     const preview = await quoteAlgaPayAdjustmentAction(input);
@@ -1154,6 +1154,34 @@ describeDb('AlgaPay adjustment submission (T004, T008, T009)', () => {
     expect(persisted.adjustments).toMatchObject([{ submission_key: original.submissionKey }]);
     expect(persisted.attempts).toHaveLength(2);
     expect(await outsideLedger()).toEqual(outside);
+    expectInert();
+  });
+
+  it('quotes an exact quantity and recovers the accepted receipt using its original submission key', async () => {
+    const { source, lineId, tenant } = fixture;
+    await tenantDb(db, tenant).table('invoice_charges').where({ item_id: lineId }).update({ quantity: 5 });
+    const draft = {
+      source, mode: 'split' as const, cash: 8000, reason: 'Partial service adjustment',
+      selection: { kind: 'lines' as const, lines: [{ lineId, kind: 'quantity' as const, quantity: '1.5' }] },
+    };
+    const preview = await quoteAlgaPayAdjustmentAction(draft);
+    if (!('kind' in preview) || preview.kind !== 'quoted') throw new Error(JSON.stringify(preview));
+    expect(preview.quote.amounts).toMatchObject({ gross: 15000, cash: 8000, futureCredit: 7000 });
+    const submissionKey = randomUUID();
+    const accepted = await submitAlgaPayAdjustmentAction({
+      ...draft, gross: 15000, futureCredit: 7000, submissionKey, expectedQuoteRevision: preview.quote.version,
+    });
+    if (!('kind' in accepted) || accepted.kind !== 'reserved') throw new Error(JSON.stringify(accepted));
+
+    context.admission.mockResolvedValue({ status: 'evaluated', enabled: false });
+    const locator = { invoiceId: source.invoiceId, submissionKey };
+    expect(await readAlgaPayAdjustmentAction(locator))
+      .toMatchObject({ adjustmentId: accepted.adjustmentId, outcome: 'pending' });
+    expect(await readAlgaPayAdjustmentAction({ ...locator, invoiceId: randomUUID() }))
+      .toMatchObject({ kind: 'rejected', code: 'permission_denied' });
+    const otherStaff = await db.transaction(async trx => (await staff(trx, tenant, true, true)).user);
+    expect(await submissionActor.run(otherStaff, () => readAlgaPayAdjustmentAction(locator)))
+      .toMatchObject({ kind: 'rejected', code: 'permission_denied' });
     expectInert();
   });
 

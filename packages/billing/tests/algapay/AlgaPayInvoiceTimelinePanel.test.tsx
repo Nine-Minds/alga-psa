@@ -22,8 +22,16 @@ const opsActionsMock = vi.hoisted(() => ({
 }));
 
 vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
-  useFeatureFlag: () => ({ enabled: flagState.enabled, isLoading: false }),
+  useFeatureFlag: () => ({ enabled: flagState.enabled, loading: false, resolved: true }),
 }));
+
+vi.mock('../../src/actions/algapayAdjustmentActions', () => {
+  const closed = () => Promise.resolve({
+    actionError: 'AlgaPay adjustments are disabled for this account.',
+    messageKey: 'msp/billing:payments.adjustments.disabled',
+  });
+  return { discoverAlgaPayInvoiceAdjustmentsAction: closed, discoverAlgaPayCollectionsAdjustmentsAction: closed };
+});
 
 vi.mock('../../src/actions/algapayOperationsActions', () => opsActionsMock);
 
