@@ -2712,6 +2712,32 @@ describe('T020: sharing into a private prepared draft', () => {
     }
   });
 
+  it.each([
+    { label: 'an inline username', destination: 'main', username: 'Sam', inline: true, expected: 'Ask @Sam before sending' },
+    { label: 'a mention-only paragraph', destination: 'named', username: 'Sam', inline: false, expected: '@Sam' },
+    { label: 'a display name without a username', destination: 'named', username: undefined, inline: false, expected: '@[Sam Rivera]' },
+  ])('preserves $label as plain text in a $destination draft', async ({ destination, username, inline, expected }) => {
+    const { tenant, owner, tech } = await world();
+    const sourceConversation = await storeRow(owner);
+    const destinationConversationId = destination === 'main' ? null : await storeRow(owner);
+    const { userId } = await createUser(tenant);
+    const mentionNode = { type: 'mention', attrs: { userId, username, displayName: 'Sam Rivera' } };
+    const content = inline
+      ? [{ type: 'text', text: 'Ask ' }, mentionNode, { type: 'text', text: ' before sending' }]
+      : [mentionNode];
+    const note = JSON.stringify({ type: 'doc', content: [{ type: 'paragraph', content }] });
+    const source = await publishConversationMessage(appDb, tech, owner, sourceConversation, messageInput(note), null);
+
+    expect(await prepareConversationShare(appDb, tech, owner, {
+      sourceCommentId: source.commentId, destinationConversationId, expectedRevision: 0,
+    })).toBe(1);
+
+    const draft = await getConversationDraft(appDb, tech, owner, destinationConversationId);
+    expect(draft.payload?.content).toBe(expected);
+    expect(draft.payload?.content).not.toContain(userId);
+    expect(draft.payload?.content).not.toMatch(/<[^>]+>|"(?:mention|attrs)"/);
+  });
+
   it('prepares a named reply in the main stream and records only its edited native publication', async () => {
     const { tenant, owner, tech } = await world();
     const sourceConversation = await storeRow(owner);
