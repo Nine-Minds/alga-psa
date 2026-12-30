@@ -17,7 +17,7 @@ import {
   DomainVerificationResult,
   DnsRecord,
 } from '@alga-psa/types';
-import { onWireMessageIdFields } from '../onWireMessageId';
+import { onWireMessageIdFields, toBracketedMessageId } from '../onWireMessageId';
 
 interface ResendConfig {
   apiKey: string;
@@ -154,16 +154,15 @@ export class ResendEmailProvider implements IEmailProvider {
 
         // Resend relays through Amazon SES, which replaces our Message-ID. Record the on-wire id
         // under the shared contract (onWireMessageId.ts). Never throws and never retries the POST.
-        const onWire = onWireMessageIdFields(
-          getMessageIdHeader(message.headers),
-          await this.resolveOnWireMessageId(response.data, message.singleAttempt)
-        );
+        const actualId = await this.resolveOnWireMessageId(response.data, message.singleAttempt);
+        const onWire = onWireMessageIdFields(getMessageIdHeader(message.headers), actualId);
+        const rfcMessageId = message.singleAttempt ? toBracketedMessageId(actualId) : onWire.rfcMessageId;
 
         return {
           success: true,
           messageId: response.data.id,
           providerMessageId: response.data.id,
-          ...(onWire.rfcMessageId ? { rfcMessageId: onWire.rfcMessageId } : {}),
+          ...(rfcMessageId ? { rfcMessageId } : {}),
           providerId: this.providerId,
           providerType: this.providerType,
           metadata: {

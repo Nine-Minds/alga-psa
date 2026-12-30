@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { createHash, randomUUID } from 'node:crypto';
 import knexFactory, { type Knex } from 'knex';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -1522,6 +1524,100 @@ describe('S23 committed email delivery', () => {
     await reconcileEmailConversationSends(app, () => f.storage, f.tenant);
     expect(transport).toHaveBeenCalledTimes(1);
     expect(smtp.messages).toHaveLength(1);
+  });
+
+  it.each([200, 500])('reconciles a delayed Resend wire ID after an initial GET with HTTP %s', async (initialStatus) => {
+    const f = await sendFixture();
+    const neighbour = await fixture();
+    const providerId = randomUUID();
+    const firstId = randomUUID();
+    const secondId = randomUUID();
+    const actual = '<first-wire@resend.example.test>';
+    const posts: Array<{ headers: Record<string, string> }> = [];
+    const lookups: string[] = [];
+    let firstWireId: string | null = null;
+    const relay = createServer(async (request, response) => {
+      response.setHeader('content-type', 'application/json');
+      if (request.headers.authorization !== 'Bearer re_test_s23') {
+        response.writeHead(401).end('{}');
+      } else if (request.method === 'POST' && request.url === '/emails') {
+        const chunks: Buffer[] = [];
+        for await (const chunk of request) chunks.push(chunk);
+        posts.push(JSON.parse(Buffer.concat(chunks).toString()));
+        response.end(JSON.stringify(posts.length === 1 ? { id: firstId } : {
+          id: secondId, message_id: '<second-wire@resend.example.test>',
+        }));
+      } else if (request.method === 'GET' && request.url === `/emails/${firstId}`) {
+        lookups.push(firstId);
+        response.writeHead(lookups.length === 1 ? initialStatus : 200)
+          .end(JSON.stringify({ message_id: firstWireId }));
+      } else if (request.method === 'GET' && request.url === '/domains') {
+        response.end('{}');
+      } else {
+        response.writeHead(404).end('{}');
+      }
+    });
+    await new Promise<void>((resolve) => relay.listen(0, '127.0.0.1', resolve));
+    try {
+      const baseUrl = `http://127.0.0.1:${(relay.address() as AddressInfo).port}`;
+      await f.table('tenant_email_settings').update({
+        email_provider: 'resend',
+        provider_configs: JSON.stringify([{
+          providerId, providerType: 'resend', isEnabled: true, config: { baseUrl, apiKey: 're_test_s23' },
+        }]),
+      });
+      await f.table('email_domains').insert({ tenant: f.tenant, domain_name: 'example.test', status: 'verified' });
+      const nativeState = () => Promise.all([
+        f.table('email_sending_logs'), f.table('email_reply_tokens'),
+        f.table('tickets').where({ ticket_id: f.ticketId }).first('email_metadata'),
+      ]);
+      const before = await nativeState();
+      const first = await confirmNew(f);
+      const operation = () => f.table(operations).where({ operation_id: first.operationId });
+      const channel = () => f.table(channels).where({ conversation_id: f.conversationId }).first();
+      expect(await deliver(f, first)).toEqual({ status: 'sent' });
+      expect(await operation().first()).toMatchObject({
+        state: 'sent', resend_provider_id: providerId, resend_email_id: firstId,
+        resend_wire_check_at: expect.any(Date),
+      });
+      expect(await channel()).toMatchObject({ root_message_id: null, reference_chain: [] });
+      expect(posts[0].headers['Message-ID']).toMatch(/^<alga-tc1\./);
+
+      await f.save(2, { ...f.payload, content: 'Follow-up' });
+      const followup = await f.prepare(3);
+      await f.confirm(followup);
+      expect(await deliver(f, followup)).toEqual({ status: 'pending' });
+
+      const sweep = (tenant: string = f.tenant) => reconcileEmailConversationSends(app, () => f.storage, tenant);
+      const makeDue = () => operation().update({ resend_wire_check_at: new Date(0) });
+      await makeDue();
+      await sweep(neighbour.tenant);
+      expect(lookups).toEqual([firstId]);
+      await sweep();
+      expect(lookups).toEqual([firstId, firstId]);
+      expect(await channel()).toMatchObject({ root_message_id: null, reference_chain: [] });
+      expect(await deliver(f, first)).toEqual({ status: 'sent' });
+      expect(posts).toHaveLength(1);
+
+      firstWireId = actual;
+      await makeDue();
+      await Promise.all([sweep(), sweep()]);
+      await sweep();
+      expect(lookups).toEqual([firstId, firstId, firstId]);
+      expect(posts).toHaveLength(2);
+      expect(posts[1].headers).toMatchObject({ 'In-Reply-To': actual, References: actual });
+      expect(await channel()).toMatchObject({
+        root_message_id: actual, reference_chain: [actual, '<second-wire@resend.example.test>'],
+      });
+      expect(await operation().first()).toMatchObject({ resend_email_id: firstId, resend_wire_check_at: null });
+      expect(await f.table(routes).where({ operation_id: first.operationId }).orderBy('issued', 'desc'))
+        .toMatchObject([{ issued: true }, {
+          issued: false, mailbox_id: f.sender.mailboxId, message_id: actual.slice(1, -1),
+        }]);
+      expect(await nativeState()).toEqual(before);
+    } finally {
+      await new Promise<void>((resolve, reject) => relay.close((error) => error ? reject(error) : resolve()));
+    }
   });
 
   it('T022 keeps an accepted but unfinalized claim and routing evidence, then marks it unknown without resending', async () => {

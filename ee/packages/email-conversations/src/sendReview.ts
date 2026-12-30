@@ -76,6 +76,9 @@ export interface Operation {
   state: 'reviewed' | 'pending' | 'sending' | 'sent' | 'failed' | 'superseded';
   outcome_unknown: boolean;
   failure_code: string | null;
+  resend_provider_id: string | null;
+  resend_email_id: string | null;
+  resend_wire_check_at: Date | null;
   comment_id: string | null;
   thread_id: string | null;
 }

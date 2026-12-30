@@ -17,6 +17,7 @@ import { CHANNELS } from './storage';
 const ROUTES = 'email_conversation_outbound_routes';
 const ABANDONED_AFTER_MS = 15 * 60_000;
 const BATCH_SIZE = 50;
+const RESEND_WIRE_POLL_MS = 60_000;
 
 type TransportResult = Awaited<ReturnType<TenantEmailService['sendPreparedEmailOnce']>>;
 type FailureCode = Extract<TransportResult, { status: 'failed' }>['code']
@@ -74,9 +75,72 @@ function issuedMessageId(from: string): string {
   return `${TICKET_CONVERSATION_MESSAGE_ID_PREFIX}${randomUUID()}@${from.split('@').at(-1)!.toLowerCase()}`;
 }
 
-function wireMessageId(raw: string | undefined, issued: string): string {
+function wireMessageId(raw: string | null | undefined): string | null {
   const id = normalizeRfc822MessageId(raw);
-  return id && /^[^\s<>@:\x00-\x1f\x7f]+@[a-z0-9.-]+$/.test(id) && id.length <= 998 ? id : issued;
+  return id && /^[^\s<>@:\x00-\x1f\x7f]+@[a-z0-9.-]+$/.test(id) && id.length <= 998 ? id : null;
+}
+
+type OutboundRoute = {
+  tenant: string;
+  conversation_id: string;
+  operation_id: string;
+  mailbox_id: string;
+  message_id: string;
+  issued: boolean;
+};
+
+/** The caller holds the channel lock. An alias collision leaves the thread untouched. */
+async function appendWireReference(
+  trx: Knex.Transaction, route: OutboundRoute, channel: NonNullable<Awaited<ReturnType<typeof lockChannel>>>,
+  onWire: string, now: Date,
+): Promise<boolean> {
+  const scoped = tenantDb(trx, route.tenant);
+  if (onWire !== route.message_id) {
+    const inserted = await scoped.table(ROUTES).insert({
+      tenant: route.tenant, conversation_id: route.conversation_id, operation_id: route.operation_id,
+      mailbox_id: route.mailbox_id, message_id: onWire, issued: false, reply_token_hash: null, created_at: now,
+    }).onConflict(['tenant', 'message_id']).ignore().returning('message_id');
+    if (!inserted.length) return false;
+  }
+  const messageId = `<${onWire}>`;
+  await scoped.table(CHANNELS).where({ conversation_id: route.conversation_id }).update({
+    root_message_id: channel.root_message_id ?? messageId,
+    reference_chain: [...channel.reference_chain, messageId],
+    revision: channel.revision + 1,
+    updated_at: now,
+  });
+  return true;
+}
+
+function blockingOperations(db: Knex, tenant: string) {
+  return operations(db, tenant).where((query) =>
+    query.where({ state: 'sending' }).orWhereNotNull('resend_wire_check_at'));
+}
+
+/** Claim a lookup slot before GET so concurrent sweepers do not all poll the same receipt. */
+async function recoverResendWireId(db: Knex, tenant: string, operation: Operation, due: Date) {
+  const { operation_id, conversation_id, resend_provider_id, resend_email_id } = operation;
+  if (!resend_provider_id || !resend_email_id) return;
+  const waiting = (connection: Knex) => operations(connection, tenant).where({
+    operation_id, state: 'sent', resend_provider_id, resend_email_id,
+  }).whereNotNull('resend_wire_check_at');
+  const claimed = await waiting(db).where('resend_wire_check_at', '<=', due)
+    .update({ resend_wire_check_at: new Date(Date.now() + RESEND_WIRE_POLL_MS) });
+  if (!claimed) return;
+  const onWire = wireMessageId(await TenantEmailService.getInstance(tenant)
+    .retrieveResendMessageId(db, resend_provider_id, resend_email_id));
+  if (!onWire) return;
+
+  await db.transaction(async (trx) => {
+    const channel = await lockChannel(trx, tenant, conversation_id);
+    if (!channel || !await waiting(trx).first('operation_id')) return;
+    const route = await tenantDb(trx, tenant).table<OutboundRoute>(ROUTES)
+      .where({ operation_id, conversation_id, mailbox_id: channel.mailbox_id, issued: true }).first();
+    const now = new Date();
+    if (route && await appendWireReference(trx, route, channel, onWire, now)) {
+      await waiting(trx).update({ resend_wire_check_at: null, updated_at: now });
+    }
+  });
 }
 
 /** The operation is the delivery ledger. Only a committed pending row can claim.
@@ -100,8 +164,8 @@ export async function deliverEmailConversationSend(
   const claim = await db.transaction(async (trx) => {
     const channel = await lockChannel(trx, tenant, candidate.conversation_id);
     if (!channel) return;
-    const scoped = operations(trx, tenant);
-    if (await scoped.where({ conversation_id: candidate.conversation_id, state: 'sending' }).first('operation_id')) return;
+    if (await blockingOperations(trx, tenant).where({ conversation_id: candidate.conversation_id })
+      .first('operation_id')) return;
     const [operation] = await operations(trx, tenant).where({
       operation_id: operationId, state: 'pending', outcome_unknown: false,
     }).update({ state: 'sending', updated_at: new Date() }).returning('*');
@@ -195,25 +259,23 @@ export async function deliverEmailConversationSend(
     const current = await lockChannel(trx, tenant, operation.conversation_id);
     if (!current || !await active(trx).first('operation_id')) return { status: 'unknown' };
     const now = new Date();
-    const onWire = wireMessageId(result.rfcMessageId, issued);
-    if (onWire !== issued) {
-      const inserted = await tenantDb(trx, tenant).table(ROUTES).insert({
-        ...route, message_id: onWire, issued: false, reply_token_hash: null, created_at: now,
-      }).onConflict(['tenant', 'message_id']).ignore().returning('message_id');
-      if (!inserted.length) {
-        // Conflicting relay evidence cannot become a reference for this channel.
-        await active(trx).update({ outcome_unknown: true, updated_at: now });
-        return { status: 'unknown' };
-      }
+    const resend = envelope.transport === 'resend';
+    const onWire = wireMessageId(result.rfcMessageId) ?? (resend ? null : issued);
+    const recorded = onWire !== null && await appendWireReference(trx, route, current, onWire, now);
+    if (!resend && !recorded) {
+      await active(trx).update({ outcome_unknown: true, updated_at: now });
+      return { status: 'unknown' };
     }
-    const messageId = `<${onWire}>`;
-    await tenantDb(trx, tenant).table(CHANNELS).where({ conversation_id: operation.conversation_id }).update({
-      root_message_id: current.root_message_id ?? messageId,
-      reference_chain: [...current.reference_chain, messageId],
-      revision: current.revision + 1,
-      updated_at: now,
+    // Acceptance is final even if Resend has not published its wire ID yet.
+    // Hold follow-ups until recovery appends the real ID under the channel lock.
+    await active(trx).update({
+      state: 'sent', outcome_unknown: false, updated_at: now,
+      ...(resend ? {
+        resend_provider_id: result.providerId,
+        resend_email_id: result.providerMessageId || null,
+        resend_wire_check_at: recorded ? null : new Date(now.getTime() + RESEND_WIRE_POLL_MS),
+      } : {}),
     });
-    await active(trx).update({ state: 'sent', outcome_unknown: false, updated_at: now });
     return { status: 'sent' };
   });
 }
@@ -224,15 +286,27 @@ export async function reconcileEmailConversationSends(
 ): Promise<void> {
   if (!isEnterprise) return;
   if (db.isTransaction) throw new Error('Email delivery recovery requires a database connection');
+  const due = new Date();
   const tenants = tenantId ? [{ tenant: tenantId }] : await tenantDb(db, '__email_conversation_recovery__')
     .unscoped(OPERATIONS, 'Discover tenants with pending or abandoned email conversation sends')
-    .where((query) => query.where({ state: 'pending' }).orWhere({ state: 'sending', outcome_unknown: false }))
+    .where((query) => query.where({ state: 'pending' }).orWhere({ state: 'sending', outcome_unknown: false })
+      .orWhere('resend_wire_check_at', '<=', due))
     .distinct('tenant');
   for (const { tenant } of tenants) {
     try {
       await setUnknown(db, tenant);
       if (!await isAvailable(tenant)) continue;
-      const inFlight = operations(db, tenant).where({ state: 'sending' }).select('conversation_id');
+      const receipts = await operations(db, tenant).where({ state: 'sent' })
+        .whereNotNull('resend_email_id').where('resend_wire_check_at', '<=', due)
+        .orderBy('resend_wire_check_at').orderBy('operation_id').limit(5);
+      for (const receipt of receipts) {
+        try {
+          await recoverResendWireId(db, tenant, receipt, due);
+        } catch {
+          console.error('Resend Message-ID recovery failed', { tenant, operationId: receipt.operation_id });
+        }
+      }
+      const inFlight = blockingOperations(db, tenant).select('conversation_id');
       const pending = await operations(db, tenant).where({ state: 'pending', outcome_unknown: false })
         .whereNotIn('conversation_id', inFlight)
         .orderBy('updated_at').orderBy('operation_id').limit(BATCH_SIZE).select('operation_id');
