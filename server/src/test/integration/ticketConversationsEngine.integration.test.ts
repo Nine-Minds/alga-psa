@@ -2894,7 +2894,7 @@ const documentRows = (tenant: string) => Promise.all(documentTables.map((table) 
 describe('T020: sharing into a private prepared draft', () => {
   const lineage = (tenant: string) => db('conversation_lineage').where({ tenant });
 
-  it('discovers and downloads a main-stream copy for a seat with no readable named conversations', async () => {
+  it('discovers and downloads a main-stream copy for a seat with read scope and no write allocation', async ({ onTestFinished }) => {
     const { tenant, clientId, tech } = await world();
     const boardId = await createBoard(tenant);
     const owner = await createTicket(tenant, clientId, boardId);
@@ -2917,7 +2917,15 @@ describe('T020: sharing into a private prepared draft', () => {
     expect(await consumePreparedTicketConversationDraft(ticketId, { revision, commentId: reply }))
       .toEqual({ ok: true, result: null });
 
+    // The review fixture has an active client/board assignment without a backing allocation.
+    // Install the same mutation gate as the server so read and update authority differ.
+    const { registerCoManagedSeatWriteAdmission } = await import('@alga-psa/co-managed/seatWriteAdmission');
+    registerCoManagedSeatWriteAdmission();
+    onTestFinished(resetMutationAdmissionGate);
+
     const files = [{ fileId: copyId, fileName: 'published bytes.txt', size: 15 }];
+    const readFile = (fileId: string) => downloadConversationFile(new Request('http://localhost/file'),
+      { params: Promise.resolve({ fileId }) });
     const expectHints = async () => {
       expect(await findCommentsByTicketId(ticketId)).toEqual([
         expect.objectContaining({ comment_id: ordinary, has_published_share_files: false }),
@@ -2929,22 +2937,32 @@ describe('T020: sharing into a private prepared draft', () => {
     expect(await listTicketConversationShareDetails(ticketId, [ordinary, reply])).toEqual({
       ok: true, result: { [reply]: { files, origin: expect.objectContaining({ sourceCommentId, sourceConversationId: privateConversation }) } },
     });
+    for (const fileId of [copyId, original.file_id]) {
+      const download = await readFile(fileId);
+      expect(download.status).toBe(200);
+      expect(await download.text()).toBe('published bytes');
+    }
 
     signIn(seat);
     expect(await listTicketConversations(ticketId)).toEqual([]);
     await expectHints();
     const details = await listTicketConversationShareDetails(ticketId, [ordinary, reply, sourceCommentId]);
-    expect(details).toEqual({ ok: true, result: { [reply]: { files, origin: null } } });
-    const readFile = (fileId: string) => downloadConversationFile(new Request('http://localhost/file'),
-      { params: Promise.resolve({ fileId }) });
     const download = await readFile(copyId);
-    expect(download.status).toBe(200);
+    expect({ details, downloadStatus: download.status }).toEqual({
+      details: { ok: true, result: { [reply]: { files, origin: null } } },
+      downloadStatus: 200,
+    });
     expect(await download.text()).toBe('published bytes');
     expect((await readFile(original.file_id)).status).toBe(404);
+    await expect(getConversationDraft(appDb, seat, owner, null))
+      .rejects.toMatchObject({ code: 'CONVERSATION_NOT_FOUND' });
 
-    signIn(await makeSeat(tenant, await createClient(tenant), boardId));
-    expect(await listTicketConversationShareDetails(ticketId, [reply])).toEqual({ ok: true, result: {} });
-    expect((await readFile(copyId)).status).toBe(404);
+    await db('users').where({ tenant, user_id: seat.userId }).update({ is_inactive: true });
+    for (const denied of [seat, await makeSeat(tenant, await createClient(tenant), boardId), (await world()).tech]) {
+      signIn(denied);
+      expect(await listTicketConversationShareDetails(ticketId, [reply])).toEqual({ ok: true, result: {} });
+      expect((await readFile(copyId)).status).toBe(404);
+    }
 
     signIn(tech);
     setFlag(false);
