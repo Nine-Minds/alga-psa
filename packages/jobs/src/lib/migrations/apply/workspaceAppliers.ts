@@ -106,6 +106,11 @@ class WorkspaceApplier implements EntityApplier {
       else if (field.kind === 'json') native[nativeColumn] = nativeJson(value, info[nativeColumn]?.type);
       else native[nativeColumn] = composedTexts(this.entityType).includes(column) ? await nativeText(trx, context, value) : value;
     }
+    // AMP carries client visibility. Use the backfill's visibility defaults
+    // without inferring shared IT access from the import actor.
+    if ((this.entityType === 'documents' || this.entityType === 'document_folders') && info.audience) {
+      native.audience = native.is_client_visible === true ? 'requester' : 'organization_private';
+    }
     // Created/updated metadata is retained; operational clocks and provider identities are never inferred.
     if (payload.created_at != null) native.created_at = payload.created_at;
     if (payload.updated_at != null) native.updated_at = payload.updated_at;
