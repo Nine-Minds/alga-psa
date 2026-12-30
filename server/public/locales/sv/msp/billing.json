@@ -1100,7 +1100,7 @@
       "invalidRefundPayload": "Kontrollera den ursprungliga betalningsreferensen och återbetalningsuppgifterna innan du försöker igen.",
       "openDispute": "Lös den öppna AlgaPay-tvisten innan du gör en justering.",
       "invalidSubmission": "Kontrollera justeringens uppgifter och ange en giltig anledning.",
-      "staleQuote": "Förhandsvisningen av justeringen har ändrats. Uppdatera den och kontrollera de nya beloppen.",
+      "staleQuote": "Förhandsvisningen av justeringen har ändrats.",
       "submissionConflict": "Den här inskickningsnyckeln har redan använts för en annan justering.",
       "submissionFailed": "Det gick inte att reservera justeringen. Försök igen med samma inskickningsnyckel.",
       "title": "Refund or Issue Credit",

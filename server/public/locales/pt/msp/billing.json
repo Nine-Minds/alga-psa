@@ -1100,7 +1100,7 @@
       "invalidRefundPayload": "Revise a referência do pagamento original e os detalhes do reembolso antes de tentar novamente.",
       "openDispute": "Resolva a contestação aberta no AlgaPay antes de fazer um ajuste.",
       "invalidSubmission": "Confira os dados do ajuste e informe um motivo válido.",
-      "staleQuote": "A prévia do ajuste mudou. Atualize-a e confira os novos valores.",
+      "staleQuote": "A prévia do ajuste mudou.",
       "submissionConflict": "Esta chave de envio já foi usada para outro ajuste.",
       "submissionFailed": "Não foi possível reservar o ajuste. Tente novamente com a mesma chave de envio.",
       "title": "Refund or Issue Credit",

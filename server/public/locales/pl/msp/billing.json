@@ -1100,7 +1100,7 @@
       "invalidRefundPayload": "Sprawdź identyfikator pierwotnej płatności i dane zwrotu przed ponowną próbą.",
       "openDispute": "Rozwiąż otwarty spór w AlgaPay przed wprowadzeniem korekty.",
       "invalidSubmission": "Sprawdź dane korekty i podaj prawidłowy powód.",
-      "staleQuote": "Podgląd korekty uległ zmianie. Odśwież go i sprawdź nowe kwoty.",
+      "staleQuote": "Podgląd korekty uległ zmianie.",
       "submissionConflict": "Tego klucza zgłoszenia użyto już w innej korekcie.",
       "submissionFailed": "Nie udało się zarezerwować korekty. Spróbuj ponownie z tym samym kluczem zgłoszenia.",
       "title": "Refund or Issue Credit",

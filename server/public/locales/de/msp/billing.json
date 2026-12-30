@@ -1100,7 +1100,7 @@
       "invalidRefundPayload": "Prüfen Sie die ursprüngliche Zahlungsreferenz und die Rückzahlungsdetails, bevor Sie es erneut versuchen.",
       "openDispute": "Klären Sie den offenen AlgaPay-Zahlungskonflikt, bevor Sie eine Korrektur vornehmen.",
       "invalidSubmission": "Prüfen Sie die Angaben zur Korrektur und geben Sie einen gültigen Grund an.",
-      "staleQuote": "Die Vorschau der Korrektur hat sich geändert. Aktualisieren Sie sie und prüfen Sie die neuen Beträge.",
+      "staleQuote": "Die Vorschau der Korrektur hat sich geändert.",
       "submissionConflict": "Dieser Einreichungsschlüssel wurde bereits für eine andere Korrektur verwendet.",
       "submissionFailed": "Die Korrektur konnte nicht reserviert werden. Versuchen Sie es erneut mit demselben Einreichungsschlüssel.",
       "title": "Refund or Issue Credit",

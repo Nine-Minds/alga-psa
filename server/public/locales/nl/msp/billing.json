@@ -1100,7 +1100,7 @@
       "invalidRefundPayload": "Controleer de oorspronkelijke betalingsreferentie en de terugbetalingsgegevens voordat u het opnieuw probeert.",
       "openDispute": "Los het openstaande AlgaPay-geschil op voordat u een correctie uitvoert.",
       "invalidSubmission": "Controleer de gegevens van de correctie en geef een geldige reden op.",
-      "staleQuote": "Het voorbeeld van de correctie is gewijzigd. Vernieuw het en controleer de nieuwe bedragen.",
+      "staleQuote": "Het voorbeeld van de correctie is gewijzigd.",
       "submissionConflict": "Deze indieningssleutel is al gebruikt voor een andere correctie.",
       "submissionFailed": "De correctie kon niet worden gereserveerd. Probeer het opnieuw met dezelfde indieningssleutel.",
       "title": "Refund or Issue Credit",

@@ -1100,7 +1100,7 @@
       "invalidRefundPayload": "Controlla il riferimento del pagamento originale e i dettagli del rimborso prima di riprovare.",
       "openDispute": "Risolvi la contestazione aperta in AlgaPay prima di effettuare una rettifica.",
       "invalidSubmission": "Controlla i dati della rettifica e inserisci un motivo valido.",
-      "staleQuote": "L’anteprima della rettifica è cambiata. Aggiornala e verifica i nuovi importi.",
+      "staleQuote": "L’anteprima della rettifica è cambiata.",
       "submissionConflict": "Questa chiave di invio è già stata usata per un’altra rettifica.",
       "submissionFailed": "Non è stato possibile riservare la rettifica. Riprova con la stessa chiave di invio.",
       "title": "Refund or Issue Credit",

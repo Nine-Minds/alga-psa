@@ -1100,7 +1100,7 @@
       "invalidRefundPayload": "Vérifiez la référence du paiement d’origine et les détails du remboursement avant de réessayer.",
       "openDispute": "Résolvez le litige AlgaPay ouvert avant d’effectuer un ajustement.",
       "invalidSubmission": "Vérifiez les détails de l’ajustement et indiquez un motif valide.",
-      "staleQuote": "L’aperçu de l’ajustement a changé. Actualisez-le et vérifiez les nouveaux montants.",
+      "staleQuote": "L’aperçu de l’ajustement a changé.",
       "submissionConflict": "Cette clé de soumission a déjà été utilisée pour un autre ajustement.",
       "submissionFailed": "Impossible de réserver l’ajustement. Réessayez avec la même clé de soumission.",
       "title": "Rembourser ou émettre un avoir",

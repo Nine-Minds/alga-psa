@@ -162,6 +162,8 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
   const [recovery, setRecovery] = useState<{ restore?: ReviewedAdjustment }>();
   const [draft, setDraft] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [checkingReceipt, setCheckingReceipt] = useState(Boolean(submissionKey));
+  const [receiptRefreshMissed, setReceiptRefreshMissed] = useState(false);
   const inFlight = useRef(false);
   const readVersion = useRef(0);
   const conflicted = useRef(false);
@@ -169,6 +171,7 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
   const phaseHeading = useRef<HTMLHeadingElement>(null);
   const invoiceId = settlement.source.invoiceId;
   const showReceipt = Boolean(submissionKey && !recovery);
+  const actionsBusy = busy || checkingReceipt;
 
   function notifyReservation() {
     if (notified.current) return;
@@ -178,6 +181,7 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
 
   async function checkReceipt(key: string, retrying = false) {
     const version = ++readVersion.current;
+    setCheckingReceipt(true);
     try {
       const result = await readAlgaPayAdjustmentAction({ invoiceId, submissionKey: key });
       if (readVersion.current !== version) return false;
@@ -192,13 +196,14 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
       }
     } catch {
       // Read failures leave the original submission locator in place.
+    } finally {
+      if (readVersion.current === version) setCheckingReceipt(false);
     }
     return false;
   }
 
   useEffect(() => {
-    const key = storedKey(slot);
-    if (key) void checkReceipt(key);
+    if (submissionKey) void checkReceipt(submissionKey);
     // Read the original key when this allocation is opened.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slot]);
@@ -223,6 +228,7 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
     inFlight.current = true;
     setBusy(true);
     setMessage(undefined);
+    setReceiptRefreshMissed(false);
     const key = payload.submissionKey;
     try {
       if (retry && await checkReceipt(key, true)) return;
@@ -297,13 +303,12 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
         <div><dt>{label('paymentMethod')}</dt><dd>{paymentMethod(settlement, label)}</dd></div>
         <div><dt>{label('paymentStatus')}</dt><dd>{label('settled')}</dd></div>
       </dl>
-      {message && <p role="alert" className="text-sm text-destructive">{message}</p>}
+      {message && !checkingReceipt && <p role="alert" className="text-sm text-destructive">{message}</p>}
       <div hidden={showReceipt}>
         <AlgaPayAdjustmentEditor key={draft} id={id} settlement={settlement} locale={locale} restore={recovery?.restore} onConfirm={confirm} />
       </div>
       <section className="space-y-3">
-        {recovery && <p role="status">{label('recoveryUsesOriginalKey')}</p>}
-        {submissionKey && <h3 tabIndex={-1} ref={phaseHeading} className="font-semibold">{label('receipt')}</h3>}
+        {showReceipt && <h3 tabIndex={-1} ref={phaseHeading} className="font-semibold">{label('receipt')}</h3>}
         <div role="status" aria-live="polite" aria-atomic="true">
           {receipt ? (
             <>
@@ -319,30 +324,33 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
               ))}</ul>
               <p>{label('accounting')} · {label('accountingUnavailable')}</p>
             </>
-          ) : submissionKey && <p>{label(busy ? 'checkingSubmission' : 'awaitingReceipt')}</p>}
+          ) : recovery ? (
+            <p>{label('recoveryUsesOriginalKey')}</p>
+          ) : showReceipt && (
+            actionsBusy ? <p>{label('checkingSubmission')}</p>
+              : !message && <p>{label('awaitingReceipt')}</p>
+          )}
         </div>
-        {submissionKey && <div className="flex flex-wrap gap-2">
-          <Button id={`refresh-adjustment-${id}`} variant="outline" disabled={busy} onClick={async () => {
-            setBusy(true);
-            const found = await checkReceipt(submissionKey);
-            if (!found) setMessage(current => current ?? label('awaitingReceipt'));
-            setBusy(false);
+        {submissionKey && showReceipt && <div className="flex flex-wrap gap-2">
+          <Button id={`refresh-adjustment-${id}`} variant="outline" disabled={actionsBusy} onClick={async () => {
+            setReceiptRefreshMissed(!await checkReceipt(submissionKey));
           }}>
             {label('refreshReceipt')}
           </Button>
-          {!receipt && !reservation && !recovery && (!retry || message) && (
-            <Button id={`recover-draft-${id}`} disabled={busy} onClick={() => {
+          {!receipt && !reservation && (!retry || message || receiptRefreshMissed) && (
+            <Button id={`recover-draft-${id}`} disabled={actionsBusy} onClick={() => {
+              setMessage(undefined);
               setRecovery({ restore: retry });
               setDraft(value => value + 1);
             }}>
               {label('recoverDraft')}
             </Button>
           )}
-          {retry && !recovery && <Button id={`retry-adjustment-${id}`} disabled={busy} onClick={() => void send(retry, true)}>
+          {retry && <Button id={`retry-adjustment-${id}`} disabled={actionsBusy} onClick={() => void send(retry, true)}>
             {label('retrySubmission')}
           </Button>}
           {receipt?.outcome === 'complete' && (
-            <Button id={`new-adjustment-${id}`} variant="outline" disabled={busy} onClick={async () => {
+            <Button id={`new-adjustment-${id}`} variant="outline" disabled={actionsBusy} onClick={async () => {
               if (inFlight.current) return;
               inFlight.current = true;
               setBusy(true);

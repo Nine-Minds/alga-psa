@@ -1100,7 +1100,7 @@
       "invalidRefundPayload": "Gaan die oorspronklike betaalverwysing en terugbetalingsbesonderhede na voordat jy weer probeer.",
       "openDispute": "Los die oop AlgaPay-dispuut op voordat jy ’n aanpassing maak.",
       "invalidSubmission": "Kontroleer die aansuiwering se besonderhede en gee ’n geldige rede.",
-      "staleQuote": "Die aansuiweringskwotasie het verander. Verfris dit en gaan die nuwe bedrae na.",
+      "staleQuote": "Die aansuiweringskwotasie het verander.",
       "submissionConflict": "Hierdie indieningsleutel is reeds vir ’n ander aansuiwering gebruik.",
       "submissionFailed": "Die aansuiwering kon nie gereserveer word nie. Probeer weer met dieselfde indieningsleutel.",
       "title": "Refund or Issue Credit",

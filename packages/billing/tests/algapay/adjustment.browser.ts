@@ -126,6 +126,7 @@ async function mount(options: {
   const mode = options.modes ?? ['refund', 'repayment', 'credit', 'split'];
   let delayQuote: Promise<void> | undefined;
   let delaySubmit: Promise<void> | undefined;
+  let delayRead: Promise<void> | undefined;
   let mapping = true;
   let remaining = sourceLine.gross;
 
@@ -223,6 +224,9 @@ async function mount(options: {
       } });
     }
     if (action === 'read') {
+      const hold = delayRead;
+      delayRead = undefined;
+      await hold;
       if (!accepted || (input as { submissionKey: string }).submissionKey !== accepted.submissionKey) return route.fulfill({ json: { kind: 'rejected' } });
       const current = accepted;
       const legs = [{ kind: 'cash', state: cashState, amount: current.cash }, {
@@ -268,6 +272,11 @@ async function mount(options: {
       let release!: () => void;
       const pending = new Promise<void>(resolve => { release = resolve; });
       delayQuote = pending;
+      return release;
+    },
+    holdRead() {
+      let release!: () => void;
+      delayRead = new Promise<void>(resolve => { release = resolve; });
       return release;
     },
     holdSubmit() {
@@ -498,6 +507,9 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
       await confirm.evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
       await browserExpect(page.getByRole('alert')).toContainText('quote has changed');
       await browserExpect(confirm).toBeVisible();
+      const dialog = page.getByRole('dialog');
+      await browserExpect(dialog.getByRole('status').filter({ hasText: 'Recovery uses the original submission key' })).toBeVisible();
+      expect(await dialog.ariaSnapshot()).not.toMatch(/The outcome is unknown|Checking the submission|Refresh receipt|Refresh it/);
       await capture(page, surface, 'stale-reconfirm');
       expect(calls.filter(call => call.action === 'submit')).toHaveLength(1);
       await confirm.click();
@@ -538,8 +550,12 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
       await page.getByRole('button', { name: 'Confirm adjustment' }).click();
       await browserExpect(page.getByRole('alert')).toContainText('No confirmation');
       await page.reload();
-      await open(page);
-      await page.getByRole('button', { name: 'Retry same submission' }).click();
+      const dialog = await open(page);
+      await browserExpect(dialog.getByRole('status')).toContainText('The outcome is unknown');
+      await browserExpect(dialog.getByRole('button', { name: 'Re-enter adjustment details' })).toHaveCount(0);
+      await dialog.getByRole('button', { name: 'Refresh receipt' }).click();
+      await browserExpect(dialog.getByRole('button', { name: 'Re-enter adjustment details' })).toBeEnabled();
+      await dialog.getByRole('button', { name: 'Retry same submission' }).click();
       await browserExpect(page.getByText('Pending fulfillment')).toBeVisible();
       const submissions = calls.filter(call => call.action === 'submit');
       expect(submissions).toHaveLength(2);
@@ -590,9 +606,28 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
       await fixture.page.getByRole('button', { name: 'Confirm adjustment' }).click();
       await browserExpect(fixture.page.getByRole('alert')).toContainText('No confirmation');
       const page = await fixture.reopen();
-      await open(page);
+      const releaseLookup = fixture.holdRead();
+      const recoveryDialog = await open(page);
+      try {
+        await browserExpect(recoveryDialog.getByRole('status')).toContainText('Checking the submission…');
+        expect(await recoveryDialog.ariaSnapshot()).not.toContain('The outcome is unknown');
+        await browserExpect(recoveryDialog.getByRole('button', { name: 'Re-enter adjustment details' })).toBeDisabled();
+        if (late) await capture(page, surface, 'race-checking-receipt');
+      } finally { releaseLookup(); }
+      await browserExpect(recoveryDialog.getByRole('status')).toContainText('The outcome is unknown');
+      expect(await recoveryDialog.ariaSnapshot()).not.toContain('Checking the submission');
+      if (late) await capture(page, surface, 'race-awaiting-receipt');
+      const releaseRefresh = fixture.holdRead();
+      try {
+        await recoveryDialog.getByRole('button', { name: 'Refresh receipt' }).click();
+        await browserExpect(recoveryDialog.getByRole('status')).toContainText('Checking the submission…');
+        expect(await recoveryDialog.ariaSnapshot()).not.toContain('The outcome is unknown');
+      } finally { releaseRefresh(); }
+      await browserExpect(recoveryDialog.getByRole('status')).toContainText('The outcome is unknown');
       expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
-      await page.getByRole('button', { name: 'Re-enter adjustment details' }).click();
+      await recoveryDialog.getByRole('button', { name: 'Re-enter adjustment details' }).click();
+      await browserExpect(recoveryDialog.getByRole('status').filter({ hasText: 'Recovery uses the original submission key' })).toBeVisible();
+      expect(await recoveryDialog.ariaSnapshot()).not.toMatch(/The outcome is unknown|Checking the submission|Refresh receipt|Refresh it/);
       if (late) await capture(page, surface, 'race-reenter');
       await fillCustom(page, late ? 'repayment' : 'refund', 100);
       await page.getByRole('button', { name: 'Preview adjustment' }).click();
@@ -672,12 +707,14 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
       const checking = dialog.getByRole('status').filter({ hasText: 'Vérification de la demande…' });
       try {
         await browserExpect(checking).toHaveAttribute('aria-live', 'polite');
+        expect(await dialog.ariaSnapshot()).not.toContain('Le résultat est inconnu');
         expect(await checking.ariaSnapshot()).toMatch(/status:[\s\S]*Vérification de la demande…/);
         await browserExpect(dialog.getByRole('heading', { name: 'Reçu de l’ajustement' })).toBeFocused();
       } finally { release(); }
       await browserExpect(dialog.getByRole('alert')).toContainText('L’aperçu de l’ajustement a changé');
       await browserExpect(dialog.getByRole('status').filter({ hasText: 'La récupération utilise la clé d’origine' })).toBeVisible();
       await browserExpect(preview).toBeFocused();
+      expect(await dialog.ariaSnapshot()).not.toMatch(/Le résultat est inconnu|Vérification de la demande|Actualiser le reçu|Actualisez-le/);
       await capture(page, surface, 'fr-keyboard-stale');
       await tabTo(confirm);
       await page.keyboard.press('Enter');
@@ -687,6 +724,7 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
       expect(announcement).toMatch(/status:[\s\S]*Émettre un avoir · 150,50 USD[\s\S]*Exécution en attente/);
       await browserExpect(dialog.getByRole('heading', { name: 'Reçu de l’ajustement' })).toBeFocused();
       await browserExpect(dialog.getByRole('alert')).toHaveCount(0);
+      expect(await dialog.ariaSnapshot()).not.toMatch(/Le résultat est inconnu|Vérification de la demande|La récupération utilise la clé d’origine/);
       await capture(page, surface, 'fr-keyboard-receipt');
       const submissions = calls.filter(call => call.action === 'submit').map(call => call.input as AdjustmentSubmission);
       expect(submissions).toHaveLength(2);

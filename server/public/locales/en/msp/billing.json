@@ -1100,7 +1100,7 @@
       "invalidRefundPayload": "Review the original payment reference and refund details before trying again.",
       "openDispute": "Resolve the open AlgaPay dispute before making an adjustment.",
       "invalidSubmission": "Check the adjustment details and provide a valid reason.",
-      "staleQuote": "The adjustment quote has changed. Refresh it and review the updated amounts.",
+      "staleQuote": "The adjustment quote has changed.",
       "submissionConflict": "This submission key was already used for a different adjustment.",
       "submissionFailed": "The adjustment could not be reserved. Try again with the same submission key.",
       "title": "Refund or Issue Credit",
