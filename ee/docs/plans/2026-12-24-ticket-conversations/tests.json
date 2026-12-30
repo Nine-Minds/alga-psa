@@ -166,8 +166,8 @@
   },
   {
     "id": "T018",
-    "description": "Browser: create an internal conversation, post, switch, go back and forward, reload, open a message link, open All activity, and open a denied link",
-    "implemented": false,
+    "description": "Browser: create an internal conversation, post, switch, go back and forward, reload, open a message link, and follow Reply from All activity to both sources in Entry and Grid. Check native comment links and named isolation on shared tickets, and compare the neutral response for unknown, cross-ticket and simultaneously revoked destinations.",
+    "implemented": true,
     "featureIds": [
       "F040",
       "F041",

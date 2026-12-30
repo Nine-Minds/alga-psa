@@ -1,6 +1,6 @@
 'use client';
 
-import { lazy, Suspense, useCallback, useState } from 'react';
+import { lazy, Suspense, useCallback, useState, type RefObject } from 'react';
 import type { PartialBlock } from '@blocknote/core';
 import { formatBytes } from '@alga-psa/core/formatters';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -30,6 +30,11 @@ interface MessagesProps {
   onReply?: (commentId: string) => void;
   searchMentions: (query: string) => Promise<Array<{ user_id: string; display_name: string; username?: string | null; email: string }>>;
   onChanged: () => void;
+  /** The ticket stream behind a drawer may hold the same anchors, so a drawer prefixes its own. */
+  isInDrawer?: boolean;
+  /** The message a link opened, which the screen scrolls to and focuses through `anchor`. */
+  focusedId?: string | null;
+  anchor?: RefObject<HTMLLIElement | null>;
 }
 
 export function NamedConversationMessages({ messages, ...props }: MessagesProps) {
@@ -40,7 +45,7 @@ export function NamedConversationMessages({ messages, ...props }: MessagesProps)
   );
 }
 
-function Message({ id, message, userNames, writable, onReply, searchMentions, onChanged }:
+function Message({ id, message, userNames, writable, onReply, searchMentions, onChanged, isInDrawer, focusedId, anchor }:
   Omit<MessagesProps, 'messages'> & { message: TicketConversationViewMessage }) {
   const { t } = useTranslation('features/tickets');
   const { formatDate } = useFormatters();
@@ -88,9 +93,12 @@ function Message({ id, message, userNames, writable, onReply, searchMentions, on
   const react = (emoji: string) => void run('react', () => comments.toggleCommentReaction(commentId, emoji));
   const own = writable && message.isOwn === true;
   const reactions = message.reactions ?? [];
+  const focused = commentId === focusedId;
 
   return (
-    <li id={elementId} className="space-y-line py-list-row">
+    <li id={`${isInDrawer ? `${id}-` : ''}comment-${commentId}`} ref={focused ? anchor : undefined}
+      tabIndex={focused ? -1 : undefined} aria-current={focused ? 'true' : undefined}
+      className={`space-y-line py-list-row ${focused ? 'rounded ring-2 ring-primary' : ''}`}>
       <div className="flex flex-wrap items-baseline gap-toolbar">
         <span className="text-sm font-medium">{message.authorName || t('navigator.messages.unknownAuthor')}</span>
         <time className="text-xs text-muted-foreground" dateTime={message.created_at}>

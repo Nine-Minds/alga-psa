@@ -2647,6 +2647,7 @@
   },
   "backTo": {
     "previous": "Wstecz",
+    "ticket": "Wróć do zgłoszenia",
     "tickets": "Wróć do zgłoszeń",
     "cannedResponses": "Wróć do gotowych odpowiedzi",
     "ticketTemplates": "Wróć do szablonów zgłoszeń",

@@ -99,21 +99,31 @@ export class DraftSession {
   private operation: { revision: number; operationId: string } | null = null;
   private subscribers = new Set<() => void>();
   private listeners: DraftListeners = {};
-  private readonly unguard: () => void;
+  /** Leaves the registry and the leave guard. Null while the session is in neither. */
+  private drop: (() => void) | null = null;
 
   constructor(
     private api: DraftApi,
     private readonly ticketId: string,
     private readonly conversationId: string,
-    private readonly onIdle: () => void,
+    private readonly register: (session: DraftSession) => () => void,
   ) {
-    this.unguard = registerLeaveGuard(() => this.isUnsaved());
+    this.hold();
     void this.load();
   }
 
   readonly getState = () => this.state;
 
+  private hold() {
+    if (this.drop) return;
+    const unregister = this.register(this);
+    const unguard = registerLeaveGuard(() => this.isUnsaved());
+    this.drop = () => { unguard(); unregister(); };
+  }
+
   subscribe(listener: () => void): () => void {
+    // The load can finish, and the session count as idle, before its composer is on screen.
+    this.hold();
     this.subscribers.add(listener);
     return () => {
       this.subscribers.delete(listener);
@@ -503,8 +513,8 @@ export class DraftSession {
   private release() {
     if (this.subscribers.size > 0 || this.busy > 0 || this.timer || this.operation) return;
     if (this.state.uploading > 0 || this.state.conflict || this.state.saveFailed || this.isUnsaved()) return;
-    this.unguard();
-    this.onIdle();
+    this.drop?.();
+    this.drop = null;
   }
 }
 
@@ -513,12 +523,10 @@ const sessions = new Map<string, DraftSession>();
 /** The live session for this conversation, or a new one that loads the stored draft. */
 export function draftSession(api: DraftApi, ticketId: string, conversationId: string): DraftSession {
   const key = `${ticketId}:${conversationId}`;
-  let session = sessions.get(key);
-  if (!session) {
-    session = new DraftSession(api, ticketId, conversationId, () => {
-      if (sessions.get(key) === session) sessions.delete(key);
-    });
-    sessions.set(key, session);
-  }
-  return session;
+  const existing = sessions.get(key);
+  if (existing) return existing;
+  return new DraftSession(api, ticketId, conversationId, (self) => {
+    if (!sessions.has(key)) sessions.set(key, self);
+    return () => { if (sessions.get(key) === self) sessions.delete(key); };
+  });
 }

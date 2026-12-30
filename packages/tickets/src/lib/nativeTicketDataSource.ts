@@ -264,6 +264,8 @@ export const nativeTicketDataSource: TicketDataSource = Object.freeze({
   }),
 
   namedConversations: Object.freeze({
+    canReadTicketConversationAnchor: lazy(ticketConversationActionsModule, 'canReadTicketConversationAnchor'),
+    getTicketConversationActivity: lazy(ticketConversationActionsModule, 'getTicketConversationActivity'),
     getTicketConversationAttention: lazy(ticketConversationActionsModule, 'getTicketConversationAttention'),
     acknowledgeTicketConversationMessages: lazy(ticketConversationActionsModule, 'acknowledgeTicketConversationMessages'),
     setTicketConversationFollowing: lazy(ticketConversationActionsModule, 'setTicketConversationFollowing'),

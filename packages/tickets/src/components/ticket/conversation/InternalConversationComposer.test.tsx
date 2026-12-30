@@ -13,14 +13,18 @@ import * as conversationActions from '../../../actions/ticketConversationActions
 import * as draftActions from '../../../actions/ticketConversationDraftActions';
 import * as composerActions from '../../../actions/ticketConversationComposerActions';
 import { TicketConversationNavigator } from '../TicketConversationNavigator';
-import { DRAFT_SAVE_DELAY_MS } from './draftSession';
+import { nativeTicketDataSource } from '../../../lib/nativeTicketDataSource';
+import { DRAFT_SAVE_DELAY_MS, draftSession } from './draftSession';
 
 vi.mock('../../../actions/ticketConversationActions', () => ({
   getTicketConversationAttention: vi.fn(), acknowledgeTicketConversationMessages: vi.fn(),
   setTicketConversationFollowing: vi.fn(), setTicketConversationStatus: vi.fn(),
   createTicketConversation: vi.fn(), getTicketConversation: vi.fn(),
+  canReadTicketConversationAnchor: vi.fn(), getTicketConversationActivity: vi.fn(),
   getTicketConversationCreationAudiences: vi.fn(), listTicketConversations: vi.fn(),
 }));
+const deleteComment = vi.hoisted(() => vi.fn());
+vi.mock('../../../actions/comment-actions/commentActions', () => ({ deleteComment }));
 vi.mock('../../../actions/ticketConversationDraftActions', () => ({
   getTicketConversationDraft: vi.fn(), saveTicketConversationDraft: vi.fn(),
   discardTicketConversationDraft: vi.fn(), publishTicketConversationDraft: vi.fn(),
@@ -99,6 +103,8 @@ let messagesEditable = true;
 
 beforeEach(() => {
   vi.resetAllMocks();
+  // The selected conversation is part of the address.
+  window.history.replaceState(null, '', '/msp/tickets/ticket-a');
   store.clear();
   published.clear();
   composerId = 'internal';
@@ -232,6 +238,24 @@ describe('drafts survive', () => {
     expect(leaving()).toBe(true);
     await waitFor(() => expect(save).toHaveBeenCalled(), { timeout: 3000 });
     await waitFor(() => expect(leaving()).toBe(false));
+  });
+
+  it('keeps a session whose draft loaded before its composer was on screen', async () => {
+    const { conversationId } = rows[0];
+    const open = () => draftSession(nativeTicketDataSource.namedConversations!, 'ticket-a', conversationId);
+    const session = open();
+    await waitFor(() => expect(session.getState().phase).toBe('ready'));
+    await act(async () => {});
+    const unsubscribe = session.subscribe(() => {});
+    session.setContent([{ type: 'paragraph', content: [{ type: 'text', text: 'Typed', styles: {} }] }] as never);
+    const leaving = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(leaving);
+    expect(leaving.defaultPrevented).toBe(true);
+    expect(open()).toBe(session);
+    await session.flush();
+    unsubscribe();
+    await act(async () => {});
+    expect(open()).not.toBe(session);
   });
 
   it('refreshes the draft marker after a save and a discard', async () => {
@@ -541,6 +565,39 @@ describe('who gets a composer', () => {
     expect(screen.getByRole('button', { name: 'Delete' })).toBeVisible();
     expect(screen.getByRole('button', { name: /reactions\.add/ })).toBeVisible();
     expect(await editor()).toHaveAttribute('data-everyone', 'false');
+  });
+});
+
+describe('a linked message', () => {
+  it('opens focused with the composer, and posting neither re-focuses it nor remounts the composer', async () => {
+    published.set('earlier', { commentId: 'message-earlier', content: 'Linked' });
+    window.history.replaceState(null, '', `/msp/tickets/ticket-a?conversation=${rows[0].conversationId}#comment-message-earlier`);
+    render(view());
+    const linked = (await screen.findByText('Linked')).closest('li')!;
+    expect(linked).toHaveFocus();
+    expect(linked).toHaveAttribute('id', 'comment-message-earlier');
+
+    const box = await editor();
+    await type('My answer');
+    box.focus();
+    fireEvent.click(postButton());
+    expect(await screen.findByText('My answer', { selector: 'p' })).toBeVisible();
+    expect(screen.getByText('Linked').closest('li')).toBe(linked);
+    expect(linked).not.toHaveFocus();
+  });
+
+  it('stays open when the viewer deletes the message it was opened at', async () => {
+    published.set('earlier', { commentId: 'message-earlier', content: 'Linked' });
+    published.set('other', { commentId: 'message-other', content: 'Still here' });
+    window.history.replaceState(null, '', `/msp/tickets/ticket-a?conversation=${rows[0].conversationId}#comment-message-earlier`);
+    render(view());
+    await screen.findByText('Linked');
+    deleteComment.mockImplementation(async () => { published.delete('earlier'); });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Delete' })[0]);
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(screen.queryByText('Linked')).toBeNull());
+    expect(screen.getByText('Still here')).toBeVisible();
+    expect(await editor()).toBeVisible();
   });
 });
 

@@ -2,7 +2,7 @@
 
 import { toast } from 'react-hot-toast';
 import { CommentAudienceSelect, audienceIsInternal, defaultAudienceAmong, nativeComposerAudiences, useComposerAudiences, useDefaultComposerAudience, usePreferredComposerAudience, type ComposerAudience } from '../CommentAudienceControl';
-import React, { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { use, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import type { PartialBlock } from '@blocknote/core';
 import { Activity, AlertTriangle, ArrowDownUp, CheckCircle, Clock, Lock, MessageSquare, MessageSquarePlus } from 'lucide-react';
@@ -34,6 +34,7 @@ import type { IAggregatedReaction, IComment, TicketCommentTimeEntryInput } from 
 import { useCannedResponseSnippets } from '../../cannedResponses/useCannedResponseSnippets';
 import CommentItem from '../CommentItem';
 import { CommentTimeLogControl, useCommentTimeLog } from '../CommentTimeLogControl';
+import { TicketConversationViewContext } from '../TicketConversationViewContext';
 import { useFocusComment, type FocusCommentRequest } from '../useFocusComment';
 import { DEFAULT_BLOCK } from '../TicketConversation';
 import {
@@ -494,6 +495,8 @@ export function BentoTimelineTile({
   const [fetchError, setFetchError] = useState<string | null>(null);
   const skipFirstEntriesFetch = useRef(Boolean(initialEntries));
   const skipFirstReactionsFetch = useRef(Boolean(initialReactions));
+  const { hidden: streamHidden, focus: linkedComment } = useContext(TicketConversationViewContext);
+  const focusedComment = streamHidden ? null : linkedComment ?? focusComment;
   const [filter, setFilter] = useState<LaneFilter>('everything');
   const [order, setOrder] = useState<'asc' | 'desc'>(initialOrder);
   // One-off Cc/Bcc for the comment being composed; separate drafts for the
@@ -808,13 +811,13 @@ export function BentoTimelineTile({
   const threadGroups = useMemo(
     () =>
       buildCommentThreadGroups<IComment>({
-        comments: filterHiddenNoiseComments(conversations),
+        comments: filterHiddenNoiseComments(conversations, linkedComment?.commentId),
         getCommentId: (comment) => comment.comment_id,
         getThreadId: (comment) => comment.thread_id || comment.comment_id,
         getParentCommentId: (comment) => comment.parent_comment_id,
         getCreatedAt: (comment) => comment.created_at,
       }),
-    [conversations],
+    [conversations, linkedComment?.commentId],
   );
 
   const groupByCommentId = useMemo(() => {
@@ -887,7 +890,7 @@ export function BentoTimelineTile({
   }, [order]);
 
   const streamRef = useRef<HTMLOListElement>(null);
-  useFocusComment(focusComment, streamRef, () => setFilter((current) => (current === 'reply' ? current : 'everything')));
+  useFocusComment(focusedComment, streamRef, () => setFilter((current) => (current === 'reply' ? current : 'everything')));
 
   const handleSend = useCallback(async () => {
     const isResolution = isResolutionToggle;
@@ -975,9 +978,9 @@ export function BentoTimelineTile({
         ?.querySelector<HTMLElement>('[contenteditable="true"]')
         ?.focus({ preventScroll: true });
     });
-  });
+  }, { enabled: !streamHidden });
   useDialogSubmitShortcut(() => { void handleSend(); }, {
-    active: hasDraft,
+    active: hasDraft && !streamHidden,
     enabled: !isSubmitting && !composeUploadSession.isUploading && hasDraft && scheduleIsValid && !timeLog.blocksSubmit,
   });
 
@@ -1345,7 +1348,7 @@ export function BentoTimelineTile({
         <ClampedContent
           id={`${id}-history-clamp`}
           maxHeight={historyClampHeight}
-          disabled={Boolean(focusComment)}
+          disabled={Boolean(focusedComment)}
           showMoreLabel={t('bento.timeline.showAllActivity', 'Show all activity')}
           showLessLabel={t('bento.timeline.collapseActivity', 'Collapse older activity')}
         >
@@ -1398,6 +1401,7 @@ export function BentoTimelineTile({
                           getCommentId={(comment) => comment.comment_id}
                           renderComment={(comment) => renderThreadComment(comment)}
                           autoCollapseAfter={3}
+                          revealCommentId={linkedComment?.commentId}
                           maxIndentDepth={1}
                         />
                       );
