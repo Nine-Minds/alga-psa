@@ -4,7 +4,7 @@ import {
   AlgaPayConflictError, AlgaPayError, AlgaPayNotFoundError, AlgaPayValidationError, CreatePaymentRequestRequestSchema,
   PaymentRequestSchema, type PaymentRequest,
 } from '@alga-psa/shared/lib/algapay';
-import { algapayAdjustmentTables } from '@alga-psa/db';
+import { algapayAdjustmentTables, algapayTables } from '@alga-psa/db';
 import { hasUnresolvedDirectCollection } from '../directCollectionState';
 import { readOutstandingRepaymentAmount } from './adjustmentQuoteLedger';
 import { hasUnresolvedOutsideSettlementMismatch } from './delegationMutationGuard';
@@ -162,23 +162,6 @@ export function createAlgaPayRepaymentReleaseHandler(): AlgaPayCommandHandler {
       if (latest?.coordination_state?.repayment_release_command_id === ctx.command.command_id &&
           !latest.coordination_state.repayment_hold_adjustment_id) return { outcome: 'succeeded' };
 
-      const readLocked = async (tx: AlgaPaySyncTx) => {
-        const invoice = await tx.getLiveInvoiceState(ctx.tenant, payload.invoice_id);
-        const delegation = await tx.findDelegationById(ctx.tenant, delegationId);
-        const coord = delegation?.coordination_state;
-        if (!invoice || !isAlgaPayCollectibleInvoice(invoice) || invoice.balance_due !== payload.amount ||
-            invoice.currency_code !== payload.currency || !tx.knexTx ||
-            !delegation || delegation.connection_id !== ctx.connectionId || delegation.invoice_id !== invoice.invoice_id ||
-            delegation.remote_request_id !== payload.request_id || delegation.revision !== payload.revision ||
-            coord?.repayment_hold_adjustment_id !== payload.adjustment_id ||
-            coord.pending_payment || coord.active_dispute || coord.reconciliation_required ||
-            hasUnresolvedOutsideSettlementMismatch(coord) ||
-            (await tx.listActiveAttemptReservationsByDelegation(ctx.tenant, ctx.connectionId, delegationId)).length ||
-            await hasOpenAlgaPayCollectionMutation(tx.knexTx, ctx.tenant, delegation) ||
-            await hasUnresolvedDirectCollection(tx.knexTx, ctx.tenant, invoice.invoice_id, { includeReplaced: true })) return null;
-        return { delegation, coord, trx: tx.knexTx };
-      };
-
       // Derive the scope from the original local adjustment, including on
       // recovery when the live balance or profile may already have changed.
       const references = await ctx.store.connectionTransaction(ctx.tenant, ctx.connectionId, async tx => {
@@ -189,6 +172,7 @@ export function createAlgaPayRepaymentReleaseHandler(): AlgaPayCommandHandler {
         if (adjustment?.mode !== 'repayment' || adjustment.source_invoice_id !== payload.invoice_id ||
             latest?.invoice_id !== payload.invoice_id || latest.connection_id !== ctx.connectionId) return null;
         return {
+          clientId: adjustment.client_id, billingProfileId: adjustment.billing_profile_id,
           external_reference: deriveAlgaPayInvoiceExternalRef(ctx.referenceConfig, ctx.tenant, adjustment.source_invoice_id),
           customer_reference: deriveAlgaPayCustomerRef(ctx.referenceConfig, ctx.tenant, {
             billingProfileId: adjustment.billing_profile_id, clientId: adjustment.client_id,
@@ -202,6 +186,30 @@ export function createAlgaPayRepaymentReleaseHandler(): AlgaPayCommandHandler {
       const oldRequestMatches = (old: PaymentRequest) => old.request_id === payload.request_id &&
         old.revision === payload.revision && old.state === payload.state && old.amount_paid === payload.amount_paid &&
         old.currency === payload.currency && old.amount_remaining === 0 && !old.active_attempt_id && matchesReferences(old);
+
+      const readLocked = async (tx: AlgaPaySyncTx) => {
+        const invoice = await tx.getLiveInvoiceState(ctx.tenant, payload.invoice_id);
+        const delegation = await tx.findDelegationById(ctx.tenant, delegationId);
+        const coord = delegation?.coordination_state;
+        if (!invoice || !isAlgaPayCollectibleInvoice(invoice) || invoice.balance_due !== payload.amount ||
+            invoice.client_id !== references.clientId || invoice.billing_profile_id !== references.billingProfileId ||
+            invoice.currency_code !== payload.currency || !tx.knexTx ||
+            !delegation || delegation.connection_id !== ctx.connectionId || delegation.invoice_id !== invoice.invoice_id ||
+            delegation.remote_request_id !== payload.request_id || delegation.revision !== payload.revision ||
+            coord?.repayment_hold_adjustment_id !== payload.adjustment_id ||
+            coord.pending_payment || coord.active_dispute || coord.reconciliation_required ||
+            hasUnresolvedOutsideSettlementMismatch(coord) ||
+            (await tx.listActiveAttemptReservationsByDelegation(ctx.tenant, ctx.connectionId, delegationId)).length ||
+            await hasOpenAlgaPayCollectionMutation(tx.knexTx, ctx.tenant, delegation) ||
+            await hasUnresolvedDirectCollection(tx.knexTx, ctx.tenant, invoice.invoice_id, { includeReplaced: true })) return null;
+        const tables = algapayTables(tx.knexTx, ctx.tenant);
+        const key = { connection_id: ctx.connectionId, delegation_id: delegationId };
+        if (await tables.reconciliationDiscrepancies().where({ ...key, status: 'open' }).first('discrepancy_id') ||
+            await tables.transactionIdentities().where({ ...key, transaction_kind: 'payment_processing' }).first('transaction_id')) {
+          return null;
+        }
+        return { delegation, coord, trx: tx.knexTx };
+      };
 
       let prepared = payload;
       let firstPost = false;
@@ -219,7 +227,8 @@ export function createAlgaPayRepaymentReleaseHandler(): AlgaPayCommandHandler {
           const current = payloadSchema.parse(command.payload);
           if (current.body) return { prepared: current, firstPost: false };
           const request = CreatePaymentRequestRequestSchema.parse({
-            ...references,
+            external_reference: references.external_reference,
+            customer_reference: references.customer_reference,
             display_reference: old.display_reference,
             revision: old.revision + 1,
             amount: payload.amount,
@@ -251,9 +260,9 @@ export function createAlgaPayRepaymentReleaseHandler(): AlgaPayCommandHandler {
 
       // A saved body means dispatch may already have succeeded. Replay this
       // exact POST even if the original request or local balance has changed.
-      let fresh: PaymentRequest;
+      let issued: PaymentRequest;
       try {
-        fresh = await ctx.client.createPaymentRequest(body, {
+        issued = await ctx.client.createPaymentRequest(body, {
           idempotencyKey: ctx.command.idempotency_key, writerGeneration: ctx.route.writerGeneration,
         });
       } catch (error) {
@@ -272,26 +281,30 @@ export function createAlgaPayRepaymentReleaseHandler(): AlgaPayCommandHandler {
         throw error;
       }
 
-      const withdrawal = { request_id: fresh.request_id, revision: fresh.revision };
-      if (prepared.withdrawal || !matchesIssuedRequest(fresh, prepared) || fresh.currency !== body.currency ||
-          fresh.amount !== body.amount || fresh.amount_paid !== 0 || fresh.amount_remaining !== body.amount ||
-          fresh.state !== 'open' || fresh.active_attempt_id || fresh.collection.mode !== 'manual' ||
-          fresh.authorization_reference || fresh.collection.scheduled_for ||
-          fresh.delivery.original !== 'psa' || fresh.delivery.reminders !== 'psa' ||
-          Date.parse(fresh.collection.authority_until) <= ctx.clock().getTime() ||
-          linkFingerprint(fresh.hosted_url) === prepared.previous_link_fingerprint ||
-          !isValidAlgaPayHostedUrl(fresh.hosted_url)) {
+      const withdrawal = { request_id: issued.request_id, revision: issued.revision };
+      const revokeUnattached = async () => {
         await updateIssuance(ctx, { withdrawal });
         return withdrawUnattachedReplacement(ctx, { ...prepared, withdrawal });
-      }
+      };
+      const isReady = (request: PaymentRequest) =>
+        matchesIssuedRequest(request, prepared) && request.currency === body.currency &&
+        request.amount === body.amount && request.amount_paid === 0 && request.amount_remaining === body.amount &&
+        request.state === 'open' && !request.active_attempt_id && request.collection.mode === 'manual' &&
+        !request.authorization_reference && !request.collection.scheduled_for &&
+        request.delivery.original === 'psa' && request.delivery.reminders === 'psa' &&
+        Date.parse(request.collection.authority_until) > ctx.clock().getTime() &&
+        linkFingerprint(request.hosted_url) !== prepared.previous_link_fingerprint &&
+        isValidAlgaPayHostedUrl(request.hosted_url);
+      if (prepared.withdrawal || !isReady(issued)) return revokeUnattached();
 
-      if (!firstPost) {
-        const originalStillTerminal = await ctx.client.getPaymentRequest(payload.request_id)
-          .then(old => oldRequestMatches(old) && old.hosted_url !== fresh.hosted_url, () => false);
-        if (!originalStillTerminal) {
-          await updateIssuance(ctx, { withdrawal });
-          return withdrawUnattachedReplacement(ctx, { ...prepared, withdrawal });
-        }
+      // Idempotent POST replays the original creation snapshot. Recheck both
+      // requests outside the transaction before exposing any checkout link.
+      const original = await ctx.client.getPaymentRequest(payload.request_id);
+      if (!oldRequestMatches(original)) return revokeUnattached();
+      const fresh = await ctx.client.getPaymentRequest(issued.request_id);
+      if (fresh.request_id !== issued.request_id || !isReady(fresh) ||
+          fresh.hosted_url !== issued.hosted_url || fresh.hosted_url === original.hosted_url) {
+        return revokeUnattached();
       }
 
       const activated = await ctx.store.connectionTransaction(ctx.tenant, ctx.connectionId, async tx => {

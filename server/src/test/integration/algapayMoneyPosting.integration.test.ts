@@ -930,6 +930,38 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         expect(corrected[0]).toEqual(corrected[1]);
         expect(corrected[0].commandId).not.toBe(reservation.commandId);
         reservation = corrected[0];
+
+        // A replay of POST returns the original open snapshot even if checkout
+        // started while the response was lost. Only GET sees the active attempt.
+        await control('algapay/faults/lost-response/arm', { operation: 'POST /payment-requests', mode: 'destroy' });
+        expect((await dispatch()).retried).toBe(1);
+        const pending = await row();
+        const issued = await client.createPaymentRequest(pending.payload.body, {
+          idempotencyKey: pending.idempotency_key, writerGeneration: 1,
+        });
+        const remote = { connectionId: f.remoteConnectionId, requestId: issued.request_id };
+        const { attempt } = await control<{ attempt: { attempt_id: string } }>('algapay/actions/start-guest-checkout', {
+          ...remote, method: 'card', amount: 2500,
+        });
+        const retry = async () => {
+          await db('algapay_command_outbox').where({ tenant, command_id: pending.command_id })
+            .update({ next_attempt_at: host.clock.now() });
+          return dispatch();
+        };
+        expect((await retry()).deferred).toBe(1);
+        expect(await syncStore.findDelegationById(tenant, f.delegationId)).toMatchObject({
+          remote_request_id: f.requestId, hosted_url: null,
+          coordination_state: { repayment_hold_adjustment_id: f.adjustment.adjustment_id },
+        });
+        expect(await lookupAlgaPayInvoiceHostedLink(tenant, invoiceId, db)).toMatchObject({ status: 'unavailable' });
+        expect(await reserve()).toEqual(reservation);
+        expect((await client.getPaymentRequest(issued.request_id)).active_attempt_id).toBe(attempt.attempt_id);
+        await control('algapay/actions/fail-collection-attempt', { ...remote, attemptId: attempt.attempt_id });
+        expect((await retry()).parked).toBe(1);
+        expect((await client.getPaymentRequest(issued.request_id)).state).toBe('withdrawn');
+        expect((await row()).payload.issuance_resolution).toBe('withdrawn');
+        reservation = await reserve();
+        expect(reservation.commandId).not.toBe(pending.command_id);
       } else if (amount === 50000) {
         for (const field of ['external_reference', 'customer_reference'] as const) {
           f.releaseFaults.get = remote => ({ ...remote, [field]: 'unrelated-reference' });
