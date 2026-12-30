@@ -104,7 +104,7 @@ export default function ManagedDomainList({
             data-domain={domain.domain}
           >
             <div className="flex flex-wrap items-center justify-between gap-toolbar">
-              <div>
+              <div className="min-w-0">
                 <div className="break-words font-semibold">{domain.domain}</div>
                 <div className="text-sm text-muted-foreground">
                   {domain.providerDomainId

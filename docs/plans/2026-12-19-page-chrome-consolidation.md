@@ -1042,7 +1042,7 @@ What each screen became, and what a user sees:
 |---|---|---|
 | Email: add a provider | One `ProviderList` | Three rows instead of three coloured cards, no feature bullets |
 | Email: Microsoft, Gmail and IMAP forms, both editions | Four, four and three groups | Switch before its label; "Sign in with Microsoft" at the left; IMAP port and TLS under each other |
-| Email: inbound, rules, defaults | Groups with descriptions | Shared empty states; names of rules and defaults are plain row text |
+| Email: inbound, rules, defaults | Groups with descriptions | Shared empty states; names of rules and defaults are plain row text; at 390 px the state and the menu of a mailbox stand under its name |
 | Email: outbound | Diagnostics has a description | DNS status is a shared badge, the hint about the zone a shared notice, values have the height of a field |
 | Tax source, default tax rate | One group each | No info icon, its text is in the description. "Save settings" and "Save default" read "Save changes", at the left |
 | Tax regions, tax rate detail | Groups; facts one per line | "New tax region" under the table; the rates of a region are a `DataTable` with "Add rate" at the left under it: in a narrow window it hides columns behind "+3" instead of scrolling. Both tables have no word over their row menus |
@@ -1061,11 +1061,15 @@ What each screen became, and what a user sees:
 | License | "Try Pro for 15 days" is a normal group | No tint and no crown icon |
 
 The tables of the export detail and the feeds of a pulled migration stand in an `overflow-x-auto`
-block now, so at 390 px the table scrolls and not the page.
+block now, so at 390 px the table scrolls and not the page. In every settings group, a word too long
+for the heading ("Benachrichtigungsschwellen") breaks with a hyphen, so it no longer runs under the
+button beside it.
 
-Checked in a browser: only Tax regions, at 1440, 1024 and 390 px, light, in English. Still to check:
-every other screen above in light and dark, at the three widths, in English and German. Check 390 px
-with the sidebar collapsed: open, it leaves 134 px, where the app shell overflows on its own.
+Checked in a browser, in light and dark, in English and German: Tax regions at 1440, 1024 and 390 px;
+export detail, migration copy, the email provider choice and Microsoft form, SLA policy form and
+Escalation at 1440 and 390 px (export and copy: no dark in German). Not opened in a browser: Payments
+with Stripe connected, License, Business hours and the other migration steps. Check 390 px with the
+sidebar collapsed: open, it leaves 134 px, where the app shell overflows on its own.
 
 Button rows inside a group that the cards before had not judged:
 

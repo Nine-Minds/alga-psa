@@ -214,7 +214,7 @@ export default function DnsRecordInstructions({ records, emptyMessage, detection
       {zone ? (
         <Alert variant="info">
           <AlertDescription>
-            <p>{t('managed.dnsRecords.hostHint', { domain: zone })}</p>
+            <p className="break-words">{t('managed.dnsRecords.hostHint', { domain: zone })}</p>
           </AlertDescription>
         </Alert>
       ) : null}

@@ -45,6 +45,12 @@ describe('SettingsSection', () => {
     expect(heading).toContainElement(screen.getByRole('button', { name: 'Refresh' }));
   });
 
+  it('breaks a word too long for its heading instead of letting it run under the actions', () => {
+    render(<SettingsSection id="group" title="Benachrichtigungsschwellen" actions={<button>Add</button>}><input /></SettingsSection>);
+    const text = screen.getByRole('heading', { name: 'Benachrichtigungsschwellen' }).parentElement!;
+    expect(text).toHaveClass('min-w-0', '[overflow-wrap:anywhere]', 'supports-[hyphenate-limit-chars:20]:hyphens-auto');
+  });
+
   it('marks a danger group and no other', () => {
     render(
       <>

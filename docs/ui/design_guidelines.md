@@ -174,6 +174,8 @@ subject inside a section, under a line; directly at the top of a section it has 
 - **Narrow windows.** A group is never wider than a 390 px window. A `grid` names its columns at
   every width (`grid-cols-1 sm:grid-cols-2`), because a grid without them is as wide as its
   longest label. A plain `Table` stands in an `overflow-x-auto` block; `DataTable` does this itself.
+  A word too long for the heading breaks by itself. A domain or an address in the text of a group
+  gets `break-words`, and in a flex row `min-w-0` too.
 - **`badges`** puts the state of a group ("Connected", "Default") beside its title.
 - **A place to choose a provider** (accounting, RMM, telephony) is a list on the page, not a group:
   `ProviderList` and `ProviderListRow` from `@alga-psa/ui/components/ProviderList`, one row per

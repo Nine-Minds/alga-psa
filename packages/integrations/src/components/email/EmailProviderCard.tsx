@@ -222,13 +222,13 @@ export function EmailProviderCard({
 
   return (
     <div className={`space-y-field rounded-md border border-border p-tile transition-all ${!provider.isActive ? 'opacity-60' : ''}`}>
-      <div className="flex items-center justify-between gap-toolbar">
-        <div className="flex items-center gap-toolbar">
-          <div className="text-2xl">{getProviderIcon(provider.providerType)}</div>
-          <div>
-            <div className="font-semibold">{provider.providerName}</div>
+      <div className="flex flex-wrap items-center justify-between gap-toolbar">
+        <div className="flex min-w-0 items-center gap-toolbar">
+          <div className="shrink-0 text-2xl">{getProviderIcon(provider.providerType)}</div>
+          <div className="min-w-0">
+            <div className="break-words font-semibold">{provider.providerName}</div>
             <div className="flex flex-wrap items-center gap-x-fact text-sm text-muted-foreground">
-              <span>{provider.mailbox}</span>
+              <span className="min-w-0 break-words">{provider.mailbox}</span>
               <span>•</span>
               <span>{t(`providerCard.types.${provider.providerType}`, { defaultValue: provider.providerType })}</span>
             </div>

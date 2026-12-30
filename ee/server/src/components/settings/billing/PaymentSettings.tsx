@@ -381,8 +381,8 @@ export const PaymentSettings: React.FC = () => {
             {/* Connected Status */}
             <Alert variant="success" showIcon={false}>
               <AlertDescription>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-toolbar">
+                  <div className="flex items-center gap-toolbar">
                     <CheckCircle className="h-5 w-5 text-success" />
                     <div>
                       <p className="font-medium">{t('payment.stripe.connectedTitle')}</p>
@@ -391,7 +391,7 @@ export const PaymentSettings: React.FC = () => {
                       </p>
                     </div>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-toolbar">
                     <Button
                       variant="default"
                       size="sm"
