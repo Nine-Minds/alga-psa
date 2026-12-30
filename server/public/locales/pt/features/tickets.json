@@ -3747,6 +3747,9 @@
     "audiencesFailed": "Não foi possível carregar os públicos disponíveis.",
     "loadingMessages": "Carregando mensagens…",
     "noMessages": "Ainda não há mensagens.",
+    "allActivity": "Toda a atividade",
+    "reply": "Responder",
+    "messagesFailed": "Não foi possível carregar as mensagens.",
     "readFailed": "Esta conversa está indisponível.",
     "choice": "{{name}} · {{kind}} · {{audience}}",
     "metadata": "{{kind}} · {{audience}}"

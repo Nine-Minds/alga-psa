@@ -61,7 +61,7 @@ export async function settleFolder(trx: Knex.Transaction, context: ApplierContex
   if (!same) return null;
   // Clients see a combined folder only when they saw each of them.
   if (same.is_client_visible && !native.is_client_visible && !await context.wasThereBefore(trx, 'document_folders', same.folder_id)) {
-    await folders().where({ folder_id: same.folder_id }).update({ is_client_visible: false });
+    await folders().where({ folder_id: same.folder_id }).update({ is_client_visible: false, audience: 'organization_private' });
   }
   return { targetEntityType: 'document_folders', targetEntityId: same.folder_id, matchedExisting: true };
 }

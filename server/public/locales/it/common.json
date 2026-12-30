@@ -2621,6 +2621,7 @@
   },
   "backTo": {
     "previous": "Indietro",
+    "ticket": "Torna al ticket",
     "tickets": "Torna ai ticket",
     "cannedResponses": "Torna alle risposte predefinite",
     "ticketTemplates": "Torna ai modelli di ticket",

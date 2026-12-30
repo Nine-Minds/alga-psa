@@ -3745,6 +3745,9 @@
     "audiencesFailed": "Kon nie die beskikbare gehore laai nie.",
     "loadingMessages": "Laai tans boodskappe…",
     "noMessages": "Nog geen boodskappe nie.",
+    "allActivity": "Alle aktiwiteit",
+    "reply": "Antwoord",
+    "messagesFailed": "Kon nie boodskappe laai nie.",
     "readFailed": "Hierdie gesprek is nie beskikbaar nie.",
     "choice": "{{name}} · {{kind}} · {{audience}}",
     "metadata": "{{kind}} · {{audience}}"
