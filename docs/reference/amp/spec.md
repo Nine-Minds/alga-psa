@@ -1,4 +1,4 @@
-# AMP format v2.14.0
+# AMP format v2.15.0
 
 ## Container
 
@@ -33,7 +33,8 @@ trigger, view, or unexpected column is invalid. A producer does not select nativ
 ## Manifest
 
 `amp_manifest` has exactly one row. Required values include format version
-(`2.14.0` for a package with `protected_files` rows, otherwise `2.13.0`), package id, UTC creation time, producer name/version, source system,
+(`2.15.0` for a package in which a document or folder names its `audience`, else `2.14.0` for one with
+`protected_files` rows, otherwise `2.13.0`), package id, UTC creation time, producer name/version, source system,
 `content_sha256`, and `attachments_sha256`. Content hashes entity rows, identifiers, custom fields, attachment ownership metadata and exclusions using
 the canonical ordering rules below. The attachment hash is SHA-256 of UTF-8
 lines for unique content digests sorted by byte order, each line exactly
@@ -99,7 +100,7 @@ storage. The Alga web app's framework may deliver the stream with chunked transf
 
 ## Compatibility and validation
 
-This implementation accepts AMP `2.0.x` through `2.14.x`. AMP 1 SQLite-only files
+This implementation accepts AMP `2.0.x` through `2.15.x`. AMP 1 SQLite-only files
 are not AMP 2 ZIP packages and are rejected; there is no compatibility
 conversion path.
 
@@ -138,6 +139,13 @@ AMP 2.13 adds the audit log of recorded changes as `audit_entries`. The same rul
 AMP 2.14 adds `protected_files` (`AMP_214_REQUIRED`). Only a package that holds such a row declares
 `2.14.0`. Every other package stays `2.13.0`, so destinations that predate 2.14 keep importing it
 and refuse only the packages whose files they would not know to protect.
+
+AMP 2.15 adds the optional column `audience` to `documents` and `document_folders`: `requester`, `shared_it`
+or `organization_private`. Any other value is `AMP_INVALID_VALUE`. A producer writes it only where `client_visible`
+does not say who may read the record, so only for `shared_it`, and only such a package declares `2.15.0`.
+An older destination refuses that package and keeps importing every other one. Without an audience, a
+reader takes `client_visible`: `requester` when it is set, otherwise `organization_private`. When the two
+contradict each other, the narrower one holds.
 
 A minor version can add optional tables or columns while preserving the
 meaning of existing fields. A column a later minor added (`AMP_ADDITIVE_COLUMNS`) is
