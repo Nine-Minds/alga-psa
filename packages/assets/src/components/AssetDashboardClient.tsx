@@ -445,7 +445,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
           { value: '', label: t('assetDashboardClient.filters.anyCoverage', { defaultValue: 'Any coverage' }) },
           { value: 'covered', label: t('assetDashboardClient.filters.covered', { defaultValue: 'Under warranty' }) },
           { value: 'expired', label: t('assetDashboardClient.filters.expired', { defaultValue: 'Expired' }) },
-          { value: 'missing', label: t('assetCells.coverage.noWarrantyDate', { defaultValue: 'No warranty date' }) },
+          { value: 'missing', label: t('assetCells.coverage.noWarrantyDate', { defaultValue: 'no warranty date' }) },
         ],
       }),
       selectFilter({
@@ -1737,10 +1737,10 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
           />
         </ListToolbarSurface>
 
-        <ListCardBody className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
+        <ListCardBody className="space-y-block">
+          <div className="flex flex-wrap items-center gap-toolbar">
             {list.loading && <RefreshCw aria-hidden className="h-3.5 w-3.5 animate-spin" />}
-            <span className="mr-1 text-sm font-semibold tabular-nums" aria-live="polite">
+            <span className="text-sm font-semibold tabular-nums" aria-live="polite">
               {t('assetDashboardClient.print.subtitle', { count: totalAssets, defaultValue: '{{count}} assets' })}
             </span>
             <AssetTypeBreakdownCard
@@ -1750,11 +1750,17 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
               onSelectType={(slug) => setFilter('type', typeFilters.includes(slug) ? typeFilters.filter((type) => type !== slug) : [...typeFilters, slug])}
             />
 
-            <button type="button" className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-[rgb(var(--color-text-600))]"
-              aria-expanded={showMaintenance} onClick={() => setShowMaintenance(open => !open)}>
+            <Button
+              id="asset-maintenance-toggle"
+              variant="ghost"
+              size="xs"
+              className="ml-auto gap-label"
+              aria-expanded={showMaintenance}
+              onClick={() => setShowMaintenance(open => !open)}
+            >
               {t('assetDashboardClient.maintenanceSummary', { defaultValue: 'Maintenance' })}
               <ChevronDown className={`h-4 w-4 ${showMaintenance ? 'rotate-180' : ''}`} />
-            </button>
+            </Button>
           </div>
           {showMaintenance && (
             <div className="grid grid-cols-1 lg:grid-cols-4 gap-block" {...withDataAutomationId({ id: 'asset-metrics-strip' })}>
@@ -1813,11 +1819,13 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
           />
         </ShortcutActiveRegion>
         {!list.loading && assets.length === 0 && (
-          <div role="status" className="py-8 text-center text-sm text-[rgb(var(--color-text-500))]">
+          <div role="status" className="py-list-y text-center text-sm text-[rgb(var(--color-text-500))]">
             {t('assetDashboardClient.noResults', { defaultValue: 'No assets match this view.' })}
-            {list.isFiltered && <button type="button" className="ml-2 text-primary-600 hover:underline" onClick={list.reset}>
-              {t('assetDashboardClient.clearFilters', { defaultValue: 'Clear filters' })}
-            </button>}
+            {list.isFiltered && (
+              <Button id="asset-empty-clear-filters" variant="link" size="xs" onClick={list.reset}>
+                {t('assetDashboardClient.clearFilters', { defaultValue: 'Clear filters' })}
+              </Button>
+            )}
           </div>
         )}
         <div className="app-print-root app-print-only">
