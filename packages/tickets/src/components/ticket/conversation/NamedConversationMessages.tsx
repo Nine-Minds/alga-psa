@@ -12,6 +12,7 @@ import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { TicketConversationViewMessage } from '../../../actions/ticketConversationActions';
 import { extractTicketRichTextPlainText } from '../../../lib/ticketRichText';
+import { TicketMessageSharing } from './TicketMessageSharing';
 import { useTicketDataSource } from '../TicketDataSourceContext';
 
 // Only an edit needs the editor, so reading messages does not load it.
@@ -22,6 +23,8 @@ const editsInProgress = new Map<string, string>();
 
 interface MessagesProps {
   id: string;
+  conversationId?: string;
+  readOnly?: boolean;
   messages: TicketConversationViewMessage[];
   userNames?: Record<string, string>;
   /** The viewer may write here: offers edit and delete of their own messages, and reactions. */
@@ -45,7 +48,7 @@ export function NamedConversationMessages({ messages, ...props }: MessagesProps)
   );
 }
 
-function Message({ id, message, userNames, writable, onReply, searchMentions, onChanged, isInDrawer, focusedId, anchor }:
+function Message({ id, message, conversationId, readOnly, userNames, writable, onReply, searchMentions, onChanged, isInDrawer, focusedId, anchor }:
   Omit<MessagesProps, 'messages'> & { message: TicketConversationViewMessage }) {
   const { t } = useTranslation('features/tickets');
   const { formatDate } = useFormatters();
@@ -169,6 +172,9 @@ function Message({ id, message, userNames, writable, onReply, searchMentions, on
             </>
           )}
         </div>
+      )}
+      {conversationId && !editing && (
+        <TicketMessageSharing id={elementId} commentId={commentId} conversationId={conversationId} readOnly={readOnly} />
       )}
       {error && <p role="alert" className="text-sm text-destructive">{t(`navigator.messages.${error}Failed`)}</p>}
       <ConfirmationDialog

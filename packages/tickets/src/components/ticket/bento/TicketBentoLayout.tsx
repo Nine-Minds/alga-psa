@@ -54,6 +54,7 @@ import { BentoTile, BentoTileAddButton, BentoTileEmpty, BentoTileEmptyScope, Ben
 import { BentoBoard, type BentoBoardTile } from '@alga-psa/ui/components/bento/BentoBoard';
 import { BentoHero } from './BentoHero';
 import { BentoTimelineTile } from './BentoTimelineTile';
+import type { OnPreparedDraftPublished } from '../useAddTicketComment';
 import { TicketConversationNavigator } from '../TicketConversationNavigator';
 import { SlaClocksTile } from './SlaClocksTile';
 import { ScheduledWorkTile, AppointmentRequestsTile, CallsEmailsTile, BillingSummary } from './dataTiles';
@@ -166,6 +167,7 @@ export interface TicketBentoLayoutProps {
     emailRecipients?: CommentEmailRecipientsPayload,
     audienceId?: ComposerAudience | null,
     timeEntry?: TicketCommentTimeEntryInput,
+    onPreparedDraftPublished?: OnPreparedDraftPublished,
   ) => Promise<boolean>;
   /** Every status of the ticket's board (open and closed), minus the current one. Backs the composer's "status after posting" picker. */
   statusAfterPostingOptions?: { value: string; label: string; is_closed?: boolean }[];

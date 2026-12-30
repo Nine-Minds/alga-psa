@@ -10,12 +10,12 @@ import type { ConversationActor, ConversationOwnerRef } from './types';
 
 const notFound = (): never => { throw new ConversationFileError('FILE_NOT_FOUND'); };
 
-export async function locateNativeShareFile(trx: Knex.Transaction, actor: ConversationActor,
-  owner: ConversationOwnerRef, sourceCommentId: string, fileId: string) {
+type Attachment = Awaited<ReturnType<typeof listAudienceCommentAttachments>>[number];
+
+async function authorizeNativeShareFile(trx: Knex.Transaction, actor: ConversationActor,
+  owner: ConversationOwnerRef, attachment: Attachment) {
   const scoped = tenantDb(trx, owner.tenant);
-  const attachments = await listAudienceCommentAttachments(trx, owner.tenant, owner.ownerId, sourceCommentId, { internalReader: true });
-  const attachment = attachments.find(row => row.file_id === fileId);
-  if (!attachment) return notFound();
+  const fileId = attachment.file_id;
   const user = await scoped.table('users').where({ user_id: actor.userId, user_type: 'internal', is_inactive: false }).first();
   if (!user) return notFound();
   const principal = { ...user, apiKeyId: actor.apiKeyId ?? null };
@@ -35,6 +35,32 @@ export async function locateNativeShareFile(trx: Knex.Transaction, actor: Conver
   if (!file || file.metadata?.alga_artifact) return notFound();
   return { protected: false as const, fileName: file.original_name, mimeType: file.mime_type, path: file.storage_path,
     size: Number(file.file_size), hash: file.content_sha256 };
+}
+
+export async function locateNativeShareFile(trx: Knex.Transaction, actor: ConversationActor,
+  owner: ConversationOwnerRef, sourceCommentId: string, fileId: string) {
+  const attachments = await listAudienceCommentAttachments(trx, owner.tenant, owner.ownerId, sourceCommentId, { internalReader: true });
+  const attachment = attachments.find(row => row.file_id === fileId);
+  if (!attachment) return notFound();
+  return authorizeNativeShareFile(trx, actor, owner, attachment);
+}
+
+/** The caller has authorized the source comment. Apply the same document checks used when copying. */
+export async function listNativeShareFiles(trx: Knex.Transaction, actor: ConversationActor,
+  owner: ConversationOwnerRef, sourceCommentId: string) {
+  const attachments = await listAudienceCommentAttachments(trx, owner.tenant, owner.ownerId, sourceCommentId, { internalReader: true });
+  const files = new Map<string, { fileId: string; fileName: string; size: number }>();
+  for (const attachment of attachments) {
+    const fileId: unknown = attachment.file_id;
+    if (typeof fileId !== 'string' || files.has(fileId)) continue;
+    try {
+      const file = await authorizeNativeShareFile(trx, actor, owner, attachment);
+      files.set(fileId, { fileId, fileName: file.fileName, size: file.size });
+    } catch (error) {
+      if (!(error instanceof ConversationFileError) || error.code !== 'FILE_NOT_FOUND') throw error;
+    }
+  }
+  return [...files.values()];
 }
 
 export async function downloadNativeShareFile(path: string) {

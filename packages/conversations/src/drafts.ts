@@ -127,13 +127,39 @@ export async function lockConversationDraftRevision(
 
 export async function getConversationDraft(
   db: Db, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string | null,
+  options?: { includeContentFormat: boolean },
 ): Promise<ConversationDraft> {
   await authorize(db, actor, owner, conversationId);
   const row: DraftRow | undefined = await drafts(db, owner).where(destinationKey(actor, owner, conversationId)).first();
   return {
     revision: row?.revision ?? 0,
+    ...(options?.includeContentFormat && row && row.content !== null &&
+      (row.provenance as { preparedRevision?: number } | null)?.preparedRevision === row.revision
+      ? { contentFormat: 'plain-text' as const } : {}),
     payload: row?.content != null ? draftPayload({ ...row, content: row.content }) : null,
   };
+}
+
+/** Names of the author's selected share copies while they are still private to the draft. */
+export async function describePreparedConversationDraftFiles(
+  db: Db, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string, fileIds: string[],
+) {
+  if (!fileIds.length) return [];
+  await authorize(db, actor, owner, conversationId);
+  const row: DraftRow | undefined = await drafts(db, owner).where(destinationKey(actor, owner, conversationId)).first();
+  const operationId = shareProvenance(row?.provenance)?.fileOperationId;
+  const selected = row?.selected_files?.filter(id => fileIds.includes(id)) ?? [];
+  if (!operationId || !selected.length) return [];
+  const scoped = tenantDb(db, owner.tenant);
+  const ownerScope = { owner_type: 'conversation', owner_id: conversationId, conversation_id: conversationId, actor_user_id: actor.userId };
+  const receipt = await scoped.table('conversation_file_publications')
+    .where({ ...ownerScope, operation_id: operationId, status: 'prepared' }).first('operation_id');
+  if (!receipt) return [];
+  const files = await scoped.table('conversation_files')
+    .where({ ...ownerScope, publication_operation_id: operationId, status: 'ready' })
+    .whereIn('file_id', selected).whereNull('discarded_at').whereNull('purged_at')
+    .select('file_id', 'file_name', 'file_size');
+  return files.map(file => ({ fileId: file.file_id as string, fileName: file.file_name as string, size: Number(file.file_size) }));
 }
 
 /** The destination index arbitrates revision-zero writes. Updates compare and advance in one statement. */
@@ -185,7 +211,7 @@ export async function savePreparedConversationDraft(
     expectedRevision: input.expectedRevision,
     payload: { content: input.content, parentCommentId: null, selectedFileIds: input.selectedFileIds ?? [], extensionFields: {} },
   }, {
-    provenance: JSON.stringify(provenance),
+    provenance: JSON.stringify({ ...provenance, preparedRevision: input.expectedRevision + 1 }),
     requireEmpty: input.confirmedReplacementRevision !== input.expectedRevision,
   });
 }

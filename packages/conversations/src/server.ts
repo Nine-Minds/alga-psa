@@ -34,10 +34,11 @@ export {
   listConversationAttention, acknowledgeConversationMessages, setConversationFollowing, setConversationStatus,
 } from './viewerAttention';
 export {
-  consumePreparedConversationDraft, discardConversationDraft, getConversationDraft, lockConversationDraftRevision, publishConversationDraft,
+  consumePreparedConversationDraft, describePreparedConversationDraftFiles, discardConversationDraft, getConversationDraft, lockConversationDraftRevision, publishConversationDraft,
   registerConversationDraftExtensionField, saveConversationDraft, savePreparedConversationDraft,
 } from './drafts';
 export { reconcileConversationMessageEvents } from './messageWorkflowDelivery';
 export { registerConversationNotificationDispatcher, type ConversationNotificationKey } from './messageNotificationDispatch';
 export { prepareConversationShare, type PrepareConversationShareInput } from './sharing';
-export { getConversationShareOrigin, type ConversationShareOrigin } from './shareLineage';
+export { listConversationShareDetails, getConversationShareOrigin, type ConversationShareDetails, type ConversationShareOrigin } from './shareLineage';
+export { listConversationShareFiles } from './shareFiles';

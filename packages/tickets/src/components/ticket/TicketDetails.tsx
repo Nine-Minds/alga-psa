@@ -140,8 +140,10 @@ import { persistResolutionComment } from './resolutionCommentPersistence';
 import {
     useAddTicketComment,
     type AddTicketCommentHandler,
+    type OnPreparedDraftPublished,
     type TicketCommentStatusAfterPosting,
 } from './useAddTicketComment';
+
 
 interface PendingCommentDelete {
     commentId: string;
@@ -157,6 +159,7 @@ interface PendingResolutionClose {
     audienceId?: NativeComposerAudience | null;
     /** Typed in the conversation composer, whose draft is cleared once the write lands. */
     fromComposer?: boolean;
+    onPreparedDraftPublished?: OnPreparedDraftPublished;
     /** Time to log with the resolution; an override re-submit still carries it. */
     timeEntry?: TicketCommentTimeEntryInput;
 }
@@ -757,6 +760,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                         ...closeSuppressionAfterPosting(pendingResolution.suppression),
                     },
                     pendingResolution.timeEntry,
+                    pendingResolution.onPreparedDraftPublished,
                 );
                 refreshAfterCommentTime(pendingResolution.timeEntry, saved);
                 if (!saved) {
@@ -868,6 +872,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         audienceId?: NativeComposerAudience | null,
         statusAfterPosting?: AddTicketCommentStatusAfterPostingInput | null,
         timeEntry?: TicketCommentTimeEntryInput,
+        onPreparedDraftPublished?: OnPreparedDraftPublished,
     ): Promise<boolean> => {
         const ticketId = ticket.ticket_id;
         if (!ticketId) {
@@ -896,6 +901,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                     if (isReturnedActionError(result)) {
                         throw result;
                     }
+                    if (result.comment_id) onPreparedDraftPublished?.(result.comment_id);
                 },
                 refreshComments: async () => {
                     const updatedComments = await findCommentsByTicketId(ticketId);
@@ -2325,6 +2331,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         emailRecipients?: CommentEmailRecipientsPayload,
         audienceId?: ComposerAudience | null,
         requestedTimeEntry?: TicketCommentTimeEntryInput,
+        onPreparedDraftPublished?: OnPreparedDraftPublished,
     ): Promise<boolean> => {
         // Time never rides with a scheduled comment, nor on a source whose writer drops it. An internal
         // note's text never becomes the entry's notes, so the typed work description goes along.
@@ -2448,6 +2455,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                                 // of its own values.
                                 audienceId: (audienceId ?? null) as NativeComposerAudience | null,
                                 fromComposer: true,
+                                onPreparedDraftPublished,
                                 timeEntry,
                             },
                         });
@@ -2489,6 +2497,8 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 }
                 : undefined;
 
+            const timeAndPrepared: [timeEntry?: TicketCommentTimeEntryInput, onPublished?: OnPreparedDraftPublished] =
+                onPreparedDraftPublished && !schedule ? [timeEntry, onPreparedDraftPublished] : timeEntry ? [timeEntry] : [];
             const confirmed = await publishComment(
                 JSON.stringify(newCommentContent),
                 isInternal,
@@ -2501,7 +2511,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 // A close carries its suppression on `statusAfterPosting`: the comment's own email
                 // is skipped entirely, so nothing is left for the comment flags to govern.
                 openStatusChangeRequested ? options : undefined,
-                ...(timeEntry ? [timeEntry] as const : []),
+                ...timeAndPrepared,
             );
             refreshAfterCommentTime(timeEntry, confirmed);
             // An unconfirmed publish (rejected or unknown outcome) has already been

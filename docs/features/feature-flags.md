@@ -370,6 +370,11 @@ the first tenant; until then the capability stays closed.
   Served tenants get an advisory warning during ticket closure when the technician can read
   open email conversations on that ticket. The warning lookup runs only during closure and never
   delays or blocks the ticket write.
+- **Message sharing** is available in Community and Enterprise editions. Choose Share to prepare
+  a private, editable draft for a writable destination on the same ticket. Select the files to copy and confirm before replacing
+  a saved draft. Use **Insert prepared draft** in the ticket stream. The composer asks separately
+  before replacing unsent editor text. A successful Post or Send consumes the inserted revision.
+  Source links appear only when the technician can read the source.
 - **Named conversation composer:** selecting an `internal` named conversation shows its messages
   under a heading that names it, its audience and its kind. Technicians who may post there can post,
   reply, mention people who can read it, attach and download files, and edit, delete and react to
@@ -393,11 +398,14 @@ the first tenant; until then the capability stays closed.
   `served: true` once it has a conversation). New conversation appears on tickets where the server
   returns a permitted audience for the technician, and `TICKET_CONVERSATION_MESSAGE_ADDED` appears
   in the workflow designer and event catalog. Before the first conversation is created, an admitted
-  tenant can list conversations via REST and gets an empty list.
+  tenant can list conversations via REST and gets an empty list. Sharing requests begin only
+  once there is a named conversation to share with.
 - Turning the flag off stops creation and hides creation controls. A tenant with stored
   conversations remains served: the navigator, All activity, direct links, named conversation
   composer and drafts, file downloads, attention controls and close warning stay available within
-  the technician's permissions. REST callers can still list, read and post, and their workflow
+  the technician's permissions. Share, Insert prepared draft and source links are hidden, and
+  the ticket screen skips their requests. Saved drafts remain available when the flag returns.
+  REST callers can still list, read and post, and their workflow
   event remains in the catalog and event history. With the flag off and no stored conversations,
   all four REST operations return HTTP 404 and the workflow event stays hidden.
 - `FORCE_CAPABILITIES=ticket-conversations:off` closes admission and continued service regardless of

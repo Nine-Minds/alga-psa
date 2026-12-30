@@ -7,6 +7,7 @@
  * Framework-free: the composer subscribes to it.
  */
 import type { PartialBlock } from '@blocknote/core';
+import { createTicketRichTextParagraph } from '../../../lib/ticketRichText';
 import type { ConversationDraft, ConversationDraftPayload } from '@alga-psa/conversations';
 import { generateUUID } from '@alga-psa/core';
 import { hasEditorContent } from '@alga-psa/ui/editor/hasEditorContent';
@@ -64,10 +65,13 @@ const isEmpty = (local: Local) => !local.content && !local.parentCommentId && lo
 const serialize = (local: Local) =>
   JSON.stringify([local.content, local.parentCommentId, local.fileIds, local.extensionFields]);
 
-function fromPayload(payload: ConversationDraftPayload | null): Local {
+function fromDraft({ payload, contentFormat }: ConversationDraft): Local {
   if (!payload) return EMPTY;
+  const content = contentFormat === 'plain-text' && payload.content
+    ? JSON.stringify(payload.content.split(/\r?\n/).flatMap(createTicketRichTextParagraph))
+    : payload.content;
   return {
-    content: payload.content === NO_TEXT ? '' : payload.content, parentCommentId: payload.parentCommentId,
+    content: content === NO_TEXT ? '' : content, parentCommentId: payload.parentCommentId,
     fileIds: payload.selectedFileIds, extensionFields: payload.extensionFields,
   };
 }
@@ -271,7 +275,7 @@ export class DraftSession {
     const remote = this.state.conflict;
     if (!remote) return Promise.resolve();
     this.revision = remote.revision;
-    this.saved = serialize(fromPayload(remote.payload));
+    this.saved = serialize(fromDraft(remote));
     this.operation = null;
     this.setStored(remote.payload !== null);
     this.update({ conflict: null, error: null });
@@ -304,7 +308,7 @@ export class DraftSession {
   }
 
   private async adopt(draft: ConversationDraft, phase: DraftState['phase']) {
-    const local = fromPayload(draft.payload);
+    const local = fromDraft(draft);
     let files = new Map(this.state.files);
     if (local.fileIds.length > 0) {
       try {
@@ -423,7 +427,7 @@ export class DraftSession {
     const remote = response.result;
     const matches = remote.payload === null
       ? clearing
-      : !isEmpty(attempted) && serialize(fromPayload(remote.payload)) === serialize(attempted);
+      : !isEmpty(attempted) && serialize(fromDraft(remote)) === serialize(attempted);
     if (matches) {
       this.revision = remote.revision;
       this.saved = serialize(attempted);

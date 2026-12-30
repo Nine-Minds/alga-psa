@@ -237,7 +237,7 @@
     "id": "F027",
     "area": "Drafts",
     "description": "A prepared draft can be inserted into the native main-stream composer without silently replacing typed text",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 6"
     ]

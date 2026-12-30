@@ -8,7 +8,14 @@ import TicketConversation from './TicketConversation';
 type TicketConversationProps = React.ComponentProps<typeof TicketConversation>;
 
 vi.mock('next/dynamic', () => ({
-  default: () => () => null,
+  default: () => ({ initialContent, onContentChange }: {
+    initialContent?: Array<{ content?: Array<{ text: string }> }>;
+    onContentChange: (blocks: unknown[]) => void;
+  }) => (
+    <textarea aria-label="Native editor"
+      defaultValue={initialContent?.map((block) => block.content?.map(({ text }) => text).join('')).join('\n')}
+      onChange={(event) => onContentChange([{ type: 'paragraph', content: [{ type: 'text', text: event.target.value }] }])} />
+  ),
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
@@ -76,7 +83,14 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
-  ConfirmationDialog: () => null,
+  ConfirmationDialog: ({ isOpen, title, onConfirm, onClose }: {
+    isOpen: boolean; title: string; onConfirm: () => void; onClose: () => void;
+  }) => isOpen ? (
+    <div role="dialog" aria-label={title}>
+      <button type="button" onClick={onClose}>Keep typed text</button>
+      <button type="button" onClick={onConfirm}>Replace typed text</button>
+    </div>
+  ) : null,
 }));
 
 vi.mock('@alga-psa/ui/components/UserAvatar', () => ({
@@ -210,6 +224,57 @@ describe('TicketConversation comment submission', () => {
       configurable: true,
     });
     vi.clearAllMocks();
+  });
+
+  it('inserts into an empty Entry editor and associates only that submission with the draft', async () => {
+    const consume = vi.fn();
+    const onAddNewComment = vi.fn<TicketConversationProps['onAddNewComment']>()
+      .mockResolvedValueOnce(false)
+      .mockImplementationOnce(async (...args) => { args[8]?.('published-id'); return true; });
+    const { container } = renderConversation({
+      prefill: { content: 'A prepared\nanswer', fileCount: 0, revision: 2, onPublished: (commentId) => consume(2, commentId) },
+      onAddNewComment,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'sharing.insert' }));
+    expect(screen.getByRole('textbox', { name: 'Native editor' })).toHaveValue('A prepared\nanswer');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(consume).not.toHaveBeenCalled();
+
+    fireEvent.click(container.querySelector('#ticket-conversation-add-comment-btn')!);
+    await waitFor(() => expect(container.querySelector('#ticket-conversation-add-comment-btn')).not.toBeDisabled());
+    expect(consume).not.toHaveBeenCalled();
+    expect(screen.getByRole('textbox', { name: 'Native editor' })).toHaveValue('A prepared\nanswer');
+
+    fireEvent.click(container.querySelector('#ticket-conversation-add-comment-btn')!);
+    await waitFor(() => expect(consume).toHaveBeenCalledWith(2, 'published-id'));
+    expect(onAddNewComment).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps exactly the typed Entry text on cancellation and only replaces it after confirmation', async () => {
+    const onPublished = vi.fn();
+    const onAddNewComment = vi.fn<TicketConversationProps['onAddNewComment']>().mockResolvedValue(true);
+    const { container } = renderConversation({
+      prefill: { content: 'Prepared', fileCount: 0, revision: 2, onPublished },
+      onAddNewComment,
+    });
+    fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
+    const editor = () => screen.getByRole('textbox', { name: 'Native editor' });
+    const insert = () => fireEvent.click(screen.getByRole('button', { name: 'sharing.insert' }));
+    fireEvent.change(editor(), { target: { value: '  typed  ' } });
+    insert();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep typed text' }));
+    expect(editor()).toHaveValue('  typed  ');
+    insert();
+    fireEvent.click(screen.getByRole('button', { name: 'Replace typed text' }));
+    expect(editor()).toHaveValue('Prepared');
+    fireEvent.click(container.querySelector('#ticket-conversation-cancel-comment-btn')!);
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Native editor' })).not.toBeInTheDocument());
+    fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
+    fireEvent.change(editor(), { target: { value: 'Unrelated' } });
+    fireEvent.click(container.querySelector('#ticket-conversation-add-comment-btn')!);
+    await waitFor(() => expect(onAddNewComment).toHaveBeenCalled());
+    expect(onAddNewComment.mock.calls[0][8]).toBeUndefined();
+    expect(onPublished).not.toHaveBeenCalled();
   });
 
   it('submits once and stays pending until the save settles when the host tracks no submission state', async () => {

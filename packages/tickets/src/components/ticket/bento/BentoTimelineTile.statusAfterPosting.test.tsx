@@ -20,8 +20,16 @@ const statuslessCommentDataSource = composeTicketDataSource(nativeTicketDataSour
 });
 
 vi.mock('next/dynamic', () => ({
-  default: () => ({ onContentChange }: { onContentChange: (content: unknown[]) => void }) => (
-    <button data-testid="composer-editor" type="button" onClick={() => onContentChange([])} />
+  default: () => ({ onContentChange, initialContent }: {
+    onContentChange: (content: unknown[]) => void;
+    initialContent?: Array<{ content?: Array<{ text: string }> }>;
+  }) => (
+    <>
+      <button data-testid="composer-editor" type="button" onClick={() => onContentChange([])} />
+      <textarea aria-label="Native editor"
+        defaultValue={initialContent?.map((block) => block.content?.map(({ text }) => text).join('')).join('\n')}
+        onChange={(event) => onContentChange([{ type: 'paragraph', content: [{ type: 'text', text: event.target.value }] }])} />
+    </>
   ),
 }));
 
@@ -60,9 +68,9 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
     formatRelativeTime: (date: Date | string) => String(date),
   }),
   useTranslation: () => ({
-    t: (_key: string, fallback?: string, values?: Record<string, unknown>) => {
-      let result = fallback ?? _key;
-      for (const [name, value] of Object.entries(values ?? {})) {
+    t: (_key: string, fallback?: string | Record<string, unknown>, values?: Record<string, unknown>) => {
+      let result = typeof fallback === 'string' ? fallback : _key;
+      for (const [name, value] of Object.entries(typeof fallback === 'object' ? fallback : values ?? {})) {
         result = result.replace(`{{${name}}}`, String(value));
       }
       return result;
@@ -149,6 +157,7 @@ vi.mock('@alga-psa/ui/components/InlineReplyComposer', () => ({
 vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({
   useDialogSubmitShortcut: () => undefined,
   usePageCreateShortcut: () => undefined,
+  useRadixEscapeOwner: () => undefined,
 }));
 
 vi.mock('@alga-psa/ui/ui-reflection/withDataAutomationId', async (importOriginal) => ({
@@ -256,6 +265,32 @@ function renderTimeline(overrides: Partial<BentoTimelineTileProps> = {}) {
   fireEvent.click(document.getElementById('ticket-timeline-add-comment-btn')!);
   return result;
 }
+
+describe('Grid prepared draft prefill', () => {
+  it('preserves typed text on cancel, replaces after confirmation and sends the inserted revision', async () => {
+    const consume = vi.fn();
+    const onAddNewComment = vi.fn<BentoTimelineTileProps['onAddNewComment']>()
+      .mockImplementation(async (...args) => { args[8]?.('grid-comment-id'); return true; });
+    const prefill = { content: 'Prepared for Grid', fileCount: 1, revision: 5, onPublished: (commentId: string) => consume(5, commentId) };
+    const page = renderTimeline({ prefill, onAddNewComment });
+    const editor = () => screen.getByRole('textbox', { name: 'Native editor' });
+    fireEvent.change(editor(), { target: { value: 'Unsent Grid text' } });
+    const insert = () => fireEvent.click(screen.getByRole('button', { name: 'sharing.insert' }));
+    insert();
+    fireEvent.click(document.getElementById('ticket-timeline-replace-editor-text-close')!);
+    expect(editor()).toHaveValue('Unsent Grid text');
+    insert();
+    fireEvent.click(screen.getByRole('button', { name: 'sharing.replaceEditor' }));
+    expect(editor()).toHaveValue('Prepared for Grid');
+    expect(consume).not.toHaveBeenCalled();
+
+    // A newer prepared revision arriving while the editor is open is independent of this send.
+    page.rerender(<BentoTimelineTile {...defaultProps} onAddNewComment={onAddNewComment}
+      prefill={{ ...prefill, revision: 6, onPublished: (commentId) => consume(6, commentId) }} />);
+    fireEvent.click(document.getElementById('ticket-timeline-composer-send')!);
+    await waitFor(() => expect(consume).toHaveBeenCalledExactlyOnceWith(5, 'grid-comment-id'));
+  });
+});
 
 const SELECT_ID = 'ticket-timeline-composer-status-after-posting-select';
 // Mirrors the sentinel the composer uses for "Do not change status".

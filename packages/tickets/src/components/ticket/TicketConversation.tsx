@@ -44,6 +44,8 @@ export const DEFAULT_BLOCK: PartialBlock[] = [{
 import { useCannedResponseSnippets } from '../cannedResponses/useCannedResponseSnippets';
 import CommentItem from './CommentItem';
 import { CommentTimeLogControl, useCommentTimeLog } from './CommentTimeLogControl';
+import type { OnPreparedDraftPublished } from './useAddTicketComment';
+import { usePreparedDraftPrefill, type PreparedDraftPrefill } from './conversation/usePreparedDraftPrefill';
 import { TicketConversationViewContext } from './TicketConversationViewContext';
 import { useFocusComment, type FocusCommentRequest } from './useFocusComment';
 import type { ITicketExternalLinkView } from '../../actions/externalLinks/externalLinkActions';
@@ -95,6 +97,7 @@ interface TicketConversationProps {
   isEditing: boolean;
   currentComment: IComment | null;
   editorKey: number;
+  prefill?: PreparedDraftPrefill;
   onNewCommentContentChange: (content: PartialBlock[]) => void;
   onAddNewComment: (
     isInternal: boolean,
@@ -106,6 +109,7 @@ interface TicketConversationProps {
     emailRecipients?: CommentEmailRecipientsPayload,
     audienceId?: ComposerAudience | null,
     timeEntry?: TicketCommentTimeEntryInput,
+    onPreparedDraftPublished?: OnPreparedDraftPublished,
   ) => Promise<boolean>;
   onAddReplyComment?: (
     content: PartialBlock[],
@@ -183,6 +187,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   isEditing,
   currentComment,
   editorKey,
+  prefill,
   onNewCommentContentChange,
   onAddNewComment,
   readOnly = false,
@@ -389,13 +394,27 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     resetTimeLog();
   }, [editorKey, resetTimeLog]);
 
+  const { hidden: streamHidden, focus: linkedComment, prefill: navigatorPrefill, sharing, shareDialogOpen } =
+    useContext(TicketConversationViewContext);
+  const prepared = usePreparedDraftPrefill({
+    id: compId, editorKey, prefill: !readOnly && !streamHidden && !hideInternalTab ? prefill ?? navigatorPrefill : undefined,
+    hasContent: showEditor && composeHasContent,
+    disabled: isSubmitting,
+    apply: (blocks) => {
+      if (!showEditor) handleAddCommentClick('top');
+      handleComposeContentChange(blocks);
+    },
+  });
+  const resetPrepared = prepared.reset;
+
   const discardComposeEditor = React.useCallback(() => {
+    resetPrepared();
     onNewCommentContentChange(DEFAULT_BLOCK);
     setComposeHasContent(false);
     setShowEditor(false);
     // Runs only when the discard really happens (not on 'keep editing'), so a host can drop what it staged beside the composer.
     dataSource.screen.onComposerCancel?.();
-  }, [onNewCommentContentChange, dataSource.screen]);
+  }, [onNewCommentContentChange, dataSource.screen, resetPrepared]);
 
   const composeUploadSession = useTicketRichTextUploadSession({
     commentAttachments: true,
@@ -480,7 +499,11 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
         // "a closed one was chosen".
         const selectedStatusId = statusAfterPostingSelection !== NO_STATUS_CHANGE ? statusAfterPostingSelection : null;
         const suppressionOptions = showStatusAfterPostingSuppression ? notificationSuppression : undefined;
-        const audienceAndTime: [audienceId?: ComposerAudience | null, timeEntry?: TicketCommentTimeEntryInput] = timeLog.input
+        const scheduled = isScheduleToggle && !isInternalToggle && scheduledInstant;
+        const audienceAndTime: [audienceId?: ComposerAudience | null, timeEntry?: TicketCommentTimeEntryInput,
+          onPublished?: OnPreparedDraftPublished] = !scheduled && prepared.onPublished
+          ? [useAudienceComposer ? chosenAudience : undefined, timeLog.input ?? undefined, prepared.onPublished]
+          : timeLog.input
           ? [useAudienceComposer ? chosenAudience : undefined, timeLog.input]
           : useAudienceComposer ? [chosenAudience] : [];
         success = await onAddNewComment(
@@ -488,8 +511,8 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
           isResolutionToggle,
           selectedStatusId,
           suppressionOptions,
-          isScheduleToggle && !isInternalToggle && scheduledInstant
-            ? { publishAt: scheduledInstant.toISOString(), timeZone: getUserTimeZone() }
+          scheduled
+            ? { publishAt: scheduled.toISOString(), timeZone: getUserTimeZone() }
             : null,
           // Never sent with an internal note, even though the draft is kept.
           showEmailRecipients && !isInternalToggle ? emailRecipients.payload : undefined,
@@ -510,6 +533,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
       
       if (success) {
         console.log('Comment added successfully, closing editor');
+        prepared.reset();
         composeUploadSession.resetDraftTracking();
         setShowEditor(false);
       } else {
@@ -527,12 +551,11 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     composeUploadSession.requestDiscard();
   };
 
-  const { hidden: streamHidden, focus: linkedComment } = useContext(TicketConversationViewContext);
   const focusedComment = streamHidden ? null : linkedComment ?? focusComment;
-  usePageCreateShortcut(() => { handleAddCommentClick(headerAnchorVisible ? 'top' : 'bottom'); }, { enabled: !showEditor && !readOnly && !streamHidden });
+  usePageCreateShortcut(() => { handleAddCommentClick(headerAnchorVisible ? 'top' : 'bottom'); }, { enabled: !showEditor && !readOnly && !streamHidden && !shareDialogOpen });
   useDialogSubmitShortcut(() => { void handleSubmitComment(); }, {
     active: showEditor && !streamHidden,
-    enabled: !isSubmitting,
+    enabled: !isSubmitting && !shareDialogOpen && !prepared.confirming,
   });
 
   const conversationRef = useRef<HTMLDivElement>(null);
@@ -1118,13 +1141,14 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
             searchSuggestions={searchEmailRecipients}
           />
         )}
+        {prepared.fileNotice}
         <Suspense fallback={<RichTextEditorSkeleton height="200px" title={t('conversation.commentEditor', 'Comment editor')} />}>
           <TextEditor
             allowFileAttachments
             {...withDataAutomationId({ id: `${compId}-editor` })}
-            key={editorKey}
+            key={prepared.editorKey}
             roomName={`ticket-${ticket.ticket_id}`}
-            initialContent={DEFAULT_BLOCK}
+            initialContent={prepared.initialContent ?? DEFAULT_BLOCK}
             onContentChange={handleComposeContentChange}
             searchMentions={searchUsersForMentions}
             uploadFile={composeUploadSession.uploadFile}
@@ -1189,6 +1213,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
             />
           )}
         </div>
+        {prepared.control}
         <StickyComposerDock
           id={`${compId}-composer-top`}
           side="top"
@@ -1243,7 +1268,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
       />
       <CommentThreadDrawer<IComment>
         id={`${compId}-comment-thread-drawer`}
-        isOpen={Boolean(openPanelThreadGroup)}
+        isOpen={Boolean(openPanelThreadGroup) && (!sharing || !streamHidden)}
         onClose={existingCommentUploadSession.requestDiscard}
         group={openPanelThreadGroup}
         getCommentId={(comment) => comment.comment_id}

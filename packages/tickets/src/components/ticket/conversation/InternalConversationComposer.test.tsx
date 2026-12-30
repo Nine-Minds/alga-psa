@@ -2,16 +2,19 @@
  * T013 (S16): the named-conversation composer. The draft actions are an in-memory store with the
  * server's revision rules, so remounting the screen stands in for a reload.
  */
-import React from 'react';
+import React, { useContext } from 'react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Conversation, ConversationDraftPayload } from '@alga-psa/conversations';
+import type { Conversation, ConversationDraft, ConversationDraftPayload } from '@alga-psa/conversations';
+import type { ConversationShareDetails } from '@alga-psa/conversations/server';
 import { FeatureFlagBootstrapProvider } from '@alga-psa/ui/capability/bootstrapContext';
 import * as conversationActions from '../../../actions/ticketConversationActions';
 import * as draftActions from '../../../actions/ticketConversationDraftActions';
 import * as composerActions from '../../../actions/ticketConversationComposerActions';
+import { TicketConversationViewContext } from '../TicketConversationViewContext';
+import CommentItem from '../CommentItem';
 import { TicketConversationNavigator } from '../TicketConversationNavigator';
 import { nativeTicketDataSource } from '../../../lib/nativeTicketDataSource';
 import { DRAFT_SAVE_DELAY_MS, draftSession } from './draftSession';
@@ -28,14 +31,30 @@ vi.mock('../../../actions/comment-actions/commentActions', () => ({ deleteCommen
 vi.mock('../../../actions/ticketConversationDraftActions', () => ({
   getTicketConversationDraft: vi.fn(), saveTicketConversationDraft: vi.fn(),
   discardTicketConversationDraft: vi.fn(), publishTicketConversationDraft: vi.fn(),
+  prepareTicketConversationShare: vi.fn(), listTicketConversationShareFiles: vi.fn(),
+  listTicketConversationShareDetails: vi.fn(), consumePreparedTicketConversationDraft: vi.fn(),
 }));
 vi.mock('../../../actions/ticketConversationComposerActions', () => ({
   uploadTicketConversationFile: vi.fn(), describeTicketConversationFiles: vi.fn(),
   searchTicketConversationMentions: vi.fn(),
 }));
 
+vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
+  default: ({ id, label, options, onValueChange, value, disabled }: {
+    id: string; label: string; value: string; disabled?: boolean;
+    options: Array<{ label: string; value: string }>; onValueChange: (value: string) => void;
+  }) => (
+    <select id={id} aria-label={label} value={value} disabled={disabled}
+      onChange={(event) => onValueChange(event.target.value)}>
+      <option value="" />
+      {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+    </select>
+  ),
+}));
+
 // A plain textarea in place of BlockNote: one paragraph block per line.
 vi.mock('@alga-psa/ui/editor', () => ({
+  RichTextViewer: () => <span>Main reply</span>,
   TextEditor: ({ id, initialContent, onContentChange, allowEveryoneMention, editable = true }: {
     id: string; initialContent?: string; allowEveryoneMention?: boolean; editable?: boolean;
     onContentChange: (blocks: unknown[]) => void;
@@ -68,17 +87,18 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
         : typeof options?.defaultValue === 'string' ? options.defaultValue : key;
     },
   }),
-  useFormatters: () => ({ formatDate: (date: string) => date }),
+  useFormatters: () => ({ formatDate: (date: string | Date) => String(date) }),
 }));
 
 const serving = { 'capability:ticket-conversations': true, 'capability:ticket-conversations:admit': false };
+const admitted = { ...serving, 'capability:ticket-conversations:admit': true };
 const closed = { 'capability:ticket-conversations': false, 'capability:ticket-conversations:admit': false };
 
 /** The server's draft rules: compare-and-advance revisions, cleared rows kept, publish once per id. */
-const store = new Map<string, { revision: number; payload: ConversationDraftPayload | null }>();
+const store = new Map<string | null, ConversationDraft>();
 const published = new Map<string, { commentId: string; content: string }>();
 const conflict = { ok: false as const, code: 'CONVERSATION_DRAFT_CONFLICT' as const };
-const current = (conversationId: string) => store.get(conversationId) ?? { revision: 0, payload: null };
+const current = (conversationId: string | null) => store.get(conversationId) ?? { revision: 0, payload: null };
 
 const read = vi.mocked(conversationActions.getTicketConversation);
 const list = vi.mocked(conversationActions.listTicketConversations);
@@ -86,6 +106,10 @@ const save = vi.mocked(draftActions.saveTicketConversationDraft);
 const get = vi.mocked(draftActions.getTicketConversationDraft);
 const publish = vi.mocked(draftActions.publishTicketConversationDraft);
 const discard = vi.mocked(draftActions.discardTicketConversationDraft);
+const prepareShare = vi.mocked(draftActions.prepareTicketConversationShare);
+const shareFiles = vi.mocked(draftActions.listTicketConversationShareFiles);
+const shareDetails = vi.mocked(draftActions.listTicketConversationShareDetails);
+const consume = vi.mocked(draftActions.consumePreparedTicketConversationDraft);
 
 let ids = 0;
 let rows: Conversation[] = [];
@@ -112,6 +136,27 @@ beforeEach(() => {
   rows = [row('Escalation'), row('Triage')];
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 720 } as DOMRect);
   list.mockImplementation(async () => rows);
+  vi.mocked(conversationActions.getTicketConversationCreationAudiences).mockResolvedValue([]);
+  shareFiles.mockResolvedValue({ ok: true, result: [
+    { fileId: 'chosen-file', fileName: 'chosen.txt', size: 10 },
+    { fileId: 'other-file', fileName: 'other.txt', size: 20 },
+  ] });
+  shareDetails.mockResolvedValue({ ok: true, result: {} });
+  consume.mockImplementation(async (_ticketId, { revision }) => {
+    if (current(null).revision !== revision) return conflict;
+    store.set(null, { revision: revision + 1, payload: null });
+    return { ok: true, result: null };
+  });
+  prepareShare.mockImplementation(async (_ticketId, request) => {
+    const draft = current(request.destinationConversationId);
+    if (draft.revision !== request.expectedRevision ||
+        (draft.payload && request.confirmedReplacementRevision !== draft.revision)) return conflict;
+    store.set(request.destinationConversationId, {
+      revision: draft.revision + 1, contentFormat: 'plain-text',
+      payload: { ...payload('Prepared answer'), selectedFileIds: [...request.selectedFileIds ?? []] },
+    });
+    return { ok: true, result: draft.revision + 1 };
+  });
   vi.mocked(conversationActions.getTicketConversationAttention).mockResolvedValue([]);
   vi.mocked(conversationActions.acknowledgeTicketConversationMessages).mockResolvedValue({ ok: true });
   read.mockImplementation(async (_ticketId, conversationId) => ({
@@ -151,10 +196,32 @@ beforeEach(() => {
 
 afterEach(() => vi.useRealTimers());
 
+const payload = (content: string): ConversationDraftPayload => ({
+  content, parentCommentId: null, selectedFileIds: [], extensionFields: {},
+});
+
+function MainShareTestControls() {
+  const { prefill } = useContext(TicketConversationViewContext);
+  return (
+    <>
+      <CommentItem
+        conversation={{
+          comment_id: 'main-reply', note: 'Main reply', created_at: '2026-12-24T12:00:00.000Z',
+          user_id: 'technician-a', author_type: 'internal', tenant: 'tenant-a', publish_state: 'published', parent_comment_id: 'main-root',
+        }}
+        ticketId="ticket-a" userMap={{}} contactMap={{}} isEditing={false} currentComment={null}
+        onSave={() => {}} onClose={() => {}} onContentChange={() => {}}
+      />
+      {prefill && <button type="button" onClick={() => prefill.onPublished('native-publication')}>Confirm native publication</button>}
+    </>
+  );
+}
+
 function view(flags: Record<string, boolean> = serving, readOnly = false) {
   return (
     <FeatureFlagBootstrapProvider initialFeatureFlags={flags}>
       <TicketConversationNavigator id="navigator" ticketId="ticket-a" readOnly={readOnly}>
+        <MainShareTestControls />
         <textarea aria-label="Native ticket composer" defaultValue="Unsent ticket reply" />
       </TicketConversationNavigator>
     </FeatureFlagBootstrapProvider>
@@ -627,5 +694,137 @@ describe('native composers', () => {
     for (const action of [...Object.values(conversationActions), ...Object.values(draftActions), ...Object.values(composerActions)]) {
       expect(action).not.toHaveBeenCalled();
     }
+  });
+});
+
+
+describe('T013 sharing and prepared draft lifecycle', () => {
+  const selectDestination = (conversationId: string) => fireEvent.change(screen.getByRole('combobox', { name: 'Destination' }),
+    { target: { value: conversationId } });
+  const press = async (name: string) => fireEvent.click(await screen.findByRole('button', { name }));
+  const share = async (destination: string) => {
+    await press('Share');
+    await screen.findByRole('checkbox', { name: 'chosen.txt' });
+    selectDestination(destination);
+  };
+
+  it('keeps S20 controls and requests off for served tenants when admission is disabled', async () => {
+    store.set(null, { revision: 1, payload: payload('Earlier share') });
+    published.set('previous', { commentId: 'named-reply', content: 'Named reply' });
+    render(view(serving));
+    await choose('Escalation');
+    expect(await screen.findByText('Named reply')).toBeVisible();
+    expect(await editor()).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Share' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirm native publication' })).not.toBeInTheDocument();
+    expect(get.mock.calls.every(([, destination]) => destination !== null)).toBe(true);
+    for (const action of [prepareShare, shareFiles, shareDetails, consume]) expect(action).not.toHaveBeenCalled();
+  });
+
+  it('does not offer share or insertion on a read-only screen even with admission on', async () => {
+    store.set(null, { revision: 1, payload: payload('Earlier share') });
+    published.set('previous', { commentId: 'named-reply', content: 'Named reply' });
+    render(view(admitted, true));
+    await choose('Escalation');
+    expect(await screen.findByText('Named reply')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Share' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirm native publication' })).not.toBeInTheDocument();
+    expect(prepareShare).not.toHaveBeenCalled();
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it('adds no S20 reads before the tenant has a named conversation', async () => {
+    rows = [];
+    render(view({ ...closed, 'capability:ticket-conversations:admit': true }));
+    await waitFor(() => expect(list).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: 'Share' })).not.toBeInTheDocument();
+    expect(get).not.toHaveBeenCalled();
+    expect(shareDetails).not.toHaveBeenCalled();
+  });
+
+  it('shares a main reply to an authorized destination with only explicitly chosen files', async () => {
+    rows.push({ ...row('Read-only conversation'), canPost: false });
+    const page = render(view(admitted));
+    await share(rows[0].conversationId);
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('option', { name: 'Escalation' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('option', { name: 'Read-only conversation' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('option', { name: 'Ticket' })).not.toBeInTheDocument();
+    const chosen = within(dialog).getByRole('checkbox', { name: 'chosen.txt' });
+    expect(chosen).not.toBeChecked();
+    expect(within(dialog).getByRole('checkbox', { name: 'other.txt' })).not.toBeChecked();
+    fireEvent.click(chosen);
+    await press('Prepare draft');
+    await waitFor(() => expect(prepareShare).toHaveBeenCalledWith('ticket-a', {
+      sourceCommentId: 'main-reply', destinationConversationId: rows[0].conversationId,
+      expectedRevision: 0, selectedFileIds: ['chosen-file'],
+    }));
+    expect(await editor()).toHaveValue('Prepared answer');
+    expect(publish).not.toHaveBeenCalled();
+    await type('Edited prepared answer');
+    await choose('Triage');
+    await choose('Escalation');
+    expect(await editor()).toHaveValue('Edited prepared answer');
+    page.unmount();
+    render(view(admitted));
+    expect(await editor()).toHaveValue('Edited prepared answer');
+  });
+
+  it('requires fresh confirmation after a concurrent change and protects the draft on cancel', async () => {
+    const destination = rows[0].conversationId;
+    store.set(destination, { revision: 3, payload: payload('Original draft') });
+    render(view(admitted));
+    await share(destination);
+    await press('Prepare draft');
+    await press('Cancel');
+    expect(prepareShare).not.toHaveBeenCalled();
+    expect(textOf(destination)).toBe('Original draft');
+
+    await share(destination);
+    await press('Prepare draft');
+    await screen.findByRole('button', { name: 'Replace saved draft' });
+    store.set(destination, { revision: 4, payload: payload('Newer work') });
+    await press('Replace saved draft');
+    expect(await screen.findByRole('alert')).toHaveTextContent('changed');
+    expect(textOf(destination)).toBe('Newer work');
+    expect(prepareShare).toHaveBeenCalledTimes(1);
+    expect(prepareShare.mock.calls[0][1]).toMatchObject({ expectedRevision: 3, confirmedReplacementRevision: 3 });
+    await press('Replace saved draft');
+    expect(await editor()).toHaveValue('Prepared answer');
+    expect(prepareShare.mock.calls[1][1]).toMatchObject({ expectedRevision: 4, confirmedReplacementRevision: 4 });
+  });
+
+  it('shares a named reply to Ticket, projects only a returned origin, and retries only consumption', async () => {
+    published.set('earlier', { commentId: 'named-reply', content: 'Named answer' });
+    const authorized: Record<string, ConversationShareDetails> = {
+      'named-reply': {
+        origin: { sourceCommentId: 'main-reply', sourceConversationId: null, sourceRevision: '1', sourceContentHash: 'hash' },
+        files: [],
+      },
+    };
+    shareDetails.mockImplementation(async (_ticketId, commentIds) => ({
+      ok: true, result: commentIds.includes('named-reply') ? authorized : {},
+    }));
+    consume.mockRejectedValueOnce(new Error('lost response'));
+    const page = render(view(admitted));
+    expect(screen.queryByRole('button', { name: /^Shared from/ })).not.toBeInTheDocument();
+    await choose('Escalation');
+    expect(await screen.findByRole('button', { name: 'Shared from the ticket stream' })).toBeVisible();
+    await share('ticket');
+    expect(within(screen.getByRole('dialog')).queryByRole('option', { name: 'Escalation' })).not.toBeInTheDocument();
+    await press('Prepare draft');
+    await waitFor(() => expect(prepareShare.mock.calls[0]?.[1]).toMatchObject({ sourceCommentId: 'named-reply', destinationConversationId: null }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(consume).not.toHaveBeenCalled();
+    page.unmount();
+    render(view(admitted));
+    await press('Confirm native publication');
+    await press('Retry clearing draft');
+    await waitFor(() => expect(consume.mock.calls).toEqual([
+      ['ticket-a', { revision: 1, commentId: 'native-publication' }],
+      ['ticket-a', { revision: 1, commentId: 'native-publication' }],
+    ]));
+    await waitFor(() => expect(current(null).payload).toBeNull());
+    expect(prepareShare).toHaveBeenCalledTimes(1);
   });
 });

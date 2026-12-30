@@ -65,6 +65,7 @@ import {
 import {
   consumePreparedTicketConversationDraft, discardTicketConversationDraft, getTicketConversationDraft,
   publishTicketConversationDraft, saveTicketConversationDraft,
+  listTicketConversationShareFiles, listTicketConversationShareDetails, prepareTicketConversationShare,
 } from '@alga-psa/tickets/actions/ticketConversationDraftActions';
 import {
   describeTicketConversationFiles, searchTicketConversationMentions, uploadTicketConversationFile,
@@ -2966,9 +2967,9 @@ describe('T020: sharing into a private prepared draft', () => {
       'conversation_notification_deliveries', 'conversation_message_publications'].map(table => db(table).where({ tenant }).pluck('comment_id')));
     const snapshot = await publishedState();
     const files = await fileState(tenant);
-    expect(await prepareConversationShare(appDb, tech, owner, {
-      sourceCommentId: source.commentId, destinationConversationId: null, expectedRevision: 0,
-    })).toBe(1);
+    signIn(tech);
+    const request = { sourceCommentId: source.commentId, destinationConversationId: null, expectedRevision: 0 };
+    expect(await prepareTicketConversationShare(owner.ownerId, request)).toEqual({ ok: true, result: 1 });
     expect(await getConversationDraft(appDb, tech, owner, null)).toEqual({ revision: 1, payload: draftInput(1, 'Vendor answer').payload });
     expect(await getConversationDraft(appDb, neighbour, owner, null)).toEqual({ revision: 0, payload: null });
     expect(await publishedState()).toEqual(snapshot);
@@ -2997,7 +2998,16 @@ describe('T020: sharing into a private prepared draft', () => {
     expect(await getConversationShareOrigin(appDb, neighbour, owner, commentId)).toEqual(origin);
     expect(await db('comments').where({ tenant, comment_id: commentId }).first('note')).toEqual({ note: 'My edited answer' });
 
+    expect(await listTicketConversationShareDetails(owner.ownerId, [commentId])).toMatchObject({
+      ok: true, result: { [commentId]: { origin: { sourceCommentId: source.commentId }, files: [] } },
+    });
     setFlag(false);
+    const unavailable = { ok: false, code: 'CONVERSATION_UNAVAILABLE' };
+    expect(await getTicketConversationDraft(owner.ownerId, null)).toEqual(unavailable);
+    expect(await prepareTicketConversationShare(owner.ownerId, request)).toEqual(unavailable);
+    expect(await listTicketConversationShareDetails(owner.ownerId, [commentId])).toEqual(unavailable);
+    expect(await listTicketConversationShareFiles(owner.ownerId, source.commentId)).toEqual(unavailable);
+    expect(await consumePreparedTicketConversationDraft(owner.ownerId, { revision: 2, commentId })).toEqual(unavailable);
     expect(await getConversationShareOrigin(appDb, neighbour, owner, commentId)).toEqual(origin);
     process.env.FORCE_CAPABILITIES = 'ticket-conversations:off';
     invalidateCapability('ticket-conversations');
@@ -3077,6 +3087,14 @@ describe('T020: sharing into a private prepared draft', () => {
       tenant, ticket_id: owner.ownerId, comment_id: commentId, created_by: tech.userId, document_id: documentId,
       state: 'attached', expires_at: new Date(),
     });
+    signIn(tech);
+    expect(await listTicketConversationShareFiles(owner.ownerId, commentId)).toEqual({
+      ok: true, result: [{ fileId, fileName: 'source.txt', size: body.length }],
+    });
+    const colleague = await createUser(tenant);
+    signIn(colleague);
+    expect(await listTicketConversationShareFiles(owner.ownerId, commentId)).toEqual({ ok: true, result: [] });
+    signIn(tech);
     const before = await documentRows(tenant);
 
     const prepare = { sourceCommentId: commentId, destinationConversationId: destination, expectedRevision: 0, selectedFileIds: [fileId] };
@@ -3107,6 +3125,15 @@ describe('T020: sharing into a private prepared draft', () => {
     expect((await fileState(tenant)).map(rows => rows.length)).toEqual([2, 2]);
     const [namedFile] = (await getConversationDraft(appDb, tech, owner, destination)).payload!.selectedFileIds;
     expect(namedFile).not.toBe(oldFile.file_id);
+    expect(await getTicketConversationDraft(owner.ownerId, destination)).toMatchObject({
+      ok: true, result: { revision: 1, contentFormat: 'plain-text' },
+    });
+    expect(await describeTicketConversationFiles(owner.ownerId, destination, [namedFile])).toEqual([
+      { fileId: namedFile, fileName: 'source.txt', size: body.length },
+    ]);
+    signIn(colleague);
+    expect(await describeTicketConversationFiles(owner.ownerId, destination, [namedFile])).toEqual([]);
+    signIn(tech);
     const operation = { revision: 1, operationId: randomUUID() };
     const named = await publishConversationDraft(appDb, tech, owner, destination, operation);
     expect(await publishConversationDraft(appDb, tech, owner, destination, operation)).toEqual(named);
@@ -3129,6 +3156,9 @@ describe('T020: sharing into a private prepared draft', () => {
     });
     await consumePreparedConversationDraft(appDb, tech, owner, { revision: 1, commentId: mainComment });
     expect(Buffer.from((await readConversationFile(appDb, tech, mainFile, memory)).content)).toEqual(body);
+    expect(await listTicketConversationShareDetails(owner.ownerId, [mainComment])).toMatchObject({
+      ok: true, result: { [mainComment]: { files: [{ fileId: mainFile, fileName: 'source.txt', size: body.length }] } },
+    });
     expect(await documentRows(tenant)).toEqual(before);
     expect(await lineage(tenant)).toHaveLength(2);
   });
