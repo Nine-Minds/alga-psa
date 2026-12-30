@@ -15,6 +15,7 @@ import { getBoundConversationKind, type ConversationKindRegistration } from './k
 import type { ConversationFileRow } from './files/types';
 import { CONVERSATION_FILE_OWNER_TYPE } from './files/owners';
 import { publishConversationFilePublication } from './files/publication';
+import { publishShareFiles } from './shareFiles';
 import { CONVERSATION_FILE_MAX_COUNT } from './limits';
 import { dispatchConversationMessageEvent } from './messageWorkflowDelivery';
 import type {
@@ -120,25 +121,34 @@ export function bindReviewedConversationPublisher(definition: ConversationKindRe
   return (
     trx: Knex.Transaction, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string,
     input: PostConversationMessageInput, parentCommentId: string | null, draftRevision: number, review: ReviewedPublication,
-  ) => writeConversationMessage(trx, actor, owner, conversationId, input, parentCommentId, draftRevision, { ...review, registration });
+  ) => writeConversationMessage(trx, actor, owner, conversationId, input, parentCommentId, draftRevision,
+    { purpose: 'post', review: { ...review, registration } });
 }
+
+/** How a message enters the writer. A reviewed send is a `post`, so an AI purpose cannot carry a review. */
+type ConversationWrite =
+  | { purpose: 'post'; review?: ReviewedPublication & { registration: ConversationKindRegistration }; sharedFileOperationId?: string | null }
+  | { purpose: 'ai_question' | 'ai_answer' };
 
 /** The direct internal publisher. Its transaction (or savepoint) owns the operation claim,
  * named thread, message, the message's files and workflow intent. Files are copied beforehand with
  * `prepareConversationMessageFiles`. The draft engine supplies its already-locked revision; direct
  * posts omit it. It bypasses native ticket comment processing. */
-export async function publishConversationMessage(
+export function publishConversationMessage(
   db: Knex | Knex.Transaction, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string,
-  input: PostConversationMessageInput, parentCommentId: string | null, draftRevision: number | null = null,
+  input: PostConversationMessageInput, parentCommentId: string | null, draftRevision: number | null = null, sharedFileOperationId?: string | null,
 ): Promise<ConversationMessagePublication> {
-  return writeConversationMessage(db, actor, owner, conversationId, input, parentCommentId, draftRevision);
+  return writeConversationMessage(db, actor, owner, conversationId, input, parentCommentId, draftRevision,
+    { purpose: 'post', sharedFileOperationId });
 }
 
 async function writeConversationMessage(
   db: Knex | Knex.Transaction, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string,
   input: PostConversationMessageInput, parentCommentId: string | null, draftRevision: number | null,
-  review?: ReviewedPublication & { registration: ConversationKindRegistration },
+  intent: ConversationWrite,
 ): Promise<ConversationMessagePublication> {
+  const { review, sharedFileOperationId }: Extract<ConversationWrite, { purpose: 'post' }> =
+    intent.purpose === 'post' ? intent : { purpose: 'post' };
   const { operationId, content } = input ?? {};
   if (!isConversationUuid(operationId) || typeof content !== 'string' || !content.trim() ||
       content.includes('\0') || /\p{Surrogate}/u.test(content)) {
@@ -175,12 +185,14 @@ async function writeConversationMessage(
     const conversation = await requireDestination();
     const { tenant, ownerType, ownerId, audience } = conversation;
     const authorId = actor.userId.toLowerCase();
-    const authorType = 'internal';
+    const authorType = intent.purpose === 'ai_answer' ? 'ai' : 'internal';
     const parentId = parentCommentId?.toLowerCase() ?? null;
     const requestHash = createHash('sha256').update(JSON.stringify([
       tenant, authorId, ownerType, ownerId, conversation.conversationId, conversation.kind, audience, parentId, content,
+      ...(intent.purpose === 'post' ? [] : [intent.purpose]),
       // Appended only when present, so receipts of messages without files still replay.
       ...(fileIds.length ? [fileIds] : []),
+      ...(sharedFileOperationId ? [sharedFileOperationId] : []),
       ...(review ? [review.envelopeHash] : []),
     ])).digest('hex');
 
@@ -209,8 +221,11 @@ async function writeConversationMessage(
     }
 
     const threadId = parentId === null ? randomUUID() : await resolveReplyThread(trx, conversation, parentId);
-    await assertMentionsReadable(trx, conversation, content);
-    if (fileIds.length) await publishMessageFiles(trx, conversation, authorId, operationId, fileIds, review?.verifyCopy);
+    if (authorType === 'internal') await assertMentionsReadable(trx, conversation, content);
+    if (fileIds.length) {
+      if (sharedFileOperationId) await publishShareFiles(trx, actor, owner, conversationId, sharedFileOperationId, fileIds);
+      else await publishMessageFiles(trx, conversation, authorId, operationId, fileIds, review?.verifyCopy);
+    }
     await review?.beforeWrite?.(trx);
 
     if (parentId === null) {
@@ -223,7 +238,7 @@ async function writeConversationMessage(
 
     await scoped.table('comments').insert({
       tenant, comment_id: commentId, thread_id: threadId, ticket_id: ownerId, parent_comment_id: parentId,
-      user_id: authorId, author_type: authorType, note: content, is_internal: true, is_resolution: false,
+      user_id: authorType === 'internal' ? authorId : null, author_type: authorType, note: content, is_internal: true, is_resolution: false,
       publish_state: 'published',
       created_at: now, updated_at: now, published_at: now,
     });
@@ -259,12 +274,26 @@ async function writeConversationMessage(
       });
     // The last write: it locks the conversation row until commit.
     await recordConversationMessageAttention(trx, {
-      tenant, conversationId: conversation.conversationId, commentId, origin: 'internal_post',
-      authorUserId: authorId, occurredAt: now,
+      tenant, conversationId: conversation.conversationId, commentId, origin: authorType === 'ai' ? 'ai' : 'internal_post',
+      authorUserId: authorType === 'internal' ? authorId : null, occurredAt: now,
     });
     queueConversationMessageEvent(trx, outer, { tenant, operationId, commentId });
     return { commentId, threadId };
   };
 
   return outer ? withSavepoint(outer, write) : withTransaction(db, write);
+}
+
+/** Trusted server writer for an AI exchange. The caller must authorize the model
+ * output in this transaction. The receipt records the requester; the reply has
+ * AI authorship and no user identity. */
+export function publishConversationAiExchange(
+  trx: Knex.Transaction, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string,
+  question: PostConversationMessageInput, answer: PostConversationMessageInput,
+): Promise<{ question: ConversationMessagePublication; answer: ConversationMessagePublication }> {
+  return withSavepoint(trx, async exchange => {
+    const asked = await writeConversationMessage(exchange, actor, owner, conversationId, question, null, null, { purpose: 'ai_question' });
+    const answered = await writeConversationMessage(exchange, actor, owner, conversationId, answer, asked.commentId, null, { purpose: 'ai_answer' });
+    return { question: asked, answer: answered };
+  });
 }

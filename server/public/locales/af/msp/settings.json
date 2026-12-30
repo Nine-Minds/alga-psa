@@ -2968,6 +2968,7 @@
         "contact_group_sharing": "die keuse om nuwe ondersteuningskaartjies nie met die kliënt se verstekkontakgroep te deel nie (hierdie borde kom aan met deling aangeskakel)",
         "calendar": "kalender waarop dit is",
         "document_template": "dokumentsjabloon waarmee dit gemaak is",
+        "shared_audience": "deling met die kliënt se IT (hierdie dokumente kom aan as slegs sigbaar vir u span)",
         "service_request": "diensversoekvoorwaarde",
         "provider_offer_costs": "koste wat met die hand of uit ’n lêer ingevoer is vir die aanbiedinge van ’n gekoppelde verskaffer",
         "provider_cost_calculations": "pryse wat uit die koste van ’n gekoppelde verskaffer bereken is",

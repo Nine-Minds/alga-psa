@@ -275,6 +275,7 @@ export const WORKSPACE_MAPPING = {
     client_visible: 'is_client_visible',
     file_package_record_id: 'file_id',
     locale: 'rendered_locale',
+    audience: 'audience',
   } },
   document_revisions: { table: 'document_versions', key: 'version_id', columns: {
     document_package_record_id: 'document_id',
@@ -491,6 +492,7 @@ export const WORKSPACE_MAPPING = {
     client_visible: 'is_client_visible',
     target_type: 'entity_type',
     target_id: 'entity_id',
+    audience: 'audience',
   } },
   knowledge_reviewers: { table: 'kb_article_reviewers', key: 'reviewer_id', columns: {
     article_package_record_id: 'article_id',

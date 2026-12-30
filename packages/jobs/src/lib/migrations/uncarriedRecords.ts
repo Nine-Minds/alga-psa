@@ -220,6 +220,7 @@ export const UNCARRIED_DETAIL_LABELS = {
   contact_group_sharing: 'the choice not to share new tickets with the client’s default contact group (these boards arrive with sharing on)',
   calendar: 'calendar they are on',
   document_template: 'document template they were made from',
+  shared_audience: 'sharing with the client’s IT (these documents arrive visible to your team only)',
   service_request: 'service request condition',
   additional_fields: 'additional fields',
 } as const;

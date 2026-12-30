@@ -68,7 +68,7 @@ them in the background, so a refusal that used to be an upload response is now a
 | --- | --- |
 | Create a job from a file not ending in `.amp` for source type `amp` | `400 {"error":"AMP_NOT_SQLITE"}`. The code name is historical; it means "not an `.amp` file". No job is created. |
 | Upload an AMP 1 bare SQLite file renamed `.amp` | The job fails with `failure_code` `unsupported_format`: the prepare job recognises the SQLite header and refuses before validation. The detail view says the older AMP 1.x format is no longer supported and to export again as AMP 2. No AMP 1 conversion exists. |
-| Upload a ZIP whose manifest declares an AMP 1.x version | The job ends `rejected` with an `AMP_UNSUPPORTED_VERSION` finding persisted on it; AMP `2.0.x` through `2.14.x` are accepted. |
+| Upload a ZIP whose manifest declares an AMP 1.x version | The job ends `rejected` with an `AMP_UNSUPPORTED_VERSION` finding persisted on it; AMP `2.0.x` through `2.15.x` are accepted. |
 | Create an upload session or a job without `import_export:manage` | `403` (`FORBIDDEN` from the upload API, `IMPORT_EXPORT_PERMISSION_DENIED` from the job endpoint) |
 | A file type that is not a migration source (`.csv`, `.xlsx`, `.json`, `.amp`) | `415 {"error":{"code":"UPLOAD_TYPE_NOT_ALLOWED"}}` when the session is created, before any byte is sent. |
 | `GET /api/migrations/export` (tenant export) | `200` `application/vnd.alga.amp+zip`, an AMP 2.13 ZIP named `alga-export-<package-id>.amp`, with `x-amp-package-id` and `x-amp-row-counts` headers. It is streamed from private temporary disk and deleted when the download ends. |
@@ -195,7 +195,7 @@ worker log counts them. A layout assignment of a deleted client is left out whol
 the assignment of a discount or of portal access when one of its sides is gone, and the dated prices, quantity changes and
 usage of a contract, contract line or client assignment that was deleted. One that an invoice was made from, or an amount
 that lost only its price configuration, is declared instead (`PARENT_UNAVAILABLE`). The co-managed profile still leaves out every billing
-document, product detail and everything AMP 2.8 to 2.13 added.
+document, product detail and everything AMP 2.8 to 2.13 and 2.15 added.
 
 **Record details.** AMP 2.10 adds the fields that clients, locations, contacts, tickets, comments, assets, projects,
 boards and the other carried records were missing, and tags, tag display rules, invoice custom fields and attribute
@@ -341,6 +341,12 @@ The review, the import report and the export's "what an import would restore" li
 (`PROTECTED_FILES_HELD_BACK`). The files remain readable in the package and its CSV bundle. A
 records-only export declares that they exist. The co-managed download neither carries nor mentions
 them. A destination older than AMP 2.14 refuses a package that holds them.
+
+**Who may read a document.** Documents and folders keep their audience. `client_visible` says whether clients see
+one. Sharing with the client's own IT travels as `audience` (AMP 2.15), and a destination older than that refuses a
+package that holds one. A package without the field, as every older one, restores what `client_visible` says: visible to
+clients, or private to the workspace. An unknown audience makes the package invalid, and an audience that contradicts
+`client_visible` takes the narrower of the two.
 
 **Field limits.** A ticket description, comment or other authored body travels up to the 4 MiB
 content limit; any other text field up to 64 KiB. A value past its limit is shortened, recorded
@@ -559,7 +565,7 @@ command keeps its stricter rule, below.
 | Tickets | Keep their number. When a ticket made here during the import has it, the restored one gets the next free number. |
 | Projects | The same as tickets. |
 | Asset prefix of a client | Left off when a client here uses it already. |
-| Document folders | Belong to the same record as at the source. A folder whose record is not in the package is left out. In a package that does not name the records, folders with the same path become one, hidden from clients unless all of them were visible. |
+| Document folders | Belong to the same record as at the source. A folder whose record is not in the package is left out. In a package that does not name the records, folders with the same path become one, with the narrowest audience among them: hidden from clients unless all of them were visible. |
 | Marketplace pricing policies | Kept beside the ones that are here. When a policy here has the same key, the restored one gets a numbered key (`standard-2`). The review lists both cases as possible duplicates. |
 | Marketplace pricing of a matched product | Taken from the source whole, like its prices, when the package has marketplace pricing at all. An active rule the product had here is switched off, also when the source has none for it. A wholesale offer it was linked to here is unlinked, because with two offers a rule that names none cannot tell which cost to use, and the charge is held back. Nothing is deleted. With the admin's consent (below), and the result names the product. |
 | Wholesale offers and costs entered by hand or from a file | An offer is matched by its key, with the admin's consent (below), and takes the packaged values. The key of a typed-in offer holds its vendor, so it matches only when the vendor does. A cost is matched by its offer, source and content, so the same price list is not added twice, before or after the import. Other active costs that a matched offer had here become `superseded`, and the result names the offer. |
@@ -791,7 +797,7 @@ Review the first report before running the second command. If its `notCarried`
 list is not empty, add `--accept-not-carried` once the source tenant agrees to it. Exit 2 means
 blocked. Check the version pair, limits, package counts, staged counts
 (including direct attachment files and associations), exclusions and domain
-diagnostics. Only the Alga tenant-owner profile of AMP 2.7 to 2.14 from
+diagnostics. Only the Alga tenant-owner profile of AMP 2.7 to 2.15 from
 `alga-export` 1.0.0 with files and complete financial tables is eligible.
 A package older than 2.13 is checked against the tables and columns of its own version.
 Package claims grant no authority. Versions 2.0–2.3 remain readable for
