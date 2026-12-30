@@ -227,5 +227,23 @@
     "featureIds": [
       "F001"
     ]
+  },
+  {
+    "id": "T025",
+    "description": "Stored document images with HTTP and HTTPS links render across application scheme changes. Standalone portal and staff Chromium fixtures sample decoded image pixels while the PostgreSQL and Citus PDF fixtures rasterize the generated page. The cases exercise normalized default ports, matching explicit non-default ports, relative and protocol-relative references, denied access, unrelated hosts, mismatched ports, credentials and unsupported schemes. Check that eligible protected references never call the public fetcher and that Chromium makes no external requests.",
+    "implemented": true,
+    "featureIds": [
+      "F003",
+      "F008",
+      "F015"
+    ]
+  },
+  {
+    "id": "T026",
+    "description": "Stored ordinary invoice field nodes read named component prices. The selector and disposable DB fixture cover total only, unit price only, both prices, no price fields and unresolved bindings with unused definitions present. Assert each projected SQL column through the production model, check the serialized portal response for absent hidden amounts and raw maps, and verify distinct displayed amounts in standalone Chromium and generated PDF text.",
+    "implemented": true,
+    "featureIds": [
+      "F002"
+    ]
   }
 ]

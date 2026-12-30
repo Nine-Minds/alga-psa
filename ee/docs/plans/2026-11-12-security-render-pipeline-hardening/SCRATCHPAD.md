@@ -495,3 +495,37 @@ Both emitted server bundles contain the stored image-source compatibility and re
 At `dc01c9ec0f9c`, both T023 Chromium cases failed at `layout.children.3.style.tokenIds.1` after the invoice total node was given both `total` and `bad.class`. A private bind mount kept that schema in the baseline run. Stored validation now treats string class identifier diagnostics as omittable, and the existing renderer filters the invalid reference and rule. Non-string entries and malformed arrays still block the action. Designer Save, submitted overrides and authoritative Preview report the invalid reference by its field path.
 
 The repaired portal and staff cases showed `INV-1`, `$123.45`, bold styling and both authorized images. The invalid class was absent from the node and its rule was absent from the stylesheet. The standalone browser observed zero unexpected HTTP requests. The focused runs passed 45 portal tests, 31 billing tests and four authoritative designer preview tests. Logs are under `/tmp/pr5143-class-reference`. The edition build results above cover the previous executable repair. This follow-up used offline regression tests and passed the billing typecheck, including tooling tests.
+
+## HTTP and HTTPS document images and named component prices
+
+Starting revision `bf2db682c81c2e4d8b70ff86b880729ba88278f2`. For authenticated review, start with a stored mixed-scheme protected image as an authorized and a denied viewer. Then compare the portal preview, client payload, and PDF from the total-only and unit-price-only stored templates.
+
+- T025 exercises the server template asset resolver with a matched application hostname and normalized port across HTTP and HTTPS. The preview fixtures decode the authorized SVG pixel and check that ineligible sources do not reach document authorization. Denied protected references go through the tenant document check and are omitted without a public fetch. The fixtures also cover relative and protocol-relative URLs, explicit ports, credentials, unsupported sources, and the public policy for unrelated absolute URLs.
+- T026 exercises named `binding.bindingId` fields through the same value lookup used for typed binding expressions. Both price definitions are present in every fixture. Only references in the layout select amounts. The fixtures use `$72.53` as the allocated total, `$19.47` as the unit price, and `$980.00` as the invoice amount. The database test captures the SQL projection in the real invoice model, checks serialized portal data for omitted fields and the raw map, and reads the rendered Chromium frame and generated PDF.
+- The frozen starting modules produced four failing Chromium image cases. Three authorized mixed-scheme cases had no image pixel, and the denied case missed local authorization. The three priced selector cases returned an empty field set. The repaired selection passed 55 focused portal tests and 81 billing tests, including invalid referenced classes, authorized SVG and raster images, unsupported image omission, and invoice adapter coverage.
+- Independently reran the four residual billing suites and the CSS semantics fixture at the starting revision. The same six billing assertions failed after the repair, and the temporary Webpack project still failed to resolve the core renderer before its two tests could run. The CSS semantics fixture still expects a missing `image-1`. The failure names and errors are in `/tmp/pr5143-targeted`.
+
+Verification invoked standalone Chromium, direct actions and services, and disposable databases. The Seattle application was running at entry and restarted independently twice after being stopped. The agent stopped it with the workspace wrapper and monitored further restarts. The card service issued its own reconciliation request after the implementation commit. The verification invoked no application endpoints. Supervisor mode and persistent reconciliation settings were untouched. Authenticated review remains for Prepare Human Review. The filing behavior is Wait-and-retry. Human Review Approval owns the policy decision.
+
+The executable repair is `20534c15439566d7363b66cae925ed7ab6e901af`. The eight DB regression cases ran against the two starting production modules in private bind mounts. The three priced variants failed the SQL projection, portal payload, Chromium frame and PDF text assertions. The two mixed-scheme PDFs had zero expected pink pixels and attempted the public fetch path, which was stubbed. The protocol-relative, unpriced and unresolved controls passed.
+
+| Verification | Result |
+| --- | --- |
+| PostgreSQL generated documents | 41 passed, including the T025 pixel and authorization cases, all five T026 projection and rendering cases, and issued-PDF outage recovery. |
+| Citus 12.1 generated documents | Same 41 passed, with the documents and document associations tables distributed. |
+| Strict authoring and worksheet preview | 34 passed across the schema, authoritative preview rejection and worksheet suites. |
+| Core renderer, safe fetch and CSV | 222 passed. The Chromium lifecycle case passed on the retry after concurrent memory pressure. |
+| Authoritative invoice preview integration | Eight passed on the retry after concurrent memory pressure. The separate CSS semantics fixture retains its baseline failure. |
+
+The first DB iteration exposed a test fixture that closed its preview page while retaining the browser pool slot. The final fixture closes the page and returns the browser. The final frozen baseline and repaired runs used that fixture. All new scope used synthetic users, with authentication and document access fixtures in place of a signed-in browser session.
+
+Billing and its tooling tests, client portal, core, types, and storage passed typechecks. The server passed `NODE_OPTIONS=--max-old-space-size=16384 npm -w server run typecheck`. The package typechecks for billing and client portal passed on retry with an 8 GiB Node heap after the default heap was exhausted. The first Community compile was killed during concurrent verification. The two edition builds were restarted sequentially in fresh private output mounts.
+
+Nx prepared all 74 dependency tasks. Both offline Turbopack builds used the established private mounts, prebuilt dependencies, masked tenant secrets and a mounted Next config with build-cache persistence disabled.
+
+| Edition | Build | Output guard |
+| --- | --- | --- |
+| Community | Exit 0. Compiled in 3.6 minutes, generated 78 static pages and reported 19 build warnings. | Community workflows guard passed and found the stub in two emitted files. |
+| Enterprise | Exit 0. Compiled in 5.2 minutes, generated 78 static pages and reported 20 build warnings. | Enterprise workflows guard passed and found no Community stub in the emitted server files. |
+
+The verification logs are under `/tmp/pr5143-targeted`. GitHub reported conflicts with `main` at the starting revision. The repository's `source-findings.md` still matches the board copy byte for byte.
