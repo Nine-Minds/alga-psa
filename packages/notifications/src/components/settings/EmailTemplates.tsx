@@ -325,12 +325,11 @@ function EmailTemplatesContent() {
     return rows;
   };
 
-  // The minimum widths keep every column on screen in the right half of a settings section.
   const columns: ColumnDefinition<EmailTemplateRow>[] = [
     {
       title: t('notifications.emailTemplatesUi.columns.name', 'Name'),
       dataIndex: 'name',
-      minWidth: '200px',
+      kind: 'name',
       render: (value: string, record: EmailTemplateRow) => {
         if (record.type === 'category') {
           const isExpanded = expandedCategories.has(record.name);
@@ -378,9 +377,8 @@ function EmailTemplatesContent() {
     {
       title: t('notifications.emailTemplatesUi.fields.language', 'Language'),
       dataIndex: 'language',
+      kind: 'identifier',
       keep: 2,
-      width: '100px',
-      minWidth: '90px',
       render: (value: string, record: EmailTemplateRow) => {
         if (record.type === 'category') return null;
         return <span className="text-sm">{(record as TemplateRow).language}</span>;
@@ -389,8 +387,8 @@ function EmailTemplatesContent() {
     {
       title: t('notifications.emailTemplatesUi.fields.subject', 'Subject'),
       dataIndex: 'subject',
+      kind: 'longText',
       keep: 1,
-      minWidth: '160px',
       render: (value: string, record: EmailTemplateRow) => {
         if (record.type === 'category') return null;
         return <span className="text-sm text-gray-600 break-words">{(record as TemplateRow).subject}</span>;
@@ -399,7 +397,9 @@ function EmailTemplatesContent() {
     {
       title: t('notifications.emailTemplatesUi.columns.actions', 'Actions'),
       dataIndex: 'id',
+      kind: 'actions',
       keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
       minWidth: '190px',
       render: (value: string, record: EmailTemplateRow) => {
         if (record.type === 'category') {
