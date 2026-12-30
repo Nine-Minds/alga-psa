@@ -8,6 +8,7 @@ import { tenantDb, withTransaction } from '@alga-psa/db';
 import { isConversationUuid } from './access';
 import { changeConversationStatus, participantRow, PARTICIPANT_KEY } from './attention';
 import { listConversations, requireReadableConversation } from './conversations';
+import { activeDraftDestinations } from './drafts';
 import { ConversationError } from './errors';
 import type {
   Conversation, ConversationActor, ConversationAttention, ConversationFollowState, ConversationOwnerRef,
@@ -64,10 +65,14 @@ export async function listConversationAttention(
       .where('user_id', actor.userId).whereIn('conversation_id', ids)
       .select('conversation_id', 'read_position', 'follow_state');
   const mine = new Map(participants.map((row) => [row.conversation_id, row]));
-  const unread = await unreadCounts(db, actor, owner, ids);
+  const [unread, activeDrafts] = await Promise.all([
+    unreadCounts(db, actor, owner, ids),
+    activeDraftDestinations(db, actor, owner, ids),
+  ]);
   return conversations.map(({ conversationId, status }) => ({
     conversationId, status,
     unreadCount: unread.get(conversationId) ?? 0,
+    hasDraft: activeDrafts.has(conversationId),
     readPosition: mine.get(conversationId)?.read_position ?? 0,
     follow: mine.get(conversationId)?.follow_state ?? 'default',
   }));

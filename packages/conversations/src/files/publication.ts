@@ -4,6 +4,7 @@ import { tenantDb } from '@alga-psa/db';
 import { CONVERSATION_FILE_MAX_COUNT } from '../limits';
 import { ConversationFileError } from './errors';
 import { assertActor, assertOwnerAccess, FILES, PUBLICATIONS, resolveReadableFile } from './access';
+import { CONVERSATION_FILE_OWNER_TYPE } from './owners';
 import { assertConversationFileBytes, isConversationFileUuid, sha256Hex } from './snapshot';
 import { transferConversationFile } from './transfer';
 import type {
@@ -18,6 +19,17 @@ const receiptOf = (row: any): ConversationFilePublicationReceipt => ({
 });
 const conflict = (): never => { throw new ConversationFileError('FILE_OPERATION_CONFLICT'); };
 const notFound = (): never => { throw new ConversationFileError('FILE_NOT_FOUND'); };
+
+/**
+ * Which files may be attached to `destination`, beyond being readable by the actor. A named
+ * conversation takes only its own, so no file crosses into another audience. Sharing between
+ * conversations will widen this here.
+ */
+export function assertPublishableSource(destination: Pick<ConversationFileOwner, 'ownerType' | 'ownerId'>,
+  source: Pick<ConversationFileRow, 'owner_type' | 'owner_id'> | undefined): void {
+  if (destination.ownerType !== CONVERSATION_FILE_OWNER_TYPE) return;
+  if (source?.owner_type !== destination.ownerType || source.owner_id !== destination.ownerId.toLowerCase()) notFound();
+}
 
 /** A copy's id is a function of the operation and its source, so a retry rewrites the same row. */
 export const publicationCopyId = (tenant: string, sourceFileId: string, operationId: string): string => uuidv5(`file:${tenant}:${sourceFileId}`, operationId);
@@ -49,6 +61,7 @@ export async function prepareConversationFilePublication(db: Knex, actorInput: C
     const manifest: PublicationManifestEntry[] = [];
     for (const sourceId of sources) {
       const source = await resolveReadableFile(trx, actor, sourceId);
+      assertPublishableSource({ ownerType: destination.ownerType, ownerId }, source);
       manifest.push({ fileId: publicationCopyId(actor.tenant, sourceId, op), sourceFileId: sourceId, fileName: source.file_name, contentHash: source.content_hash, size: Number(source.file_size) });
     }
     const now = new Date();
@@ -78,22 +91,28 @@ export async function prepareConversationFilePublication(db: Knex, actorInput: C
 
 /** Runs INSIDE the caller's message transaction. Locks the receipt, asserts every manifest copy
  * is ready, live and matches its recorded hash and size, then flips prepared → published. */
-export async function publishConversationFilePublication(trx: Knex.Transaction, actorInput: ConversationFileActor, operationId: string): Promise<ConversationFilePublicationReceipt> {
+export async function publishConversationFilePublication(
+  trx: Knex.Transaction, actorInput: ConversationFileActor, operationId: string,
+  verifyCopy?: (sourceFileId: string, copy: ConversationFileRow) => Promise<void>,
+): Promise<ConversationFilePublicationReceipt> {
   if (!trx?.isTransaction) throw new ConversationFileError('INVALID_FILE');
   const actor = assertActor(actorInput);
   if (!isConversationFileUuid(operationId)) return notFound();
   const owner = tenantDb(trx, actor.tenant);
   const row = await owner.table(PUBLICATIONS).where('operation_id', operationId.toLowerCase()).forUpdate().first();
   if (!row || row.actor_user_id !== actor.userId) return notFound();
-  if (row.status === 'published') return receiptOf(row);
+  if (row.status === 'published' && !verifyCopy) return receiptOf(row);
   if (row.status !== 'prepared') return conflict();
   await assertOwnerAccess(trx, actor, { ownerType: row.owner_type, ownerId: row.owner_id }, 'write');
   const receipt = receiptOf(row);
   const copies = await owner.table<ConversationFileRow>(FILES).where('publication_operation_id', receipt.operationId).forUpdate();
+  const sources = await owner.table<ConversationFileRow>(FILES).whereIn('file_id', receipt.manifest.map(entry => entry.sourceFileId));
   for (const entry of receipt.manifest) {
+    assertPublishableSource(receipt, sources.find(source => source.file_id === entry.sourceFileId));
     const copy = copies.find(c => c.file_id === entry.fileId);
     if (!copy || copy.status !== 'ready' || copy.discarded_at || copy.purged_at || copy.owner_type !== row.owner_type || copy.owner_id !== row.owner_id
       || copy.content_hash !== entry.contentHash || Number(copy.file_size) !== entry.size || copy.file_name !== entry.fileName || copy.source_file_id !== entry.sourceFileId) return conflict();
+    await verifyCopy?.(entry.sourceFileId, copy);
   }
   const now = new Date();
   await owner.table(PUBLICATIONS).where('operation_id', receipt.operationId).update({ status: 'published', published_at: now, last_activity_at: now });

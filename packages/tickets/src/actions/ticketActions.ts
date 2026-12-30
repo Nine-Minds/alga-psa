@@ -537,7 +537,8 @@ export const createTicketFromAsset = withAuth(async (user, { tenant }, data: Cre
 
             // Use shared TicketModel for asset ticket creation
             const ticketResult = await TicketModel.createTicketFromAsset(
-                data,
+                // A client's own user is not told about the default group, so it does not apply to them.
+                { ...data, contact_group_id: isClientUserType(user.user_type) ? null : undefined },
                 user.user_id,
                 tenant,
                 trx,
@@ -601,6 +602,7 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
       const description = data.get('description');
       const location_id = data.get('location_id');
       const billing_profile_id = data.get('billing_profile_id');
+      const contact_group_id = data.get('contact_group_id');
       const asset_id = data.get('asset_id');
       const due_date = data.get('due_date');
 
@@ -673,7 +675,14 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
           ? undefined
           : (billing_profile_id as string),
         contact_id: contact_name_id === '' ? undefined : (contact_name_id as string), // Note: maps to contact_name_id
-        contact_group_id: (data.get('contact_group_id') as string | null) || null,
+        // The same three states as the location: absent takes the client's default group, 'none' is
+        // the operator choosing none. A client's own user is not told about the default, so for them
+        // absent means none.
+        contact_group_id: contact_group_id === null || contact_group_id === ''
+          ? (isClientUserType(user.user_type) ? null : undefined)
+          : contact_group_id === 'none'
+            ? null
+            : (contact_group_id as string),
         status_id: data.get('status_id') as string,
         // Missing means omitted (board defaults may apply); an empty submitted
         // value means the caller explicitly cleared assignment.
@@ -1283,7 +1292,8 @@ export const duplicateTicketBatch = withAuth(async (
               title: copy.title,
               client_id: source.client_id as string,
               contact_id: copy.contactId ?? undefined,
-              contact_group_id: source.contact_group_id ?? undefined,
+              // A copy has the source's group, or none like the source.
+              contact_group_id: source.contact_group_id ?? null,
               board_id: source.board_id ?? undefined,
               location_id: source.location_id ?? undefined,
               category_id: source.category_id ?? undefined,
@@ -2493,7 +2503,7 @@ async function performTicketDelete(
   ticketId: string,
   tenant: string,
   user: IUserWithRoles
-): Promise<void> {
+): Promise<(knex: Knex) => Promise<void>> {
   await authorizeTicketRecordAccessConcealed({ trx, tenant, user, ticketId, action: 'delete' });
 
   // Serialize child cleanup with creation of conversations that lock this ticket.
@@ -2510,7 +2520,7 @@ async function performTicketDelete(
 
   // Clean up every child row that references the ticket (shared with the REST
   // API delete path in TicketService) before deleting the ticket itself.
-  await deleteTicketChildRecords(trx, ticketId, tenant, ticket);
+  const removeStoredFiles = await deleteTicketChildRecords(trx, ticketId, tenant, ticket);
 
   await tenantScopedTable(trx, 'tickets', tenant)
     .where({ ticket_id: ticketId })
@@ -2531,6 +2541,8 @@ async function performTicketDelete(
     age_in_days: ticket.entered_at ?
       Math.round((Date.now() - new Date(ticket.entered_at).getTime()) / 1000 / 60 / 60 / 24) : 0,
   }, user.user_id);
+
+  return removeStoredFiles;
 }
 
 export const deleteTicket = withAuth(async (
@@ -2541,11 +2553,13 @@ export const deleteTicket = withAuth(async (
   try {
     const { knex } = await createTenantKnex();
     await authorizeTicketRecordAccessConcealed({ trx: knex, tenant, user, ticketId, action: 'delete' });
+    let removeStoredFiles: ((knex: Knex) => Promise<void>) | undefined;
     const result = await deleteEntityWithValidation('ticket', ticketId, knex, tenant, async (trx, tenantId) => {
-      await performTicketDelete(trx, ticketId, tenantId, user);
+      removeStoredFiles = await performTicketDelete(trx, ticketId, tenantId, user);
     });
 
     if (result.deleted) {
+      await removeStoredFiles?.(knex);
       try {
         const cancelSla = getSlaCancellationHook();
         if (cancelSla) {
@@ -2599,11 +2613,13 @@ export const deleteTickets = withAuth(async (user, { tenant }, ticketIds: string
         ticketId,
         action: 'delete',
       });
+      let removeStoredFiles: ((knex: Knex) => Promise<void>) | undefined;
       const result = await deleteEntityWithValidation('ticket', ticketId, ticketKnex, tenant, async (trx, tenantId) => {
-        await performTicketDelete(trx, ticketId, tenantId, user);
+        removeStoredFiles = await performTicketDelete(trx, ticketId, tenantId, user);
       });
 
       if (result.deleted) {
+        await removeStoredFiles?.(ticketKnex);
         try {
           const cancelSla = getSlaCancellationHook();
           if (cancelSla) {

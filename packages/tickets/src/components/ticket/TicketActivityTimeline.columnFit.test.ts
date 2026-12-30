@@ -14,13 +14,13 @@ const CONTAINER_AT_72REM = 72 * 16 - 48 - 32 - 16;
 const CONTAINER_AT_48REM = 48 * 16 - 48 - 32 - 16;
 
 // Same shape and order as TicketActivityTimeline's column definitions; only the
-// sizing matters to the fit, so the renders are left out.
+// sizing and the keep marks matter to the fit, so the renders are left out.
 const columns: ColumnDefinition<Record<string, unknown>>[] = [
-  { title: 'When', dataIndex: 'occurredAt', ...ACTIVITY_TIMELINE_COLUMN_SIZES.when },
-  { title: 'Event', dataIndex: 'title', ...ACTIVITY_TIMELINE_COLUMN_SIZES.event },
-  { title: 'Source', dataIndex: 'source', ...ACTIVITY_TIMELINE_COLUMN_SIZES.source },
-  { title: 'Actor', dataIndex: 'actor', ...ACTIVITY_TIMELINE_COLUMN_SIZES.actor },
-  { title: '', dataIndex: 'key', ...ACTIVITY_TIMELINE_COLUMN_SIZES.details },
+  { title: 'When', dataIndex: 'occurredAt', keep: 1, ...ACTIVITY_TIMELINE_COLUMN_SIZES.when },
+  { title: 'Event', dataIndex: 'title', keep: 'always', ...ACTIVITY_TIMELINE_COLUMN_SIZES.event },
+  { title: 'Source', dataIndex: 'source', keep: 3, ...ACTIVITY_TIMELINE_COLUMN_SIZES.source },
+  { title: 'Actor', dataIndex: 'actor', keep: 2, ...ACTIVITY_TIMELINE_COLUMN_SIZES.actor },
+  { title: '', dataIndex: 'key', keep: 'always', ...ACTIVITY_TIMELINE_COLUMN_SIZES.details },
 ];
 
 const fit = (containerWidth: number) =>
@@ -29,7 +29,7 @@ const fit = (containerWidth: number) =>
 describe('TicketActivityTimeline column fit', () => {
   it('keeps every column, Event included, in the activity drawer', () => {
     // Without a minWidth the Event column is not shrinkable, so the fit dropped it
-    // behind the "1 column hidden" banner — taking every row's description, and the
+    // behind the hidden-columns notice — taking every row's description, and the
     // notification annotation with it, off the screen.
     expect(fit(CONTAINER_AT_72REM).visibleColumnIds).toEqual([
       'occurredAt',

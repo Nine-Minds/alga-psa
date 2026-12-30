@@ -2,6 +2,7 @@
 'use client'
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
@@ -321,18 +322,15 @@ export function HourlyPresetConfiguration({
                                     defaultValue: 'Minimum billable time (minutes)',
                                   })}
                                 </Label>
-                                <Input
+                                <NumericInput
                                     id="minimum-billable-time"
-                                    type="number"
-                                    min="0"
-                                    value={minimumBillableTime}
-                                    onChange={(e) => {
-                                        setMinimumBillableTime(wholeMinutes(e.target.value));
-                                        markBasicsDirty();
+                                    maxDecimals={0}
+                                    min={0}
+                                    value={minimumBillableTime || undefined}
+                                    onChange={(minutes) => {
+                                      setMinimumBillableTime(wholeMinutes(minutes));
+                                      markBasicsDirty();
                                     }}
-                                    placeholder={t('preset.hourly.basics.minutesPlaceholder', {
-                                      defaultValue: 'e.g., 15',
-                                    })}
                                 />
                                 <p className="text-sm text-muted-foreground mt-1">
                                   {t('preset.hourly.basics.minimumBillableTimeHelp', {
@@ -347,18 +345,15 @@ export function HourlyPresetConfiguration({
                                     defaultValue: 'Round up to nearest (minutes)',
                                   })}
                                 </Label>
-                                <Input
+                                <NumericInput
                                     id="round-up-to-nearest"
-                                    type="number"
-                                    min="0"
-                                    value={roundUpToNearest}
-                                    onChange={(e) => {
-                                        setRoundUpToNearest(wholeMinutes(e.target.value));
-                                        markBasicsDirty();
+                                    maxDecimals={0}
+                                    min={0}
+                                    value={roundUpToNearest || undefined}
+                                    onChange={(minutes) => {
+                                      setRoundUpToNearest(wholeMinutes(minutes));
+                                      markBasicsDirty();
                                     }}
-                                    placeholder={t('preset.hourly.basics.minutesPlaceholder', {
-                                      defaultValue: 'e.g., 15',
-                                    })}
                                 />
                                 <p className="text-sm text-muted-foreground mt-1">
                                   {t('preset.hourly.basics.roundUpToNearestHelp', {

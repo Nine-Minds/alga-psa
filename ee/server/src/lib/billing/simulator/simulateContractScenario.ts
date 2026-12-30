@@ -91,6 +91,7 @@ async function priceContractScenario(
       input.contractEndDate,
       input.invoiceParties,
       calculation,
+      input.locationsById,
     );
     // A schedule in force that priced nothing is reported, not left silent.
     scheduleNotes.push(

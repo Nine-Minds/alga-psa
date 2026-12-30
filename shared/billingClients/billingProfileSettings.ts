@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import { profileBillingCycle } from './clientCadenceFrequencyRule';
 import { ensureClientDefaultBillingProfile } from './billingProfiles';
 import {
   normalizePreferredPaymentMethod,
@@ -164,7 +165,7 @@ export async function resolveEffectiveBillingIdentity(
       profile.invoice_template_id,
       client.invoice_template_id ?? null,
     ),
-    billingCycle: inherit('billing_cycle', profile.billing_cycle, client.billing_cycle ?? null),
+    billingCycle: inherit('billing_cycle', profileBillingCycle(profile.billing_cycle), client.billing_cycle ?? null),
     paymentTerms: term.id,
     paymentTerm: term,
     paymentTermsSource: source,

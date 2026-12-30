@@ -46,7 +46,8 @@ vi.mock('@alga-psa/shared/models/contactGroupMembership', async (importOriginal)
   ...membershipMocks,
 }));
 
-vi.mock('@alga-psa/core/server', () => ({
+vi.mock('@alga-psa/core/server', async (importOriginal) => ({
+  isContactGroupInUse: (await importOriginal<typeof import('@alga-psa/core/server')>()).isContactGroupInUse,
   readContactGroupUsage: (...args: any[]) => readContactGroupUsageMock(...args),
   removeContactGroup: (...args: any[]) => removeContactGroupMock(...args),
 }));
@@ -647,6 +648,7 @@ describe('client portal visibility group actions', () => {
       hiddenMemberCount: 0,
       serviceRequests: [{ definition_id: 'definition-1', name: 'New laptop', leftWithoutAudience: true }],
       ticketCount: 2,
+      isClientDefault: false,
     };
 
     beforeEach(() => {
@@ -684,6 +686,7 @@ describe('client portal visibility group actions', () => {
           hiddenMemberCount: 0,
           serviceRequestCount: 1,
           ticketCount: 2,
+          isClientDefault: false,
         },
       });
       expect(JSON.stringify(result)).not.toContain('New laptop');
@@ -695,6 +698,13 @@ describe('client portal visibility group actions', () => {
       readContactGroupUsageMock.mockResolvedValue({ ...usage, members: [], serviceRequests: [] });
       const { deleteClientPortalVisibilityGroup } = await import('./visibilityGroupActions');
       await expect(deleteClientPortalVisibilityGroup(groupId)).resolves.toMatchObject({ code: 'CONFIRMATION_REQUIRED', impact: { ticketCount: 2 } });
+    });
+
+    it('asks when being the default for new tickets is all the group is used for', async () => {
+      readContactGroupUsageMock.mockResolvedValue({ ...usage, members: [], serviceRequests: [], ticketCount: 0, isClientDefault: true });
+      const { deleteClientPortalVisibilityGroup } = await import('./visibilityGroupActions');
+      await expect(deleteClientPortalVisibilityGroup(groupId)).resolves.toMatchObject({ code: 'CONFIRMATION_REQUIRED', impact: { isClientDefault: true } });
+      expect(removeContactGroupMock).not.toHaveBeenCalled();
     });
 
     it('T034: deletes and revalidates once confirmed, and records it', async () => {

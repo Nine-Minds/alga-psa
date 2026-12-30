@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card } from '@alga-psa/ui/components/Card';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { toast } from 'react-hot-toast';
@@ -118,15 +120,14 @@ export default function CapPanel({ config, canManage, invoiceCurrency, onChanged
           <Label htmlFor="billing-cap-amount">
             {t('billing.cap.amount', 'Cap amount ({{currency}})', { currency: resolvedCurrency })}
           </Label>
-          <Input
+          <CurrencyInput
             id="billing-cap-amount"
-            type="number"
-            min="0"
-            step="0.01"
-            value={capText}
-            onChange={(e) => setCapText(e.target.value)}
             placeholder={t('billing.cap.noCap', 'No cap')}
             disabled={!canManage}
+            currencyCode={resolvedCurrency}
+            min={0}
+            value={textToNumber(capText)}
+            onChange={(cap) => setCapText(numberToText(cap))}
           />
         </div>
         <div className="rounded-md border border-[rgb(var(--color-border-200))] px-3 py-2">

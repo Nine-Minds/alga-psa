@@ -2,11 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import knexFactory, { type Knex } from 'knex';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ConversationActor } from '@alga-psa/conversations';
 import {
   consumePreparedConversationDraft, discardConversationDraft, getConversationDraft,
-  listConversationAttention, publishConversationDraft, publishConversationMessage, saveConversationDraft,
+  listConversationAttention, publishConversationDraft, publishConversationMessage, registerConversationNotificationDispatcher,
+  saveConversationDraft,
 } from '@alga-psa/conversations/server';
 import { ASK_AI_SOURCE_BUDGET_BYTES, askConversationAi, listAskAiSources } from '../../lib/conversationAi/ask';
 import type { ConversationAiModelInput } from '../../lib/conversationAi/provider';
@@ -388,7 +389,11 @@ it('registers tenant lifecycle metadata and allows AI authors without a human id
 });
 
 describe('T028 Ask AI', () => {
+  const notify = vi.fn(async (_connection: Knex, _key: { tenant: string; commentId: string }) => {});
+  afterEach(() => registerConversationNotificationDispatcher(undefined));
   beforeEach(() => {
+    notify.mockClear();
+    registerConversationNotificationDispatcher(notify);
     complete = vi.fn(async () => ({ choices }));
     respond = body => {
       const [system, user] = body.messages;
@@ -425,6 +430,7 @@ describe('T028 Ask AI', () => {
     expect(await scoped('conversation_participants').select()).toEqual([]);
     expect(await scoped('comments').pluck('comment_id')).toHaveLength(expectedCommentCount);
     expect(publishStoredWorkflowEvent).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
   }
 
   it('publishes an atomic exchange, replays the operation, and only gives the question attention', async () => {
@@ -477,6 +483,7 @@ describe('T028 Ask AI', () => {
       }) }),
     ]));
     expect(publishStoredWorkflowEvent).toHaveBeenCalledTimes(2);
+    expect(notify.mock.calls.map(([, key]) => key)).toEqual([{ tenant: fixture.tenant, commentId: question.commentId }]);
     expect(publishEvent).not.toHaveBeenCalled();
     expect(await nativeState()).toEqual(nativeBefore);
     expect(JSON.stringify(await scoped(TABLE).select())).not.toContain('fixture-secret');
@@ -489,6 +496,7 @@ describe('T028 Ask AI', () => {
     expect(await askConversationAi(app, { ...input, question: 'another question' })).toEqual({ status: 'conflict' });
     expect(complete).toHaveBeenCalledTimes(1);
     expect(await scoped('conversation_message_publications').select()).toHaveLength(2);
+    expect(notify).toHaveBeenCalledTimes(1);
   });
 
   it('lists only the audience intersection and passes only the narrowed sources as untrusted data', async () => {
@@ -621,6 +629,7 @@ describe('T028 Ask AI', () => {
       });
       expect(answer.note).toContain(ANSWER);
       expect(await scoped('conversation_message_events').pluck('comment_id')).toEqual([result.question.commentId]);
+      expect(notify.mock.calls.map(([, key]) => key.commentId)).toEqual([result.question.commentId]);
     }
     expect(publishEvent).not.toHaveBeenCalled();
     expect(await scoped('ticket_comment_email_deliveries').select()).toEqual([]);
@@ -654,6 +663,7 @@ describe('T028 Ask AI', () => {
     expect(await scoped('conversation_message_events').select()).toEqual([]);
     expect(await scoped('conversation_participants').select()).toEqual([]);
     expect(publishStoredWorkflowEvent).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
   });
 
   it('refuses empty, invalid, mixed, inaccessible, cross-ticket and cross-tenant selections without broadening', async () => {

@@ -60,6 +60,10 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
 vi.mock('@alga-psa/ui/components/Badge', () => ({ Badge: ({ children }: any) => <span>{children}</span> }));
 vi.mock('@alga-psa/ui/components/ShareActionsMenu', () => ({ ShareActionsMenu: () => null }));
 vi.mock('@radix-ui/react-dropdown-menu', () => ({
+  Group: ({ children }: any) => <>{children}</>,
+  Portal: ({ children }: any) => <>{children}</>,
+  Sub: ({ children }: any) => <>{children}</>,
+  RadioGroup: ({ children }: any) => <>{children}</>,
   Root: ({ children }: any) => <div>{children}</div>,
   Trigger: ({ children }: any) => <>{children}</>,
   Content: ({ children }: any) => <div>{children}</div>,
@@ -78,7 +82,6 @@ vi.mock('@alga-psa/ui/components/PrintOptionsDialog', () => ({
   }),
 }));
 vi.mock('@alga-psa/ui/components/PrintableTable', () => ({ PrintableTable: () => null }));
-vi.mock('@alga-psa/ui/components/SearchInput', () => ({ SearchInput: () => null }));
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({ ConfirmationDialog: () => null }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/ClientNameCell', () => ({
@@ -124,6 +127,7 @@ vi.mock('@alga-psa/core/context/DocumentsCrossFeatureContext', () => ({
 vi.mock('@alga-psa/auth/lib/preCheckDeletion', () => ({ preCheckDeletion: vi.fn() }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: hoisted.push, refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 vi.mock('next/link', () => ({
   default: ({ href, prefetch: _prefetch, children, ...rest }: any) =>

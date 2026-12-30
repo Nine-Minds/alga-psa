@@ -38,6 +38,7 @@
     "edit": "Bearbeiten",
     "expire": "Verfallen lassen",
     "addCredit": "Gutschrift hinzufügen",
+    "newCredit": "Neue Gutschrift",
     "cancel": "Abbrechen",
     "viewAllCredits": "Alle Gutschriften anzeigen",
     "running": "Läuft...",
@@ -178,7 +179,6 @@
       "expirationDate": "Ablaufdatum (optional)"
     },
     "placeholders": {
-      "amount": "Betrag eingeben",
       "description": "Grund für das Guthaben",
       "expirationDate": "Ablaufdatum auswählen"
     },

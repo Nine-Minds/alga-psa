@@ -150,7 +150,7 @@ export function SalesbuildrOpportunityConflictDialog({ linkId, name, describeErr
                 const { item, needsChoice, block } = entry;
                 const label = t(`integrations.salesbuildr.conflict.items.${item}`);
                 return (
-                  <SettingsSection key={item} id={`salesbuildr-conflict-row-${item}`} title={label} className={needsChoice ? undefined : 'text-muted-foreground'}>
+                  <SettingsSection key={item} id={`salesbuildr-conflict-row-${item}`} title={label} description={t(`integrations.salesbuildr.conflict.itemDescriptions.${item}`)} className={needsChoice ? undefined : 'text-muted-foreground'}>
                     <div className="grid gap-3 text-sm md:grid-cols-2">
                       <div><div className="text-xs text-muted-foreground">AlgaPSA</div>{describeSide(item, view.alga, true)}</div>
                       <div><div className="text-xs text-muted-foreground">Salesbuildr</div>{describeSide(item, view.remote, false)}</div>

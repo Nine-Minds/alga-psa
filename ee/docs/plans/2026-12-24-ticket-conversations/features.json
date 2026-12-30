@@ -174,7 +174,7 @@
     "id": "F020",
     "area": "Internal",
     "description": "Files attached to a conversation message are readable only by its audience and never become ticket documents",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 6"
     ]
@@ -183,7 +183,7 @@
     "id": "F021",
     "area": "Internal",
     "description": "Published conversation files are included in tenant export",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 11"
     ]
@@ -255,7 +255,7 @@
     "id": "F029",
     "area": "Attention",
     "description": "Followers, assignees and mentioned readers are notified, with access re-checked at delivery",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 7"
     ]
@@ -273,7 +273,7 @@
     "id": "F031",
     "area": "Attention",
     "description": "A notification opens the exact conversation and message, and its email carries no reply token",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 7"
     ]
@@ -291,7 +291,7 @@
     "id": "F033",
     "area": "Attention",
     "description": "Closing a ticket warns about open email conversations without blocking",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 7"
     ]
@@ -399,7 +399,7 @@
     "id": "F045",
     "area": "Navigator",
     "description": "The navigator shows the author's own draft marker, unread counts and Done state",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 5"
     ]
@@ -462,7 +462,7 @@
     "id": "F052",
     "area": "Email send",
     "description": "Pro: review shows the exact sender, recipients, subject, body and files, and any later change requires a new review",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -507,7 +507,7 @@
     "id": "F057",
     "area": "Email send",
     "description": "Pro: only staff of the mailbox tenant with ticket update permission can send",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]

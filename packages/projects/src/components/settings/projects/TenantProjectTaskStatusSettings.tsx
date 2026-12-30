@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -17,7 +18,7 @@ import {
 import type { ProjectStatusRenameImpact } from '@alga-psa/projects/lib/projectStatusRenameImpact';
 import { importReferenceData, getAvailableReferenceData, checkImportConflicts, type ImportConflict } from '@alga-psa/reference-data/actions/referenceDataActions';
 import type { DeletionValidationResult, IStatus, IStandardStatus } from '@alga-psa/types';
-import { ChevronUp, ChevronDown, Trash2, Edit2, Plus, Palette, Info, AlertTriangle } from 'lucide-react';
+import { ChevronUp, ChevronDown, Trash2, Edit2, Palette, Info, AlertTriangle } from 'lucide-react';
 import { getProjectStatusIconComponent } from '../../../lib/projectStatusIcons';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import ColorPicker from '@alga-psa/ui/components/ColorPicker';
@@ -479,10 +480,7 @@ export function TenantProjectTaskStatusSettings() {
       )}
 
       <SettingsRow>
-        <Button onClick={openCreateDialog} id="create-status-button">
-          <Plus className="w-4 h-4 mr-2" />
-          {t('settings.statuses.create_status_title', 'Create status')}
-        </Button>
+        <CreateButton onClick={openCreateDialog} id="create-status-button" label={t('settings.statuses.create_new', 'New status')} />
         <Button onClick={handleImportStatuses} id="import-task-statuses-button" variant="outline">
           {t('settings.statuses.import_from_standard', 'Import from standard')}
         </Button>

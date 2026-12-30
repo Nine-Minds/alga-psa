@@ -9,6 +9,7 @@ import { toast } from 'react-hot-toast';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -111,12 +112,14 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
       {
         title: t('recurring.list.columns.schedule', 'Schedule'),
         dataIndex: 'recurrence',
+        keep: 2,
         sortable: false,
         render: (_value, row) => describeRule(row.recurrence, describeT),
       },
       {
         title: t('recurring.clients.columns.overrides', 'Overrides'),
         dataIndex: 'overrides',
+        keep: 5,
         sortable: false,
         render: (_value, row) => {
           const groups = overriddenGroups(row.overrides);
@@ -128,11 +131,13 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
       {
         title: t('recurring.list.columns.nextDue', 'Next due'),
         dataIndex: 'next_due_at',
+        keep: 1,
         render: (value, row) => (row.is_client_active ? formatInstant(value, i18n.language, row.time_zone) || '—' : '—'),
       },
       {
         title: t('recurring.list.columns.status', 'Status'),
         dataIndex: 'status',
+        keep: 3,
         render: (_value, row) => (
           row.is_client_active
             ? <Badge variant={STATUS_BADGE[row.status]}>{t(`recurring.status.${row.status}`, row.status)}</Badge>
@@ -142,6 +147,7 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
       {
         title: t('recurring.clients.columns.active', 'Active'),
         dataIndex: 'is_client_active',
+        keep: 4,
         sortable: false,
         render: (_value, row) => (
           <Switch
@@ -155,6 +161,7 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
       {
         title: '',
         dataIndex: 'definition_client_id',
+        keep: 'always',
         sortable: false,
         width: '56px',
         render: (_value, row) => (
@@ -209,13 +216,12 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
             {t('recurring.clientTab.add', 'Add to recurring ticket')}
           </Button>
           {permissions.create && (
-            <Link
+            <CreateButton
               id="recurring-client-tab-new"
+              variant="link"
               href="/msp/tickets/recurring/new"
-              className="text-sm text-[rgb(var(--color-primary-600))] hover:underline"
-            >
-              {t('recurring.list.new', 'New recurring ticket')}
-            </Link>
+              label={t('recurring.list.add', 'Add recurring ticket')}
+            />
           )}
         </div>
       )}

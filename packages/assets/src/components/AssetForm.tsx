@@ -18,6 +18,10 @@ import type {
 } from '@alga-psa/types';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -40,7 +44,6 @@ import {
 } from '../actions/assetActionErrors';
 import { formatClientLocation } from '../lib/formatClientLocation';
 import { minorUnitsToInputValue, parseMoneyToMinorUnits } from '../lib/money';
-import { parseNumberInput } from '../lib/numberInput';
 import { calendarDateToLocalDate } from '../lib/calendarDate';
 import { matchAssetCacheKeys } from '../lib/assetCacheKeys';
 import { retainReadableAssetUpdateFields } from '../lib/assetFormPayload';
@@ -145,7 +148,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
   // FR-F4: only offered when the client actually has a choice to make.
   const [billingProfiles, setBillingProfiles] = useState<Array<{ billing_profile_id: string; name: string }>>([]);
   // Purchase cost is stored in minor units but typed as a decimal amount.
-  const [purchaseCostInput, setPurchaseCostInput] = useState('');
+  const [purchaseCostInput, setPurchaseCostInput] = useState<number | undefined>();
   const [automaticTag, setAutomaticTag] = useState(createMode);
   const [tagPreview, setTagPreview] = useState<string | null>(null);
   const [addAnother, setAddAnother] = useState(false);
@@ -321,7 +324,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
           } : undefined
         });
         setCustomLocation(data.location || '');
-        setPurchaseCostInput(minorUnitsToInputValue(data.purchase_cost));
+        setPurchaseCostInput(textToNumber(minorUnitsToInputValue(data.purchase_cost)));
         setSelectedLocationId(data.location_id ?? (data.location ? 'custom' : ''));
         setCustomAttributes(
           data.attributes && typeof data.attributes === 'object' && !Array.isArray(data.attributes)
@@ -895,11 +898,11 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t('assetForm.fields.cpuCores', { defaultValue: 'CPU cores' })}
           </label>
-          <Input
-            type="number"
-            value={formData.workstation.cpu_cores ?? ''}
-            onChange={(e) => handleTypeSpecificChange('workstation', 'cpu_cores', parseNumberInput(e.target.value, { integer: true }))}
+          <NumericInput
             className="mt-1"
+            maxDecimals={0}
+            value={formData.workstation.cpu_cores}
+            onChange={(value) => handleTypeSpecificChange('workstation', 'cpu_cores', value ?? null)}
           />
           {renderFieldError('workstation.cpu_cores')}
         </div>
@@ -907,11 +910,11 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t('assetForm.fields.ramGb', { defaultValue: 'RAM (GB)' })}
           </label>
-          <Input
-            type="number"
-            value={formData.workstation.ram_gb ?? ''}
-            onChange={(e) => handleTypeSpecificChange('workstation', 'ram_gb', parseNumberInput(e.target.value, { integer: true }))}
+          <NumericInput
             className="mt-1"
+            maxDecimals={0}
+            value={formData.workstation.ram_gb}
+            onChange={(value) => handleTypeSpecificChange('workstation', 'ram_gb', value ?? null)}
           />
           {renderFieldError('workstation.ram_gb')}
         </div>
@@ -931,11 +934,11 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t('assetForm.fields.storageCapacityGb', { defaultValue: 'Storage capacity (GB)' })}
           </label>
-          <Input
-            type="number"
-            value={formData.workstation.storage_capacity_gb ?? ''}
-            onChange={(e) => handleTypeSpecificChange('workstation', 'storage_capacity_gb', parseNumberInput(e.target.value, { integer: true }))}
+          <NumericInput
             className="mt-1"
+            maxDecimals={0}
+            value={formData.workstation.storage_capacity_gb}
+            onChange={(value) => handleTypeSpecificChange('workstation', 'storage_capacity_gb', value ?? null)}
           />
           {renderFieldError('workstation.storage_capacity_gb')}
         </div>
@@ -985,11 +988,11 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t('assetForm.fields.portCount', { defaultValue: 'Port count' })}
           </label>
-          <Input
-            type="number"
-            value={formData.network_device.port_count ?? ''}
-            onChange={(e) => handleTypeSpecificChange('network_device', 'port_count', parseNumberInput(e.target.value, { integer: true }))}
+          <NumericInput
             className="mt-1"
+            maxDecimals={0}
+            value={formData.network_device.port_count}
+            onChange={(value) => handleTypeSpecificChange('network_device', 'port_count', value ?? null)}
           />
           {renderFieldError('network_device.port_count')}
         </div>
@@ -1007,12 +1010,10 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t('assetForm.fields.powerDrawWatts', { defaultValue: 'Power draw (watts)' })}
           </label>
-          <Input
-            type="number"
-            step="0.01"
-            value={formData.network_device.power_draw_watts ?? ''}
-            onChange={(e) => handleTypeSpecificChange('network_device', 'power_draw_watts', parseNumberInput(e.target.value, { integer: false }))}
+          <NumericInput
             className="mt-1"
+            value={formData.network_device.power_draw_watts}
+            onChange={(value) => handleTypeSpecificChange('network_device', 'power_draw_watts', value ?? null)}
           />
           {renderFieldError('network_device.power_draw_watts')}
         </div>
@@ -1070,11 +1071,11 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t('assetForm.fields.cpuCores', { defaultValue: 'CPU cores' })}
           </label>
-          <Input
-            type="number"
-            value={formData.server.cpu_cores ?? ''}
-            onChange={(e) => handleTypeSpecificChange('server', 'cpu_cores', parseNumberInput(e.target.value, { integer: true }))}
+          <NumericInput
             className="mt-1"
+            maxDecimals={0}
+            value={formData.server.cpu_cores}
+            onChange={(value) => handleTypeSpecificChange('server', 'cpu_cores', value ?? null)}
           />
           {renderFieldError('server.cpu_cores')}
         </div>
@@ -1082,11 +1083,11 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t('assetForm.fields.ramGb', { defaultValue: 'RAM (GB)' })}
           </label>
-          <Input
-            type="number"
-            value={formData.server.ram_gb ?? ''}
-            onChange={(e) => handleTypeSpecificChange('server', 'ram_gb', parseNumberInput(e.target.value, { integer: true }))}
+          <NumericInput
             className="mt-1"
+            maxDecimals={0}
+            value={formData.server.ram_gb}
+            onChange={(value) => handleTypeSpecificChange('server', 'ram_gb', value ?? null)}
           />
           {renderFieldError('server.ram_gb')}
         </div>
@@ -1248,11 +1249,11 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
               defaultValue: 'Monthly duty cycle'
             })}
           </label>
-          <Input
-            type="number"
-            value={formData.printer.monthly_duty_cycle ?? ''}
-            onChange={(e) => handleTypeSpecificChange('printer', 'monthly_duty_cycle', parseNumberInput(e.target.value, { integer: true }))}
+          <NumericInput
             className="mt-1"
+            maxDecimals={0}
+            value={formData.printer.monthly_duty_cycle}
+            onChange={(value) => handleTypeSpecificChange('printer', 'monthly_duty_cycle', value ?? null)}
           />
           {renderFieldError('printer.monthly_duty_cycle')}
         </div>
@@ -1342,7 +1343,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         // left with one active profile the select disappears, and sending the
         // stored id anyway made the asset unsaveable for good.
         billing_profile_id: billingProfileSelectable ? formData.billing_profile_id || null : null,
-        purchase_cost: parseMoneyToMinorUnits(purchaseCostInput),
+        purchase_cost: parseMoneyToMinorUnits(numberToText(purchaseCostInput)),
         order_number: formData.order_number?.trim() || null,
         // F309/F310: submit only schema-declared keys — the server merges into
         // assets.attributes so sibling namespaces (e.g. hudu_fields) survive.
@@ -1495,7 +1496,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         if (addAnother) {
           setFormData((current) => ({ ...current, name: '', asset_tag: '', serial_number: '', manufacturer: '', model: '' }));
           setCustomAttributes({});
-          setPurchaseCostInput('');
+          setPurchaseCostInput(undefined);
           setAutomaticTag(true);
           setPreviewRevision((revision) => revision + 1);
           setSaveError(null);
@@ -1973,27 +1974,26 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                     disabled={saving}
                     className="mt-1"
                   />
-                  <Link
+                  <CreateButton
                     id="asset-form-create-vendor"
+                    variant="link"
                     href="/msp/inventory?tab=vendors"
-                    className="mt-2 inline-flex items-center gap-1 text-sm text-primary-600 hover:text-primary-500"
-                  >
-                    {t('assetForm.actions.createVendor', { defaultValue: 'Create vendor' })}
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </Link>
+                    className="mt-2"
+                    label={t('assetForm.actions.createVendor', { defaultValue: 'New vendor' })}
+                  />
                 </div>
                 <div>
                   <label htmlFor="asset-purchase-cost-input" className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
                     {t('assetForm.fields.purchaseCost', { defaultValue: 'Purchase cost' })}
                   </label>
-                  <Input
+                  <CurrencyInput
                     id="asset-purchase-cost-input"
                     name="purchase_cost_display"
-                    inputMode="decimal"
-                    value={purchaseCostInput}
-                    onChange={(e) => setPurchaseCostInput(e.target.value)}
-                    placeholder={t('assetForm.placeholders.purchaseCost', { defaultValue: '0.00' })}
                     className="mt-1"
+                    currencyCode={formData.purchase_cost_currency || undefined}
+                    min={0}
+                    value={purchaseCostInput}
+                    onChange={setPurchaseCostInput}
                   />
                   {formData.purchase_cost_currency && (
                     <p className="mt-1 text-sm text-[rgb(var(--color-text-600))]">

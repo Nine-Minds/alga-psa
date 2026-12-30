@@ -219,7 +219,7 @@ describe('the details, tags and custom fields of a full transfer', { timeout: 18
     // The fixture is complete: a value in every field, and a row in every table, that 2.10 brought.
     const reader = new AmpSqliteReader(path);
     try {
-      expect(reader.manifestRows()[0].format_version).toBe('2.11.0');
+      expect(reader.manifestRows()[0].format_version).toBe('2.13.0');
       for (const table of AMP_210_TABLES) expect(record.rowCounts[table], table).toBeGreaterThan(0);
       const empty = Object.entries({ ...AMP_210_COLUMNS, ...Object.fromEntries(AMP_210_TABLES.map(table => [table, Object.keys(workspaceFields(table))])) })
         .flatMap(([entity, fields]) => fields.filter(field => !reader.allRows(entity as AmpTable).some(row => row[field] != null)).map(field => `${entity}.${field}`));
@@ -297,6 +297,20 @@ describe('the details, tags and custom fields of a full transfer', { timeout: 18
     expect(vi.mocked(publishWorkflowEvent).mock.calls.map(([event]) => event.eventType)).toEqual(['CLIENT_ANNIVERSARY_UPCOMING']);
     for (const table of ['workflow_runs', 'internal_notifications', 'notification_logs', 'email_sending_logs']) expect(await rows(table, target.tenant), table).toEqual([]);
     expect(scheduled).toEqual([]);
+  });
+
+  it('says that a board which keeps its tickets from the default contact group arrives sharing them', async () => {
+    const source = await signUp(db, 'community', 'Private desk IT');
+    await finishTicketing(source);
+    const boards = ({ entity }: { entity?: string }) => entity === 'work_boards';
+    expect((await exportPackage(source)).record.exclusions.filter(boards)).toEqual([]);
+
+    await rows('boards', source.tenant).update({ use_client_default_contact_group: false });
+    const { record, bytes } = await exportPackage(source);
+    const said = expect.objectContaining({ code: 'DETAILS_NOT_CARRIED', entity: 'work_boards', fields: 'contact_group_sharing' });
+    expect(record.exclusions.filter(boards)).toEqual([said]);
+    const { review } = await uploadPackage(await signUp(db, 'community', 'Private desk IT, moved'), bytes);
+    expect(review.gaps.filter(boards)).toEqual([said]);
   });
 
   // A column added to one of these tables shows up here. Carry it, declare it, or say in the list above why it stays.

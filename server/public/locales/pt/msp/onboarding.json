@@ -137,7 +137,7 @@
       "actions": {
         "manage": "Gerenciar tipos de serviço",
         "import": "Importar do padrão",
-        "add": "Adicionar novo",
+        "add": "Adicionar tipo de serviço",
         "confirmAdd": "Adicionar tipo de serviço"
       },
       "noteLabel": "Observação:",
@@ -491,7 +491,7 @@
     },
     "actions": {
       "saveCurrentFirst": "Salve primeiro o membro atual da equipe",
-      "addAnother": "Adicionar outro membro da equipe"
+      "addAnother": "Adicionar membro da equipe"
     },
     "unsaved": {
       "title": "Membro da equipe não salvo",
@@ -531,7 +531,7 @@
       "tip": "Clique na estrela na coluna Padrão para alterar qual quadro é padrão.",
       "actions": {
         "import": "Importar do padrão",
-        "add": "Adicionar novo quadro",
+        "add": "Adicionar quadro",
         "confirmAdd": "Adicionar quadro"
       },
       "addForm": {
@@ -613,7 +613,7 @@
       "description": "As categorias ajudam a organizar os tickets por tipo de problema ou solicitação. Você pode criar categorias principais com subcategorias para melhor organização. Os exemplos incluem Suporte Técnico (com subcategorias como Hardware, Software, Rede) ou Solicitações de Serviço.",
       "actions": {
         "import": "Importar do padrão",
-        "add": "Adicionar nova categoria",
+        "add": "Adicionar categoria",
         "confirmAdd": "Adicionar categoria"
       },
       "addForm": {
@@ -681,7 +681,7 @@
       "noBoardWarning": "Crie ou importe um quadro antes de configurar status. Cada quadro precisa de seu próprio status padrão aberto.",
       "actions": {
         "import": "Importar do padrão",
-        "add": "Adicionar novo status",
+        "add": "Adicionar status",
         "confirmAdd": "Adicionar status"
       },
       "addForm": {
@@ -756,7 +756,7 @@
       "description": "As prioridades ajudam a determinar a urgência de tickets e acordos de nível de serviço (SLAs). Cada prioridade possui uma cor para rápida identificação visual. As prioridades típicas incluem Crítica (vermelho), Alta (laranja), Média (azul) e Baixa (verde).",
       "actions": {
         "import": "Importar do padrão",
-        "add": "Adicionar nova prioridade",
+        "add": "Adicionar prioridade",
         "confirmAdd": "Adicionar prioridade"
       },
       "addForm": {

@@ -83,7 +83,7 @@
     },
     "actions": {
       "createAsset": {
-        "label": "Skapa tillgång",
+        "label": "Ny tillgång",
         "description": "Öppna snabbregistreringen för att registrera en ny tillgång"
       },
       "refreshData": {
@@ -116,7 +116,6 @@
   },
   "assetDashboardClient": {
     "title": "Arbetsyta för tillgångar",
-    "description": "Arbeta i stor skala med filter, sparade vyer och massåtgärder.",
     "reflection": {
       "label": "Tillgångsöversikt"
     },
@@ -144,7 +143,7 @@
       "openActionsForAsset": "Öppna åtgärder för tillgången {{name}}",
       "viewDetails": "Visa detaljer",
       "editAsset": "Redigera tillgång",
-      "createTicket": "Skapa ärende",
+      "createTicket": "Lägg till ärende",
       "refreshData": "Uppdatera data",
       "fullAdd": "Fullständig registrering"
     },
@@ -202,15 +201,13 @@
     },
     "filters": {
       "searchPlaceholder": "Sök efter namn, inventarienummer, serienummer eller käll-ID",
-      "reset": "Återställ",
       "status": "Status",
       "type": "Typ",
       "agent": "Agent",
       "columns": "Kolumner",
       "client": {
         "loading": "Läser in kunder…",
-        "placeholder": "Kund",
-        "clear": "Rensa kundfilter"
+        "placeholder": "Kund"
       },
       "rmmManaged": {
         "managed": "Hanterad via RMM",
@@ -235,24 +232,15 @@
         "stale": "Inte inventerad de senaste 90 dagarna"
       },
       "sourceIdPlaceholder": "Käll-ID",
-      "sourceIdLabel": "Filtrera efter käll-ID",
       "holderKind": {
         "any": "Valfri innehavare"
       },
       "overdue": {
-        "any": "Valfritt förfallodatum",
         "overdue": "Försenad"
       },
       "acceptance": {
         "any": "Valfritt godkännande"
       }
-    },
-    "activeFilters": {
-      "status": "Status: {{value}}",
-      "type": "Typ: {{value}}",
-      "client": "Kund: {{value}}",
-      "agent": "Agent: {{value}}",
-      "sourceId": "Käll-ID: {{value}}"
     },
     "columns": {
       "select": "Markering",
@@ -509,7 +497,7 @@
     "description": "Sidhuvud för tillgångsvyn med identitet, statusmärken och åtgärder för uppdatering",
     "assetTag": "Inventarienummer: {{tag}}",
     "actions": {
-      "createTicket": "Skapa ärende",
+      "createTicket": "Lägg till ärende",
       "menu": "Åtgärder",
       "refreshing": "Uppdaterar…",
       "refreshData": "Uppdatera data",
@@ -684,7 +672,7 @@
     "actions": {
       "viewClient": "Visa kund",
       "manageClientLocations": "Hantera kundplatser",
-      "createVendor": "Skapa leverantör",
+      "createVendor": "Ny leverantör",
       "clearHolder": "Rensa innehavare"
     },
     "alerts": {
@@ -758,7 +746,6 @@
       "selectContact": "Välj en kontakt",
       "noVendor": "Ingen leverantör",
       "selectVendor": "Välj en leverantör",
-      "purchaseCost": "0,00",
       "clientDefaultProfile": "Kundens standard",
       "loadingOwnCompany": "Läser in ditt företag…"
     },
@@ -1039,7 +1026,7 @@
     },
     "defaultTitle": "Problem med {{name}}",
     "actions": {
-      "open": "Skapa ärende",
+      "open": "Lägg till ärende",
       "create": "Skapa ärende",
       "creating": "Skapar…"
     },
@@ -1091,7 +1078,7 @@
     "title": "Snabbregistrering av tillgång",
     "description": "Flöde för snabbregistrering av en ny tillgång med de viktigaste fälten",
     "actions": {
-      "addAsset": "Lägg till tillgång",
+      "addAsset": "Ny tillgång",
       "creating": "Skapar…",
       "createAsset": "Skapa tillgång"
     },
@@ -1156,7 +1143,6 @@
       "modelName": "t.ex. ThinkPad T14",
       "noVendor": "Ingen leverantör",
       "selectVendor": "Välj leverantör",
-      "purchaseCost": "0,00",
       "orderNumber": "Ange ordernummer"
     },
     "sections": {
@@ -1375,7 +1361,6 @@
       "description": "Valfri beskrivning…",
       "maintenanceType": "Välj underhållstyp",
       "frequency": "Välj frekvens",
-      "interval": "1",
       "nextMaintenanceDate": "Välj datum"
     },
     "frequencyOptions": {
@@ -1522,7 +1507,6 @@
   },
   "maintenanceCommandCenter": {
     "title": "Underhåll",
-    "description": "Kontrollcenter för förebyggande arbete med alla kunders tillgångar.",
     "assetsLink": "Tillgångar",
     "notRecorded": "Inte registrerat",
     "system": "System",
@@ -1571,7 +1555,7 @@
       "skip": "Hoppa över",
       "skipTooltip": "Hoppa över med obligatorisk motivering – planen går vidare till nästa tillfälle",
       "complete": "Slutför underhåll",
-      "createTicket": "Skapa ärende",
+      "createTicket": "Lägg till ärende",
       "openTicket": "Öppna ärende ↗",
       "pausePlan": "Pausa plan"
     },
@@ -1606,14 +1590,13 @@
       "allStatuses": "Alla statusar",
       "completed": "Slutfört",
       "skipped": "Överhoppat",
-      "button": "Filter",
-      "allClients": "Alla kunder",
       "allAssetTypes": "Alla tillgångstyper",
       "allPlanTypes": "Alla plantyper",
       "due": "Måldatum",
-      "clearAll": "Rensa alla",
-      "done": "Klar",
-      "clientChip": "Kund"
+      "clientChip": "Kund",
+      "status": "Status",
+      "assetType": "Tillgångstyp",
+      "planType": "Plantyp"
     },
     "viewMode": {
       "list": "Lista",
@@ -1775,7 +1758,7 @@
     "title": "Servicehistorik",
     "description": "Servicehistorikflik med en sammanfattning av tillgångens underhåll och ärendeaktivitet",
     "actions": {
-      "createTicket": "Skapa ärende"
+      "createTicket": "Lägg till ärende"
     },
     "table": {
       "ticketId": "Ärende-ID",
@@ -2237,7 +2220,7 @@
       "kind": "Livscykel"
     },
     "actions": {
-      "add": "Lägg till status",
+      "add": "Ny status",
       "rename": "Byt namn",
       "archive": "Arkivera",
       "openMenu": "Öppna meny",
@@ -2445,7 +2428,8 @@
         "allLocations": "Alla platser",
         "holder": "Innehavare",
         "allPurposes": "Alla syften",
-        "mine": "Mina"
+        "mine": "Mina",
+        "anyHolder": "Alla innehavare"
       },
       "empty": "Ingen utrustning är i förvar i den här vyn."
     },
@@ -2600,7 +2584,7 @@
       "empty": "Inga tillgångar i den här vyn.",
       "markPresent": "Markera som på plats",
       "undoMark": "Ångra",
-      "createTicket": "Skapa ärende",
+      "createTicket": "Lägg till ärende",
       "ticketTitle": "Saknas vid inventering på plats: {{asset}}",
       "ticketDescription": "Hittades inte vid inventeringen på plats som startades {{date}}."
     },
@@ -2913,7 +2897,7 @@
       "expiringSoon": "Löper snart ut"
     },
     "actions": {
-      "create": "Skapa licens",
+      "create": "Ny licens",
       "edit": "Redigera",
       "delete": "Ta bort",
       "cancel": "Avbryt",
@@ -3121,7 +3105,6 @@
   },
   "checkoutLedger": {
     "title": "Utlämningar",
-    "description": "Alla utlämningar av tillgångar, licenser och lager: vem som har vad, när det ska lämnas tillbaka och om det har godkänts.",
     "filters": {
       "itemKind": "Artikeltyp",
       "holderKind": "Innehavartyp",
@@ -3130,10 +3113,8 @@
       "acceptance": "Godkännande",
       "from": "Utlämnad från",
       "to": "Utlämnad till",
-      "clear": "Rensa filter",
       "allItemKinds": "Alla artikeltyper",
       "allHolderKinds": "Alla innehavartyper",
-      "allClients": "Alla kunder",
       "allStatuses": "Alla statusar",
       "allAcceptance": "Alla godkännandestatusar"
     },

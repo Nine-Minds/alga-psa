@@ -137,7 +137,7 @@
       "actions": {
         "manage": "Gestionar tipos de servicio",
         "import": "Importar desde estándar",
-        "add": "Añadir nuevo",
+        "add": "Agregar tipo de servicio",
         "confirmAdd": "Añadir tipo de servicio"
       },
       "noteLabel": "Nota:",
@@ -491,7 +491,7 @@
     },
     "actions": {
       "saveCurrentFirst": "Guardar primero al miembro actual",
-      "addAnother": "Añadir otro miembro del equipo"
+      "addAnother": "Agregar miembro del equipo"
     },
     "unsaved": {
       "title": "Miembro del equipo sin guardar",
@@ -531,7 +531,7 @@
       "tip": "Haga clic en la estrella de la columna Predeterminado para cambiar qué tablero es el predeterminado.",
       "actions": {
         "import": "Importar desde estándar",
-        "add": "Añadir nuevo tablero",
+        "add": "Agregar tablero",
         "confirmAdd": "Añadir tablero"
       },
       "addForm": {
@@ -613,7 +613,7 @@
       "description": "Las categorías ayudan a organizar los tickets por tipo de incidencia o solicitud. Puede crear categorías padre con subcategorías para una mejor organización. Los ejemplos incluyen Soporte técnico (con subcategorías como Hardware, Software, Red) o Solicitudes de servicio.",
       "actions": {
         "import": "Importar desde estándar",
-        "add": "Añadir nueva categoría",
+        "add": "Agregar categoría",
         "confirmAdd": "Añadir categoría"
       },
       "addForm": {
@@ -681,7 +681,7 @@
       "noBoardWarning": "Cree o importe un tablero antes de configurar los estados. Cada tablero necesita su propio estado abierto predeterminado.",
       "actions": {
         "import": "Importar desde estándar",
-        "add": "Añadir nuevo estado",
+        "add": "Agregar estado",
         "confirmAdd": "Añadir estado"
       },
       "addForm": {
@@ -756,7 +756,7 @@
       "description": "Las prioridades ayudan a determinar la urgencia de los tickets y los acuerdos de nivel de servicio (SLA). Cada prioridad tiene un color para una identificación visual rápida. Las prioridades típicas incluyen Crítica (rojo), Alta (naranja), Media (azul) y Baja (verde).",
       "actions": {
         "import": "Importar desde estándar",
-        "add": "Añadir nueva prioridad",
+        "add": "Agregar prioridad",
         "confirmAdd": "Añadir prioridad"
       },
       "addForm": {

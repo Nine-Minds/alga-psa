@@ -1,11 +1,17 @@
 // Where the page-chrome rules apply. Shared by eslint.config.js and
 // scripts/ui-chrome-baseline.mjs so the gate and the generator cannot disagree.
-export const UI_CHROME_RULES = ["ui-back-nav", "ui-page-heading", "ui-raw-button", "ui-settings-group"];
+export const UI_CHROME_RATCHETS = ["ui-back-nav", "ui-create-button", "ui-list-filter", "ui-list-spacing", "ui-page-heading", "ui-raw-button", "ui-settings-group", "ui-view-switcher-class"];
+
+// No baseline: every occurrence is an error.
+export const UI_CHROME_PLAIN_RULES = ["ui-raw-number-field"];
+
+export const UI_CHROME_RULES = [...UI_CHROME_RATCHETS, ...UI_CHROME_PLAIN_RULES];
 
 export const UI_CHROME_FILES = ["**/*.tsx"];
 
 export const UI_CHROME_EXEMPT = [
-  // The shared controls themselves live here.
+  // The shared controls themselves live here, and SettingsTabSkeleton, which draws the settings layout
+  // as a placeholder and is not a settings screen.
   "packages/ui/**",
   "packages/ui-kit/**",
   "**/*.test.tsx",

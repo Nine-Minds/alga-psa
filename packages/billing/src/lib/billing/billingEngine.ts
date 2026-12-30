@@ -146,6 +146,7 @@ import {
 import { getClientDefaultBillingProfileId } from "./billingProfileLookup";
 import { BILLABLE_TICKET_MATERIAL_MODE } from "./ticketMaterialBilling";
 import { listSeparatelyBillingProfiles } from "@alga-psa/shared/billingClients/billingProfileSettings";
+import { loadLineCycleOverrides } from "@alga-psa/shared/billingClients/billingProfileCadence";
 import {
   normalizeRecurringBoundary,
   resolveRecurringUnitBaseline,
@@ -2897,13 +2898,16 @@ export class BillingEngine {
       throw new Error("tenant context not found");
     }
 
+    // Naming records of one kind selects none of the other. No names at all selects everything.
+    const namesTime = (selection?.timeEntryIds?.length ?? 0) > 0;
+    const namesUsage = (selection?.usageRecordIds?.length ?? 0) > 0;
     const selectedTimeEntryIds =
-      selection?.timeEntryIds && selection.timeEntryIds.length > 0
-        ? new Set(selection.timeEntryIds)
+      namesTime || (namesUsage && !projectTarget)
+        ? new Set(selection?.timeEntryIds ?? [])
         : null;
     const selectedUsageRecordIds =
-      selection?.usageRecordIds && selection.usageRecordIds.length > 0
-        ? new Set(selection.usageRecordIds)
+      namesTime || namesUsage
+        ? new Set(selection?.usageRecordIds ?? [])
         : null;
     const excludedTimeEntryIds = new Set(selection?.excludeTimeEntryIds ?? []);
     const requireCatalogPricingDecision = Boolean(
@@ -3850,7 +3854,12 @@ export class BillingEngine {
           "billing_cycle_anchor_day_of_week",
           "billing_cycle_anchor_reference_date",
         );
-      const billingCycle = (clientRow?.billing_cycle ??
+      const cycleOverrides = await loadLineCycleOverrides(this.knex, this.tenant, {
+        clientIds: [clientId],
+        contractLineIds: [line.contract_line_id],
+      });
+      const billingCycle = (cycleOverrides.get(line.contract_line_id) ??
+        clientRow?.billing_cycle ??
         "monthly") as BillingCycleType;
       cadence = {
         owner: "client",

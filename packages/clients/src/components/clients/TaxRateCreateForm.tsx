@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
@@ -196,16 +198,16 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
             </div>
             <div>
                 <Label htmlFor="tax-rate-percentage">{t('taxRateCreateForm.percentageLabel', { defaultValue: 'Percentage (%) *' })}</Label>
-                <Input
+                <NumericInput
                     id="tax-rate-percentage"
-                    type="number"
-                    step="0.01" // Allow decimals
-                    value={percentage}
-                    onChange={(e) => handlePercentageChange(e.target.value)}
-                    placeholder={t('taxRateCreateForm.percentagePlaceholder', { defaultValue: 'e.g., 8.25 *' })}
                     disabled={isSubmitting}
                     required
                     className={hasAttemptedSubmit && (!percentage.trim() || parseFloat(percentage) <= 0 || parseFloat(percentage) > 100) ? 'border-red-500' : ''}
+                  maxDecimals={4}
+                  min={0}
+                  max={100}
+                  value={textToNumber(percentage)}
+                  onChange={(value) => handlePercentageChange(numberToText(value))}
                 />
             </div>
             <div>

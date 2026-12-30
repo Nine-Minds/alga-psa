@@ -24,7 +24,7 @@ import { mainStreamCommentCondition as stubCommentCondition } from '../../../../
 const REPO = path.resolve(__dirname, '../../../..');
 const ROOTS = ['packages', 'shared', 'server', 'ee', 'services'];
 /** Skipped wherever they are: installed, built or test-only by convention. */
-const SKIP_DIRECTORY = /^(node_modules|dist|__tests__|\.next.*)$/;
+const SKIP_DIRECTORY = /^(node_modules|dist|__tests__|\.next.*|\.ee-combined-migrations-.*)$/;
 /**
  * Skipped by path only. A name such as `migrations` or `test` also names production code (the
  * migration jobs, the `/test` API routes), so nothing is skipped by those names.
@@ -180,6 +180,13 @@ const CONVERSATION_AWARE_READERS: Allowance[] = [
     reads: 2,
     guards: 0,
     reason: 'Writer side: checks that a message just written is published and in the named conversation. Returns no content.',
+  },
+  {
+    file: 'server/src/lib/notifications/conversationNotificationDelivery.ts',
+    scope: 'loadPublishedMessage',
+    reads: 2,
+    guards: 0,
+    reason: 'Loads only committed named attention candidates. The dispatcher checks canonical conversation access before each channel.',
   },
   {
     file: 'packages/conversations/src/viewerAttention.ts',

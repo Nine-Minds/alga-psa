@@ -62,7 +62,8 @@
     },
     "filters": {
       "searchPlaceholder": "Sök anslutningar…",
-      "allProviders": "Alla leverantörer"
+      "allProviders": "Alla leverantörer",
+      "providerType": "Leverantörstyp"
     },
     "actions": {
       "refresh": "Uppdatera"
@@ -981,7 +982,7 @@
   },
   "inboundRules": {
     "actions": {
-      "addRule": "Lägg till regel",
+      "addRule": "Ny regel",
       "aiClassify": "Klassificera med AI",
       "aiClassifyUpsell": "Kräver tillägget AI Assistant",
       "extractAssign": "Tilldela kund utifrån extraherad text",
@@ -1217,8 +1218,7 @@
       "allMailboxes": "Alla brevlådor",
       "allReasons": "Alla orsaker",
       "allStatuses": "Alla statusar",
-      "ticket": "Filtrerat på ett ärende",
-      "clearTicket": "Visa alla ärenden"
+      "ticket": "Filtrerat på ett ärende"
     },
     "status": {
       "open": "Öppen",

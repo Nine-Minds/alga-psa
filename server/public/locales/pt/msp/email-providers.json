@@ -62,7 +62,8 @@
     },
     "filters": {
       "searchPlaceholder": "Pesquisar provedores...",
-      "allProviders": "Todos os provedores"
+      "allProviders": "Todos os provedores",
+      "providerType": "Tipo de provedor"
     },
     "actions": {
       "refresh": "Atualizar"
@@ -981,7 +982,7 @@
   },
   "inboundRules": {
     "actions": {
-      "addRule": "Adicionar regra",
+      "addRule": "Nova regra",
       "aiClassify": "Classifique com IA",
       "aiClassifyUpsell": "Requer o complemento IA Assistant",
       "extractAssign": "Atribuir cliente do texto extraído",
@@ -1217,8 +1218,7 @@
       "allMailboxes": "Todas as caixas",
       "allReasons": "Todos os motivos",
       "allStatuses": "Todos os status",
-      "ticket": "Filtrado por um ticket",
-      "clearTicket": "Mostrar todos os tickets"
+      "ticket": "Filtrado por um ticket"
     },
     "status": {
       "open": "Aberto",

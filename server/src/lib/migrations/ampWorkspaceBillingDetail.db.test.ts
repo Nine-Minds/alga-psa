@@ -97,7 +97,7 @@ async function seed(tenant: string): Promise<Ids> {
     internal_notes: 'Margin is thin', terms_and_conditions_block: JSON.stringify([{ type: 'paragraph', content: 'Net 15' }]), recurring_section_title: 'Every month', onetime_section_title: 'Once',
     accepted_by: id.user, viewed_at: '2026-09-01T10:00:00Z', accepted_at: '2026-09-02T10:00:00Z' });
   await insert('quote_items', { quote_item_id: id.quoteItem, quote_id: id.quote, service_id: id.service, description: 'Support', quantity: 1, unit_price: 10000, total_price: 10000, is_optional: true,
-    service_item_kind: 'service', service_name: 'Support hour', service_sku: 'SKU-1', phase: 'Year one', cost: 4200, cost_currency: 'CAD', location_id: id.location, catalog_description: 'On-site', unit_code: 'hour' });
+    service_item_kind: 'service', service_name: 'Support hour', service_sku: 'SKU-1', phase: 'Year one', cost: 4200, cost_currency: 'CAD', location_id: id.location, catalog_description: 'On-site', unit_code: 'hour', tax_unresolved: true });
   await insert('quote_decisions', { decision_id: id.decision, quote_id: id.quote, decision: 'accepted', method: 'email_link', contact_id: id.contact, link_id: randomUUID(), signer_name: 'Casey Buyer',
     signer_email: 'casey@example.invalid', selections: { selected_optional_quote_item_ids: [id.quoteItem], deselected_optional_quote_item_ids: [] }, decided_at: '2026-09-02T10:00:00Z' });
   await insert('quote_activities', { quote_id: id.quote, activity_type: 'accepted', description: 'Accepted by email', performed_by: id.user, metadata: { decision_id: id.decision, link_id: randomUUID(), method: 'email_link' } });
@@ -196,6 +196,7 @@ describe('billing details of a full transfer', () => {
     expect(job.state, job.error).toBe('completed');
     for (const entity of AMP_BILLING_TABLES) {
       const { table } = WORKSPACE_MAPPING[entity];
+      if (!await db.schema.hasTable(table)) continue; // Enterprise schema only
       const rowsOf = (tenant: string) => ownRows(tenantDb(db, tenant), table);
       expect(await rowsOf(target), table).toHaveLength((await rowsOf(source)).length);
     }
@@ -240,7 +241,7 @@ describe('billing details of a full transfer', () => {
     expect((await own('invoice_time_entries').first()).work_item_snapshot).toMatchObject({ workItemId: ticket.ticket_id, serviceId: service.service_id, billedMinutes: 60, netAmount: 10000, ticketNumber: 'T-1' });
     expect(quote).toMatchObject({ internal_notes: 'Margin is thin', terms_and_conditions_block: [{ type: 'paragraph', content: 'Net 15' }], accepted_by: user.user_id, converted_contract_id: contract.contract_id });
     const quoteItem = await own('quote_items').first(), decision = await own('quote_decisions').first();
-    expect(quoteItem).toMatchObject({ service_name: 'Support hour', phase: 'Year one', cost: '4200', cost_currency: 'CAD', location_id: (await own('client_locations').first()).location_id });
+    expect(quoteItem).toMatchObject({ service_name: 'Support hour', phase: 'Year one', cost: '4200', cost_currency: 'CAD', tax_unresolved: true, location_id: (await own('client_locations').first()).location_id });
     expect(decision).toMatchObject({ signer_name: 'Casey Buyer', link_id: null, selections: { selected_optional_quote_item_ids: [quoteItem.quote_item_id], deselected_optional_quote_item_ids: [] } });
     expect((await own('quote_activities').first()).metadata).toEqual({ decision_id: decision.decision_id, link_id: null, method: 'email_link' });
 
@@ -494,9 +495,16 @@ describe('billing details of a full transfer', () => {
       // An identity this build cannot place inside a document.
       ['quote_activities', () => db('quote_activities').where({ tenant: source }).update({ metadata: { shipment: randomUUID() } }), () => db('quote_activities').where({ tenant: source }).update({ metadata: {} })],
     ];
-    // Enterprise schema only.
-    if (await db.schema.hasTable('marketplace_pricing_policies')) {
-      unsupported.push(['marketplace_pricing_policies', () => add('marketplace_pricing_policies', { policy_key: 'margin', policy_name: 'Margin' }), () => db('marketplace_pricing_policies').where({ tenant: source }).delete(), 'marketplace_pricing']);
+    // Enterprise schema only: a quantity a provider reported.
+    if (await db.schema.hasTable('marketplace_quantity_applications')) {
+      const link = randomUUID(), item = { client_contract_id: id.assignment, contract_line_id: id.line, service_id: id.service, config_id: id.config };
+      unsupported.push(['marketplace_quantity_updates', async () => {
+        await add('marketplace_contract_item_bindings', { binding_id: link, ...item, quantity_authority: 'contracted', measure: 'seats', unit_of_measure: 'seat', effective_start: '2026-09-01T00:00:00Z' });
+        await add('marketplace_quantity_applications', { application_fingerprint: link, binding_id: link, ...item, quantity_authority: 'procured', proration_mode: 'boundary_only', period_start: '2026-09-01', period_end: '2026-10-01',
+          effective_period_start: '2026-09-01', baseline_quantity: 1, standing_quantity: 2, preserved_price_policy: 'override' });
+      }, async () => {
+        for (const table of ['marketplace_quantity_applications', 'marketplace_contract_item_bindings']) await db(table).where({ tenant: source }).delete();
+      }, 'marketplace_quantity_updates']);
     }
     for (const [entity, put, take, named] of unsupported) {
       await put();
@@ -511,7 +519,7 @@ describe('billing details of a full transfer', () => {
       expect(await db('tenants').where({ tenant: target }).first()).toBeUndefined();
       await take();
     }
-    // Schedules and lead times are declared, and cost nobody a balance.
+    // Schedules are declared, and cost nobody a balance; renewal rules travel.
     const renewalRules = await db.schema.hasTable('marketplace_renewal_window_rules');
     if (renewalRules) await add('marketplace_renewal_window_rules', { scope_kind: 'tenant', lead_days: 30 });
     await add('report_schedules', { report_id: 'billing', name: 'Weekly', recurrence: { frequency: 'weekly', weekday: 1 }, owner_user_id: id.user, created_by: id.user });
@@ -528,8 +536,9 @@ describe('billing details of a full transfer', () => {
     try {
       expect(reader.allRows('ticket_comments').map(row => row.source_record_id)).toEqual([comment]);
       expect(reader.allRows('time_records').map(row => row.source_record_id)).toContain(id.time);
+      expect(reader.allRows('marketplace_renewal_rules')).toHaveLength(renewalRules ? 1 : 0);
     } finally { reader.close(); }
-    expect(notes.some(note => note.code === 'RECORDS_NOT_CARRIED' && note.entity === 'marketplace_renewals')).toBe(renewalRules);
+    expect(notes.some(note => note.entity?.startsWith('marketplace_'))).toBe(false);
     expect((await preflightWorkspaceTransfer(db, path, randomUUID())).issues.map(issue => issue.code)).not.toContain('TRANSFER_EXCLUSIONS');
   }, 180_000);
 

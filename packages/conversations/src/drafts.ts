@@ -8,7 +8,7 @@ import { ConversationError } from './errors';
 import { isTicketConversationsOpen, requireTicketConversations } from './gate';
 import { publishConversationMessage } from './messages';
 import type {
-  ConsumePreparedConversationDraftInput, ConversationActor, ConversationDraft, ConversationMessagePublication,
+  ConsumePreparedConversationDraftInput, ConversationActor, ConversationDraft, ConversationDraftPayload, ConversationMessagePublication,
   ConversationOwnerRef, DraftExtensionValue, PublishConversationDraftInput, SaveConversationDraftInput,
 } from './types';
 
@@ -68,6 +68,18 @@ function drafts(db: Db, owner: ConversationOwnerRef) {
   return tenantDb(db, owner.tenant).table('conversation_drafts');
 }
 
+/** Only call with conversation IDs already authorized for this actor and owner. */
+export async function activeDraftDestinations(
+  db: Db, actor: ConversationActor, owner: ConversationOwnerRef, readableIds: string[],
+): Promise<Set<string>> {
+  const rows: Array<{ conversation_id: string }> = await drafts(db, owner)
+    .where({ owner_type: owner.ownerType, owner_id: owner.ownerId, author_id: actor.userId })
+    .whereIn('conversation_id', readableIds)
+    .whereNotNull('content')
+    .select('conversation_id');
+  return new Set(rows.map(({ conversation_id }) => conversation_id));
+}
+
 function requireActive(row: DraftRow | undefined, revision: number): DraftRow & { content: string } {
   if (!row || row.revision !== revision || row.content === null) {
     throw new ConversationError('CONVERSATION_DRAFT_CONFLICT');
@@ -83,6 +95,30 @@ function nextRevision(revision: number) {
   return { revision: revision + 1, updated_at: new Date() };
 }
 
+function draftPayload(row: DraftRow & { content: string }): ConversationDraftPayload {
+  return {
+    content: row.content, parentCommentId: row.parent_comment_id, selectedFileIds: row.selected_files ?? [],
+    extensionFields: row.extension_fields ?? {},
+  };
+}
+
+/** For a kind-owned transaction that has already established publication authority. */
+export async function lockConversationDraftRevision(
+  trx: Knex.Transaction, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string, revision: number,
+) {
+  assertRevision(revision);
+  const draft = () => drafts(trx, owner).where(destinationKey(actor, owner, conversationId));
+  const row = requireActive(await draft().forUpdate().first(), revision);
+  return {
+    payload: draftPayload(row),
+    async consume() {
+      // Named drafts record the consumed revision in their message publication receipt.
+      const count = await draft().where({ revision }).update({ ...CLEARED_PAYLOAD, ...nextRevision(revision) });
+      if (count !== 1) throw new ConversationError('CONVERSATION_DRAFT_CONFLICT');
+    },
+  };
+}
+
 export async function getConversationDraft(
   db: Db, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string | null,
 ): Promise<ConversationDraft> {
@@ -90,10 +126,7 @@ export async function getConversationDraft(
   const row: DraftRow | undefined = await drafts(db, owner).where(destinationKey(actor, owner, conversationId)).first();
   return {
     revision: row?.revision ?? 0,
-    payload: row?.content != null ? {
-      content: row.content, parentCommentId: row.parent_comment_id, selectedFileIds: row.selected_files ?? [],
-      extensionFields: row.extension_fields ?? {},
-    } : null,
+    payload: row?.content != null ? draftPayload({ ...row, content: row.content }) : null,
   };
 }
 

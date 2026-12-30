@@ -279,7 +279,8 @@
       "editQuote": "Edytuj ofertę",
       "newQuote": "Nowa oferta",
       "version": "v{{version}}",
-      "quoteTotalLabel": "Suma oferty"
+      "quoteTotalLabel": "Suma oferty",
+      "totalsError": "Podatek i suma są nieaktualne – edytuj pozycje ponownie lub odśwież stronę."
     },
     "breadcrumb": {
       "newQuote": "Nowa oferta",
@@ -332,7 +333,7 @@
       "mixBoth": "cykliczny i jednorazowy",
       "mixRecurring": "cykliczny",
       "mixOneTime": "jednorazowy",
-      "addLocation": "+ Dodaj lokalizację",
+      "addLocation": "Dodaj lokalizację",
       "fromTemplate": "+ Z szablonu"
     },
     "locations": {
@@ -397,7 +398,8 @@
       "standardLayout": "Standardowy",
       "customLayout": "Niestandardowy",
       "tenantDefault": "Domyślny dla organizacji",
-      "changeLayout": "Zmień"
+      "changeLayout": "Zmień",
+      "totalsError": "Nie udało się obliczyć podatku i sum, dlatego są ukryte do następnej udanej aktualizacji – edytuj pozycje ponownie lub odśwież stronę."
     },
     "sectionTitles": {
       "title": "Tytuły sekcji oferty grupowanej",
@@ -646,10 +648,15 @@
       "quoteWideHint": "Rabaty obowiązują w całej ofercie, więc nie są powiązane z lokalizacją.",
       "removeGroup": "Usuń lokalizację",
       "subtotal": "Suma częściowa lokalizacji",
-      "addLocationButton": "+ Dodaj lokalizację",
+      "addLocationButton": "Dodaj lokalizację",
       "needMoreLocations": "Ten klient ma tylko jedną aktywną lokalizację. Dodaj drugą lokalizację w ustawieniach klienta, aby włączyć oferty wielolokalizacyjne.",
       "allLocationsInUse": "Każda aktywna lokalizacja tego klienta ma już grupę w tej ofercie.",
       "emptyGroup": "Brak pozycji dla tej lokalizacji."
+    },
+    "taxUnresolved": {
+      "badge": "Brak stawki podatku dla {{region}}",
+      "badgeNoRegion": "Domyślna stawka podatku jest niedostępna",
+      "totalsNote": "Nie można obliczyć podatku dla niektórych pozycji. Te pozycje pokazują podatek 0."
     },
     "image": {
       "afterSave": "Bieżące zdjęcie produktu zostanie użyte po zapisaniu.",
@@ -761,7 +768,6 @@
   },
   "quoteApproval": {
     "title": "Akceptacje wycen",
-    "description": "Przejrzyj oferty oczekujące na zatwierdzenie przez menedżera, zanim będą mogły zostać wysłane do klientów.",
     "settings": {
       "label": "Wymagana akceptacja przed wysłaniem",
       "enabled": "Projekty ofert muszą zostać zatwierdzone przed wysłaniem.",
@@ -805,7 +811,7 @@
       "description": "Użyj opcji Zapisz jako szablon z wyceny, aby utworzyć swój pierwszy szablon wielokrotnego użytku."
     },
     "actions": {
-      "createQuoteFromTemplate": "Utwórz wycenę z szablonu",
+      "createQuoteFromTemplate": "Nowa wycena z szablonu",
       "delete": "Usuwać",
       "editTemplate": "Edytuj szablon",
       "templateActions": "Działania szablonowe"
@@ -928,12 +934,8 @@
   },
   "templatesPage": {
     "title": "Układy wyceny",
-    "description": "Zaprojektuj układy używane do renderowania plików PDF z ofertami i podglądów.",
     "actions": {
       "openMenu": "Otwórz menu"
-    },
-    "cards": {
-      "availableLayouts": "Dostępne układy"
     },
     "dialogs": {
       "deleteConfirm": "Czy na pewno chcesz usunąć „{{name}}”?"

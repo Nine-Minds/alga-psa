@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -22,13 +23,12 @@ import {
   exportDisplayState,
   exportDownloadError,
   exportFailureMessage,
+  exportProgressMessage,
   exportRestoreBadge,
   exportStateBadge,
   formatMigrationBytes,
-  formatMigrationCount,
   formatMigrationTimestamp,
   migrationDisplayErrorMessage,
-  migrationEntityLabel,
   type MigrationDisplayError,
 } from './migrationUi';
 
@@ -182,12 +182,7 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
                           )}
                           {running && record.progress?.entity && (
                             <span className="text-xs text-muted-foreground">
-                              {t('importExport.export.home.progress', {
-                                defaultValue: '{{entity}} · {{rows}} records · {{files}} files',
-                                entity: migrationEntityLabel(record.progress.entity, t),
-                                rows: formatMigrationCount(record.progress.rows, i18n.language),
-                                files: formatMigrationCount(record.progress.files, i18n.language),
-                              })}
+                              {exportProgressMessage(record.progress, t, i18n.language)}
                             </span>
                           )}
                         </div>
@@ -258,13 +253,12 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
         )}
         {canManage && (
           <SettingsRow className="items-center">
-            <Button
+            <CreateButton
               id="tenant-export-new-button"
               onClick={() => setNewExportOpen(true)}
               disabled={Boolean(active)}
-            >
-              {t('importExport.export.actions.new', { defaultValue: 'New export' })}
-            </Button>
+              label={t('importExport.export.actions.new', { defaultValue: 'New export' })}
+            />
             {active && (
               <span className="text-xs text-muted-foreground">
                 {t('importExport.export.home.activeExplanation', { defaultValue: 'One export runs at a time. Wait for the current one to finish, or cancel it.' })}

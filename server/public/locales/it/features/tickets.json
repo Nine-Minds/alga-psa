@@ -186,26 +186,22 @@
     }
   },
   "createNew": "Crea nuovo ticket",
-  "createButton": "Crea ticket di supporto",
+  "createButton": "Nuovo ticket di supporto",
   "viewAll": "Mostra tutti i ticket",
   "myTickets": "I miei ticket",
-  "resetFilters": "Reimposta",
   "filters": {
     "allStatuses": "Tutti gli stati",
     "allClients": "Tutti i clienti",
     "unknownClient": "Cliente sconosciuto",
     "unknownContactGroup": "Gruppo sconosciuto",
-    "allTickets": "Tutti i ticket",
     "sharedWithMyGroups": "Condivisi con i miei gruppi",
     "allOpen": "Tutti i ticket aperti",
     "allClosed": "Tutti i ticket chiusi",
     "allPriorities": "Tutte le priorità",
     "search": "Cerca ticket e commenti...",
-    "button": "Filtri",
     "unassigned": "Non assegnato",
     "me": "Io",
     "category": "Filtra per categoria",
-    "removeFilterChip": "Rimuovi filtro: {{label}}",
     "assignee": "Assegnatario",
     "allAssignees": "Tutti gli assegnatari",
     "responseState": "Stato risposta",
@@ -242,8 +238,7 @@
     "droppedFromLink": "Alcuni filtri di questo link non sono validi e sono stati ignorati.",
     "clearFilters": "Pulisci filtri",
     "location": "Sede",
-    "requesterLocation": "Sede del richiedente",
-    "selectStatus": "Seleziona stato"
+    "requesterLocation": "Sede del richiedente"
   },
   "create": {
     "title": "Crea ticket di supporto",
@@ -388,8 +383,8 @@
     "rowActions": "Azioni",
     "openMenu": "Apri menu",
     "moreActions": "Altre azioni",
-    "createTemplate": "Crea modello dal ticket",
-    "createWorkflowFromTicket": "Crea workflow dal ticket",
+    "createTemplate": "Nuovo modello dal ticket",
+    "createWorkflowFromTicket": "Nuovo workflow dal ticket",
     "printWorkTag": "Stampa etichetta di lavoro",
     "retry": "Riprova",
     "duplicateMultiple": "Duplica più volte…",
@@ -682,7 +677,7 @@
   },
   "dashboard": {
     "title": "Dashboard dei ticket",
-    "addTicket": "Aggiungi ticket",
+    "addTicket": "Nuovo ticket",
     "shareTooltip": "Stampa, importa ed esporta",
     "exportCsv": "Esporta CSV",
     "bundledToggle": "Raggruppati",
@@ -1434,8 +1429,8 @@
       "title": "Categorie",
       "sectionDescription": "Ordina i ticket di una bacheca per argomento. Ogni categoria appartiene a una bacheca e può avere sottocategorie.",
       "allBoards": "Tutte le bacheche",
-      "filterByBoard": "Filtra per bacheca",
       "addCategory": "Aggiungi categoria",
+      "newCategory": "Nuova categoria",
       "importStandardCategories": "Importa dalle categorie standard",
       "copyToBoard": "Copia categorie su un’altra scheda",
       "copyTitle": "Copia categorie su un’altra scheda",
@@ -1449,7 +1444,6 @@
       "enterCategoryName": "Inserisci il nome della categoria",
       "selectBoard": "Seleziona una bacheca",
       "displayOrder": "Ordine di visualizzazione",
-      "enterDisplayOrder": "Inserisci l'ordine di visualizzazione",
       "displayOrderHelp": "Controlla l'ordine in cui le categorie compaiono nei menu a discesa in tutta la piattaforma. I numeri più bassi vengono mostrati per primi.",
       "boardChangeWarning": "Cambiare la bacheca di questa categoria padre aggiornerà anche tutte le sottocategorie alla stessa bacheca.",
       "importTitle": "Importa categorie standard",
@@ -1727,7 +1721,7 @@
     "placeholder": "Seleziona categorie...",
     "searchPlaceholder": "Cerca categorie...",
     "noCategory": "Nessuna categoria",
-    "addNew": "Aggiungi nuova categoria",
+    "addNew": "Nuova categoria",
     "itilBadge": "ITIL",
     "categoriesCount_one": "{{count}} categoria",
     "categoriesCount_other": "{{count}} categorie",
@@ -2184,7 +2178,7 @@
   },
   "checklist": {
     "addFailed": "Impossibile aggiungere l'elemento della checklist",
-    "addItem": "Aggiungi",
+    "addItem": "Aggiungi elemento",
     "addItemPlaceholder": "Aggiungi un elemento alla checklist",
     "applyTemplate": "Applica modello",
     "applyTemplateFailed": "Impossibile applicare il modello di checklist",
@@ -2416,7 +2410,7 @@
       "documents": "Documenti",
       "addOrManageDocuments": "Aggiungi o gestisci documenti",
       "clientVisible": "Visibile al cliente",
-      "addDocument": "Aggiungi un documento",
+      "addDocument": "Aggiungi documento",
       "timeLoggedPerDay": "Tempo registrato per giorno: {{details}}",
       "team": "Team",
       "billable": "Fatturabile",
@@ -2848,6 +2842,7 @@
         "clients": "Clienti"
       },
       "new": "Nuovo ticket ricorrente",
+      "add": "Aggiungi ticket ricorrente",
       "hasFailure": "L'ultima esecuzione non è riuscita. Aprilo per vedere il motivo.",
       "title": "Ticket ricorrenti",
       "empty": "Nessun ticket ricorrente qui per ora.",
@@ -3057,7 +3052,7 @@
     "list": {
       "title": "Modelli di ticket",
       "new": "Nuovo modello",
-      "empty": "Nessun modello di ticket. Apri un ticket e scegli \"Crea modello dal ticket\", oppure creane uno da zero.",
+      "empty": "Nessun modello di ticket. Apri un ticket e scegli \"Nuovo modello dal ticket\", oppure creane uno da zero.",
       "showInactive": "Mostra inattivi",
       "deleted": "Modello eliminato",
       "deleteTitle": "Elimina modello",
@@ -3072,8 +3067,7 @@
         "schedules": "Pianificazioni"
       },
       "deleteBlocked": "Usato da {{count}} pianificazione/i ricorrente/i. Assegna prima un altro modello o archiviale.",
-      "allClients": "Tutti i clienti",
-      "clientFilter": "Tutti i clienti"
+      "allClients": "Tutti i clienti"
     },
     "status": {
       "active": "Attivo",
@@ -3243,7 +3237,6 @@
       "new": "Nuova risposta predefinita",
       "showInactive": "Mostra inattive",
       "searchPlaceholder": "Cerca per nome, categoria o testo…",
-      "searchLabel": "Cerca risposte predefinite",
       "allCategories": "Tutte le categorie",
       "noResults": "Nessuna risposta predefinita corrisponde ai filtri.",
       "empty": "Ancora nessuna risposta predefinita. Creane una per riutilizzarla nelle risposte ai ticket.",
@@ -3577,8 +3570,7 @@
       "entryType": "Tipo",
       "eventType": "Evento",
       "source": "Origine",
-      "actorType": "Autore",
-      "reset": "Reimposta filtri"
+      "actorType": "Autore"
     },
     "columns": {
       "when": "Quando",
@@ -3720,6 +3712,19 @@
     "unknown": "Altro"
   },
   "navigator": {
+    "unread_one": "{{count}} non letto",
+    "unread_other": "{{count}} non letti",
+    "draft": "Bozza",
+    "done": "Completata",
+    "follow": "Segui",
+    "unfollow": "Smetti di seguire",
+    "markDone": "Segna come completata",
+    "reopen": "Riapri",
+    "attentionFailed": "Impossibile aggiornare la conversazione. Riprova.",
+    "openEmailWarning_one": "{{count}} conversazione e-mail è ancora aperta in questo ticket.",
+    "openEmailWarning_other": "{{count}} conversazioni e-mail sono ancora aperte in questo ticket.",
+    "unread_many": "{{count}} non letti",
+    "openEmailWarning_many": "{{count}} conversazioni e-mail sono ancora aperte in questo ticket.",
     "label": "Conversazioni",
     "ticket": "Ticket",
     "newConversation": "Nuova conversazione",

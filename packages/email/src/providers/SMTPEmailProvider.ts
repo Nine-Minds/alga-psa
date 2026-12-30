@@ -109,7 +109,7 @@ export class SMTPEmailProvider implements IEmailProvider {
     logger.info(`[SMTPEmailProvider:${this.providerId}] Initializing SMTP provider`);
     
     try {
-      this.config = this.validateConfig(config);
+      this.config = this.validateConfiguration(config);
       await this.createTransporter();
       this.initialized = true;
       
@@ -238,7 +238,7 @@ export class SMTPEmailProvider implements IEmailProvider {
     };
   }
 
-  private validateConfig(config: Record<string, any>): SMTPConfig {
+  validateConfiguration(config: Record<string, any>): SMTPConfig {
     // username/password are intentionally not required: relays that accept
     // unauthenticated mail can be configured with host/port/from only.
     const requiredFields = ['host', 'port', 'from'];

@@ -39,6 +39,8 @@ import { TicketCredentialsSection } from "./TicketCredentialsSection";
 import { TicketExternalLinksSection } from "./TicketExternalLinksSection";
 import TicketEmailNotifications from "./TicketEmailNotifications";
 import TicketConversation from "./TicketConversation";
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { useOpenEmailConversationWarning } from './useOpenEmailConversationWarning';
 import { TicketConversationNavigator } from './TicketConversationNavigator';
 import type { CommentEmailRecipientsPayload } from "./CommentEmailRecipientsControl";
 import type { ComposerAudience, NativeComposerAudience } from "./CommentAudienceControl";
@@ -73,13 +75,14 @@ import { isTeamActionError } from '@alga-psa/teams/actions';
 import AgentScheduleDrawer from "./AgentScheduleDrawer";
 import type { WorkItemScheduleContext } from '@alga-psa/ui/context';
 import { Button } from "@alga-psa/ui/components/Button";
+import { CreateButton } from "@alga-psa/ui/components/CreateButton";
 import BatchDuplicateTicketDialog from "./BatchDuplicateTicketDialog";
 import Drawer from '@alga-psa/ui/components/Drawer';
 import { Input } from "@alga-psa/ui/components/Input";
 import CustomSelect from "@alga-psa/ui/components/CustomSelect";
 import { Label } from "@alga-psa/ui/components/Label";
 import { PresenceBar } from '@alga-psa/ui/presence/PresenceBar';
-import { ExternalLink, Printer, Mail, History, Trash2, Copy, Users, MoreHorizontal, LayoutTemplate, Workflow } from 'lucide-react';
+import { ExternalLink, Printer, Mail, History, Trash2, Copy, Users, MoreHorizontal, Plus } from 'lucide-react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@alga-psa/ui/components/DropdownMenu';
 import { useTicketTemplatePermissions } from '../templates/useTicketTemplatePermissions';
 import { WorkItemType } from "@alga-psa/types";
@@ -512,7 +515,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const effectiveAssociatedAssets = capabilities.assets ? associatedAssets : null;
     const effectiveRenderCreateProjectTask = capabilities.createProjectTask ? renderCreateProjectTask : undefined;
     const effectiveRenderQuickInvoice = capabilities.quickInvoice && !effectiveHideBilling ? renderQuickInvoice : undefined;
-    // Gates the header "Create template from ticket" item and the template link; server actions are authoritative.
+    // Gates the header "New template from ticket" item and the template link; server actions are authoritative.
     const templatePermissions = useTicketTemplatePermissions();
     // Gates the header "Create workflow from ticket" item: EE slot present, workflow:manage, not Alga Desk.
     const canCreateWorkflowFromTicket = Boolean(renderCreateWorkflowFromTicket) && capabilities.createWorkflow && canManageWorkflows && !isAlgaDeskMode;
@@ -593,6 +596,14 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     }>({ isOpen: false, statusId: null, suppression: defaultNotificationSuppression() });
     const [isSubmittingResolutionClosePrompt, setIsSubmittingResolutionClosePrompt] = useState(false);
 
+    const { warnOnDirectClose, warning: openEmailWarning } = useOpenEmailConversationWarning({
+        id,
+        ticketId: ticket.ticket_id,
+        countOpenEmailConversations: dataSource.screen.readOnly
+            ? undefined
+            : dataSource.namedConversations?.countOpenTicketEmailConversations,
+        showingCloseDialog: isResolutionCloseDialogOpen || resolutionClosePrompt.isOpen || closeBlockedDialog.isOpen,
+    });
     // Bundle status propagation confirmation. The preview is fetched first; when
     // it crosses the open/closed boundary with affected children we suspend the
     // caller on a promise until the operator chooses propagate / master-only /
@@ -836,6 +847,13 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         () => statusOptions.some((option) => option.value === ticket.status_id && option.is_closed),
         [statusOptions, ticket.status_id],
     );
+    const warnForClosingStatus = useCallback((statusId: string) => {
+        const current = statusOptions.find((status) => status.value === ticket.status_id);
+        const alreadyClosed = current?.is_closed ?? Boolean(ticket.is_closed || ticket.closed_at);
+        if (!alreadyClosed && statusOptions.some((status) => status.value === statusId && status.is_closed)) {
+            warnOnDirectClose();
+        }
+    }, [statusOptions, ticket.status_id, ticket.is_closed, ticket.closed_at, warnOnDirectClose]);
 
     /**
      * One transaction writes the resolution and the close, so the TICKET_CLOSED event can name the
@@ -2074,6 +2092,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             if (!propagationDecision.proceed) {
                 return;
             }
+            warnForClosingStatus(normalizedValue);
         }
 
         // Store the previous value before updating
@@ -2444,6 +2463,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 if (!propagationDecision.proceed) {
                     return false;
                 }
+                warnForClosingStatus(closeStatusId!);
             }
 
             const statusAfterPosting: TicketCommentStatusAfterPosting | undefined = closeWithComment
@@ -3241,6 +3261,7 @@ const handleClose = () => {
                     return false;
                 }
                 propagateToChildren = propagationDecision.propagateToChildren;
+                warnForClosingStatus(targetStatusId);
             }
             const batchOptions = propagateToChildren === undefined
                 ? options
@@ -3281,6 +3302,7 @@ const handleClose = () => {
             // fields in one mirror-action call so the flags reach the event.
             if (options?.suppressContactNotifications && ticketEntries.length > 0) {
                 const ticketChanges = Object.fromEntries(ticketEntries) as Partial<ITicket>;
+                if (targetStatusId) warnForClosingStatus(targetStatusId);
                 const result = await runWithPendingLiveFields(
                     ticketEntries.map(([field]) => field),
                     () => updateTicket(ticket.ticket_id || '', ticketChanges, options)
@@ -3329,6 +3351,7 @@ const handleClose = () => {
         refreshTicketSnapshot,
         runWithPendingLiveFields,
         ticket.ticket_id,
+        warnForClosingStatus,
     ]);
 
     // Shared by the composer's resolution toggle and the edit-to-resolution
@@ -4300,8 +4323,8 @@ const handleClose = () => {
                             `/msp/tickets/templates/new?fromTicket=${encodeURIComponent(ticket.ticket_id ?? "")}`
                         )}
                     >
-                        <LayoutTemplate className="h-4 w-4 mr-2" />
-                        {t('actions.createTemplate', { defaultValue: 'Create template from ticket' })}
+                        <Plus className="h-4 w-4 mr-2" />
+                        {t('actions.createTemplate', { defaultValue: 'New template from ticket' })}
                     </DropdownMenuItem>
                 ) : null}
                 {canCreateWorkflowFromTicket ? (
@@ -4309,8 +4332,8 @@ const handleClose = () => {
                         id="create-workflow-from-ticket-menu-item"
                         onSelect={() => setCreateWorkflowOpen(true)}
                     >
-                        <Workflow className="mr-2 h-4 w-4" />
-                        {t('actions.createWorkflowFromTicket', { defaultValue: 'Create workflow from ticket' })}
+                        <Plus className="mr-2 h-4 w-4" />
+                        {t('actions.createWorkflowFromTicket', { defaultValue: 'New workflow from ticket' })}
                     </DropdownMenuItem>
                 ) : null}
                 {capabilities.delete ? (
@@ -4570,6 +4593,7 @@ const handleClose = () => {
 
                 <TicketResolutionDialog
                     id={`${id}-resolution-close`}
+                    warning={!closeBlockedDialog.isOpen ? openEmailWarning : null}
                     isOpen={isResolutionCloseDialogOpen}
                     ticketId={ticket.ticket_id!}
                     currentUserId={userId}
@@ -4602,6 +4626,11 @@ const handleClose = () => {
                     title={t('info.closeTicketNowTitle', 'Close the ticket now?')}
                 >
                     <DialogContent>
+                        {openEmailWarning && !closeBlockedDialog.isOpen && !isResolutionCloseDialogOpen && (
+                            <Alert id={`${id}-open-email-warning`} variant="warning">
+                                <AlertDescription>{openEmailWarning}</AlertDescription>
+                            </Alert>
+                        )}
                         <p className="mb-4 text-sm text-[rgb(var(--color-text-600))]">
                             {t(
                                 'info.closeTicketNowPrompt',
@@ -4738,6 +4767,11 @@ const handleClose = () => {
                     title={t('info.cannotCloseYet', "This ticket can't be closed yet")}
                 >
                     <DialogContent>
+                        {openEmailWarning && (
+                            <Alert id={`${id}-open-email-warning`} variant="warning">
+                                <AlertDescription>{openEmailWarning}</AlertDescription>
+                            </Alert>
+                        )}
                         <p className="text-sm text-gray-600 dark:text-gray-300 mb-3">
                             {t('info.closeRulesIntro', "The board's close rules require the following before this ticket can be closed:")}
                         </p>
@@ -4765,7 +4799,7 @@ const handleClose = () => {
                                         </Button>
                                     )}
                                     {failure.rule === 'resolution_comment' && (
-                                        <Button
+                                        <CreateButton
                                             id={`${id}-close-blocked-add-comment`}
                                             type="button"
                                             variant="outline"
@@ -4776,9 +4810,8 @@ const handleClose = () => {
                                                     .getElementById(`${id}-conversation`)
                                                     ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                                             }}
-                                        >
-                                            {t('info.addComment', 'Add comment')}
-                                        </Button>
+                                            label={t('info.addComment', 'Add comment')}
+                                        />
                                     )}
                                 </li>
                             ))}

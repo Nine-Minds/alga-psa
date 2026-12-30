@@ -47,6 +47,7 @@ const i18nStubs = vi.hoisted(() => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useFormatters: () => i18nStubs.formatters,
   useTranslation: () => i18nStubs.translation,
 }));

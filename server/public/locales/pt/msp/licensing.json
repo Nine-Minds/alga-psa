@@ -657,7 +657,6 @@
       "client": "Cliente",
       "empty": "Nenhum cliente cogerido corresponde a esta pesquisa.",
       "loadError": "Não foi possível carregar os clientes cogeridos.",
-      "search": "Pesquisar clientes",
       "seats": "Lugares",
       "status": "Estado",
       "unnamed": "Cliente",
@@ -1095,7 +1094,6 @@
       "direction": "Ordem",
       "asc": "Ascendente",
       "desc": "Descendente",
-      "search": "Pesquisar tickets",
       "loadError": "Não foi possível carregar os tickets. Atualize para verificar o seu acesso.",
       "counts_one": "{{count}} ticket · {{open}} aberto · {{closed}} fechado",
       "counts_other": "{{count}} tickets · {{open}} abertos · {{closed}} fechados",
@@ -1145,7 +1143,11 @@
       "searchPlaceholder": "Pesquisar por número ou título",
       "mspAlsoAssigned": "MSP também atribuído",
       "unavailableWorkspace": "Área de trabalho indisponível",
-      "reset": "Redefinir"
+      "signals": {
+        "escalatedUnassigned": "Escalados sem atribuição",
+        "awaitingReply": "Aguardando sua resposta"
+      },
+      "client": "Cliente"
     },
     "projects": {
       "assignment": {

@@ -744,7 +744,7 @@
     "downloadToPlay": "Pobierz do odtworzenia",
     "delete": "Usuń",
     "previewUnavailable": "Podgląd niedostępny",
-    "newDocument": "Nowy dokument",
+    "newDocument": "Dodaj dokument",
     "uploadFile": "Prześlij plik",
     "detach": "Odłącz",
     "deletePermanently": "Usuń na stałe",
@@ -1579,13 +1579,12 @@
     "showingOfTotal": "Wyświetlono {{shown}} z {{total}} — wpisz, aby zawęzić",
     "selected": "Wybrano",
     "selectedOption": "Wybrano {{label}}",
-    "useCustomValue": "Użyj \"{{value}}\"",
-    "addNew": "Dodaj nowy"
+    "useCustomValue": "Użyj \"{{value}}\""
   },
   "pickers": {
-    "addNewClient": "Dodaj nowego klienta",
+    "addNewClient": "Nowy klient",
     "clientsSelectedCount": "{{count}} klientów",
-    "addNewContact": "Dodaj nowy kontakt",
+    "addNewContact": "Nowy kontakt",
     "loadingUsers": "Ładowanie użytkowników...",
     "errorLoadingUsers": "Błąd podczas ładowania użytkowników",
     "searchUsers": "Szukaj użytkowników...",
@@ -1639,7 +1638,7 @@
   "serviceTypeSelect": {
     "placeholder": "Wybierz rodzaj usługi...",
     "newNamePlaceholder": "Nazwa nowego rodzaju usługi...",
-    "addNew": "Dodaj nowy rodzaj usługi",
+    "addNew": "Nowy rodzaj usługi",
     "deleteTitle": "Usuń rodzaj usługi",
     "deleteConfirm": "Czy na pewno chcesz usunąć ten rodzaj usługi? Tej operacji nie można cofnąć.",
     "errors": {
@@ -1800,7 +1799,6 @@
       "returnLink": "Wróć do AlgaPSA"
     },
     "descriptions": {
-      "emailLogs": "Przeglądaj aktywność wychodzących wiadomości email i rozwiązuj problemy z dostarczaniem powiadomień.",
       "accountManagement": "Zarządzaj planem, licencjami, dodatkami i danymi płatności."
     }
   },
@@ -2031,8 +2029,7 @@
     "skip": "Pomiń ten element",
     "rename": "Importuj pod inną nazwą",
     "newNamePlaceholder": "Wpisz nową nazwę",
-    "reorder": "Importuj z inną kolejnością",
-    "newOrderPlaceholder": "Wpisz nową kolejność"
+    "reorder": "Importuj z inną kolejnością"
   },
   "tags": {
     "editTitle": "Edytuj tag",
@@ -2098,6 +2095,7 @@
     },
     "actions": {
       "removeTag": "Usuń tag {{tag}}",
+      "addTag": "Dodaj tag",
       "saving": "..."
     },
     "errors": {
@@ -2174,7 +2172,16 @@
     "mixed": "Częściowo włączone",
     "empty": "Brak kategorii powiadomień e-mail."
   },
+  "listToolbar": {
+    "filters": "Filtry",
+    "removeFilter": "Usuń filtr: {{label}}"
+  },
   "listViews": {
+    "columnChooser": {
+      "title": "Kolumny",
+      "moveUp": "Przenieś kolumnę {{column}} w górę",
+      "moveDown": "Przenieś kolumnę {{column}} w dół"
+    },
     "defaultView": "Widok domyślny",
     "unsavedChanges": "Ten widok ma niezapisane zmiany",
     "searchPlaceholder": "Szukaj widoków",
@@ -2702,7 +2709,10 @@
     "workflow": "Wróć do workflow",
     "workflowEvents": "Wróć do zdarzeń",
     "deadLetter": "Wróć do kolejki martwych komunikatów",
-    "tasks": "Wróć do zadań"
+    "tasks": "Wróć do zadań",
+    "accountingIntegrations": "Wróć do integracji księgowych",
+    "telephonyProviders": "Wróć do dostawców telefonii",
+    "integrationProviders": "Wróć do Google i Microsoft"
   },
   "treeSelect": {
     "includeCategory": "Uwzględnij kategorię",

@@ -113,6 +113,7 @@ export function PipelineList({
     {
       title: t('opportunities.list.stage', 'Stage'),
       dataIndex: 'stage',
+      keep: 1,
       render: (_v, record) => (
         <span className="flex items-center gap-2">
           {record.status === 'won' ? (
@@ -135,6 +136,7 @@ export function PipelineList({
     {
       title: t('opportunities.list.confidence', 'Confidence'),
       dataIndex: 'confidence',
+      keep: 4,
       render: (v) => (
         <span className="text-sm text-[rgb(var(--color-text-700))]">
           {t(`opportunities.confidence.${v}`, String(v))}
@@ -144,6 +146,7 @@ export function PipelineList({
     {
       title: <span className={NUM_CELL}>{t('opportunities.list.mrr', 'Recurring')}</span>,
       dataIndex: 'mrr_cents',
+      keep: 2,
       render: (v, record) => editableValue(record, (
         <>
           {formatCurrencyFromMinorUnits(Number(v), undefined, record.currency_code)}
@@ -154,6 +157,7 @@ export function PipelineList({
     {
       title: <span className={NUM_CELL}>{t('opportunities.list.oneTime', 'One-time')}</span>,
       dataIndex: 'nrr_cents',
+      keep: 5,
       render: (_v, record) => editableValue(
         record,
         formatCurrencyFromMinorUnits(oneTimeCents(record), undefined, record.currency_code),
@@ -162,6 +166,7 @@ export function PipelineList({
     {
       title: t('opportunities.list.nextAction', 'Next action'),
       dataIndex: 'next_action',
+      keep: 3,
       render: (_v, record) =>
         record.next_action ? (
           <div className="max-w-52">
@@ -181,6 +186,7 @@ export function PipelineList({
     {
       title: t('opportunities.list.owner', 'Owner'),
       dataIndex: 'owner_name',
+      keep: 6,
     },
   ];
   return (
@@ -190,7 +196,7 @@ export function PipelineList({
         // banner keeps the narrowed state visible on screen.
         <div
           id="opportunities-pipeline-stage-filter"
-          className="mb-2 flex items-center gap-2 text-sm text-[rgb(var(--color-text-500))]"
+          className="mb-head flex items-center gap-toolbar text-sm text-[rgb(var(--color-text-500))]"
         >
           <span>{t('opportunities.list.stage', 'Stage')}:</span>
           <Badge variant="default-muted" size="sm" className="uppercase tracking-wider">

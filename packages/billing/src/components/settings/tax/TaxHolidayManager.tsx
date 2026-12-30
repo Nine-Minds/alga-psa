@@ -13,9 +13,10 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { MoreVertical, PlusCircle, Info, Calendar, CalendarDays } from 'lucide-react';
+import { MoreVertical, Info, Calendar, CalendarDays } from 'lucide-react';
 
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -279,16 +280,19 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
     {
       title: t('common.columns.endDate', { defaultValue: 'End date' }),
       dataIndex: 'end_date',
+      keep: 1,
       render: (value: string) => formatDate(value),
     },
     {
       title: t('common.columns.description', { defaultValue: 'Description' }),
       dataIndex: 'description',
+      keep: 2,
       render: (value: string | undefined) => value || t('common.emptyValue', { defaultValue: '-' }),
     },
     {
       title: t('common.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 3,
       render: (_: any, holiday: ITaxHoliday) => getStatusBadge(getHolidayStatus(holiday)),
     },
     {
@@ -360,15 +364,13 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
           </Tooltip>
         </div>
         {!isReadOnly && (
-          <Button
+          <CreateButton
             size="sm"
             onClick={() => handleOpenDialog()}
             id="add-tax-holiday-button"
             disabled={isSubmitting}
-          >
-            <PlusCircle className="mr-2 h-4 w-4" />
-            {t('tax.holidays.actions.add', { defaultValue: 'Add holiday' })}
-          </Button>
+            label={t('tax.holidays.actions.add', { defaultValue: 'Add holiday' })}
+          />
         )}
       </div>
 

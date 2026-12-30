@@ -72,7 +72,7 @@
       "addDocument": "Allega un documento",
       "confidence": "La tua fiducia",
       "confidenceNote": "La fiducia la decide il responsabile. La fase deriva dalle prove. Le due cose restano affiancate, mai unite.",
-      "createQuote": "Crea preventivo",
+      "createQuote": "Aggiungi preventivo",
       "documents": "Documenti",
       "documentsLoading": "Caricamento dei documenti…",
       "draftFollowUp": "Redigere il seguito",
@@ -204,6 +204,7 @@
       "title": "Revisione della pipeline"
     },
     "new": "Nuova opportunità",
+    "add": "Aggiungi opportunità",
     "onePager": {
       "average": "Media mensile",
       "billed": "Fatturato",
@@ -364,8 +365,7 @@
       "won": "Vinto"
     },
     "steps": {
-      "add": "Aggiungi un passo",
-      "addHere": "Aggiungi un passaggio qui",
+      "add": "Aggiungi passaggio",
       "addTitle": "Aggiungi un passo",
       "applyTemplate_one": "Aggiungi il {{count}} passaggio suggerito",
       "applyTemplate_other": "Aggiungi i {{count}} passaggi suggeriti",

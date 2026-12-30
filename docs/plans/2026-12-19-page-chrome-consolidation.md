@@ -816,8 +816,10 @@ data on a screen. The rules and values are in
 | 1 | Named sizes and spacing steps for the whole product, shared controls and both shells read them, and five screens reworked: ticket list, ticket page, client list, billing settings, Add client dialog | Implemented |
 | Settings layout | General, Users, Teams, Language, Appearance, Client portal, Price books, Pricing policies, Time entry, Notifications, Email, Experimental features, and the page frame of every settings tab | Implemented |
 | Settings layout A | Work management: Ticketing, Tags, SLA, Projects, Assets, Interactions, Opportunities | Implemented |
-| Settings layout B | Data and integration: Secrets, Imports and exports, Integrations with Entra, Extensions, MCP server | Planned |
+| Settings layout B | Data and integration: Secrets, Imports and exports, Integrations with Entra, Extensions, MCP server | Implemented |
 | Settings layout C | Profile, account, Security and License in the MSP app; company settings, profile and account in the client portal | Implemented |
+| Tables 1 | Which columns stay in a narrow table, and the hidden-columns notice in the header row | Implemented |
+| Tables 2 | Column widths and how spare space is shared | Planned |
 | Others | Remaining screens, and the burn-down of sizes that screens set themselves | Planned |
 
 ### Chosen values
@@ -864,12 +866,11 @@ data on a screen. The rules and values are in
 | Loading placeholders of 36 to 40 px stand in for 34 px fields | `h-9` and `h-10` skeletons in the screens |
 | Card grids with holes under short cards | Every grid of cards but the client list. In Firefox the client list too |
 | Documents still offers 9, 18, 27 or 36 cards to a page | `Documents` |
-| Old section layout | The settings screens of card B2, counted below. They already have the new page frame |
 | Own control sizes | Extension iframes |
 
 ### Settings screens and tabs
 
-91 screens and tabs, 80 moved. Security (10 tabs) and License moved in card C and are not
+91 screens and tabs, all moved. Security (10 tabs) and License moved in card C and are not
 in the 91.
 
 | Area | Screens and tabs | Moved | Card |
@@ -884,7 +885,7 @@ in the 91.
 | Experimental features | 1 | 1 | Settings layout |
 | Ticketing 7, Tags 1, SLA 5, Projects 4, Assets 1, Interactions 2, Opportunities 4 | 24 | 24 | A |
 | Secrets 1, Imports and exports 2, Extensions 5, MCP server 1 | 9 | 9 | B |
-| Integrations 10, Entra 1 | 11 | 0 | B2 |
+| Integrations 10, Entra 1 | 11 | 11 | B2 |
 | MSP profile 8, MSP account 1, portal company settings 4, portal profile 4, portal account 1 | 18 | 18 | C |
 
 The heading stands above the content on Price books, Pricing policies, Email branding and
@@ -901,7 +902,7 @@ groups of Account management and has the same frame; it is not one of the counte
 Left out of card C:
 
 - the calendar connections group on the Calendar tab of the profile, which is the Integrations
-  screen of card B
+  screen. It moved in card B2
 - the co-managed seat pool tile on Account management, shared with the co-managed screens
 
 #### Card A: work management
@@ -963,6 +964,42 @@ Allowed download hosts (5). In a 1440 window they do not fit at the right in eve
 lists of Secrets and Extensions stand on the page without a card. The page of one import and of
 one export has one title now; its panels are as they were.
 
+#### Card B2: integrations
+
+| Where | Title before | Title now |
+|---|---|---|
+| Integrations, page | Integrations, with the tab name in a grey box under it | Integration settings, with the sentence of the open tab |
+| Menu, breadcrumb, browser tab | Integrations | Integrations |
+| Entra setup | Integrations, then Set up Microsoft Entra | Set up Microsoft Entra |
+| Entra console | Integrations, then Microsoft Entra | Microsoft Entra |
+
+A tab with a choice of providers opens on a list with no provider open (operator, 2026-12-27).
+`ProviderList` draws it: one row per provider, or two cards on the Providers tab. `ProviderHeader`
+above an opened provider says its name and state, so its first group is called Overview or
+Connection and not the name again.
+
+What each of the 11 became:
+
+| Screen or tab | Groups | Heading above |
+|---|---|---|
+| Accounting | List of five, then the groups of the provider | Mapping groups, onboarding wizard |
+| RMM | List, then the groups of the provider | Tactical 6 columns, Xcitium 5, NinjaOne 7, Huntress 7, Tanium 6, Level 6, Datto 6, UniFi 5 and 7. Action1 has 4 and stands at the right |
+| IT documentation | Hudu: connection, and one group per manager | |
+| Communication | Teams, 3CX, Yeastar, Zoom Phone, Teams Phone | Teams audit log 6, Teams delivery log 6 |
+| Calendar | The two ways to add one, and one group per calendar | |
+| Identity | Microsoft Entra, with its state and a link to its page | |
+| Sales and quoting | Salesbuildr: connection, mapping, sync | |
+| Providers | Google, Microsoft | |
+| Payments | Stripe, with the customer import | |
+| Marketplace | Totals, and one group per connection | Inspection, 7 columns |
+| Entra | Setup: one group per step. Console: one or more per tab | Tenant mapping 9, history 7, clients 5, review queue |
+
+The column counts were judged from the widths in the code, not measured in a browser.
+The Calendar tab of the profile shows the same groups as Integrations: Calendar.
+
+Left as they were: the inbound email screen, single sign-on, tax import and CSV export panels,
+the call log of a phone provider, and all dialogs.
+
 Smaller follow-ups:
 
 - Fold `/msp/settings/notifications` into the Notifications tab. They show the same components.
@@ -970,3 +1007,786 @@ Smaller follow-ups:
   change and others with a button.
 - Derive the settings menu and the tab registry from one list
   (`settings-tabs-twice` in the [ledger](leverage-ledger.md)).
+
+### Tables: which columns stay
+
+The rule is in [Tables: which columns stay](../ui/design_guidelines.md#tables-which-columns-stay).
+The operator asked on 2026-12-28 for an order on every table, by what is most essential in it, so
+every table is listed below, not only the four proof screens.
+
+The proof screens and why:
+
+| Screen | Never leaves | Leaves first, then to the right | Why |
+|---|---|---|---|
+| Ticket list | Checkbox, title, row menu | Columns that are off by default, board, contact, priority, due date / SLA, assigned to, client, status | People scan it for what is open, for whom and who has it. The board is usually already the filter |
+| Clients | Checkbox, name, row menu | Created, URL, type, address, tags, account manager, phone | It is opened to reach a client: phone and account manager answer that |
+| Finalized invoices | Checkbox, invoice number, row menu | Auto-pay, accounting sync, finalized date, status, amount, client | Whose invoice and how much. Auto-pay is empty for most clients |
+| Xero bulk item mapping | Save, Alga service, Ignore, status | Extra fields, map to, Xero target | The target is what the grid is for. Save and Ignore are the only way to act on a row, and status is the only place that says why a row wasn't saved |
+
+Visible changes on every table:
+
+- The strip "6 columns hidden. Show all" is gone. The button "+6 →" in the header row replaces it, on a
+  pale purple fill like the strip had.
+- After "Show all", a table that has room for all its columns shows no notice. Before, the strip stayed.
+- Columns that hide are no longer the ones without a set width, but the ones the order names.
+- Row actions stay in every language. On about 90 tables, by a text scan, they stayed only in English.
+- A checkbox column with a set width and its record name stay together at phone width.
+
+Changes on single screens:
+
+- Xero bulk item mapping has no size list of its own any more. Its columns have a `minWidth`, as in
+  other settings tables, and the two checkbox columns are 72 px. All six columns fit from 714 px
+  (824 before). The four that never leave need 374 px, so at phone width the grid scrolls sideways
+  to status, with Ignore still in view.
+- The checkbox column of the draft and finalized invoices is 50 px, as its screen always asked. The
+  table made it 96.
+- A title column may shrink to 140 px (180 before), so the ticket list fits a 390 px window.
+- The client's ticket tab uses the order of the ticket list.
+
+Left as it is:
+
+- Finalized invoices at 390 px scroll sideways: the list shares its row with the invoice preview
+  (operator, 2026-12-28).
+- The task lists of projects, project templates and the client portal are not `DataTable`s and keep
+  their own hidden-columns row.
+- Extension iframes use the table of `packages/ui-kit`.
+
+#### Every table and its order
+
+Read from the column definitions on 2026-12-28. "Row actions" says how the table knows that column:
+**marked** with `keep: 'always'`, by its **id**, or — when there is none. No table depends on the
+English word any more.
+
+**assets**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `AssetDashboardClient` | Checkbox, Name | Details, Import source, Group, Manufacturer, Model, Location, Tag, Patching, Coverage, Type, Assigned to, Due, Held by, Status, Agent, Client | id |
+| `AssetAuditDetail` | Asset | Marked at, Method, Type, Marked by, Serial / tag, Result | marked |
+| `AssetAuditsList` | Audit | Shared, Started by, Expected, Present, Completed, Started, Location, Unexpected, Missing, Status, Client | — |
+| `CheckoutLedger` | Item | Source, Note, Acceptance, Checked in, Checked out, Client, Due, Holder | — |
+| `CustodyQueue` | Asset | Purpose, Location, Ticket, Days held, Follow up, Holder, Client, Next action | marked |
+| `LicenseDetail` | Holder | Note, Checked out, Expected check-in | marked |
+| `LicensesList` | License | Expires, Client, Seats | marked |
+| `AssetNumberingSettings` | Client | Prefix | id |
+| `AssetStatusesManager` | Drag handle, Status | Built-in, In use, Lifecycle | id |
+| `AssetTypesManager` | Name | Order, Fields, Identifier | id |
+| `RemoteAccessLinksManager` | Checkbox, Button label | URL template | id |
+| `SoftwareInventoryTab` | Name | Install date, Publisher, Version | marked |
+
+**auth**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `PermissionsMatrix` (role) | Resource | Special actions, Delete, Update, Create, Read | — |
+| `PermissionsMatrix` (resource) | Role | Special actions, Delete, Update, Create, Read | — |
+| `RoleManagement` | Role name | Description, Portal | id |
+
+**billing**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `ErroredSyncOpsDialog` | Item | Export batch, When, Operation, Error | — |
+| `AutomaticInvoices` (ready) | Checkbox, Client / group | Service period, Amount, Status | — |
+| `AutomaticInvoices` (history) | Client | Cadence source, Assignment scope, Invoice window, Service period, Invoice | marked |
+| `BillingCycles` | Client | Contract, Anchor, Current billing cycle | marked |
+| `ContractLines` (contractLine) | Contract line name | Is custom, Billing frequency, Contract line type | marked |
+| `ContractLines` (planService) | Service name | Unit of measure, Custom rate, Quantity | id |
+| `CreditApplicationUI` | Amount available, Select | Created, Expiration | marked |
+| `FixedContractLinePresetServicesList` | Service name | Billing method, Category, Pricing, Default rate, Quantity | marked |
+| `FixedContractLineServicesList` | Service name | Category, Billing method, Default rate, Quantity | marked |
+| `InactiveLineWorkNotices` | Client | Technician, Service, Work date, Quantity, Contract line | — |
+| `InvoiceTemplates` | Template name | Type, Default | marked |
+| `LateHourlyTimeNotices` | Client | Closed service period, Service, Technician, Work date, Status, Hours | — |
+| `UsageTracking` | Client | Contract line, Usage date, Quantity, Service | marked |
+| `ContractLinesOverview` | Contract line name | Billing frequency, Contract line type | marked |
+| `GenericContractLineServicesList` | Service name | Derived config type, Billing method, Service type, Unit of measure, Custom rate, Quantity | marked |
+| `ClientContractsTab` (clientContract) | Client | Source template, PO, Billing frequency, Start date, End date, Status, Contract name | marked |
+| `ClientContractsTab` (upcomingRenewal) | Client | Type, Renewal draft, Renewal, Days until due, Status, Decision due, Contract | marked |
+| `ClientContractsTab` (lapsedAutoRenew) | Client | Renewal draft, Days since end, Term ended, Contract | marked |
+| `ContractDetail` | Invoice #, Preview | Invoice date, Due date, Status, Amount | marked |
+| `Contracts` (template) | Contract name | Description, Status | marked |
+| `Contracts` (clientContract) | Client | Source template, Start date, End date, Status, Contract name | marked |
+| `Contracts` (Drafts) | Contract name | Created, Last modified, Client | marked |
+| `PricingSchedules` | Effective date | Notes, End date, Applies to, Custom rate | marked |
+| `TemplatesTab` | Template name | Description, Status | marked |
+| `DocumentTemplatesPage` | Name | Source, Default, Class | marked |
+| `DraftsTab` | Checkbox, Invoice number | Quickbooks sync, Invoice date, Due date, Status, Amount, Client | marked |
+| `FinalizedTab` | Checkbox, Invoice number | Auto-pay, Quickbooks sync, Finalized date, Status, Amount, Client | marked |
+| `ProjectBillingReviewTab` | Checkbox, Project | Trigger, Days waiting, Description, Client, Amount | marked |
+| `QuoteApprovalDashboard` | Quote # | Quote date, Valid until, Status, Title, Amount, Client | — |
+| `QuoteDocumentTemplatesPage` | Name | Source, Default | marked |
+| `QuoteTemplatesList` | Title | Created, Currency, Items | marked |
+| `quotes/QuotesTab` | Quote # | Date, Title, Status, Total, Client | marked |
+| `ContractReports` (revenue) | Contract | Status, Total billed (YTD), Monthly recurring, Client | — |
+| `ContractReports` (expiration) | Contract | Auto-renew, Monthly value, Days until expiration, End date, Client | — |
+| `ContractReports` (bucketUsage) | Client | Valid from, Status, Rate / hr, Remaining value, Expires, Overage, Utilization, Total hours, Used hours, Remaining, Contract, Service | — |
+| `ProfitabilityReport` | Client, agreement or ticket | Attribution, EHR, Hours, Material cost, Labor cost, Margin %, Revenue, Margin | — |
+| `SpendByBillingProfileReport` | Billing profile | Charges, Tax, Net, Fell back to default, Change, Total | — |
+| `CreditsTable` | Client | Description, Status, Expires, Balance | marked |
+| `HourBlocksSection` | Block | Source, Expiration, Value, Status, Remaining | marked |
+| `ExternalTaxBatchImportDashboard` | Invoice | Created, System, Amount, Client | marked |
+| `CostRatesSettings` | User | Effective to, Effective from, Status, Hourly cost | marked |
+| `PriceChangeRolloutDialog` | Client | Delta, Line, Contract, Rate at date, New | — |
+| `ProductsManager` | Checkbox, Product | Label, Tax rate, Type, Category, SKU, Active, Pricing | marked |
+| `RateReviewDialog` | Checkbox, Contract | Confidence, Current rate, Catalog rate, Proposed | — |
+| `ServiceCatalogManager` | Checkbox, Service name | Contracts, Tax rate, Unit, Service type, Billing method, Pricing | marked |
+| `ServiceCategoriesSettings` | Name | Order, Description | marked |
+| `ServiceTypeSettings` | Name | Order, Description | marked |
+| `TaxComponentEditor` | Name | Seq, Date range, Compound tax, Rate | id |
+| `TaxHolidayManager` | Start date | Status, Description, End date | id |
+| `TaxRegionsAndRates` | Row arrow, Region | Rates, Current rate | id |
+| `TaxThresholdEditor` | Min amount | Max amount, Rate | id |
+
+**client-portal**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `AppointmentsPage` | Service | Technician, Status, Date & time | marked |
+| `ClientDevicesPage` | Name | Updated, Location, Type, Assigned to, Status | marked |
+| `ClientEquipmentPage` | Name | Quantity, Held by, Acceptance, Due back | — |
+| `HoursByServiceTab` | Service | Service type, Hours | — |
+| `InvoicesTab` | Invoice # | Invoice date, Status, Amount | marked |
+| `billing/QuotesTab` | Quote # | Date, Title, Status, Amount | — |
+| `UsageMetricsTab` | Service | Unit of measure, Quantity | — |
+| `ClientCheckoutLedgerPage` | Item | Returned, Checked out, Type, Qty, Held by, Expected back, Status | — |
+| `ProjectsOverviewPage` | Project name, Details | Project #, Start date, End date, Status | marked |
+| `ClientAuditReportDetail` | Device | Location, Type, Serial / tag | — |
+| `ClientAuditReportList` | Location | Devices not expected here, Devices found, Devices not found, Audited | — |
+| `ClientWarrantyReport` | Device | Location, Type, Serial / tag, Time remaining, Warranty ends | — |
+| `UserManagementSettings` | First name | Phone, Last login, Roles, Status, Email, Last name | id |
+| `TicketList` | Title | Priority, Due date, Assigned to, Last updated, Status | — |
+
+**clients**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `ClientChecklistsTab` | Name | Items, Status | — |
+| `ClientContractAssignment` | Contract name | Billing profile, Description, Contract lines, Start date, Renewal, End date, Status | marked |
+| `ClientContractLineDashboard` (invoice) | Invoice number | Invoice date, Due date, Status, Balance due, Amount | — |
+| `ClientContractLineDashboard` (hours) | Service | Hours | — |
+| `ClientContractLineDashboard` (usage) | Service | Unit, Quantity | — |
+| `ClientEquipmentTab` (salesOrder) | Order number | Ordered, Amount, Status | — |
+| `ClientEquipmentTab` (equipment) | Product, Asset | SKU, Delivered, Serial number | marked |
+| `ClientEquipmentTab` (rma) | RMA number | Opened, Serial number, Product, Status | — |
+| `ClientsImportDialog` | Client name | Row, Exists, Email, Issues, Status | — |
+| `ClientsList` | Checkbox, Name | Created, URL, Type, Address, Tags, Account manager, Phone | marked |
+| `ServiceCatalog` | Service name | Unit of measure, Category, Default rate | marked |
+| `ClientSoftwareView` | Title | Versions, Last seen, Assets | — |
+| `ClientContactsList` | Checkbox, Name | Portal invitation, Location, Role, Phone number, Email | id |
+| `Contacts` | Name | Created, Tags, Location, Phone number, Email, Client | id |
+| `ContactsImportDialog` | Name | Row, Exists, Email, Issues, Status | — |
+| `OverallInteractionsFeed` | Title | Status, User, Contact, Date, Client | — |
+
+**ee**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `Schedules` | Schedule | Last error, Last fire, Trigger type, Workflow, Next fire / run at, Status | marked |
+| `WorkflowList` | Checkbox, Name | Version, Last modified, Trigger, Status | id |
+| `ClientMarketplaceAllocationsPanel` (pool) | Product | Attribution source, Effective window, Shared pool, Status, Attributed quantity | — |
+| `ClientMarketplaceAllocationsPanel` (subscription) | Product | Term, Provider, Status, Subscription, Attributed quantity | — |
+| `MarketplacePriceBookPreviewPanel` | Product | Row, Source of authority, Suggested retail, Supplier offer, Wholesale cost, MSP sell price (catalogue) | — |
+| `MarketplacePricingPoliciesPanel` | Policy | Version, Cost authority, Repricing timing, Status, Rule | marked |
+| `ProductMarketplacePanel` | Offer / SKU | Source of authority, Vendor, Term, Effective wholesale cost | marked |
+| `ServicePrincipalKeysDialog` | Description | Last used, Expires, Status | marked |
+| `ServicePrincipalsSettingsTab` | Name | Created by, Last used, Act-as, Type, Active keys, Roles, Status | marked |
+| `Extensions` | Extension | Domain, Author, Version | marked |
+| `Action1IntegrationSettings` | Action1 organization | Last sync, Match user to contact, Alga client | — |
+| `DattoRmmIntegrationSettings` | Datto site | Billing profile, Default contact, People, Auto-sync, Alga client | — |
+| `EntraTenantMappingTable` | Entra tenant | Primary domain, Default role, Provisioning mode override, Portal access group, Suggested client, Status, Select client | marked |
+| `LevelIoIntegrationSettings` | Level group | Billing profile, Default contact, People, Auto sync, Mapped client | — |
+| `SalesbuildrIntegrationSettings` | Type | Finished, Checked, Conflicts, Sent, Need attention, Result | — |
+| `TaniumIntegrationSettings` | External scope | Billing profile, Default contact, People, Auto sync, Mapped client | — |
+| `UniFiCredentialsPanel` | Key | Last checked, Consoles reached, Type, Last error, Status | marked |
+| `UniFiIntegrationSettings` | UniFi site | Default contact, Reached by, Auto sync, Mapped client | — |
+| `XcitiumDeviceBrowser` | Checkbox, Device | Enrollment owner, Operating system, Alga asset, Status | — |
+| `XcitiumIntegrationSettings` | Xcitium company | Last import, Match owner to contact, Alga client | marked |
+| `EntraClientsTab` | Client | Users, Last sync, Result | marked |
+| `EntraConsole` | Client | Made inactive, Changed, Created, Linked, Result | — |
+| `EntraDiagnosticsDialog` | Client, Details | Tenant, Remedy, Status | marked |
+| `EntraHistoryTab` | When | Succeeded, Clients, Trigger, Scope, Failed, Result | — |
+| `huntress/OrganizationMappingManager` | Huntress organization | Billing profile, Default contact, People, Status, Create tickets, Alga client | — |
+| `ninjaone/OrganizationMappingManager` | NinjaOne organization | Billing profile, Default contact, People, Status, Auto-sync, Alga company | — |
+| `SalesbuildrMappingManager` | AlgaPSA record | Status, Salesbuildr record | marked |
+| `SalesbuildrOrdersTable` | Order | Received, Status | marked |
+| `PolicyManagement` | Bundle | Type, Updated, Assignments, Status | marked |
+| `SsoBulkAssignmentForm` | Checkbox, Email | Last login, Status, Name, Linked providers | — |
+| `WorkflowEventList` | Event | Payload, Schema, Correlation, Matched run, Created, Status | — |
+| `WorkflowLaunchSkipsDrawer` | Received | Message, Reason, Event | — |
+| `WorkflowRunDetailsPanel` (log) | Timestamp | Correlation, Event, Step, Level, Message | — |
+| `WorkflowRunDetailsPanel` (audit) | Timestamp | Details, User, Operation | — |
+| `WorkflowRunDetailsPanel` (stepTimeline) | Step path | Next retry, Attempt, Started, Type, Duration, Error, Status | marked |
+| `SmartSearchResults` | Match, plus those of the list searched | As the list searched | marked |
+
+**integrations**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `AccountingMappingBulkGrid` | Save, Alga service, Ignore, Status | Extra fields, Map to, Xero target | — |
+| `AccountingMappingModuleView` | Alga record | Extra fields, External record | marked |
+| `InboundQuarantineQueue` | Subject | Ticket, Mailbox, Status, Received, Reason, Sender | marked |
+| `RmmUserContactMappingPanel` | Signed-in user | Devices, Matched by, Contact | — |
+| `TacticalRmmIntegrationSettings` | Tactical organization | Billing profile, Default contact, People, Auto-sync, Alga client | — |
+
+**inventory**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `ClientStockPoolsSection` | Product | Checked out, Location, On hand | marked |
+| `CycleCountsManager` | Location | Started, Progress, Status | marked |
+| `GhostUsageReport` | Ticket # | Category, Board, Assigned to, Closed by, Closed, AI verdict, Client, Title | marked |
+| `InventoryValueReport` | Product | Unit cost, Location, Quantity, Value | — |
+| `LoanersManager` | Serial | Contact, Loaned, Product, Due, Client | marked |
+| `MarginReport` | Product | Qty sold, COGS, Margin %, Revenue, Margin | — |
+| `PurchaseOrdersManager` | PO number | Expected, Received, Amount, Status, Vendor | marked |
+| `RmaManager` (case) | RMA # | Ticket, Type, Credit at stake, Returned unit, Vendor, Return by, Client, Status | marked |
+| `RmaManager` (dead) | RMA # | Client, Returned unit, Days remaining, Due date, Credit at stake, Vendor | — |
+| `SalesOrdersManager` | SO number | Currency, Invoice mode, Invoiceable, Fulfillment, Amount, Status, Client | marked |
+| `StockLocationsManager` | Name | Assigned to, Type, Status, Stock | marked |
+| `StockLocationsManager` (stock) | Product | SKU, On hand, Available | — |
+| `StockOverview` | Checkbox, Product | SKU, Status, Available | marked |
+| `StockOverview` (level) | Location | On hand, Available | — |
+| `StockUnitsManager` | Serial number | MAC address, Unit cost, Warranty expires, Client, Location, Status, Product | marked |
+| `TransfersManager` | From | Received, Dispatched, Status, To | marked |
+| `VendorBillsManager` | Bill # | PO, Due, Status, Total, Vendor | marked |
+| `VendorsManager` | Vendor | Payment terms, Status, Contact, Email | marked |
+| `WriteOffsReport` (user) | User | Events, Found / added, Written off, Net | — |
+| `WriteOffsReport` (row) | When | By, Reason, Location, Type, Value, Qty, Product | — |
+
+**jobs**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `JobHistoryTable` | Job name | Created, Completed, Started, Status | — |
+| `RecentJobsDataTable` | Job name | Duration, Ended, Started, Status | — |
+
+**marketing**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `CampaignsList` | Name | End, Start, Status | marked |
+| `CaptureFormsList` | Name | Slug, Campaign, Capture URL, Status | marked |
+| `ChannelsList` | Name | Active, Handle / URL, Platform | marked |
+| `ContentLibrary` | Title | Updated, Variants, Campaign | marked |
+| `PostsQueue` | Content | Campaign, Channel, Scheduled, Status | marked |
+| `SequencesView` | Contact | Next send, Progress, State | marked |
+
+**msp-composition**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `MspClientAssets` (group) | Name | Location, People, Members, Kind | — |
+| `MspClientAssets` | Name | Location, Patching, Coverage, Held by, Agent | — |
+| `MspClientTickets` | Title | Columns off by default, Board, Contact, Priority, Due date / SLA, Assigned to, Status | — |
+| `MspContactTickets` | Title | Columns off by default, Board, Contact, Priority, Due date / SLA, Assigned to, Client, Status | — |
+
+**notifications**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `EmailTemplates` | Name | Language, Subject | marked |
+| `InternalNotificationCategories` | Name | Description, Default for users, Priority, Enabled | marked |
+| `NotificationCategories` | Name | Description, Default for users, Enabled | marked |
+
+**opportunities**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `PipelineList` | Deal | Owner, One-time, Confidence, Next action, Recurring, Stage | — |
+| `QueueActionsTable` | Next action | Value, Due, Client | marked |
+| `OpportunityReportsView` | Stage | One-time, Recurring, Deals, Weighted forecast | — |
+
+**projects**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `PhaseTaskImportDialog` | Task | Row, Status, Phase, Issues, Valid | — |
+| `Projects` | Project name | Created, Contact, Tags, Number, Project manager, Deadline, Status, Client | id |
+| `ProjectTemplatesList` | Name | Last used, Times used, Description, Category | marked |
+| `ProjectStatusSettings` | Name | Order, Status | id |
+
+**reference-data**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `PrioritySettings` | Name | Order, Color, Type | id |
+
+**scheduling**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `AvailabilitySettings` (configuredUsers) | User name | Status | id |
+| `AvailabilitySettings` (configuredServices) | Service name | Max per day, Without contract, Duration (min) | id |
+| `time-entry/TimePeriodList` | Start date | Last day | marked |
+| `ManagerApprovalDashboard` | Checkbox, Employee | Status, Period | id |
+| `time-entry/TimePeriodList` | Checkbox, Period | Last entry, Days logged, Hours entered, Status | id |
+
+**server**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `MyRequestsTable` | Request, Details | Ticket, Submitted, Status | marked |
+| `EmailLogsClient` | Time | Ticket, Subject, Status, Recipient | — |
+| `AnswerMappingSection` | Checkbox, Question | Rule id, Destination, Field | id |
+| `ServiceRequestsManagementPage` | Name | Description, Updated, State | marked |
+| `SubmissionMappingPanel` | Question | Destination, Before, Detail, After, Result, Target | — |
+| `CoManagedArchive` | Client | Files, Records, Archived | id |
+| `CoManagedCombinedOverview` | Client | Seats allocated, Seats used, Access type, State | id |
+| `CoManagedCustomerTickets` | Ticket | Board, Entered, Priority, Customer, Status, Title | — |
+| `CoManagedDelegatedAdministration` | Technician | Can edit, Record | id |
+| `CoManagedOverview` | Client | Workspace, Seats, Status | id |
+| `CoManagedPolicyEditors` | Name | Access | marked |
+| `CoManagedPolicyPanel` (grant) | Shared | Access | — |
+| `CoManagedPolicyPanel` (assignment) | Assigned | Role | — |
+| `CoManagedProjectTaskQueue` (task) | Task | Assigned to, Organization, Project | — |
+| `CoManagedProjectTaskQueue` (project) | Project | Access, Organization | — |
+| `CoManagedRelationshipHistory` | Event | Revision, By, When | — |
+| `CoManagedSeatPanel` | Name | Email, Status | id |
+| `CoManagedSeatSharedProjects` | Project, Shared with technicians | — | marked |
+| `QualifiedTicketList` | Checkbox, Ticket | Updated, Workspace, Responsible organization, Priority, Status, Title | — |
+| `OpportunityForecastView` | Deal | Currency, Why it is counted, Floor | — |
+| `PriceBookImportDialog` (row) | Item | Row, Kind, Currency, Item action, Change, Current price, Outcome, New price | — |
+| `PriceBookImportDialog` (impact) | Client | Pricing basis, Service period, Line, Contract, Rate | — |
+| `PriceBooksTab` (reactivationImpact) | Client | Hourly and usage rates, Currency, Pricing basis, Service period, Contract line, Current → restored, Contract | — |
+| `PriceBooksTab` (reactivationItem) | Item | Currency, Kind, Current, Restored | — |
+| `PriceBooksTab` | Name | Applied, Applied by, Currencies, Items, Effective date, Status | id |
+| `ChecklistTemplatesSettings` | Name | Description, Available to, Items, Status | marked |
+| `ExternalSystemsSettings` | Label | Key, URL template | id |
+| `InteractionStatusSettings` | Name | Order, Default, Status | id |
+| `InteractionTypeSettings` | Name | Order | marked |
+| `SeatTechnicianUsers` | Name | Client, Email, Status | id |
+| `TeamDetails` | Member | Role | id |
+| `UserList` | First name | Client, Last login, Role, Email, Last name | marked |
+| `AllowedDownloadHostsCard` (builtin) | Host, Allowed | Used for | marked |
+| `AllowedDownloadHostsCard` (custom) | Host | Added by, Added on, Note | marked |
+| `McpServerSettings` (idp) | Provider | Directory, Status | — |
+| `McpServerSettings` (agent) | Name | Provider, Agent ID, Status | marked |
+| `McpServerSettings` (audit) | When | Status, Result, Action | — |
+| `ApiKeysSetup` | Description | Created, Last used, Expires, Status | id |
+| `SecretsManagement` | Name | Description, Last accessed, Last updated | id |
+| `AdminApiKeysSetup` | User | Created, Rate limit, Last used, Expires, Status, Description | id |
+| `AdminWebhooksSetup` (inbound) | Name | Last delivery, Handler, Active | marked |
+| `AdminWebhooksSetup` (outbound) | Name | Connection, Expires, Owner, Last delivery, Success, Status | marked |
+| `AdminWebhooksSetup` (inboundDelivery) | Received | Duration, Response, Status | marked |
+| `UserRoleAssignment` | User | Email, Roles | marked |
+
+**sla**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `BusinessHoursSettings` (schedule) | Name | Timezone | marked |
+| `BusinessHoursSettings` (holiday) | Holiday name | Date | marked |
+| `EscalationManagerSettings` | Board | Level 3, Level 2, Level 1 | — |
+| `SlaPolicyList` | Name | Description, Default | marked |
+
+**tickets**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `TicketImportDialog` | Title | Row, Client, Issues, Status | — |
+| `CannedResponsesPage` | Name | Preview, Available to, Category, Status | id |
+| `RecurringClientsSection` | Client | Assets, Overrides, Location, Contact, Active, Next due | id |
+| `RecurringHistorySection` | Due | Reason, Ticket, Status, Client | — |
+| `RecurringTicketsClientSection` | Name | Overrides, Active, Status, Schedule, Next due | marked |
+| `RecurringTicketsPage` | Name | Clients, Status, Schedule, Next due | — |
+| `BoardsSettings` | Name | Automation, Statuses, SLA policy, Ticket load, Default agent | id |
+| `CategoriesSettings` | Name | Order, Board | marked |
+| `TicketTemplatesPage` | Name | Schedules, Checklist items, Board, Client, Ticket title, Status | id |
+| `SeatEffortCard` | Date | Notes, Duration | — |
+| `TicketActivityTimeline` | Event, Details button | Source, Actor, When | marked |
+| `TicketEmailNotifications` | Time | Error, Subject, Status, Recipient | — |
+| `TicketingDashboard` | Checkbox, Title | Columns off by default, Board, Contact, Priority, Due date / SLA, Assigned to, Client, Status | marked |
+
+**ui**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `ContactPickerDialog` | Name | Phone, Email | marked |
+| `SpreadsheetColumnMappingStep` | Source column, Maps to | Sample values | marked |
+| `RecordsImportProgress` | Name | Row, Detail, Message, Status | — |
+
+**user-activities**
+
+| Table | Never leaves | Leaves first, then to the right | Row actions |
+|---|---|---|---|
+| `ActivitiesDataTable` | Title | Type, Priority, Status, Due date | id |
+
+## List filters
+
+Lists differ in where search and filters sit, when Reset shows, how long a search waits
+and whether filters survive opening a record. This series gives them one toolbar and one
+way to keep the filters. The rules are in
+[List filters](../ui/design_guidelines.md#list-filters).
+
+| Card | Scope | Status |
+|---|---|---|
+| 1 | Audit, written rules and the lint rule `ui-list-filter`. | Implemented |
+| 2 | A shared list controller (filters, search delay, page reset, page address), and `DataTable` owns client-side paging. Proven on `ApiKeysSetup`, `EmailLogsClient` and `Clients`. | Implemented |
+| 3 | Settings lists: the screens under [Settings lists](#settings-lists-card-3). | Implemented |
+| 4 | Entity lists: the screens under [Entity lists](#entity-lists-card-4) and [Other lists](#other-lists-card-4). | Implemented |
+| 5 | The ticket list: one description per filter, from which the count, the chips and the clear actions follow. Every list on the controller has this from card 2. | Implemented |
+
+Cards 3 to 5 lower the `ui-list-filter` ceilings with `npm run lint:ui-chrome:baseline`.
+
+Decided by the operator for every list, 2026-12-28:
+
+- All filters stand in the row, or all of them behind the Filters button. A row that kept
+  some would have to guess which ones matter most.
+- A filter's name stands inside its control and gives way to the chosen value.
+- An on/off filter is a switch in the filter row.
+- A group of buttons that filters becomes a dropdown. Counts stand in the texts of its options.
+- A search over rows that are already loaded filters on each key.
+- A filter that a link sets, such as the ticket in the quarantine queue, shows as a chip that can
+  be removed.
+
+The ticket list has 17 filters, described in `ticketListFilters.tsx`. They fit on one line
+only in a very wide window, so it mostly shows search in the row and every filter behind the
+button. How it uses the shared layer:
+
+- A filter with several values, such as the boards to include and to exclude, gives one chip
+  per value (`chips`).
+- Each filter reads its value from the ticket filters and writes it back, also the
+  conditions of saved links (`where`).
+- **The one exception:** `TicketingDashboardContainer` keeps the page address and the loading
+  (`address: false` with `kept`). They carry more than filters: `where`, a step in the
+  browser's history for each board tab, the filters remembered for the user, and a first page
+  that the server sends with the screen.
+- "Bundled" stays with the view controls. It gives no chip and does not count as a filter, and
+  Reset turns it back on.
+
+### Starting totals for list filters
+
+Recorded on 2026-12-26. 213 of the 2,304 `.tsx` files the lint rules cover render a
+`DataTable`. Two lists use the shared toolbar: `TicketingDashboard` and
+`QualifiedTicketList`.
+
+| `ui-list-filter` | Occurrences | Files |
+|---|---|---|
+| Search fields | 61 | 53 |
+| "Clear filters" and "Reset" buttons | 34 | 30 |
+| Total | 95 | 62 |
+
+A file can hold both kinds, so the files do not add up. The other rules did not change.
+The lint baseline lists 406 files.
+
+| Area, by folder | Occurrences | Files |
+|---|---|---|
+| Settings | 21 | 17 |
+| Billing | 18 | 10 |
+| Inventory | 14 | 7 |
+| Assets | 8 | 5 |
+| Clients, contacts, interactions | 6 | 4 |
+| Workflows (EE) | 6 | 4 |
+| Client portal | 6 | 3 |
+| Client and contact ticket tabs | 4 | 2 |
+| Email logs, co-managed | 4 | 3 |
+| Projects | 3 | 2 |
+| Tickets | 3 | 3 |
+| Integrations and inbound email | 2 | 2 |
+
+The rule does not see every list. These are in the audit with a count of 0:
+
+- 21 files with a `DataTable` whose filters are only dropdowns, toggles or tabs. The rule
+  cannot tell them from the fields of a form.
+- 32 screens whose filters are in another file than the table, or that show cards or a
+  plain table instead of a `DataTable`.
+
+### Totals after the settings lists
+
+Recorded on 2026-12-28 with `npm run lint:ui-chrome:baseline`.
+
+| `ui-list-filter` | Occurrences | Files |
+|---|---|---|
+| Before card 3 | 54 | 42 |
+| After card 3 | 39 | 29 |
+
+`EntraClientsTab` keeps one: the "Clear filters" button of its empty state, which now calls the
+reset of the shared controller.
+
+### Totals after the entity lists
+
+Recorded on 2026-12-29 with `npm run lint:ui-chrome:baseline`.
+
+| Rule | Before card 4 | After card 4 |
+|---|---|---|
+| `ui-list-filter` | 39 in 29 files | 12 in 10 files |
+| `ui-list-spacing` | 1010 | 973 |
+| `ui-raw-button` | 614 | 605 |
+
+The 12 that remain are not toolbar controls: the "Clear filters" button of eight empty states,
+which calls the reset of the controller, the item picker of `CoManagedPolicyEditors`, and three
+searches in `Contracts`, which only tests import.
+
+### Totals after the ticket list
+
+Recorded on 2026-12-29 with `npm run lint:ui-chrome:baseline`.
+
+| Rule | Before card 5 | After card 5 |
+|---|---|---|
+| `ui-list-filter` | 12 in 10 files | 4 in 2 files |
+| `ui-list-spacing` | 973 | 972 |
+
+The rule no longer counts a clear button that calls the reset, or empties the search, of a
+`useListController` of the same file. That took out the eight empty states. The four that
+remain stay: three searches in `Contracts`, the old contracts screen, and the item picker of
+`CoManagedPolicyEditors`.
+
+### What the audit found
+
+113 screens have filters and do not use the shared toolbar.
+
+| Question | Screens |
+|---|---|
+| Keeps every filter when you open a record and come back | 6: five in the page address, one in user preferences |
+| Keeps part of the state: a saved view, one filter, a tab or a folder | 6 |
+| Reads a filter from the address but never writes it | 6 |
+| Keeps no filter | 95 |
+| Has no way to reset | 64 |
+| Shows a reset only while a filter is active (on some, for one filter only) | 27 |
+| Always shows a reset | 11 |
+| Offers a reset only when nothing matches | 8 |
+| Has the reset inside a menu, dialog or panel | 3 |
+
+69 of the screens have a text search. It waits 300 ms on 22 of them, 250 ms on four,
+500 ms on three and 350 ms on one. The others search on every key press, or when the user
+presses Enter or a button.
+
+### Audit
+
+"Filtering" says whether the browser or the server narrows the list. "State kept in" is
+where the filters are when the user comes back. "Debounce" is the wait after the last key
+press; "–" means none. "Reset" says when a reset shows. "Count" is the number of
+`ui-list-filter` occurrences in the file.
+
+#### Settings lists (card 3)
+
+The table shows the screens as the audit found them, and "Status" says what became of them. A
+moved screen uses `ListFilterToolbar` and `useListController`, with the filters it had and the
+same starting values. The filters are in the page address, except in dialogs and in the delivery
+logs of inbound webhooks. A list inside a settings section uses `wide`.
+
+Differences from the usual pattern:
+
+- `MigrationResultsPanel`, `AiUsageSection` and the two Teams logs keep their plain tables, and
+  `AiUsageSection` its "Load more".
+- `SalesbuildrMappingManager` has an address prefix per tab, so each tab keeps its own filters.
+- `EmailTemplates` still starts with the default language of the workspace. Reset shows every
+  language, as it did before.
+- `UserManagement`, `PermissionsMatrix`, `UserRoleAssignment`, `AdminWebhooksSetup` and
+  `SalesbuildrMappingManager` switch between lists. The open one is in the address as well
+  (`useAddressView`).
+- The columns are unchanged. `DataTable` has no way yet to declare which columns stay, which hide
+  first and what kind each one is, so there was nothing to declare.
+- The delivery logs of inbound webhooks still show no page after the first ten rows, because the
+  table is not told how many rows there are. This was so before.
+
+| Screen | Route | Filters | Position | Filtering | State kept in | Debounce, ms | Reset | Count | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| `UserManagement` | `/msp/settings/users` | search, status, client (portal users) | search first, actions right; table in `UserList` | client | nowhere | – | none | 0 | moved |
+| `ApiKeysSetup` | `/msp/profile`, API keys | search, status, last used, expires | shared toolbar (card 2) | client | page address | 500 | active | 0 | card 2 |
+| `AdminApiKeysSetup` | `/msp/security-settings`, API keys | search, status, last used, expires | search first | client | nowhere | 300 | active | 2 | moved |
+| `AdminSessionManagement` | `/msp/security-settings`, sessions | search, user, login method, user type, two dates | labelled grid in a panel, search first; not a `DataTable` | client | nowhere | – | active | 0 | moved |
+| `UserRoleAssignment` | `/msp/security-settings`, user roles | show inactive (toggle) | card header, right | client | nowhere | – | none | 0 | moved |
+| `AdminWebhooksSetup` | `/msp/security-settings`, webhooks | owner (outbound), status (deliveries) | header row, right | server | owner scope read from the URL, never written | – | none | 0 | moved |
+| `PermissionsMatrix` | `/msp/security-settings`, permissions | role, resource | own row, left | client; role loads from the server | nowhere | – | none | 0 | moved |
+| `PolicyManagement` | `/msp/security-settings`, policies | search, show archived (toggle) | card header, right | server | nowhere | 250 | none | 1 | moved |
+| `SsoBulkAssignmentForm` | `/msp/security-settings`, single sign-on | search | above the table, left | server | nowhere | 350 | none | 1 | moved |
+| `SecretsManagement` | `/msp/settings/secrets` | search | own row, left | client | nowhere | – | none | 1 | moved |
+| `AssetTypesManager` | `/msp/settings/assets` | search | own row, left | client | nowhere | – | none | 1 | moved |
+| `BoardsSettings` | `/msp/settings?tab=ticketing`, boards | search | own row, left | client | nowhere | – | none | 1 | moved |
+| `CategoriesSettings` | `/msp/settings?tab=ticketing`, categories | board | title row, right | client | nowhere | – | none | 0 | moved |
+| `ChecklistTemplatesSettings` | `/msp/settings?tab=ticketing`, checklist templates | client | own row, left | client | nowhere | – | active | 1 | moved |
+| `EmailTemplates` | `/msp/settings?tab=notifications` | languages (checkbox menu) | title row, right | client | nowhere | – | inside the menu | 0 | moved |
+| `InboundQuarantineQueue` | `/msp/settings/email/quarantine` | mailbox, reason, status, ticket (from a link) | own row, left | server | nowhere | – | ticket only, active | 1 | moved |
+| `EmailProviderList` | `/msp/settings/email` | search, provider | own row; cards, not a `DataTable` | client | nowhere | – | none | 0 | moved |
+| `AccountingMappingBulkGrid` | `/msp/settings/integrations`, accounting mappings | search, mapping status | search first | client | nowhere | – | none | 1 | moved |
+| `Action1IntegrationSettings` | `/msp/settings/integrations`, Action1 | search, mapping status | search first | client | nowhere | – | none | 1 | moved |
+| `XcitiumIntegrationSettings` | `/msp/settings/integrations`, Xcitium | search, mapping status | search first | client | nowhere | – | none | 1 | moved |
+| `XcitiumDeviceBrowser` | same, device dialog | search, import status | search first, in a dialog | client | nowhere | – | none | 1 | moved |
+| `SalesbuildrMappingManager` | `/msp/settings/integrations`, Salesbuildr | search, mapping status | search first | server | nowhere | 300 | none | 1 | moved |
+| `EntraClientsTab` | `/msp/settings/integrations`, Entra clients | search, sync state (button group) | search first | client | nowhere | – | empty state only | 2 | moved |
+| `EntraHistoryTab` | `/msp/settings/integrations`, Entra history | trigger (button group), two toggles | own row, left | client | nowhere | – | none | 0 | moved |
+| `TeamsAuditLogViewer` | `/msp/settings/integrations`, Teams audit log | surface, action (text) | own row; not a `DataTable` | server | nowhere | – | none | 0 | moved |
+| `TeamsDeliveryLogViewer` | `/msp/settings/integrations`, Teams deliveries | status, category | own row; not a `DataTable` | server | nowhere | – | none | 0 | moved |
+| `MarketplacePricingPoliciesPanel` | `/msp/settings/billing` | show archived (toggle) | own row, left | server | nowhere | – | none | 0 | moved |
+| `MigrationResultsPanel` | `/msp/settings/import-export` | entity, action | above the results; not a `DataTable` | server | nowhere | – | none | 0 | moved |
+| `AiUsageSection` | `/msp/account` | feature | card header, right; not a `DataTable` | server | nowhere | – | none | 0 | moved |
+
+#### Entity lists (card 4)
+
+Products, services and tax rates open under Billing, so they are here although their files
+are in the settings folders.
+
+As above, the table shows the screens as the audit found them. A moved screen has the filters
+and the starting values it had, on `ListFilterToolbar` and `useListController`. The filters are in
+the page address; a list under a tab, beside another list or inside a record has a prefix there.
+
+What a user sees differently, beside the common pattern:
+
+- **"Apply" and "Search" buttons are gone**: automatic invoices, project deadline, survey
+  responses, stock units, workflow runs, run logs, event catalog. A filter applies at once.
+- **Groups of buttons are dropdowns** with the counts in the options: AlgaPay collections and
+  review queue, workflow runs ("Active workflows"), skipped launches. "Last 24h" and "Last 7d" of
+  the runs stand in the period filter. Tabs stay tabs: quotes, asset audits, appointments,
+  automatic invoices.
+- **Links that filter are chips**: sales orders, returns, the signal of the customer ticket list.
+- **Project tasks**: the board, the list and the timeline share one filter row. "Word", "Aa" and
+  "Primary" are the switches "Whole word", "Case sensitive" and "Primary assignee only". The view
+  switcher, the spacing and the pin stay in the row above.
+- **My activities** still remembers the filters for the user. A link with filters wins for that
+  visit and is not remembered.
+- **The workflow task drawer** lost the activity filters behind its button. The loader ignores
+  them, so they never did anything.
+- **The maintenance command center** finds its client in the client picker, as every other list, not
+  among the clients of the loaded visits. The picker offers inactive clients too.
+- **Portal notifications**: the read and unread boxes of the old dialog are gone, because the tabs
+  say the same.
+
+Faults the move put right:
+
+- The category filter of the client and contact ticket tabs sends every chosen and every excluded
+  category. Before, only the first chosen one reached the server.
+- `section=events&eventType=…` opens the workflow events filtered; the list never read it.
+- The page buttons of the event catalog load the page asked for, not the one before.
+- Sales orders keep the kit of a link after an order changes.
+- Choosing a phase or a task keeps the rest of the address of a project page, with the filters and
+  the way back to the project list.
+- Reset of the project list resets the status too.
+- The end date of the survey responses includes that day.
+
+What stays outside the pattern:
+
+- The drawers and dialogs (appointment requests, skipped launches, workflow tasks, stock of a
+  location, software of an asset) start clean and leave the address alone. The same holds for a
+  run's steps and logs, unless the run has a page of its own.
+- Page size of `Contacts` and `ProjectTemplatesList`, layouts, column widths and view modes stay
+  preferences.
+- The folder tree of the portal documents and the category tree of its knowledge base stay
+  navigation beside the list.
+- `MaintenanceCommandCenter`, `KitManager` and the others that are not a `DataTable` keep the way
+  they show their results.
+- The columns are unchanged. `DataTable` has no way yet to declare which columns stay and which
+  hide first, so there was nothing to declare.
+
+| Screen | Route | Filters | Position | Filtering | State kept in | Debounce, ms | Reset | Count | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| `Clients` | `/msp/clients` | search, status, lifecycle, type, tags, saved views | shared toolbar (card 2); table in `ClientsList` | server | page address, saved view included; layout and page size in preferences | 500 | active | 0 | card 2 |
+| `Contacts` | `/msp/contacts` | search, tags, clients, status, saved views | search first | server; client in the unpaged variant | saved view id in the URL, filters nowhere; page size in preferences | 300 | active | 2 | moved |
+| `ClientContactsList` | `/msp/clients/[id]`, contacts | status, location, invitation, search | search last, after a "Show:" label | status and search on the server, the rest client | nowhere | 300 | none | 1 | moved |
+| `ClientSoftwareView` | `/msp/clients/[id]`, software | search | search first, export right | server | nowhere | 300 | none | 1 | moved |
+| `MspClientTickets` | `/msp/clients/[id]`, tickets | board, status, priority, assignee, category, search, tags | search sixth of seven | server; tags also client | nowhere | 500 | active | 2 | moved |
+| `MspContactTickets` | `/msp/contacts/[id]`, tickets | board, status, priority, assignee, category, search, tags | search sixth of seven | server; tags also client | nowhere | 500 | active | 2 | moved |
+| `MspClientAssets` | `/msp/clients/[id]`, assets | asset type | header row | server | nowhere | – | none | 0 | moved |
+| `OverallInteractionsFeed` | `/msp/interactions` | search, type, user, client, contact, status, two times | search first, Filters button with a count, panel below | server | nowhere | 300 | always, disabled when idle, in the panel | 2 | moved |
+| `InteractionsFeed` | client and contact records | search, type, dates | search first, Filters button opens a dialog; not a `DataTable` | client | nowhere | – | in the dialog | 0 | moved |
+| `Projects` | `/msp/projects` | search, status, project status, client, contact, manager, deadline, tags, saved views | search first | client; search ids from the server | URL | 300 | active | 2 | moved |
+| `ProjectTemplatesList` | `/msp/projects/templates` | search, category | search first | server | nowhere; page size in preferences | – | none | 1 | moved |
+| `AssetDashboardClient` | `/msp/assets` | search, source id, client, status, type, agent status, RMM, group, ownership, custody, holder, overdue, acceptance, audit, saved views | search first, the rest in a second group | server | saved view id in the URL, filters nowhere | 250 | always, disabled when idle | 4 | moved |
+| `AssetAuditsList` | `/msp/assets/audits` | client, location, status, started | own row, left | server | nowhere | – | none | 0 | moved |
+| `AssetAuditDetail` | `/msp/assets/audits/[id]` | search, result (tabs) | search under the tabs | client | nowhere | – | none | 1 | moved |
+| `CheckoutLedger` | `/msp/assets/checkouts` | item kind, holder kind, client, status, acceptance, two dates | own row, left | server | nowhere | – | active | 1 | moved |
+| `CustodyQueue` | `/msp/assets/custody` | client, location, holder, purpose, only mine (checkbox) | own row under the tabs | server | nowhere | – | none | 0 | moved |
+| `LicensesList` | `/msp/assets/licenses` | search, client | search first | server | nowhere | 300 | none | 1 | moved |
+| `SoftwareInventoryTab` | `/msp/assets/[id]`, software | search, category | search first | server | search read from the URL, never written | 300 | none | 1 | moved |
+| `AssetSoftwareInventory` | asset drawer | search | section header; not a `DataTable` | server | nowhere | 300 | none | 0 | moved |
+| `MaintenanceCommandCenter` | `/msp/assets/maintenance` | search, status, client, asset type, plan type, due dates | search first, "due" fields in a panel; not a `DataTable` | server | nowhere | – | always, in the panel | 0 | moved |
+| `AutomaticInvoices` | `/msp/billing?tab=invoicing` | view (tabs), window open, charge type, currency, period, client; history: search | Filters button with a count, client field last; history search in the title row, right | client name, period and history on the server, the rest client | client name in the URL, the rest nowhere | 300 | active, in the popover | 3 | moved |
+| `DraftsTab` | `/msp/billing?tab=invoicing`, drafts | search | own row, left | server | nowhere | 300 | none | 1 | moved |
+| `FinalizedTab` | `/msp/billing?tab=invoicing`, finalized | search | own row, left | server | nowhere | 300 | none | 1 | moved |
+| `BillingCycles` | `/msp/billing?tab=billing-cycles` | search, period | card header, search first, "Search" button applies the period | server | nowhere | 300 | none | 1 | moved |
+| `UsageTracking` | `/msp/billing?tab=usage-tracking` | client, service, period (from a link) | own row, left | server | service and period can come from a link | – | always; client and period also have their own clear | 3 | moved |
+| `ContractLinesOverview` | `/msp/billing?tab=contract-lines` | search, type | search first | client | nowhere | – | active | 2 | moved |
+| `ClientContractsTab` | `/msp/billing?tab=client-contracts` | contracts: search; renewals: window, search | search left; the renewal window sits in the section title row, right | client | nowhere | – | none | 2 | moved |
+| `TemplatesTab` | `/msp/billing?tab=contract-templates` | search | search left, actions right | client | nowhere | – | none | 1 | moved |
+| `QuotesTab` | `/msp/billing?tab=quotes` | status (tabs), client | own row, left | client | status tab in the URL, client nowhere | – | none | 0 | moved |
+| `QuoteApprovalDashboard` | `/msp/quote-approvals` | status | own row, left | server | nowhere | – | none | 0 | moved |
+| `CreditsTable` | `/msp/billing/credits` | client, status | own row, left | server | client read from the URL, never written | – | client only, active | 1 | moved |
+| `ProductsManager` | `/msp/billing?tab=products` | search, active, category, type | search first | server | nowhere | 300 | none | 1 | moved |
+| `ServiceCatalogManager` | `/msp/billing?tab=service-catalog` | search, type, billing method | search first, actions right | server | nowhere | 300 | empty state only | 2 | moved |
+| `TaxRegionsAndRates` | `/msp/billing?tab=tax-rates` | search | own row, left | client | nowhere | – | none | 1 | moved |
+| `MarketplaceBillingIssueQueueTab` | `/msp/billing?tab=marketplace-issues` | search, status, severity | search first; not a `DataTable` | search client, the rest server | nowhere | – | none | 0 | moved |
+| `AlgaPayCollectionsPanel` | `/msp/billing?tab=payments`, collections | status (button group with counts) | above the list; not a `DataTable` | client | nowhere | – | none | 0 | moved |
+| `AlgaPayReviewQueuePanel` | `/msp/billing?tab=payments`, review queue | kind | card header; not a `DataTable` | client | nowhere | – | none | 0 | moved |
+| `StockOverview` | `/msp/inventory/stock` | search, needs attention (toggle button) | search first | client | "needs attention" read from the URL, never written | – | empty state only | 2 | moved |
+| `StockUnitsManager` | `/msp/inventory/units` | search by, status, client, search | search last, applied with Enter or a button | search server, the rest client | nowhere | – | empty state only | 2 | moved |
+| `StockLocationsManager` | `/msp/inventory/locations` | search, show inactive (toggle); stock dialog: search | search first | client | nowhere | – | empty state only | 3 | moved |
+| `LoanersManager` | `/msp/inventory/loaners` | overdue, search | search last | client | nowhere | – | empty state only | 2 | moved |
+| `PurchaseOrdersManager` | `/msp/inventory/purchase-orders` | search, status, vendor | search first | client | status read from the URL, never written | – | empty state only | 2 | moved |
+| `SalesOrdersManager` | `/msp/inventory/sales-orders` | "ready to invoice" and service, both from a link | banner above the table with a clear link | client | URL | – | active, in the banner | 2 | moved |
+| `RmaManager` | `/msp/inventory/rma` | status, from a link | banner above the table with a clear link | client | URL | – | active, in the banner | 1 | moved |
+| `VendorBillsManager` | `/msp/inventory/vendor-bills` | status | own row, left | client | nowhere | – | none | 0 | moved |
+| `KitManager` | `/msp/inventory/kits` | search, status | search first, above a side list; not a `DataTable` | client | nowhere | – | none | 0 | moved |
+
+#### Other lists (card 4)
+
+These 38 screens are outside the areas the series named at first. Card 4 took them all, except
+the two that stand in a side pane.
+
+| Screen | Route | Filters | Position | Filtering | State kept in | Debounce, ms | Reset | Count | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| `CannedResponsesPage` | `/msp/tickets/canned-responses` | search, category, show inactive (toggle) | search first; the toggle is in the page header | server | nowhere | 250 | none | 1 | moved |
+| `TicketTemplatesPage` | `/msp/tickets/templates` | client, show inactive (toggle) | own row, left | server | nowhere | – | client only, active | 1 | moved |
+| `RecurringTicketsPage` | `/msp/tickets/recurring` | status | own row, left | server | nowhere | – | none | 0 | moved |
+| `RecurringHistorySection` | `/msp/tickets/recurring`, history | status, client | section, left | server | nowhere | – | none | 0 | moved |
+| `TicketActivityTimeline` | `/msp/tickets/[id]`, activity | entry type, event type, source, actor type | own row; reset right | client | nowhere | – | always, disabled when idle | 1 | moved |
+| `CoManagedOverview` | `/msp/co-managed` | search | section title row, right | server | nowhere | – | none | 1 | moved |
+| `CoManagedProjectTaskQueue` | `/msp/co-management/tasks` | assigned to | own row, left | server | nowhere | – | none | 0 | moved |
+| `EmailLogsClient` | `/msp/email-logs` | search by recipient, ticket, status, two dates | shared toolbar (card 2) | server | page address | 500 | active | 0 | card 2 |
+| `ServiceRequestsManagementPage` | `/msp/service-requests` | show archived (toggle) | own row, left | client | nowhere | – | none | 0 | moved |
+| `WorkflowList` | `/msp/workflow-editor` | search, status, trigger | search first | server | URL | 300 | empty state only | 2 | moved |
+| `Schedules` | `/msp/workflow-control?section=schedules` | search, workflow, trigger, status | search first | server | URL | – | none | 1 | moved |
+| `EventsCatalogV2` | `/msp/workflow-control?section=event-catalog` | search, category, status, source, sort | search first, with an "Apply" button; not a `DataTable` | server | nowhere; view mode in browser storage | – | always | 0 | moved |
+| `WorkflowEventList` | `/msp/workflow-control?section=events` | event name, correlation key, status, two dates | two search fields first | server | nowhere | 300 | active | 2 | moved |
+| `WorkflowRunList` | `/msp/workflow-control?section=runs` | search, status, workflow, version, two dates, sort | search first, with an "Apply filters" button; not a `DataTable` | server | nowhere | – | always | 0 | moved |
+| `WorkflowDeadLetterQueue` | `/msp/workflow-control?section=dead-letter` | minimum retries | own row; not a `DataTable` | server | nowhere | – | none | 0 | moved |
+| `WorkflowLaunchSkipsDrawer` | workflow drawer, skipped launches | time window, reason | in a drawer | server | nowhere | – | none | 0 | moved |
+| `WorkflowRunDetailsPanel` | workflow run | steps: status, type, collapse (toggle); logs: search, level | steps in the card, logs with an "Apply" button | steps client, logs server | nowhere | – | always (logs) | 1 | moved |
+| `PostsQueue` | `/msp/marketing/posts` | status, channel, campaign, two dates | own row, left | server | nowhere | – | none | 0 | moved |
+| `CredentialsScreen` | `/msp/credentials` | search, client, source | search first; not a `DataTable` | client | nowhere | – | client only, active | 0 | moved |
+| `CredentialAuditScreen` | `/msp/credentials/audit` | operation (checkboxes), user, client, dates | filter card, reset in its header; not a `DataTable` | server | nowhere | – | active | 0 | moved |
+| `DocumentFilters` | `/msp/documents` | search, type, entity, uploaded by, visibility, two dates, sort | side pane that collapses; not a `DataTable` | server | folder in the URL, filters nowhere; pane state in preferences | – | always | 0 | open |
+| `HuduDocumentsTab` | `/msp/documents`, Hudu | search | header row; not a `DataTable` | server | nowhere | 300 | none | 0 | moved |
+| `KBArticleFilters` | `/msp/knowledge-base` | search, status, audience, type, category, client, tags | side pane; not a `DataTable` | server | nowhere | – | active | 0 | open |
+| `ActivitiesTableFilters` | `/msp/user-activities` | types, show closed, search, client, priority, opportunities, board, status, project, tags, two date ranges | always-open panel, search in its second row; table in `ActivitiesDataTable` | server | preferences | – | always; client and dates also have their own clear | 0 | moved |
+| `NotificationInlineFilters` | `/msp/user-activities`, notifications | category, dates | own row; not a `DataTable` | server | nowhere | – | active | 0 | moved |
+| `WorkflowTaskListDrawer` | `/msp/user-activities`, workflow tasks drawer | search, the activity filters, sort | search first, Filters button opens the panel; not a `DataTable` | search client, the rest server | nowhere | – | in the panel | 0 | moved |
+| `ResponseFilters` | `/msp/surveys/responses` | template, technician, client, dates | own row with an "Apply" button; not a `DataTable` | server | nowhere | – | always | 0 | moved |
+| `AppointmentRequestsPanel` | `/msp/schedule`, requests drawer | status | in a drawer; not a `DataTable` | client | nowhere | – | none | 0 | moved |
+| `ProjectDetail` | `/msp/projects/[id]`, tasks | search, tags, assignee, priority, type | own row, repeated for list and board views; not a `DataTable` | client | nowhere | – | search only, active | 0 | moved |
+| `TicketList` | `/client-portal/tickets` | status, response state, priority, category, search | search last | status on the server, the rest client after the fetch | nowhere | 500 | active | 2 | moved |
+| `ProjectsOverviewPage` | `/client-portal/projects` | search, status | search first | server | nowhere | – | active | 2 | moved |
+| `ClientDevicesPage` | `/client-portal/devices` | search, type, status | search first | server | nowhere | 250 | active | 2 | moved |
+| `ClientCheckoutLedgerPage` | `/client-portal/checkouts` | status, item kind | own row, left | server | nowhere | – | none | 0 | moved |
+| `AppointmentsPage` | `/client-portal/appointments` | status (tabs with counts) | card header, left | server and client | nowhere | – | none | 0 | moved |
+| `UserManagementSettings` | `/client-portal/client-settings`, users | search | search left, action right | client | nowhere | – | none | 1 | moved |
+| `ClientDocumentsPage` | `/client-portal/documents` | search, folder | header row; not a `DataTable` | server | nowhere | – | none | 0 | moved |
+| `ClientKBPage` | `/client-portal/knowledge-base` | search, tags, category | header row; not a `DataTable` | server | nowhere | – | none | 0 | moved |
+| `ClientNotificationsList` | `/client-portal/profile`, notifications | category, priority, dates | Filters button opens a dialog; not a `DataTable` | server | nowhere | – | active | 0 | moved |
+
+#### Left out, and why
+
+| Screen | Why it stays | Count |
+|---|---|---|
+| `Contracts` | Three searches in a component that only tests import; `ClientContractsTab` and `TemplatesTab` replaced it. Delete it rather than migrate it. | 3 |
+| `CoManagedPolicyEditors` | The search picks items to add; it does not filter the table. | 1 |
+| `DocumentFilters`, `KBArticleFilters` | **Open.** The filters stand in a side pane, not above the list. Whether that pane stays needs a decision first. | 0 |
+| Metrics dialog of `EventsCatalogV2` | From and to of a chart, with its own refresh: parameters of a report, not filters of a list. | 0 |
+| `PhaseTaskImportDialog`, `PriceBookImportDialog` | "Which rows" dropdown over an import preview, one step of a dialog. | 0 |
+| `ContractReports`, `ProfitabilityReport`, `SpendByBillingProfileReport`, `GhostUsageReport`, `MarginReport`, `WriteOffsReport`, `OpportunityForecastView`, `HoursByServiceTab`, `UsageMetricsTab` | Report parameters (period, currency, board): a report always has them, so there is nothing to reset to. | 0 |
+| `SurveyAnalyticsView` | A report too, but it shared its filter bar with `SurveyResponsesView`, so both moved. | 0 |
+| `WorkItemListPanel` | The narrow panel that work items are dragged from, not a list page. | 0 |
+| `AttentionStream`, `ClientTimelinePanel` | Category buttons on a dashboard card. | 0 |
+| `ReportsHub`, `SearchPageClient` | A catalogue of cards, and the search page itself. | 0 |
+
+### Counted controls that are not toolbar controls
+
+Nine of the first 95 occurrences are not part of a toolbar.
+
+| Control | Count | Where | Now |
+|---|---|---|---|
+| "Clear filters" inside the message shown when nothing matches | 8 | `WorkflowList`, `LoanersManager`, `PurchaseOrdersManager`, `StockLocationsManager`, `StockOverview`, `StockUnitsManager`, `EntraClientsTab`, `ServiceCatalogManager` | Not counted since card 5: they clear the list controller of the same file. "Clear search" of `StockLocationsManager` empties only the search and leaves "Show inactive" on. |
+| Search that picks items to add | 1 | `CoManagedPolicyEditors` | Counted. The rule cannot tell it apart, and a ceiling costs nothing while the file does not change. |
+
+The searches in the device dialog of `XcitiumDeviceBrowser` and the stock dialog of
+`StockLocationsManager` do filter a table, so they count as toolbar controls.

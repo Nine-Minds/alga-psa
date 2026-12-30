@@ -23,6 +23,8 @@ export interface ConversationAttention {
   status: ConversationStatus;
   /** Messages by others, not deleted, past the viewer's read position. */
   unreadCount: number;
+  /** The viewer has an active personal draft in this named conversation. */
+  hasDraft: boolean;
   readPosition: number;
   follow: ConversationFollowState;
 }
@@ -92,6 +94,8 @@ export interface PostConversationMessageInput {
   content: string;
   /** Caller-supplied idempotency key, unique per tenant for message publication. */
   operationId: string;
+  /** The author's staged uploads to attach, in order. See `prepareConversationMessageFiles`. */
+  fileIds?: readonly string[];
 }
 
 export interface ReplyToConversationMessageInput extends PostConversationMessageInput {

@@ -7,7 +7,7 @@
 import type { Knex } from 'knex';
 import { runWithTenant, tenantDb, withTransaction, type ServiceContext } from '@alga-psa/db';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
-import { readContactGroupUsage } from '@alga-psa/core/server';
+import { isContactGroupInUse, readContactGroupUsage } from '@alga-psa/core/server';
 import {
   ContactGroupInputError,
   deleteContactGroup,
@@ -16,6 +16,7 @@ import {
   updateContactGroup,
   type ContactGroupRecord,
 } from '@alga-psa/clients/lib/contactGroupRecords';
+import { setClientDefaultContactGroup } from '@alga-psa/shared/models/clientDefaultContactGroup';
 import {
   addContactsToGroup,
   countMembersForGroups,
@@ -123,6 +124,9 @@ export class ContactGroupService {
         await this.assertContactsInScope(access, data.contact_ids);
         await addContactsToGroup(trx, tenant, { groupId, contactIds: data.contact_ids, createdBy: userId });
       }
+      if (data.is_client_default) {
+        await setClientDefaultContactGroup(trx, tenant, { clientId, groupId, actorUserId: userId });
+      }
       return this.loadGroupWithMembers(access, clientId, groupId);
     });
   }
@@ -140,6 +144,14 @@ export class ContactGroupService {
         serviceRequestScope: data.service_request_scope,
         boardIds: data.board_ids ?? group.boards.map((board) => board.board_id),
       });
+      // `false` clears only this group's own mark, never the default another group holds.
+      if (data.is_client_default !== undefined && data.is_client_default !== group.is_client_default) {
+        await setClientDefaultContactGroup(access.trx, access.tenant, {
+          clientId,
+          groupId: data.is_client_default ? groupId : null,
+          actorUserId: access.userId,
+        });
+      }
       return this.loadGroupWithMembers(access, clientId, groupId);
     });
   }
@@ -155,7 +167,7 @@ export class ContactGroupService {
           groupId,
           narrowMembers: (await scope.narrowing('contact')).apply,
         });
-        if (usage && (usage.members.length > 0 || usage.hiddenMemberCount > 0 || usage.serviceRequests.length > 0 || usage.ticketCount > 0)) {
+        if (usage && isContactGroupInUse(usage)) {
           throw new ConflictError('Contact group is in use. Repeat the request with force=true to delete it.', {
             limits_portal_visibility: usage.limitsPortalVisibility,
             service_request_scope: usage.serviceRequestScope,
@@ -167,6 +179,7 @@ export class ContactGroupService {
               left_without_audience: leftWithoutAudience,
             })),
             ticket_count: usage.ticketCount,
+            is_client_default: usage.isClientDefault,
           });
         }
       }

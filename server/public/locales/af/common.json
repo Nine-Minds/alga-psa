@@ -176,13 +176,12 @@
     "showingOfTotal": "{{shown}} van {{total}} word gewys — tik om die resultate te beperk",
     "selected": "Gekies",
     "selectedOption": "{{label}} gekies",
-    "useCustomValue": "Gebruik “{{value}}”",
-    "addNew": "Voeg nuwe by"
+    "useCustomValue": "Gebruik “{{value}}”"
   },
   "pickers": {
-    "addNewClient": "Voeg nuwe kliënt by",
+    "addNewClient": "Nuwe kliënt",
     "clientsSelectedCount": "{{count}} kliënte",
-    "addNewContact": "Voeg nuwe kontakpersoon by",
+    "addNewContact": "Nuwe kontakpersoon",
     "loadingUsers": "Gebruikers word gelaai...",
     "errorLoadingUsers": "Die gebruikers kon nie gelaai word nie.",
     "searchUsers": "Soek gebruikers...",
@@ -234,7 +233,7 @@
   "serviceTypeSelect": {
     "placeholder": "Kies dienstipe...",
     "newNamePlaceholder": "Naam van nuwe dienstipe...",
-    "addNew": "Voeg nuwe dienstipe by",
+    "addNew": "Nuwe dienstipe",
     "deleteTitle": "Skrap dienstipe",
     "deleteConfirm": "Is u seker u wil hierdie dienstipe skrap? Dit kan nie ongedaan gemaak word nie.",
     "errors": {
@@ -1792,7 +1791,6 @@
       "returnLink": "Keer terug na AlgaPSA"
     },
     "descriptions": {
-      "emailLogs": "Gaan uitgaande e-posaktiwiteit na en los probleme met die aflewering van kennisgewings op.",
       "accountManagement": "Bestuur u plan, lisensies, byvoegings en betaalbesonderhede."
     }
   },
@@ -2007,8 +2005,7 @@
     "skip": "Slaan hierdie item oor",
     "rename": "Voer met ’n ander naam in",
     "newNamePlaceholder": "Voer nuwe naam in",
-    "reorder": "Voer met ’n ander volgordenommer in",
-    "newOrderPlaceholder": "Voer nuwe volgordenommer in"
+    "reorder": "Voer met ’n ander volgordenommer in"
   },
   "tags": {
     "editTitle": "Wysig etiket",
@@ -2074,6 +2071,7 @@
     },
     "actions": {
       "removeTag": "Verwyder etiket {{tag}}",
+      "addTag": "Voeg etiket by",
       "saving": "..."
     },
     "errors": {
@@ -2148,7 +2146,16 @@
     "mixed": "Gedeeltelik geaktiveer",
     "empty": "Geen kategorieë vir e-poskennisgewings beskikbaar nie."
   },
+  "listToolbar": {
+    "filters": "Filters",
+    "removeFilter": "Verwyder filter: {{label}}"
+  },
   "listViews": {
+    "columnChooser": {
+      "title": "Kolomme",
+      "moveUp": "Skuif {{column}} op",
+      "moveDown": "Skuif {{column}} af"
+    },
     "defaultView": "Verstekaansig",
     "unsavedChanges": "Hierdie aansig bevat wysigings wat nog nie gestoor is nie.",
     "searchPlaceholder": "Soek aansigte",
@@ -2676,7 +2683,10 @@
     "workflow": "Terug na werkvloei",
     "workflowEvents": "Terug na gebeurtenisse",
     "deadLetter": "Terug na mislukte uitvoerings",
-    "tasks": "Terug na take"
+    "tasks": "Terug na take",
+    "accountingIntegrations": "Terug na boekhoudingsintegrasies",
+    "telephonyProviders": "Terug na telefonieverskaffers",
+    "integrationProviders": "Terug na Google en Microsoft"
   },
   "treeSelect": {
     "includeCategory": "Sluit kategorie in",

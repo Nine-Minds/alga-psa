@@ -24,7 +24,6 @@ import {
 
 import { Button } from '@alga-psa/ui/components/Button';
 import { ViaPrincipalLabel } from '@enterprise/components/service-principals/ViaPrincipalLabel';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { useTranslation, useFormatters, translate } from '@alga-psa/ui/lib/i18n/client';
 import { interpolateFallback } from '@alga-psa/ui/lib/i18n/interpolateFallback';
@@ -42,6 +41,9 @@ import type {
 } from '@alga-psa/shared/lib/ticketActivity';
 
 import { useTicketDataSource } from './TicketDataSourceContext';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 interface TicketActivityTimelineProps {
   ticketId: string;
@@ -513,7 +515,7 @@ function formatTimestamp(value: string, formatDate: FormatDate): string {
   }
 }
 
-const ALL_FILTER_VALUE = '__all__';
+const ALL_FILTER_VALUE = '__all__' as const;
 
 const eventTypeOptions = (t: TimelineT): { value: string; label: string }[] => [
   { value: ALL_FILTER_VALUE, label: t('activityTimeline.filters.events.all', { defaultValue: 'All events' }) },
@@ -600,10 +602,6 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
-  const [eventTypeFilter, setEventTypeFilter] = useState<string>(ALL_FILTER_VALUE);
-  const [sourceFilter, setSourceFilter] = useState<string>(ALL_FILTER_VALUE);
-  const [actorTypeFilter, setActorTypeFilter] = useState<string>(ALL_FILTER_VALUE);
-  const [entryTypeFilter, setEntryTypeFilter] = useState<string>(ALL_FILTER_VALUE);
 
   useEffect(() => {
     let cancelled = false;
@@ -638,44 +636,56 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
     ? tTickets('externalLinks.visibility.shared', 'Visible in client portal')
     : tTickets('externalLinks.visibility.internal', 'Internal only'), tTickets), [entries, tTickets]);
 
-  const filtered = useMemo(() => {
-    return formatted.filter((entry) => {
-      if (entryTypeFilter !== ALL_FILTER_VALUE && entry.entryType !== entryTypeFilter) return false;
-      if (eventTypeFilter !== ALL_FILTER_VALUE && entry.eventType !== eventTypeFilter) return false;
-      if (sourceFilter !== ALL_FILTER_VALUE && entry.source !== sourceFilter) return false;
-      if (actorTypeFilter !== ALL_FILTER_VALUE && entry.actorType !== actorTypeFilter) return false;
-      return true;
-    });
-  }, [formatted, entryTypeFilter, eventTypeFilter, sourceFilter, actorTypeFilter]);
+  const list = useListController({
+    id: 'ticket-activity',
+    filters: [
+      selectFilter({
+        key: 'entryType',
+        name: tTickets('activityTimeline.filters.entryType', { defaultValue: 'Type' }),
+        all: ALL_FILTER_VALUE,
+        options: entryTypeOptions(tTickets),
+      }),
+      selectFilter({
+        key: 'eventType',
+        name: tTickets('activityTimeline.filters.eventType', { defaultValue: 'Event' }),
+        all: ALL_FILTER_VALUE,
+        options: eventTypeOptions(tTickets),
+      }),
+      selectFilter({
+        key: 'source',
+        name: tTickets('activityTimeline.filters.source', { defaultValue: 'Source' }),
+        all: ALL_FILTER_VALUE,
+        options: sourceOptions(tTickets),
+      }),
+      selectFilter({
+        key: 'actorType',
+        name: tTickets('activityTimeline.filters.actorType', { defaultValue: 'Actor' }),
+        all: ALL_FILTER_VALUE,
+        options: actorTypeOptions(tTickets),
+      }),
+    ],
+    rows: formatted,
+    match: (entry, { values }) =>
+      (values.entryType === ALL_FILTER_VALUE || entry.entryType === values.entryType) &&
+      (values.eventType === ALL_FILTER_VALUE || entry.eventType === values.eventType) &&
+      (values.source === ALL_FILTER_VALUE || entry.source === values.source) &&
+      (values.actorType === ALL_FILTER_VALUE || entry.actorType === values.actorType),
+    pageSize: 25,
+    address: { prefix: 'activity.' },
+  });
+  const filtered = list.rows;
 
   const selectedEntry = useMemo(
     () => filtered.find((e) => e.key === expandedKey) ?? null,
     [filtered, expandedKey],
   );
 
-  const filtersDirty =
-    entryTypeFilter !== ALL_FILTER_VALUE ||
-    eventTypeFilter !== ALL_FILTER_VALUE ||
-    sourceFilter !== ALL_FILTER_VALUE ||
-    actorTypeFilter !== ALL_FILTER_VALUE;
-
-  const entryTypeFilterOptions = useMemo(() => entryTypeOptions(tTickets), [tTickets]);
-  const eventTypeFilterOptions = useMemo(() => eventTypeOptions(tTickets), [tTickets]);
-  const sourceFilterOptions = useMemo(() => sourceOptions(tTickets), [tTickets]);
-  const actorTypeFilterOptions = useMemo(() => actorTypeOptions(tTickets), [tTickets]);
-
-  const resetFilters = () => {
-    setEntryTypeFilter(ALL_FILTER_VALUE);
-    setEventTypeFilter(ALL_FILTER_VALUE);
-    setSourceFilter(ALL_FILTER_VALUE);
-    setActorTypeFilter(ALL_FILTER_VALUE);
-  };
-
   const columns: ColumnDefinition<FormattedEntry>[] = useMemo(
     () => [
       {
         title: tTickets('activityTimeline.columns.when', { defaultValue: 'When' }),
         dataIndex: 'occurredAt',
+        keep: 1,
         ...ACTIVITY_TIMELINE_COLUMN_SIZES.when,
         render: (value: unknown) => (
           <time
@@ -690,6 +700,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
       {
         title: tTickets('activityTimeline.columns.event', { defaultValue: 'Event' }),
         dataIndex: 'title',
+        keep: 'always',
         ...ACTIVITY_TIMELINE_COLUMN_SIZES.event,
         render: (_value: unknown, record: FormattedEntry) => (
           <div className="flex items-start gap-2">
@@ -715,6 +726,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
       {
         title: tTickets('activityTimeline.columns.source', { defaultValue: 'Source' }),
         dataIndex: 'source',
+        keep: 3,
         ...ACTIVITY_TIMELINE_COLUMN_SIZES.source,
         render: (value: unknown) => {
           const badge = sourceBadge(String(value ?? ''), tTickets);
@@ -730,6 +742,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
       {
         title: tTickets('activityTimeline.columns.actor', { defaultValue: 'Actor' }),
         dataIndex: 'actor',
+        keep: 2,
         ...ACTIVITY_TIMELINE_COLUMN_SIZES.actor,
         render: (value: unknown, record: FormattedEntry) => (
           <span className="inline-flex items-center gap-1 text-xs text-[rgb(var(--color-text-700))]">
@@ -742,6 +755,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
       {
         title: '',
         dataIndex: 'key',
+        keep: 'always',
         ...ACTIVITY_TIMELINE_COLUMN_SIZES.details,
         render: (_value: unknown, record: FormattedEntry) => {
           if (!record.rawActivity) return null;
@@ -777,66 +791,8 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
   );
 
   const filterBar = (
-    <div
-      id="ticket-activity-timeline-filters"
-      className="flex flex-wrap items-end gap-2 border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-2"
-    >
-      <div className="flex flex-col">
-        <label className="mb-1 text-xs text-[rgb(var(--color-text-500))]" htmlFor="ticket-activity-filter-entry-type">
-          {tTickets('activityTimeline.filters.entryType', { defaultValue: 'Type' })}
-        </label>
-        <CustomSelect
-          id="ticket-activity-filter-entry-type"
-          value={entryTypeFilter}
-          options={entryTypeFilterOptions}
-          onValueChange={setEntryTypeFilter}
-        />
-      </div>
-      <div className="flex flex-col">
-        <label className="mb-1 text-xs text-[rgb(var(--color-text-500))]" htmlFor="ticket-activity-filter-event-type">
-          {tTickets('activityTimeline.filters.eventType', { defaultValue: 'Event' })}
-        </label>
-        <CustomSelect
-          id="ticket-activity-filter-event-type"
-          value={eventTypeFilter}
-          options={eventTypeFilterOptions}
-          onValueChange={setEventTypeFilter}
-        />
-      </div>
-      <div className="flex flex-col">
-        <label className="mb-1 text-xs text-[rgb(var(--color-text-500))]" htmlFor="ticket-activity-filter-source">
-          {tTickets('activityTimeline.filters.source', { defaultValue: 'Source' })}
-        </label>
-        <CustomSelect
-          id="ticket-activity-filter-source"
-          value={sourceFilter}
-          options={sourceFilterOptions}
-          onValueChange={setSourceFilter}
-        />
-      </div>
-      <div className="flex flex-col">
-        <label className="mb-1 text-xs text-[rgb(var(--color-text-500))]" htmlFor="ticket-activity-filter-actor-type">
-          {tTickets('activityTimeline.filters.actorType', { defaultValue: 'Actor' })}
-        </label>
-        <CustomSelect
-          id="ticket-activity-filter-actor-type"
-          value={actorTypeFilter}
-          options={actorTypeFilterOptions}
-          onValueChange={setActorTypeFilter}
-        />
-      </div>
-      <div className="ml-auto flex items-end">
-        <Button
-          id="ticket-activity-filter-reset"
-          variant="ghost"
-          size="sm"
-          className="px-3 text-xs"
-          disabled={!filtersDirty}
-          onClick={resetFilters}
-        >
-          {tTickets('activityTimeline.filters.reset', { defaultValue: 'Reset filters' })}
-        </Button>
-      </div>
+    <div className="border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
+      <ListFilterToolbar controller={list} />
     </div>
   );
 
@@ -890,7 +846,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
               data={filtered}
               columns={columns}
               pagination={filtered.length > 25}
-              pageSize={25}
+              {...list.paging}
             />
           </div>
         )}

@@ -79,11 +79,13 @@ const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
     {
       title: t('billing.hoursByService.columns.serviceType', { defaultValue: 'Service type' }),
       dataIndex: 'service_type_name',
+      keep: 2,
       render: (value: string | null) => value || t('billing.columns.notAvailable', { defaultValue: 'N/A' })
     },
     {
       title: t('billing.hoursByService.columns.hours', { defaultValue: 'Hours' }),
       dataIndex: 'total_duration',
+      keep: 1,
       render: (value: number) => (value / 60).toFixed(2)
     }
   ], [t]);

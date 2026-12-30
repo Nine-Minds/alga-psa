@@ -2,16 +2,18 @@
 
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { useParams } from 'next/navigation';
-import { Plus, Trash2, Lock, Eye, EyeOff } from 'lucide-react';
+import { Trash2, Lock, Eye, EyeOff } from 'lucide-react';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { toast } from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Switch } from '@alga-psa/ui/components/Switch';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
 import { SettingsField, SettingsRow, SettingsSection, SettingsSections, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
@@ -536,13 +538,13 @@ export default function ExtensionSettings() {
 
       case 'number':
         return (
-          <Input
+          <NumericInput
             id={`setting-${key}`}
-            type="number"
-            value={value === null ? '' : value}
-            placeholder={placeholder || ''}
-            onChange={(e) => handleSettingChange(key, Number(e.target.value))}
+            placeholder={placeholder || undefined}
             {...automationIdProps}
+            maxDecimals={20}
+            value={value == null ? undefined : Number(value)}
+            onChange={(next) => handleSettingChange(key, next ?? setting.default ?? setting.defaultValue ?? null)}
           />
         );
 
@@ -719,15 +721,13 @@ export default function ExtensionSettings() {
                 </SettingsRow>
               ))}
               <SettingsRow>
-                <Button
+                <CreateButton
                   id={customSettings.length === 0 ? 'add-custom-setting-empty-button' : 'add-custom-setting-button'}
                   variant="outline"
                   onClick={handleAddCustomSetting}
                   data-automation-id={customSettings.length === 0 ? 'add-custom-setting-empty' : 'add-custom-setting'}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  {t('settings.customConfig.addEntry')}
-                </Button>
+                  label={t('settings.customConfig.addEntry')}
+                />
               </SettingsRow>
             </SettingsSection>
 

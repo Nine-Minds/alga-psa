@@ -17,6 +17,7 @@ import {
   SortingFn,
   SortingState,
 } from '@tanstack/react-table';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { ColumnDefinition, DataTableProps } from '@alga-psa/types';
 import {
   ColumnLayoutContext,
@@ -30,11 +31,14 @@ import { applyColumnVisibilityAndOrder } from './dataTableColumnState';
 import { ReflectionContainer } from '../ui-reflection/ReflectionContainer';
 import { cn } from '../lib/utils';
 import Pagination from './Pagination';
-import { Alert, AlertDescription } from './Alert';
+import { Button } from './Button';
 import { Tooltip } from './Tooltip';
 import { useTranslation } from '../lib/i18n/client';
 import { useDataTablePageSizePreference } from './DataTablePreferences';
 import { usePersistedTableState } from './usePersistedTableState';
+
+// A header cell narrower than this has no room for its label beside the hidden-columns button.
+const MIN_LABELLED_HEADER_WIDTH = 104;
 
 const DEFAULT_ITEMS_PER_PAGE_VALUES = ['10', '25', '50', '100'];
 
@@ -320,6 +324,8 @@ export interface ExtendedDataTableProps<T extends object> extends DataTableProps
   hasMorePages?: boolean;
   /** Set false for tables whose id is not a stable table identity. */
   persistPageSize?: boolean;
+  /** Show the pager with its page-size choice also where sizes are not remembered (client portal). */
+  showPageSizeChoice?: boolean;
 }
 
 export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): React.ReactElement => {
@@ -329,9 +335,10 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
     columns: rawColumns,
     pagination = true,
     onRowClick,
-    currentPage = 1,
+    currentPage: controlledPage,
     onPageChange,
     pageSize = 10,
+    resetPageKey,
     totalItems,
     totalItemsExact = true,
     hasMorePages,
@@ -348,6 +355,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
     itemsPerPageOptions,
     expandedRowRender,
     persistPageSize = true,
+    showPageSizeChoice = false,
     columnSizing: controlledColumnSizing,
     onColumnSizingChange,
     showAllColumns: controlledShowAllColumns,
@@ -355,6 +363,10 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
     columnVisibility,
     columnOrder,
   } = props;
+  // Paging has two modes. Without `currentPage` the table owns the page and the size: the caller
+  // passes rows and nothing else. With `currentPage` the caller owns them, as server paging needs.
+  const ownsPage = controlledPage === undefined;
+  const currentPage = controlledPage ?? 1;
   // Every downstream lookup (cells, sizing, sorting, visibility) is keyed by column id.
   const inputColumns = useMemo(() => withUniqueColumnIds(rawColumns), [rawColumns]);
   // Caller-controlled visibility and order are applied first, so everything
@@ -385,6 +397,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
   // LEVERAGE: pattern datatable-page-size-state — callers with legacy per-table persistence opt out here to keep one source of truth.
   const supportsPageSizeChange = totalItems === undefined || !!onItemsPerPageChange;
   const pageSizePreference = useDataTablePageSizePreference(persistPageSize && supportsPageSizeChange ? id : undefined);
+  const offersPageSize = !!onItemsPerPageChange || pageSizePreference.enabled || showPageSizeChoice;
 
   // Reference to the table container for measuring available width
   const tableContainerRef = useRef<HTMLDivElement>(null);
@@ -533,22 +546,46 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
     []
   );
 
-  // Recalculate which columns fit the container (see computeColumnFit for the algorithm).
-  // `showAllColumns` bypasses this and renders everything with horizontal scroll.
+  // Which columns fit the container (see computeColumnFit for the algorithm). Null until the
+  // table is measured, e.g. while it is rendered inside a hidden tab.
+  const actionsTitle = t('common.actions', 'Actions');
+  const columnFit = useMemo(
+    () => containerWidth
+      ? computeColumnFit(columns, containerWidth, columnLayout, { actionTitles: actionsTitle ? [actionsTitle] : [] })
+      : null,
+    [columns, containerWidth, columnLayout, actionsTitle]
+  );
+
+  // `showAllColumns` bypasses the fit and renders everything with horizontal scroll.
   useEffect(() => {
-    if (showAllColumns) {
+    // Until the container is measured, render the current configured columns.
+    if (showAllColumns || !columnFit) {
       setVisibleColumnIds(columns.map(col => getColumnId(col)));
       setFittedSizeOverrides({});
       return;
     }
-    // Not measured yet (e.g. rendered inside a hidden tab) — keep the current set until the
-    // ResizeObserver reports a real width.
-    if (!containerWidth) return;
 
-    const { visibleColumnIds: fittedColumnIds, sizeOverrides } = computeColumnFit(columns, containerWidth, columnLayout);
-    setFittedSizeOverrides(sizeOverrides);
-    setVisibleColumnIds(fittedColumnIds);
-  }, [columns, showAllColumns, containerWidth, columnLayout]);
+    setFittedSizeOverrides(columnFit.sizeOverrides);
+    setVisibleColumnIds(columnFit.visibleColumnIds);
+  }, [columns, showAllColumns, columnFit]);
+
+  // The hidden-columns button stands in the header row, and only while columns do not fit.
+  const hiddenColumnCount = columnFit?.hiddenCount ?? 0;
+  const hasColumnsToggle = hiddenColumnCount > 0;
+  const columnsStatus = !hasColumnsToggle
+    ? ''
+    : showAllColumns
+      ? t('dataTable.showingAllColumns', 'Showing all columns; scroll horizontally to see them.')
+      : t('dataTable.columnsHidden', {
+        count: hiddenColumnCount,
+        defaultValue: hiddenColumnCount === 1
+          ? '{{count}} column hidden.'
+          : '{{count}} columns hidden.',
+      });
+  const ColumnsToggleArrow = showAllColumns ? ArrowLeft : ArrowRight;
+  const columnsToggleLabel = `${columnsStatus} ${showAllColumns
+    ? t('dataTable.showLess', 'Show less')
+    : t('dataTable.showAll', 'Show all')}`;
 
   // Memoize the initial column configuration to prevent loops
   const columnConfig = useMemo(() => {
@@ -611,10 +648,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
     [columns, visibleColumnIds, columnLayout, fittedSizeOverrides]
   );
 
-  // LEVERAGE: friction datatable-client-paging — half-controlled paging: the table keeps its own
-  // page/size state AND syncs from controlled props, and renders the items-per-page selector but
-  // delegates the size change back to the parent. So every client-side consumer must re-derive
-  // page/size state + a reset-to-page-1 handler just to use built-in pagination (see ~13 sites).
+  const callerHandlesPageSize = !!onItemsPerPageChange;
   const [{ pageIndex, pageSize: currentPageSize }, setPagination] = React.useState({
     pageIndex: currentPage - 1,
     pageSize,
@@ -641,14 +675,24 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
     previousPageSizePropRef.current = pageSize;
     setPagination(prev => ({
       ...prev,
-      pageIndex: currentPage - 1,
-      pageSize: onItemsPerPageChange || pageSizePropChanged ? pageSize : prev.pageSize
+      pageIndex: ownsPage ? (pageSizePropChanged ? 0 : prev.pageIndex) : currentPage - 1,
+      pageSize: callerHandlesPageSize || pageSizePropChanged ? pageSize : prev.pageSize
     }));
-  }, [currentPage, pageSize, onItemsPerPageChange]);
+  }, [ownsPage, currentPage, pageSize, callerHandlesPageSize]);
 
   // Calculate total pages based on totalItems if provided, otherwise use data length
   const total = totalItems ?? safeData.length;
   const totalPages = Math.ceil(total / currentPageSize);
+
+  // A table that owns its page never stays past the last row, nor on a page of the previous filter.
+  // No rows at all is usually a reload, so the page waits for them.
+  const [appliedResetPageKey, setAppliedResetPageKey] = useState(resetPageKey);
+  if (appliedResetPageKey !== resetPageKey) {
+    setAppliedResetPageKey(resetPageKey);
+    if (ownsPage) setPagination(prev => ({ ...prev, pageIndex: 0 }));
+  } else if (ownsPage && totalItems === undefined && totalPages > 0 && pageIndex >= totalPages) {
+    setPagination(prev => ({ ...prev, pageIndex: totalPages - 1 }));
+  }
 
   // Manage sorting state - filter to only include columns that exist
   const [sorting, setSorting] = React.useState<SortingState>(() => {
@@ -732,6 +776,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
       } else {
         const newSorting = typeof updater === 'function' ? updater(sorting) : updater;
         setSorting(newSorting);
+        if (ownsPage) setPagination(prev => ({ ...prev, pageIndex: 0 }));
         // Client-side sorting stays the table's; the callback only reports it
         // (e.g. so a saved list view can capture the sort).
         if (onSortChange && newSorting.length > 0) {
@@ -840,48 +885,31 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
   }, [pageIndex, currentPageSize, safeData.length, totalItems, totalItemsExact, pagination, updateMetadata, columnConfig]);
 
   return (
+    // isolate: the layers inside the table never paint over a sticky bar of the page.
     <div
-      className="datatable-container overflow-hidden rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] card-elevated"
+      className="datatable-container relative isolate overflow-hidden rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] card-elevated"
       data-automation-id={id}
       ref={tableContainerRef}
     >
-        {showAllColumns ? (
-          <Alert variant="info" className="rounded-none border-x-0 border-t-0">
-            <AlertDescription className="flex items-center text-sm">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-              </svg>
-              {t('dataTable.showingAllColumns', 'Showing all columns; scroll horizontally to see them.')}{' '}
-              <button
-                type="button"
-                onClick={() => setShowAllColumns(false)}
-                className="ml-1 font-medium text-[rgb(var(--color-primary-600))] underline underline-offset-2 hover:opacity-80 focus:outline-none"
+        <div role="status" aria-live="polite" className="sr-only">{columnsStatus}</div>
+        {hasColumnsToggle && (
+          // One pixel shorter than the header row, so the line under the row stays whole.
+          // z-30: above the header cells a screen pins (z-20).
+          <div className="absolute right-0 top-0 z-30 flex h-[calc(2rem-1px)] w-14 items-center justify-center bg-[rgb(var(--color-table-row-alt))]">
+            <Tooltip content={columnsToggleLabel}>
+              <Button
+                id={`${id ?? generatedTableId}-columns-toggle`}
+                variant="soft"
+                size="xs"
+                label={columnsToggleLabel}
+                aria-label={columnsToggleLabel}
+                onClick={() => setShowAllColumns(!showAllColumns)}
               >
-                {t('dataTable.showLess', 'Show less')}
-              </button>
-            </AlertDescription>
-          </Alert>
-        ) : visibleColumnIds.length < columns.length && (
-          <Alert variant="info" className="rounded-none border-x-0 border-t-0">
-            <AlertDescription className="flex items-center text-sm">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-              </svg>
-              {t('dataTable.columnsHidden', {
-                count: columns.length - visibleColumnIds.length,
-                defaultValue: columns.length - visibleColumnIds.length === 1
-                  ? '{{count}} column hidden.'
-                  : '{{count}} columns hidden.',
-              })}{' '}
-              <button
-                type="button"
-                onClick={() => setShowAllColumns(true)}
-                className="ml-1 font-medium text-[rgb(var(--color-primary-600))] underline underline-offset-2 hover:opacity-80 focus:outline-none"
-              >
-                {t('dataTable.showAll', 'Show all')}
-              </button>
-            </AlertDescription>
-          </Alert>
+                {`${showAllColumns ? '−' : '+'}${hiddenColumnCount}`}
+                <ColumnsToggleArrow className="ml-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+              </Button>
+            </Tooltip>
+          </div>
         )}
         <div className="overflow-x-auto supports-[not_selector(::-webkit-scrollbar)]:[scrollbar-color:rgb(var(--color-border-300))_transparent] supports-[not_selector(::-webkit-scrollbar)]:[scrollbar-width:thin] [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[rgb(var(--color-border-300)/0.65)] [&::-webkit-scrollbar-thumb:hover]:bg-[rgb(var(--color-border-400)/0.8)]">
           <table
@@ -899,6 +927,9 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
                   });
                   const isSortable = header.column.getCanSort();
                   const headerTitle = typeof colDef?.title === 'string' ? colDef.title : undefined;
+                  // The last header cell makes room for the hidden-columns button.
+                  const besideToggle = hasColumnsToggle && headerIndex === headerGroup.headers.length - 1;
+                  const labelBesideToggle = besideToggle && header.getSize() >= MIN_LABELLED_HEADER_WIDTH;
                   return (
                     <th
                       key={`header_${columnId}_${headerIndex}`}
@@ -924,7 +955,8 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
                           : colDef?.headerClassName?.includes('text-right')
                             ? 'text-right'
                             : 'text-left',
-                        colDef?.headerClassName ?? ''
+                        colDef?.headerClassName ?? '',
+                        labelBesideToggle && 'last:pr-14'
                       )}
                       style={{ width: header.getSize() }}
                     >
@@ -936,6 +968,8 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
                         <div
                           className={cn(
                             'flex min-w-0 items-center gap-1.5',
+                            // Zero intrinsic width: the label must not widen the column.
+                            besideToggle && (labelBesideToggle ? 'w-0 min-w-full' : 'sr-only'),
                             colDef?.headerClassName?.includes('text-center') && 'justify-center',
                             colDef?.headerClassName?.includes('text-right') && 'justify-end'
                           )}
@@ -1077,7 +1111,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
             </tbody>
           </table>
         </div>
-        {pagination && (safeData.length > 0 || pageIndex > 0 || hasMorePages) && (pageIndex > 0 || hasMorePages || totalPages > 1 || onItemsPerPageChange || pageSizePreference.enabled) && (
+        {pagination && (safeData.length > 0 || pageIndex > 0 || hasMorePages) && (pageIndex > 0 || hasMorePages || totalPages > 1 || offersPageSize) && (
           <div className="border-t border-[rgb(var(--color-border-200)/0.7)]">
             <Pagination
               id={`${id || generatedTableId}-pagination`}
@@ -1107,7 +1141,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
               }}
               showItemsPerPage={supportsPageSizeChange && (!pageSizePreference.enabled || total > Math.max(10, Math.min(...pageSizeOptions.map(option => Number(option.value)))))}
               itemsPerPageOptions={pageSizeOptions}
-              variant={onItemsPerPageChange || pageSizePreference.enabled ? "clients" : "compact"}
+              variant={offersPageSize ? "clients" : "compact"}
               className="px-4 py-3"
             />
           </div>

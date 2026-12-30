@@ -34,13 +34,9 @@
     "description": "⟦Ḿȧīƞ ƈȯƞŧȧƈŧş ḿȧƞȧɠḗḿḗƞŧ ƥȧɠḗ ẇīŧħ şḗȧřƈħ, ƒīŀŧḗřş, ŀīşŧ ṽīḗẇ, ȧƞḓ ƀŭŀķ ȧƈŧīȯƞş⟧",
     "heading": "⟦Ƈȯƞŧȧƈŧş⟧",
     "sharedMailbox": "⟦Şħȧřḗḓ ḿȧīŀƀȯẋ⟧",
-    "addContact": "⟦+ Ȧḓḓ ƈȯƞŧȧƈŧ⟧",
+    "addContact": "⟦Ƞḗẇ ƈȯƞŧȧƈŧ⟧",
     "actions": "⟦Ȧƈŧīȯƞş⟧",
     "searchPlaceholder": "⟦Şḗȧřƈħ ƈȯƞŧȧƈŧş, ƞȯŧḗş, ȧƞḓ īƞŧḗřȧƈŧīȯƞş⟧",
-    "clientFilter": {
-      "placeholder": "⟦Ȧŀŀ ƈŀīḗƞŧş⟧"
-    },
-    "resetFilters": "⟦Řḗşḗŧ⟧",
     "loadFailed": "⟦Ƈȯŭŀḓ ƞȯŧ ŀȯȧḓ ƈȯƞŧȧƈŧş.⟧",
     "unknownClient": "⟦Ŭƞķƞȯẇƞ ƈŀīḗƞŧ⟧",
     "noClient": "⟦Ƞȯ ƈŀīḗƞŧ⟧",
@@ -656,7 +652,6 @@
       "portalInvitation": "⟦Ƥȯřŧȧŀ īƞṽīŧȧŧīȯƞ⟧"
     },
     "filter": {
-      "show": "⟦Şħȯẇ:⟧",
       "active": "⟦Ȧƈŧīṽḗ ƈȯƞŧȧƈŧş⟧",
       "inactive": "⟦Īƞȧƈŧīṽḗ ƈȯƞŧȧƈŧş⟧",
       "all": "⟦Ȧŀŀ ƈȯƞŧȧƈŧş⟧",
@@ -790,12 +785,7 @@
       "addTicket": "⟦Ȧḓḓ ŧīƈķḗŧ⟧",
       "empty": "⟦Ƞȯ ŧīƈķḗŧş ƒȯŭƞḓ ƒȯř ŧħīş ƈȯƞŧȧƈŧ⟧",
       "filters": {
-        "allAssignees": "⟦Ȧŀŀ ȧşşīɠƞḗḗş⟧",
-        "allPriorities": "⟦Ȧŀŀ ƥřīȯřīŧīḗş⟧",
-        "categoryPlaceholder": "⟦Ƒīŀŧḗř ƀẏ ƈȧŧḗɠȯřẏ⟧",
-        "reset": "⟦Řḗşḗŧ⟧",
-        "searchPlaceholder": "⟦Şḗȧřƈħ ŧīƈķḗŧş...⟧",
-        "statusPlaceholder": "⟦Şḗŀḗƈŧ şŧȧŧŭş⟧"
+        "searchPlaceholder": "⟦Şḗȧřƈħ ŧīƈķḗŧş...⟧"
       },
       "loadMore": {
         "label": "⟦Ŀȯȧḓ ḿȯřḗ ŧīƈķḗŧş⟧",
@@ -860,9 +850,9 @@
       "phone": "⟦Ƥħȯƞḗ⟧",
       "primaryMeta": "⟦ƥřīḿȧřẏ⟧",
       "noEmails": "⟦Ƞȯ ḗḿȧīŀ ȧḓḓřḗşşḗş⟧",
-      "addEmail": "⟦Ȧḓḓ ȧƞ ḗḿȧīŀ⟧",
+      "addEmail": "⟦Ȧḓḓ ḗḿȧīŀ⟧",
       "noPhones": "⟦Ƞȯ ƥħȯƞḗ ƞŭḿƀḗřş⟧",
-      "addPhone": "⟦Ȧḓḓ ȧ ƥħȯƞḗ ƞŭḿƀḗř⟧"
+      "addPhone": "⟦Ȧḓḓ ƥħȯƞḗ ƞŭḿƀḗř⟧"
     },
     "portalChip": {
       "deactivated": "⟦Ƥȯřŧȧŀ · ḓḗȧƈŧīṽȧŧḗḓ⟧",
@@ -890,8 +880,7 @@
     },
     "tickets": {
       "title": "⟦Ŧīƈķḗŧş⟧",
-      "create": "⟦Ƈřḗȧŧḗ ŧīƈķḗŧ⟧",
-      "createFirst": "⟦Ƈřḗȧŧḗ ȧ ŧīƈķḗŧ⟧",
+      "create": "⟦Ȧḓḓ ŧīƈķḗŧ⟧",
       "empty": "⟦Ƞȯ ŧīƈķḗŧş ẏḗŧ⟧",
       "fallbackTitle": "⟦Ŧīƈķḗŧ {{number}}⟧"
     },
@@ -906,7 +895,6 @@
     "documents": {
       "title": "⟦Ḓȯƈŭḿḗƞŧş⟧",
       "add": "⟦Ȧḓḓ ḓȯƈŭḿḗƞŧ⟧",
-      "addFirst": "⟦Ȧḓḓ ȧ ḓȯƈŭḿḗƞŧ⟧",
       "empty": "⟦Ƞȯ ḓȯƈŭḿḗƞŧş ẏḗŧ⟧",
       "fallbackTitle": "⟦Ḓȯƈŭḿḗƞŧ⟧",
       "dialogTitle": "⟦Ƈȯƞŧȧƈŧ ḓȯƈŭḿḗƞŧş⟧"

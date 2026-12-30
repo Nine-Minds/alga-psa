@@ -4,10 +4,11 @@ import React, { useState, useEffect } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { SettingsRow, SettingsSection, SettingsSections, SettingsFact, SettingsFacts } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Plus, Settings, Trash2, Edit, CheckCircle, XCircle } from 'lucide-react';
+import { Settings, Trash2, Edit, CheckCircle, XCircle } from 'lucide-react';
 import { InboundTicketDefaultsForm } from '../forms/InboundTicketDefaultsForm';
 import { 
   getInboundTicketDefaults, 
@@ -275,14 +276,12 @@ export function InboundTicketDefaultsManager({ onDefaultsChange }: InboundTicket
         )}
 
         <SettingsRow>
-          <Button
+          <CreateButton
             id="add-defaults-button"
             onClick={() => setShowForm(true)}
             disabled={showForm || !!editingDefaults}
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            {t('inboundDefaults.actions.addDefaults', { defaultValue: 'Add defaults' })}
-          </Button>
+            label={t('inboundDefaults.actions.addDefaults', { defaultValue: 'New defaults' })}
+          />
         </SettingsRow>
       </SettingsSection>
 

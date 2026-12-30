@@ -186,26 +186,22 @@
     }
   },
   "createNew": "Create new ticket",
-  "createButton": "Create support ticket",
+  "createButton": "New support ticket",
   "viewAll": "View all tickets",
   "myTickets": "My tickets",
-  "resetFilters": "Reset",
   "filters": {
     "allStatuses": "All statuses",
     "allClients": "All clients",
     "unknownClient": "Unknown client",
     "unknownContactGroup": "Unknown group",
-    "allTickets": "All tickets",
     "sharedWithMyGroups": "Shared with my groups",
     "allOpen": "All open tickets",
     "allClosed": "All closed tickets",
     "allPriorities": "All priorities",
     "search": "Search tickets and comments...",
-    "button": "Filters",
     "unassigned": "Unassigned",
     "me": "Me",
     "category": "Filter by category",
-    "removeFilterChip": "Remove filter: {{label}}",
     "assignee": "Assignee",
     "allAssignees": "All assignees",
     "responseState": "Response state",
@@ -242,8 +238,7 @@
     "droppedFromLink": "Some filters in this link are not valid and were ignored.",
     "clearFilters": "Clear filters",
     "location": "Location",
-    "requesterLocation": "Requester location",
-    "selectStatus": "Select status"
+    "requesterLocation": "Requester location"
   },
   "create": {
     "title": "Create support ticket",
@@ -388,8 +383,8 @@
     "rowActions": "Actions",
     "openMenu": "Open menu",
     "moreActions": "More actions",
-    "createTemplate": "Create template from ticket",
-    "createWorkflowFromTicket": "Create workflow from ticket",
+    "createTemplate": "New template from ticket",
+    "createWorkflowFromTicket": "New workflow from ticket",
     "printWorkTag": "Print work tag",
     "retry": "Retry",
     "duplicateMultiple": "Duplicate multiple…",
@@ -682,7 +677,7 @@
   },
   "dashboard": {
     "title": "Ticketing dashboard",
-    "addTicket": "Add ticket",
+    "addTicket": "New ticket",
     "shareTooltip": "Print, import and export",
     "exportCsv": "Export CSV",
     "bundledToggle": "Bundled",
@@ -1434,8 +1429,8 @@
       "title": "Categories",
       "sectionDescription": "Sort the tickets of a board by subject. Each category belongs to one board and can have subcategories.",
       "allBoards": "All boards",
-      "filterByBoard": "Filter by board",
       "addCategory": "Add category",
+      "newCategory": "New category",
       "importStandardCategories": "Import from standard categories",
       "copyToBoard": "Copy categories to another board",
       "copyTitle": "Copy categories to another board",
@@ -1449,7 +1444,6 @@
       "enterCategoryName": "Enter category name",
       "selectBoard": "Select a board",
       "displayOrder": "Display order",
-      "enterDisplayOrder": "Enter display order",
       "displayOrderHelp": "Controls the order in which categories appear in dropdown menus throughout the platform. Lower numbers appear first.",
       "boardChangeWarning": "Changing the board for this parent category will also update all its subcategories to the same board.",
       "importTitle": "Import standard categories",
@@ -1727,7 +1721,7 @@
     "placeholder": "Select categories...",
     "searchPlaceholder": "Search categories...",
     "noCategory": "No category",
-    "addNew": "Add new category",
+    "addNew": "New category",
     "itilBadge": "ITIL",
     "categoriesCount_one": "{{count}} category",
     "categoriesCount_other": "{{count}} categories",
@@ -2184,7 +2178,7 @@
   },
   "checklist": {
     "addFailed": "Failed to add checklist item",
-    "addItem": "Add",
+    "addItem": "Add item",
     "addItemPlaceholder": "Add a checklist item",
     "applyTemplate": "Apply template",
     "applyTemplateFailed": "Failed to apply checklist template",
@@ -2416,7 +2410,7 @@
       "documents": "Documents",
       "addOrManageDocuments": "Add or manage documents",
       "clientVisible": "Client visible",
-      "addDocument": "Add a document",
+      "addDocument": "Add document",
       "timeLoggedPerDay": "Time logged per day: {{details}}",
       "team": "Team",
       "billable": "Billable",
@@ -2848,6 +2842,7 @@
         "clients": "Clients"
       },
       "new": "New recurring ticket",
+      "add": "Add recurring ticket",
       "hasFailure": "The latest run failed. Open it to see why.",
       "title": "Recurring tickets",
       "empty": "No recurring tickets here yet.",
@@ -3057,7 +3052,7 @@
     "list": {
       "title": "Ticket templates",
       "new": "New template",
-      "empty": "No ticket templates yet. Open a ticket and choose \"Create template from ticket\", or create one from scratch.",
+      "empty": "No ticket templates yet. Open a ticket and choose \"New template from ticket\", or create one from scratch.",
       "showInactive": "Show inactive",
       "deleted": "Template deleted",
       "deleteTitle": "Delete template",
@@ -3072,8 +3067,7 @@
         "schedules": "Schedules"
       },
       "deleteBlocked": "Used by {{count}} recurring schedule(s). Point them at another template or archive them first.",
-      "allClients": "All clients",
-      "clientFilter": "All clients"
+      "allClients": "All clients"
     },
     "status": {
       "active": "Active",
@@ -3243,7 +3237,6 @@
       "new": "New canned response",
       "showInactive": "Show inactive",
       "searchPlaceholder": "Search name, category or text…",
-      "searchLabel": "Search canned responses",
       "allCategories": "All categories",
       "noResults": "No canned responses match your filters.",
       "empty": "No canned responses yet. Create one to reuse it in ticket replies.",
@@ -3577,8 +3570,7 @@
       "entryType": "Type",
       "eventType": "Event",
       "source": "Source",
-      "actorType": "Actor",
-      "reset": "Reset filters"
+      "actorType": "Actor"
     },
     "columns": {
       "when": "When",
@@ -3720,6 +3712,17 @@
     "unknown": "Other"
   },
   "navigator": {
+    "unread_one": "{{count}} unread",
+    "unread_other": "{{count}} unread",
+    "draft": "Draft",
+    "done": "Done",
+    "follow": "Follow",
+    "unfollow": "Unfollow",
+    "markDone": "Mark done",
+    "reopen": "Reopen",
+    "attentionFailed": "Could not update the conversation. Try again.",
+    "openEmailWarning_one": "{{count}} email conversation on this ticket is still open.",
+    "openEmailWarning_other": "{{count}} email conversations on this ticket are still open.",
     "label": "Conversations",
     "ticket": "Ticket",
     "newConversation": "New conversation",

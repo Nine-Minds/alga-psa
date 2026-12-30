@@ -592,7 +592,7 @@
     "delete": "Löschen",
     "deletePermanently": "Dauerhaft löschen",
     "previewUnavailable": "Vorschau nicht verfügbar",
-    "newDocument": "Neues Dokument",
+    "newDocument": "Dokument hinzufügen",
     "uploadFile": "Datei hochladen",
     "deleteTitle": "Dokument dauerhaft löschen",
     "deleteMessage": "Möchten Sie \"{{name}}\" wirklich dauerhaft aus dem System löschen?\\n\\nDadurch wird die Datei vollständig entfernt und ist nirgendwo mehr verfügbar. Dieser Vorgang kann nicht rückgängig gemacht werden.",
@@ -1573,13 +1573,12 @@
     "showingOfTotal": "{{shown}} von {{total}} angezeigt – tippen Sie zum Eingrenzen",
     "selected": "Ausgewählt",
     "selectedOption": "{{label}} ausgewählt",
-    "useCustomValue": "\"{{value}}\" verwenden",
-    "addNew": "Neu hinzufügen"
+    "useCustomValue": "\"{{value}}\" verwenden"
   },
   "pickers": {
-    "addNewClient": "Neuen Kunden hinzufügen",
+    "addNewClient": "Neuer Kunde",
     "clientsSelectedCount": "{{count}} Kunden",
-    "addNewContact": "Neuen Kontakt hinzufügen",
+    "addNewContact": "Neuer Kontakt",
     "loadingUsers": "Benutzer werden geladen...",
     "errorLoadingUsers": "Fehler beim Laden der Benutzer",
     "searchUsers": "Benutzer suchen...",
@@ -1631,7 +1630,7 @@
   "serviceTypeSelect": {
     "placeholder": "Servicetyp auswählen ...",
     "newNamePlaceholder": "Name des neuen Servicetyps ...",
-    "addNew": "Neuen Servicetyp hinzufügen",
+    "addNew": "Neuer Servicetyp",
     "deleteTitle": "Servicetyp löschen",
     "deleteConfirm": "Möchten Sie diesen Servicetyp wirklich löschen? Dies kann nicht rückgängig gemacht werden.",
     "errors": {
@@ -1792,7 +1791,6 @@
       "returnLink": "Zu AlgaPSA zurückkehren"
     },
     "descriptions": {
-      "emailLogs": "Überprüfen Sie ausgehende E-Mail-Aktivitäten und beheben Sie Probleme bei der Zustellung von Benachrichtigungen.",
       "accountManagement": "Verwalten Sie Ihren Tarif, Ihre Lizenzen, Add-ons und Zahlungsdaten."
     }
   },
@@ -2005,8 +2003,7 @@
     "skip": "Diesen Eintrag überspringen",
     "rename": "Mit einem anderen Namen importieren",
     "newNamePlaceholder": "Neuen Namen eingeben",
-    "reorder": "Mit einer anderen Reihenfolge importieren",
-    "newOrderPlaceholder": "Neue Reihenfolge eingeben"
+    "reorder": "Mit einer anderen Reihenfolge importieren"
   },
   "tags": {
     "editTitle": "Tag bearbeiten",
@@ -2072,6 +2069,7 @@
     },
     "actions": {
       "removeTag": "Tag {{tag}} entfernen",
+      "addTag": "Tag hinzufügen",
       "saving": "..."
     },
     "errors": {
@@ -2146,7 +2144,16 @@
     "mixed": "Teilweise aktiviert",
     "empty": "Keine E-Mail-Benachrichtigungskategorien verfügbar."
   },
+  "listToolbar": {
+    "filters": "Filter",
+    "removeFilter": "Filter entfernen: {{label}}"
+  },
   "listViews": {
+    "columnChooser": {
+      "title": "Spalten",
+      "moveUp": "{{column}} nach oben verschieben",
+      "moveDown": "{{column}} nach unten verschieben"
+    },
     "defaultView": "Standardansicht",
     "unsavedChanges": "Diese Ansicht hat ungespeicherte Änderungen",
     "searchPlaceholder": "Ansichten durchsuchen",
@@ -2674,7 +2681,10 @@
     "workflow": "Zurück zum Workflow",
     "workflowEvents": "Zurück zu den Ereignissen",
     "deadLetter": "Zurück zur Dead-Letter-Liste",
-    "tasks": "Zurück zu den Aufgaben"
+    "tasks": "Zurück zu den Aufgaben",
+    "accountingIntegrations": "Zurück zu den Buchhaltungsintegrationen",
+    "telephonyProviders": "Zurück zu den Telefonieanbietern",
+    "integrationProviders": "Zurück zu Google und Microsoft"
   },
   "treeSelect": {
     "includeCategory": "Kategorie einschließen",

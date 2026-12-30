@@ -92,6 +92,19 @@ describe('Stripe payments webhook routes', () => {
     expect(await res.json()).toMatchObject({ received: true, processed: false, error: 'Processing failed (logged)' });
   });
 
+  it('asks Stripe to retry a failed ACH delivery and acknowledges it after recovery', async () => {
+    processWebhookEvent.mockResolvedValueOnce({ success: false, paymentRecorded: false });
+    const raw = JSON.stringify({
+      id: 'evt_bank', object: 'event', type: 'charge.failed',
+      data: { object: { id: 'ch_bank', payment_method_details: { type: 'us_bank_account' } } },
+    });
+    const first = await tenantPOST(req(raw, SECRETS[A]), tenantCtx(A));
+    expect(first.status).toBe(503);
+    const retry = await tenantPOST(req(raw, SECRETS[A]), tenantCtx(A));
+    expect(retry.status).toBe(200);
+    expect(await retry.json()).toMatchObject({ processed: true });
+  });
+
   it.each(['legacy', 'tenant'])('requests redelivery of an unresolved async Checkout failure on the %s route', async (route) => {
     processWebhookEvent.mockResolvedValueOnce({ success: false, paymentRecorded: false });
     const request = req(body({ tenant_id: A }, 'checkout.session.async_payment_failed'), SECRETS[A]);

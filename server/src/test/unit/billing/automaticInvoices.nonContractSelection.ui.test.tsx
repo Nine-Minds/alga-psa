@@ -25,6 +25,7 @@ vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 vi.mock('@alga-psa/ui/components/DataTable', () => ({
@@ -222,6 +223,9 @@ const cloneMember = (
     },
   },
 });
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('AutomaticInvoices non-contract selection UI', () => {
   const getAvailableRecurringDueWorkMock = vi.spyOn(billingAndTaxActions, 'getAvailableRecurringDueWork');
