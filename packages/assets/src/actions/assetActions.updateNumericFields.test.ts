@@ -205,10 +205,8 @@ const h = vi.hoisted(() => {
     }
 
     then(resolve: (value: any) => void, reject?: (reason: unknown) => void) {
-      let rows = this.detached();
-      if (this.rowOffset) rows = rows.slice(this.rowOffset);
-      if (this.rowLimit !== undefined) rows = rows.slice(0, this.rowLimit);
-      return Promise.resolve(rows).then(resolve, reject);
+      // detached applies both offset and limit, including on later pages.
+      return Promise.resolve(this.detached()).then(resolve, reject);
     }
 
     catch(onReject: (reason: unknown) => any) {
@@ -493,6 +491,15 @@ describe('getAsset returns the normalised Asset (alga0002283 root cause)', () =>
     expect(result.asset.asset_id).toBe(ASSET_ID);
     expect(result.asset.group).toBeNull();
     expect(h.authorizedGroupSummary).toHaveBeenCalledWith(h.knexMock, TENANT, h.mockUser, ASSET_ID);
+  });
+
+  it('pages unrestricted inventory at the SQL offset and enriches only the requested rows', async () => {
+    for (let i = 0; i < 150; i++) seedAsset({ asset_id: 'asset-' + i });
+    const result = await listAssets({ page: 6, limit: 25, include_extension_data: true });
+    expect(result).toMatchObject({ total: 150, asset_type_counts: { network_device: 150 } });
+    const expected = Array.from({ length: 25 }, (_, i) => 'asset-' + (125 + i));
+    expect('assets' in result && result.assets.map(row => row.asset_id)).toEqual(expected);
+    expect(h.authorizedGroupSummaries).toHaveBeenCalledWith(h.knexMock, TENANT, h.mockUser, expected);
   });
 
   it('keeps listed assets visible while suppressing denied batch group summaries', async () => {

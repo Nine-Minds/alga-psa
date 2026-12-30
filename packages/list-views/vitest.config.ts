@@ -13,6 +13,7 @@ export default defineConfig({
     alias: [
       // Resolve sibling packages to source so tests never read a stale dist/.
       { find: /^@alga-psa\/ui(.*)$/, replacement: path.resolve(__dirname, '../ui/src$1') },
+      { find: '@alga-psa/predicates', replacement: path.resolve(__dirname, '../predicates/src/index.ts') },
       { find: '@alga-psa/types', replacement: path.resolve(__dirname, '../types/src') },
       { find: /^@alga-psa\/list-views(.*)$/, replacement: path.resolve(__dirname, 'src$1') },
       {

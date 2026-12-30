@@ -4,7 +4,14 @@ import { choiceParam, flagParam, textListParam, textParam, type ListParams, type
 import { createAssetListViewAdapter, DEFAULT_ASSET_LIST_SORT, type AssetListLiveState } from './assetListViewAdapter';
 
 /** What the page and the asset list agree on, so that the server loads the rows the list then asks for. */
-export interface AssetListValues {
+export const ASSET_TEXT_FILTERS = [
+  'name', 'asset_tag', 'serial_number', 'manufacturer', 'model', 'location', 'contact_name', 'group', 'details', 'os',
+] as const;
+
+export interface AssetListValues extends Record<typeof ASSET_TEXT_FILTERS[number], string> {
+  held_by: string;
+  coverage: '' | NonNullable<AssetListViewFilters['coverage']>;
+  patching: '' | NonNullable<AssetListViewFilters['patching']>;
   sourceId: string;
   status: string[];
   /** Offered while one client is in scope: a group belongs to a client. */
@@ -22,11 +29,15 @@ export interface AssetListValues {
   clientId: string;
 }
 
-export const DEFAULT_ASSET_PAGE_SIZE = 10;
+export const DEFAULT_ASSET_PAGE_SIZE = 25;
 
 const RMM_MANAGED = ['managed', 'unmanaged'];
 
 export const ASSET_LIST_PARAMS: ListParams<AssetListValues> = {
+  ...Object.fromEntries(ASSET_TEXT_FILTERS.map(key => [key, textParam])) as Record<typeof ASSET_TEXT_FILTERS[number], typeof textParam>,
+  held_by: textParam,
+  coverage: choiceParam(['', 'covered', 'expired', 'missing']),
+  patching: choiceParam(['', 'failed', 'pending', 'current', 'missing']),
   sourceId: textParam,
   status: textListParam,
   groupId: textParam,
@@ -42,6 +53,10 @@ export const ASSET_LIST_PARAMS: ListParams<AssetListValues> = {
 };
 
 export const NO_ASSET_FILTERS: AssetListValues = {
+  ...Object.fromEntries(ASSET_TEXT_FILTERS.map(key => [key, ''])) as Record<typeof ASSET_TEXT_FILTERS[number], string>,
+  held_by: '',
+  coverage: '',
+  patching: '',
   sourceId: '',
   status: [],
   groupId: '',
@@ -57,17 +72,20 @@ export const NO_ASSET_FILTERS: AssetListValues = {
 };
 
 export function assetListValues(filters: AssetListViewFilters): AssetListValues {
+  const { statuses, types, clientIds, agentStatuses, rmmManaged, ...columns } = filters;
   return {
     ...NO_ASSET_FILTERS,
-    status: filters.statuses ?? [],
-    type: filters.types ?? [],
-    clientId: filters.clientIds?.[0] ?? '',
-    agent: [...(filters.agentStatuses ?? []), ...(filters.rmmManaged ?? [])],
+    ...columns,
+    status: statuses ?? [],
+    type: types ?? [],
+    clientId: clientIds?.[0] ?? '',
+    agent: [...(agentStatuses ?? []), ...(rmmManaged ?? [])],
   };
 }
 
-export function toAssetViewFilters({ status, type, clientId, agent }: AssetListValues): AssetListViewFilters {
+export function toAssetViewFilters({ status, type, clientId, agent, ...columns }: AssetListValues): AssetListViewFilters {
   return {
+    ...Object.fromEntries(Object.entries(columns).filter(([, value]) => Boolean(value))),
     statuses: status,
     types: type,
     clientIds: clientId ? [clientId] : [],
@@ -89,14 +107,20 @@ export function openAssetList(view: ListViewSummary<AssetListViewFilters> | null
 export function assetListQuery({ search, values, sort, page, pageSize }: Omit<ListState<unknown>, 'values'> & { values: Partial<AssetListValues> }): AssetQueryParams {
   const { sourceId, status, type, clientId, agent, groupId, ownership, custody, audit, holderKind, overdue, acceptance } = { ...NO_ASSET_FILTERS, ...values };
   const managed = agent.filter((value) => RMM_MANAGED.includes(value));
-  const agentStatus = agent.find((value) => !RMM_MANAGED.includes(value));
+  const agentStatuses = agent.filter((value) => !RMM_MANAGED.includes(value));
   return {
     search: search.trim() || undefined,
     source_id: sourceId.trim() || undefined,
-    status: status[0],
+    status: status.length === 1 ? status[0] : undefined,
+    statuses: status.length > 1 ? status : undefined,
+    column_filters: Object.fromEntries(([...ASSET_TEXT_FILTERS, 'held_by', 'coverage', 'patching'] as const).flatMap(key => {
+      const value = values[key];
+      return typeof value === 'string' && value.trim() ? [[key, value.trim()]] : [];
+    })),
     asset_types: type.length > 0 ? type : undefined,
     client_id: clientId || undefined,
-    agent_status: agentStatus as AssetQueryParams['agent_status'],
+    agent_status: agentStatuses.length === 1 ? agentStatuses[0] as AssetQueryParams['agent_status'] : undefined,
+    agent_statuses: agentStatuses.length > 1 ? agentStatuses : undefined,
     rmm_managed: managed.length === 1 ? managed[0] === 'managed' : undefined,
     group_id: groupId || undefined,
     ownership: ownership || undefined,
@@ -108,6 +132,7 @@ export function assetListQuery({ search, values, sort, page, pageSize }: Omit<Li
     checkout_acceptance_state: acceptance || undefined,
     // Patch/OS state lives on the per-type extension row.
     include_extension_data: true,
+    inventory_only: true,
     sort_by: sort?.by,
     sort_direction: sort?.direction,
     page,

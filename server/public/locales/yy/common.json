@@ -1907,6 +1907,7 @@
     }
   },
   "dataTable": {
+    "filterColumn": "〖Ƒīŀŧḗř {{name}} ······〗",
     "columnsHidden_one": "〖{{count}} ƈȯŀŭḿƞ ħīḓḓḗƞ. ··········〗",
     "columnsHidden_other": "〖{{count}} ƈȯŀŭḿƞş ħīḓḓḗƞ. ··········〗",
     "showAll": "〖Şħȯẇ ȧŀŀ ····〗",

@@ -8,10 +8,12 @@ import { withDataAutomationId } from '@alga-psa/ui/ui-reflection/withDataAutomat
 import { useClientDrawer } from '@alga-psa/ui';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { Card } from '@alga-psa/ui/components/Card';
+import { TableColumnChooser, TableColumnFilter } from '@alga-psa/ui/components/TableColumnControls';
+import { osLabel } from '../lib/assetSignals';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { CustodyBadge, useCustodyBadges } from './custody/CustodyBadge';
 import { RmaBadge, useRmaBadges } from './warranty/RmaBadge';
-import { AssetAgentCell, AssetCoverageCell, AssetIdentityMeta, AssetPatchingCell } from './assetListCells';
+import { AssetAgentCell, AssetCoverageCell, AssetPatchingCell } from './assetListCells';
 import ClientNameCell from '@alga-psa/ui/components/ClientNameCell';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
@@ -81,7 +83,7 @@ import {
   tabToPanelParam,
   type AssetDrawerServerData,
 } from './AssetDetailDrawer.types';
-import { Monitor, Server, Smartphone, Printer, Network, Boxes, Clock, AlertTriangle, TrendingUp, Filter, MoreVertical, ChevronDown, RefreshCw, X, Settings2, Trash2, MapPin, CircleDot, UserPlus, LogIn, LogOut, Plus } from 'lucide-react';
+import { Monitor, Server, Smartphone, Printer, Network, Boxes, Clock, AlertTriangle, TrendingUp, MoreVertical, ChevronDown, RefreshCw, X, Settings2, Trash2, MapPin, CircleDot, UserPlus, LogIn, LogOut, Plus } from 'lucide-react';
 import { MAX_LABELS_PER_REQUEST } from '@alga-psa/types';
 import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
 import {
@@ -120,6 +122,7 @@ import {
 } from '../lib/assetListViewAdapter';
 import {
   ASSET_LIST_PARAMS,
+  ASSET_TEXT_FILTERS,
   assetListQuery,
   assetListValues,
   DEFAULT_ASSET_PAGE_SIZE,
@@ -140,10 +143,11 @@ interface AssetDashboardClientProps {
 const DEFAULT_VISIBLE_ASSET_COLUMNS = [
   'select',
   'name',
+  'client_name',
+  'asset_type',
   'agent',
   'patching',
   'coverage',
-  'client_name',
   'location',
   'actions',
 ] as const satisfies readonly ColumnKey[];
@@ -151,6 +155,8 @@ const DEFAULT_VISIBLE_ASSET_COLUMNS = [
 type ColumnKey =
   | 'select'
   | 'name'
+  | 'os'
+  | 'serial_number'
   | 'asset_tag'
   | 'asset_type'
   | 'details'
@@ -173,6 +179,19 @@ type ColumnKey =
   | 'import_source'
   | 'location'
   | 'actions';
+
+const columnFilters = {
+  name: 'name', asset_tag: 'asset_tag', serial_number: 'serial_number', asset_type: 'type',
+  details: 'details', os: 'os', status: 'status', agent: 'agent', agent_status: 'agent',
+  patching: 'patching', coverage: 'coverage', client_name: 'clientId', contact_name: 'contact_name',
+  held_by: 'held_by', due: 'overdue', manufacturer: 'manufacturer', model: 'model',
+  group: 'group', import_source: 'sourceId', location: 'location',
+} satisfies Record<Exclude<ColumnKey, 'select' | 'actions'>, keyof AssetListValues>;
+
+function operatingSystem(asset: Asset) {
+  const device = asset.workstation ?? asset.server ?? asset.mobile_device;
+  return osLabel(device?.os_type, device?.os_version);
+}
 
 /**
  * Status badge tone per lifecycle kind. Full class strings on purpose —
@@ -225,6 +244,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
 
   const [assetTypeCounts, setAssetTypeCounts] = useState(initialAssets.asset_type_counts);
   const [maintenanceSummaries, setMaintenanceSummaries] = useState<Record<string, ClientMaintenanceSummary>>({});
+  const [showMaintenance, setShowMaintenance] = useState(false);
   const [maintenanceLoading, setMaintenanceLoading] = useState(false);
 
   const { address: openedAddress, views: loadedViews, hasFilters: openedWithFilters } = useOpenedListViews(initialListViews, ASSET_LIST_PARAMS);
@@ -237,7 +257,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
     Object.keys(opened.columnVisibility ?? {}) as ColumnKey[],
     DEFAULT_VISIBLE_ASSET_COLUMNS,
   ));
-  const [columnSizing, setColumnSizing] = useState<Record<string, number> | undefined>(opened.columnSizing);
+  const [columnSizing, setColumnSizing] = useState<Record<string, number>>(opened.columnSizing ?? {});
   const [selectedAssetIds, setSelectedAssetIds] = useState<string[]>([]);
   const [isPrintLabelsOpen, setIsPrintLabelsOpen] = useState(false);
   const [isBulkStatusOpen, setIsBulkStatusOpen] = useState(false);
@@ -248,7 +268,8 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
   // F075: grouping only makes sense inside one client, like assignment.
   const [isBulkGroupOpen, setIsBulkGroupOpen] = useState(false);
   /** Undefined until they are loaded for the first time. */
-  const [loadedGroups, setLoadedGroups] = useState<AssetGroup[]>();
+  const [groupResult, setGroupResult] = useState<{ clientId: string; groups: AssetGroup[] }>();
+  const loadedGroups = groupResult?.groups;
   const clientGroups = loadedGroups ?? NO_GROUPS;
   const [bulkGroupId, setBulkGroupId] = useState<string>('');
   const [newGroupName, setNewGroupName] = useState('');
@@ -300,10 +321,10 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
   // The checkout filters are offered with the flag. While that is still loading they hold on to what
   // the address asks for.
   const offersCheckoutFilters = checkoutEnabled
-    || (checkoutFlag.loading && ['holderKind', 'overdue', 'acceptance'].some((key) => openedAddress.has(key)));
+    || (checkoutFlag.loading && ['holderKind', 'held_by', 'overdue', 'acceptance'].some((key) => openedAddress.has(key)));
   // F075: only offered once the list is narrowed to one client, because a group belongs to a client.
   const offersGroups = clientGroups.length > 0
-    || (loadedGroups === undefined && openedAddress.has('groupId') && openedAddress.has('clientId'));
+    || (loadedGroups === undefined && (Boolean(opened.state.values.groupId) || (openedAddress.has('groupId') && openedAddress.has('clientId'))));
   const auditOptions = [
     { value: '', label: t('assetDashboardClient.filters.audit.any', { defaultValue: 'Any audit result' }) },
     { value: 'present', label: t('assetDashboardClient.filters.audit.present', { defaultValue: 'Last audit: present' }) },
@@ -312,6 +333,18 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
     { value: 'stale90', label: t('assetDashboardClient.filters.audit.stale', { defaultValue: 'Not audited in 90 days' }) },
   ] as const;
 
+  const textLabels = {
+    name: t('assetDashboardClient.table.name', { defaultValue: 'Name' }),
+    asset_tag: t('assetDashboardClient.table.tag', { defaultValue: 'Tag' }),
+    serial_number: t('assetDashboardClient.table.serialNumber', { defaultValue: 'Serial number' }),
+    manufacturer: t('assetDashboardClient.table.manufacturer', { defaultValue: 'Manufacturer' }),
+    model: t('assetDashboardClient.table.model', { defaultValue: 'Model' }),
+    location: t('assetDashboardClient.table.location', { defaultValue: 'Location' }),
+    contact_name: t('assetDashboardClient.table.assignedTo', { defaultValue: 'Assigned to' }),
+    group: t('assetDashboardClient.table.groupName', { defaultValue: 'Group name' }),
+    details: t('assetDashboardClient.table.details', { defaultValue: 'Details' }),
+    os: t('assetDashboardClient.table.os', { defaultValue: 'Operating system' }),
+  };
   const list = useListController({
     id: 'assets',
     search: {
@@ -357,6 +390,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
         all: '',
       }),
       ...(offersCheckoutFilters ? [
+        textFilter({ key: 'held_by', name: t('assetDashboardClient.table.heldBy', { defaultValue: 'Held by' }) }),
         selectFilter({
           key: 'holderKind',
           name: t('checkoutLedger.columns.holder', { defaultValue: 'Holder' }),
@@ -402,6 +436,26 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
           ...agentStatusOptions.map(({ value }) => ({ value, label: getAgentStatusLabel(value) })),
           { value: 'managed', label: t('assetDashboardClient.filters.rmmManaged.managed', { defaultValue: 'RMM managed' }) },
           { value: 'unmanaged', label: t('assetDashboardClient.filters.rmmManaged.unmanaged', { defaultValue: 'Not managed' }) },
+        ],
+      }),
+      ...ASSET_TEXT_FILTERS.map(key => textFilter({ key, name: textLabels[key] })),
+      selectFilter({
+        key: 'coverage', name: t('assetDashboardClient.table.coverage', { defaultValue: 'Coverage' }), all: '',
+        options: [
+          { value: '', label: t('assetDashboardClient.filters.anyCoverage', { defaultValue: 'Any coverage' }) },
+          { value: 'covered', label: t('assetDashboardClient.filters.covered', { defaultValue: 'Under warranty' }) },
+          { value: 'expired', label: t('assetDashboardClient.filters.expired', { defaultValue: 'Expired' }) },
+          { value: 'missing', label: t('assetCells.coverage.noWarrantyDate', { defaultValue: 'no warranty date' }) },
+        ],
+      }),
+      selectFilter({
+        key: 'patching', name: t('assetDashboardClient.table.patching', { defaultValue: 'Patching' }), all: '',
+        options: [
+          { value: '', label: t('assetDashboardClient.filters.anyPatch', { defaultValue: 'Any patch state' }) },
+          { value: 'failed', label: t('assetDashboardClient.filters.failed', { defaultValue: 'Failed' }) },
+          { value: 'pending', label: t('assetDashboardClient.filters.pending', { defaultValue: 'Pending' }) },
+          { value: 'current', label: t('assetDashboardClient.filters.current', { defaultValue: 'Up to date' }) },
+          { value: 'missing', label: t('assetDashboardClient.filters.noPatchData', { defaultValue: 'No patch data' }) },
         ],
       }),
       clientFilter({ key: 'clientId', name: t('assetDashboardClient.filters.client.placeholder', { defaultValue: 'Client' }) }),
@@ -522,36 +576,24 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
   usePageCreateShortcut(triggerQuickAdd);
   useCatalogShortcut('assets.commandPalette', assetCommandPaletteShortcut);
 
-  const assetsByClient = useMemo(() => {
-    return assets.reduce((acc, asset) => {
-      if (!asset.client_id) return acc;
-      if (!acc[asset.client_id]) acc[asset.client_id] = [];
-      acc[asset.client_id].push(asset);
-      return acc;
-    }, {} as Record<string, Asset[]>);
-  }, [assets]);
-
-
-
   useEffect(() => {
-    async function loadMaintenanceSummaries() {
-      setMaintenanceLoading(true);
+    if (!showMaintenance) return;
+    let cancelled = false;
+    const clientIds = [...new Set(assets.map(asset => asset.client_id).filter((id): id is string => Boolean(id)))];
+    setMaintenanceLoading(true);
+    void (async () => {
       try {
-        const clientIds = Object.keys(assetsByClient);
-        if (clientIds.length === 0) {
-          setMaintenanceSummaries({});
-        } else {
-          const summaries = unwrapAssetActionResult(await getClientMaintenanceSummaries(clientIds));
-          setMaintenanceSummaries(summaries);
-        }
+        const summaries = clientIds.length ? unwrapAssetActionResult(await getClientMaintenanceSummaries(clientIds)) : {};
+        if (!cancelled) setMaintenanceSummaries(summaries);
       } catch (error) {
+        if (!cancelled) setMaintenanceSummaries({});
         console.error('Error loading maintenance summaries:', error);
+      } finally {
+        if (!cancelled) setMaintenanceLoading(false);
       }
-      setMaintenanceLoading(false);
-    }
-
-    void loadMaintenanceSummaries();
-  }, [assetsByClient]);
+    })();
+    return () => { cancelled = true; };
+  }, [assets, showMaintenance]);
 
   const maintenanceStats = useMemo(() => {
     return Object.values(maintenanceSummaries).reduce(
@@ -565,10 +607,9 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
     );
   }, [maintenanceSummaries]);
 
-  const filteredCount = totalAssets;
-  const isAllSelected = filteredCount > 0 && assets.every(asset => selectedAssetIds.includes(asset.asset_id));
-  const isIndeterminate = selectedAssetIds.length > 0 && !isAllSelected;
   const selectedAssetIdSet = useMemo(() => new Set(selectedAssetIds), [selectedAssetIds]);
+  const isAllSelected = assets.length > 0 && assets.every(asset => selectedAssetIdSet.has(asset.asset_id));
+  const isIndeterminate = !isAllSelected && assets.some(asset => selectedAssetIdSet.has(asset.asset_id));
 
   const rangeSelect = useRangeSelection<Asset>({
     items: assets,
@@ -584,11 +625,11 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
   useEffect(() => {
     setSelectedAssetClientIds((prev) => {
       const next: Record<string, string> = {};
+      const pageClients = new Map(assets.map(asset => [asset.asset_id, asset.client_id]));
       let changed = false;
       for (const id of selectedAssetIds) {
         const known = prev[id];
-        const loaded = assets.find((asset) => asset.asset_id === id);
-        const clientId = loaded?.client_id ?? known;
+        const clientId = pageClients.get(id) ?? known;
         if (clientId) next[id] = clientId;
         if (clientId !== known) changed = true;
       }
@@ -616,11 +657,11 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
 
   const toggleSelectAll = useCallback(() => {
     setSelectedAssetIds(prev => {
-      if (isAllSelected) {
-        return [];
-      }
       const ids = new Set(prev);
-      assets.forEach(asset => ids.add(asset.asset_id));
+      for (const asset of assets) {
+        if (isAllSelected) ids.delete(asset.asset_id);
+        else ids.add(asset.asset_id);
+      }
       return Array.from(ids);
     });
   }, [assets, isAllSelected]);
@@ -792,13 +833,13 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
   useEffect(() => {
     const clientId = singleClientSelectionId ?? filteredClientId;
     if (!clientId) {
-      setLoadedGroups([]);
+      setGroupResult(undefined);
       return;
     }
     let mounted = true;
     void (async () => {
       const result = await listAssetGroups(clientId);
-      if (mounted) setLoadedGroups(Array.isArray(result) ? result : []);
+      if (mounted) setGroupResult({ clientId, groups: Array.isArray(result) ? result : [] });
     })();
     return () => {
       mounted = false;
@@ -809,10 +850,12 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
   // filter picked and then orphaned by clearing the selection kept filtering
   // the list from a control nobody could see.
   useEffect(() => {
-    if (groupFilter && loadedGroups && !loadedGroups.some((group) => group.group_id === groupFilter)) {
+    const clientId = singleClientSelectionId ?? filteredClientId;
+    if (groupFilter && (!clientId || (groupResult?.clientId === clientId &&
+      !groupResult.groups.some((group) => group.group_id === groupFilter)))) {
       setFilter('groupId', '');
     }
-  }, [loadedGroups, groupFilter, setFilter]);
+  }, [groupResult, singleClientSelectionId, filteredClientId, groupFilter, setFilter]);
 
   /** The kind the bulk dialog would put the selection into. */
   const bulkTargetKind: AssetGroupKind = bulkGroupId
@@ -1009,29 +1052,13 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
     return t('assetDashboardClient.details.noDetails', { defaultValue: 'No details available' });
   }, [t]);
 
-  // F021: the filter list and the bulk dialog read the tenant's
-  // asset_statuses registry instead of three hardcoded slugs.
-  // One reading of a slug across every surface: the registry label wins and
-  // only an untouched builtin is translated, so a renamed status reads the
-  // same here, in the drawer and on the details page.
-  const toggleColumn = useCallback((key: ColumnKey) => {
-    setVisibleColumnIds(prev => {
-      if (prev.includes(key)) {
-        if (prev.length === 3) {
-          return prev; // keep minimum columns visible
-        }
-        return prev.filter(id => id !== key);
-      }
-      return [...prev, key];
-    });
-  }, []);
-
   const custodyBadges = useCustodyBadges(useMemo(() => assets.map((a) => a.asset_id), [assets]));
   const rmaBadges = useRmaBadges(useMemo(() => assets.map((a) => a.asset_id), [assets]));
 
   const baseColumnLibrary: Record<ColumnKey, ColumnDefinition<Asset>> = useMemo(() => ({
     select: {
       dataIndex: 'select',
+      sortable: false,
       title: (
         <div
           onClick={(event) => event.stopPropagation()}
@@ -1050,7 +1077,6 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
           />
         </div>
       ),
-      sortable: false,
       render: (_: unknown, record: Asset) => {
         const isChecked = rangeSelect.isSelected(record.asset_id);
         return (
@@ -1097,9 +1123,10 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
     name: {
       dataIndex: 'name',
       keep: 'always',
+      width: '205px',
       title: t('assetDashboardClient.table.name', { defaultValue: 'Name' }),
       render: (_value: unknown, record: Asset) => (
-        <div className="max-w-[240px] truncate" title={record.name}>
+        <div className="truncate" title={record.name}>
           <button
             type="button"
             className="font-medium text-primary-600 hover:text-primary-700 hover:underline transition-colors block w-full truncate text-left"
@@ -1122,36 +1149,41 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
           >
             <span className="truncate block">{record.name}</span>
           </button>
-          <AssetIdentityMeta
-            asset={record}
-            typeLabel={getAssetTypeLabel(record.asset_type)}
-            typeIcon={getAssetTypeIcon(record.asset_type)}
-          />
           <CustodyBadge id={`asset-custody-badge-${record.asset_id}`} badge={custodyBadges.get(record.asset_id)} />
           <RmaBadge id={`asset-rma-badge-${record.asset_id}`} badge={rmaBadges.get(record.asset_id)} />
         </div>
       )
     },
+    serial_number: {
+      dataIndex: 'serial_number',
+      title: textLabels.serial_number,
+      render: (value: unknown) => <span className="font-mono">{String(value || '—')}</span>
+    },
+    os: {
+      dataIndex: 'os',
+      title: textLabels.os,
+      width: '220px',
+      render: (_: unknown, record: Asset) => operatingSystem(record) ?? '—'
+    },
     agent: {
+      id: 'agent',
       dataIndex: 'agent_status',
       keep: 2,
       title: t('assetDashboardClient.table.agent', { defaultValue: 'Agent' }),
-      render: (_: unknown, record: Asset) => <AssetAgentCell asset={record} now={Date.now()} />
+      render: (_: unknown, record: Asset) => <AssetAgentCell compact asset={record} now={Date.now()} />
     },
     patching: {
       dataIndex: 'patching',
       keep: 9,
       title: t('assetDashboardClient.table.patching', { defaultValue: 'Patching' }),
-      sortable: false,
-      render: (_: unknown, record: Asset) => <AssetPatchingCell asset={record} now={Date.now()} />
+      render: (_: unknown, record: Asset) => <AssetPatchingCell compact asset={record} now={Date.now()} />
     },
     coverage: {
       dataIndex: 'coverage',
       keep: 8,
       title: t('assetDashboardClient.table.coverage', { defaultValue: 'Coverage' }),
-      sortable: false,
       render: (_: unknown, record: Asset) => (
-        <AssetCoverageCell asset={record} now={Date.now()} statuses={assetStatuses} />
+        <AssetCoverageCell compact asset={record} now={Date.now()} statuses={assetStatuses} />
       )
     },
     asset_tag: {
@@ -1168,7 +1200,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
       title: t('assetDashboardClient.table.type', { defaultValue: 'Type' }),
       render: (value: string) => (
         <div className="flex items-center gap-2">
-          <div className="p-1.5 bg-gray-50 rounded-lg border border-gray-100">
+          <div className="shrink-0">
             {getAssetTypeIcon(value)}
           </div>
           <span className="text-sm font-medium text-gray-700">
@@ -1181,7 +1213,6 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
       dataIndex: 'details',
       keep: 16,
       title: t('assetDashboardClient.table.details', { defaultValue: 'Details' }),
-      sortable: false,
       render: (_: unknown, record: Asset) => (
         <span className="text-sm text-gray-600">{renderAssetDetails(record)}</span>
       )
@@ -1208,7 +1239,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
     agent_status: {
       dataIndex: 'agent_status',
       keep: 2,
-      title: t('assetDashboardClient.table.agent', { defaultValue: 'Agent' }),
+      title: t('assetDashboardClient.table.agentStatus', { defaultValue: 'Agent status' }),
       render: (_: unknown, record: Asset) => {
         // Only show for RMM-managed assets
         if (!record.rmm_provider || !record.rmm_device_id) {
@@ -1257,7 +1288,6 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
       dataIndex: 'held_by',
       keep: 4,
       title: t('assetDashboardClient.table.heldBy', { defaultValue: 'Held by' }),
-      sortable: false,
       render: (_: unknown, record: Asset) => {
         if (!record.holder_kind || !record.holder_id) {
           return <span className="text-sm text-[rgb(var(--color-text-500))]">{t('common.states.none', { defaultValue: 'None' })}</span>;
@@ -1294,7 +1324,6 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
       dataIndex: 'due',
       keep: 5,
       title: t('assetDashboardClient.table.due', { defaultValue: 'Due' }),
-      sortable: false,
       render: (_: unknown, record: Asset) => {
         const checkout = record.open_checkout;
         const due = checkout ? formatExpectedCheckinDate(checkout.expected_checkin_at) : null;
@@ -1317,7 +1346,6 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
       dataIndex: 'group',
       keep: 14,
       title: t('assetDashboardClient.table.group', { defaultValue: 'Group' }),
-      sortable: false,
       render: (_: unknown, record: Asset) => (
         <span className="text-sm font-medium text-gray-700">
           {record.group?.name || t('common.states.none', { defaultValue: 'None' })}
@@ -1328,7 +1356,6 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
       dataIndex: 'import_source',
       keep: 15,
       title: t('assetDashboardClient.table.importSource', { defaultValue: 'Import source' }),
-      sortable: false,
       render: (_: unknown, record: Asset) => {
         const sources = record.import_sources ?? [];
         if (sources.length === 0) {
@@ -1390,9 +1417,9 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
       )
     },
     actions: {
+      sortable: false,
       dataIndex: 'actions',
       title: t('assetDashboardClient.table.actions', { defaultValue: 'Actions' }),
-      sortable: false,
       render: (_: unknown, record: Asset) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -1448,6 +1475,8 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
     }
   }), [
     t,
+    textLabels.serial_number,
+    textLabels.os,
     isAllSelected,
     isIndeterminate,
     rangeSelect,
@@ -1484,20 +1513,30 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
     });
   }, [checkoutEnabled, loadedViews]);
 
-  const columns: ColumnDefinition<Asset>[] = useMemo(() => {
-    return visibleColumnIds.filter((key) => columnLibrary[key]).map((key) => columnLibrary[key]);
-  }, [visibleColumnIds, columnLibrary]);
+  const allColumnIds = useMemo(() => Object.keys(columnLibrary) as ColumnKey[], [columnLibrary]);
+  const defaultColumns = useMemo(() => {
+    const keys: ColumnKey[] = [...DEFAULT_VISIBLE_ASSET_COLUMNS];
+    if (checkoutEnabled) keys.splice(keys.indexOf('client_name') + 1, 0, 'held_by', 'due');
+    return keys;
+  }, [checkoutEnabled]);
+  const configurable = useMemo(() => allColumnIds.filter(key => key !== 'select' && key !== 'actions'), [allColumnIds]);
+  const visible = useMemo(() => {
+    const chosen = visibleColumnIds.filter((key): key is typeof configurable[number] =>
+      key !== 'select' && key !== 'actions' && configurable.includes(key));
+    return chosen.length ? chosen : ['name'] as const;
+  }, [visibleColumnIds, configurable]);
+  const ordered = useMemo<ColumnKey[]>(() => ['select', ...visible, 'actions'], [visible]);
+  const columns = useMemo(() => ordered.map(key => columnLibrary[key]), [ordered, columnLibrary]);
+  const filtersByKey = new Map(list.filters.map(bound => [bound.filter.key, bound]));
 
   // ── Named list views ──────────────────────────────────────────────────────
-  const allColumnIds = useMemo(() => Object.keys(columnLibrary) as ColumnKey[], [columnLibrary]);
-
   const listViewLive = useMemo<AssetListLiveState>(() => ({
     filters: toAssetViewFilters(list.query.values),
     sort: list.query.sort ?? DEFAULT_ASSET_LIST_SORT,
     pageSize: list.query.pageSize,
     columnSizing,
-    ...assetColumnsToView(visibleColumnIds, allColumnIds),
-  }), [list.query, columnSizing, visibleColumnIds, allColumnIds]);
+    ...assetColumnsToView(ordered, allColumnIds),
+  }), [list.query, columnSizing, ordered, allColumnIds]);
 
   const { searchClients } = useClientPickerSearch();
   const [verifiedClientIds, setVerifiedClientIds] = useState<ReadonlySet<string> | undefined>(undefined);
@@ -1506,9 +1545,9 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
 
   const assetListViewAdapter = useMemo(() => createAssetListViewAdapter({
     defaultPageSize: DEFAULT_ASSET_PAGE_SIZE,
-    defaultColumns: assetColumnsToView(DEFAULT_VISIBLE_ASSET_COLUMNS, allColumnIds),
+    defaultColumns: assetColumnsToView(defaultColumns, allColumnIds),
     knownClientIds: verifiedClientIds,
-  }), [allColumnIds, verifiedClientIds]);
+  }), [allColumnIds, verifiedClientIds, defaultColumns]);
 
   const listViews = useListViews({
     adapter: assetListViewAdapter,
@@ -1520,7 +1559,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
         { values: assetListValues(next.filters), sort: next.sort, pageSize: next.pageSize },
         listViewParam(viewId, listViews.defaultViewId ?? loadedViews?.collection.defaultViewId),
       );
-      setColumnSizing(next.columnSizing);
+      setColumnSizing(next.columnSizing ?? {});
       setVisibleColumnIds(assetColumnsFromView(
         next.columnVisibility,
         next.columnOrder,
@@ -1584,6 +1623,8 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
       emptyValue: t('assetDashboardClient.print.emptyValue', { defaultValue: '-' }),
       renderers: {
         name: (asset) => asset.name,
+        os: (asset) => operatingSystem(asset) ?? '—',
+        serial_number: (asset) => asset.serial_number ?? '—',
         asset_tag: (asset) => asset.asset_tag || t('assetDashboardClient.print.emptyValue', { defaultValue: '-' }),
         asset_type: (asset) => getAssetTypeLabel(asset.asset_type),
         details: (asset) => renderAssetDetails(asset),
@@ -1678,34 +1719,18 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
       <ListCard>
         <ListToolbarSurface {...withDataAutomationId({ id: 'asset-toolbar-card' })}>
           <ListFilterToolbar
+            compact
+            panelFilterKeys={list.filters.map(({ filter }) => filter.key).filter(key => !ASSET_TEXT_FILTERS.some(textKey => textKey === key))}
             controller={list}
             end={
               <>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button id="column-chooser-button" variant="ghost" size="sm" className="gap-1">
-                      {t('assetDashboardClient.filters.columns', { defaultValue: 'Columns' })}
-                      <ChevronDown className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-56">
-                    {(Object.keys(columnLibrary) as ColumnKey[]).map((key) => (
-                      <DropdownMenuItem key={key} id={`column-toggle-${key}`} onSelect={(event) => event.preventDefault()}>
-                        <Checkbox
-                          id={`column-checkbox-${key}`}
-                          checked={visibleColumnIds.includes(key)}
-                          onChange={() => toggleColumn(key)}
-                          className="mr-2"
-                        />
-                        <span className="inline-block first-letter:uppercase">
-                          {t(`assetDashboardClient.columns.${key}`, {
-                            defaultValue: key.replace('_', ' ')
-                          })}
-                        </span>
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                <TableColumnChooser
+                  id="column"
+                  columns={configurable.map(key => ({ key, label: String(columnLibrary[key].title) }))}
+                  visible={visible}
+                  onChange={keys => setVisibleColumnIds(['select', ...keys, 'actions'])}
+                  onReset={() => { setVisibleColumnIds(defaultColumns); setColumnSizing({}); }}
+                />
                 <ListViewPicker id="assets-view-picker" controller={keepSavedViewsInAddress(listViews, list)} />
               </>
             }
@@ -1713,59 +1738,96 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
         </ListToolbarSurface>
 
         <ListCardBody className="space-y-block">
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-block" {...withDataAutomationId({ id: 'asset-metrics-strip' })}>
-          <SummaryTile
-            id="metric-total-assets"
-            title={t('assetDashboardClient.metrics.totalAssets.title', { defaultValue: 'Total assets' })}
-            helper={t('assetDashboardClient.metrics.totalAssets.helper', { defaultValue: 'Across all clients' })}
-            icon={<Boxes className="h-4 w-4 text-blue-500" />}
-            value={totalAssets}
-            isLoading={loading}
-          />
-          <SummaryTile
-            id="metric-active-schedules"
-            title={t('assetDashboardClient.metrics.activeSchedules.title', { defaultValue: 'Active schedules' })}
-            helper={t('assetDashboardClient.metrics.activeSchedules.helper', { defaultValue: 'Lifecycle automation' })}
-            icon={<TrendingUp className="h-4 w-4 text-emerald-500" />}
-            value={maintenanceStats.totalSchedules}
-            isLoading={loading}
-          />
-          <SummaryTile
-            id="metric-overdue-maintenance"
-            title={t('assetDashboardClient.metrics.overdueMaintenance.title', { defaultValue: 'Maintenance overdue' })}
-            helper={t('assetDashboardClient.metrics.overdueMaintenance.helper', { defaultValue: 'Needs attention' })}
-            icon={<AlertTriangle className="h-4 w-4 text-amber-500" />}
-            value={maintenanceStats.overdueMaintenances}
-            isLoading={loading}
-          />
-          <SummaryTile
-            id="metric-upcoming-maintenance"
-            title={t('assetDashboardClient.metrics.upcomingMaintenance.title', { defaultValue: 'Upcoming maintenance' })}
-            helper={t('assetDashboardClient.metrics.upcomingMaintenance.helper', { defaultValue: 'Next 30 days' })}
-            icon={<Clock className="h-4 w-4 text-violet-500" />}
-            value={maintenanceStats.upcomingMaintenances}
-            isLoading={loading}
-          />
-        </div>
+          <div className="flex flex-wrap items-center gap-toolbar">
+            {list.loading && <RefreshCw aria-hidden className="h-3.5 w-3.5 animate-spin" />}
+            <span className="text-sm font-semibold tabular-nums" aria-live="polite">
+              {t('assetDashboardClient.print.subtitle', { count: totalAssets, defaultValue: '{{count}} assets' })}
+            </span>
+            <AssetTypeBreakdownCard
+              getTypeLabel={getAssetTypeLabel}
+              counts={assetTypeCounts}
+              activeTypes={typeFilters}
+              onSelectType={(slug) => setFilter('type', typeFilters.includes(slug) ? typeFilters.filter((type) => type !== slug) : [...typeFilters, slug])}
+            />
 
-        <AssetTypeBreakdownCard
-          getTypeLabel={getAssetTypeLabel}
-          counts={assetTypeCounts}
-          activeTypes={typeFilters}
-          onSelectType={(slug) => setFilter('type', typeFilters.includes(slug) ? typeFilters.filter((type) => type !== slug) : [...typeFilters, slug])}
-        />
+            <Button
+              id="asset-maintenance-toggle"
+              variant="ghost"
+              size="xs"
+              className="ml-auto gap-label"
+              aria-expanded={showMaintenance}
+              onClick={() => setShowMaintenance(open => !open)}
+            >
+              {t('assetDashboardClient.maintenanceSummary', { defaultValue: 'Maintenance' })}
+              <ChevronDown className={`h-4 w-4 ${showMaintenance ? 'rotate-180' : ''}`} />
+            </Button>
+          </div>
+          {showMaintenance && (
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-block" {...withDataAutomationId({ id: 'asset-metrics-strip' })}>
+              <SummaryTile
+                id="metric-total-assets"
+                title={t('assetDashboardClient.metrics.totalAssets.title', { defaultValue: 'Total assets' })}
+                helper={t('assetDashboardClient.metrics.filteredView.helper', { defaultValue: 'Matching active filters' })}
+                icon={<Boxes className="h-4 w-4 text-blue-500" />}
+                value={totalAssets}
+                isLoading={loading}
+              />
+              <SummaryTile
+                id="metric-active-schedules"
+                title={t('assetDashboardClient.metrics.activeSchedules.title', { defaultValue: 'Active schedules' })}
+                helper={t('assetDashboardClient.metrics.activeSchedules.helper', { defaultValue: 'Lifecycle automation' })}
+                icon={<TrendingUp className="h-4 w-4 text-emerald-500" />}
+                value={maintenanceStats.totalSchedules}
+                isLoading={loading}
+              />
+              <SummaryTile
+                id="metric-overdue-maintenance"
+                title={t('assetDashboardClient.metrics.overdueMaintenance.title', { defaultValue: 'Maintenance overdue' })}
+                helper={t('assetDashboardClient.metrics.overdueMaintenance.helper', { defaultValue: 'Needs attention' })}
+                icon={<AlertTriangle className="h-4 w-4 text-amber-500" />}
+                value={maintenanceStats.overdueMaintenances}
+                isLoading={loading}
+              />
+              <SummaryTile
+                id="metric-upcoming-maintenance"
+                title={t('assetDashboardClient.metrics.upcomingMaintenance.title', { defaultValue: 'Upcoming maintenance' })}
+                helper={t('assetDashboardClient.metrics.upcomingMaintenance.helper', { defaultValue: 'Next 30 days' })}
+                icon={<Clock className="h-4 w-4 text-violet-500" />}
+                value={maintenanceStats.upcomingMaintenances}
+                isLoading={loading}
+              />
+            </div>
+          )}
 
         <ShortcutActiveRegion id="assets-shortcut-region" className="outline-none">
           <DataTable
             id="asset-table"
             {...list.table}
             columns={columns}
+            compact
+            persistPageSize={false}
+            showPageSizeChoice
+            headerAction={id => {
+              if (id === 'select' || id === 'actions') return null;
+              const bound = filtersByKey.get(columnFilters[id as keyof typeof columnFilters]);
+              return bound && <TableColumnFilter bound={bound} columnId={id} />;
+            }}
             pagination
             onRowClick={(asset) => openAssetRecordPage(asset.asset_id)}
             columnSizing={columnSizing}
             onColumnSizingChange={setColumnSizing}
           />
         </ShortcutActiveRegion>
+        {!list.loading && assets.length === 0 && (
+          <div role="status" className="py-list-y text-center text-sm text-[rgb(var(--color-text-500))]">
+            {t('assetDashboardClient.noResults', { defaultValue: 'No assets match this view.' })}
+            {list.isFiltered && (
+              <Button id="asset-empty-clear-filters" variant="link" size="xs" onClick={list.reset}>
+                {t('assetDashboardClient.clearFilters', { defaultValue: 'Clear filters' })}
+              </Button>
+            )}
+          </div>
+        )}
         <div className="app-print-root app-print-only">
           <PrintableTable
             title={selectedAssetIds.length > 0

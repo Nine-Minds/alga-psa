@@ -116,6 +116,9 @@
   },
   "assetDashboardClient": {
     "title": "Espace de travail des actifs",
+    "maintenanceSummary": "Suivi de maintenance",
+    "noResults": "Aucun actif ne correspond à cette vue.",
+    "clearFilters": "Effacer les filtres",
     "reflection": {
       "label": "Tableau de bord des actifs"
     },
@@ -148,6 +151,10 @@
       "fullAdd": "Ajout complet"
     },
     "table": {
+      "serialNumber": "Numéro de série",
+      "os": "Système d’exploitation",
+      "groupName": "Nom du groupe",
+      "agentStatus": "État de l’agent",
       "name": "Nom",
       "tag": "Étiqueter",
       "type": "Taper",
@@ -200,6 +207,14 @@
       }
     },
     "filters": {
+      "anyCoverage": "Tous les états de garantie",
+      "covered": "Sous garantie",
+      "expired": "Expirée",
+      "anyPatch": "Tous les états des correctifs",
+      "failed": "Échec",
+      "pending": "En attente",
+      "current": "À jour",
+      "noPatchData": "Aucune donnée sur les correctifs",
       "searchPlaceholder": "Rechercher par nom, étiquette, numéro de série ou identifiant source",
       "status": "Statut",
       "type": "Taper",

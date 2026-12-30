@@ -187,6 +187,34 @@ export async function applyPurchaseCostCurrency(
 // assetAuthorization.contract.test.ts pins them in this file's source.
 export type AssetAuthUser = SharedAssetAuthUser;
 
+const computerColumns = [
+    'os_type', 'os_version', 'cpu_model', 'ram_gb', 'failed_patches', 'pending_patches',
+    'pending_os_patches', 'pending_software_patches', 'last_patch_scan_at',
+];
+const inventoryColumns = {
+    workstation: computerColumns,
+    server: computerColumns,
+    network_device: ['device_type', 'management_ip'],
+    mobile_device: ['os_type', 'os_version', 'model'],
+    printer: ['model', 'is_network_printer'],
+};
+
+/** One read per represented built-in type, regardless of the number of assets on the page. */
+export async function getPageExtensions(
+    knex: Knex, tenant: string, assets: readonly Pick<Asset, 'asset_id' | 'asset_type'>[], inventoryOnly = false,
+) {
+    const result = new Map<string, AssetExtensionType>();
+    for (const [type, columns] of Object.entries(inventoryColumns)) {
+        const ids = assets.filter(asset => asset.asset_type === type).map(asset => asset.asset_id);
+        if (!ids.length) continue;
+        // Avoid shipping installed software, storage and other large JSON fields to the inventory.
+        const rows = await tenantScopedTable(knex, `${type}_assets`, tenant)
+            .whereIn('asset_id', ids).select(inventoryOnly ? ['asset_id', ...columns] : ['*']);
+        for (const row of rows) result.set(row.asset_id, row);
+    }
+    return result;
+}
+
 // Helper function to get extension table data
 export async function getExtensionData(knex: Knex, tenant: string, asset_id: string, asset_type: string | undefined): Promise<AssetExtensionType | null> {
     if (!asset_type) return null;

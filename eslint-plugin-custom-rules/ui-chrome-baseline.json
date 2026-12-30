@@ -280,7 +280,7 @@
     "ui-raw-button": 10
   },
   "packages/assets/src/components/AssetDashboardClient.tsx": {
-    "ui-list-spacing": 24,
+    "ui-list-spacing": 21,
     "ui-raw-button": 2
   },
   "packages/assets/src/components/AssetDetailDrawerClient.tsx": {

@@ -371,6 +371,16 @@ export const createMaintenanceHistorySchema = z.object({
 export const updateMaintenanceHistorySchema = createMaintenanceHistorySchema.partial();
 
 export const assetQuerySchema = z.object({
+  inventory_only: z.boolean().optional(),
+  statuses: z.array(z.string()).max(100).optional(),
+  agent_statuses: z.array(z.string()).max(100).optional(),
+  column_filters: z.object({
+    name: z.string(), asset_tag: z.string(), serial_number: z.string(), manufacturer: z.string(),
+    model: z.string(), location: z.string(), contact_name: z.string(), held_by: z.string(), group: z.string(),
+    details: z.string(), os: z.string(),
+    coverage: z.enum(['covered', 'expired', 'missing']),
+    patching: z.enum(['failed', 'pending', 'current', 'missing']),
+  }).partial().strict().optional(),
   client_id: z.string().guid().optional(),
   location_id: z.string().guid().optional(),
   contact_name_id: z.string().guid().optional(),

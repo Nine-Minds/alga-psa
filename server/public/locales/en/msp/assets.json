@@ -116,6 +116,9 @@
   },
   "assetDashboardClient": {
     "title": "Asset workspace",
+    "maintenanceSummary": "Maintenance",
+    "noResults": "No assets match this view.",
+    "clearFilters": "Clear filters",
     "reflection": {
       "label": "Asset dashboard"
     },
@@ -148,6 +151,10 @@
       "fullAdd": "Full add"
     },
     "table": {
+      "serialNumber": "Serial number",
+      "os": "Operating system",
+      "groupName": "Group name",
+      "agentStatus": "Agent status",
       "name": "Name",
       "tag": "Tag",
       "type": "Type",
@@ -200,6 +207,14 @@
       }
     },
     "filters": {
+      "anyCoverage": "Any coverage",
+      "covered": "Under warranty",
+      "expired": "Expired",
+      "anyPatch": "Any patch state",
+      "failed": "Failed",
+      "pending": "Pending",
+      "current": "Up to date",
+      "noPatchData": "No patch data",
       "searchPlaceholder": "Search by name, tag, serial number, or source ID",
       "status": "Status",
       "type": "Type",

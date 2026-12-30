@@ -116,6 +116,9 @@
   },
   "assetDashboardClient": {
     "title": "Assetwerkruimte",
+    "maintenanceSummary": "Onderhoud",
+    "noResults": "Geen assets komen overeen met deze weergave.",
+    "clearFilters": "Filters wissen",
     "reflection": {
       "label": "Activadashboard"
     },
@@ -148,6 +151,10 @@
       "fullAdd": "Volledig toevoegen"
     },
     "table": {
+      "serialNumber": "Serienummer",
+      "os": "Besturingssysteem",
+      "groupName": "Groepsnaam",
+      "agentStatus": "Agentstatus",
       "name": "Naam",
       "tag": "Label",
       "type": "Type",
@@ -200,6 +207,14 @@
       }
     },
     "filters": {
+      "anyCoverage": "Alle garantiestatussen",
+      "covered": "Binnen garantie",
+      "expired": "Verlopen",
+      "anyPatch": "Alle patchstatussen",
+      "failed": "Mislukt",
+      "pending": "In behandeling",
+      "current": "Bijgewerkt",
+      "noPatchData": "Geen patchgegevens",
       "searchPlaceholder": "Zoek op naam, tag, serienummer of bron-ID",
       "status": "Status",
       "type": "Type",

@@ -57,6 +57,7 @@ export { default as CustomSelect } from './CustomSelect';
 export * from './CustomTabs';
 export { default as CustomTabs } from './CustomTabs';
 export * from './DataTable';
+export * from './TableColumnControls';
 export * from './DataTablePreferences';
 export * from './TemplateTokenInput';
 export * from './DatePicker';

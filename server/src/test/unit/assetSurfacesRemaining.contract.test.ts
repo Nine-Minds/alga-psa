@@ -227,10 +227,15 @@ describe('status slug never reaches the screen (F021)', () => {
     expect(text).toMatch(/assetStatusLabel\(t, asset\.status, statuses\)/);
     // The cell cannot fetch per row, so both lists hand it the registry they
     // already hold.
-    expect(source('packages/assets/src/components/AssetDashboardClient.tsx'))
-      .toMatch(/<AssetCoverageCell asset=\{record\} now=\{Date\.now\(\)\} statuses=\{assetStatuses\} \/>/);
-    expect(source('packages/msp-composition/src/clients/MspClientAssets.tsx'))
-      .toMatch(/<AssetCoverageCell asset=\{record\} now=\{Date\.now\(\)\} statuses=\{assetStatuses\} \/>/);
+    for (const file of [
+      'packages/assets/src/components/AssetDashboardClient.tsx',
+      'packages/msp-composition/src/clients/MspClientAssets.tsx',
+    ]) {
+      const cell = source(file).match(/<AssetCoverageCell\b[^>]*\/>/)?.[0];
+      expect(cell, file).toContain('asset={record}');
+      expect(cell, file).toContain('now={Date.now()}');
+      expect(cell, file).toContain('statuses={assetStatuses}');
+    }
   });
 
   it('T030: the contact Assets tile and the printable header resolve the label too', () => {

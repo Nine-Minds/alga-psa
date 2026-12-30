@@ -665,6 +665,14 @@ export interface CreateMaintenanceHistoryRequest {
 }
 
 export interface AssetQueryParams {
+  /** Return just the extension fields used by the inventory table and its print view. */
+  inventory_only?: boolean;
+  statuses?: string[];
+  agent_statuses?: string[];
+  column_filters?: Partial<Record<
+    'name' | 'asset_tag' | 'serial_number' | 'manufacturer' | 'model' | 'location' |
+    'contact_name' | 'held_by' | 'group' | 'details' | 'os' | 'coverage' | 'patching', string
+  >>;
   client_id?: string;
   client_name?: string;
   location_id?: string;

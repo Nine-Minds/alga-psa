@@ -1,6 +1,7 @@
 import type { ListViewAdapter, ListViewSort } from '@alga-psa/types';
 import {
   createTableListViewAdapter,
+  assetListViewFiltersSchema,
   type AssetListViewFilters,
   type TableListLiveState,
 } from '@alga-psa/list-views';
@@ -59,7 +60,7 @@ export function createAssetListViewAdapter(context: {
 }): ListViewAdapter<AssetListLiveState, AssetListViewFilters> {
   return createTableListViewAdapter<AssetListViewFilters>({
     listKey: 'assets',
-    filterKeys: ['statuses', 'types', 'clientIds', 'agentStatuses', 'rmmManaged'],
+    filterKeys: assetListViewFiltersSchema.keyof().options,
     defaults: {
       filters: {},
       sort: DEFAULT_ASSET_LIST_SORT,

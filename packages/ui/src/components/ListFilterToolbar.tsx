@@ -26,7 +26,11 @@ import {
  * button, with a count on the button and a chip for each active one. The screen decides neither.
  * A filter that only a link sets has no control and always gets its chip.
  */
-export function ListFilterToolbar({ controller, start, afterSearch, end, density, className }: {
+export function ListFilterToolbar({ controller, start, afterSearch, end, density, className, compact = false, panelFilterKeys }: {
+  /** Column filters already stand in the table. Keep the full set behind one button. */
+  compact?: boolean;
+  /** Leave column-only controls in their headers while retaining their removable chips. */
+  panelFilterKeys?: readonly string[];
   controller: ListToolbarController;
   /** Before search: select-all of a list of cards. */
   start?: React.ReactNode;
@@ -74,6 +78,7 @@ export function ListFilterToolbar({ controller, start, afterSearch, end, density
   }, [hasSearch]);
 
   React.useLayoutEffect(() => {
+    if (compact) return;
     measure();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
@@ -81,9 +86,9 @@ export function ListFilterToolbar({ controller, start, afterSearch, end, density
       if (part.current) observer.observe(part.current);
     }
     return () => observer.disconnect();
-  }, [measure]);
+  }, [measure, compact]);
 
-  const behindButton = inRow === false && filters.length > 0;
+  const behindButton = (compact || inRow === false) && filters.length > 0;
   const active = behindButton ? filters.filter((filter) => filter.active) : [];
   const chips = [...active, ...controller.filters.filter(({ filter, active: isActive }) => filter.linkOnly && isActive)];
   const { clients } = useClientNames(chips.flatMap(({ filter, value }) => filter.clientIds?.(value) ?? []), searchClients);
@@ -95,14 +100,16 @@ export function ListFilterToolbar({ controller, start, afterSearch, end, density
     return filter.chips(value, text).map(({ key, label, without }, index) =>
       chip(`${filter.key}:${key}`, label, () => onChange(without), `${filterId}-remove-${index + 1}`));
   };
-  const cells = filters.map((filter) => <ListFilterCell key={filter.filter.key} {...filter} />);
+  const cells = filters
+    .filter(({ filter }) => !compact || !panelFilterKeys || panelFilterKeys.includes(filter.key))
+    .map((filter) => <ListFilterCell key={filter.filter.key} {...filter} />);
 
   // A list that only links filter has chips and nothing to put in a row.
   const hasRow = hasSearch || filters.length > 0 || Boolean(start || afterSearch || end);
 
   return (
     <div className={cn('space-y-head', className)}>
-      {hasRow && <ListToolbarRow ref={rowRef} className={cn('relative', inRow !== false && 'flex-nowrap', inRow === null && 'overflow-hidden')}>
+      {hasRow && <ListToolbarRow ref={rowRef} className={cn('relative', !compact && inRow !== false && 'flex-nowrap', !compact && inRow === null && 'overflow-hidden')}>
         <div ref={startRef} className="shrink-0 empty:hidden">{start}</div>
         {search && (
           <ListToolbarSearchInput
@@ -147,11 +154,11 @@ export function ListFilterToolbar({ controller, start, afterSearch, end, density
           />
         </div>
         <div ref={endRef} className="ml-auto flex max-w-full shrink-0 flex-wrap items-center gap-toolbar empty:hidden">{end}</div>
-        <div aria-hidden="true" className="invisible absolute start-0 top-0 h-0 max-w-full overflow-hidden">
+        {!compact && <div aria-hidden="true" className="invisible absolute start-0 top-0 h-0 max-w-full overflow-hidden">
           <div ref={filtersRef} className={cn('flex w-max', density?.filterGap ?? 'gap-toolbar')}>
             {filters.map(({ filter }) => <ListFilterWidth key={filter.key} filter={filter} />)}
           </div>
-        </div>
+        </div>}
       </ListToolbarRow>}
 
       <ListFilterChips chips={chips.flatMap(chipsOf)} />

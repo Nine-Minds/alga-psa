@@ -11,6 +11,7 @@ export default defineConfig({
   },
   resolve: {
     alias: [
+      { find: '@alga-psa/core/i18n/config', replacement: path.resolve(__dirname, '../core/src/lib/i18n/config.ts') },
       // Components inside this package import their siblings through the
       // published package name; resolve those to src so tests don't need a
       // pre-built dist/.

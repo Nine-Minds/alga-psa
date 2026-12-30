@@ -1907,6 +1907,7 @@
     }
   },
   "dataTable": {
+    "filterColumn": "Filtrera efter {{name}}",
     "columnsHidden_one": "{{count}} kolumn är dold.",
     "columnsHidden_other": "{{count}} kolumner är dolda.",
     "showAll": "Visa alla",
