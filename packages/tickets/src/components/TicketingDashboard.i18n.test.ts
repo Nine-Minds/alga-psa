@@ -24,7 +24,7 @@ function getLeaf(record: Record<string, unknown>, dottedPath: string): unknown {
 
 describe('ticketing dashboard i18n wiring contract', () => {
   it('T010: wires the dashboard shell and primary filter chrome through features/tickets translations', () => {
-    const source = read('./TicketingDashboard.tsx') + read('./BulkBundleDialog.tsx');
+    const source = read('./TicketingDashboard.tsx') + read('./ticketListFilters.tsx') + read('./BulkBundleDialog.tsx');
 
     expect(source).toContain("const { t } = useTranslation('features/tickets');");
     expect(source).toContain("t('dashboard.title', 'Ticketing dashboard')");
@@ -40,7 +40,6 @@ describe('ticketing dashboard i18n wiring contract', () => {
     expect(source).toContain("t('dashboard.filters.slaStatus', 'SLA status')");
     expect(source).toContain("t('filters.category', 'Filter by category')");
     expect(source).toContain("t('filters.search', 'Search tickets and comments...')");
-    expect(source).toContain("t('resetFilters', 'Reset')");
     expect(source).toContain("t('dashboard.bundledToggle', 'Bundled')");
   });
 
@@ -114,7 +113,7 @@ describe('ticketing dashboard i18n wiring contract', () => {
   });
 
   it('T011: keeps the dashboard shell/bulk chrome backed by xx pseudo-locale strings instead of raw English', () => {
-    const source = read('./TicketingDashboard.tsx') + read('./BulkBundleDialog.tsx');
+    const source = read('./TicketingDashboard.tsx') + read('./ticketListFilters.tsx') + read('./BulkBundleDialog.tsx');
     const pseudo = readJson<Record<string, unknown>>('../../../../server/public/locales/xx/features/tickets.json');
 
     const pseudoKeys = [

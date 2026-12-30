@@ -462,7 +462,7 @@
     "id": "F052",
     "area": "Email send",
     "description": "Pro: review shows the exact sender, recipients, subject, body and files, and any later change requires a new review",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -507,7 +507,7 @@
     "id": "F057",
     "area": "Email send",
     "description": "Pro: only staff of the mailbox tenant with ticket update permission can send",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]

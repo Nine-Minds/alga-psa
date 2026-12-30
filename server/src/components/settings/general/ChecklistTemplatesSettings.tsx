@@ -47,7 +47,10 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { SettingsField, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { clientFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -81,22 +84,17 @@ const ChecklistTemplatesSettings: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
 
-  // LEVERAGE: friction datatable-client-paging — re-derives page/size state + reset handler DataTable already owns internally
-  // Pagination state
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-  };
-
   // State for Add/Edit Dialog
   const [showAddEditDialog, setShowAddEditDialog] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<IChecklistTemplate | null>(null);
   const [formData, setFormData] = useState<{ name: string; description: string; is_active: boolean; client_id: string | null }>({ name: '', description: '', is_active: true, client_id: null });
-  // Settings list filter: null = every template; otherwise only templates scoped to that client
-  const [clientFilterId, setClientFilterId] = useState<string | null>(null);
+  const list = useListController({
+    id: 'checklist-templates',
+    filters: [clientFilter({ key: 'client', name: t('ticketing.checklistTemplates.filter.client') })],
+    address: { prefix: 'checklists.' },
+    rows: templates,
+    match: (template, { values }) => !values.client || template.client_id === values.client,
+  });
   const [duplicateDialog, setDuplicateDialog] = useState<{ template: IChecklistTemplate | null; clientId: string | null }>({ template: null, clientId: null });
   const [items, setItems] = useState<IChecklistTemplateItem[]>([]);
   const [newItemName, setNewItemName] = useState('');
@@ -712,6 +710,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
   return (
     <>
       <SettingsSection
+        wide
         title={t('ticketing.checklistTemplates.title')}
         description={t('ticketing.checklistTemplates.alert')}
       >
@@ -720,31 +719,12 @@ const ChecklistTemplatesSettings: React.FC = () => {
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
-        <SettingsRow>
-          <SettingsField label={t('ticketing.checklistTemplates.filter.client')} htmlFor="checklist-template-client-filter">
-            <ClientPicker
-              id="checklist-template-client-filter"
-              searchClients={searchClientsForPicker}
-              selectedClientId={clientFilterId}
-              onSelect={(clientId) => { setClientFilterId(clientId); setCurrentPage(1); }}
-              placeholder={t('ticketing.checklistTemplates.filter.allClients')}
-            />
-          </SettingsField>
-          {clientFilterId && (
-            <Button id="clear-checklist-template-client-filter" variant="ghost" onClick={() => { setClientFilterId(null); setCurrentPage(1); }}>
-              {t('ticketing.checklistTemplates.filter.clear')}
-            </Button>
-          )}
-        </SettingsRow>
+        <ListFilterToolbar controller={list} />
         <DataTable
           id="checklist-templates-table"
-          data={clientFilterId ? templates.filter((template) => template.client_id === clientFilterId) : templates}
           columns={columns}
           pagination={true}
-          currentPage={currentPage}
-          onPageChange={setCurrentPage}
-          pageSize={pageSize}
-          onItemsPerPageChange={handlePageSizeChange}
+          {...list.table}
         />
         <SettingsRow>
           <CreateButton

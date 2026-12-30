@@ -505,6 +505,7 @@ const TENANT_TABLE_METADATA = {
   conversations: { scope: 'tenant' },
   email_conversation_channels: { scope: 'tenant' },
   email_conversation_correspondents: { scope: 'tenant' },
+  email_conversation_send_operations: { scope: 'tenant' },
   unifi_console_routes: { scope: 'tenant' },
   unifi_credentials: { scope: 'tenant' },
   rmm_integrations: { scope: 'tenant' },

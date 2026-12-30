@@ -127,11 +127,9 @@
       "loadingStatuses": "Loading statuses...",
       "notRequired": "Not required",
       "noticePeriodDays": "Notice period (days)",
-      "noticePeriodPlaceholder": "e.g., 30",
       "noticePrefix": "Notice:",
       "renewalHandling": "Renewal handling",
       "renewalTermMonths": "Renewal term (months)",
-      "renewalTermPlaceholder": "e.g., 12",
       "renewalTicketBoard": "Renewal ticket board",
       "renewalTicketStatus": "Renewal ticket status",
       "required": "Required",
@@ -489,12 +487,10 @@
       "endDateHint": "Leave blank for ongoing contracts that don't have a fixed end date.",
       "endDateLabel": "End date (optional)",
       "noticePeriodLabel": "Notice period (days)",
-      "noticePeriodPlaceholder": "e.g., 30",
       "renewalModePlaceholder": "Select renewal mode",
       "renewalSettingsDescription": "Configure renewal behavior for this client contract assignment.",
       "renewalSettingsTitle": "Renewal settings",
       "renewalTermLabel": "Renewal term (months)",
-      "renewalTermPlaceholder": "e.g., 12",
       "selectClientFirst": "Select a client first",
       "startDateLabel": "Start date *",
       "useTenantDefaultsDescription": "Apply organization-level renewal mode and notice period settings.",
@@ -506,7 +502,6 @@
     },
     "po": {
       "amountLabel": "PO amount (optional)",
-      "amountPlaceholder": "0.00",
       "numberLabel": "PO number *",
       "numberPlaceholder": "e.g., PO-2024-12345",
       "requirePurchaseOrder": "Require purchase order",
@@ -716,7 +711,8 @@
       "prospectiveSeatHelp": "Seats bill quantity × unit rate. Changes apply at this service-period boundary; earlier quantities and pricing are preserved.",
       "recurringUnits": "Recurring seats/units",
       "semanticsEffectiveFrom": "Service pricing and measurement changes effective from",
-      "prospectiveSemanticsHelp": "Changes apply at this service-period boundary; earlier quantities, measurement and pricing are preserved. Changing the date reloads the applicable settings for review."
+      "prospectiveSemanticsHelp": "Changes apply at this service-period boundary; earlier quantities, measurement and pricing are preserved. Changing the date reloads the applicable settings for review.",
+      "upcomingRate": "{{rate}} starts {{date}}"
     },
     "title": "Contract lines",
     "rateProvenance": {
@@ -791,6 +787,7 @@
     },
     "pricing": {
       "catalog": "catalog",
+      "noCatalogPrice": "No {{currency}} catalog price on {{date}}",
       "override": "override",
       "cost": "Cost: {{cost}}",
       "costInCurrency": "Cost in {{currency}}: {{cost}}",
@@ -831,9 +828,6 @@
       "arrears": "In arrears (at end of billing period)"
     },
     "title": "Edit contract line: {{name}}",
-    "validation": {
-      "validRateRequired": "Please enter a valid rate (must be a non-negative number)"
-    },
     "values": {
       "unnamedLine": "Unnamed line"
     }
@@ -973,7 +967,6 @@
     "hourlyServicesLabel": "Hourly services",
     "hourlyServicesTitle": "Hourly services",
     "itemLabel": "Item {{index}}",
-    "moneyPlaceholder": "0.00",
     "minimumBillableTimeLabel": "Minimum billable time (minutes)",
     "noFixedItems": "No fixed fee items added yet. Click \"Add item\" above to get started.",
     "noHourlyServices": "No hourly services added yet. Click \"Add hourly service\" above to get started.",
@@ -1087,7 +1080,6 @@
       "fields": {
         "customRatePlaceholder": "0.00",
         "duration": "Duration",
-        "durationPlaceholder": "e.g., 6",
         "effectiveDate": "Effective date",
         "endDate": "End date",
         "hasEndDate": "Has end date",
@@ -1268,7 +1260,6 @@
       "required": "Required"
     },
     "search": {
-      "ariaLabel": "Search client contracts",
       "placeholder": "Search by client or contract..."
     },
     "tabs": {
@@ -1307,7 +1298,6 @@
       },
       "description": "Contracts with renewal decisions due within the selected window.",
       "empty": "No upcoming renewals for the selected window.",
-      "filterAriaLabel": "Filter upcoming renewals",
       "filterPlaceholder": "Filter upcoming renewals...",
       "openEnded": "open-ended",
       "overdueDays": "{{count}} days overdue",
@@ -1335,7 +1325,7 @@
         "next60": "Next 60 days",
         "next90": "Next 90 days"
       },
-      "windowPlaceholder": "Select renewal window"
+      "windowName": "Renewal window"
     },
     "values": {
       "mixedFrequency": "Mixed"
@@ -1365,7 +1355,6 @@
     },
     "loading": "Loading templates...",
     "search": {
-      "ariaLabel": "Search contract templates",
       "placeholder": "Search templates..."
     },
     "status": {
@@ -1619,8 +1608,6 @@
   },
   "bucketOverlay": {
     "includedLabel": "Included {{units}}",
-    "includedPlaceholderHours": "e.g., 40",
-    "includedPlaceholderUnits": "e.g., 1000",
     "includedTooltip": "Amount of {{units}} included each billing period before overages apply.",
     "overageRateLabel": "Overage rate",
     "overageRateTooltip": "Charge applied for each {{unit}} beyond the included amount.",
@@ -1826,9 +1813,7 @@
       },
       "modePlaceholder": "Select renewal mode",
       "noticePeriodLabel": "Notice period (days)",
-      "noticePeriodPlaceholder": "e.g., 30",
       "termLabel": "Renewal term (months)",
-      "termPlaceholder": "e.g., 12",
       "useTenantDefaultsDescription": "Tenant defaults apply while this is on. Changing the renewal mode or notice period turns it off for this contract.",
       "useTenantDefaultsLabel": "Use tenant renewal defaults"
     },
@@ -1886,7 +1871,6 @@
     "baseRate": {
       "hint": "Total recurring fee for all fixed services combined.",
       "label": "Recurring base rate",
-      "placeholder": "0.00",
       "hintWithUnits": "Total recurring fee for the bundle services. Recurring seats/units bill quantity × unit rate separately and are not part of this rate."
     },
     "description": "Configure services that are billed at a fixed rate each billing cycle. You can still track time, but billing is based on this flat amount.",
@@ -1971,7 +1955,6 @@
       "enterHourlyRate": "Enter the hourly rate",
       "hourlyRate": "Hourly rate",
       "hourlyRatePerHour": "{{rate}}/hour",
-      "hourlyRatePlaceholder": "0.00",
       "hourlyServices": "Hourly services",
       "selectServicePlaceholder": "Select a service",
       "serviceItem": "Service {{index}}",
@@ -1982,13 +1965,11 @@
     },
     "minimumBillableTime": {
       "hint": "e.g., 15 minutes - any time entry less than this will be rounded up",
-      "label": "Minimum billable time (minutes)",
-      "placeholder": "15"
+      "label": "Minimum billable time (minutes)"
     },
     "roundUpToNearest": {
       "hint": "e.g., 15 minutes - time entries will be rounded up to the nearest interval",
-      "label": "Round up to nearest (minutes)",
-      "placeholder": "15"
+      "label": "Round up to nearest (minutes)"
     },
     "summary": {
       "labels": {
@@ -2031,7 +2012,6 @@
     "labels": {
       "enterUnitRate": "Enter the unit rate",
       "ratePerUnit": "Rate per unit",
-      "ratePerUnitPlaceholder": "0.00",
       "ratePerUnitValue": "{{rate}}/{{unit}}",
       "selectServicePlaceholder": "Select a service",
       "serviceItem": "Service {{index}}",
@@ -2411,8 +2391,7 @@
       "minimumBillableTime": "Minimum billable time (minutes)",
       "minimumBillableTimeHelp": "Example: 15 minutes. Any time entry below this threshold is rounded up.",
       "roundUpToNearest": "Round up to nearest (minutes)",
-      "roundUpToNearestHelp": "Example: 15 minutes. Time entries are rounded up to the nearest interval.",
-      "defaultIntervalPlaceholder": "15"
+      "roundUpToNearestHelp": "Example: 15 minutes. Time entries are rounded up to the nearest interval."
     },
     "fields": {
       "services": "Services",
@@ -2663,6 +2642,7 @@
       "title": "Simulation notes",
       "scheduleWithoutFixedFee": "{{period}}: the scheduled {{rate}} rate changed nothing on {{line}}. A pricing schedule replaces a fixed fee, and this line has none to replace — its services bill per unit or are products priced individually.",
       "scheduleWithoutService": "{{period}}: the scheduled {{rate}} rate changed nothing on {{line}}. The line has no service to bill the fee on, so nothing is invoiced at that rate.",
+      "missingPrice": "{{serviceName}} has no {{currencyCode}} price for {{period}}, so it is omitted there. Add a catalog or service rate to include it.",
       "unnamedLine": "Contract line"
     },
     "explanation": {
@@ -2828,12 +2808,7 @@
       "oneTime": "one-time",
       "overtime": "overtime",
       "placeholders": {
-        "fromServiceTerms": "from services",
-        "minimum": "minimum",
-        "minimumMinutes": "minimum minutes",
-        "overtimeRate": "overtime rate per hour",
-        "roundMinutes": "round minutes",
-        "thresholdHours": "threshold hours"
+        "fromServiceTerms": "from services"
       },
       "pricingSchedules": "Pricing schedules",
       "productUnitPrice": "Unit price",

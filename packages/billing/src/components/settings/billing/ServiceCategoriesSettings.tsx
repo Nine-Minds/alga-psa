@@ -21,6 +21,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -452,14 +453,11 @@ const ServiceCategoriesSettings: React.FC = () => {
               <Label htmlFor="display_order">
                 {t('serviceCategories.fields.displayOrder.label', { defaultValue: 'Display order' })}
               </Label>
-              <Input
+              <NumericInput
                 id="display_order"
-                type="number"
+                maxDecimals={0}
                 value={formData.display_order}
-                onChange={(e) => setFormData({ ...formData, display_order: parseInt(e.target.value) || 0 })}
-                placeholder={t('serviceCategories.fields.displayOrder.placeholder', {
-                  defaultValue: 'Enter display order'
-                })}
+                onChange={(order) => setFormData({ ...formData, display_order: order ?? 0 })}
               />
               <p className="text-xs text-muted-foreground mt-1">
                 {t('serviceCategories.fields.displayOrder.help', {

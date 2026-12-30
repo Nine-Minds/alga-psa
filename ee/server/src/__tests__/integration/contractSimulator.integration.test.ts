@@ -358,6 +358,46 @@ describe("Contract simulator – migrated-schema integration", () => {
     );
   });
 
+  it("carries the catalog unit of a saved contract through to a unit-priced line", async () => {
+    await context.db("service_catalog")
+      .where({ tenant: context.tenantId, service_id: fixture.services.fixed })
+      .update({ unit_code: "C62", unit_of_measure: "User" });
+    const configIds = context.db("contract_line_service_configuration")
+      .where({
+        tenant: context.tenantId,
+        contract_line_id: fixture.lines.fixed,
+        service_id: fixture.services.fixed,
+      })
+      .select("config_id");
+    await context.db("contract_line_service_configuration")
+      .where({ tenant: context.tenantId })
+      .whereIn("config_id", configIds)
+      .update({ quantity: 20 });
+    const updated = await context.db("contract_line_service_fixed_config")
+      .where({ tenant: context.tenantId })
+      .whereIn("config_id", configIds)
+      .update({ pricing_basis: "unit", base_rate: 500, base_rate_basis: "per_unit" });
+    expect(updated).toBe(1);
+
+    const scenario = await snapshotContractToScenario(context.db, context.tenantId, {
+      contractId: fixture.contractId,
+      clientContractId: fixture.clientContractId,
+    });
+    expect(
+      scenario.lines.find((line) => line.key === fixture.lines.fixed)?.services[0],
+    ).toMatchObject({ unit_code: "C62", unit_of_measure: "User" });
+    expect(scenario.available_services).toEqual(expect.arrayContaining([
+      expect.objectContaining({ service_id: fixture.services.fixed, unit_of_measure: "User" }),
+    ]));
+
+    const result = await simulateContractScenario(context.db, context.tenantId, scenario);
+    const line = result.periods
+      .flatMap((period) => period.lines)
+      .find((candidate) => candidate.service_id === fixture.services.fixed);
+    expect(line).toMatchObject({ quantity: 20, quantity_label: "20 users" });
+    expect(line).not.toHaveProperty("quantity_period");
+  });
+
   it("carries the live billing identity on a live scenario, and still simulates old JSON without it", async () => {
     const scenario = fixture.scenario;
 
@@ -423,6 +463,9 @@ describe("Contract simulator – migrated-schema integration", () => {
   it("snapshots and simulates a customer-shaped contract template for profile and client contexts", async () => {
     const { templateId, hourlyLineId, hourlyServices } =
       await seedCustomerShapedTemplate(context, fixture);
+    await context.db("service_catalog")
+      .where({ tenant: context.tenantId, service_id: fixture.services.fixed })
+      .update({ unit_code: "C62", unit_of_measure: "Device" });
 
     for (const binding of [
       { forceProfile: true },
@@ -435,6 +478,15 @@ describe("Contract simulator – migrated-schema integration", () => {
       );
       expect(scenario.contract_id).toBe(templateId);
       expect(scenario.lines).toHaveLength(2);
+      expect(
+        scenario.lines.flatMap((line) => line.services),
+      ).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          service_id: fixture.services.fixed,
+          unit_code: "C62",
+          unit_of_measure: "Device",
+        }),
+      ]));
       expect(
         scenario.lines.find((line) => line.key === hourlyLineId)?.services,
       ).toHaveLength(3);
@@ -457,6 +509,56 @@ describe("Contract simulator – migrated-schema integration", () => {
       expect(result.periods[0].lines.length).toBeGreaterThan(0);
       expect(result.periods[0].total).toBeGreaterThan(0);
     }
+  });
+
+  it.each([
+    { source: "stored template rate", storedRate: 900, unitRate: 900 },
+    { source: "catalog price when the template stores none", storedRate: null, unitRate: null },
+  ])("prices a per-unit template service as quantity × $source", async ({ storedRate, unitRate }) => {
+    const { templateId, fixedLineId } = await seedCustomerShapedTemplate(context, fixture);
+    await context.db("service_catalog")
+      .where({ tenant: context.tenantId, service_id: fixture.services.fixed })
+      .update({ unit_code: "C62", unit_of_measure: "Device" });
+    const config = await context.db("contract_template_line_service_configuration")
+      .where({ tenant: context.tenantId, template_line_id: fixedLineId })
+      .first("config_id");
+    await context.db("contract_template_line_service_configuration")
+      .where({ tenant: context.tenantId, config_id: config.config_id })
+      .update({ quantity: 30, custom_rate: null });
+    await context.db("contract_template_line_service_fixed_config").insert({
+      tenant: context.tenantId,
+      config_id: config.config_id,
+      pricing_basis: "unit",
+      base_rate: storedRate,
+    });
+
+    const scenario = await snapshotContractToScenario(context.db, context.tenantId, {
+      contractId: templateId,
+      clientContractId: null,
+      clientId: context.clientId,
+    });
+    const service = scenario.lines.find((line) => line.key === fixedLineId)!.services[0];
+    expect(service.configuration).toMatchObject({
+      configuration_type: "Fixed",
+      pricing_basis: "unit",
+      base_rate: unitRate,
+      base_rate_basis: unitRate === null ? null : "per_unit",
+    });
+    const expectedRate = unitRate ?? service.default_rate!;
+    expect(expectedRate).toBeGreaterThan(0);
+
+    scenario.horizon = { start_date: "2025-05-15T00:00:00Z", period_count: 1 };
+    const result = await simulateContractScenario(context.db, context.tenantId, scenario);
+    const line = result.periods[0].lines.find(
+      (candidate) => candidate.service_id === fixture.services.fixed,
+    );
+    expect(line).toMatchObject({
+      quantity: 30,
+      quantity_label: "30 devices",
+      unit_price: expectedRate,
+      net_amount: 30 * expectedRate,
+    });
+    expect(line).not.toHaveProperty("quantity_period");
   });
 
   it("simulates per-unit template services as quantity x unit rate beside the bundle price", async () => {

@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
@@ -219,26 +221,23 @@ export default function GrantHourBlockDialog({ clientId, currencyCode, isOpen, o
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label htmlFor="hb-grant-hours">{t('sell.hoursLabel', { defaultValue: 'Hours' })}</Label>
-              <Input
+              <NumericInput
                 id="hb-grant-hours"
-                type="number"
-                min="0.1"
-                step="0.5"
-                value={hours}
-                onChange={(e) => setHours(e.target.value)}
-                placeholder={t('sell.hoursPlaceholder', { defaultValue: 'e.g. 10' })}
+                min={0}
+                step={0.5}
+                value={textToNumber(hours)}
+                onChange={(value) => setHours(numberToText(value))}
               />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="hb-grant-rate">{t('sell.rateLabel', { defaultValue: 'Rate per hour ({{currency}})', currency: currencyCode })}</Label>
-              <Input
+              <CurrencyInput
                 id="hb-grant-rate"
-                type="number"
-                min="0"
-                step="0.01"
-                value={rate}
-                onChange={(e) => setRate(e.target.value)}
                 disabled={!selectedServiceId}
+                currencyCode={currencyCode}
+                min={0}
+                value={textToNumber(rate)}
+                onChange={(value) => setRate(numberToText(value))}
               />
             </div>
           </div>

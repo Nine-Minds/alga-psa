@@ -77,7 +77,6 @@
       "expirationDate": "Expiration date (optional)"
     },
     "placeholders": {
-      "amount": "Enter amount",
       "description": "Reason for the credit",
       "expirationDate": "Select expiration date"
     },

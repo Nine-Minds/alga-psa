@@ -201,15 +201,13 @@
     },
     "filters": {
       "searchPlaceholder": "Pesquise por nome, etiqueta, número de série ou ID de origem",
-      "reset": "Reiniciar",
       "status": "Status",
       "type": "Tipo",
       "agent": "Agente",
       "columns": "Colunas",
       "client": {
         "loading": "Carregando clientes…",
-        "placeholder": "Cliente",
-        "clear": "Limpar filtro de cliente"
+        "placeholder": "Cliente"
       },
       "rmmManaged": {
         "managed": "RMM gerenciado",
@@ -234,24 +232,15 @@
         "stale": "Sem auditoria há 90 dias"
       },
       "sourceIdPlaceholder": "ID de origem",
-      "sourceIdLabel": "Filtrar por ID de origem",
       "holderKind": {
         "any": "Qualquer detentor"
       },
       "overdue": {
-        "any": "Qualquer vencimento",
         "overdue": "Atrasado"
       },
       "acceptance": {
         "any": "Qualquer aceitação"
       }
-    },
-    "activeFilters": {
-      "status": "Status: {{value}}",
-      "type": "Tipo: {{value}}",
-      "client": "Cliente: {{value}}",
-      "agent": "Agente: {{value}}",
-      "sourceId": "ID de origem: {{value}}"
     },
     "columns": {
       "select": "selecione",
@@ -756,7 +745,6 @@
       "selectContact": "Selecione um contato",
       "noVendor": "Sem fornecedor",
       "selectVendor": "Selecione um fornecedor",
-      "purchaseCost": "0,00",
       "clientDefaultProfile": "Padrão do cliente",
       "loadingOwnCompany": "Carregando sua empresa…"
     },
@@ -1155,7 +1143,6 @@
       "modelName": "ex.: ThinkPad T14",
       "noVendor": "Sem fornecedor",
       "selectVendor": "Selecione o fornecedor",
-      "purchaseCost": "0,00",
       "orderNumber": "Informe o número do pedido"
     },
     "sections": {
@@ -1374,7 +1361,6 @@
       "description": "Descrição opcional...",
       "maintenanceType": "Selecione o tipo de manutenção",
       "frequency": "Selecione a frequência",
-      "interval": "1",
       "nextMaintenanceDate": "Selecione a data"
     },
     "frequencyOptions": {
@@ -1604,14 +1590,13 @@
       "allStatuses": "Todos os status",
       "completed": "Concluídas",
       "skipped": "Puladas",
-      "button": "Filtros",
-      "allClients": "Todos os clientes",
       "allAssetTypes": "Todos os tipos de ativo",
       "allPlanTypes": "Todos os tipos de plano",
       "due": "Vencimento",
-      "clearAll": "Limpar tudo",
-      "done": "Feito",
-      "clientChip": "Cliente"
+      "clientChip": "Cliente",
+      "status": "Status",
+      "assetType": "Tipo de ativo",
+      "planType": "Tipo de plano"
     },
     "viewMode": {
       "list": "Lista",
@@ -2443,7 +2428,8 @@
         "allLocations": "Todas as localizações",
         "holder": "Responsável",
         "allPurposes": "Todas as finalidades",
-        "mine": "Meus"
+        "mine": "Meus",
+        "anyHolder": "Qualquer responsável"
       },
       "empty": "Não há equipamento sob custódia nesta vista."
     },
@@ -3127,10 +3113,8 @@
       "acceptance": "Aceitação",
       "from": "Entregue a partir de",
       "to": "Entregue até",
-      "clear": "Limpar filtros",
       "allItemKinds": "Todos os tipos de item",
       "allHolderKinds": "Todos os tipos de responsável",
-      "allClients": "Todos os clientes",
       "allStatuses": "Todos os status",
       "allAcceptance": "Todos os estados de aceitação"
     },

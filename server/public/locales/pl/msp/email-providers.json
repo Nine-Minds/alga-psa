@@ -62,7 +62,8 @@
     },
     "filters": {
       "searchPlaceholder": "Szukaj dostawców...",
-      "allProviders": "Wszyscy dostawcy"
+      "allProviders": "Wszyscy dostawcy",
+      "providerType": "Typ dostawcy"
     },
     "actions": {
       "refresh": "Odśwież"
@@ -1217,8 +1218,7 @@
       "allMailboxes": "Wszystkie skrzynki",
       "allReasons": "Wszystkie powody",
       "allStatuses": "Wszystkie statusy",
-      "ticket": "Filtrowanie według jednego zgłoszenia",
-      "clearTicket": "Pokaż wszystkie zgłoszenia"
+      "ticket": "Filtrowanie według jednego zgłoszenia"
     },
     "status": {
       "open": "Otwarty",

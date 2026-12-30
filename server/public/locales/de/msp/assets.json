@@ -201,15 +201,13 @@
     },
     "filters": {
       "searchPlaceholder": "Suchen Sie nach Name, Tag, Seriennummer oder Quell-ID",
-      "reset": "Zurücksetzen",
       "status": "Status",
       "type": "Typ",
       "agent": "Agent",
       "columns": "Spalten",
       "client": {
         "loading": "Kunden werden geladen…",
-        "placeholder": "Kunde",
-        "clear": "Kundenfilter löschen"
+        "placeholder": "Kunde"
       },
       "rmmManaged": {
         "managed": "RMM Verwaltet",
@@ -234,24 +232,15 @@
         "stale": "Seit 90 Tagen keine Inventur"
       },
       "sourceIdPlaceholder": "Quell-ID",
-      "sourceIdLabel": "Nach Quell-ID filtern",
       "holderKind": {
         "any": "Beliebiger Halter"
       },
       "overdue": {
-        "any": "Beliebiges Fälligkeitsdatum",
         "overdue": "Überfällig"
       },
       "acceptance": {
         "any": "Beliebige Annahme"
       }
-    },
-    "activeFilters": {
-      "status": "Status: {{value}}",
-      "type": "Typ: {{value}}",
-      "client": "Kunde: {{value}}",
-      "agent": "Agent: {{value}}",
-      "sourceId": "Quell-ID: {{value}}"
     },
     "columns": {
       "select": "wählen",
@@ -756,7 +745,6 @@
       "selectContact": "Kontakt auswählen",
       "noVendor": "Kein Lieferant",
       "selectVendor": "Lieferant auswählen",
-      "purchaseCost": "0,00",
       "clientDefaultProfile": "Kundenstandard",
       "loadingOwnCompany": "Ihr Unternehmen wird geladen…"
     },
@@ -1155,7 +1143,6 @@
       "modelName": "z. B. ThinkPad T14",
       "noVendor": "Kein Lieferant",
       "selectVendor": "Lieferant auswählen",
-      "purchaseCost": "0,00",
       "orderNumber": "Bestellnummer eingeben"
     },
     "sections": {
@@ -1374,7 +1361,6 @@
       "description": "Optionale Beschreibung...",
       "maintenanceType": "Wählen Sie den Wartungstyp aus",
       "frequency": "Frequenz auswählen",
-      "interval": "1",
       "nextMaintenanceDate": "Datum auswählen"
     },
     "frequencyOptions": {
@@ -1604,14 +1590,13 @@
       "allStatuses": "Alle Status",
       "completed": "Abgeschlossen",
       "skipped": "Übersprungen",
-      "button": "Filter",
-      "allClients": "Alle Kunden",
       "allAssetTypes": "Alle Asset-Typen",
       "allPlanTypes": "Alle Plantypen",
       "due": "Fällig",
-      "clearAll": "Alle zurücksetzen",
-      "done": "Fertig",
-      "clientChip": "Kunde"
+      "clientChip": "Kunde",
+      "status": "Status",
+      "assetType": "Asset-Typ",
+      "planType": "Plantyp"
     },
     "viewMode": {
       "list": "Liste",
@@ -2443,7 +2428,8 @@
         "allLocations": "Alle Standorte",
         "holder": "Verwalter",
         "allPurposes": "Alle Zwecke",
-        "mine": "Meine"
+        "mine": "Meine",
+        "anyHolder": "Alle Verwalter"
       },
       "empty": "In dieser Ansicht befindet sich kein Equipment in Verwahrung."
     },
@@ -3127,10 +3113,8 @@
       "acceptance": "Annahme",
       "from": "Ausgegeben ab",
       "to": "Ausgegeben bis",
-      "clear": "Filter zurücksetzen",
       "allItemKinds": "Alle Artikelarten",
       "allHolderKinds": "Alle Empfängerarten",
-      "allClients": "Alle Kunden",
       "allStatuses": "Alle Status",
       "allAcceptance": "Alle Annahmestatus"
     },

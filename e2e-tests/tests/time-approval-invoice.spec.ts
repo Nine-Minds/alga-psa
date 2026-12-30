@@ -20,7 +20,7 @@ async function selectDuePeriod(page: Page, billing: Awaited<ReturnType<typeof cr
     page.waitForResponse(response => response.request().method() === 'POST'
       && Boolean(response.request().headers()['next-action'])
       && (response.request().postData() || '').includes(clientNameArg)),
-    page.locator('#filter-clients-input').fill(billing.client.name),
+    page.locator('#automatic-invoices-search').fill(billing.client.name),
   ]);
   const month = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })
     .format(new Date(`${billing.period.start}T00:00:00Z`));

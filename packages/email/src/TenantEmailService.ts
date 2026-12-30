@@ -27,6 +27,7 @@ import {
   resolveDefaultFromAddress,
   resolveOutboundSender,
   resolveTenantCompanyName,
+  type OutboundSenderRequest,
 } from './senderIdentity';
 
 export interface SendEmailParams {
@@ -894,7 +895,11 @@ export class TenantEmailService extends BaseEmailService {
     return resolveDefaultFromAddress(settings, tenantCompanyName);
   }
 
-  static resolveOutboundSender(request: { tenantId: string; mailClass: import('@alga-psa/types').OutboundMailClass; senderId?: string }, settings: TenantEmailSettings, companyName?: string | null) {
+  static resolveOutboundSender(
+    request: Pick<OutboundSenderRequest, 'tenantId' | 'mailClass' | 'senderId' | 'allowUnverifiedSender'>,
+    settings: TenantEmailSettings,
+    companyName?: string | null,
+  ) {
     return resolveOutboundSender(request, settings, companyName);
   }
 

@@ -4,6 +4,8 @@ import React, { useState, useEffect } from 'react';
 import { withDataAutomationId } from '@alga-psa/ui/ui-reflection/withDataAutomationId';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { numberToText } from '@alga-psa/ui/lib/numberText';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
@@ -58,7 +60,7 @@ interface FormData {
   model: string;
   vendor_id: string | null;
   /** Typed as a decimal amount; converted to minor units on submit. */
-  purchase_cost: string;
+  purchase_cost: number | undefined;
   order_number: string;
   workstation: {
     os_type: string;
@@ -139,7 +141,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
     manufacturer: '',
     model: '',
     vendor_id: null,
-    purchase_cost: '',
+    purchase_cost: undefined,
     order_number: '',
     // Type-specific fields will be added conditionally
     workstation: {
@@ -423,7 +425,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
         manufacturer: formData.manufacturer.trim() || null,
         model: formData.model.trim() || null,
         vendor_id: formData.vendor_id || null,
-        purchase_cost: parseMoneyToMinorUnits(formData.purchase_cost),
+        purchase_cost: parseMoneyToMinorUnits(numberToText(formData.purchase_cost)),
         order_number: formData.order_number.trim() || null
       };
 
@@ -518,7 +520,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
         manufacturer: '',
         model: '',
         vendor_id: null,
-        purchase_cost: '',
+        purchase_cost: undefined,
         order_number: '',
         location_id: null,
         contact_name_id: null,
@@ -1097,12 +1099,11 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
               <label htmlFor="asset-purchase-cost-input" className="block text-sm font-medium text-gray-700">
                 {t('quickAddAsset.fields.purchaseCost', { defaultValue: 'Purchase cost' })}
               </label>
-              <Input
+              <CurrencyInput
                 id="asset-purchase-cost-input"
-                inputMode="decimal"
+                min={0}
                 value={formData.purchase_cost}
-                onChange={(e) => setFormData(prev => ({ ...prev, purchase_cost: e.target.value }))}
-                placeholder={t('quickAddAsset.placeholders.purchaseCost', { defaultValue: '0.00' })}
+                onChange={(purchase_cost) => setFormData(prev => ({ ...prev, purchase_cost }))}
               />
             </div>
 

@@ -25,7 +25,6 @@
     "runReport": "⟦Řŭƞ řḗƥȯřŧ⟧",
     "running": "⟦Řŭƞƞīƞɠ…⟧",
     "saveFailed": "⟦Şȧṽḗ ƒȧīŀḗḓ⟧",
-    "search": "⟦Şḗȧřƈħ⟧",
     "status": "⟦Şŧȧŧŭş⟧",
     "to": "⟦Ŧȯ⟧",
     "today": "⟦Ŧȯḓȧẏ⟧",
@@ -1093,8 +1092,6 @@
       "overdueSuffix": "⟦ · {{n}} ȯṽḗřḓŭḗ⟧"
     },
     "filter": {
-      "label": "⟦Şħȯẇ⟧",
-      "all": "⟦Ȧŀŀ ŀȯȧƞḗřş⟧",
       "overdue": "⟦Ȯṽḗřḓŭḗ ȯƞŀẏ⟧"
     },
     "empty": {
@@ -1422,9 +1419,6 @@
       "repaired": "⟦Řḗƥȧīřḗḓ⟧"
     },
     "ageAtVendor": "⟦{{days}}ḓ ȧŧ ṽḗƞḓȯř⟧",
-    "filters": {
-      "statusActive": "⟦Şħȯẇīƞɠ {{status}} ŘḾȦ ƈȧşḗş.⟧"
-    },
     "detail": {
       "title": "⟦ŘḾȦ {{id}}⟧",
       "reference": "⟦ŘḾȦ řḗƒḗřḗƞƈḗ⟧",
@@ -1680,8 +1674,8 @@
       "unitPriceIn": "⟦Ŭƞīŧ ƥřīƈḗ ({{currency}})⟧"
     },
     "filters": {
-      "kitUsageActive": "⟦Şħȯẇīƞɠ şȧŀḗş ȯřḓḗřş ŭşīƞɠ {{kit}}.⟧",
-      "invoiceableActive": "⟦Şħȯẇīƞɠ şȧŀḗş ȯřḓḗřş ẇīŧħ ƒŭŀƒīŀŀḗḓ, ŭƞīƞṽȯīƈḗḓ īŧḗḿş.⟧"
+      "invoiceable": "⟦Ƒŭŀƒīŀŀḗḓ, ƞȯŧ īƞṽȯīƈḗḓ⟧",
+      "kit": "⟦Ķīŧ: {{kit}}⟧"
     },
     "fromQuote": "⟦Ƒřȯḿ ʠŭȯŧḗ⟧",
     "fulfillDialog": {

@@ -860,7 +860,8 @@
             "scheduled": "Agendadas"
           },
           "title": "Histórico de sincronização",
-          "description": "Cada execução de sincronização e o que ela alterou. Filtre a lista e exporte-a como CSV."
+          "description": "Cada execução de sincronização e o que ela alterou. Filtre a lista e exporte-a como CSV.",
+          "previewsHidden": "Prévias ocultas"
         },
         "lastRun": {
           "columns": {
@@ -4886,7 +4887,11 @@
             "botProfileManifest": "Gere novamente o pacote do aplicativo Teams para que o ID do bot corresponda ao perfil da Microsoft selecionado para o Teams.",
             "userLinkage": "Vincule sua conta da Microsoft nas configurações do seu perfil.",
             "conversationReference": "Abra o bot AlgaPSA no Teams e envie qualquer mensagem primeiro e depois tente novamente.",
-            "deliveryFailure": "Revise a falha de entrega mais recente do Teams e tente novamente após corrigir a causa."
+            "deliveryFailure": "Revise a falha de entrega mais recente do Teams e tente novamente após corrigir a causa.",
+            "transcriptAccess": "No centro de administração do Teams, abra Meetings > Meeting settings > Transcript API access e ative \"Microsoft Graph access\".",
+            "speakerAttribution": "No centro de administração do Teams, abra Meetings > Meeting settings > Transcript API access, selecione Configure e ative \"Include speaker attribution\".",
+            "transcriptConsent": "Conceda o consentimento do administrador para OnlineMeetingTranscript.Read.All no Microsoft Entra e verifique a política de acesso a aplicativos do Teams para o organizador da reunião.",
+            "recordingConsent": "Conceda o consentimento do administrador para OnlineMeetingRecording.Read.All no Microsoft Entra e verifique a política de acesso a aplicativos do Teams para o organizador da reunião."
           },
           "channelReadiness": {
             "title": "Prontidão de canais e cartão de chamado de teste",
@@ -4929,6 +4934,13 @@
               "eeUnavailable": "A integração com o Microsoft Teams está disponível apenas na Enterprise Edition.",
               "skipped": "O cartão de chamado de teste do Teams foi ignorado."
             }
+          },
+          "recordingCapture": {
+            "transcriptAccessDisabled": "A Microsoft recusa as transcrições de reuniões porque \"Microsoft Graph access\" está desativado no centro de administração do Teams. As gravações continuam sendo salvas.",
+            "speakerAttributionDisabled": "As transcrições de reuniões são salvas sem os nomes dos participantes porque \"Include speaker attribution\" está desativado no centro de administração do Teams.",
+            "transcriptPermissionDenied": "A Microsoft nega ao AlgaPSA o acesso às transcrições de reuniões.",
+            "recordingPermissionDenied": "A Microsoft nega ao AlgaPSA o acesso às gravações de reuniões.",
+            "affected": "Reuniões afetadas nos últimos 7 dias: {{total}}."
           }
         },
         "meetings": {
@@ -5067,8 +5079,7 @@
           "filter": {
             "surfaceLabel": "Superfície",
             "surfaceAll": "Todas as superfícies",
-            "actionLabel": "ID da ação",
-            "actionPlaceholder": "ex.: assign_ticket"
+            "actionLabel": "ID da ação"
           },
           "surface": {
             "bot": "Bot",
@@ -5413,7 +5424,25 @@
           "targetPending": "Pendente",
           "failedPermanentDescription": "A limpeza do provedor encontrou um erro permanente. Você pode tentar novamente ou finalizar à força para remover as credenciais armazenadas com um registro de auditoria."
         },
-        "credentialsStoredDescription": "O ID e o segredo do cliente são armazenados de forma segura."
+        "credentialsStoredDescription": "O ID e o segredo do cliente são armazenados de forma segura.",
+        "ownApp": {
+          "description": "O AlgaPSA se conecta por meio de um aplicativo Xero que pertence à sua empresa. Configure-o uma vez e clique em “Conecte o Xero”.",
+          "stepsTitle": "Configure seu aplicativo Xero",
+          "stepCreate": "Entre no portal do desenvolvedor da Xero, clique em “New app” e escolha “Web app”.",
+          "openPortal": "Abrir o portal do desenvolvedor da Xero",
+          "stepRedirect": "Informe o site da sua empresa e o URI de redirecionamento exibido abaixo e crie o aplicativo.",
+          "stepCredentials": "Abra a página “Configuration” do aplicativo, copie o ID do cliente e gere um segredo do cliente. O Xero mostra o segredo apenas uma vez.",
+          "stepSave": "Cole os dois valores nos campos abaixo e salve-os.",
+          "redirectUriCopied": "URI de redirecionamento copiado",
+          "redirectUriCopyFailed": "Não foi possível copiar o URI de redirecionamento."
+        },
+        "sharedApp": {
+          "title": "Aplicativo compartilhado do AlgaPSA",
+          "optionDescription": "Você também pode se conectar sem um aplicativo próprio. O Xero limita quantas organizações podem ser vinculadas ao aplicativo compartilhado e, por isso, pode recusar a conexão.",
+          "connect": "Conectar com o aplicativo compartilhado",
+          "connectedTitle": "Usando o aplicativo compartilhado do AlgaPSA",
+          "connectedDescription": "Para mudar para o seu próprio aplicativo Xero, desconecte o Xero primeiro e depois informe suas credenciais aqui. A nova conexão não mantém seus mapeamentos atuais."
+        }
       }
     },
     "stripe": {

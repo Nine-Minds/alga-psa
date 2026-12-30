@@ -657,7 +657,6 @@
       "client": "Klant",
       "empty": "Geen gezamenlijk beheerde klanten komen overeen met deze zoekopdracht.",
       "loadError": "Gezamenlijk beheerde klanten konden niet worden geladen.",
-      "search": "Klanten zoeken",
       "seats": "Plaatsen",
       "status": "Status",
       "unnamed": "Klant",
@@ -1095,7 +1094,6 @@
       "direction": "Volgorde",
       "asc": "Oplopend",
       "desc": "Aflopend",
-      "search": "Tickets zoeken",
       "loadError": "Tickets kunnen niet worden geladen. Vernieuw om uw toegang te controleren.",
       "counts_one": "{{count}} ticket · {{open}} open · {{closed}} gesloten",
       "counts_other": "{{count}} tickets · {{open}} open · {{closed}} gesloten",
@@ -1145,7 +1143,11 @@
       "searchPlaceholder": "Zoeken op nummer of titel",
       "mspAlsoAssigned": "MSP ook toegewezen",
       "unavailableWorkspace": "Werkruimte niet beschikbaar",
-      "reset": "Resetten"
+      "signals": {
+        "escalatedUnassigned": "Geëscaleerd, niet toegewezen",
+        "awaitingReply": "Wacht op uw antwoord"
+      },
+      "client": "Klant"
     },
     "projects": {
       "assignment": {

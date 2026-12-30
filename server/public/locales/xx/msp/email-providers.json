@@ -62,7 +62,8 @@
     },
     "filters": {
       "searchPlaceholder": "⟦Şḗȧřƈħ ƥřȯṽīḓḗřş...⟧",
-      "allProviders": "⟦Ȧŀŀ ƥřȯṽīḓḗřş⟧"
+      "allProviders": "⟦Ȧŀŀ ƥřȯṽīḓḗřş⟧",
+      "providerType": "⟦Ƥřȯṽīḓḗř ŧẏƥḗ⟧"
     },
     "actions": {
       "refresh": "⟦Řḗƒřḗşħ⟧"
@@ -1217,8 +1218,7 @@
       "allMailboxes": "⟦Ȧŀŀ ḿȧīŀƀȯẋḗş⟧",
       "allReasons": "⟦Ȧŀŀ řḗȧşȯƞş⟧",
       "allStatuses": "⟦Ȧŀŀ şŧȧŧŭşḗş⟧",
-      "ticket": "⟦Ƒīŀŧḗřḗḓ ŧȯ ȯƞḗ ŧīƈķḗŧ⟧",
-      "clearTicket": "⟦Şħȯẇ ȧŀŀ ŧīƈķḗŧş⟧"
+      "ticket": "⟦Ƒīŀŧḗřḗḓ ŧȯ ȯƞḗ ŧīƈķḗŧ⟧"
     },
     "status": {
       "open": "⟦Ȯƥḗƞ⟧",

@@ -246,7 +246,6 @@
       "title": "All user sessions",
       "description": "Everyone who is signed in now, your own users and client portal users. Revoking a session signs that person out on that device.",
       "filters": {
-        "search": "Search",
         "searchPlaceholder": "Search by name, email, device, or IP...",
         "user": "User",
         "allUsers": "All users",
@@ -255,9 +254,7 @@
         "userType": "User type",
         "allTypes": "All types",
         "from": "From",
-        "to": "To",
-        "selectDate": "Select date",
-        "reset": "Reset"
+        "to": "To"
       },
       "loginMethods": {
         "password": "Password",
@@ -865,8 +862,7 @@
           "active": "Active",
           "inactive": "Inactive",
           "lastUsedAfter": "Last used after",
-          "expiresBefore": "Expires before",
-          "reset": "Reset"
+          "expiresBefore": "Expires before"
         },
         "columns": {
           "description": "Description",

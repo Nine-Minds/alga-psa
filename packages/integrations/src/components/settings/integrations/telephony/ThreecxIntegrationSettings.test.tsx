@@ -37,7 +37,7 @@ vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key;
-  return { useTranslation: () => ({ t }), useFormatters: () => ({ locale: 'en' }) };
+  return { useOptionalI18n: () => undefined, useTranslation: () => ({ t }), useFormatters: () => ({ locale: 'en' }) };
 });
 
 vi.mock('../../../../actions/integrations/telephonyActions', () => ({

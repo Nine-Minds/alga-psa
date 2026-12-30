@@ -126,8 +126,10 @@ async function preparePublication(db: Knex, actorInput: ConversationFileActor, d
 
 /** Runs INSIDE the caller's message transaction. Locks the receipt, asserts every manifest copy
  * is ready, live and matches its recorded hash and size, then flips prepared → published. */
-export function publishConversationFilePublication(trx: Knex.Transaction, actor: ConversationFileActor, operationId: string): Promise<ConversationFilePublicationReceipt> {
-  return publishFilePublication(trx, actor, operationId, false);
+export function publishConversationFilePublication(trx: Knex.Transaction, actor: ConversationFileActor, operationId: string,
+  verifyCopy?: (sourceFileId: string, copy: ConversationFileRow) => Promise<void>,
+): Promise<ConversationFilePublicationReceipt> {
+  return publishFilePublication(trx, actor, operationId, false, verifyCopy);
 }
 
 export function publishSharedFilePublication(trx: Knex.Transaction, actor: ConversationFileActor, operationId: string): Promise<ConversationFilePublicationReceipt> {
@@ -135,7 +137,9 @@ export function publishSharedFilePublication(trx: Knex.Transaction, actor: Conve
 }
 
 async function publishFilePublication(trx: Knex.Transaction, actorInput: ConversationFileActor,
-  operationId: string, sharedSnapshot: boolean): Promise<ConversationFilePublicationReceipt> {
+  operationId: string, sharedSnapshot: boolean,
+  verifyCopy?: (sourceFileId: string, copy: ConversationFileRow) => Promise<void>,
+): Promise<ConversationFilePublicationReceipt> {
   if (!trx?.isTransaction) throw new ConversationFileError('INVALID_FILE');
   const actor = assertActor(actorInput);
   if (!isConversationFileUuid(operationId)) return notFound();
@@ -144,7 +148,7 @@ async function publishFilePublication(trx: Knex.Transaction, actorInput: Convers
   if (!row || row.actor_user_id !== actor.userId) return notFound();
   const receipt = receiptOf(row);
   if (receipt.manifest.some(entry => Boolean(entry.sharedSnapshot) !== sharedSnapshot)) return notFound();
-  if (row.status === 'published') return receipt;
+  if (row.status === 'published' && !verifyCopy) return receipt;
   if (row.status !== 'prepared') return conflict();
   await assertOwnerAccess(trx, actor, { ownerType: row.owner_type, ownerId: row.owner_id }, 'write');
   const copies = await owner.table<ConversationFileRow>(FILES).where('publication_operation_id', receipt.operationId).forUpdate();
@@ -155,6 +159,7 @@ async function publishFilePublication(trx: Knex.Transaction, actorInput: Convers
     const copy = copies.find(c => c.file_id === entry.fileId);
     if (!copy || copy.status !== 'ready' || copy.discarded_at || copy.purged_at || copy.owner_type !== row.owner_type || copy.owner_id !== row.owner_id
       || copy.content_hash !== entry.contentHash || Number(copy.file_size) !== entry.size || copy.file_name !== entry.fileName || copy.source_file_id !== entry.sourceFileId) return conflict();
+    await verifyCopy?.(entry.sourceFileId, copy);
   }
   const now = new Date();
   await owner.table(PUBLICATIONS).where('operation_id', receipt.operationId).update({ status: 'published', published_at: now, last_activity_at: now });

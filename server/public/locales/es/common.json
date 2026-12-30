@@ -2005,8 +2005,7 @@
     "skip": "Omitir este elemento",
     "rename": "Importar con un nombre diferente",
     "newNamePlaceholder": "Introduzca el nuevo nombre",
-    "reorder": "Importar con un orden diferente",
-    "newOrderPlaceholder": "Introduzca el nuevo orden"
+    "reorder": "Importar con un orden diferente"
   },
   "tags": {
     "editTitle": "Editar etiqueta",
@@ -2146,6 +2145,10 @@
     "disabledByAdmin": "Desactivado por el administrador",
     "mixed": "Parcialmente activado",
     "empty": "No hay categorías de notificaciones por correo disponibles."
+  },
+  "listToolbar": {
+    "filters": "Filtros",
+    "removeFilter": "Quitar filtro: {{label}}"
   },
   "listViews": {
     "columnChooser": {

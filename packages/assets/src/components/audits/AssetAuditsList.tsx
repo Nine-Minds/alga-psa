@@ -1,10 +1,9 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import useSWR from 'swr';
 import { useRouter } from 'next/navigation';
 import type {
-  AssetAuditListFilters,
   AssetAuditRecord,
   AssetAuditStatus,
   ColumnDefinition,
@@ -13,18 +12,18 @@ import type {
 import { useClientDrawer } from '@alga-psa/ui';
 import { BentoChip } from '@alga-psa/ui/components/bento';
 import { Button } from '@alga-psa/ui/components/Button';
-import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { DateRangePicker, type DateRange } from '@alga-psa/ui/components/DateRangePicker';
 import {
   ListCard,
   ListCardBody,
   ListPage,
   ListPageHeading,
-  ListToolbarRow,
   ListToolbarSurface,
 } from '@alga-psa/ui/components/ListToolbar';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { clientFilter, dateRangeFilter, selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { dateFromString } from '@alga-psa/ui/lib/dateInput';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getClientLocationsForAssets } from '../../actions/clientLookupActions';
 import { dayRangeBounds } from '../../lib/audits/dayRange';
@@ -106,53 +105,68 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
   const clientDrawer = useClientDrawer();
   const { canUpdate } = useAssetAuditCapability();
 
-  const [clientFilter, setClientFilter] = useState<string | null>(clientId ?? null);
-  const [locationValue, setLocationValue] = useState('');
-  const [status, setStatus] = useState<AssetAuditStatus | ''>('');
-  const [range, setRange] = useState<DateRange>({ from: undefined, to: undefined });
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [startOpen, setStartOpen] = useState(false);
-  const [clientFilterState, setClientFilterState] = useState<'all' | 'active' | 'inactive'>('active');
-  const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
 
-  const effectiveClientId = clientId ?? clientFilter ?? undefined;
+  const [locations, setLocations] = useState<IClientLocation[]>([]);
+  const list = useListController({
+    id,
+    filters: [
+      ...(clientId ? [] : [clientFilter({ key: 'clientId', name: t('assetAudits.filters.client', { defaultValue: 'Client' }) })]),
+      selectFilter({
+        key: 'locationId',
+        name: t('assetAudits.columns.location', { defaultValue: 'Location' }),
+        options: [
+          { value: '', label: t('assetAudits.filters.allLocations', { defaultValue: 'All locations' }) },
+          { value: NO_LOCATION_VALUE, label: t('assetAudits.noLocation', { defaultValue: 'No location' }) },
+          ...locations.map((location) => ({
+            value: location.location_id,
+            label: location.location_name || location.address_line1 || location.location_id,
+          })),
+        ],
+        optionsLoadLater: true,
+        all: '',
+      }),
+      selectFilter({
+        key: 'status',
+        name: t('assetAudits.columns.status', { defaultValue: 'Status' }),
+        options: [
+          { value: '', label: t('assetAudits.filters.allStatuses', { defaultValue: 'All statuses' }) },
+          ...AUDIT_STATUSES.map((value) => ({ value, label: auditStatusLabel(t, value) })),
+        ],
+        all: '',
+      }),
+      dateRangeFilter({ key: 'started', name: t('assetAudits.filters.started', { defaultValue: 'Started' }) }),
+    ],
+    pageSize: DEFAULT_PAGE_SIZE,
+    // A location belongs to its client.
+    adjust: (next, previous) => (next.clientId === previous.clientId ? next : { ...next, locationId: '' }),
+    address: clientId ? { prefix: 'audits.' } : undefined,
+  });
+  const { locationId, status, started } = list.query.values;
+  const effectiveClientId = clientId ?? (list.query.values.clientId || undefined);
 
-  const filters = useMemo<AssetAuditListFilters>(
-    () => ({
-      page,
-      limit: pageSize,
-      ...(effectiveClientId ? { client_id: effectiveClientId } : {}),
-      ...(locationValue === NO_LOCATION_VALUE
-        ? { no_location: true }
-        : locationValue
-          ? { location_id: locationValue }
-          : {}),
-      ...(status ? { status } : {}),
-      ...dayRangeBounds(range),
-    }),
-    [page, pageSize, effectiveClientId, locationValue, status, range],
-  );
+  const { data, error, isLoading, mutate } = useAssetAuditList({
+    page: list.query.page,
+    limit: list.query.pageSize,
+    ...(effectiveClientId ? { client_id: effectiveClientId } : {}),
+    ...(locationId === NO_LOCATION_VALUE ? { no_location: true } : locationId ? { location_id: locationId } : {}),
+    ...(status ? { status } : {}),
+    ...dayRangeBounds({ from: dateFromString(started.from), to: dateFromString(started.to) }),
+  });
 
-  const { data, error, isLoading, mutate } = useAssetAuditList(filters);
-
-  // Locations are a per-client list, so the filter only has answers once a
-  // client is in play — it stays disabled rather than offering every location
-  // in the tenant, which would not narrow anything on its own.
-  const { data: locations } = useSWR<IClientLocation[]>(
+  // Locations are a per-client list: every location in the tenant would not narrow anything on its own.
+  const { data: clientLocations } = useSWR<IClientLocation[]>(
     effectiveClientId ? [id, 'locations', effectiveClientId] : null,
     async () => {
       const rows = await getClientLocationsForAssets(effectiveClientId!);
       return Array.isArray(rows) ? rows : [];
     },
   );
+  useEffect(() => setLocations(clientLocations ?? []), [clientLocations]);
 
-  const resetPage = <T,>(setter: (value: T) => void) => (value: T) => {
-    setter(value);
-    setPage(1);
-  };
-
-  const openAudit = (audit: AssetAuditRecord) => router.push(`/msp/assets/audits/${audit.audit_id}`);
+  // The way back from an audit leads to the page of all audits, which a client's tab is not.
+  const openRecord = clientId ? router.push : list.openRecord;
+  const openAudit = (audit: AssetAuditRecord) => openRecord(`/msp/assets/audits/${audit.audit_id}`);
 
   const columns: ColumnDefinition<AssetAuditRecord>[] = useMemo(
     () => [
@@ -172,7 +186,7 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
             className="text-left font-mono text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
             onClick={(event) => {
               event.stopPropagation();
-              router.push(`/msp/assets/audits/${row.audit_id}`);
+              openRecord(`/msp/assets/audits/${row.audit_id}`);
             }}
           >
             {formatAuditRef(row.audit_id)}
@@ -285,7 +299,7 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
           ),
       },
     ],
-    [t, i18n?.language, clientId, id, router, clientDrawer],
+    [t, i18n?.language, clientId, id, router, clientDrawer, openRecord],
   );
 
   const startAuditButton = canUpdate ? (
@@ -305,59 +319,7 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
 
       <ListCard>
         <ListToolbarSurface>
-          <ListToolbarRow className="items-end">
-            {clientId ? null : (
-              <ClientPicker
-                id={`${id}-client-filter`}
-                selectedClientId={clientFilter}
-                onSelect={(value) => {
-                  setClientFilter(value);
-                  setLocationValue('');
-                  setPage(1);
-                }}
-                filterState={clientFilterState}
-                onFilterStateChange={setClientFilterState}
-                clientTypeFilter={clientTypeFilter}
-                onClientTypeFilterChange={setClientTypeFilter}
-                placeholder={t('assetAudits.filters.client', { defaultValue: 'Client' })}
-                fitContent
-                triggerVariant="ghost"
-                triggerSize="sm"
-              />
-            )}
-            <CustomSelect
-              id={`${id}-location-filter`}
-              value={locationValue}
-              onValueChange={resetPage(setLocationValue)}
-              disabled={!effectiveClientId}
-              options={[
-                { value: '', label: t('assetAudits.filters.allLocations', { defaultValue: 'All locations' }) },
-                { value: NO_LOCATION_VALUE, label: t('assetAudits.noLocation', { defaultValue: 'No location' }) },
-                ...(locations ?? []).map((location) => ({
-                  value: location.location_id,
-                  label: location.location_name || location.address_line1 || location.location_id,
-                })),
-              ]}
-              className="min-w-[180px]"
-            />
-            <CustomSelect
-              id={`${id}-status-filter`}
-              value={status}
-              onValueChange={resetPage((value: string) => setStatus(value as AssetAuditStatus | ''))}
-              options={[
-                { value: '', label: t('assetAudits.filters.allStatuses', { defaultValue: 'All statuses' }) },
-                ...AUDIT_STATUSES.map((value) => ({ value, label: auditStatusLabel(t, value) })),
-              ]}
-              className="min-w-[160px]"
-            />
-            <DateRangePicker
-              id={`${id}-started-filter`}
-              label={t('assetAudits.filters.started', { defaultValue: 'Started' })}
-              value={range}
-              onChange={resetPage(setRange)}
-              containerClassName="space-y-label"
-            />
-          </ListToolbarRow>
+          <ListFilterToolbar controller={list} />
         </ListToolbarSurface>
         <ListCardBody>
           {error ? (
@@ -378,14 +340,8 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
             data={data?.audits ?? []}
             columns={columns}
             pagination
-            currentPage={page}
-            pageSize={pageSize}
+            {...list.paging}
             totalItems={data?.total ?? 0}
-            onPageChange={setPage}
-            onItemsPerPageChange={(size) => {
-              setPageSize(size);
-              setPage(1);
-            }}
             onRowClick={openAudit}
             manualSorting={false}
           />
