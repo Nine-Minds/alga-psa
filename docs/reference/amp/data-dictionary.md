@@ -1001,9 +1001,8 @@ the package. The entries are in no particular order: sort them by `occurred_at`.
 ### Audience of documents and folders (AMP 2.15)
 
 `audience` on `documents` and `document_folders` says who may read the record: `requester` (clients too), `shared_it`
-(the client's own IT) or `organization_private` (the workspace's own staff). The tenant-owner export writes it for
-`shared_it` only, because `client_visible` says the rest. The co-managed export leaves it out, and those records
-arrive as `organization_private`.
+(the client's own IT) or `organization_private` (the workspace's own staff). The tenant-owner and co-managed exports
+write it for `shared_it` only, because `client_visible` says the rest.
 
 An entry made by a workflow has the type `workflow_runs` and the id of the run. The client, quote, contract or invoice
 it changed is named in `changes`.

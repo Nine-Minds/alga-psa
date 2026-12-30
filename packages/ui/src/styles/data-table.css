@@ -30,3 +30,8 @@ table[data-measuring] [class*='@container'] {
 [data-action-row][data-measuring] > * {
   flex: 0 0 auto !important;
 }
+/* A card keeps the room a ListFilterToolbar needs for its filters to stay in the row
+   (LIST_SEARCH_WIDTH). */
+[data-action-row][data-measuring] > .list-filter-search {
+  width: 260px;
+}

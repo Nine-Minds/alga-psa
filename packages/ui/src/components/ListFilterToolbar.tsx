@@ -113,7 +113,7 @@ export function ListFilterToolbar({ controller, start, afterSearch, end, density
           <ListToolbarSearchInput
             id={`${id}-search`}
             className="w-full text-ellipsis text-sm"
-            containerClassName={cn('flex-1 max-w-[460px]', behindButton ? 'min-w-[260px]' : 'min-w-[180px]')}
+            containerClassName={cn('list-filter-search flex-1 max-w-[460px]', behindButton ? 'min-w-[260px]' : 'min-w-[180px]')}
             placeholder={search.placeholder}
             aria-label={search.placeholder}
             value={search.draft}

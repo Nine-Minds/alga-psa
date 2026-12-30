@@ -156,7 +156,7 @@
     "id": "F018",
     "description": "Portal query: live notices matching the session user's client (all, explicit client, or any shared client tag), excluding that user's dismissals, ordered by severity then recency, in one query",
     "group": "Portal",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Requirements"
     ]
@@ -165,7 +165,7 @@
     "id": "F019",
     "description": "Derive the user's client server-side from the session user's contact; never accept a client id from the request",
     "group": "Portal",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Requirements"
     ]
@@ -174,7 +174,7 @@
     "id": "F020",
     "description": "Server action: dismiss notice for calling user only, refused for non-dismissible or non-visible notices",
     "group": "Portal",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Requirements"
     ]

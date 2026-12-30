@@ -51,6 +51,7 @@ import {
 } from "@alga-psa/billing/lib/billing/chargeResolution";
 import { toISODate, toPlainDate } from "@alga-psa/core";
 import { selectActivePricingSchedule } from "@alga-psa/billing/lib/billing/pricing/resolveFixedLineRate";
+import { isScheduledUnitRateValid } from "@alga-psa/shared/billingClients/resolveFixedLineRate";
 import {
   buildHourlyServiceConfigMap,
   buildSyntheticTimeEntry,
@@ -62,6 +63,7 @@ import {
   syntheticConfigId,
 } from "./syntheticActivity";
 import {
+  baselineFixedRateCents,
   isUnitPricingResolved,
   resolveScenarioUnitPricing,
 } from "./scenarioUnitPricing";
@@ -543,19 +545,31 @@ export class ScenarioChargeSource implements ContractChargeSource {
         this.reportUnpriced(service, timing);
         return [];
       }
+      // Per-unit members keep their raw quantity (0 is an explicit zero);
+      // every other fixed member keeps the >= 1 clamped quantity.
+      const configurationQuantity = effective
+        ? effective.quantity
+        : isUnit(service)
+          ? (service.configuration_quantity ?? service.quantity)
+          : service.quantity;
+      // A per-unit member nothing prices is reported but still supplied: the
+      // engine skips its charge, and dropping it could leave the line with no
+      // members and block the whole result.
+      if (
+        !effective &&
+        line.contract_line_type === "Fixed" &&
+        isUnit(service) &&
+        !isScheduledUnitRateValid(configurationQuantity, baselineFixedRateCents(service))
+      ) {
+        this.reportUnpriced(service, timing);
+      }
       return [{
         service_id: service.service_id,
         service_name: service.service_name,
         default_rate: effective ? null : service.default_rate,
         tax_rate_id: service.tax_rate_id,
         config_id: syntheticConfigId(line.key, service.service_id),
-        // Per-unit members keep their raw quantity (0 is an explicit zero);
-        // every other fixed member keeps the >= 1 clamped quantity.
-        configuration_quantity: effective
-          ? effective.quantity
-          : isUnit(service)
-            ? (service.configuration_quantity ?? service.quantity)
-            : service.quantity,
+        configuration_quantity: configurationQuantity,
         service_base_rate: effective ? effective.rateCents : config.base_rate,
         // A revision is authoritative, so the engine drops the custom rate too.
         configuration_custom_rate: effective ? null : service.configuration_custom_rate,
@@ -825,7 +839,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
       line_key: line.key,
       service_id: service.service_id,
       service_name: service.service_name,
-      message: `${service.service_name} has no ${currencyCode} price for ${start} – ${lastDay}, so it is omitted there. Add a catalog or service rate to include it.`,
+      message: `${service.service_name} has no ${currencyCode} price for ${start} – ${lastDay}, so it is omitted there and the total is incomplete. Add a catalog or service rate to include it.`,
       message_key: messageKey,
       message_params: { serviceName: service.service_name, currencyCode, periodStart: start, periodEnd },
     };
