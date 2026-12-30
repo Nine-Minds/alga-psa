@@ -119,6 +119,7 @@ export function EntraHistoryTab({
     {
       title: t('integrations.entra.console.history.columns.trigger'),
       dataIndex: 'runType',
+      kind: 'text',
       keep: 4,
       // Not `runType`: "all-tenants" and "preflight" are schema words, and this
       // screen's own filter already has English ones for the same distinction.
@@ -132,8 +133,8 @@ export function EntraHistoryTab({
     {
       title: t('integrations.entra.console.history.columns.scope'),
       dataIndex: 'scopeManagedTenantId',
+      kind: 'text',
       keep: 3,
-      minWidth: '180px',
       render: (_value, run) =>
         run.scopeManagedTenantId
           ? clientNames.get(run.scopeManagedTenantId) || run.scopeManagedTenantId

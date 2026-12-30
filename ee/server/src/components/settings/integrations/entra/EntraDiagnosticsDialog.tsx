@@ -402,6 +402,7 @@ export function EntraDiagnosticsDialog({
     {
       title: t('integrations.entra.diagnostics.clients.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'clientName',
+      kind: 'name',
       cellClassName: 'whitespace-normal',
       render: (_v, record) =>
         record.clientName ||
@@ -410,6 +411,7 @@ export function EntraDiagnosticsDialog({
     {
       title: t('integrations.entra.diagnostics.clients.columns.tenant', { defaultValue: 'Tenant' }),
       dataIndex: 'entraTenantDisplayName',
+      kind: 'text',
       keep: 3,
       cellClassName: 'whitespace-normal',
       render: (_v, record) =>

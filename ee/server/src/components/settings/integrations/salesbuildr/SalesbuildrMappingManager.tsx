@@ -64,7 +64,6 @@ export function SalesbuildrMappingManager({ counts, showOpportunities, ...props 
   return (
     <SettingsSection
       id="salesbuildr-mapping-card"
-      wide
       title={t('integrations.salesbuildr.records.title')}
       description={t('integrations.salesbuildr.records.description')}
       wide
@@ -193,7 +192,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
 
   const columns: ColumnDefinition<SalesbuildrRecordRow>[] = [
     {
-      title: t('integrations.salesbuildr.records.columns.name'), dataIndex: 'name', minWidth: '170px', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.name'), dataIndex: 'name', kind: 'name', sortable: false,
       render: (_value, row) => (
         <div>
           <div className="font-medium">{row.name}{outcomeBadge(row.outcome)}</div>
@@ -202,7 +201,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
       ),
     },
     {
-      title: t('integrations.salesbuildr.records.columns.match'), dataIndex: 'externalId', keep: 1, minWidth: '200px', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.match'), dataIndex: 'externalId', kind: 'longText', keep: 1, sortable: false,
       render: (_value, row) => {
         if (row.status === 'proposed') {
           return (
@@ -231,7 +230,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
       },
     },
     {
-      title: t('integrations.salesbuildr.records.columns.status'), dataIndex: 'status', keep: 2, minWidth: '170px', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.status'), dataIndex: 'status', kind: 'status', keep: 2, sortable: false,
       render: (_value, row) => {
         const reason = problem(row);
         return (
@@ -250,7 +249,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
       },
     },
     {
-      title: t('integrations.salesbuildr.records.columns.actions'), dataIndex: 'algaId', keep: 'always', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.actions'), dataIndex: 'algaId', kind: 'actions', keep: 'always', sortable: false,
       // Row buttons cannot end in "…": wide enough for them in every language.
       minWidth: '430px',
       render: (_value, row) => (

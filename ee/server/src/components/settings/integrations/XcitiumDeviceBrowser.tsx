@@ -78,7 +78,7 @@ export default function XcitiumDeviceBrowser({ mapping, onClose, onImported }: {
       && `${device.name} ${device.os} ${device.ownerEmail}`.toLowerCase().includes(search.trim().toLowerCase()),
   });
   const columns: ColumnDefinition<Device>[] = [
-    { id: 'selection', title: '', dataIndex: 'id', width: '48px', sortable: false, render: (_value, device) => <Checkbox id={`xcitium-select-device-${device.id}`}
+    { id: 'selection', title: '', dataIndex: 'id', kind: 'selection', sortable: false, render: (_value, device) => <Checkbox id={`xcitium-select-device-${device.id}`}
       aria-label={label('select', 'Select {{name}}', { name: device.name })} checked={selected.has(device.id)}
       disabled={!canImport || !selectable(device) || (!selected.has(device.id) && selected.size >= XCITIUM_IMPORT_BATCH_LIMIT)}
       onChange={event => setSelected(previous => {
@@ -86,15 +86,15 @@ export default function XcitiumDeviceBrowser({ mapping, onClose, onImported }: {
         if (event.target.checked) next.add(device.id); else next.delete(device.id);
         return next;
       })} /> },
-    { title: label('name', 'Device'), dataIndex: 'name', render: (_value, device) => <div>
+    { title: label('name', 'Device'), dataIndex: 'name', kind: 'name', render: (_value, device) => <div>
       <span className="font-medium">{device.name}</span>
       {!device.uuid && <div className="text-xs text-muted-foreground">{label('identityMissing', 'Device identity unavailable')}</div>}
     </div> },
-    { title: label('os', 'Operating system'), dataIndex: 'os', keep: 3, render: value => value || label('unknown', 'Unknown') },
-    { title: label('status', 'Status'), dataIndex: 'online', keep: 1, render: (_value, device) => device.deleted ? label('deleted', 'Deleted')
+    { title: label('os', 'Operating system'), dataIndex: 'os', kind: 'text', keep: 3, render: value => value || label('unknown', 'Unknown') },
+    { title: label('status', 'Status'), dataIndex: 'online', kind: 'status', keep: 1, render: (_value, device) => device.deleted ? label('deleted', 'Deleted')
       : device.online === null ? label('unknown', 'Unknown') : device.online ? label('online', 'Online') : label('offline', 'Offline') },
-    { title: label('owner', 'Enrollment owner'), dataIndex: 'ownerEmail', keep: 4 },
-    { title: label('asset', 'Alga asset'), dataIndex: 'assetId', keep: 2, render: (_value, device) => device.assetId
+    { title: label('owner', 'Enrollment owner'), dataIndex: 'ownerEmail', kind: 'text', keep: 4 },
+    { title: label('asset', 'Alga asset'), dataIndex: 'assetId', kind: 'text', keep: 2, render: (_value, device) => device.assetId
       ? <div><Link href={`/msp/assets/${device.assetId}`} className="text-primary underline" target="_blank" rel="noopener noreferrer">{label('viewAsset', 'View asset')}</Link>
         {device.differentClient && <div className="text-xs text-muted-foreground">{label('differentClient', 'Mapped to another client')}</div>}</div>
       : label('notImported', 'Not imported') },

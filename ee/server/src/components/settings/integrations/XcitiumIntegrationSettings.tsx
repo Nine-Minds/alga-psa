@@ -96,7 +96,7 @@ export default function XcitiumIntegrationSettings({ onConnectionChange }: { onC
   const columns: ColumnDefinition<Mapping>[] = [
     {
       title: t('integrations.rmm.xcitium.companyColumn', { defaultValue: 'Xcitium company' }),
-      dataIndex: 'external_organization_name', minWidth: '160px',
+      dataIndex: 'external_organization_name', kind: 'name',
       render: (_value, mapping) => <div className="min-w-0">
         <div className="text-sm font-medium">{mapping.external_organization_name || mapping.external_organization_id}</div>
         <div className="text-xs text-muted-foreground">{t('integrations.rmm.xcitium.companyId', { defaultValue: 'Xcitium ID: {{id}}', id: mapping.external_organization_id })}</div>
@@ -104,7 +104,7 @@ export default function XcitiumIntegrationSettings({ onConnectionChange }: { onC
     },
     {
       title: t('integrations.rmm.xcitium.clientColumn', { defaultValue: 'Alga client' }),
-      dataIndex: 'client_id', keep: 1, minWidth: '250px', sortable: false,
+      dataIndex: 'client_id', kind: 'control', keep: 1, sortable: false,
       render: (_value, mapping) => <ClientPicker id={`xcitium-client-${mapping.mapping_id}`} searchClients={searchClientsForPicker}
         selectedClientId={mapping.client_id} disabled={busy} fitContent triggerVariant="outline" triggerSize="sm" className="w-full"
         placeholder={t('integrations.rmm.xcitium.selectClient', { defaultValue: 'Select client' })}
@@ -116,7 +116,7 @@ export default function XcitiumIntegrationSettings({ onConnectionChange }: { onC
     },
     {
       title: t('integrations.rmm.xcitium.ownerColumn', { defaultValue: 'Match owner to contact' }),
-      dataIndex: 'contact_assignment_mode', keep: 2, minWidth: '120px', sortable: false,
+      dataIndex: 'contact_assignment_mode', kind: 'status', keep: 2, sortable: false,
       render: (_value, mapping) => <Switch id={`xcitium-owner-${mapping.mapping_id}`}
         checked={mapping.contact_assignment_mode === 'auto'} disabled={busy || !mapping.client_id}
         onCheckedChange={checked => void saveMapping(mapping, mapping.client_id, checked)}
@@ -124,12 +124,12 @@ export default function XcitiumIntegrationSettings({ onConnectionChange }: { onC
     },
     {
       title: t('integrations.rmm.xcitium.lastImport', { defaultValue: 'Last import' }),
-      dataIndex: 'last_synced_at', keep: 3, minWidth: '150px',
+      dataIndex: 'last_synced_at', kind: 'date', keep: 3,
       render: value => value ? new Date(String(value)).toLocaleString() : t('integrations.rmm.xcitium.never', { defaultValue: 'Never' }),
     },
     {
       title: t('integrations.rmm.xcitium.actionsColumn', { defaultValue: 'Actions' }),
-      dataIndex: 'mapping_id', keep: 'always', sortable: false,
+      dataIndex: 'mapping_id', kind: 'actions', keep: 'always', sortable: false,
       // Row buttons cannot end in "…": wide enough for them in every language.
       minWidth: '220px',
       render: (_value, mapping) => <Button id={`xcitium-sync-${mapping.mapping_id}`} type="button" variant="outline" size="sm"

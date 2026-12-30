@@ -72,17 +72,20 @@ export default function ClientMarketplaceAllocationsPanel({
       {
         title: t('marketplaceAllocations.columns.product', { defaultValue: 'Product' }),
         dataIndex: 'productName' as const,
+        kind: 'name' as const,
         render: (_: unknown, row) => row.productName,
       },
       {
         title: t('marketplaceAllocations.columns.pool', { defaultValue: 'Shared pool' }),
         dataIndex: 'poolLabel' as const,
+        kind: 'text' as const,
         keep: 3,
         render: (_: unknown, row) => row.poolLabel,
       },
       {
         title: t('marketplaceAllocations.columns.quantity', { defaultValue: 'Attributed quantity' }),
         dataIndex: 'allocatedQuantity',
+        kind: 'number',
         keep: 1,
         render: (_: unknown, row) => (
           <span className="font-medium tabular-nums">
@@ -93,6 +96,7 @@ export default function ClientMarketplaceAllocationsPanel({
       {
         title: t('marketplaceAllocations.columns.window', { defaultValue: 'Effective window' }),
         dataIndex: 'effectiveStart',
+        kind: 'text',
         keep: 4,
         render: (_: unknown, row) =>
           `${formatIsoDateShort(row.effectiveStart)} – ${row.effectiveEnd ? formatIsoDateShort(row.effectiveEnd) : t('marketplaceAllocations.ongoing', { defaultValue: 'Ongoing' })}`,
@@ -100,6 +104,7 @@ export default function ClientMarketplaceAllocationsPanel({
       {
         title: t('marketplaceAllocations.columns.source', { defaultValue: 'Attribution source' }),
         dataIndex: 'sourceLabel',
+        kind: 'text',
         keep: 5,
         render: (_: unknown, row) => (
           <div className="flex flex-wrap items-center gap-1.5">
@@ -111,6 +116,7 @@ export default function ClientMarketplaceAllocationsPanel({
       {
         title: t('marketplaceAllocations.columns.status', { defaultValue: 'Status' }),
         dataIndex: 'hasHeldConflictsForClient',
+        kind: 'status',
         keep: 2,
         render: (_: unknown, row) =>
           row.hasHeldConflictsForClient ? (
@@ -137,23 +143,27 @@ export default function ClientMarketplaceAllocationsPanel({
       {
         title: t('marketplaceAllocations.columns.product', { defaultValue: 'Product' }),
         dataIndex: 'productName' as const,
+        kind: 'name' as const,
         render: (_: unknown, row) => row.productName,
       },
       {
         title: t('marketplaceAllocations.columns.subscription', { defaultValue: 'Subscription' }),
         dataIndex: 'subscriptionLabel' as const,
+        kind: 'text' as const,
         keep: 2,
         render: (_: unknown, row) => row.subscriptionLabel,
       },
       {
         title: t('marketplaceAllocations.columns.provider', { defaultValue: 'Provider' }),
         dataIndex: 'providerLabel' as const,
+        kind: 'text' as const,
         keep: 4,
         render: (_: unknown, row) => row.providerLabel,
       },
       {
         title: t('marketplaceAllocations.columns.term', { defaultValue: 'Term' }),
         dataIndex: 'commitmentTerm',
+        kind: 'text',
         keep: 5,
         render: (_: unknown, row) =>
           [row.commitmentTerm, row.billingTerm].filter(Boolean).join(' / ') || '—',
@@ -161,6 +171,7 @@ export default function ClientMarketplaceAllocationsPanel({
       {
         title: t('marketplaceAllocations.columns.quantity', { defaultValue: 'Attributed quantity' }),
         dataIndex: 'quantity',
+        kind: 'number',
         keep: 1,
         render: (_: unknown, row) =>
           row.quantity !== null
@@ -170,6 +181,7 @@ export default function ClientMarketplaceAllocationsPanel({
       {
         title: t('marketplaceAllocations.columns.status', { defaultValue: 'Status' }),
         dataIndex: 'status',
+        kind: 'status',
         keep: 3,
         render: (val: string) => <Badge variant="info">{val}</Badge>,
       },
