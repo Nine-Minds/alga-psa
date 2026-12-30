@@ -409,7 +409,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
   };
 
   // What each service billed before it was switched to per unit, so switching
-  // back simulates as if it had never been switched.
+  // back simulates as if it had never been switched. Reset all clears it.
   const bundleTermsRef = useRef(new Map<string, BundleTerms>());
   const termsKey = (lineKey: string, service: ScenarioLineService) =>
     `${lineKey}:${service.configuration_id ?? service.service_id}`;
@@ -580,7 +580,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
           variant="ghost"
           size="xs"
           className="ml-auto"
-          onClick={onResetAll}
+          onClick={() => {
+            bundleTermsRef.current.clear();
+            onResetAll();
+          }}
           disabled={!hasModifications}
         >
           {t("contractSimulator.scenario.resetAll", {

@@ -109,7 +109,7 @@ function renderPanel(initial: ScenarioLine, currencyRate: number | null = 5_000)
         adjustments={[]}
         currencyCode="USD"
         modifiedLineKeys={new Set()}
-        hasModifications={false}
+        hasModifications
         focusedLineKey={null}
         onRateChange={(_lineKey, serviceId, _type, cents) => {
           const next = structuredClone(lines);
@@ -119,7 +119,7 @@ function renderPanel(initial: ScenarioLine, currencyRate: number | null = 5_000)
           }
           setLines(next);
         }}
-        onResetAll={vi.fn()}
+        onResetAll={() => setLines([initial])}
         onLinesChange={setLines}
         onPricingSchedulesChange={vi.fn()}
         onDiscountsChange={vi.fn()}
@@ -313,6 +313,33 @@ describe("ScenarioPanel per-unit pricing", () => {
 
     chooseBasis("unit");
     expect(state.line).toStrictEqual(saved);
+  });
+
+  it("forgets bundle edits made before Reset all", () => {
+    const state = renderPanel(
+      fixedLine([
+        member({
+          configuration: {
+            configuration_type: "Fixed",
+            base_rate: 7_500,
+            base_rate_basis: "per_unit",
+            pricing_basis: "unit",
+          },
+        }),
+      ]),
+    );
+    chooseBasis("bundle");
+    editRate("support", "77");
+    expect(state.line.services[0].configuration).toMatchObject({ base_rate: 7_700 });
+    chooseBasis("unit");
+
+    fireEvent.click(screen.getByText("Reset all"));
+    chooseBasis("bundle");
+
+    expect(state.line.services[0].configuration).toEqual({
+      configuration_type: "Fixed",
+      base_rate: null,
+    });
   });
 
   it.each([
