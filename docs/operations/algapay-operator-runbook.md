@@ -188,6 +188,14 @@ Snapshot repair via paginated `GET /v1/snapshot` (pinned to a consistent `high_w
 - **Unknown financial schema version** (for example `schema_version: "2.0"` not in `ALGAPAY_SUPPORTED_FINANCIAL_SCHEMA_VERSIONS`): `pollEvents` quarantines the event in `algapay_event_inbox` (`_quarantine_reason: 'unknown_financial_schema_version'`), sets `capabilities.sync.unknown_financial_schema`, and halts cursor advancement. Upgrade AlgaPSA to a release supporting the new financial schema version, then let `repairFromSnapshot` catch up.
 - **Database backup restore**: if the restored database has a lagging cursor or missing local state, mark the connection for snapshot repair (or run installation transfer if the node identity changed; see Section 4) so `GET /v1/snapshot` reconciles remote settlements before renewing authority.
 
+#### Uncertain adjustment refunds
+
+A refund acknowledgment confirms acceptance. AlgaPSA keeps the entitlement reserved until an authoritative financial event or snapshot establishes the outcome. Timeouts, interrupted sync and absent records leave that reservation held.
+
+AlgaPay v1 provides no dedicated refund lookup endpoint and returns no echoed local correlation key. After a lost acknowledgment, AlgaPSA can replay the original `POST /v1/refunds` with the persisted idempotency key and payload, or apply authoritative snapshot evidence it can tie to the original attempt. A plausible match by amount and currency alone leaves the attempt unresolved.
+
+Abandonment requires a current failed attempt, persisted proof that the effect did not occur, and a finance resolution. If verified cash later moves despite that failure, AlgaPSA records the reversal and opens a reconciliation item for the source settlement. Existing credit and the earlier resolution stay in the audit history. Further automatic compensation waits for review.
+
 #### Manual review queue and conflict triage
 
 Completed external payments are always preserved in AR even when they conflict with local changes during an outage (for example, a payer completes a guest checkout while the appliance is offline and staff records a check or voids the invoice). AlgaPSA never auto-refunds, auto-writes-off, or double-debits a conflicting payment.

@@ -35,7 +35,7 @@ import { issueRefundCredit } from '@alga-psa/billing/services/algapay/issueRefun
 import {
   claimAdjustmentCreditWork, fulfillAdjustmentCreditWork, runAdjustmentCreditWorker,
 } from '@alga-psa/billing/services/algapay/adjustmentCreditWorker';
-import { convertAlgaPayAdjustmentLeg, deriveAdjustmentOutcome, readAlgaPayAdjustment, retryAlgaPayAdjustmentLeg } from '@alga-psa/billing/services/algapay/adjustmentRecovery';
+import { convertAlgaPayAdjustmentLeg, deriveAdjustmentOutcome, readAlgaPayAdjustment, releaseAlgaPayAdjustmentLeg, retryAlgaPayAdjustmentLeg } from '@alga-psa/billing/services/algapay/adjustmentRecovery';
 import { inspectAlgaPayAdjustmentSettlements } from '@alga-psa/billing/services/algapay/adjustmentQuote';
 import { calculateSettlementCapacity } from '@alga-psa/billing/services/algapay/adjustmentQuoteCalculation';
 import { quoteAlgaPayAdjustmentForInput } from '@alga-psa/billing/services/algapay/adjustmentQuoteForInput';
@@ -568,6 +568,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       refund: Omit<Refund, 'external_reference' | 'request_id'> & { external_reference: string | null; request_id: string | null },
       status: 'succeeded' | 'failed' = 'succeeded',
       route = { tenant, connectionId },
+      rollback = false,
     ) {
       const event: AlgaPayEventEnvelope = {
         event_id: randomUUID(), sequence: ++syntheticSequence, schema_version: ALGAPAY_SCHEMA_VERSION, revision: 1,
@@ -595,6 +596,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
           await tx.updateEventInboxStatus(route.tenant, route.connectionId, event.event_id, result.status,
             result.status === 'quarantined' ? null : host.clock.now());
         }
+        if (rollback) throw new Error('Synthetic refund transaction rollback');
         return result;
       });
       for (const callback of callbacks) await callback();
@@ -814,27 +816,60 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(publishedWorkflowEvents.filter(e => e.eventType === 'PAYMENT_REFUNDED')).toHaveLength(1);
   }, 30_000);
 
-  it.each(['event', 'snapshot'] as const)('retains %s evidence before acknowledgment and replays it on the original command', async path => {
+  it.each(['event', 'snapshot'] as const)('T019 retains %s evidence before acknowledgment and replays it on the original command', async path => {
     const f = await adjustmentFixture(50000, 10000, 'refund');
     await control('algapay/faults/lost-response/arm', { operation: 'POST /refunds', mode: 'destroy' });
     expect((await f.engine.dispatchOutbox(f.tenant, f.connectionId)).retried).toBe(1);
-    expect((await f.commandQuery().first()).payload.remote_transaction_id).toBeUndefined();
+    const original = await f.commandQuery().first();
+    expect(original.payload.remote_transaction_id).toBeUndefined();
+    await f.grantRecovery();
+    expect(await retry(f)).toMatchObject({ code: 'ineligible' });
+    expect(await convert(f)).toMatchObject({ code: 'ineligible' });
+    expect(await release(f)).toMatchObject({ code: 'ineligible' });
+    expect(await f.ledger.attempts().latest(f.adjustment.adjustment_id, f.leg.leg_id))
+      .toMatchObject({ state: 'unknown', command_id: original.command_id, resolved_at: null });
+    const [{ state }] = await db.transaction(trx => inspectAlgaPayAdjustmentSettlements(trx, f.tenant, f.invoiceId));
+    expect(calculateSettlementCapacity(state, 'credit')).toMatchObject({
+      maximumGross: 40000, invoice: { reserved: 10000 },
+    });
     if (path === 'event') await f.engine.pollEvents(f.tenant, f.connectionId);
     else await f.engine.repairFromSnapshot(f.tenant, f.connectionId);
     expect(await f.effects()).toHaveLength(0);
     expect(await f.payments()).toHaveLength(1);
-    expect(await f.ledger.legs().findOne({ leg_id: f.leg.leg_id })).toMatchObject({ state: 'reserved' });
+    expect(await f.ledger.legs().findOne({ leg_id: f.leg.leg_id })).toMatchObject({ state: 'unknown' });
     const deferred = await db('algapay_transaction_identities').where({
       tenant: f.tenant, transaction_kind: 'refund_awaiting_identity',
     }).first();
     expect(deferred).toMatchObject({ applied_at: null });
+    const connection = db('algapay_connections').where({ tenant: f.tenant, connection_id: f.connectionId });
+    const { status: connectedStatus } = await connection.clone().first('status');
+    await connection.clone().update({ status: path === 'event' ? 'offline' : 'disconnected' });
     await f.commandQuery().update({ next_attempt_at: host.clock.now() });
-    const dispatch = await f.engine.dispatchOutbox(f.tenant, f.connectionId);
+    expect((await f.engine.dispatchOutbox(f.tenant, f.connectionId)).succeeded).toBe(0);
+    expect(await f.payments()).toEqual([f.source]);
+    expect(await f.cashCommands()).toHaveLength(1);
+    await connection.clone().update({ status: connectedStatus });
+    // Simulate a lease lost when the original worker exited. A new engine
+    // resumes from the database with the same provider command.
+    await f.commandQuery().update({
+      status: 'in_flight', next_attempt_at: host.clock.now(),
+      updated_at: new Date(host.clock.now().getTime() - 600_000),
+    });
+    admission.enabled = false;
+    expect(await release(f)).toMatchObject({ code: 'disabled' });
+    const registry = createAlgaPaySyncHandlerRegistry();
+    registerAlgaPayMoneyPostingHandlers(registry);
+    registerAlgaPayRefundHandlers(registry);
+    const restarted = makeMoneyEngine({ registry });
+    const dispatch = await restarted.dispatchOutbox(f.tenant, f.connectionId);
     expect(dispatch.succeeded).toBe(1);
     expect(await f.effects()).toHaveLength(2);
     expect(await f.payments()).toHaveLength(2);
     expect(await f.cashCommands()).toHaveLength(1);
-    expect((await f.commandQuery().first()).payload.remote_transaction_id).toBe(deferred.transaction_id);
+    expect(await f.commandQuery().first()).toMatchObject({
+      command_id: original.command_id, idempotency_key: original.idempotency_key,
+      payload: { ...original.payload, remote_transaction_id: deferred.transaction_id },
+    });
     if (path === 'event') {
       expect(await db('algapay_event_inbox').where({ tenant: f.tenant, event_id: deferred.first_event_id }).first())
         .toMatchObject({ status: 'applied' });
@@ -843,9 +878,13 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(await f.effects()).toHaveLength(2);
   }, 30_000);
 
-  it('keeps cash reserved through acknowledgment and quarantines conflicting evidence', async () => {
+  it('T019 keeps cash reserved through acknowledgment and quarantines conflicting evidence', async () => {
     const f = await adjustmentFixture(50000, 10000, 'refund');
     expect((await f.engine.dispatchOutbox(f.tenant, f.connectionId)).succeeded).toBe(1);
+    expect(await f.payments()).toEqual([f.source]);
+    expect(await f.effects()).toEqual([]);
+    expect(await f.ledger.attempts().latest(f.adjustment.adjustment_id, f.leg.leg_id))
+      .toMatchObject({ state: 'unknown', resolved_at: null, outcome_evidence: null });
     const refund = await f.providerRefund(); // Idempotent response for test assertions.
     const anotherTenant = await createTenant(db, 'S13 unrelated tenant');
     for (const wrong of [
@@ -863,7 +902,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(await db('algapay_adjustment_effects').where({ tenant: anotherTenant })).toEqual([]);
     expect(await f.effects()).toHaveLength(0);
     expect(await f.payments()).toHaveLength(1);
-    expect(await f.ledger.legs().findOne({ leg_id: f.leg.leg_id })).toMatchObject({ state: 'reserved' });
+    expect(await f.ledger.legs().findOne({ leg_id: f.leg.leg_id })).toMatchObject({ state: 'unknown' });
     await f.engine.pollEvents(f.tenant, f.connectionId);
     expect(await f.effects()).toHaveLength(2);
   }, 30_000);
@@ -924,6 +963,134 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(await f.deliver(failure, 'failed')).toMatchObject({ status: 'applied' });
     return failure;
   }
+
+  const release = (f: AdjustmentFixture, resolution = 'Finance confirmed abandonment after the failed refund') =>
+    releaseAlgaPayAdjustmentLeg(db, f.tenant, f.user, {
+      adjustmentId: f.adjustment.adjustment_id, legId: f.leg.leg_id, failedAttemptId: f.attempt.attempt_id, resolution,
+    });
+
+  it('T019 releases only the abandoned split cash and preserves the audit through late success', async () => {
+    const f = await adjustmentFixture(50000, 10000, 'split', true);
+    const failure = { ...failedRefund(f), transaction_id: '0000000000000001' };
+    await f.ack(failure);
+    await expect(f.deliver(failure, 'failed')).resolves.toMatchObject({ status: 'applied' });
+    await runAdjustmentCreditWorker(db, f.tenant);
+    const originalCredit = await f.credits();
+    const before = await f.ledger.attempts().latest(f.adjustment.adjustment_id, f.leg.leg_id);
+    const ids = { adjustment_id: f.adjustment.adjustment_id };
+    const components = await f.ledger.componentAllocations().findMany(ids);
+
+    const results = await Promise.all([release(f), release(f)]);
+    expect(results[0]).toMatchObject({ kind: 'release_accepted', amount: 10000 });
+    expect(results[1]).toEqual(results[0]);
+    expect(await release(f, 'Different resolution')).toMatchObject({ code: 'ineligible' });
+    expect(await retry(f)).toMatchObject({ code: 'ineligible' });
+    expect(await convert(f)).toMatchObject({ code: 'ineligible' });
+    expect(await adjustmentDetail(f)).toMatchObject({
+      outcome: 'partially_complete',
+      legs: expect.arrayContaining([expect.objectContaining({ legId: f.leg.leg_id, state: 'released', retry: null })]),
+    });
+    const released = await f.ledger.attempts().latest(f.adjustment.adjustment_id, f.leg.leg_id);
+    expect(released?.outcome_evidence).toMatchObject({
+      ...before!.outcome_evidence,
+      release: { actor_id: f.user.user_id, released_at: expect.any(String), amount_minor: 10000,
+        resolution: 'Finance confirmed abandonment after the failed refund' },
+    });
+    const [{ state }] = await db.transaction(trx => inspectAlgaPayAdjustmentSettlements(trx, f.tenant, f.invoiceId));
+    expect(calculateSettlementCapacity(state, 'credit')).toMatchObject({
+      maximumGross: 45000, invoice: { reserved: 0, issuedCredit: 5000 },
+    });
+    expect(state.priorCorrections.map(line => line.gross)).toEqual([5000]);
+    expect(await f.ledger.componentAllocations().findMany(ids)).toEqual(components);
+    expect(await f.credits()).toEqual(originalCredit);
+
+    await expect(f.deliver(failure, 'succeeded', undefined, true)).rejects.toThrow('Synthetic refund transaction rollback');
+    expect(await f.payments()).toEqual([f.source]);
+    expect(await f.ledger.attempts().latest(f.adjustment.adjustment_id, f.leg.leg_id)).toEqual(released);
+    expect(await db('algapay_reconciliation_discrepancies').where({ tenant: f.tenant })).toEqual([]);
+    await expect(f.deliver(failure, 'succeeded')).resolves.toMatchObject({ status: 'applied' });
+    await expect(f.deliver(failure, 'succeeded')).resolves.toMatchObject({ status: 'applied' });
+    await expect(f.deliver(failure, 'failed')).resolves.toMatchObject({ status: 'applied' });
+    expect((await f.payments()).map(row => Number(row.amount)).sort()).toEqual([-10000, 50000]);
+    expect(await db('transactions').where({ tenant: f.tenant, invoice_id: f.invoiceId, type: 'payment_reversal' }))
+      .toHaveLength(1);
+    expect(await db('algapay_transaction_identities').where({
+      tenant: f.tenant, connection_id: f.connectionId, transaction_id: failure.transaction_id,
+    }).first()).toMatchObject({
+      transaction_kind: 'refund', metadata: { prior_refund_failure: { status: 'failed', refund_id: failure.refund_id } },
+    });
+    expect(await f.ledger.effects().findMany(ids)).toMatchObject([{ effect_kind: 'credit_issuance' }]);
+    expect(await f.credits()).toEqual(originalCredit);
+    expect(await f.cashCommands()).toHaveLength(1);
+    expect((await f.ledger.attempts().latest(f.adjustment.adjustment_id, f.leg.leg_id))?.outcome_evidence)
+      .toMatchObject({ ...released!.outcome_evidence, contradictory_success: { transaction_id: failure.transaction_id } });
+    expect(await db('algapay_reconciliation_discrepancies').where({
+      tenant: f.tenant, dedupe_key: `refund_contradictory_success:${f.attempt.attempt_id}`,
+    })).toMatchObject([{ status: 'open', history: [{ metadata: {
+      attempt_id: f.attempt.attempt_id, failure_event_id: before!.outcome_evidence!.event_id,
+      reversal_payment_id: expect.any(String),
+    } }] }]);
+    expect(await retry(f)).toMatchObject({ code: 'source_unavailable' });
+    await expect(db.transaction(trx => inspectAlgaPayAdjustmentSettlements(trx, f.tenant, f.invoiceId))).rejects.toThrow();
+  }, 30_000);
+
+  it('T019 replays a contradictory snapshot once and holds the already queued successor', async () => {
+    const f = await adjustmentFixture(50000, 10000, 'refund', true);
+    const refund = await f.providerRefund();
+    await f.ack(refund);
+    await expect(f.deliver(refund, 'failed')).resolves.toMatchObject({ status: 'applied' });
+    expect(await retry(f)).toMatchObject({ kind: 'retry_accepted', attemptNumber: 2 });
+
+    await f.engine.repairFromSnapshot(f.tenant, f.connectionId);
+    await f.engine.repairFromSnapshot(f.tenant, f.connectionId);
+    expect(await f.payments()).toHaveLength(2);
+    expect(await f.effects()).toEqual([]);
+    expect(await f.deliver(refund)).toMatchObject({ status: 'applied' });
+    const [item] = await db('algapay_reconciliation_discrepancies').where({
+      tenant: f.tenant, dedupe_key: `refund_contradictory_success:${f.attempt.attempt_id}`,
+    });
+    expect(item).toMatchObject({ status: 'open', history: [{ metadata: {
+      snapshot_reversal_id: expect.any(String),
+    } }] });
+    await f.engine.dispatchOutbox(f.tenant, f.connectionId);
+    const successor = await f.ledger.attempts().latest(f.adjustment.adjustment_id, f.leg.leg_id);
+    expect(await f.cashCommands().where({ command_id: successor!.command_id }).first())
+      .toMatchObject({ status: 'pending', last_error_code: 'refund_reconciliation_required' });
+    expect(await f.cashCommands()).toHaveLength(2);
+    expect(await f.payments()).toHaveLength(2);
+  }, 30_000);
+
+  it('T019 retains conflicting evidence that arrives before acknowledgment', async () => {
+    const f = await adjustmentFixture(50000, 10000, 'refund', true);
+    await control('algapay/faults/lost-response/arm', { operation: 'POST /refunds', mode: 'destroy' });
+    expect((await f.engine.dispatchOutbox(f.tenant, f.connectionId)).retried).toBe(1);
+    const refund = await f.providerRefund();
+    await expect(f.deliver(refund, 'failed')).resolves.toMatchObject({ status: 'ignored' });
+    await expect(f.deliver(refund, 'succeeded')).resolves.toMatchObject({ status: 'ignored' });
+    expect(await f.payments()).toEqual([f.source]);
+    expect(await release(f)).toMatchObject({ code: 'ineligible' });
+
+    await f.commandQuery().update({ next_attempt_at: host.clock.now() });
+    expect((await f.engine.dispatchOutbox(f.tenant, f.connectionId)).succeeded).toBe(1);
+    expect(await f.payments()).toHaveLength(2);
+    expect(await f.effects()).toEqual([]);
+    expect(await f.cashCommands()).toHaveLength(1);
+    expect(await f.ledger.attempts().latest(f.adjustment.adjustment_id, f.leg.leg_id)).toMatchObject({
+      state: 'failed', outcome_evidence: {
+        status: 'failed', event_id: expect.any(String),
+        contradictory_success: { status: 'succeeded', event_id: expect.any(String), transaction_id: refund.transaction_id },
+      },
+    });
+  }, 30_000);
+
+  it('T019 serializes release against retry and conversion', async () => {
+    const f = await adjustmentFixture(50000, 10000, 'refund', true);
+    await failCash(f);
+    const decisions = await Promise.all([release(f), retry(f), convert(f)]);
+    expect(decisions.filter(result => result.kind !== 'rejected')).toHaveLength(1);
+    expect(await f.payments()).toEqual([f.source]);
+    expect(await f.effects()).toEqual([]);
+  }, 30_000);
 
   async function raceRecovery(f: AdjustmentFixture, conversionFirst: boolean) {
     const operations = conversionFirst ? [convert, retry] : [retry, convert];
@@ -1051,8 +1218,10 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       legs: [{ attempts: [{ state: 'failed' }, { state: 'succeeded' }] }, { attempts: [{ state: 'succeeded' }] }],
     });
     expect(await retry(f, successor!)).toMatchObject({ code: 'ineligible' });
-    expect(await f.deliver(failure, 'succeeded')).toMatchObject({ status: 'quarantined' });
-    await expectBalances(f, 40000, 10000, 5000);
+    expect(await f.deliver(failure, 'succeeded')).toMatchObject({ status: 'applied' });
+    expect(await f.payments()).toHaveLength(3);
+    expect(Number((await f.invoice()).credit_applied)).toBe(10000);
+    expect(await f.effects()).toHaveLength(2);
   }, 30_000);
 
   it.each([true, false])('T017 serializes retry and conversion (conversion first: %s)', async conversionFirst => {
@@ -1158,9 +1327,8 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(await convert(f)).toEqual(accepted);
     expect(await fulfillAdjustmentCreditWork(db, claim!)).toBe('succeeded');
     expect(await claimAdjustmentCreditWork(db, f.tenant)).toBeUndefined();
-    expect(await f.deliver(failure, 'succeeded')).toMatchObject({
-      status: 'quarantined', discrepancyCode: 'refund_identity_conflict',
-    });
+    expect(await f.deliver(failure, 'succeeded')).toMatchObject({ status: 'applied' });
+    expect(await f.payments()).toHaveLength(2);
     expect(await f.deliver({ ...failure, allocation_id: 'different_failed_allocation' }, 'failed')).toMatchObject({
       status: 'quarantined', discrepancyCode: 'refund_identity_conflict',
     });
@@ -1239,11 +1407,11 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
   it('refuses conversion when definitive failure has conflicting success evidence', async () => {
     const f = await adjustmentFixture(50000, 10000, 'refund', true);
     await failCash(f);
-    expect(await f.deliver(failedRefund(f), 'succeeded')).toMatchObject({ status: 'quarantined' });
+    expect(await f.deliver(failedRefund(f), 'succeeded')).toMatchObject({ status: 'applied' });
     expect(await convert(f)).toMatchObject({ kind: 'rejected', code: 'source_unavailable' });
     expect(await f.ledger.legs().findMany({ adjustment_id: f.adjustment.adjustment_id })).toMatchObject([{ state: 'failed' }]);
     expect(await claimAdjustmentCreditWork(db, f.tenant)).toBeUndefined();
-    expect(await f.payments()).toEqual([f.source]);
+    expect(await f.payments()).toHaveLength(2);
   }, 30_000);
 
   it('excludes repayment conversion while retaining cash retry', async () => {

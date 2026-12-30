@@ -84,7 +84,7 @@ export async function correlateAdjustmentRefund(
       command.idempotency_key === adjustmentRefundCommandKey(attempt) && parsed.data.initiator_reference === command.idempotency_key &&
       parsed.data.payment_id === evidence.paymentId && parsed.data.amount === evidence.amount &&
       parsed.data.currency === evidence.currency && parsed.data.original_transaction_id === evidence.originalTransactionId &&
-      (command.attempt_count > 0 || command.status === 'in_flight' ||
+      (attempt.state === 'unknown' || command.attempt_count > 0 || command.status === 'in_flight' ||
         command.last_error_code === REFUND_ACK_IDENTITY_CONFLICT)) {
       // These fields identify plausible early evidence. Only the remote
       // identities returned for this command can establish ownership. A parked
@@ -222,10 +222,10 @@ export async function correlateAdjustmentRefund(
     .where({ connection_id: connectionId, transaction_id: evidence.originalTransactionId }).select('allocation_id');
   if (originalAllocations.length !== 1) return { kind: 'conflict' };
 
-  // The posting handler can acknowledge a recorded failure on a replaced leg.
-  // Require a definitive failure here so it can only take the replay path.
+  // A replacement exists only after a definitive failure. Both a replay of
+  // that failure and contradictory cash evidence must still bind to it.
   if (leg.state === 'replaced' && (
-    evidence.status !== 'failed' || lockedAttempt.state !== 'failed' || !lockedAttempt.resolved_at ||
+    lockedAttempt.state !== 'failed' || !lockedAttempt.resolved_at ||
     lockedAttempt.failure_code !== 'refund_failed' || lockedAttempt.remote_ref !== payload.remote_refund_id ||
     lockedAttempt.outcome_evidence?.status !== 'failed' ||
     lockedAttempt.outcome_evidence.refund_id !== payload.remote_refund_id

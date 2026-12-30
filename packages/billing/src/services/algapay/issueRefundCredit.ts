@@ -1,3 +1,4 @@
+import { hasContradictoryRefund } from './adjustmentRefundConflict';
 import type { Knex } from 'knex';
 import {
   algapayAdjustmentTables,
@@ -110,6 +111,10 @@ export async function issueRefundCredit(
 
     const existing = await ledger.effects().findOne({ leg_id: legId, effect_kind: 'credit_issuance' });
     if (existing) return issuanceResult(existing);
+    if (await hasContradictoryRefund(trx, tenant, adjustment)) {
+      throw new RefundCreditClaimLost('Refund credit is awaiting financial reconciliation');
+    }
+
 
     if (leaseToken) {
       const latest = await ledger.attempts().latest(adjustmentId, legId);

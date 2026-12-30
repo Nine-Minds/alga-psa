@@ -177,6 +177,14 @@ function quantityText(units: bigint): string {
   return fraction ? `${units / QUANTITY_UNIT}.${fraction}` : (units / QUANTITY_UNIT).toString();
 }
 
+/** Split quantities follow the retained share of original gross, at invoice precision. */
+export function retainedCorrectionQuantity(line: PriorAdjustmentLine, gross: number, discount: number): string {
+  const units = quantityUnits(line.quantity, 'prior_correction', line.lineId);
+  const original = BigInt(line.gross || line.discount);
+  if (original === 0n) return line.quantity;
+  return quantityText(units * BigInt(line.gross ? gross : discount) / original);
+}
+
 function compareId(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }

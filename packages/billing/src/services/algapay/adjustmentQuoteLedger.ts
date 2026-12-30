@@ -1,9 +1,9 @@
 import type { Knex } from 'knex';
 import {
   algapayAdjustmentTables, tenantDb,
-  type AlgapayAdjustmentComponentRow, type AlgapayAdjustmentEffectRow,
+  type AlgapayAdjustmentAttemptRow, type AlgapayAdjustmentComponentRow, type AlgapayAdjustmentEffectRow,
 } from '@alga-psa/db';
-import type { PriorAdjustmentLine } from '../../lib/invoiceAdjustmentAllocation';
+import { retainedCorrectionQuantity, type PriorAdjustmentLine } from '../../lib/invoiceAdjustmentAllocation';
 import {
   minor, requireEvidence, sumMinor, type SettlementCommitment, type SettlementSource,
 } from './adjustmentQuoteCalculation';
@@ -44,6 +44,19 @@ function readComponentMoney(component: Pick<AlgapayAdjustmentComponentRow,
   };
 }
 
+function contradictoryReversal(
+  attempt: AlgapayAdjustmentAttemptRow, reversals: ReadonlyMap<string, PostedReversal>,
+  source: SettlementSource, amount: number,
+) {
+  const evidence = attempt.outcome_evidence?.contradictory_success as Record<string, unknown> | undefined;
+  if (!evidence) return undefined;
+  const reversal = reversals.get(String(evidence.reversal_payment_id));
+  requireEvidence(reversal && reversal.source === source && reversal.amount === amount &&
+    reversal.kind === 'refund' && reversal.transactionId === evidence.transaction_id &&
+    reversal.allocationId === evidence.allocation_id, 'Reconcile the contradictory refund with its cash movement.');
+  return reversal;
+}
+
 export async function readAdjustmentCommitments(
   trx: Knex.Transaction, tenant: string, invoiceId: string, clientId: string, profileId: string,
   currency: string, sources: readonly SettlementSource[], reversals: ReadonlyMap<string, PostedReversal>,
@@ -80,6 +93,7 @@ export async function readAdjustmentCommitments(
     }
 
     const visited = new Set<string>();
+    const inactiveRoots = new Set<string>();
     for (const root of roots) {
       const amount = minor(root.reserved_minor, 'reservation', 1);
       let leg = root;
@@ -160,18 +174,22 @@ export async function readAdjustmentCommitments(
       }
       const legAttempts = attempts.filter(row => row.leg_id === leg.leg_id);
       const latestNumber = Math.max(0, ...legAttempts.map(row => row.attempt_number));
+      const latest = legAttempts.find(row => row.attempt_number === latestNumber);
+      const inactive = !success && Boolean(latest?.outcome_evidence?.release || latest?.outcome_evidence?.contradictory_success);
+      if (inactive) inactiveRoots.add(root.leg_id);
       for (const attempt of legAttempts) {
         if (!attempt.command_id) continue;
         requireEvidence(leg.kind === 'cash', 'Reconcile a refund command attached to a credit leg.');
+        const contradictory = contradictoryReversal(attempt, reversals, source, amount);
         commands.set(attempt.command_id, {
           source, amount, legId: leg.leg_id, canAwaitIngestion: !success && attempt.attempt_number === latestNumber && attempt.state !== 'failed',
           postedReversal: cash?.attempt_id === attempt.attempt_id
-            ? reversals.get(cash.reversal_payment_id ?? '') : undefined,
+            ? reversals.get(cash.reversal_payment_id ?? '') : contradictory,
         });
       }
       // A failed attempt alone never releases its entitlement. A replacement
       // inherits the same reservation and original components exactly once.
-      commitments.push({
+      if (!inactive) commitments.push({
         id: success?.effect_id ?? leg.leg_id, source, amount, restoresReceivable: mode === 'repayment',
         kind: cash ? 'reversal' : issuance ? 'issued_credit' : 'reservation',
       });
@@ -181,9 +199,10 @@ export async function readAdjustmentCommitments(
       if (attempt.command_id && !commands.has(attempt.command_id)) {
         const original = legs.find(leg => leg.leg_id === attempt.leg_id);
         requireEvidence(original?.state === 'replaced', 'Reconcile an unowned refund attempt.');
+        const amount = minor(original.reserved_minor, 'replaced reservation', 1);
         commands.set(attempt.command_id, {
-          source, amount: minor(original.reserved_minor, 'replaced reservation', 1),
-          legId: original.leg_id, canAwaitIngestion: false,
+          source, amount, legId: original.leg_id, canAwaitIngestion: false,
+          postedReversal: contradictoryReversal(attempt, reversals, source, amount),
         });
       }
     }
@@ -213,7 +232,31 @@ export async function readAdjustmentCommitments(
       sumMinor(allocations.filter(row => row.leg_id === root.leg_id).map(row => minor(row.gross_minor, 'prior leg gross')))
         === minor(root.reserved_minor, 'reservation', 1)),
     'Reconcile incomplete original component allocations.');
-    corrections.push(...prior);
+    for (const [index, line] of prior.entries()) {
+      if (!inactiveRoots.size) {
+        corrections.push(line);
+        continue;
+      }
+      const parts = allocations.filter(row => row.component_id === components[index].component_id &&
+        rootIds.has(row.leg_id) && !inactiveRoots.has(row.leg_id)).map(readComponentMoney);
+      const remainingGross = sumMinor(parts.map(part => part.gross));
+      const remainingDiscount = sumMinor(parts.map(part => part.discount));
+      if (!remainingGross && !remainingDiscount) {
+        // A zero-value quantity selection has no per-leg allocation row.
+        if (!line.gross && !line.discount && inactiveRoots.size < roots.length) corrections.push(line);
+        continue;
+      }
+      corrections.push({
+        ...line,
+        quantity: retainedCorrectionQuantity(line, remainingGross, remainingDiscount),
+        gross: remainingGross,
+        revenue: sumMinor(parts.map(part => part.revenue)),
+        discount: remainingDiscount,
+        taxes: line.taxes.map(tax => ({
+          ...tax, amount: sumMinor(parts.flatMap(part => part.taxes.filter(row => row.taxId === tax.taxId).map(row => row.amount))),
+        })),
+      });
+    }
   }
   for (const reversal of reversals.values()) {
     if (!linkedReversals.has(reversal.paymentId)) {

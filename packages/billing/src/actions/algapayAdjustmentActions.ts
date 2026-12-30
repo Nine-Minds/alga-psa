@@ -10,7 +10,7 @@ import type { Knex } from 'knex';
 import type { z } from 'zod';
 import { getInvoiceAdjustmentLineLimits } from '../lib/invoiceAdjustmentAllocation';
 import {
-  adjustmentConvertInput, adjustmentDetailInput, adjustmentRetryInput, adjustmentCollectionsInput, adjustmentInvoiceInput, adjustmentQuoteInput, adjustmentSourceInput, adjustmentSubmissionInput,
+  adjustmentConvertInput, adjustmentDetailInput, adjustmentRetryInput, adjustmentReleaseInput, adjustmentCollectionsInput, adjustmentInvoiceInput, adjustmentQuoteInput, adjustmentSourceInput, adjustmentSubmissionInput,
 } from '../services/algapay/adjustmentActionInput';
 import {
   isAlgaPayAdjustmentAdmissionEnabled, isAlgaPayAdjustmentStaff,
@@ -20,7 +20,7 @@ import {
   calculateSettlementCapacity, inspectAlgaPayAdjustmentSettlements,
 } from '../services/algapay/adjustmentQuote';
 import { quoteAlgaPayAdjustmentForInput, type CashEligibilityError } from '../services/algapay/adjustmentQuoteForInput';
-import { convertAlgaPayAdjustmentLeg, readAlgaPayAdjustment, retryAlgaPayAdjustmentLeg } from '../services/algapay/adjustmentRecovery';
+import { convertAlgaPayAdjustmentLeg, readAlgaPayAdjustment, releaseAlgaPayAdjustmentLeg, retryAlgaPayAdjustmentLeg } from '../services/algapay/adjustmentRecovery';
 import { submitAlgaPayAdjustment } from '../services/algapay/adjustmentSubmission';
 import { AdjustmentQuoteError, sumMinor, type AdjustmentQuoteState } from '../services/algapay/adjustmentQuoteCalculation';
 
@@ -217,12 +217,12 @@ export const readAlgaPayAdjustmentAction = withAuth(async (
   }
 });
 
-function withAdjustmentRecovery<Result>(
-  schema: typeof adjustmentRetryInput,
-  recover: (knex: Knex, tenant: string, user: IUserWithRoles, input: z.output<typeof schema>) => Promise<Result>,
+function withAdjustmentRecovery<Input, RawInput, Result>(
+  schema: z.ZodType<Input, RawInput>,
+  recover: (knex: Knex, tenant: string, user: IUserWithRoles, input: Input) => Promise<Result>,
 ) {
   return withAuth(async (
-    user: IUserWithRoles, { tenant }, input: z.input<typeof schema>,
+    user: IUserWithRoles, { tenant }, input: RawInput,
   ) => {
     if (!isAlgaPayAdjustmentStaff(user, tenant)) return { kind: 'rejected', code: 'permission_denied' } as const;
     const parsed = schema.safeParse(input);
@@ -239,3 +239,5 @@ function withAdjustmentRecovery<Result>(
 
 export const retryAlgaPayAdjustmentLegAction = withAdjustmentRecovery(adjustmentRetryInput, retryAlgaPayAdjustmentLeg);
 export const convertAlgaPayAdjustmentLegAction = withAdjustmentRecovery(adjustmentConvertInput, convertAlgaPayAdjustmentLeg);
+
+export const releaseAlgaPayAdjustmentLegAction = withAdjustmentRecovery(adjustmentReleaseInput, releaseAlgaPayAdjustmentLeg);

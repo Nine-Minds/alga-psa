@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import {
-  algapayAdjustmentTables,
+  algapayAdjustmentTables, algapayTables,
   type AlgapayAdjustmentAttemptRow,
   type AlgapayCommandOutboxRow,
   type AlgapayTransactionIdentityRow,
@@ -14,6 +14,7 @@ import {
   PositiveMinorUnitAmountSchema,
   type CreateRefundRequest,
 } from '@alga-psa/shared/lib/algapay';
+import { hasContradictoryRefund } from './adjustmentRefundConflict';
 import { sanitizeSyncDetail, sanitizeSyncErrorCode } from './syncPolicy';
 import type {
   AlgaPayCommandHandler,
@@ -177,19 +178,53 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
           message: 'AlgaPay refund outbox payload failed schema validation.',
         });
       }
-      const payload = parsed.data;
-      const attempt = payload.initiator_reference && await ctx.store.connectionTransaction(
-        ctx.tenant, ctx.connectionId, async tx => tx.knexTx
-          ? algapayAdjustmentTables(tx.knexTx, ctx.tenant).attempts().findOne({
+      const claimedPayload = parsed.data;
+      // There is no refund lookup or echoed correlation key in v1. An
+      // unacknowledged refund can recover by replaying its exact POST identity
+      // or by a snapshot whose financial identity can be independently bound.
+      const preparation = claimedPayload.initiator_reference && await ctx.store.connectionTransaction(
+        ctx.tenant, ctx.connectionId, async tx => {
+          if (!tx.knexTx) return null;
+          const ledger = algapayAdjustmentTables(tx.knexTx, ctx.tenant);
+          const attempt = await ledger.attempts().findOne({
             connection_id: ctx.connectionId, command_id: ctx.command.command_id,
-          })
-          : undefined,
+          });
+          if (!attempt) return null;
+          if (adjustmentRefundCommandKey(attempt) !== ctx.command.idempotency_key ||
+              claimedPayload.initiator_reference !== ctx.command.idempotency_key) return 'identity_conflict' as const;
+
+          // Another lease holder may already have saved the acknowledgment.
+          const current = await algapayTables(tx.knexTx, ctx.tenant).commandOutbox().where({
+            connection_id: ctx.connectionId, command_id: ctx.command.command_id,
+          }).first();
+          const pinned = RefundCreateCommandPayloadSchema.safeParse(current?.payload);
+          if (!pinned.success) return 'identity_conflict' as const;
+          if (pinned.data.remote_transaction_id && pinned.data.remote_refund_id) return pinned.data;
+
+          const adjustment = await ledger.adjustments().findOne({
+            adjustment_id: attempt.adjustment_id, connection_id: ctx.connectionId,
+          });
+          const latest = await ledger.attempts().latest(attempt.adjustment_id, attempt.leg_id);
+          if (!adjustment || latest?.attempt_id !== attempt.attempt_id ||
+              !['reserved', 'processing', 'unknown'].includes(attempt.state)) return 'obsolete' as const;
+          if (await hasContradictoryRefund(tx.knexTx, ctx.tenant, adjustment)) return 'blocked' as const;
+
+          // Commit before the network call so a crash at any point during
+          // dispatch leaves the original attempt and entitlement unresolved.
+          const ids = { adjustment_id: attempt.adjustment_id, leg_id: attempt.leg_id };
+          const unknown = { state: 'unknown' as const, updated_at: ctx.clock() };
+          await ledger.legs().update(ids, unknown);
+          await ledger.attempts().update({ ...ids, attempt_id: attempt.attempt_id }, unknown);
+          return pinned.data;
+        },
       );
-      if (attempt && (adjustmentRefundCommandKey(attempt) !== ctx.command.idempotency_key ||
-          payload.initiator_reference !== ctx.command.idempotency_key)) {
+      if (preparation === 'identity_conflict') {
         return { outcome: 'park', errorCode: REFUND_ACK_IDENTITY_CONFLICT };
       }
-      const adjustmentCommand = Boolean(attempt);
+      if (preparation === 'obsolete') return { outcome: 'cancelled', errorCode: 'refund_attempt_resolved' };
+      if (preparation === 'blocked') return { outcome: 'defer', errorCode: 'refund_reconciliation_required' };
+      const adjustmentCommand = Boolean(preparation);
+      const payload = preparation || claimedPayload;
       let transactionId = payload.remote_transaction_id;
       if (!adjustmentCommand || !transactionId || !payload.remote_refund_id) {
         const requestBody: CreateRefundRequest = CreateRefundRequestSchema.parse({
@@ -216,7 +251,19 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
         }
 
         transactionId = refund.transaction_id;
-        await ctx.store.connectionTransaction(ctx.tenant, ctx.connectionId, async (tx) => {
+        const recorded = await ctx.store.connectionTransaction(ctx.tenant, ctx.connectionId, async (tx) => {
+          if (adjustmentCommand && tx.knexTx) {
+            const current = await algapayTables(tx.knexTx, ctx.tenant).commandOutbox().where({
+              connection_id: ctx.connectionId, command_id: ctx.command.command_id,
+            }).first();
+            if (current?.payload.remote_refund_id) {
+              return current.payload.remote_refund_id === refund.refund_id &&
+                current.payload.remote_transaction_id === refund.transaction_id &&
+                current.payload.remote_allocation_id === refund.allocation_id &&
+                current.payload.remote_external_reference === refund.external_reference &&
+                current.payload.remote_request_id === refund.request_id;
+            }
+          }
           await tx.updateCommand(ctx.tenant, ctx.connectionId, ctx.command.command_id, {
             payload: {
               ...payload,
@@ -229,7 +276,9 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
               } : {}),
             },
           });
+          return true;
         });
+        if (!recorded) return { outcome: 'park', errorCode: REFUND_ACK_IDENTITY_CONFLICT };
       }
 
       if (adjustmentCommand) {
