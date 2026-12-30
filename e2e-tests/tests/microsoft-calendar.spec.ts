@@ -75,8 +75,18 @@ if (process.env.E2E_EDITION !== 'enterprise') {
         await page.goto('/msp/schedule');
         const todayColumn = page.locator('.rbc-day-slot.rbc-today');
         const noonSlot = todayColumn.locator('.rbc-time-slot').nth(24);
-        // Wait for the slot to receive pointer events after the loading overlay clears.
-        await noonSlot.click();
+        // The event layer sits above the slot and handles clicks at empty grid coordinates.
+        // Wait for the loading overlay and initial scroll to leave the point inside the grid.
+        await expect(page.getByText('Loading...', { exact: true })).toBeHidden();
+        await noonSlot.scrollIntoViewIfNeeded();
+        await expect.poll(async () => noonSlot.evaluate(slot => {
+          const bounds = slot.getBoundingClientRect();
+          const target = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+          return Boolean(target?.closest('.rbc-day-slot.rbc-today') && !target.closest('.rbc-event'));
+        })).toBe(true);
+        const slotBounds = await noonSlot.boundingBox();
+        if (!slotBounds) throw new Error('Today noon slot must be visible');
+        await page.mouse.click(slotBounds.x + slotBounds.width / 2, slotBounds.y + slotBounds.height / 2);
         const newEntryDialog = page.getByRole('dialog', { name: 'New entry', exact: true });
         await newEntryDialog.locator('#title').fill(outboundTitle);
         await newEntryDialog.locator('#save-entry-btn').click();
