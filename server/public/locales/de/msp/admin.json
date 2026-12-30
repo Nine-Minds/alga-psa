@@ -353,6 +353,7 @@
     },
     "help": {
       "title": "So funktioniert es",
+      "description": "Wann diese Standardwerte für ein Ticket gelten.",
       "items": {
         "providerReference": "• Jeder E-Mail-Anbieter kann auf eine Ticket-Standardwertkonfiguration verweisen",
         "requiredValues": "• Wenn eine E-Mail ein Ticket erstellt, liefern diese Standardwerte die erforderlichen Feldwerte",

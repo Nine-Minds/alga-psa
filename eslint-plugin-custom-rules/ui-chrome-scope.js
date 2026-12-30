@@ -16,6 +16,7 @@ export const UI_CHROME_RATCHETS = [
   "ui-raw-label",
   "ui-required-mark",
   "ui-settings-group",
+  "ui-settings-spacing",
   "ui-view-switcher-class",
 ];
 

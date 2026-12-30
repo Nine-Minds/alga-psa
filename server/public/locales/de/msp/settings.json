@@ -2771,6 +2771,8 @@
       },
       "detail": {
         "title": "Export vom {{started}}",
+        "about": "Über diesen Export",
+        "aboutDescription": "Wer ihn gestartet hat, was er enthält und wie lange seine Dateien heruntergeladen werden können.",
         "startedBy": "Gestartet von {{name}}",
         "formats": "Formate: {{formats}}",
         "withFiles": "mit Dateien",
@@ -2778,13 +2780,18 @@
         "expires": "Downloads laufen am {{expires}} ab",
         "expired": "Die Artefakte dieses Exports wurden gelöscht; der Nachweis darüber, was exportiert wurde, bleibt erhalten.",
         "artifacts": "Artefakte",
+        "artifactsDescription": "Die Dateien, die dieser Export erstellt hat. Am SHA-256-Wert erkennen Sie, ob eine heruntergeladene Datei vollständig und unverändert ist.",
         "counts": "Exportierte Datensätze",
+        "countsDescription": "Wie viele Datensätze jedes Typs der Export enthält.",
         "exclusions": "Aus diesem Export ausgenommen",
+        "exclusionsDescription": "Was der Export nicht enthält und warum.",
         "downloads": "Download-Verlauf",
+        "downloadsDescription": "Wer Dateien dieses Exports heruntergeladen hat und wann.",
         "noDownloads": "Dieser Export wurde noch nicht heruntergeladen."
       },
       "invoicePdfs": {
         "title": "PDFs finalisierter Rechnungen und Gutschriften",
+        "description": "Woher die PDF jeder abgeschlossenen Rechnung und Gutschrift in diesem Export stammt.",
         "stored": "Das mit der Rechnung gespeicherte PDF, unverändert",
         "rendered": "Am {{date}} für diesen Export erstellt, weil sich kein gespeichertes PDF als das ausgestellte bestätigen ließ. Es kann von dem abweichen, was der Kunde erhalten hat; der Dateiname weist darauf hin.",
         "missing": "Kein PDF: Kein gespeichertes PDF ließ sich als das ausgestellte bestätigen, und es konnte keines erstellt werden. Führen Sie den Export erneut aus, um es noch einmal zu versuchen.",
@@ -3014,6 +3021,7 @@
       },
       "restore": {
         "title": "Import in einen anderen Arbeitsbereich",
+        "description": "Ob dieser Export wieder importiert werden kann und was nicht zurückkommen würde.",
         "noneText": "Dieser Export enthält kein AMP-Paket und kann deshalb nicht wieder importiert werden. Starten Sie dafür einen Export mit AMP-Paket.",
         "fullText": "Ein Administrator kann das AMP-Paket in einen neuen Arbeitsbereich importieren und erhält alles zurück, außer Zugangsdaten und Verbindungen.",
         "partialText": "Ein Administrator kann das AMP-Paket in einen neuen Arbeitsbereich importieren, aber nicht alles kommt so zurück, wie es war. Behalten Sie diesen Arbeitsbereich, solange Sie ihn benötigen.",
@@ -3030,7 +3038,6 @@
       "customFields": {
         "required": "erforderlich",
         "title": "Felder für {{name}}",
-        "mapping": "Zuordnung benutzerdefinierter Felder",
         "description": "Ordnen Sie beibehaltene CSV-Spalten den Feldern dieses Asset-Typs zu.",
         "empty": "Für diesen Asset-Typ wurden keine benutzerdefinierten Spalten beibehalten.",
         "samples_one": "{{sample}} · {{count}} Datensatz",
@@ -3525,9 +3532,6 @@
           "description": "Jeder Prioritätsname im Paket muss einer Priorität in diesem Mandanten zugeordnet werden.",
           "empty": "Die Tickets im Paket enthalten keine Prioritätsnamen."
         },
-        "assets": {
-          "title": "Assets"
-        },
         "assetTypeMapping": {
           "title": "Asset-Typ-Zuordnung",
           "description": "Jeder Asset-Typ-Name im Paket muss einem Asset-Typ in diesem Mandanten zugeordnet werden.",
@@ -3559,7 +3563,6 @@
         },
         "checkouts": {
           "title": "Ausgaben (MSP-Mitarbeiter)",
-          "userMappingTitle": "MSP-Benutzerzuordnung",
           "userMappingDescription": "Bestätigen Sie, welcher aktive MSP-Benutzer die jeweiligen Mitarbeiterausgaben hält (nach Möglichkeit automatisch per E-Mail zugeordnet).",
           "userMappingEmpty": "Keine MSP-Mitarbeiter in den bereitgestellten Ausgaben."
         }
@@ -3614,7 +3617,13 @@
         "findings": "Befunde der Prüfung",
         "failureDetails": "Fehlerdetails",
         "conversionNotes": "Was die Konvertierung übersprungen oder geändert hat",
-        "conversionNotesMore": "{{notes}} weitere werden nicht angezeigt."
+        "conversionNotesMore": "{{notes}} weitere werden nicht angezeigt.",
+        "steps": "Migrationsschritte",
+        "stepsDescription": "Jeder Schritt öffnet sich, wenn der vorherige abgeschlossen ist. Wählen Sie einen offenen Schritt aus, um dorthin zu wechseln.",
+        "failed": "Vorbereitung fehlgeschlagen",
+        "failedDescription": "Die Quelle konnte nicht für den Import vorbereitet werden. Es wurde nichts importiert.",
+        "rejected": "Paket abgelehnt",
+        "rejectedDescription": "Bei der Prüfung wurden Probleme in diesem Paket gefunden."
       },
       "connectWise": {
         "instructions": "Wählen Sie alle sechs ConnectWise-CSV-Exporte zusammen aus: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Verwenden Sie die dokumentierten Spaltenüberschriften. Ticketdaten, ursprüngliche Nummern, Kommentardaten, Kontaktverweise und Sichtbarkeit bleiben erhalten. Optional sind products.csv, agreements.csv, time_entries.csv, attachments.csv.",
@@ -4197,7 +4206,8 @@
           "changed": "Die obigen Zahlen gelten für die vorige Auswahl. Aktualisieren Sie sie, um zu sehen, was diese Auswahl übernehmen würde.",
           "since": "Datensätze mit Änderung ab {{date}}",
           "sinceNone": "Alle Daten",
-          "excluded": "Ausgelassene Boards: {{count}}"
+          "excluded": "Ausgelassene Boards: {{count}}",
+          "title": "Was kopiert wird"
         },
         "limit": {
           "entity": "{{feed}}: {{selected}} Datensätze ausgewählt, ein Import kann {{limit}} konvertieren.",
@@ -4570,7 +4580,9 @@
         "confirm": "Wartet auf Ihre Bestätigung",
         "partial": "Teilweise importiert",
         "complete": "Importiert"
-      }
+      },
+      "title": "Import des Arbeitsbereichs",
+      "description": "Lesen Sie, was übernommen wird und was nicht, starten Sie den Import und bestätigen Sie dann das Ergebnis."
     }
   },
   "email": {
@@ -5497,10 +5509,6 @@
       "retry": "Erneut versuchen"
     },
     "policyForm": {
-      "actions": {
-        "cancel": "Abbrechen",
-        "create": "Richtlinie erstellen"
-      },
       "basics": {
         "assignBoards": "Boards zuweisen",
         "assignClients": "Kunden zuweisen",
@@ -5515,7 +5523,8 @@
         "searchBoards": "Boards durchsuchen...",
         "searchClients": "Kunden durchsuchen...",
         "setAsDefault": "Als Standardrichtlinie festlegen",
-        "title": "Grundlegende Informationen"
+        "title": "Grundlegende Informationen",
+        "groupDescription": "Benennen Sie die Richtlinie, wählen Sie die Zeiten, in denen ihre Fristen laufen, und legen Sie fest, welche Boards und Kunden sie verwenden."
       },
       "errors": {
         "loadFailed": "Daten konnten nicht geladen werden",

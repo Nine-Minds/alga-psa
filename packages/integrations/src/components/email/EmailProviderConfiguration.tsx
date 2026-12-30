@@ -6,7 +6,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
+import { SettingsPart, SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -554,18 +554,18 @@ function EmailProviderConfigurationContent({
             </SettingsRow>
         </SettingsSection>
 
-        <SettingsSection title={t('configuration.setup.title', { defaultValue: 'Setup instructions' })}>
-          <div className="space-y-title">
-            <h4 className="font-medium">{t('configuration.setup.microsoft.title', {
-              defaultValue: 'Microsoft 365 setup',
-            })}</h4>
+        <SettingsSection
+          title={t('configuration.setup.title', { defaultValue: 'Setup instructions' })}
+          description={t('configuration.setup.description', { defaultValue: 'What to prepare at Microsoft or Google before you add a mailbox here.' })}
+        >
+          <SettingsPart title={t('configuration.setup.microsoft.title', { defaultValue: 'Microsoft 365 setup' })}>
             <p className="text-sm text-muted-foreground">
               {t('configuration.setup.microsoft.ownApp', {
                 defaultValue: 'Bring your own Microsoft app — register it in Azure AD (Microsoft Entra ID), grant mail permissions, and connect it to your Microsoft 365 mailbox.',
               })}
             </p>
             {isEnterpriseEdition && (
-              <div className="space-y-2 pt-1">
+              <>
                 <p className="text-sm text-muted-foreground">
                   {t('configuration.setup.microsoft.providersPointer', { defaultValue: 'Microsoft app setup is managed in Providers.' })}
                 </p>
@@ -578,13 +578,10 @@ function EmailProviderConfigurationContent({
                 >
                   {t('configuration.setup.microsoft.openProviders', { defaultValue: 'Open Providers' })}
                 </Button>
-              </div>
+              </>
             )}
-          </div>
-          <div className="space-y-title">
-            <h4 className="font-medium">{t('configuration.setup.gmail.title', {
-              defaultValue: 'Gmail setup',
-            })}</h4>
+          </SettingsPart>
+          <SettingsPart title={t('configuration.setup.gmail.title', { defaultValue: 'Gmail setup' })}>
             <p className="text-sm text-muted-foreground">
               {process.env.NEXT_PUBLIC_EDITION === 'enterprise' ? (
                 <>
@@ -618,7 +615,7 @@ function EmailProviderConfigurationContent({
                 </>
               )}
             </p>
-          </div>
+          </SettingsPart>
         </SettingsSection>
       </SettingsSections>
     );
