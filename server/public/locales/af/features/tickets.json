@@ -3796,6 +3796,9 @@
     "messages": {
       "unknownAuthor": "Onbekende gebruiker",
       "reply": "Antwoord",
+      "replyingTo": "Antwoord aan {{name}}",
+      "replyParentUnavailable": "Antwoord op 'n boodskap wat nie meer beskikbaar is nie.",
+      "replyAttachmentOnly": "Aanhangsel",
       "edit": "Wysig",
       "delete": "Skrap",
       "editFailed": "Kon nie die verandering stoor nie. As u iemand genoem het, gaan na dat daardie persoon hierdie gesprek kan lees.",

@@ -3658,6 +3658,9 @@
     "messages": {
       "unknownAuthor": "Okänd användare",
       "reply": "Svara",
+      "replyingTo": "Svar till {{name}}",
+      "replyParentUnavailable": "Svar på ett meddelande som inte längre är tillgängligt.",
+      "replyAttachmentOnly": "Bilaga",
       "edit": "Redigera",
       "delete": "Ta bort",
       "editFailed": "Ändringen kunde inte sparas. Om du nämnde någon, kontrollera att personen kan läsa konversationen.",

@@ -1,6 +1,6 @@
 'use client';
 
-import { lazy, Suspense, useCallback, useState, type RefObject } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useState, type RefObject } from 'react';
 import type { PartialBlock } from '@blocknote/core';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
@@ -13,6 +13,7 @@ import type { TicketConversationViewMessage } from '../../../actions/ticketConve
 import { extractTicketRichTextPlainText } from '../../../lib/ticketRichText';
 import { useTicketDataSource } from '../TicketDataSourceContext';
 import { ConversationFileList } from './ConversationFileList';
+import { ticketConversationMessageAnchorId } from '../ticketConversationLocation';
 
 // Only an edit needs the editor, so reading messages does not load it.
 const TextEditor = lazy(() => import('@alga-psa/ui/editor').then((module) => ({ default: module.TextEditor })));
@@ -37,16 +38,61 @@ interface MessagesProps {
   anchor?: RefObject<HTMLLIElement | null>;
 }
 
+const EXCERPT_LENGTH = 120;
+
 export function NamedConversationMessages({ messages, ...props }: MessagesProps) {
+  const byId = useMemo(() => new Map(messages.map((message) => [message.comment_id, message])), [messages]);
   return (
     <ol className="divide-y divide-border">
-      {messages.map((message) => <Message key={message.comment_id} message={message} {...props} />)}
+      {messages.map((message) => (
+        <Message key={message.comment_id} message={message}
+          parent={message.parent_comment_id ? byId.get(message.parent_comment_id) ?? null : undefined} {...props} />
+      ))}
     </ol>
   );
 }
 
-function Message({ id, message, userNames, writable, onReply, searchMentions, onChanged, isInDrawer, focusedId, anchor }:
-  Omit<MessagesProps, 'messages'> & { message: TicketConversationViewMessage }) {
+/** Scrolls to and focuses a message without a hash link, which the navigator would read as a destination. */
+function jumpToMessage(anchorId: string) {
+  const target = document.getElementById(anchorId);
+  if (!target) return;
+  if (!target.hasAttribute('tabindex')) {
+    target.tabIndex = -1;
+    target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true });
+  }
+  target.scrollIntoView?.({ block: 'center' });
+  target.focus({ preventScroll: true });
+}
+
+/** What a reply answers. `parent` is null when that message is no longer in the conversation. */
+function ReplyParent({ elementId, parent, onJump }: {
+  elementId: string;
+  parent: TicketConversationViewMessage | null;
+  onJump: (commentId: string) => void;
+}) {
+  const { t } = useTranslation('features/tickets');
+  if (!parent) return <p className="text-xs text-muted-foreground">{t('navigator.messages.replyParentUnavailable')}</p>;
+
+  const label = t('navigator.messages.replyingTo', { name: parent.authorName || t('navigator.messages.unknownAuthor') });
+  const text = Array.from(extractTicketRichTextPlainText(parent.note ?? parent.markdown_content).replace(/\s+/g, ' ').trim());
+  const excerpt = text.length > EXCERPT_LENGTH ? `${text.slice(0, EXCERPT_LENGTH).join('')}…` : text.join('')
+    || (parent.files?.length ? t('navigator.messages.replyAttachmentOnly') : '');
+  return (
+    <Button id={`${elementId}-parent`} label={label} type="button" variant="link" size="sm"
+      className="w-full min-w-0 flex-col items-start border-s-2 border-border px-2 text-start text-xs"
+      onClick={() => onJump(parent.comment_id)}>
+      <span className="max-w-full break-words">{label}</span>
+      <span className="max-w-full truncate font-normal text-muted-foreground">{excerpt}</span>
+    </Button>
+  );
+}
+
+function Message({ id, message, parent, userNames, writable, onReply, searchMentions, onChanged, isInDrawer, focusedId, anchor }:
+  Omit<MessagesProps, 'messages'> & {
+    message: TicketConversationViewMessage;
+    /** Undefined when the message is not a reply. */
+    parent?: TicketConversationViewMessage | null;
+  }) {
   const { t } = useTranslation('features/tickets');
   const { formatDate } = useFormatters();
   const { comments } = useTicketDataSource();
@@ -96,15 +142,19 @@ function Message({ id, message, userNames, writable, onReply, searchMentions, on
   const focused = commentId === focusedId;
 
   return (
-    <li id={`${isInDrawer ? `${id}-` : ''}comment-${commentId}`} ref={focused ? anchor : undefined}
+    <li id={ticketConversationMessageAnchorId(id, commentId, isInDrawer)} ref={focused ? anchor : undefined}
       tabIndex={focused ? -1 : undefined} aria-current={focused ? 'true' : undefined}
-      className={`space-y-line py-list-row ${focused ? 'rounded ring-2 ring-primary' : ''}`}>
+      className={`space-y-line py-list-row focus:rounded focus:outline-none focus:ring-2 focus:ring-primary ${focused ? 'rounded ring-2 ring-primary' : ''}`}>
       <div className="flex flex-wrap items-baseline gap-toolbar">
         <span className="text-sm font-medium">{message.authorName || t('navigator.messages.unknownAuthor')}</span>
         <time className="text-xs text-muted-foreground" dateTime={message.created_at}>
           {formatDate(message.created_at, { dateStyle: 'medium', timeStyle: 'short' })}
         </time>
       </div>
+      {parent !== undefined && (
+        <ReplyParent elementId={elementId} parent={parent}
+          onJump={(parentId) => jumpToMessage(ticketConversationMessageAnchorId(id, parentId, isInDrawer))} />
+      )}
       {editing ? (
         <div className="space-y-line">
           <Suspense fallback={null}>
