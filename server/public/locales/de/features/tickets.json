@@ -3628,8 +3628,7 @@
       "failed": "Die KI konnte keine Antwort erstellen. Versuchen Sie es erneut.",
       "discarded": "Die Antwort konnte nicht veröffentlicht werden. Versuchen Sie es erneut mit den aktuellen Konversationen.",
       "succeeded": "Frage und Antwort wurden veröffentlicht.",
-      "check": "Antwortstatus prüfen",
-      "back": "Zurück zum Beitrag"
+      "check": "Antwortstatus prüfen"
     },
     "composer": {
       "loading": "Ihr Entwurf wird geladen…",

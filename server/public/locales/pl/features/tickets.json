@@ -3792,8 +3792,7 @@
       "failed": "AI nie udało się wygenerować odpowiedzi. Spróbuj ponownie.",
       "discarded": "Nie udało się opublikować odpowiedzi. Spróbuj ponownie z aktualnymi rozmowami.",
       "succeeded": "Opublikowano pytanie i odpowiedź.",
-      "check": "Sprawdź stan odpowiedzi",
-      "back": "Wróć do pisania wiadomości"
+      "check": "Sprawdź stan odpowiedzi"
     },
     "composer": {
       "loading": "Wczytywanie wersji roboczej…",

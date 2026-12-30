@@ -3766,8 +3766,7 @@
       "failed": "AI kon geen antwoord genereren. Probeer het opnieuw.",
       "discarded": "Het antwoord kon niet worden geplaatst. Probeer het opnieuw met de huidige gesprekken.",
       "succeeded": "De vraag en het antwoord zijn geplaatst.",
-      "check": "Status van het antwoord controleren",
-      "back": "Terug naar bericht"
+      "check": "Status van het antwoord controleren"
     },
     "composer": {
       "loading": "Uw concept wordt geladen…",

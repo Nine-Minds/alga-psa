@@ -3768,8 +3768,7 @@
       "failed": "La IA no pudo generar una respuesta. Vuelve a intentarlo.",
       "discarded": "No se pudo publicar la respuesta. Vuelve a intentarlo con las conversaciones actuales.",
       "succeeded": "Se publicaron la pregunta y la respuesta.",
-      "check": "Comprobar el estado de la respuesta",
-      "back": "Volver a la publicación"
+      "check": "Comprobar el estado de la respuesta"
     },
     "composer": {
       "loading": "Cargando su borrador…",

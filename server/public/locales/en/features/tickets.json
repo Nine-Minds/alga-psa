@@ -3766,8 +3766,7 @@
       "failed": "AI could not generate an answer. Try again.",
       "discarded": "The answer could not be published. Try again with the current conversations.",
       "succeeded": "The question and answer were posted.",
-      "check": "Check answer status",
-      "back": "Back to post"
+      "check": "Check answer status"
     },
     "composer": {
       "loading": "Loading your draft…",

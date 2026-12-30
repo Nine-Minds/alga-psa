@@ -3766,8 +3766,7 @@
       "failed": "KI kon nie ’n antwoord genereer nie. Probeer weer.",
       "discarded": "Die antwoord kon nie geplaas word nie. Probeer weer met die huidige gesprekke.",
       "succeeded": "Die vraag en antwoord is geplaas.",
-      "check": "Gaan antwoordstatus na",
-      "back": "Terug na plasing"
+      "check": "Gaan antwoordstatus na"
     },
     "composer": {
       "loading": "U konsep word gelaai…",

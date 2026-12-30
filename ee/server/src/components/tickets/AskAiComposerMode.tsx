@@ -20,7 +20,7 @@ export default function AskAiComposerMode(props: ConversationComposerModeProps) 
 function DestinationMode({
   id, ticketId, conversationId, audienceLabel, active, setActive, onMessagesChanged,
 }: ConversationComposerModeProps) {
-  const { t } = useTranslation('features/tickets');
+  const { t } = useTranslation(['features/tickets', 'common']);
   const [sources, setSources] = useState<AskAiSourceOption[] | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [question, setQuestion] = useState('');
@@ -139,7 +139,7 @@ function DestinationMode({
           {t(retry ? 'navigator.askAi.check' : 'navigator.askAi.mode')}
         </Button>
         <Button id={`${id}-post-mode`} type="button" variant="ghost" onClick={() => setActive(false)}>
-          {t('navigator.askAi.back')}
+          {t('actions.back', { ns: 'common' })}
         </Button>
       </div>
     </form>

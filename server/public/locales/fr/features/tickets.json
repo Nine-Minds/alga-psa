@@ -3768,8 +3768,7 @@
       "failed": "L’IA n’a pas pu générer de réponse. Réessayez.",
       "discarded": "La réponse n’a pas pu être publiée. Réessayez avec les conversations actuelles.",
       "succeeded": "La question et la réponse ont été publiées.",
-      "check": "Vérifier l’état de la réponse",
-      "back": "Revenir à la rédaction"
+      "check": "Vérifier l’état de la réponse"
     },
     "composer": {
       "loading": "Chargement de votre brouillon…",

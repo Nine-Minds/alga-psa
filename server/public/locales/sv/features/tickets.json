@@ -3628,8 +3628,7 @@
       "failed": "AI kunde inte generera ett svar. Försök igen.",
       "discarded": "Svaret kunde inte publiceras. Försök igen med de aktuella konversationerna.",
       "succeeded": "Frågan och svaret har publicerats.",
-      "check": "Kontrollera svarsstatus",
-      "back": "Tillbaka till inlägget"
+      "check": "Kontrollera svarsstatus"
     },
     "composer": {
       "loading": "Läser in ditt utkast…",
