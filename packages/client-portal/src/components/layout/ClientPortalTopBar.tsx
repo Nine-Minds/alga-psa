@@ -4,12 +4,15 @@ import { ReactNode } from 'react';
 import { NotificationBell } from '@alga-psa/notifications/components';
 import { ThemeToggle } from '@alga-psa/ui/components/ThemeToggle';
 import { StaleActionBanner } from '@alga-psa/ui/components/StaleActionBanner';
+import type { PortalNotice } from '../../lib/clientPortalNoticesPortalDb';
+import { ClientPortalNoticeBar } from './ClientPortalNoticeBar';
 
 interface TopBarProps {
   breadcrumb?: ReactNode;
   title?: string;
   primaryAction?: ReactNode;
   userMenu?: ReactNode;
+  notices?: PortalNotice[];
 }
 
 export function ClientPortalTopBar({
@@ -17,6 +20,7 @@ export function ClientPortalTopBar({
   title,
   primaryAction,
   userMenu,
+  notices = [],
 }: TopBarProps) {
   return (
     <header className="w-full border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] shadow-sm">
@@ -42,6 +46,7 @@ export function ClientPortalTopBar({
         </div>
       </div>
       <StaleActionBanner />
+      <ClientPortalNoticeBar notices={notices} />
     </header>
   );
 }

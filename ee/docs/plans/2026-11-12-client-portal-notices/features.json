@@ -183,7 +183,7 @@
     "id": "F021",
     "description": "Load active notices in the client portal server layout and pass them to the client layout",
     "group": "Portal",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Requirements"
     ]
@@ -192,7 +192,7 @@
     "id": "F022",
     "description": "ClientPortalNoticeBar component using standard Alert with severity-to-variant mapping, full width under the header",
     "group": "UI",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Requirements"
     ]
@@ -201,7 +201,7 @@
     "id": "F023",
     "description": "Render message as plain text and link with target=_blank and rel=noopener noreferrer",
     "group": "UI",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Requirements"
     ]
@@ -210,7 +210,7 @@
     "id": "F024",
     "description": "Dismiss control on dismissible notices only; optimistic hide then server persist",
     "group": "UI",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Requirements"
     ]
@@ -219,7 +219,7 @@
     "id": "F025",
     "description": "Collapse beyond 3 visible notices with a +N more disclosure",
     "group": "UI",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Requirements"
     ]
@@ -228,7 +228,7 @@
     "id": "F026",
     "description": "Mount notice bar in ClientPortalTopBar beside StaleActionBanner so it shows on every portal page",
     "group": "UI",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Requirements"
     ]
@@ -309,7 +309,7 @@
     "id": "F035",
     "description": "Locale strings for portal bar (dismiss, more, severity labels) and authoring UI in en and the other shipped locales",
     "group": "i18n",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Requirements"
     ]
