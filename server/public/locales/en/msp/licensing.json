@@ -381,7 +381,10 @@
       "claimCodeSuperseded": "This claim code was replaced by a newer one. Use the newest code from the licensing portal.",
       "claimCodeInvalid": "Invalid claim code. Check the code and try again.",
       "claimCodeExpired": "This claim code has expired. Request a new one from the licensing portal.",
-      "claimCodeConsumed": "This claim code has already been used."
+      "claimCodeConsumed": "This claim code has already been used.",
+      "claimCodeLicenseUnusable": "The license service returned a license that cannot be used on this appliance, so nothing was changed. Contact Nine Minds support.",
+      "licenseServiceUnavailable": "The license service is not available right now. Try again shortly.",
+      "claimCodeRejected": "Registration failed. Check the claim code and try again."
     },
     "lapse": {
       "lapsedTitle": "You’re now on the free edition. Resubscribe to restore Pro.",

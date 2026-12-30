@@ -93,6 +93,10 @@ const CLAIM_CODE_REFUSALS = [
   'expired_claim_code',
   'consumed_claim_code',
   'superseded_claim_code',
+  'invalid_license_response',
+  'server_error',
+  // Any refusal the service names that this build does not know.
+  'registration_rejected',
 ] as const;
 type LicenseMutationResult = { success: boolean; error?: string; code?: LicenseMutationCode; status?: LicenseStatus };
 export type LicenseStatusResult = LicenseStatus | ActionPermissionErrorShape;
@@ -363,8 +367,8 @@ export async function connectAppliance(
     const body: unknown = await res.json().catch(() => undefined);
     const result = interpretRegisterResponse(res.status, body, user.tenant);
     if (result.kind !== 'activated') {
-      const code = CLAIM_CODE_REFUSALS.find((known) => known === registerFailureCode(result));
-      return { success: false, error: registerFailureMessage(result), ...(code ? { code } : {}) };
+      const code = CLAIM_CODE_REFUSALS.find((known) => known === registerFailureCode(result)) ?? 'registration_rejected';
+      return { success: false, error: registerFailureMessage(result), code };
     }
 
     await upsertLicenseState(registrationStateUpdate(result, applianceId));

@@ -453,6 +453,9 @@ describe("LicenseManagementPage", () => {
     ["invalid_claim_code", /^Invalid claim code/],
     ["expired_claim_code", /^This claim code has expired/],
     ["consumed_claim_code", /^This claim code has already been used/],
+    ["invalid_license_response", /^The license service returned a license that cannot be used/],
+    ["server_error", /^The license service is not available right now/],
+    ["registration_rejected", /^Registration failed/],
     [undefined, /^untranslated fallback$/],
   ] as const)("words a refused claim code by its code: %s", async (code, message) => {
     mockConnectAppliance.mockResolvedValue({ success: false, error: "untranslated fallback", code });

@@ -381,7 +381,10 @@
       "claimCodeSuperseded": "Deze activeringscode is vervangen door een nieuwere. Gebruik de nieuwste code uit het licentieportaal.",
       "claimCodeInvalid": "Ongeldige activeringscode. Controleer de code en probeer het opnieuw.",
       "claimCodeExpired": "Deze activeringscode is verlopen. Vraag een nieuwe aan in het licentieportaal.",
-      "claimCodeConsumed": "Deze activeringscode is al gebruikt."
+      "claimCodeConsumed": "Deze activeringscode is al gebruikt.",
+      "claimCodeLicenseUnusable": "De licentieservice heeft een licentie teruggestuurd die niet op deze appliance kan worden gebruikt, dus er is niets gewijzigd. Neem contact op met de support van Nine Minds.",
+      "licenseServiceUnavailable": "De licentieservice is momenteel niet beschikbaar. Probeer het straks opnieuw.",
+      "claimCodeRejected": "De registratie is mislukt. Controleer de activeringscode en probeer het opnieuw."
     },
     "lapse": {
       "lapsedTitle": "U gebruikt nu de gratis editie. Abonneer opnieuw om Pro te herstellen.",

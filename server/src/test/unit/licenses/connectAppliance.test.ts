@@ -143,11 +143,15 @@ describe('connectAppliance', () => {
     expect(result.error).toMatch(message);
   });
 
-  it('gives an unknown refusal the generic text and no code', async () => {
-    mockFetch(400, { code: 'something_new' });
+  it.each([
+    ['a refusal this build does not know', 400, { code: 'something_new' }, 'registration_rejected', /Registration failed/],
+    ['a service outage', 503, undefined, 'server_error', /HTTP 503/],
+    ['an incomplete response', 200, { first_jwt: 'x' }, 'invalid_license_response', /cannot be used on this appliance/],
+  ])('gives %s a code the page can translate', async (_name, status, body, code, message) => {
+    mockFetch(status, body);
     const result = await expectRefusedWithoutChange(() => connectAppliance('code'));
-    expect(result.code).toBeUndefined();
-    expect(result.error).toMatch(/Registration failed/);
+    expect(result.code).toBe(code);
+    expect(result.error).toMatch(message);
   });
 
   it('flags a foreign license that is already stored, without naming its customer', async () => {
@@ -156,5 +160,11 @@ describe('connectAppliance', () => {
 
     db.row = { ...db.row, trial_started_at: new Date(Date.now() - 16 * DAY_MS) };
     expect(await getLicenseStatus()).toMatchObject({ state: 'license_wrong_tenant', tier: 'essentials', customer: null, storedLicenseWrongTenant: true });
+  });
+
+  it('keeps the trial after a foreign license that is already stored expires', async () => {
+    const exp = Math.floor(Date.now() / 1000) - 3600;
+    db.row = { ...db.row, license_token: signTestLicense({ aud: OTHER, exp }) };
+    expect(await getLicenseStatus()).toMatchObject({ state: 'trial', tier: 'pro', customer: null, storedLicenseWrongTenant: true });
   });
 });

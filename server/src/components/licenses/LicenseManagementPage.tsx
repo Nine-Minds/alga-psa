@@ -172,6 +172,19 @@ function claimCodeErrorMessage(
       return t("managementPage.errors.claimCodeConsumed", {
         defaultValue: "This claim code has already been used.",
       });
+    case "invalid_license_response":
+      return t("managementPage.errors.claimCodeLicenseUnusable", {
+        defaultValue:
+          "The license service returned a license that cannot be used on this appliance, so nothing was changed. Contact Nine Minds support.",
+      });
+    case "server_error":
+      return t("managementPage.errors.licenseServiceUnavailable", {
+        defaultValue: "The license service is not available right now. Try again shortly.",
+      });
+    case "registration_rejected":
+      return t("managementPage.errors.claimCodeRejected", {
+        defaultValue: "Registration failed. Check the claim code and try again.",
+      });
     default:
       return result.error;
   }

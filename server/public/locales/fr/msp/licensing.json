@@ -381,7 +381,10 @@
       "claimCodeSuperseded": "Ce code d’activation a été remplacé par un code plus récent. Utilisez le code le plus récent du portail de licences.",
       "claimCodeInvalid": "Code d’activation non valide. Vérifiez le code et réessayez.",
       "claimCodeExpired": "Ce code d’activation a expiré. Demandez-en un nouveau dans le portail de licences.",
-      "claimCodeConsumed": "Ce code d’activation a déjà été utilisé."
+      "claimCodeConsumed": "Ce code d’activation a déjà été utilisé.",
+      "claimCodeLicenseUnusable": "Le service de licences a renvoyé une licence qui ne peut pas être utilisée sur cette appliance ; rien n’a donc été modifié. Contactez le support Nine Minds.",
+      "licenseServiceUnavailable": "Le service de licences n’est pas disponible pour le moment. Réessayez dans quelques instants.",
+      "claimCodeRejected": "L’inscription a échoué. Vérifiez le code d’activation et réessayez."
     },
     "lapse": {
       "lapsedTitle": "Vous utilisez maintenant l'édition gratuite. Réabonnez-vous pour rétablir Pro.",

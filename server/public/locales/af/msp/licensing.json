@@ -381,7 +381,10 @@
       "claimCodeSuperseded": "Hierdie opeisingskode is deur ’n nuwer een vervang. Gebruik die nuutste kode uit die lisensieportaal.",
       "claimCodeInvalid": "Ongeldige opeisingskode. Kontroleer die kode en probeer weer.",
       "claimCodeExpired": "Hierdie opeisingskode het verval. Vra ’n nuwe een in die lisensieportaal aan.",
-      "claimCodeConsumed": "Hierdie opeisingskode is reeds gebruik."
+      "claimCodeConsumed": "Hierdie opeisingskode is reeds gebruik.",
+      "claimCodeLicenseUnusable": "Die lisensiediens het ’n lisensie teruggestuur wat nie op hierdie toestel gebruik kan word nie, dus is niks verander nie. Kontak Nine Minds se ondersteuning.",
+      "licenseServiceUnavailable": "Die lisensiediens is nie nou beskikbaar nie. Probeer binnekort weer.",
+      "claimCodeRejected": "Registrasie het misluk. Kontroleer die opeisingskode en probeer weer."
     },
     "lapse": {
       "lapsedTitle": "U gebruik nou die gratis uitgawe. Teken weer in om Pro te herstel.",
