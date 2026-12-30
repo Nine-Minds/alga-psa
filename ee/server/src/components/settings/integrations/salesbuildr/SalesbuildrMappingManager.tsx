@@ -64,9 +64,9 @@ export function SalesbuildrMappingManager({ counts, showOpportunities, ...props 
   return (
     <SettingsSection
       id="salesbuildr-mapping-card"
+      wide
       title={t('integrations.salesbuildr.records.title')}
       description={t('integrations.salesbuildr.records.description')}
-      wide
     >
       <CustomTabs idPrefix="salesbuildr-mapping" tabs={tabs} value={entity} onTabChange={(value) => setEntity(value as SalesbuildrEntity)} />
     </SettingsSection>
