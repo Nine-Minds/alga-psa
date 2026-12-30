@@ -23,6 +23,7 @@ import BackNav from '@alga-psa/ui/components/BackNav';
 import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { PageHeaderActionsOutlet, PageHeaderActionsScope } from '@alga-psa/ui/components/PageHeaderActions';
 import ContractReports from './reports/ContractReports';
+import { isBillingRecordOpen } from './openBillingRecord';
 import { billingTabDefinitions, BillingTabValue } from './billingTabsConfig';
 import InvoicingHub from './InvoicingHub';
 import ServiceCatalogManager from '../settings/billing/ServiceCatalogManager';
@@ -205,12 +206,14 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
   return (
     <PageHeaderActionsScope>
       <ListPage edge="shell">
-        <ListPageHeading
-          title={headingTab
-            ? t(headingTab.labelKey, { defaultValue: headingTab.label })
-            : t('dashboard.title', { defaultValue: 'Billing' })}
-          actions={<PageHeaderActionsOutlet />}
-        />
+        {!isBillingRecordOpen(currentTab, searchParams) && (
+          <ListPageHeading
+            title={headingTab
+              ? t(headingTab.labelKey, { defaultValue: headingTab.label })
+              : t('dashboard.title', { defaultValue: 'Billing' })}
+            actions={<PageHeaderActionsOutlet />}
+          />
+        )}
 
         {error && (
           <Alert variant="destructive" className="mb-block">

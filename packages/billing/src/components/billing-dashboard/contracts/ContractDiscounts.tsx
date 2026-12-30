@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
-import { Card } from '@alga-psa/ui/components/Card';
+import { BentoTile } from '@alga-psa/ui/components/bento/BentoTile';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
@@ -15,7 +15,7 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { AlertCircle, Pencil, Power, Unlink } from 'lucide-react';
+import { AlertCircle, Pencil, Percent, Power, Unlink } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
@@ -164,131 +164,126 @@ export function ContractDiscounts({ contractId, clientContractId, currencyCode, 
     : discount.value.toFixed(2);
 
   return (
-    <Card className="p-6 space-y-4">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h3 className="text-lg font-semibold">
-            {t('contractDiscounts.title', { defaultValue: 'Discounts' })}
-          </h3>
+    <BentoTile
+      id="contract-discounts-tile"
+      icon={<Percent className="h-4 w-4" />}
+      title={t('contractDiscounts.title', { defaultValue: 'Discounts' })}
+      subtitle={t('contractDiscounts.description', {
+        defaultValue: 'Each client contract owns an editable copy. Contract-wide discounts apply to eligible charges across its represented lines.',
+      })}
+      action={!isReadOnly ? (
+        <CreateButton
+          id="add-contract-discount-button"
+          type="button"
+          size="xs"
+          onClick={() => { setEditing(null); setDialogOpen(true); }}
+          label={t('contractDiscounts.actions.add', { defaultValue: 'Add discount' })}
+        />
+      ) : undefined}
+    >
+      <div className="space-y-field">
+        {error && (
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        {isLoading ? (
           <p className="text-sm text-muted-foreground">
-            {t('contractDiscounts.description', {
-              defaultValue: 'Each client contract owns an editable copy. Contract-wide discounts apply to eligible charges across its represented lines.',
-            })}
+            {t('contractDiscounts.loading', { defaultValue: 'Loading discounts…' })}
           </p>
-        </div>
-        {!isReadOnly && (
-          <div className="flex gap-2 items-center">
-          <CreateButton
-            id="add-contract-discount-button"
-            type="button"
-            onClick={() => { setEditing(null); setDialogOpen(true); }}
-            label={t('contractDiscounts.actions.add', { defaultValue: 'Add discount' })}
-          />
+        ) : discounts.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {t('contractDiscounts.empty', { defaultValue: 'No discounts are configured for this contract yet.' })}
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-muted-foreground border-b border-[rgb(var(--color-border-200))]">
+                  <th className="py-list-row pr-block">{t('contractDiscounts.columns.name', { defaultValue: 'Name' })}</th>
+                  <th className="py-list-row pr-block">{t('contractDiscounts.columns.value', { defaultValue: 'Value' })}</th>
+                  <th className="py-list-row pr-block">{t('contractDiscounts.columns.scope', { defaultValue: 'Scope' })}</th>
+                  <th className="py-list-row pr-block">{t('contractDiscounts.columns.line', { defaultValue: 'Contract line' })}</th>
+                  <th className="py-list-row pr-block">{t('contractDiscounts.columns.dates', { defaultValue: 'Dates' })}</th>
+                  <th className="py-list-row pr-block">{t('contractDiscounts.columns.status', { defaultValue: 'Status' })}</th>
+                  {!isReadOnly && <th className="py-list-row" />}
+                </tr>
+              </thead>
+              <tbody>
+                {discounts.map((discount) => (
+                  <tr key={discount.discount_id} className="border-b border-[rgb(var(--color-border-100))]">
+                    <td className="py-list-row pr-block font-medium">{discount.discount_name}<div className="text-xs font-normal text-muted-foreground">{discount.attachment_kind === 'contract' ? t('contractDiscounts.attachment.shared', { defaultValue: 'Contract attachment' }) : t('contractDiscounts.attachment.line', { defaultValue: 'Line attachment' })}</div></td>
+                    <td className="py-list-row pr-block">{formatValue(discount)}</td>
+                    <td className="py-list-row pr-block">
+                      {t(`contractDiscounts.scopes.${discount.scope}`, {
+                        defaultValue: discount.scope,
+                      })}
+                      {discount.scope === 'service' && discount.scope_service_name
+                        ? ` · ${discount.scope_service_name}`
+                        : ''}
+                    </td>
+                    <td className="py-list-row pr-block">{discount.contract_line_name ?? '—'}</td>
+                    <td className="py-list-row pr-block">
+                      {discount.start_date ?? '—'}
+                      {discount.end_date ? ` → ${discount.end_date}` : ''}
+                    </td>
+                    <td className="py-list-row pr-block">
+                      {discount.is_active
+                        ? <Badge variant="success">{t('contractDiscounts.status.active', { defaultValue: 'Active' })}</Badge>
+                        : <Badge variant="default">{t('contractDiscounts.status.inactive', { defaultValue: 'Inactive' })}</Badge>}
+                    </td>
+                    {!isReadOnly && (
+                      <td className="py-list-row text-right whitespace-nowrap">
+                        <Button
+                          id={`edit-contract-discount-${discount.discount_id}`}
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => { setEditing(discount); setDialogOpen(true); }}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          id={`toggle-contract-discount-${discount.discount_id}`}
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={busyId === (discount.assignment_id ?? discount.discount_id)}
+                          aria-label={discount.assignment_id
+                            ? t('contractDiscounts.actions.detach', { defaultValue: 'Detach from this contract' })
+                            : t('contractDiscounts.actions.toggleActive', { defaultValue: 'Change discount status' })}
+                          onClick={() => discount.assignment_id ? handleDetach(discount) : handleToggleActive(discount)}
+                        >
+                          {discount.assignment_id ? <Unlink className="h-4 w-4" /> : <Power className="h-4 w-4" />}
+                        </Button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
+
+        {dialogOpen && (
+          <ContractDiscountDialog
+            contractId={contractId}
+            clientContractId={clientContractId}
+            currencyCode={currencyCode}
+            lines={lineOptions}
+            serviceOptions={serviceOptions}
+            editing={editing}
+            onClose={() => setDialogOpen(false)}
+            onSaved={async () => {
+              setDialogOpen(false);
+              await load();
+            }}
+          />
+        )}
       </div>
-
-      {error && (
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-
-      {isLoading ? (
-        <p className="text-sm text-muted-foreground">
-          {t('contractDiscounts.loading', { defaultValue: 'Loading discounts…' })}
-        </p>
-      ) : discounts.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {t('contractDiscounts.empty', { defaultValue: 'No discounts are configured for this contract yet.' })}
-        </p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-muted-foreground border-b border-[rgb(var(--color-border-200))]">
-                <th className="py-2 pr-4">{t('contractDiscounts.columns.name', { defaultValue: 'Name' })}</th>
-                <th className="py-2 pr-4">{t('contractDiscounts.columns.value', { defaultValue: 'Value' })}</th>
-                <th className="py-2 pr-4">{t('contractDiscounts.columns.scope', { defaultValue: 'Scope' })}</th>
-                <th className="py-2 pr-4">{t('contractDiscounts.columns.line', { defaultValue: 'Contract line' })}</th>
-                <th className="py-2 pr-4">{t('contractDiscounts.columns.dates', { defaultValue: 'Dates' })}</th>
-                <th className="py-2 pr-4">{t('contractDiscounts.columns.status', { defaultValue: 'Status' })}</th>
-                {!isReadOnly && <th className="py-2" />}
-              </tr>
-            </thead>
-            <tbody>
-              {discounts.map((discount) => (
-                <tr key={discount.discount_id} className="border-b border-[rgb(var(--color-border-100))]">
-                  <td className="py-2 pr-4 font-medium">{discount.discount_name}<div className="text-xs font-normal text-muted-foreground">{discount.attachment_kind === 'contract' ? t('contractDiscounts.attachment.shared', { defaultValue: 'Contract attachment' }) : t('contractDiscounts.attachment.line', { defaultValue: 'Line attachment' })}</div></td>
-                  <td className="py-2 pr-4">{formatValue(discount)}</td>
-                  <td className="py-2 pr-4">
-                    {t(`contractDiscounts.scopes.${discount.scope}`, {
-                      defaultValue: discount.scope,
-                    })}
-                    {discount.scope === 'service' && discount.scope_service_name
-                      ? ` · ${discount.scope_service_name}`
-                      : ''}
-                  </td>
-                  <td className="py-2 pr-4">{discount.contract_line_name ?? '—'}</td>
-                  <td className="py-2 pr-4">
-                    {discount.start_date ?? '—'}
-                    {discount.end_date ? ` → ${discount.end_date}` : ''}
-                  </td>
-                  <td className="py-2 pr-4">
-                    {discount.is_active
-                      ? <Badge variant="success">{t('contractDiscounts.status.active', { defaultValue: 'Active' })}</Badge>
-                      : <Badge variant="default">{t('contractDiscounts.status.inactive', { defaultValue: 'Inactive' })}</Badge>}
-                  </td>
-                  {!isReadOnly && (
-                    <td className="py-2 text-right whitespace-nowrap">
-                      <Button
-                        id={`edit-contract-discount-${discount.discount_id}`}
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => { setEditing(discount); setDialogOpen(true); }}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        id={`toggle-contract-discount-${discount.discount_id}`}
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={busyId === (discount.assignment_id ?? discount.discount_id)}
-                        aria-label={discount.assignment_id
-                          ? t('contractDiscounts.actions.detach', { defaultValue: 'Detach from this contract' })
-                          : t('contractDiscounts.actions.toggleActive', { defaultValue: 'Change discount status' })}
-                        onClick={() => discount.assignment_id ? handleDetach(discount) : handleToggleActive(discount)}
-                      >
-                        {discount.assignment_id ? <Unlink className="h-4 w-4" /> : <Power className="h-4 w-4" />}
-                      </Button>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {dialogOpen && (
-        <ContractDiscountDialog
-          contractId={contractId}
-          clientContractId={clientContractId}
-          currencyCode={currencyCode}
-          lines={lineOptions}
-          serviceOptions={serviceOptions}
-          editing={editing}
-          onClose={() => setDialogOpen(false)}
-          onSaved={async () => {
-            setDialogOpen(false);
-            await load();
-          }}
-        />
-      )}
-    </Card>
+    </BentoTile>
   );
 }
 
