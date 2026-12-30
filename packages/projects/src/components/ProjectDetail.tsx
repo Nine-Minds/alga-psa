@@ -32,7 +32,16 @@ import { useDependencyGuard } from './useDependencyGuard';
 import { useProjectTaskFilters } from './useProjectTaskFilters';
 import { useUrlTaskOpenGuard } from './useUrlTaskOpenGuard';
 import { addDependencyToMap, removeDependencyFromMap } from '../lib/taskDependencyMap';
-import ProjectGanttView, { DEFAULT_GANTT_SETTINGS, type GanttSettings } from './ProjectGanttView';
+import ProjectGanttView from './ProjectGanttView';
+import {
+  ProjectViewMenu,
+  PROJECT_GANTT_SETTINGS_SETTING,
+  PROJECT_HEADER_PINNED_SETTING,
+  PROJECT_KANBAN_STICKY_STATUS_NAMES_SETTING,
+  PROJECT_KANBAN_ZOOM_LEVEL_SETTING,
+  PROJECT_LIST_DENSITY_LEVEL_SETTING,
+  PROJECT_VIEW_MENU_PREFERENCES,
+} from './ProjectViewMenu';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { deletePhase, markPhaseComplete, reopenPhase } from '../actions/projectActions';
 import { useProjectDataSource } from '../context/ProjectDataSourceContext';
@@ -63,12 +72,11 @@ import ProjectPhases from './ProjectPhases';
 import PhaseTaskImportDialog from './PhaseTaskImportDialog';
 import KanbanBoard from './KanbanBoard';
 import { useKanbanPan } from './useKanbanPan';
-import KanbanZoomControl, { calculateColumnWidth } from './KanbanZoomControl';
-import ViewDensityControl from '@alga-psa/ui/components/ViewDensityControl';
+import { calculateColumnWidth } from './KanbanZoomControl';
 import DonutChart from './DonutChart';
 import { calculateProjectCompletion } from '@alga-psa/projects/lib/projectUtils';
 import { projectScreenOffers } from '../lib/projectSurface';
-import { HelpCircle, LayoutGrid, List, Pin, Columns3, EyeOff, Eye, Receipt, GanttChart } from 'lucide-react';
+import { HelpCircle, LayoutGrid, List, EyeOff, Eye, Receipt, GanttChart } from 'lucide-react';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Popover, PopoverTrigger, PopoverContent } from '@alga-psa/ui/components/Popover';
@@ -84,15 +92,10 @@ import { useTranslation } from 'react-i18next';
 
 const PROJECT_VIEW_MODE_SETTING = 'project_detail_view_mode';
 const PROJECT_PHASES_PANEL_VISIBLE_SETTING = 'project_phases_panel_visible';
-const PROJECT_KANBAN_ZOOM_LEVEL_SETTING = 'project_kanban_zoom_level';
-const PROJECT_HEADER_PINNED_SETTING = 'project_header_pinned';
-const PROJECT_KANBAN_STICKY_STATUS_NAMES_SETTING = 'project_kanban_sticky_status_names';
 // Per-user, per-project set of status identities the user has chosen to hide
 // from the kanban board (see kanbanPreferences for the setting name / value shape).
 // Purely visual (does not change the admin `is_visible` config) — it just
 // declutters the board to make dragging across columns easier.
-const PROJECT_LIST_DENSITY_LEVEL_SETTING = 'project_list_density_level';
-const PROJECT_GANTT_SETTINGS_SETTING = 'project_gantt_settings';
 const PROJECT_LIST_COLUMN_WIDTHS_SETTING = 'project_list_column_widths';
 // Legacy localStorage key previously used by TaskListView; reused for one-time
 // hydration so existing per-project widths survive the move to server prefs.
@@ -275,12 +278,8 @@ export default function ProjectDetail({
   const prefs = useUserPreferencesBatch([
     { key: PROJECT_VIEW_MODE_SETTING, defaultValue: 'kanban' as ProjectViewMode, debounceMs: 300 },
     { key: PROJECT_PHASES_PANEL_VISIBLE_SETTING, defaultValue: true, debounceMs: 300 },
-    { key: PROJECT_KANBAN_ZOOM_LEVEL_SETTING, defaultValue: 50, debounceMs: 300 },
-    { key: PROJECT_HEADER_PINNED_SETTING, defaultValue: false, debounceMs: 300 },
-    { key: PROJECT_KANBAN_STICKY_STATUS_NAMES_SETTING, defaultValue: false, debounceMs: 300 },
+    ...PROJECT_VIEW_MENU_PREFERENCES,
     { key: hiddenStatusesPrefKey, defaultValue: [] as string[], debounceMs: 300 },
-    { key: PROJECT_LIST_DENSITY_LEVEL_SETTING, defaultValue: PROJECT_LIST_DENSITY_DEFAULT, debounceMs: 300 },
-    { key: PROJECT_GANTT_SETTINGS_SETTING, defaultValue: DEFAULT_GANTT_SETTINGS as GanttSettings, debounceMs: 300 },
     {
       key: columnWidthsPrefKey,
       defaultValue: {} as Record<string, number>,
@@ -293,13 +292,13 @@ export default function ProjectDetail({
   const timelineEnabled = !sharedMode;
   const viewMode: ProjectViewMode = (storedViewMode === 'gantt' && !timelineEnabled) || (sharedMode && storedViewMode === 'billing') ? 'kanban' : storedViewMode;
   const { value: isPhasesPanelVisible, setValue: setIsPhasesPanelVisible } = prefs[PROJECT_PHASES_PANEL_VISIBLE_SETTING];
-  const { value: kanbanZoomLevel, setValue: setKanbanZoomLevel } = prefs[PROJECT_KANBAN_ZOOM_LEVEL_SETTING];
-  const { value: isHeaderPinned, setValue: setIsHeaderPinned } = prefs[PROJECT_HEADER_PINNED_SETTING];
-  const { value: showStickyStatusNames, setValue: setShowStickyStatusNames } = prefs[PROJECT_KANBAN_STICKY_STATUS_NAMES_SETTING];
+  const { value: kanbanZoomLevel } = prefs[PROJECT_KANBAN_ZOOM_LEVEL_SETTING];
+  const { value: isHeaderPinned } = prefs[PROJECT_HEADER_PINNED_SETTING];
+  const { value: showStickyStatusNames } = prefs[PROJECT_KANBAN_STICKY_STATUS_NAMES_SETTING];
   const { value: hiddenKanbanStatusIds, setValue: setHiddenKanbanStatusIds } = prefs[hiddenStatusesPrefKey];
-  const { value: listDensityLevel, setValue: setListDensityLevel } = prefs[PROJECT_LIST_DENSITY_LEVEL_SETTING];
+  const { value: listDensityLevel } = prefs[PROJECT_LIST_DENSITY_LEVEL_SETTING];
   const { value: listColumnWidths, setValue: setListColumnWidths } = prefs[columnWidthsPrefKey];
-  const { value: ganttSettings, setValue: setGanttSettings } = prefs[PROJECT_GANTT_SETTINGS_SETTING];
+  const { value: ganttSettings } = prefs[PROJECT_GANTT_SETTINGS_SETTING];
   const listDensity = useMemo(() => {
     const index = Math.min(
       PROJECT_LIST_DENSITY_PRESETS.length - 1,
@@ -3577,61 +3576,18 @@ export default function ProjectDetail({
     }
 
     // Kanban, list and timeline share the title, the switcher and the filters, so these
-    // stay in place when the view changes. The timeline has its scale and display controls
-    // inside the chart toolbar.
-    const idSuffix = viewMode === 'kanban' ? 'kanban' : 'list';
+    // stay in place when the view changes. How the open view looks is behind the view button.
     return (
       <div className="mb-4 space-y-3 flex-shrink-0">
-        {/* Top row: Zoom or Density + Pin + View Switcher. The switcher stacks first; when even the
-            stack does not fit, it goes on its own line. How wide that is depends on the language. */}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {viewMode === 'kanban' && <KanbanZoomControl
-            zoomLevel={kanbanZoomLevel}
-            onZoomChange={setKanbanZoomLevel}
-            className="flex-wrap"
-          />}
-          {viewMode === 'list' && <ViewDensityControl
-            idPrefix="project-task-list-density"
-            value={listDensityLevel ?? PROJECT_LIST_DENSITY_DEFAULT}
-            onChange={setListDensityLevel}
-            step={PROJECT_LIST_DENSITY_STEP}
-            defaultValue={PROJECT_LIST_DENSITY_DEFAULT}
-            compactLabel={t('projectDetail.spacing.compact', 'Compact')}
-            spaciousLabel={t('projectDetail.spacing.spacious', 'Spacious')}
-            decreaseTitle={t('projectDetail.spacing.decrease', 'Decrease list spacing')}
-            increaseTitle={t('projectDetail.spacing.increase', 'Increase list spacing')}
-            resetTitle={t('projectDetail.spacing.reset', 'Reset list spacing')}
-            className="flex-wrap"
-          />}
-          <div className="ml-auto">
-            <Tooltip content={isHeaderPinned ? t('projectDetail.unpinHeader', 'Unpin header') : t('projectDetail.pinHeader', 'Pin header to top')}>
-              <Button
-                id={`pin-header-toggle-${idSuffix}`}
-                variant="ghost"
-                size="sm"
-                className={`p-1.5 h-auto w-auto transition-colors ${
-                  isHeaderPinned
-                    ? 'bg-primary-100 text-primary-600'
-                    : 'text-gray-400 hover:text-gray-600'
-                }`}
-                onClick={() => setIsHeaderPinned(!isHeaderPinned)}
-                aria-label={isHeaderPinned ? t('projectDetail.unpinHeader', 'Unpin header') : t('projectDetail.pinHeader', 'Pin header to top')}
-              >
-                <Pin className={`h-4 w-4 ${isHeaderPinned ? 'fill-current' : ''}`} />
-              </Button>
-            </Tooltip>
-          </div>
-          {/* From nothing up to the width of one row, so the stack is tried before a new line. */}
-          <div className="min-w-min max-w-max flex-[99_1_0%]">
-            <ViewSwitcher
-              currentView={viewMode}
-              onChange={(v) => setViewMode(v as ProjectViewMode)}
-              options={viewSwitcherOptions}
-            />
-          </div>
+        <div className="flex justify-end">
+          <ViewSwitcher
+            currentView={viewMode}
+            onChange={(v) => setViewMode(v as ProjectViewMode)}
+            options={viewSwitcherOptions}
+          />
         </div>
 
-        <ListFilterToolbar controller={taskFilterList} />
+        <ListFilterToolbar controller={taskFilterList} end={<ProjectViewMenu viewMode={viewMode} preferences={prefs} />} />
 
         {/* Kanban only: the selected phase, above its board */}
         {viewMode === 'kanban' && (
@@ -3737,22 +3693,6 @@ export default function ProjectDetail({
                     </div>
                   </PopoverContent>
                 </Popover>
-                <Tooltip content={showStickyStatusNames ? t('projectDetail.hideStickyStatusNames', 'Hide sticky status names') : t('projectDetail.showStickyStatusNames', 'Show sticky status names')}>
-                  <Button
-                    id="sticky-status-names-toggle-kanban"
-                    variant="ghost"
-                    size="sm"
-                    className={`p-1.5 h-auto w-auto transition-colors ${
-                      showStickyStatusNames
-                        ? 'bg-primary-100 text-primary-600'
-                        : 'text-gray-400 hover:text-gray-600'
-                    }`}
-                    onClick={() => setShowStickyStatusNames(!showStickyStatusNames)}
-                    aria-label={showStickyStatusNames ? t('projectDetail.hideStickyStatusNames', 'Hide sticky status names') : t('projectDetail.showStickyStatusNames', 'Show sticky status names')}
-                  >
-                    <Columns3 className="h-4 w-4" />
-                  </Button>
-                </Tooltip>
               </div>
             </div>
             {selectedPhase && (
@@ -3817,7 +3757,6 @@ export default function ProjectDetail({
           checklistSummary={ganttChecklistSummary}
           users={users}
           settings={ganttSettings}
-          onSettingsChange={setGanttSettings}
           canEdit={canCompletePhase}
           onTaskClick={handleTaskSelected}
           onTaskDatesChange={handleListTaskUpdate}
