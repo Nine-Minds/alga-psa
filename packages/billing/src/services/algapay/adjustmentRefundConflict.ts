@@ -9,8 +9,12 @@ const LEGACY_REFUND_IDENTITY_PREFIX = 'refund_identity:';
 export const REFUND_IDENTITY_PREFIX = 'refund_identity_v2:';
 export const REFUND_IDENTITY_VERIFIED = 'refund_identity_verified';
 
-export function refundIdentityDedupeKey(transactionId: string) {
-  return REFUND_IDENTITY_PREFIX + createHash('sha256').update(transactionId).digest('hex');
+export function refundIdentityDedupeKey(transactionId: string, settlementId: string) {
+  return REFUND_IDENTITY_PREFIX + createHash('sha256').update(JSON.stringify([settlementId, transactionId])).digest('hex');
+}
+
+export function isRefundIdentityDedupeKey(key: string) {
+  return key.startsWith(REFUND_IDENTITY_PREFIX) || key.startsWith(LEGACY_REFUND_IDENTITY_PREFIX);
 }
 
 // The stored financial identifier survives diagnostic redaction on historical rows.
@@ -32,6 +36,7 @@ export async function hasUnresolvedRefundIdentity(
     transaction_kind: 'refund_failed',
   }).select('transaction_id');
   return Boolean(await refundIdentityDiscrepancies(trx, tenant, connectionId)
+    .where({ original_transaction_id: sourceTransactionId })
     .whereIn('transaction_id', failedRefunds)
     // Staff acknowledgment alone cannot overturn quarantined financial evidence.
     .whereRaw("coalesce(history->-1->>'action', '') <> ?", [REFUND_IDENTITY_VERIFIED])

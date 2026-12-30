@@ -43,6 +43,57 @@ interface RefundCommandClaim {
   payload: RefundCreateCommandPayload;
 }
 
+/** Find the failed attempt a mismatched refund refers to without authorizing a posting. */
+export async function findConflictingFailedRefund(
+  trx: Knex.Transaction,
+  tenant: string,
+  connectionId: string,
+  evidence: RefundEvidence,
+  delegation: AlgapayInvoiceDelegationRow | null,
+  externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string,
+) {
+  const pay = algapayTables(trx, tenant);
+  const commands = await pay.commandOutbox()
+    .where({ connection_id: connectionId, operation: ALGAPAY_OPERATION_REFUND_CREATE })
+    .whereRaw("payload->>'original_transaction_id' = ? AND payload->>'payment_id' = ?",
+      [evidence.originalTransactionId, evidence.paymentId])
+    .andWhere(query => {
+      if (evidence.refundId) query.whereRaw("payload->>'remote_refund_id' = ?", [evidence.refundId]);
+      else query.whereRaw("payload->>'remote_allocation_id' = ?", [evidence.allocationId]);
+    }).limit(2);
+  if (commands.length !== 1) return;
+  const command = commands[0];
+  const payload = RefundCreateCommandPayloadSchema.safeParse(command.payload);
+  if (!payload.success || !payload.data.remote_transaction_id || !payload.data.remote_refund_id) return;
+  const attempt = await algapayAdjustmentTables(trx, tenant).attempts().findOne({
+    connection_id: connectionId, command_id: command.command_id,
+  });
+  const prior = attempt?.outcome_evidence;
+  if (!attempt || attempt.state !== 'failed' || attempt.failure_code !== 'refund_failed' || !attempt.resolved_at ||
+    attempt.remote_ref !== payload.data.remote_refund_id || prior?.status !== 'failed' ||
+    prior.refund_id !== attempt.remote_ref || prior.transaction_id !== payload.data.remote_transaction_id ||
+    typeof prior.allocation_id !== 'string' ||
+    (prior.transaction_id !== evidence.transactionId && prior.allocation_id !== evidence.allocationId)) return;
+
+  const failure = await pay.transactionIdentities().where({
+    connection_id: connectionId, transaction_id: prior.transaction_id, transaction_kind: 'refund_failed',
+    original_transaction_id: evidence.originalTransactionId, delegation_id: command.delegation_id,
+    currency_code: evidence.currency, amount_minor: evidence.amount,
+  }).first();
+  if (!failure?.applied_at || failure.metadata?.refund_id !== attempt.remote_ref ||
+    failure.metadata?.payment_id !== evidence.paymentId) return;
+
+  // Correlation validates the canonical identities against the tenant's applied settlement.
+  // Only the association is returned here. The incoming evidence stays quarantined.
+  const correlation = await correlateAdjustmentRefund(trx, tenant, connectionId, {
+    ...evidence, transactionId: prior.transaction_id, allocationId: prior.allocation_id,
+  }, delegation, externalReferenceResolver);
+  if ((correlation.kind === 'matched' && correlation.match.attempt.attempt_id === attempt.attempt_id) ||
+    (correlation.kind === 'awaiting_identity' && correlation.pinnedAttempt?.attempt_id === attempt.attempt_id)) {
+    return { transaction: failure, allocationId: prior.allocation_id };
+  }
+}
+
 export async function correlateAdjustmentRefund(
   trx: Knex.Transaction,
   tenant: string,

@@ -24,7 +24,10 @@ import { readFinalizedAdjustmentLines } from './adjustmentQuoteLines';
 import { isAlgaPayConfigured, loadAlgaPayServerConfig } from './connectionConfig';
 import { ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH } from './publishHandlers';
 import { deriveAlgaPayInvoiceExternalRef } from './publishPolicy';
-import { CONTRADICTORY_REFUND, DEFERRED_REFUND_SUCCESS, hasUnresolvedRefundIdentity } from './adjustmentRefundConflict';
+import {
+  CONTRADICTORY_REFUND, DEFERRED_REFUND_SUCCESS, REFUND_IDENTITY_VERIFIED,
+  hasUnresolvedRefundIdentity, isRefundIdentityDedupeKey,
+} from './adjustmentRefundConflict';
 import { ALGAPAY_OPERATION_REFUND_CREATE } from './refundHandlers';
 import { ALGAPAY_PROVIDER } from './types';
 
@@ -1088,10 +1091,18 @@ async function loadQuoteStates(
   const resolvedEvents = pay.reconciliationDiscrepancies()
     .whereIn('connection_id', settlementConnections).where({ status: 'resolved' })
     .whereNotNull('event_id').select('connection_id', 'event_id');
+  // Different observations of the same failed refund share one discrepancy.
+  const verifiedRefundEvents = discrepancies.flatMap(issue =>
+    issue.status === 'resolved' && issue.conflict_kind === 'identity' && isRefundIdentityDedupeKey(issue.dedupe_key) &&
+      Array.isArray(issue.history) && issue.history.at(-1)?.action === REFUND_IDENTITY_VERIFIED
+      ? issue.history.flatMap(entry => entry.action === 'detected' && typeof entry.metadata?.event_id === 'string'
+        ? [[issue.connection_id, entry.metadata.event_id]] : [])
+      : []);
   const unresolvedEvent = await pay.eventInbox().whereIn('connection_id', settlementConnections)
       .whereIn('status', ['received', 'quarantined'])
       .whereIn('event_type', FINANCIAL_EVENTS)
       .whereNotIn(['connection_id', 'event_id'], resolvedEvents)
+      .whereNotIn(['connection_id', 'event_id'], verifiedRefundEvents)
       .andWhere(query => {
         query.whereRaw(`${inboxUuid} = ?`, [invoiceId])
           .orWhereIn(inboxReferenceKey, publishedReferences);

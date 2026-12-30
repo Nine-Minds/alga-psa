@@ -59,7 +59,7 @@ import {
   CONTRADICTORY_REFUND, DEFERRED_REFUND_SUCCESS, REFUND_ENTITLEMENT_ALREADY_PAID,
   REFUND_IDENTITY_PREFIX, REFUND_IDENTITY_VERIFIED, refundIdentityDedupeKey, refundIdentityDiscrepancies,
 } from './adjustmentRefundConflict';
-import { correlateAdjustmentRefund, type MatchedRefund, type RefundEvidence } from './adjustmentRefundEvidence';
+import { correlateAdjustmentRefund, findConflictingFailedRefund, type MatchedRefund, type RefundEvidence } from './adjustmentRefundEvidence';
 import { postConsumedRefundCorrection } from './consumedRefundCorrection';
 import type { AlgaPayCommandHandlerContext } from './syncRegistryCore';
 
@@ -176,7 +176,9 @@ export async function recordReconciliationDiscrepancyInTx(
 
   const existingQuery = input.transactionId && input.conflictKind === 'identity' &&
     safeDedupeKey.startsWith(REFUND_IDENTITY_PREFIX)
-    ? refundIdentityDiscrepancies(trx, tenant, connectionId).where({ transaction_id: input.transactionId })
+    ? refundIdentityDiscrepancies(trx, tenant, connectionId).where({
+      transaction_id: input.transactionId, original_transaction_id: input.originalTransactionId ?? null,
+    })
     : algapayTables(trx, tenant).reconciliationDiscrepancies()
       .where({ connection_id: connectionId, dedupe_key: safeDedupeKey });
   const existing = await existingQuery.forUpdate().first();
@@ -301,7 +303,8 @@ async function resolveLockedReconciliationDiscrepancy(
 
 async function resolveVerifiedRefundIdentity(ctx: MoneyExecutionContext, evidence: RefundEvidence) {
   const discrepancy = await refundIdentityDiscrepancies(ctx.trx, ctx.tenant, ctx.connectionId)
-    .where({ transaction_id: evidence.transactionId }).forUpdate().first();
+    .where({ transaction_id: evidence.transactionId, original_transaction_id: evidence.originalTransactionId })
+    .forUpdate().first();
   if (!discrepancy) return;
   if (evidence.status === 'failed') {
     // A replay of the original failure event is not new evidence. A fresh
@@ -2144,23 +2147,36 @@ async function applyRefundEvidence(
     ? existing.metadata?.deferred_refund as DeferredRefundEvidence | undefined : undefined;
   const conflict = async () => {
     const detail = 'Refund evidence conflicts with local command, settlement or prior reversal identity.';
+    const route = await resolveDelegationForMoneyEvent(ctx, incoming.requestId, incoming.externalReference);
+    const failure = await findConflictingFailedRefund(
+      trx, tenant, connectionId, incoming, route.ok ? route.delegation : null, ctx.externalReferenceResolver,
+    );
+    const transactionId = failure?.transaction.transaction_id ?? incoming.transactionId;
     // A mismatched allocation can fail correlation before the invoice lock.
     // Use the persisted failure's route to serialize the hold with credit work.
-    const delegation = existing?.transaction_kind === 'refund_failed' && existing.delegation_id
+    const owner = failure?.transaction ?? (existing?.transaction_kind === 'refund_failed' &&
+      existing.original_transaction_id === incoming.originalTransactionId &&
+      existing.metadata?.payment_id === incoming.paymentId ? existing : undefined);
+    const delegation = owner?.delegation_id
       ? await algapayTables(trx, tenant).invoiceDelegations().where({
-        connection_id: connectionId, delegation_id: existing.delegation_id,
+        connection_id: connectionId, delegation_id: owner.delegation_id,
       }).first() : undefined;
     if (delegation) await loadLockedInvoiceInTx(trx, tenant, delegation.invoice_id);
     await recordBothDiscrepancies(ctx, {
-      dedupeKey: refundIdentityDedupeKey(incoming.transactionId),
+      dedupeKey: refundIdentityDedupeKey(transactionId, incoming.originalTransactionId),
       conflictKind: 'identity',
       delegationId: delegation?.delegation_id,
       invoiceId: delegation?.invoice_id,
       eventId: ctx.eventId ?? deferred?.eventId,
-      transactionId: incoming.transactionId,
-      allocationId: incoming.allocationId,
+      transactionId,
+      allocationId: failure?.allocationId ?? incoming.allocationId,
       originalTransactionId: incoming.originalTransactionId,
       detail,
+      historyMetadata: {
+        event_id: ctx.eventId ?? deferred?.eventId,
+        observed_transaction_id: sanitizeSyncDetail(incoming.transactionId, 128),
+        observed_allocation_id: sanitizeSyncDetail(incoming.allocationId, 128),
+      },
     });
     return { status: 'quarantined' as const, discrepancyCode: 'refund_identity_conflict', detail };
   };
