@@ -1288,6 +1288,13 @@ the same, and no page scrolls sideways at 390 px.
 | Client contracts | 1440 | Table 1126, 0 hidden, name 208, PO number cut in 4 rows | Table 1126, 0 hidden, name 231, nothing cut |
 | Client contracts | 1100 | 1 hidden, client, name, frequency and PO number cut | 3 hidden, nothing cut |
 
+Boards (settings), after the operator's comment of 2026-12-30. The SLA policy was measured before its name
+had loaded (87 px, the name cut); the table now waits for the names and figures (105 px, whole). The bar
+of the ticket load is 150 px instead of 110. The counts at the end of the filter row stood 72 px past the
+table at 1440 px and now end with it, by `SettingsList`. The other settings lists with something at the
+end of that row use it too: email templates, SSO bulk assignment, Xcitium, Action1 and Salesbuildr. Those
+five were not opened in a browser.
+
 Left as it is:
 
 - A hand-written width is left on 36 columns in 34 files, each with its reason beside it. The baseline
