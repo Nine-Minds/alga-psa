@@ -1639,7 +1639,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       .toMatchObject([{ operation: 'export_invoice', alga_entity_id: f.invoiceId }]);
   }, 30_000);
 
-  it('T024 exports the original $500 sale and settlement once for a $100 cash and $50 credit split', async () => {
+  it('T024 validates the queued payment reference and exports the original $500 sale and settlement once for a $100 cash and $50 credit split', async () => {
     const f = await adjustmentFixture(50000, 10000, 'split', false, 'qbo');
     const refund = await f.providerRefund();
     await f.ack(refund);
@@ -1698,8 +1698,9 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     const fetchChanges = vi.fn(async () => ({
       changes, fetchedAt: '2026-12-30T00:00:00.000Z', truncated: false,
     }));
+    let supportsOutboundPayment = true;
     const adapter = {
-      type: scope.adapterType, capabilities: () => ({ supportsOutboundPayment: true, supportsChangePolling: true }),
+      type: scope.adapterType, capabilities: () => ({ supportsOutboundPayment, supportsChangePolling: true }),
       fetchChanges,
       providerOperations: async () => ({ recordPayment, readDocument: async () => ({ externalId: 'invoice-original' }) }),
     } as unknown as AccountingExportAdapter;
@@ -1712,6 +1713,41 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         { status: 'pending', attempts: 0, last_error: 'waiting: awaiting_original_payment_mapping' },
       ]);
 
+      const sourceReference = f.source.reference_number;
+      expect(sourceReference).toEqual(expect.any(String));
+      const paymentQueue = () => ops().where({ operation: 'record_payment', alga_entity_id: f.source.payment_id });
+      const pending = await repo.enqueue({
+        tenant: f.tenant, adapterType: scope.adapterType, targetRealm: scope.targetRealm,
+        operation: 'record_payment', algaEntityType: 'invoice_payment', algaEntityId: f.source.payment_id,
+        payload: {
+          invoiceId: f.invoiceId, amountCents: 50000, currencyCode: 'USD',
+          provider: 'algapay', referenceNumber: 'another-payment-reference',
+        },
+      });
+      const expectPending = async (reason: string) => {
+        expect(await paymentQueue()).toMatchObject([{ op_id: pending.op_id, status: 'pending', attempts: 0 }]);
+        expect(await adjustmentAccounting(f.tenant)).toEqual(before.map(op => ({ ...op, last_error: reason })));
+        expect(await ledger.findByAlgaId('invoice_payment', f.source.payment_id, scope.targetRealm)).toBeFalsy();
+      };
+      await cycle();
+      expect(recordPayment).not.toHaveBeenCalled();
+      await expectPending('blocked: original_payment_export_payload_mismatch');
+
+      const sourcePayment = () => f.payments().where({ payment_id: f.source.payment_id });
+      await sourcePayment().update({ reference_number: null });
+      await cycle();
+      expect(recordPayment).not.toHaveBeenCalled();
+      await expectPending('blocked: missing_original_payment_export_evidence');
+      await sourcePayment().update({ reference_number: sourceReference });
+
+      const { payload } = await paymentQueue().first();
+      await paymentQueue().update({ payload: { ...payload, referenceNumber: sourceReference } });
+      supportsOutboundPayment = false;
+      await cycle();
+      expect(recordPayment).not.toHaveBeenCalled();
+      await expectPending('waiting: awaiting_original_payment_mapping');
+
+      supportsOutboundPayment = true;
       const restarted = await createTestDbConnection({ databaseName, recreate: false, runSeeds: false });
       try {
         expect(await cycle(restarted)).toMatchObject({ status: 'succeeded', stats: { opsProcessed: 1, opsFailed: 0 } });
@@ -1720,7 +1756,12 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       }
       expect(recordPayment.mock.calls).toEqual([[expect.objectContaining({
         amountCents: 50000, currency: 'USD', externalInvoiceId: 'invoice-original', externalCustomerId: 'customer-original',
+        reference: sourceReference,
       })]]);
+      expect(await paymentQueue()).toMatchObject([{ op_id: pending.op_id, status: 'done' }]);
+      expect(await ledger.findByAlgaId('invoice_payment', f.source.payment_id, scope.targetRealm)).toMatchObject({
+        external_entity_id: 'payment-original', metadata: { reference: sourceReference },
+      });
       expect(await adjustmentAccounting(f.tenant)).toEqual(before);
       const ready = await planAdjustmentDelivery(scope, false, true);
       expect(ready.work).toEqual(expect.arrayContaining([

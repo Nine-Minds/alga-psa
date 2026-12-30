@@ -165,9 +165,14 @@ async function originalReadiness(
           provider: payment.payment_method, currencyCode: currency,
         },
       }, schedule);
-      if (original && (original.payload?.adjustmentPrerequisiteOrganisation &&
-        original.payload.adjustmentPrerequisiteOrganisation !== organisation || original.payload?.amountCents !== amount || original.payload?.invoiceId !== invoiceId ||
-        original.payload?.currencyCode !== currency)) {
+      if (original && (
+        (original.payload?.adjustmentPrerequisiteOrganisation &&
+          original.payload.adjustmentPrerequisiteOrganisation !== organisation) ||
+        original.payload?.amountCents !== amount ||
+        original.payload?.invoiceId !== invoiceId ||
+        original.payload?.currencyCode !== currency ||
+        original.payload?.referenceNumber !== payment.reference_number
+      )) {
         return blocked('original_payment_export_payload_mismatch');
       }
       if (original) plan.allowedOriginals.add(original.op_id);
