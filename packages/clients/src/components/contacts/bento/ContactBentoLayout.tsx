@@ -163,7 +163,10 @@ function documentBadge(document: IDocument): string {
   return 'DOC';
 }
 
-/** Hairline-separated single-line rows: content left, metadata right-aligned. */
+/**
+ * Hairline-separated rows: content left, metadata right-aligned. The text keeps
+ * at least 8rem, so in a narrow tile the metadata takes a second line.
+ */
 function TileRows({ children }: { children: React.ReactNode }) {
   return <div className="divide-y divide-[rgb(var(--color-border-100))]">{children}</div>;
 }
@@ -186,14 +189,14 @@ function TileRow({
   const body = (
     <>
       {leading}
-      <span className={`min-w-0 truncate text-sm ${emphasize ? 'font-medium text-[rgb(var(--color-text-800))]' : 'text-[rgb(var(--color-text-700))]'}`}>
+      <span className={`min-w-0 grow basis-32 truncate text-sm ${emphasize ? 'font-medium text-[rgb(var(--color-text-800))]' : 'text-[rgb(var(--color-text-700))]'}`}>
         {primary}
       </span>
-      {meta != null ? <span className="ml-auto shrink-0 pl-block text-xs text-[rgb(var(--color-text-500))]">{meta}</span> : null}
+      {meta != null ? <span className="ml-auto min-w-0 text-right text-xs text-[rgb(var(--color-text-500))]">{meta}</span> : null}
     </>
   );
   const interactiveClassName =
-    'flex min-w-0 items-center gap-toolbar py-list-row hover:bg-[rgb(var(--color-border-50))] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-400))]';
+    'flex min-w-0 flex-wrap items-center gap-x-toolbar gap-y-fact py-list-row hover:bg-[rgb(var(--color-border-50))] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-400))]';
   if (href) {
     return (
       <Link href={href} className={interactiveClassName}>
@@ -208,7 +211,7 @@ function TileRow({
       </button>
     );
   }
-  return <div className="flex min-w-0 items-center gap-toolbar py-list-row">{body}</div>;
+  return <div className="flex min-w-0 flex-wrap items-center gap-x-toolbar gap-y-fact py-list-row">{body}</div>;
 }
 
 function Eyebrow({ children, first = false }: { children: React.ReactNode; first?: boolean }) {
@@ -794,7 +797,7 @@ export function ContactBentoLayout({
                   {...(openTicketDetails
                     ? { onClick: () => void openTicketDetails(ticket.ticket_id) }
                     : { href: `/msp/tickets/${ticket.ticket_id}` })}
-                  leading={<span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${pill.className}`}>{pill.label}</span>}
+                  leading={<span className={`max-w-[50%] shrink-0 truncate rounded-full px-2 py-0.5 text-[10px] font-semibold ${pill.className}`}>{pill.label}</span>}
                   primary={ticket.title || t('contactBento.tickets.fallbackTitle', { defaultValue: 'Ticket {{number}}', number: ticket.ticket_number ?? '' })}
                   meta={`#${ticket.ticket_number ?? '—'} · ${formatDate(ticket.entered_at)}`}
                 />

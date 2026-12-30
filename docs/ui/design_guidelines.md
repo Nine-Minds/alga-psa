@@ -18,6 +18,8 @@ structure use those tokens.
 3. **Truncate, never overflow.** Every flex row that carries text needs
    `min-w-0` + `truncate` on the text and `flex-shrink-0` on badges/meta.
    Horizontal scrolling inside a card is a defect.
+   A row with long metadata wraps (`flex-wrap`, `basis-32` on the text), so that in a
+   narrow tile the metadata takes a second line instead of the room of the text.
 4. **Fail visible.** Loading = pulse skeleton; error = red boxed message;
    empty = quiet sentence with an action. Never a blank card.
 
