@@ -19,7 +19,7 @@
       "F009",
       "F018"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T003",
@@ -29,7 +29,7 @@
       "F018",
       "F019"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T004",
@@ -38,7 +38,7 @@
     "featureIds": [
       "F018"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T005",
@@ -49,7 +49,7 @@
       "F018",
       "F020"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T006",
@@ -59,7 +59,7 @@
       "F008",
       "F020"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T007",

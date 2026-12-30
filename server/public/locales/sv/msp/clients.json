@@ -1563,6 +1563,8 @@
     "changeCard": "Använd det här kortet för automatisk betalning",
     "title": "Automatisk betalning · {{profile}}",
     "active": "Aktiverad",
+    "notCollecting": "Automatisk betalning drar inga pengar: {{method}} behöver ett nytt medgivande. Kunden måste lägga till betalningsmetoden igen i kundportalen och välja den för automatisk betalning.",
+    "notCollectingCard": "Automatisk betalning drar inga pengar: {{method}} kan inte debiteras. Kunden måste lägga till kortet igen eller använda ett annat i kundportalen och sedan välja det för automatisk betalning.",
     "authorization": "Godkänd av {{user}} den {{date}} ({{source}})",
     "attestation": "Kunden har godkänt återkommande debiteringar",
     "enable": "Aktivera automatisk betalning",
