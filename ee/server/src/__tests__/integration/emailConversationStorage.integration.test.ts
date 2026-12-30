@@ -555,15 +555,16 @@ describe('T022 S22 synchronous email review and confirmation', () => {
     });
   });
 
-  it.each(['pending', 'sending'] as const)('replays a %s publication after mailbox disconnection without changing recorded state', async (state) => {
+  it.each(['pending', 'sent', 'sending'] as const)('replays a %s publication after mailbox disconnection and sibling invalidation', async (state) => {
     const f = await sendFixture();
     await f.save();
+    const sibling = await f.prepare();
     const review = await f.prepare();
     const published = await f.confirm(review);
     expect(published).toMatchObject({ status: 'confirmed', commentId: expect.any(String), threadId: expect.any(String) });
 
     const operation = () => f.table(operations).where({ operation_id: review.operationId });
-    if (state === 'sending') await operation().update({ state, outcome_unknown: true });
+    if (state !== 'pending') await operation().update({ state, outcome_unknown: state === 'sending' });
     const snapshot = async () => ({
       operation: await operation().first(),
       comments: await f.table('comments'),
@@ -579,6 +580,7 @@ describe('T022 S22 synchronous email review and confirmation', () => {
     expect(before.comments).toHaveLength(1);
     expect(before.receipts).toHaveLength(1);
     await f.table('email_providers').where({ id: f.sender.providerId }).update({ status: 'disconnected' });
+    await expect(f.confirm(sibling)).resolves.toEqual({ status: 'new_review_required' });
     const replay = await f.confirm(review);
     const after = await snapshot();
     expect(replay).toEqual(published);
@@ -944,12 +946,25 @@ describe('T022 S22 synchronous email review and confirmation', () => {
     expect(await f.table(operations)).toEqual([]);
   });
 
-  it.each(['sender', 'to', 'cc', 'subject', 'body', 'selection', 'file metadata', 'source byte', 'source missing', 'copy byte'] as const)(
-    'permanently supersedes a change to %s during receiver disconnection', async (field) => {
+  const disconnectedChanges = ['sender', 'to', 'cc', 'subject', 'body', 'selection', 'file metadata', 'source byte', 'source missing', 'copy byte'] as const;
+  const siblingReviewChanges = ['subject', 'source byte', 'copy byte', 'to', 'sender'] as const;
+  it.each([
+    ...disconnectedChanges.map((field) => ({ field, scope: 'single review', prepareSibling: false })),
+    ...siblingReviewChanges.map((field) => ({ field, scope: 'sibling reviews', prepareSibling: true })),
+  ])(
+    'permanently supersedes $scope after a change to $field during receiver disconnection', async ({ field, prepareSibling }) => {
       const f = await sendFixture();
       const file = await f.upload();
       await f.save();
+      const originalDraftRow = await f.draft().first();
+      const sibling = prepareSibling ? await f.prepare() : undefined;
       const review = await f.prepare();
+      if (sibling) {
+        expect(sibling.revision).toBe(review.revision);
+        expect(sibling.envelopeHash).toBe(review.envelopeHash);
+        expect(sibling.operationId).not.toBe(review.operationId);
+        expect(await f.table(operations).pluck('state')).toEqual(['reviewed', 'reviewed']);
+      }
       const sourcePath = conversationFilePath(f.tenant, file.fileId);
       const receiver = () => f.table('email_providers').where({ id: f.sender.providerId });
       const sender = () => f.table('email_sender_addresses').where({ sender_id: f.sender.mailboxId });
@@ -1003,7 +1018,7 @@ describe('T022 S22 synchronous email review and confirmation', () => {
         operation: await f.table(operations).where({ operation_id: review.operationId }).first(),
         sourceBytes: Buffer.from(f.objects.get(sourcePath) ?? []).toString('hex'),
         stagedBytes: Buffer.from(f.objects.get(copyPath) ?? []).toString('hex'),
-        files: await f.table('conversation_file_publications').select('status'),
+        files: await f.table('conversation_file_publications').pluck('status'),
         comments: await f.table('comments'),
         threads: await f.table('comment_threads'),
         publications: await f.table('conversation_message_publications'),
@@ -1028,32 +1043,109 @@ describe('T022 S22 synchronous email review and confirmation', () => {
       f.objects.set(copyPath, originalBytes);
       await receiver().update({ status: 'connected' });
 
+      const siblingAfterRestore = sibling && await f.confirm(sibling);
       const restored = await confirmOriginal();
       const afterRestore = await snapshot();
       reviewEvidence(`disconnected envelope change (${field})`, { review, before, result, after, restored, afterRestore });
 
+      if (sibling) {
+        expect(result).toEqual({ status: 'new_review_required' });
+        expect(siblingAfterRestore).toEqual({ status: 'new_review_required' });
+        expect(await f.table(operations).where({ operation_id: sibling.operationId }).first())
+          .toMatchObject({ state: 'superseded', comment_id: null, thread_id: null });
+      }
+      const stagedStates = sibling ? ['prepared', 'prepared'] : ['prepared'];
       expect.soft(result).toEqual({ status: 'new_review_required' });
       expect.soft(after).toMatchObject({
-        receiver: { status: 'disconnected' }, draft: before.draft, files: [{ status: 'prepared' }],
+        receiver: { status: 'disconnected' }, draft: before.draft, files: stagedStates,
         operation: { state: 'superseded', comment_id: null, thread_id: null },
         comments: [], threads: [], publications: [], attention: [], workflowCalls: 0,
       });
       expect(restored).toEqual({ status: 'new_review_required' });
       expect(afterRestore).toMatchObject({
-        receiver: { status: 'connected' }, draft: { revision: 1, payload: f.payload }, files: [{ status: 'prepared' }],
+        receiver: { status: 'connected' }, draft: { revision: 1, payload: f.payload }, files: stagedStates,
         operation: after.operation, comments: [], threads: [], publications: [], attention: [], workflowCalls: 0,
       });
+      expect(await f.draft().first()).toEqual(originalDraftRow);
 
       const fresh = await f.prepare();
       expect(fresh.operationId).not.toBe(review.operationId);
       expect(fresh.envelopeHash).toBe(review.envelopeHash);
-      const freshResult = await f.confirm(fresh);
+      const [freshResult, duplicate] = await Promise.all([f.confirm(fresh), f.confirm(fresh)]);
       const receipts = await f.table('conversation_message_publications');
       expect(freshResult).toMatchObject({ status: 'confirmed' });
       expect(receipts).toMatchObject([{ operation_id: fresh.operationId }]);
       reviewEvidence(`fresh review after disconnected change (${field})`, { fresh, freshResult, receipts });
+      if (sibling) {
+        expect(freshResult.status).toBe('confirmed');
+        if (freshResult.status !== 'confirmed') throw new Error('Expected publication');
+        expect(duplicate).toEqual(freshResult);
+        const replay = await f.confirm(fresh);
+        expect(replay).toEqual(freshResult);
+        const finalDraft = await f.getDraft();
+        expect(finalDraft).toEqual({ revision: 2, payload: null });
+        const pending = await f.table(operations).where({ state: 'pending' }).select('operation_id', 'comment_id', 'thread_id');
+        expect(pending).toEqual([{
+          operation_id: fresh.operationId, comment_id: freshResult.commentId, thread_id: freshResult.threadId,
+        }]);
+        expect(await f.table('comments').pluck('comment_id')).toEqual([freshResult.commentId]);
+        expect(await f.table('comment_threads').pluck('thread_id')).toEqual([freshResult.threadId]);
+        expect(await f.table('conversation_message_publications')).toEqual(receipts);
+        expect(harness.publishWorkflow).toHaveBeenCalledTimes(1);
+        reviewEvidence(`two-review restoration (${field})`, {
+          approvalA: sibling.operationId, approvalB: review.operationId, changed: result,
+          restoredA: siblingAfterRestore, restoredB: restored, retainedDraftRevision: afterRestore.draft.revision,
+          publicationsBeforeFreshReview: afterRestore.publications.length,
+          approvalC: fresh.operationId, freshResult, duplicate, replay, finalDraft, pending, receipts,
+        });
+      }
     },
   );
+
+  it('preserves open reviews for a newer revision, another author, another conversation and another tenant', async () => {
+    const f = await sendFixture();
+    const foreign = await sendFixture();
+    const otherAuthor = { ...f.actor, userId: randomUUID() };
+    await f.table('users').insert({
+      tenant: f.tenant, user_id: otherAuthor.userId, username: otherAuthor.userId,
+      email: 'other@example.test', hashed_password: 'x', user_type: 'internal',
+    });
+    await f.table('user_roles').insert({ tenant: f.tenant, user_id: otherAuthor.userId, role_id: f.roleId });
+    removeMatcher = registerEmailConversationMatcherAvailability((tenant) => tenant === f.tenant);
+    const otherConversation = await f.create();
+    removeMatcher();
+
+    await f.save();
+    const older = await f.prepare();
+    const sibling = await f.prepare();
+    await f.save(1, { ...f.payload, content: 'A newer draft' });
+    await saveConversationDraft(app, otherAuthor, f.owner, f.conversationId, { expectedRevision: 0, payload: f.payload });
+    await saveConversationDraft(app, f.actor, f.owner, otherConversation.conversationId, { expectedRevision: 0, payload: f.payload });
+    await foreign.save();
+    const newer = await f.prepare(2);
+    const byOtherAuthor = await prepareEmailConversationSend(app, otherAuthor, {
+      conversationId: f.conversationId, revision: 1,
+    }, f.storage);
+    const inOtherConversation = await prepareEmailConversationSend(app, f.actor, {
+      conversationId: otherConversation.conversationId, revision: 1,
+    }, f.storage);
+    const inOtherTenant = await foreign.prepare();
+
+    const stale = { status: 'new_review_required' };
+    expect(await Promise.all([f.confirm(older), f.confirm(sibling)])).toEqual([stale, stale]);
+    expect(await f.table(operations).whereIn('operation_id', [older.operationId, sibling.operationId]).pluck('state'))
+      .toEqual(['superseded', 'superseded']);
+    expect(await f.table('conversation_message_publications')).toEqual([]);
+    expect(await f.getDraft()).toEqual({ revision: 2, payload: { ...f.payload, content: 'A newer draft' } });
+
+    const confirmAs = (actor: typeof f.actor, { operationId, envelopeHash, revision }: EmailConversationSendReview) =>
+      confirmEmailConversationSend(app, actor, { operationId, envelopeHash, revision }, f.storage);
+    for (const result of await Promise.all([
+      f.confirm(newer), confirmAs(otherAuthor, byOtherAuthor), f.confirm(inOtherConversation), foreign.confirm(inOtherTenant),
+    ])) {
+      expect(result).toMatchObject({ status: 'confirmed' });
+    }
+  });
 
   it.each(['source', 'staged copy'])('supersedes a review when S3 reports a missing %s through StorageError', async (target) => {
     const f = await sendFixture();

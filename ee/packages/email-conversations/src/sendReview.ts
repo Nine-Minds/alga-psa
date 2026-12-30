@@ -252,8 +252,9 @@ export async function confirmEmailConversationSend(
   const actor = await sendActor(actorInput);
   const publish = reviewedPublisher!;
   const confirm = async (trx: Knex.Transaction): Promise<ConfirmEmailConversationSendResult> => {
-    const operation = () => tenantDb(trx, actor.tenant).table<Operation>(OPERATIONS)
-      .where({ operation_id: operationId, author_id: actor.userId });
+    const authorOperations = () => tenantDb(trx, actor.tenant).table<Operation>(OPERATIONS)
+      .where({ author_id: actor.userId });
+    const operation = () => authorOperations().where({ operation_id: operationId });
     const ref = await operation().first('conversation_id');
     if (!ref) throw new ConversationError('CONVERSATION_NOT_FOUND');
     const conversationId = ref.conversation_id;
@@ -273,7 +274,12 @@ export async function confirmEmailConversationSend(
     if (current.state !== 'reviewed' || current.outcome_unknown) throw new ConversationError('CONVERSATION_OPERATION_CONFLICT');
 
     const supersede = async () => {
-      await operation().update({ state: 'superseded', updated_at: new Date() });
+      // Preparation and confirmation both lock the destination before writing
+      // operations, so no sibling can be inserted or confirmed during invalidation.
+      await authorOperations()
+        .where({ conversation_id: conversationId, state: 'reviewed' })
+        .where('draft_revision', '<=', current.draft_revision)
+        .update({ state: 'superseded', updated_at: new Date() });
       return { status: 'new_review_required' } as const;
     };
     const { resolveMailboxSender, validateMailboxReadiness } = await import('./mailbox');
