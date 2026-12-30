@@ -2046,6 +2046,9 @@ By the operator on 2026-12-30, for the card that gave this screen saved views an
 - Items without a client are hidden while a client is chosen, marketing reminders included.
 - Columns and sort without a saved view last until the page is left.
 - The start view is called "My start view", as in every list: "let's use shared button".
+- On every list the column that names the record moves like the others, but still can't be hidden:
+  "let's allow to reorder the title column, just not allow to hide it. some users want client
+  column to be first".
 
 ### Audit of view controls
 
@@ -2119,7 +2122,8 @@ counted.
   view applied. "Save changes" and "Discard changes" show only when there is something to save or
   discard.
 - **Wording:** "My default" is now "My start view". "Tenant default" is now "Default for everyone".
-- **Tickets:** columns also move by keyboard. Title is listed as always shown.
+- **Tickets:** columns also move by keyboard. Title is listed as always shown,
+  and it can be moved.
 - **Clients and contacts:** a handle replaces the up and down buttons.
 - **Assets:** columns can be moved. The checkbox, name and row menu always show. The panel uses the
   names in the table's header, so they are translated.

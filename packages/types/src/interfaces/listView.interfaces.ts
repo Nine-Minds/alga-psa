@@ -39,7 +39,7 @@ export interface ListColumn {
   labelKey: string;
   /** English text behind `labelKey`. */
   label: string;
-  /** Names the record: listed, but always shown and not moved. */
+  /** Names the record: listed and movable, but always shown. */
   required?: boolean;
   /** Keeps its end of the table and is not listed: the checkbox column, the row menu. */
   fixed?: 'first' | 'last';

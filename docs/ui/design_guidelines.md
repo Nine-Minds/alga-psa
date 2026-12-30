@@ -938,7 +938,8 @@ the other.
 - The checkbox shows or hides a column, by click or Space.
 - Each shown column has one handle: drag it, or focus it and press the up and down arrow keys. Focus
   stays on the handle, and a screen reader hears the new position.
-- The column that names the record is `required`: listed, ticked, locked ("Always shown"), not moved.
+- The column that names the record is `required`: listed and ticked, but it can't be hidden ("Always
+  shown"). It moves like every other column, so another one can stand first.
 - The checkbox column and the row menu are `fixed`: not listed. They stay at the two ends.
 
 ### Two kinds of default

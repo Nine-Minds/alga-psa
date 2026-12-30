@@ -18,7 +18,7 @@
 import type { ListColumn, ListColumnCatalog } from '@alga-psa/types';
 
 export type TicketColumnKind =
-  // `title`: the hero cell, always shown, not toggleable.
+  // `title`: the hero cell, always shown. It can move, but not be hidden.
   | 'fixed'
   // `ticket_number`/`category` (Title cell) and `contact_group` (Contact cell):
   // folded into another cell, never a standalone on-screen column and not
@@ -114,7 +114,7 @@ function isTicketColumnOrderArranged(columnOrder?: readonly string[] | null): bo
   const order = resolveTicketColumnOrder(columnOrder);
   const tagsIndex = order.indexOf('tags');
   const placed = order.filter((key, index) => index < tagsIndex || FIRST_STORED_ORDER_KEYS.has(key));
-  const movable = TOGGLEABLE_TICKET_COLUMNS.map((c): string => c.id);
+  const movable = TICKET_LIST_COLUMNS.columns.map((c) => c.id);
   const inCatalogOrder = movable.filter((key) => (placed as string[]).includes(key));
   return placed.filter((key) => movable.includes(key)).some((key, index) => key !== inCatalogOrder[index]);
 }
@@ -143,7 +143,8 @@ export function ticketColumnKeep(
  * a board saved its view still appears — it does not silently vanish for that
  * board because it happened not to be in an array written before it existed.
  * A stored order is therefore a preference about the columns it names, never an
- * exhaustive declaration of the column set.
+ * exhaustive declaration of the column set. An order that does not name the title
+ * has no place for it, so the title stays first.
  */
 export function resolveTicketColumnOrder(
   stored?: readonly string[] | null,
@@ -151,7 +152,8 @@ export function resolveTicketColumnOrder(
   const seen = new Set<string>();
   const ordered: TicketListColumnKey[] = [];
 
-  for (const key of stored ?? []) {
+  const named = stored?.length && !stored.includes('title') ? ['title', ...stored] : stored ?? [];
+  for (const key of named) {
     if (!TICKET_COLUMN_KEYS.includes(key) || seen.has(key)) continue;
     seen.add(key);
     ordered.push(key as TicketListColumnKey);

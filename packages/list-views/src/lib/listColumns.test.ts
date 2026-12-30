@@ -58,15 +58,23 @@ describe('changing the columns', () => {
     expect(setListColumnShown(CATALOG, ordered, 'city', true).columnOrder).toEqual(ordered.columnOrder);
   });
 
-  it('moves a column among those that can move and leaves every other one in place', () => {
-    expect(moveListColumn(CATALOG, start, 'due', 0).columnOrder).toEqual(['select', 'name', 'due', 'email', 'phone', 'actions']);
+  it('moves a column among the shown ones and leaves every other one in place', () => {
+    expect(moveListColumn(CATALOG, start, 'due', 1).columnOrder).toEqual(['select', 'name', 'due', 'email', 'phone', 'actions']);
     const withHidden = { ...start, columnOrder: ['number', 'name', 'email', 'city', 'phone', 'due'] };
-    expect(moveListColumn(CATALOG, withHidden, 'email', 1).columnOrder).toEqual(['number', 'name', 'phone', 'city', 'email', 'due']);
+    expect(moveListColumn(CATALOG, withHidden, 'email', 2).columnOrder).toEqual(['number', 'name', 'phone', 'city', 'email', 'due']);
   });
 
-  it('does not move the record name, or a column past an end', () => {
-    expect(moveListColumn(CATALOG, start, 'name', 1)).toBe(start);
-    expect(moveListColumn(CATALOG, start, 'email', -1)).toBe(start);
-    expect(moveListColumn(CATALOG, start, 'due', 3)).toBe(start);
+  it('moves the record name, and lets another column stand before it', () => {
+    expect(moveListColumn(CATALOG, start, 'name', 2).columnOrder).toEqual(['select', 'email', 'phone', 'name', 'due', 'actions']);
+    const dueFirst = moveListColumn(CATALOG, start, 'due', 0);
+    expect(dueFirst.columnOrder).toEqual(['select', 'due', 'name', 'email', 'phone', 'actions']);
+    // What a view stores is what it opens with.
+    expect(normalizeListColumns(CATALOG, dueFirst)).toEqual(dueFirst);
+  });
+
+  it('does not move a fixed column, or a column past an end', () => {
+    expect(moveListColumn(CATALOG, start, 'select', 1)).toBe(start);
+    expect(moveListColumn(CATALOG, start, 'name', -1)).toBe(start);
+    expect(moveListColumn(CATALOG, start, 'due', 4)).toBe(start);
   });
 });
