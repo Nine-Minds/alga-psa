@@ -1791,6 +1791,109 @@ Nine of the first 95 occurrences are not part of a toolbar.
 The searches in the device dialog of `XcitiumDeviceBrowser` and the stock dialog of
 `StockLocationsManager` do filter a table, so they count as toolbar controls.
 
+## List view control
+
+Lists with saved views had two buttons for one question, how the list looks. Columns were picked in
+three ways and moved in two. One control, `ListViewMenu`, replaces them. The rules are in
+[List view control](../ui/design_guidelines.md#list-view-control).
+
+### Decided for the list view control
+
+By the operator on 2026-12-29 and 2026-12-30:
+
+- One button for saved views, columns and density.
+- "Side by side", chosen from three options on real screens, with the icon of the ticket list's old
+  "View" button.
+- The projects list gets the button with saved views only. The view controls of a project's page
+  move into the same button: "Not projects list, that should go to project view, they have spacing
+  controls, pin headers, all those view controls."
+- A project's page gets no saved views: "No, just the current buttons and remembering user's
+  preference - the current".
+- The column that names the record can't be hidden, the checkbox and row menu columns stay at the
+  ends, and a saved view is never rewritten.
+
+Pictures of the chosen option are in Mission Control:
+`~/Library/Application Support/mission-control/cards/10f92dc5-3f4a-4b0e-9b92-5e05ba30f260-artifacts/option-3-reference/`.
+
+### Audit of view controls
+
+"Before" is `main` on 2026-12-30.
+
+| Screen | Before | Stored in | Now |
+|---|---|---|---|
+| Tickets (`TicketingDashboard`) | View picker, then "View": columns moved by mouse only, density, defaults | Saved view; board: `boards.list_view_settings`; everyone: `ticket_display_settings.list` | Views, columns, density, defaults |
+| Clients (`Clients`) | "Columns" with up and down buttons, then view picker | Saved view | Views, columns. The card view has no columns |
+| Contacts (`Contacts`) | Same as clients | Saved view | Views, columns |
+| Assets (`AssetDashboardClient`) | "Columns" without reordering, then view picker | Saved view | Views, columns |
+| Projects list (`Projects`) | View picker | Saved view | Views |
+| Project page, Kanban (`ProjectDetail`) | Loose zoom, pin header and sticky status names | `project_kanban_zoom_level`, `project_header_pinned`, `project_kanban_sticky_status_names` | Column width, display |
+| Project page, List | Loose spacing and pin header | `project_list_density_level`, `project_header_pinned` | Density, display |
+| Project page, Timeline (`ProjectGanttView`) | Loose pin header; scale and "Display options" in the chart toolbar | `project_gantt_settings`, `project_header_pinned` | Scale, display |
+| Project page, Kanban status columns | "Columns" popover over the board | A preference per project | Unchanged, open |
+| Project page, phases panel | A handle on the edge of the panel | `project_phases_panel_visible` | Unchanged: not a view control |
+| Project template (`TemplateEditor`) | Loose zoom, pin header and sticky status names | Preferences | Unchanged, open |
+| Bucket usage report (`ContractReports`) | "Columns" with checkboxes and reset | A preference | Unchanged, open |
+
+The timeline's scale and display options moved too. Otherwise its toolbar would keep a second view
+button beside the shared one. "Today", the legend and export act on the chart and stay there.
+
+### Open for the list view control
+
+| Question | Proposal |
+|---|---|
+| Kanban status columns: which show is about this board, but they have a button of their own | Move them into the panel |
+| Task list of a project: `TaskListView` hides columns by width and has "Show all" | Choose its columns in the panel, without moving it to `DataTable` |
+| Project templates show the same loose controls | Give the template editor the project page's panel |
+
+Long tables people work in daily that have neither saved views nor a choice of columns:
+
+| Area | Lists |
+|---|---|
+| Billing | `QuotesTab`, `DraftsTab`, `FinalizedTab`, `AutomaticInvoices`, `ClientContractsTab`, `ContractLinesOverview`, `CreditsTable`, `ServiceCatalogManager`, `ProductsManager` |
+| Time and activities | `TimePeriodList`, `ManagerApprovalDashboard`, `ActivitiesDataTable` (the next card), `OverallInteractionsFeed` |
+| Inventory and assets | `PurchaseOrdersManager`, `SalesOrdersManager`, `CheckoutLedger`, `LicensesList` |
+| Tickets on a record | `MspClientTickets`, `MspContactTickets` |
+| Administration | `EmailLogsClient`, `WorkflowRunList` |
+
+### Totals for the list view control
+
+`ui-list-view-control` counts a menu button about columns, a menu button that says only "View", and
+every `ViewDensityControl`.
+
+| File | Before | After | What is left |
+|---|---|---|---|
+| `TicketViewMenu` | 2 | – | Deleted |
+| `ListColumnChooser` | 1 | – | Deleted |
+| `AssetDashboardClient` | 1 | 0 | |
+| `ProjectDetail` | 2 | 1 | Kanban status columns. They are columns of a board, not of a table, so a false positive until the question above is answered |
+| `KanbanZoomControl` | 1 | 1 | Used by the template editor |
+| `ContractReports` | 1 | 1 | The bucket usage report |
+| **Total** | **8 in 6 files** | **3 in 3 files** | |
+
+The rule can't see a button whose text comes from a prop or from another file.
+
+### Saved views and settings
+
+Nothing stored changes shape or place. `storedDocuments.test.ts` opens views and ticket defaults as
+`main` stored them and compares the result with what `main` made of them. Two asset views open
+differently, on purpose: one that hides the checkbox or name column, and one that has a column after
+the row menu. The card's test database had 0 saved asset views, so 0 of that kind. Production was not
+counted.
+
+### What people see change
+
+- **Every list with saved views:** one button with the name of the view. The dot also shows with no
+  view applied. "Save changes" and "Discard changes" show only when there is something to save or
+  discard.
+- **Wording:** "My default" is now "My start view". "Tenant default" is now "Default for everyone".
+- **Tickets:** columns also move by keyboard. Title is listed as always shown.
+- **Clients and contacts:** a handle replaces the up and down buttons.
+- **Assets:** columns can be moved. The checkbox, name and row menu always show. The panel uses the
+  names in the table's header, so they are translated.
+- **Project page:** zoom, spacing, pin header, sticky status names, and the timeline's scale and
+  display options are in the panel. The pin and the sticky names are checkboxes with a text now, not
+  bare icons. The view switcher has the row above the filters to itself.
+
 ## Dialogs and forms
 
 Every dialog and form lays out its own fields, required marks, messages and buttons. This

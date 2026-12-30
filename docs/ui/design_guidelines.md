@@ -316,8 +316,8 @@ are in `@alga-psa/ui/components/ListToolbar`.
   puts its buttons in that row with `PageHeaderActions`
   (`@alga-psa/ui/components/PageHeaderActions`).
 - **Density.** The ticket list has a density setting and passes its preset to `ListToolbarSurface`
-  and `ListFilterRow`. Every other list leaves `density` out. The density setting of a project's
-  task list is separate and stays as it is.
+  and `ListFilterRow`. Every other list leaves `density` out. The density of a project's task list
+  is a setting of its own. People change both in the [view button](#list-view-control).
 - **Loading.** The heading row, actions and filter row stand in place while the records load; only
   the list under them is a skeleton. A live line with figures keeps its place unseen until they
   arrive, so nothing below it moves.
@@ -362,7 +362,7 @@ const columns: ColumnDefinition<Invoice>[] = [
   recognised by the id `actions` or `action`, or by the word "Actions" in the current language. A
   title that is an icon, empty or worded differently is not, so mark that column.
 - **An order a person chose** wins over the numbers. The ticket list drops them when the columns
-  were arranged in the View menu, so the rightmost leaves first.
+  were arranged in the [view button](#list-view-control), so the rightmost leaves first.
 - **Too narrow even for those that never hide:** they shrink to their minimum, then the table
   scrolls sideways. A px width on the last column is kept, because its buttons need the room.
 
@@ -642,6 +642,7 @@ fall but never rise. The same check runs the rules' own tests.
 | `custom-rules/ui-page-heading` | `<h1>` | `PageHeader` | same file |
 | `custom-rules/ui-raw-button` | `<button>` | `Button` | same file |
 | `custom-rules/ui-list-filter` | In a file that renders a `DataTable`: a search field, or a button that clears or resets the search or filters. A button that calls the reset, or empties the search, of a `useListController` in the same file is not counted | [`ListFilterToolbar`](#list-filters) with `useListController` | same file |
+| `custom-rules/ui-list-view-control` | A menu or popover button about columns, or one that says only "View"; any `ViewDensityControl` | [`ListViewMenu`](#list-view-control) | same file |
 | `custom-rules/ui-raw-number-field` | `<Input>` or `<input>` with `type="number"` or `inputMode="decimal"`, also as one side of a condition; `event.target.value` turned into a number with `Number`, `parseInt` or `parseFloat` | `NumericInput` or `CurrencyInput`, see [Number fields](#number-fields) | none: every occurrence is an error |
 | `custom-rules/ui-settings-group` | On settings, profile and account screens, and in any file that uses `SettingsSection` or another part of the settings layout ("Settings pages" above): `CardHeader`, `CardTitle`, `CardDescription`, `<h2>` to `<h6>`, and a `SettingsSection` without a `description`. Headings and card headers inside a dialog, drawer or alert belong to `ui-dialog-heading` | `SettingsSection` with a `description`, and `SettingsPart` for a sub-heading | same file |
 | `custom-rules/ui-view-switcher-class` | A `<ViewSwitcher>` whose `className` sets a colour, border, height or text size | The shared look; see [View switcher](#view-switcher) | same file, no entries |
@@ -800,7 +801,7 @@ Less common needs also have an option on the controller. Do not build around it:
 | The screen filters loaded rows itself, for several views at once | `search.onEveryKey` (`useProjectTaskFilters`) |
 | One chip per chosen value | `chips` on the filter (`ticketListFilters`) |
 | The list has a density setting | `density` on `ListFilterToolbar` |
-| Saved views | `applyView` and `viewSaved`. `useOpenedListViews`, `loadInitialListView`, `listViewParam` and `keepSavedViewsInAddress` in `@alga-psa/list-views` read and write the view in the address (`Contacts`, `Projects`) |
+| Saved views | `applyView` and `viewSaved`. `useOpenedListViews`, `loadInitialListView`, `listViewParam` and `keepSavedViewsInAddress` in `@alga-psa/list-views` read and write the view in the address (`Contacts`, `Projects`). The button is the [list view control](#list-view-control) |
 
 The ticket list uses the same toolbar and definitions, but keeps its own page address and
 loading. Do not copy that part for a new list.
@@ -811,6 +812,83 @@ another file than its table, so check those in review. The
 [enforcement table](#how-the-rules-are-enforced) covers ceilings and exceptions, and the
 [tracking document](../plans/2026-12-19-page-chrome-consolidation.md#list-filters) lists
 the screens still to migrate.
+
+## List view control
+
+A list has one button for how it looks: saved views, columns and density. It is `ListViewMenu`
+from `@alga-psa/list-views/components`, and it stands last in the filter row. A list has no
+second button for any of these.
+
+```tsx
+const columns = useListColumns(INVOICE_LIST_COLUMNS, opened);       // optional
+const listViews = useListViews({ adapter, live, onApply, … });
+
+<ListFilterToolbar
+  controller={list}
+  end={<ListViewMenu id="invoices-view" controller={keepSavedViewsInAddress(listViews, list)} columns={columns} />}
+/>
+```
+
+**The button** has the `Settings2` icon and shows the name of the applied view, or "Default view".
+Without saved views it says "View". A dot before the name means the list has changed since the view
+was saved, or, with no view applied, that it differs from the default view. Search text and the
+page never count as a change.
+
+**The panel**, in this order:
+
+| Part | Where | Shown when |
+|---|---|---|
+| Default view, "My views", "Shared views" | left | the list has saved views |
+| Columns, with density in the heading line | right | the list has a column catalog |
+| Display: what is on or off, such as a pinned header | right, under the columns | the screen passes `display` |
+| "Save changes to …", "Discard changes" | across the bottom | something has changed |
+| "Save as new view…" | across the bottom | the list has saved views |
+
+With only one half the panel is as wide as that half. In a narrow window the halves stand one under
+the other.
+
+### Columns in the panel
+
+- Shown columns come first, in table order. Hidden ones follow under "Hidden".
+- The checkbox shows or hides a column, by click or Space.
+- Each shown column has one handle: drag it, or focus it and press the up and down arrow keys. Focus
+  stays on the handle, and a screen reader hears the new position.
+- The column that names the record is `required`: listed, ticked, locked ("Always shown"), not moved.
+- The checkbox column and the row menu are `fixed`: not listed. They stay at the two ends.
+
+### Two kinds of default
+
+| Whose | Words | Who sets it |
+|---|---|---|
+| One person's: the view a list opens with | "My start view", "Set as my start view" | everyone, on the row of a view |
+| A board's or everyone's: what "Default view" is | "This board's default", "Default for everyone" | an admin, under the "Default view" row |
+
+Never write "default" alone, "my default" or "tenant default". Today only tickets have a default
+for a board and for everyone (`defaults`).
+
+### How a list joins
+
+| The list has | Give the control |
+|---|---|
+| Saved views | `controller` from `useListViews`, with an adapter and a key in `LIST_VIEW_KEYS`. The adapter says what a view keeps, so the list needs no `DataTable` |
+| A choice of columns | `columns` from `useListColumns` with a `ListColumnCatalog`. Spread `columns.value` into the table and the live state, and give `createTableListViewAdapter` the same catalog as `columnCatalog` |
+| Density | `density`. Another size in the same steps, such as the column width of a board, takes a `label` |
+| A choice of a few that is part of the look | `scale`, such as day, week or month |
+| Settings that are on or off | `display` |
+
+- A saved view stores column ids, so an id never changes.
+- A column added after views were saved is `addedLater`: older views keep it hidden.
+- Opening a view never rewrites it.
+- If a list needs something the control lacks, add it to the control for every list.
+
+**A screen without saved views** leaves out `controller`. A project's page does: its panel holds the
+settings of the open view (Kanban, List or Timeline), and each is remembered for the person. The
+switcher between the views stays outside, because it chooses the view and the button says how the view
+looks. The operator decided on 2026-12-30 that this page gets no saved views: "No, just the current
+buttons and remembering user's preference - the current".
+
+The [tracking document](../plans/2026-12-19-page-chrome-consolidation.md#list-view-control) lists
+the lists that could join.
 
 ## Dialogs and forms
 
