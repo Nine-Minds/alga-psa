@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { cn } from '../lib/utils';
+import { useCardOfTab } from './useTableCard';
 
 // LEVERAGE: pattern duplicate-tabs-components — hand-rolled twin of CustomTabs.tsx (Radix-based) with the same default underline look but a compositional API; ~21 vs ~32 consumers split along package-extraction lines. Consolidate to a single tabs layer.
 interface TabsContextValue {
@@ -33,9 +34,12 @@ export function Tabs({
   className,
   ...props
 }: TabsProps) {
+  const rootRef = React.useRef<HTMLDivElement>(null);
+  useCardOfTab(rootRef, value);
+
   return (
     <TabsContext value={{ value, onValueChange }}>
-      <div className={cn('w-full', className)} {...props}>
+      <div ref={rootRef} className={cn('w-full', className)} {...props}>
         {children}
       </div>
     </TabsContext>

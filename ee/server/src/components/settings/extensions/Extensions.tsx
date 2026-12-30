@@ -248,7 +248,7 @@ function ExtensionsTable({
     {
       title: t('list.colExtension'),
       dataIndex: 'name',
-      width: '320px',
+      kind: 'name',
       headerClassName: 'sticky left-0 bg-card z-20',
       cellClassName: 'sticky left-0 bg-card z-10',
       render: (_v, extension) => (
@@ -291,7 +291,7 @@ function ExtensionsTable({
       title: t('list.colVersion'),
       dataIndex: ['manifest','version'],
       keep: 1,
-      width: '40px',
+      kind: 'identifier',
       render: (value) => (
         <span className="text-sm text-foreground">{String(value ?? '—')}</span>
       )
@@ -300,7 +300,6 @@ function ExtensionsTable({
       title: t('list.colAuthor'),
       dataIndex: ['manifest','author'],
       keep: 2,
-      width: '40px',
       render: (value) => {
         const label = typeof value === 'string' ? value : (value?.name ?? '—');
         return <span className="text-sm text-foreground">{label}</span>;

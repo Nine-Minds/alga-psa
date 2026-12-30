@@ -278,7 +278,8 @@ describe('S15 ticket conversation navigator', () => {
     expect(nativeComposer).not.toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: /Triage/ }));
     expect(await screen.findByText('Shared message')).toBeVisible();
-    expect(screen.queryByRole('textbox')).toBeNull();
+    // The read-only message body is itself a textbox once its viewer loads; no composer may be offered.
+    expect(screen.queryAllByRole('textbox').filter((box) => box.getAttribute('contenteditable') !== 'false')).toEqual([]);
     await act(async () => slowRead.resolve(detail(privateRow, 'Late private message')));
     expect(screen.queryByText('Late private message')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Ticket' }));
@@ -427,6 +428,21 @@ describe('S17 ticket conversation destinations', () => {
       expect(location.search).toBe('?returnFilters=example');
       expect(location.hash).toBe('');
     }
+  });
+
+  it('shows the files of an attachment-only message in All activity', async () => {
+    history.replaceState(null, '', '/msp/tickets/ticket-a?conversation=all');
+    list.mockResolvedValue([sharedRow]);
+    activity.mockResolvedValue([{
+      ...namedActivity, note: JSON.stringify([{ type: 'paragraph', content: [] }]),
+      files: [{ fileId: 'file-a', fileName: 'diagnostics.log', size: 2048 }],
+    }]);
+    render(view(serving));
+    const feed = await screen.findByRole('region', { name: 'All activity' });
+    const link = await within(feed).findByRole('link', { name: 'diagnostics.log (2 KB)' });
+    expect(link).toHaveAttribute('href', '/api/conversation-files/file-a');
+    expect(link).toHaveAttribute('download', 'diagnostics.log');
+    expect(link).toHaveAttribute('id', 'ticket-navigator-activity-message-a-file-file-a');
   });
 
   it.each(['?conversation=arbitrary', '?conversation=', '?conversation=all', '?conversation=a&conversation=b',

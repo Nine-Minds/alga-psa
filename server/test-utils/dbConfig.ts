@@ -503,7 +503,7 @@ async function resolveSchemaTemplate(params: TemplateParams): Promise<string | n
 }
 
 /** The first migration GRANTs to the app role, so it must exist before any migrate. */
-export async function ensureAppRole(admin: Knex, appUser: string, appPassword: string): Promise<void> {
+async function ensureAppRole(admin: Knex, appUser: string, appPassword: string): Promise<void> {
   await admin.raw(`DO $$
     BEGIN
       IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${appUser}') THEN
@@ -513,6 +513,17 @@ export async function ensureAppRole(admin: Knex, appUser: string, appPassword: s
       END IF;
     END;
   $$;`);
+}
+
+/**
+ * Ensure the app role (DB_USER_SERVER, default app_user) exists on the server behind `admin`. Suites that build
+ * their own database and run migrations directly, instead of through createTestDbConnection, must call this
+ * first: the first migration GRANTs to that role, and on a fresh CI Postgres nothing else may have created it yet.
+ */
+export async function ensureTestAppRole(admin: Knex): Promise<void> {
+  const appUser = process.env.DB_USER_SERVER || 'app_user';
+  const appPassword = await resolveDbSecret('db_password_server', 'DB_PASSWORD_SERVER', 'postpass123');
+  await ensureAppRole(admin, appUser, appPassword);
 }
 
 async function databaseExists(admin: Knex, name: string): Promise<boolean> {

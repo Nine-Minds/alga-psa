@@ -434,9 +434,8 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
         </div>
       ),
       dataIndex: 'invoice_id',
+      kind: 'selection',
       keep: 'always',
-      width: '50px',
-      minWidth: '50px',
       render: (_, record) => (
         <div className="flex items-center" onClick={(e) => e.stopPropagation()}>
           <Checkbox
@@ -458,6 +457,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
     {
       title: t('draftsTab.columns.invoiceNumber', { defaultValue: 'Invoice number' }),
       dataIndex: 'invoice_number',
+      kind: 'identifier',
       keep: 'always',
     },
     {
@@ -468,6 +468,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
     {
       title: t('draftsTab.columns.amount', { defaultValue: 'Amount' }),
       dataIndex: 'total_amount',
+      kind: 'number',
       keep: 2,
       // Totals are minor units; the exponent is the currency's (USD 2, JPY 0), so this
       // column agrees with the rendered invoice instead of assuming a fixed divisor.
@@ -476,18 +477,21 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
     {
       title: t('draftsTab.columns.invoiceDate', { defaultValue: 'Invoice date' }),
       dataIndex: 'invoice_date',
+      kind: 'date',
       keep: 5,
       render: (value) => formatDate(toPlainDate(value).toString()),
     },
     {
       title: t('draftsTab.columns.dueDate', { defaultValue: 'Due date' }),
       dataIndex: 'due_date',
+      kind: 'date',
       keep: 4,
       render: (value) => value ? formatDate(toPlainDate(value).toString()) : '',
     },
     {
       title: t('draftsTab.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
       keep: 3,
       render: () => (
         <Badge variant="warning">

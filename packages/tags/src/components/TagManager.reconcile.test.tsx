@@ -6,7 +6,7 @@
  * this TagManager started is still saving survives an incoming refresh.
  */
 import '@testing-library/jest-dom/vitest';
-import React from 'react';
+import React, { useLayoutEffect } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ITag } from '@alga-psa/types';
@@ -51,6 +51,15 @@ vi.mock('@alga-psa/ui/components/tags', () => ({
 }));
 
 import { TagManager } from './TagManager';
+
+const READ_ONLY = {
+  canAddExisting: false,
+  canCreateNew: false,
+  canEditColors: false,
+  canEditText: false,
+  canDelete: false,
+  canDeleteAll: false,
+};
 
 const PERMISSIONS = {
   canAddExisting: true,
@@ -125,6 +134,23 @@ describe('TagManager — initialTags reconciliation', () => {
     rerender([tag('b', 'B')]);
 
     expect(chipTexts()).toEqual(['B']);
+  });
+
+  it('has its chips and buttons in place when a parent measures it right after they arrive', () => {
+    const measured: unknown[] = [];
+    // A DataTable measures its cells in a layout effect, once, when they have loaded.
+    const MeasuringTable = ({ tags, permissions }: { tags: ITag[]; permissions: typeof PERMISSIONS }) => {
+      useLayoutEffect(() => {
+        measured.push([chipTexts(), screen.queryByText('add-New') !== null]);
+      }, [tags, permissions]);
+      return <TagManager entityId="contact-1" entityType="contact" initialTags={tags} permissions={permissions} />;
+    };
+    const tags = [tag('a', 'A')];
+    const { rerender } = render(<MeasuringTable tags={[]} permissions={READ_ONLY} />);
+    rerender(<MeasuringTable tags={tags} permissions={READ_ONLY} />);
+    rerender(<MeasuringTable tags={tags} permissions={PERMISSIONS} />);
+
+    expect(measured).toEqual([[[], false], [['A'], false], [['A'], true]]);
   });
 
   it('keeps local state when the parent re-renders a new array with the same content', async () => {

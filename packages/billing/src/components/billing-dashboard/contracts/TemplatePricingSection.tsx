@@ -34,7 +34,6 @@ type Drafts = Record<string, Record<string, number | undefined>>;
 // LEVERAGE: pattern currency-price-grid — same slots-by-currency grid shape as ServiceCatalogManager's per-currency prices
 export function TemplatePricingSection({ templateId, reloadToken }: TemplatePricingSectionProps) {
   const { t } = useTranslation('msp/contracts');
-  const { t: tLines } = useTranslation('msp/contract-lines');
   const [pricing, setPricing] = useState<ContractTemplatePricing | null>(null);
   const [drafts, setDrafts] = useState<Drafts>({});
   const [newCurrency, setNewCurrency] = useState('');
@@ -98,16 +97,19 @@ export function TemplatePricingSection({ templateId, reloadToken }: TemplatePric
   const save = (currency: string) => {
     const free = rows.find((slot) => slot.per_unit_fixed_rate && drafts[currency]?.[slot.slot_key] === 0);
     if (free) {
-      setError(tLines('errors.service.unitRateZero', {
-        defaultValue: 'Enter a price above zero for "{{service}}", or leave it blank to use the catalog price.',
+      setError(t('templateDetail.pricing.unitRateZero', {
+        defaultValue: 'Enter a price above zero for "{{service}}", or leave it blank and set the price when you create the contract.',
         service: free.service_name ?? free.label,
       }));
       return Promise.resolve();
     }
     return run(() => {
-      const amounts: Record<string, number> = {};
+      const stored = pricing.sets.find((set) => set.currency_code === currency)?.amounts;
+      const amounts: Record<string, number | null> = {};
       for (const [key, value] of Object.entries(drafts[currency] ?? {})) {
         if (value !== undefined) amounts[key] = value;
+        // Blanked: clear the stored price. A blank that was never stored is omitted.
+        else if (stored?.[key] !== undefined) amounts[key] = null;
       }
       return saveContractTemplatePriceSet(templateId, currency, amounts);
     });

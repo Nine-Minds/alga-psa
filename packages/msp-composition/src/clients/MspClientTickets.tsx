@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { ITicketListItem, ITicketCategory } from '@alga-psa/types';
 import { IBoard, IUser } from '@alga-psa/types';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { ListCard } from '@alga-psa/ui/components/ListToolbar';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { getCurrentUser } from '@alga-psa/user-composition/actions/userQueryActions';
@@ -230,9 +231,7 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
   // full tickets screen, and the auto-fit hides trailing columns — so this
   // list keeps the triage set (number/title/status/priority/SLA/assignee/due)
   // and drops board/category/created/created-by, which stay available on the
-  // main tickets screen. Explicit widths keep the whole set admitted at
-  // drawer width and stop Title's 320px natural width from crowding out
-  // assignee and due date.
+  // main tickets screen.
   const clientDisplaySettings = useMemo(() => displaySettings ? ({
     ...displaySettings,
     list: {
@@ -248,15 +247,6 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
     },
   }) : undefined, [displaySettings]);
 
-  const CLIENT_LIST_COLUMN_WIDTHS: Record<string, string> = {
-    ticket_number: '100px',
-    title: '220px',
-    status_name: '110px',
-    priority_name: '110px',
-    assigned_to_name: '140px',
-    due_date: '120px',
-  };
-
   const columns = useMemo(() =>
     createTicketColumns({
       categories: initialCategories,
@@ -270,10 +260,6 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
       t: translateTicket,
       locale,
       dateFormat,
-    }).map((column) => {
-      const columnId = Array.isArray(column.dataIndex) ? column.dataIndex.join('_') : column.dataIndex;
-      const width = CLIENT_LIST_COLUMN_WIDTHS[columnId];
-      return width ? { ...column, width } : column;
     }), [initialCategories, initialCategoryAliases, initialBoards, clientDisplaySettings, handleTicketClick, handleTagsChange, translateTicket, locale, dateFormat]);
 
   // Filter tickets by selected tags
@@ -317,9 +303,9 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
   };
 
   return (
-    <div className="bg-white shadow rounded-lg">
+    <ListCard>
       {/* Sticky Header and Filters */}
-      <div className="sticky top-0 z-40 bg-white rounded-t-lg p-6 border-b border-gray-100">
+      <div className="sticky top-0 z-40 bg-white rounded-t-lg p-6 border-b border-gray-100" data-list-toolbar>
         <div className="flex justify-between items-center mb-4">
           <h3 className="text-lg font-semibold text-gray-900">{t('clientTabs.tickets.title', { defaultValue: 'Tickets' })}</h3>
           <CreateButton
@@ -364,7 +350,7 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
           </div>
         )}
       </div>
-    </div>
+    </ListCard>
   );
 };
 

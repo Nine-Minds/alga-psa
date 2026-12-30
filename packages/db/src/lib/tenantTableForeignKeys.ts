@@ -499,6 +499,8 @@ export const TENANT_TABLE_FOREIGN_KEYS: readonly TenantTableForeignKey[] = [
   { child: 'email_conversation_channels', parent: 'conversations', column: 'conversation_id', deleteRule: 'CASCADE', name: 'email_conversation_channels_conversation_fk' },
   { child: 'email_conversation_channels', parent: 'email_sender_addresses', column: 'mailbox_id', deleteRule: 'RESTRICT', name: 'email_conversation_channels_mailbox_fk' },
   { child: 'email_conversation_correspondents', parent: 'email_conversation_channels', column: 'conversation_id', deleteRule: 'CASCADE', name: 'email_conversation_correspondents_channel_fk' },
+  { child: 'email_conversation_outbound_routes', parent: 'email_conversation_channels', column: 'conversation_id,mailbox_id', deleteRule: 'CASCADE', name: 'email_conversation_outbound_channel_fk' },
+  { child: 'email_conversation_outbound_routes', parent: 'email_conversation_send_operations', column: 'operation_id,conversation_id', deleteRule: 'CASCADE', name: 'email_conversation_outbound_operation_fk' },
   { child: 'email_conversation_send_operations', parent: 'email_conversation_channels', column: 'conversation_id', deleteRule: 'CASCADE', name: 'email_conversation_send_operations_channel_fk' },
   { child: 'email_sender_addresses', parent: 'email_providers', column: 'microsoft_provider_id', deleteRule: 'RESTRICT', name: 'email_sender_addresses_microsoft_provider_fk' },
   { child: 'email_sender_addresses', parent: 'tenants', column: '', deleteRule: 'CASCADE', name: 'email_sender_addresses_tenant_fk' },
