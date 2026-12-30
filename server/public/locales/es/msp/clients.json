@@ -2440,7 +2440,7 @@
     "title": "Pago automático · {{profile}}",
     "active": "Activado",
     "notCollecting": "El pago automático no está cobrando: {{method}} necesita una nueva autorización. El cliente debe volver a añadir este método de pago en el portal del cliente y elegirlo para el pago automático.",
-    "notCollectingCard": "El pago automático no está cobrando: no se puede cargar {{method}}. El cliente debe volver a añadir esta tarjeta o usar otra en el portal del cliente y, a continuación, elegirla para el pago automático.",
+    "notCollectingCard": "El pago automático no está cobrando: no se pueden realizar cargos a {{method}}. El cliente debe volver a añadir esta tarjeta o usar otra en el portal del cliente y, a continuación, elegirla para el pago automático.",
     "authorization": "Autorizado por {{user}} el {{date}} ({{source}})",
     "attestation": "El cliente ha autorizado cargos recurrentes",
     "enable": "Activar el pago automático",
