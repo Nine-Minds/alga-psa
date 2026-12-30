@@ -10,7 +10,7 @@ import { Pencil, Trash, ChevronUp, Lock, CheckCircle, Check, Cog, Copy, Clock, C
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
 import SystemAvatar from '@alga-psa/ui/components/SystemAvatar';
-import { IComment } from '@alga-psa/types';
+import { externalRecordReference, IComment } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -821,11 +821,11 @@ const CommentItem: React.FC<CommentItemProps> = ({
                         rel="noopener noreferrer"
                         className="hover:underline"
                       >
-                        {link.display.label} · {link.external_id}
+                        {link.display.label} · {externalRecordReference(link)}
                       </a>
                     ) : (
                       <span>
-                        {link.display.label} · {link.external_id}
+                        {link.display.label} · {externalRecordReference(link)}
                       </span>
                     )}
                   </span>

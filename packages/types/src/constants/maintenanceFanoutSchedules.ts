@@ -61,6 +61,8 @@ export const MAINTENANCE_FANOUT_SCHEDULES: ReadonlyArray<{ jobName: string; cron
   // Co-managed upload/transfer cleanup. Capability-gated in the fan-out (inert for tenants
   // `co-managed` does not serve); registered server-side by registerServerMaintenanceJobs.
   { jobName: 'co-managed-upload-cleanup', cron: '17 * * * *' },
+  // Abandoned conversation uploads and unsent copies past their retention window.
+  { jobName: 'conversation-file-cleanup', cron: '37 * * * *' },
 
   // Server-registered jobs (registerServerMaintenanceJobs.ts).
   { jobName: 'create-client-contract-line-cycles', cron: '0 0 * * *' },

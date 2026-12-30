@@ -2655,6 +2655,7 @@
       "invalidEntityType": "Type d'entité non valide",
       "originExists": "Cette entité possède déjà un lien d'origine",
       "duplicateExternalLink": "Cet enregistrement externe est déjà lié",
+      "ambiguousExternalLink": "Cet enregistrement externe existe sur plusieurs sites ; précisez le domaine",
       "systemInUse": "Ce système externe est utilisé par des liens existants",
       "systemInUseCount": "Ce système externe est utilisé par {{count}} lien(s)",
       "invalidSystemKey": "Les clés des systèmes personnalisés doivent correspondre à custom:<slug> avec des lettres minuscules, des chiffres ou des traits de soulignement",

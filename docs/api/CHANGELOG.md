@@ -2,6 +2,19 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-29 — External links are identified by site as well; the lookup can answer `ambiguous_external_link`
+
+**Affected endpoints:** `GET /api/v1/tickets/by-external-link`, `GET /api/v1/tickets`, `POST /api/v1/tickets/{id}/external-links`, `PATCH /api/v1/tickets/{id}/external-links/{linkId}`
+
+An external record is now identified by system, `realm` (the site: Jira host, `owner/repo`) and `external_id` together, so the same key on two sites can be linked to two tickets.
+
+**Changes:**
+
+- **Lookup.** `GET /tickets/by-external-link` accepts `realm`, compared exactly; an empty `realm=` finds links without a site. Without `realm`, a record linked to different tickets on different sites returns `409` with code `ambiguous_external_link` instead of the oldest ticket: repeat the call with `realm`.
+- **List filter.** `GET /tickets` accepts `external_realm`, matched on the same link as `external_system` and `external_id`. Unlike the lookup, an empty `external_realm=` is ignored. When the caller's policy hides link fields, these filters match nothing.
+- **Site from the URL.** A create request with a recognised `url` and no `realm` now stores and returns the realm the URL names: `https://github.com/acme/one/issues/42` with `external_id` `42` gives `acme/one`. This applies wherever a link is created, including `external_links` on ticket and comment create and links of ticket templates. The URL must match the system's URL template and carry the same `external_id`; otherwise `realm` stays `null`. A `realm` in the request is kept as sent. Existing links are not rewritten: one stored earlier without a site still returns `realm: null`, but the duplicate check and the lookup treat it as on the site its `url` names. `external_realm` on `GET /tickets` compares the stored realm only, so it does not find such a link.
+- **Conflicts.** A refused duplicate or second origin link on the external-links endpoints returns `409` with code `duplicate_external_link` or `origin_exists`; it used to be `400`.
+
 ## 2026-12-28 — A client's default contact group
 
 **Affected endpoints:** `POST /api/v1/tickets`, `POST /api/v1/tickets/from-asset`; `/api/v1/clients/{id}/contact-groups` and `/api/v1/clients/{id}/contact-groups/{groupId}`; `GET /api/v1/clients`, `GET /api/v1/clients/{id}`; `/api/v1/boards`

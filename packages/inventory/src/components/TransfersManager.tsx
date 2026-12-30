@@ -389,6 +389,7 @@ export function TransfersManager({
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
+      kind: 'status',
       keep: 2,
       render: (v: any) => (
         <Badge variant={STATUS_VARIANT[v] ?? 'secondary'} size="sm">
@@ -396,12 +397,14 @@ export function TransfersManager({
         </Badge>
       ),
     },
-    { title: t('transfers.columns.dispatched', 'Dispatched'), dataIndex: 'dispatched_at', keep: 3, render: (v: any) => formatDate(v) },
-    { title: t('transfers.columns.received', 'Received'), dataIndex: 'received_at', keep: 4, render: (v: any) => formatDate(v) },
+    { title: t('transfers.columns.dispatched', 'Dispatched'), dataIndex: 'dispatched_at', kind: 'date', keep: 3, render: (v: any) => formatDate(v) },
+    { title: t('transfers.columns.received', 'Received'), dataIndex: 'received_at', kind: 'date', keep: 4, render: (v: any) => formatDate(v) },
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'transfer_id',
       keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '420px',
       render: (_: any, rec: IStockTransfer) => (
         <div className="flex gap-2">
           <Button

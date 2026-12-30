@@ -480,7 +480,7 @@ export default function McpServerSettings() {
       title: t('mcpServer.agents.table.status', { defaultValue: 'Status' }),
       dataIndex: 'active',
       keep: 1,
-      width: '96px',
+      kind: 'status',
       sortable: false,
       render: (_v, a) => <Badge variant={a.active ? 'success' : 'default-muted'}>{statusLabel(a.active)}</Badge>,
     },
@@ -488,7 +488,7 @@ export default function McpServerSettings() {
       title: '',
       dataIndex: 'agent_id',
       keep: 'always',
-      width: '64px',
+      kind: 'actions',
       sortable: false,
       render: (_v, a) => (
         <div className="flex justify-end">

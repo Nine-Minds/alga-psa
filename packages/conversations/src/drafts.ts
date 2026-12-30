@@ -11,6 +11,7 @@ import { prepareConversationMessageFiles } from './messageFiles';
 import { publishConversationMessage } from './messages';
 import type { ConversationFileStorage, PublicationManifestEntry } from './files/types';
 import { publishShareFiles } from './shareFiles';
+import { ConversationFileError } from './files/errors';
 import { recordConversationShare, shareProvenance } from './shareLineage';
 import { holdConversationTicket } from './shareMessageAccess';
 import type {
@@ -163,6 +164,19 @@ export async function describePreparedConversationDraftFiles(
   return files.map(file => ({ fileId: file.file_id as string, fileName: file.file_name as string, size: Number(file.file_size) }));
 }
 
+/**
+ * Holds the selected files until the save commits, so file cleanup skips them, and refuses one it
+ * already discarded. A row cleanup holds first is read again after it commits, which needs READ
+ * COMMITTED. Lock order: the draft row, then files by id. Ids without a file row are accepted.
+ */
+async function holdSelectedFiles(trx: Knex.Transaction, owner: ConversationOwnerRef, fileIds: readonly string[]) {
+  if (!fileIds.length) return;
+  const files: Array<{ discarded_at: Date | null; purged_at: Date | null }> = await tenantDb(trx, owner.tenant)
+    .table('conversation_files').whereIn('file_id', [...fileIds]).orderBy('file_id').forShare()
+    .select('discarded_at', 'purged_at');
+  if (files.some((file) => file.discarded_at || file.purged_at)) throw new ConversationFileError('FILE_NOT_FOUND');
+}
+
 /** The destination index arbitrates revision-zero writes. Updates compare and advance in one statement. */
 async function writeDraftRevision(
   db: Db, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string | null,
@@ -172,7 +186,7 @@ async function writeDraftRevision(
     selected_files: string | null;
     extension_fields: string | null;
     provenance?: string | null;
-  }, requireEmpty = false,
+  }, requireEmpty = false, selectedFileIds: readonly string[] = [],
 ): Promise<number> {
   return db.transaction(async (trx) => {
     await authorize(trx, actor, owner, conversationId);
@@ -189,7 +203,8 @@ async function writeDraftRevision(
       const updated = await current.update(update);
       if (updated !== 1) throw new ConversationError('CONVERSATION_DRAFT_CONFLICT');
     }
-    // The unique check or update can wait for a competing writer.
+    await holdSelectedFiles(trx, owner, selectedFileIds);
+    // The unique check, update or file lock can wait for a competing writer.
     await authorize(trx, actor, owner, conversationId);
     return update.revision;
   });
@@ -238,7 +253,7 @@ async function saveDraft(
     parent_comment_id: payload.parentCommentId, selected_files: JSON.stringify(payload.selectedFileIds),
     extension_fields: JSON.stringify(payload.extensionFields),
     ...(prepared && { provenance: prepared.provenance }),
-  }, prepared?.requireEmpty);
+  }, prepared?.requireEmpty, payload.selectedFileIds);
 }
 
 export async function discardConversationDraft(

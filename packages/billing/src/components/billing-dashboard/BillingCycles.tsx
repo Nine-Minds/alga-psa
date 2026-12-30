@@ -275,6 +275,7 @@ const BillingCycles: React.FC = () => {
     {
       title: t('billingCycles.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      kind: 'name',
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />,
     },
     {
@@ -345,6 +346,8 @@ const BillingCycles: React.FC = () => {
       id: 'client_billing_link',
       dataIndex: 'client_id',
       keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '310px',
       sortable: false,
       render: (value: string) => (
         <div className="flex items-center gap-2">

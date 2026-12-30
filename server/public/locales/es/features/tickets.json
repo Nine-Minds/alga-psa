@@ -2655,6 +2655,7 @@
       "invalidEntityType": "Tipo de entidad no válido",
       "originExists": "Esta entidad ya tiene un vínculo de origen",
       "duplicateExternalLink": "Ese registro externo ya está vinculado",
+      "ambiguousExternalLink": "Ese registro externo existe en más de un sitio; especifique el ámbito",
       "systemInUse": "Este sistema externo está en uso por vínculos existentes",
       "systemInUseCount": "Este sistema externo está en uso por {{count}} vínculo(s)",
       "invalidSystemKey": "Las claves de sistemas personalizados deben coincidir con custom:<slug> usando letras minúsculas, dígitos o guiones bajos",

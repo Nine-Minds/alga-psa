@@ -56,7 +56,10 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
 
 // A plain textarea in place of BlockNote: one paragraph block per line.
 vi.mock('@alga-psa/ui/editor', () => ({
-  RichTextViewer: () => <span>Main reply</span>,
+  // The posted-message viewer, reduced to the same one line per block.
+  RichTextViewer: ({ content }: { content: Array<{ content: Array<{ text: string }> }> }) => (
+    <p>{content.map((block) => block.content.map((item) => item.text).join('')).join('\n')}</p>
+  ),
   TextEditor: ({ id, initialContent, onContentChange, allowEveryoneMention, editable = true }: {
     id: string; initialContent?: string; allowEveryoneMention?: boolean; editable?: boolean;
     onContentChange: (blocks: unknown[]) => void;

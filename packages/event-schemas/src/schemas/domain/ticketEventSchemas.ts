@@ -77,6 +77,8 @@ export const ticketExternalLinkEventPayloadSchema = TicketDomainEventPayloadSche
   system: z.string().min(1),
   externalId: z.string().min(1),
   externalParentId: z.string().nullable().optional(),
+  realm: z.string().nullable().optional()
+    .describe('Site the external record belongs to (for example a repository); part of its identity'),
   relationship: z.enum(['origin', 'mirror', 'reference']),
   userId: userIdSchema.optional(),
 }).describe('Payload for ticket external link events (ADDED/UPDATED/REMOVED)');

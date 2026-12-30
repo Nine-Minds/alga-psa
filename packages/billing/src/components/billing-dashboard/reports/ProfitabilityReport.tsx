@@ -222,24 +222,28 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.profitability.table.revenue', { defaultValue: 'Revenue' }),
       dataIndex: 'revenue',
+      kind: 'number',
       keep: 2,
       render: (value: number) => formatCents(value),
     },
     {
       title: t('contractReports.profitability.table.laborCost', { defaultValue: 'Labor cost' }),
       dataIndex: 'laborCost',
+      kind: 'number',
       keep: 4,
       render: (value: number) => formatCents(value),
     },
     {
       title: t('contractReports.profitability.table.materialCost', { defaultValue: 'Material cost' }),
       dataIndex: 'materialCost',
+      kind: 'number',
       keep: 5,
       render: (value: number) => formatCents(value),
     },
     {
       title: t('contractReports.profitability.table.margin', { defaultValue: 'Margin' }),
       dataIndex: 'margin',
+      kind: 'number',
       keep: 1,
       render: (value: number) => formatCents(value),
     },
@@ -345,6 +349,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.profitability.table.attribution', { defaultValue: 'Attribution' }),
       dataIndex: 'attribution',
+      kind: 'status',
       keep: 8,
       render: (value: TicketProfitabilityRow['attribution'], record: TicketProfitabilityRow) => (
         <div className="flex items-center gap-2">
