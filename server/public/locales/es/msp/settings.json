@@ -2968,6 +2968,7 @@
         "contact_group_sharing": "la opción de no compartir los tickets nuevos con el grupo de contactos predeterminado del cliente (estos tableros llegan con la opción de compartir activada)",
         "calendar": "calendario en el que están",
         "document_template": "plantilla de documento de la que se crearon",
+        "shared_audience": "el uso compartido con el equipo de TI del cliente (estos documentos llegan visibles solo para su equipo)",
         "service_request": "condición de solicitud de servicio",
         "provider_offer_costs": "costos introducidos a mano o desde un archivo para las ofertas de un proveedor conectado",
         "provider_cost_calculations": "precios calculados con los costos de un proveedor conectado",
