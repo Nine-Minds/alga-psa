@@ -3797,6 +3797,9 @@
     "messages": {
       "unknownAuthor": "Onbekende gebruiker",
       "reply": "Beantwoorden",
+      "replyingTo": "Antwoord aan {{name}}",
+      "replyParentUnavailable": "Antwoord op een bericht dat niet meer beschikbaar is.",
+      "replyAttachmentOnly": "Bijlage",
       "edit": "Bewerken",
       "delete": "Verwijderen",
       "editFailed": "De wijziging kon niet worden opgeslagen. Als u iemand hebt genoemd, controleer dan of die persoon dit gesprek kan lezen.",

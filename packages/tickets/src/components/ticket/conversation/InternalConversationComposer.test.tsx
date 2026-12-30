@@ -633,3 +633,111 @@ describe('native composers', () => {
     }
   });
 });
+
+describe('reply context', () => {
+  type Message = conversationActions.TicketConversationViewMessage;
+  const message = (commentId: string, overrides: Partial<Message> = {}): Message => ({
+    comment_id: commentId, thread_id: 'thread', parent_comment_id: null, user_id: 'technician-a',
+    note: `Body of ${commentId}`, markdown_content: null, created_at: '2026-12-24T12:00:00.000Z',
+    authorName: 'Terry Tech', isOwn: true, ...overrides,
+  });
+  const serve = (messages: Message[]) => read.mockImplementation(async () => ({
+    conversation: rows[0], composer: 'internal', messagesEditable: true, maxFileBytes: 1024, messages,
+  }));
+  const item = (commentId: string) => document.getElementById(`comment-${commentId}`)!;
+  const jumpLink = (commentId: string) => within(item(commentId)).queryByRole('button', { name: /^Replying to/ });
+  const open = async () => {
+    render(view());
+    await choose('Escalation');
+    await screen.findByRole('region', { name: 'Escalation' });
+  };
+
+  it('names the parent author and a truncated plain-text excerpt, only on replies', async () => {
+    const long = JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text: `Printer\n${'x'.repeat(200)}` }] }]);
+    serve([
+      message('parent', { note: long, authorName: 'Pat Parent' }),
+      message('reply', { parent_comment_id: 'parent' }),
+    ]);
+    await open();
+    expect(jumpLink('reply')).toHaveTextContent('Replying to Pat Parent');
+    expect(jumpLink('reply')).toHaveTextContent(`Printer ${'x'.repeat(112)}…`);
+    expect(jumpLink('reply')).not.toHaveTextContent('x'.repeat(113));
+    expect(jumpLink('parent')).toBeNull();
+    expect(item('parent')).not.toHaveTextContent('Replying to');
+    expect(item('parent')).not.toHaveAttribute('tabindex');
+  });
+
+  it('labels a parent that has only attachments', async () => {
+    serve([
+      message('parent', { note: '', files: [{ fileId: 'file-a', fileName: 'log.txt', size: 3 }] as Message['files'] }),
+      message('reply', { parent_comment_id: 'parent' }),
+    ]);
+    await open();
+    expect(jumpLink('reply')).toHaveTextContent('Replying to Terry TechAttachment');
+  });
+
+  it('says an unavailable parent is unavailable and offers no jump', async () => {
+    serve([message('reply', { parent_comment_id: 'deleted' })]);
+    await open();
+    expect(item('reply')).toHaveTextContent('Replying to a message that is no longer available.');
+    expect(jumpLink('reply')).toBeNull();
+  });
+
+  it('focuses the parent without reloading, navigating or losing typed text', async () => {
+    const scroll = vi.fn();
+    Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: scroll });
+    try {
+      // The editor stand-in reads block JSON.
+      const note = JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text: 'Original' }] }]);
+      serve([message('parent'), message('reply', { parent_comment_id: 'parent', note })]);
+      await open();
+      const composer = await editor();
+      await type('Half written');
+      fireEvent.click(within(item('reply')).getByRole('button', { name: 'Edit' }));
+      const edit = await waitFor(() => {
+        const box = item('reply').querySelector('textarea');
+        expect(box).not.toBeNull();
+        return box!;
+      });
+      fireEvent.change(edit, { target: { value: 'Half edited' } });
+      const href = window.location.href;
+
+      fireEvent.click(jumpLink('reply')!);
+
+      expect(item('parent')).toHaveFocus();
+      expect(scroll.mock.contexts).toContain(item('parent'));
+      expect(window.location.href).toBe(href);
+      expect(composer.isConnected).toBe(true);
+      expect(composer).toHaveValue('Half written');
+      expect(edit.isConnected).toBe(true);
+      expect(edit).toHaveValue('Half edited');
+      expect(read).toHaveBeenCalledTimes(1);
+      act(() => item('parent').blur());
+      expect(item('parent')).not.toHaveAttribute('tabindex');
+      // The edit is module state, so end it here.
+      fireEvent.click(within(item('reply')).getByRole('button', { name: 'Cancel' }));
+    } finally {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    }
+  });
+
+  it('uses the drawer prefix for the anchor and the jump, leaving the page address alone', async () => {
+    serve([message('parent'), message('reply', { parent_comment_id: 'parent' })]);
+    render(
+      <FeatureFlagBootstrapProvider initialFeatureFlags={serving}>
+        <TicketConversationNavigator id="navigator" ticketId="ticket-a" isInDrawer>
+          <textarea aria-label="Native ticket composer" />
+        </TicketConversationNavigator>
+      </FeatureFlagBootstrapProvider>,
+    );
+    await choose('Escalation');
+    await screen.findByRole('region', { name: 'Escalation' });
+    const href = window.location.href;
+    expect(item('parent')).toBeNull();
+    const reply = document.getElementById('navigator-comment-reply')!;
+    fireEvent.click(within(reply).getByRole('button', { name: /^Replying to/ }));
+    expect(document.getElementById('navigator-comment-parent')).toHaveFocus();
+    expect(window.location.href).toBe(href);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+});

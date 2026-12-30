@@ -3799,6 +3799,9 @@
     "messages": {
       "unknownAuthor": "Usuario desconocido",
       "reply": "Responder",
+      "replyingTo": "Respondiendo a {{name}}",
+      "replyParentUnavailable": "Respondiendo a un mensaje que ya no está disponible.",
+      "replyAttachmentOnly": "Archivo adjunto",
       "edit": "Editar",
       "delete": "Eliminar",
       "editFailed": "No se pudo guardar el cambio. Si mencionó a alguien, compruebe que pueda leer esta conversación.",
