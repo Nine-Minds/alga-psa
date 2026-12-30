@@ -628,7 +628,6 @@ function NotificationCategoriesContent({
           mode="edit"
           isSaving={isSaving}
           onSave={handleSave}
-          className="justify-start"
         >
           <Button
             id="discard-notification-changes"

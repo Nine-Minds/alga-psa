@@ -708,7 +708,6 @@ function InternalNotificationCategoriesContent({
           mode="edit"
           isSaving={isSaving}
           onSave={handleSave}
-          className="justify-start"
         >
           <Button
             id="discard-internal-notification-changes"

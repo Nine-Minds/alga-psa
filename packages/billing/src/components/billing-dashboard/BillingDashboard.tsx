@@ -42,6 +42,7 @@ import { isEnterprise } from '@alga-psa/core';
 import QuotesTab from './quotes/QuotesTab';
 import QuoteDocumentTemplatesPage from './quotes/QuoteDocumentTemplatesPage';
 import QuoteTemplatesList from './quotes/QuoteTemplatesList';
+import { SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { useAccountingCapabilities } from '@alga-psa/auth/hooks/useAccountingCapabilities';
@@ -314,7 +315,7 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
           )}
 
           <Tabs.Content value="tax-rates">
-            <div className="space-y-block">
+            <SettingsSections>
               <TaxDelegationBanner
                 settingsRevision={taxSettingsRevision}
                 onSettingsChanged={invalidateTaxSettings}
@@ -329,7 +330,7 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
               />
               <CatalogTaxRateBackfill />
               <TaxRegionsAndRates />
-            </div>
+            </SettingsSections>
           </Tabs.Content>
 
           <Tabs.Content value="contract-lines">

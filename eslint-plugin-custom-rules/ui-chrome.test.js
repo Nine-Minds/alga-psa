@@ -21,6 +21,7 @@ import uiRawLabel from './ui-raw-label.js';
 import uiRawNumberField from './ui-raw-number-field.js';
 import uiRequiredMark from './ui-required-mark.js';
 import uiSettingsGroup from './ui-settings-group.js';
+import uiSettingsSpacing from './ui-settings-spacing.js';
 import uiTableColumnFixedWidth from './ui-table-column-fixed-width.js';
 import uiTableColumnKind from './ui-table-column-kind.js';
 import uiTableColumnPercent from './ui-table-column-percent.js';
@@ -57,6 +58,7 @@ for (const { name, rule, fixture, count, occurrence, dir = '.' } of [
   { name: 'ui-settings-group', rule: uiSettingsGroup, fixture: 'settings-group', count: 10, occurrence: '<h2>Extra</h2>', dir: 'components/settings' },
   { name: 'ui-settings-group by SettingsSection', rule: uiSettingsGroup, fixture: 'uses-settings-section', count: 3, occurrence: '<h4>Extra</h4>', dir: 'elsewhere' },
   { name: 'ui-settings-group by SettingsPart', rule: uiSettingsGroup, fixture: 'uses-settings-part', count: 1, occurrence: '<h4>Extra</h4>', dir: 'elsewhere' },
+  { name: 'ui-settings-spacing', rule: uiSettingsSpacing, fixture: 'settings-spacing', count: 7, occurrence: '<SettingsSection><p className="mt-1" /></SettingsSection>' },
   { name: 'ui-table-column-fixed-width', rule: uiTableColumnFixedWidth, fixture: 'table-column', count: 6, occurrence: "{ title: 'Extra', dataIndex: 'x', width: '90px' }" },
   { name: 'ui-view-switcher-class', rule: uiViewSwitcherClass, fixture: 'view-switcher-class', count: 10, occurrence: '<ViewSwitcher className="bg-white" />' },
 ]) {
@@ -151,6 +153,18 @@ ruleTester.run('ui-list-spacing outside list pages', uiListSpacing, {
 
 ruleTester.run('ui-list-view-control in the shared control', uiListViewControl, {
   valid: [{ name: 'density in the list-views package', code: '<ViewDensityControl />;', filename: '/repo/packages/list-views/src/components/ListViewMenuLook.tsx', options }],
+  invalid: [],
+});
+
+ruleTester.run('ui-settings-spacing scope', uiSettingsSpacing, {
+  valid: [
+    ['outside a group', '<div className="p-6"><SettingsSections className="gap-4" /></div>'],
+    ...['Dialog', 'DialogContent', 'Drawer', 'Alert'].map((name) => [
+      `inside <${name}> in a group`,
+      `<SettingsSection><${name} className="p-6"><p className="mt-1" /></${name}></SettingsSection>`,
+    ]),
+    ['named steps and zero in a group', '<SettingsSection><p className="mt-help space-y-field m-0 pt-[0px]" /></SettingsSection>'],
+  ].map(([name, jsx]) => ({ name, code: `const a = ${jsx};`, options })),
   invalid: [],
 });
 

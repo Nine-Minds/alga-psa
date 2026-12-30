@@ -953,8 +953,8 @@ Boards is the only list with its heading above: at the right two of its seven co
 The counts come from `computeColumnFit` at 790 and 1124 px, with English and German titles,
 not from a browser. Columns that had no `minWidth` now have one.
 
-Left as they were: the inside of the board editor, the SLA policy form and the schedule
-details. They no longer stand in a card, or in a card inside a card.
+Left as it was: the inside of the board editor. It no longer stands in a card. The SLA policy
+form and the schedule details followed later, see [Settings leftovers](#settings-leftovers).
 
 `NumberingSettings` draws its own group. A caller that is a group itself passes `fieldsOnly`:
 Billing numbering and the asset numbering group.
@@ -1007,6 +1007,159 @@ Smaller follow-ups:
   change and others with a button.
 - Derive the settings menu and the tab registry from one list
   (`settings-tabs-twice` in the [ledger](leverage-ledger.md)).
+
+### Settings leftovers
+
+Ticket alga-2026-0003661. After the settings layout, `custom-rules/ui-settings-group` still counted
+226 hand-made headings and groups without a description. Four areas are done: email, billing and
+tax, import and export, SLA and license. What is kept in them, and why, is listed below. The rest is
+a card of its own, described at the end.
+
+| Rule | Before | Now | Left in the four areas |
+|---|---|---|---|
+| `ui-settings-group` | 226 in 79 files | 99 in 43 files | 5, all inside dialogs or side panels |
+| `ui-settings-spacing` (new) | 916 | 863 in 94 files | 25 in 13 files |
+
+`ui-settings-spacing` counts margins, paddings, gaps and control heights with a number inside a
+`SettingsSection`. It cannot be read as progress between the two columns alone: a card that becomes
+a group is counted for the first time.
+
+**The check sees only what is written inside the `SettingsSection` element of the same file.** A child
+component, a render helper and a list of table columns are drawn in the group too, but not counted. So
+"25 in 13 files" is the count of visible places. In the four areas the hidden ones were read by hand;
+in the remaining areas somebody has to do the same.
+
+The group places its save row: `FormActions` inside a `SettingsSection`, or directly in
+`SettingsSections`, starts at the left by CSS, so no settings screen passes `justify-start`.
+Six rows that stand in no group keep it: `CoManagedPolicyEditors`, `CoManagedProjectTaskEditor`,
+`CoManagedSlaPolicyPanel`, `BillingProfileContacts` and two in `ClientPrepaidBalanceAlertSettings`.
+`TicketNumberingSettings` has it too, but no screen draws that file. The row of a dialog stays at the
+right. On SLA, Pause rules and Escalation the save row moved left.
+
+What each screen became, and what a user sees:
+
+| Screen | Now | Visible change |
+|---|---|---|
+| Email: add a provider | One `ProviderList` | Three rows instead of three coloured cards, no feature bullets |
+| Email: Microsoft, Gmail and IMAP forms, both editions | Four, four and three groups | Switch before its label; "Sign in with Microsoft" at the left; IMAP port and TLS under each other |
+| Email: inbound, rules, defaults | Groups with descriptions | Shared empty states; names of rules and defaults are plain row text; at 390 px the state and the menu of a mailbox stand under its name |
+| Email: outbound | Diagnostics has a description | DNS status is a shared badge, the hint about the zone a shared notice, values have the height of a field |
+| Tax source, default tax rate | One group each | No info icon, its text is in the description. "Save settings" and "Save default" read "Save changes", at the left |
+| Tax regions, tax rate detail | Groups; facts one per line | "New tax region" under the table; the rates of a region are a `DataTable` with "Add rate" at the left under it: in a narrow window it hides columns behind "+3" instead of scrolling. Both tables have no word over their row menus |
+| Tax components, brackets, holidays | Parts | No info icon, its text is the help text. "Add" under the table; the preview is a part without a tint |
+| Cost rates | As before | The empty text is a plain line without a dashed box |
+| Payment terms, credit | As before | Fields and rows of the parts use the named steps |
+| Payments | Groups; the community notice is a shared empty state | Switches at the left, no coloured icon tiles, shared empty state |
+| Exports, migrations | As before | "No exports yet" and "No migrations yet" are the shared empty state, without a dashed box |
+| Export detail | Seven groups | New title "About this export"; record counts in two columns |
+| Migration job | Steps, the open panel and the copy record, a group each | New titles "Migration steps", "Preparation failed", "Package rejected", "Workspace import" |
+| Migration: configure | One group with parts | One field per line; the headings "Assets", "MSP staff user mapping" and "Custom field mapping" are gone |
+| Migration: preflight, run | Heading above the table | Main action beside the title; downloads and "Run migration" under the table; an empty record tab is a plain line |
+| Migration: copy, results | Groups with parts | New title "What to copy"; counts are lines, not tiles |
+| SLA policy form | Three groups | Takes the whole page, tabs included; one field per line; "Remove" under the fields; "Create policy" reads "Save", at the left |
+| SLA business hours | The open schedule is three parts | Working hours are plain lines; "Add holiday" under the table; shared empty state |
+| License | "Try Pro for 15 days" is a normal group | No tint and no crown icon |
+
+The tables of the export detail and the feeds of a pulled migration stand in an `overflow-x-auto`
+block now, so at 390 px the table scrolls and not the page. In every settings group, a word too long
+for the heading ("Benachrichtigungsschwellen") breaks with a hyphen, so it no longer runs under the
+button beside it.
+
+Checked in a browser, in light and dark, in English and German: Tax regions at 1440, 1024 and 390 px;
+export detail, migration copy, the email provider choice and Microsoft form, SLA policy form and
+Escalation at 1440 and 390 px (export and copy: no dark in German). Not opened in a browser: Payments
+with Stripe connected, License, Business hours and the other migration steps. Check 390 px with the
+sidebar collapsed: open, it leaves 134 px, where the app shell overflows on its own.
+
+Button rows inside a group that the cards before had not judged:
+
+| Kind | Rows | Rule |
+|---|---|---|
+| Belongs to a dialog | `PriceBooksTab`, `AssetTypesManager`, `AssetStatusesManager`, `RemoteAccessLinksManager`, portal `UserManagementSettings`, `EmailSenderRoutingCards`, `TenantProjectTaskStatusSettings`, two in `BusinessHoursSettings` | Right, unchanged |
+| Last column of a table | `ExportsHome`, `CostRatesSettings`, `MigrationPreflightRecordsSection`, `MigrationConnectionsCard`, `MarketplaceIntegrationSettings`, `HuduContactSyncManager`, `HuduKbSyncManager` | Not a save row, unchanged |
+| Button of one list row | `PolicyManagement` | Next card |
+| Save row of a group | The payment, tax and SLA forms above | `FormActions`, left |
+| Action with a label of its own | Authorize in the Microsoft form, "Save configuration" of a migration, "Add rate" of a tax region | `SettingsRow`, left |
+
+Ceilings kept in the four areas:
+
+| Where | Count | Why |
+|---|---|---|
+| `PriceBooksTab`, `PriceBookImportDialog` | 2, 1 | Headings inside a dialog: the dialogs card decides |
+| `EmailProviderConfiguration` | 1 | Title of the edit side panel |
+| `MigrationConnectForm` | 1 | Drawn only in the "Start a migration" dialog |
+| Spacing of `ExportDetail`, `TenantImportPanel` | 1, 3 | `pl-5`: the indent of a bullet list has no named step |
+| Spacing of the other 11 files | 21 | The gap between the icon and the label of a button or tab, see the next brief |
+
+Kept where the check does not look:
+
+| What | Where | Why |
+|---|---|---|
+| `mr-2`, `gap-1`, `gap-2` beside an icon | Buttons, tabs and row menus, such as `EmailProviderCard` and `TaxRegionsAndRates` | The same icon gap, see the next brief |
+| `h-8 w-8` on the button of a row menu | The tables of tax, SLA, price books, service types and categories | About 80 files in the app write it the same way; one table with another size would look different. Goes with the next brief |
+| `pl-5` on a bullet list | `TenantImportPanel` | No named step, as above |
+| `pl-6` under a checkbox | `MigrationRecordTypePicker` | The help text starts where the label starts: the box and its gap |
+| The menu of the multi-select | `SlaPolicyForm` | It opens over the page, not in the group |
+| The loading line or skeleton before a screen | SLA screens, email, payments | It stands on the page, not in a group |
+
+#### Brief: the icon gap of the shared `Button`
+
+`Button` sets no distance between an icon and its label, and neither does a tab. So every caller adds `mr-1` or `mr-2` to
+the icon, or `gap-2` to the button: 163 times inside settings groups, in 57 files, and more outside.
+They stay, and `ui-settings-spacing` counts them, so a file cannot add one. Give `Button` one gap
+of its own, remove the classes from all callers in the same change, and lower the ceilings. Check
+buttons that hold only an icon, `CreateButton`, and `asChild` links. The button of a row menu sets
+`h-8 w-8` in about 80 files: give it one size in the same change. This touches buttons in the
+whole app, not only in Settings.
+
+#### Brief: the remaining settings areas
+
+94 headings and missing descriptions in 39 files:
+
+- `AccountManagement` 14 (10 are sub-headings inside groups)
+- `AdminWebhooksSetup` 7, all `<h3>` inside dialogs
+- `GoogleCalendarProviderForm` 7 and `MicrosoftCalendarProviderForm` 7, the same pattern as the email
+  forms
+- portal `ServicesSection` 6
+- `ExtensionDetails` 4 (descriptions), `EntraReconciliationQueue` 4, `PolicyManagement` 4,
+  `BoardsSettings` 4 (2 in dialogs)
+- ee `ExtensionsSimple` 3, `UserClientPortfolioEditor` 3, `XeroCsvIntegrationSettings` 3
+- `ClientPasswordChangeForm` 2
+- one each: `KeyboardShortcutsPanel`, `ClientPortalDomainSettings` (description), `SignInPagePreview`,
+  `TeamDetails`, `TeamList`, `TicketNumberingSettings`, `UserManagement` (description),
+  `AdminSessionManagement`, `AiUsageSection`, `ExtensionDetailsModal`, `ExtensionPermissions`, ee
+  `InstallExtensionSimple`, `NinjaOneIntegrationSettings`, `ManagedTenantUserFilterPanel`,
+  `ConnectSsoClient`, `CalendarSyncStatusDisplay`, `SessionManagement`, `ClientUserDetails`,
+  `TemplateVariableReference`, `TenantProjectTaskStatusSettings` (in a dialog), `TagDisplaySettings`
+- five community edition placeholders in `packages/ee/src/components/settings`: `ExtensionSettings`,
+  `Extensions`, `ExtensionsSimple`, `InstallExtensionSimple`, `HuntressIntegrationSettings`
+
+No screen draws `TicketNumberingSettings`, so delete it instead of converting it. It is also the
+last file with `justify-start pt-4` on its save row.
+
+838 numbered spacings in 81 files, and more in the components and helpers those files draw, which the
+check does not see: open them. The largest: `MarketplaceIntegrationSettings` 128,
+`PolicyManagement` 55, `ClientPortalSettings` 44, `TeamsIntegrationSettings` 41,
+`AccountManagement` 40, `XeroCsvClientSyncPanel` 40, `ThreecxIntegrationSettings` 28, and the three
+Hudu managers for contacts, articles and companies 73 together.
+
+Single places to look at:
+
+- the client picker of a rule in `PolicyManagement`
+  (`authorization-bundle-rule-client-scope-*`) set its own full width. That class is removed, so
+  look at the picker in the browser check of that card
+- the button of a list row in `PolicyManagement`, a hand-made `flex justify-end`
+
+Decide first, because screens outside Settings draw the same component:
+
+| Component | Also drawn on |
+|---|---|
+| `ClientLocations`, with cards inside a portal group | Client page and its quick view |
+| `CoManagedPoolEditor` | Co-managed purchase page |
+| `BoardHeader` | Ticketing dashboard |
+
+The two groups inside dialogs, `EntraSharedDirectoryEditorDialog` and
+`SalesbuildrOpportunityConflictDialog`, wait for the dialogs card.
 
 ### Tables: which columns stay
 
