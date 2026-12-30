@@ -97,9 +97,9 @@ export async function getInvoiceAutopayContextsForTenant(tenantId: string, invoi
 export async function startInvoiceAutopay(_knex: unknown, tenantId: string, invoiceId: string): Promise<void> {
   try {
     // One collector per invoice: a delegated (non-direct) invoice never gets a direct scheduler.
-    const { owner } = await resolveInvoiceCollectionOwner({ tenantId, invoiceId, purpose: 'autopay', knex: _knex });
-    if (!ownerPermitsDirectAutopay(owner)) {
-      logger.info('[billing/autopayBridge] Invoice is not collected directly; skipping direct auto-pay kickoff', { tenantId, invoiceId, owner });
+    const resolution = await resolveInvoiceCollectionOwner({ tenantId, invoiceId, purpose: 'autopay', knex: _knex });
+    if (!ownerPermitsDirectAutopay(resolution)) {
+      logger.info('[billing/autopayBridge] Invoice is not collected directly; skipping direct auto-pay kickoff', { tenantId, invoiceId, owner: resolution.owner });
       return;
     }
     const ee = await loadEnterpriseAutopay();
@@ -120,8 +120,8 @@ export async function signalAutopayInvoiceSettled(tenantId: string, invoiceId: s
 }
 
 export async function chargeInvoiceWithAutopayNow(tenantId: string, invoiceId: string): Promise<boolean> {
-  const { owner } = await resolveInvoiceCollectionOwner({ tenantId, invoiceId, purpose: 'autopay' });
-  if (!ownerPermitsDirectAutopay(owner)) return false;
+  const resolution = await resolveInvoiceCollectionOwner({ tenantId, invoiceId, purpose: 'autopay' });
+  if (!ownerPermitsDirectAutopay(resolution)) return false;
   const ee = await loadEnterpriseAutopay();
   if (!ee?.AutopayService) return false;
   await ee.AutopayService.chargeInvoiceNow(tenantId, invoiceId);

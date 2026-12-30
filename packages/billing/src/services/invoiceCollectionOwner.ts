@@ -141,7 +141,9 @@ const defaultDeps: CollectionOwnerDeps = {
     const conn = await connectionFor(knex);
     const row = await algapayTables(conn, tenantId).invoiceDelegations().where({ invoice_id: invoiceId })
       .first('delegation_id', 'coordination_state');
-    return row?.coordination_state?.repayment_manual_request_revision ? { manualOnly: true } : Boolean(row);
+    const coordination = row?.coordination_state;
+    return coordination?.repayment_hold_adjustment_id || coordination?.repayment_manual_request_revision
+      ? { manualOnly: true } : Boolean(row);
   },
   async hasOutstandingDirect(tenantId, invoiceId, knex, includePendingCheckout) {
     const conn = await connectionFor(knex);
@@ -380,11 +382,8 @@ export async function resolveInvoiceCollectionOwner(
   }
 }
 
-/**
- * The direct auto-pay scheduler may run only when no other collector owns the
- * invoice. `none` is allowed: for `purpose: 'autopay'` it means "CE / no
- * delegation", and the EE service itself decides whether anything is scheduled.
- */
-export function ownerPermitsDirectAutopay(owner: InvoiceCollectionOwner): boolean {
-  return owner === 'direct' || owner === 'none';
+/** The CE bridge may proceed on the ordinary undelegated resolution. */
+export function ownerPermitsDirectAutopay(resolution: InvoiceCollectionOwnerResolution): boolean {
+  return resolution.owner === 'direct' ||
+    (resolution.owner === 'none' && resolution.reason === 'direct-assumed');
 }

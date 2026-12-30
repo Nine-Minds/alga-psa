@@ -5,6 +5,11 @@ import { resolveInvoiceCollectionOwner } from '@alga-psa/billing/services/invoic
 import { inspectAlgaPayAdjustmentSettlements, calculateSettlementCapacity } from '@alga-psa/billing/services/algapay/adjustmentQuote';
 import '../../../test-utils/nextApiMock';
 import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { AutopayService } from '../../../../ee/server/src/lib/payments/AutopayService';
+import { StripePaymentProvider } from '../../../../ee/server/src/lib/payments/StripePaymentProvider';
+import { startInvoiceAutopay as kickoffTemporalAutopay } from '../../../../ee/server/src/lib/temporal/invoiceAutopay';
+import { chargeInvoiceWithAutopayNow, startInvoiceAutopay } from '@alga-psa/billing/services/autopayBridge';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import knex, { type Knex } from 'knex';
 import { EmulatorHost } from '@alga-psa/emulator-host';
@@ -41,7 +46,7 @@ import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditAc
 import { releaseAlgaPayRepayment } from '@alga-psa/billing/services/algapay/repaymentCollection';
 import { registerAlgaPayDelegationMutationHandlers } from '@alga-psa/billing/services/algapay/delegationMutationHandlers';
 import { registerAlgaPayDeliveryHandlers } from '@alga-psa/billing/services/algapay/deliveryHandlers';
-import { evaluateAlgaPayConfirmationPreconditions } from '@alga-psa/billing/services/algapay/confirmationHandlers';
+import { evaluateAlgaPayConfirmationPreconditions, registerAlgaPayConfirmationHandlers } from '@alga-psa/billing/services/algapay/confirmationHandlers';
 import { getAlgaPayInvoiceEmailCollection, verifyDirectDelegatedCollection } from '@alga-psa/billing/services/algapay/hostedLinkResolver';
 import { computeBalanceDue } from '@alga-psa/billing/lib/balanceDue';
 import { issueRefundCredit } from '@alga-psa/billing/services/algapay/issueRefundCredit';
@@ -93,6 +98,16 @@ vi.unmock('@alga-psa/auth/rbac');
 vi.mock('@alga-psa/db', async importOriginal => ({
   ...await importOriginal<object>(),
   createTenantKnex: async () => ({ knex: db }),
+  getConnection: async () => db,
+}));
+vi.mock('@enterprise/lib/payments', async () => ({
+  SavedPaymentMethodService: undefined,
+  AutopayService: (await import('../../../../ee/server/src/lib/payments/AutopayService')).AutopayService,
+}));
+vi.mock('../../../../ee/server/src/lib/temporal/invoiceAutopay', () => ({
+  startInvoiceAutopay: vi.fn(async () => undefined),
+  signalInvoiceAutopay: vi.fn(async () => true),
+  signalProfileAutopayChanged: vi.fn(),
 }));
 vi.mock('@alga-psa/core/server', async importOriginal => ({
   ...await importOriginal<object>(),
@@ -429,6 +444,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     if (mode === 'repayment') {
       registerAlgaPayDelegationMutationHandlers(registry);
       registerAlgaPayDeliveryHandlers(registry);
+      registerAlgaPayConfirmationHandlers(registry);
     }
     const releaseFaults: {
       get?: (remote: Awaited<ReturnType<AlgaPayClient['getPaymentRequest']>>) =>
@@ -714,16 +730,95 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(await f.cashCommands()).toHaveLength(1);
   });
 
+  async function grantRepaymentRelease(tenant: string, userId: string) {
+    const roleId = randomUUID();
+    await db('roles').insert({ tenant, role_id: roleId, role_name: roleId, msp: true, client: false });
+    await db('user_roles').insert({ tenant, user_id: userId, role_id: roleId });
+    const permission = await db('permissions').where({ tenant, resource: 'algapay', action: 'refund' }).first()
+      ?? (await db('permissions').insert({
+        tenant, permission_id: randomUUID(), resource: 'algapay', action: 'refund', msp: true, client: false,
+      }).returning('*'))[0];
+    await db('role_permissions').insert({ tenant, role_id: roleId, permission_id: permission.permission_id });
+  }
+
+  async function enableDirectMandate(f: Awaited<ReturnType<typeof adjustmentFixture>>) {
+    // Use the real EE table definitions on this suite's isolated migrated database.
+    const migration = createRequire(import.meta.url);
+    await migration('../../../../ee/server/migrations/20251124120000_create_payment_provider_tables.cjs').up(db);
+    await migration('../../../../ee/server/migrations/20260926091000_create_autopay_tables.cjs').up(db);
+    const tenant = f.tenant;
+    const [{ payment_method_id }] = await db('payment_methods').insert({
+      tenant, client_id: f.clientId, billing_profile_id: f.profileId, type: 'credit_card',
+      last4: '4242', provider_type: 'stripe', external_payment_method_id: 'pm_s19_fixture',
+      external_customer_id: 'cus_s19_fixture', status: 'active',
+    }).returning('payment_method_id');
+    await db('payment_provider_configs').insert({
+      tenant, provider_type: 'stripe', is_enabled: true, settings: { autopayEnabled: true },
+    });
+    await db('billing_profile_autopay').insert({
+      tenant, client_id: f.clientId, billing_profile_id: f.profileId, is_enabled: true, payment_method_id,
+    });
+    const service = await AutopayService.create(tenant);
+    const provider = vi.spyOn(StripePaymentProvider.prototype, 'chargeSavedPaymentMethod')
+      .mockResolvedValue({ status: 'processing', paymentIntentId: 'pi_s19_fixture' });
+    const attempts = () => db('invoice_autopay_attempts').where({ tenant, invoice_id: f.invoiceId });
+    return {
+      provider,
+      async expectBlocked() {
+        vi.mocked(kickoffTemporalAutopay).mockClear();
+        await startInvoiceAutopay(db, tenant, f.invoiceId);
+        expect(await chargeInvoiceWithAutopayNow(tenant, f.invoiceId)).toBe(false);
+        await AutopayService.startInvoiceAutopay(tenant, f.invoiceId);
+        expect(await AutopayService.chargeInvoiceNow(tenant, f.invoiceId)).toBe(false);
+        expect(kickoffTemporalAutopay).not.toHaveBeenCalled();
+        expect(await service.prepareInvoiceAutopay(f.invoiceId)).toEqual({ status: 'skip', reason: 'not_direct_owner' });
+        expect(await attempts().whereIn('status', ['scheduled', 'processing'])).toHaveLength(0);
+
+        // A job queued before the hold may still reach a worker.
+        const attemptId = randomUUID();
+        await attempts().insert({
+          tenant, invoice_id: f.invoiceId, attempt_id: attemptId, billing_profile_id: f.profileId,
+          payment_method_id, attempt_number: 1, scheduled_for: new Date(), status: 'scheduled',
+          amount: 50000, currency: 'USD', provider_type: 'stripe', idempotency_key: attemptId,
+        });
+        expect(await service.executeAttempt(attemptId)).toEqual({ status: 'cancelled', reason: 'not_direct_owner' });
+        expect(await attempts().where({ attempt_id: attemptId }).first()).toMatchObject({
+          status: 'cancelled', payment_intent_id: null,
+        });
+        expect(provider).not.toHaveBeenCalled();
+      },
+      async expectOrdinaryAutopay() {
+        const ordinary = await createInvoice(tenant, { totalAmount: 50000 });
+        await db('invoices').where({ tenant, invoice_id: ordinary.invoiceId }).update({
+          client_id: f.clientId, billing_profile_id: f.profileId,
+        });
+        vi.mocked(kickoffTemporalAutopay).mockClear();
+        await startInvoiceAutopay(db, tenant, ordinary.invoiceId);
+        expect(kickoffTemporalAutopay).toHaveBeenCalledWith(tenant, ordinary.invoiceId);
+        const scheduled = await service.prepareInvoiceAutopay(ordinary.invoiceId);
+        if (!('attemptId' in scheduled)) throw new Error(`Expected ordinary autopay schedule, got ${scheduled.reason}`);
+        expect(await db('invoice_autopay_attempts').where({ tenant, attempt_id: scheduled.attemptId }).first())
+          .toMatchObject({ status: 'scheduled', amount: 50000 });
+        expect(await service.executeAttempt(scheduled.attemptId)).toMatchObject({ status: 'processing' });
+        expect(provider).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+          attemptId: scheduled.attemptId, amount: 50000,
+        }), expect.any(Function));
+      },
+    };
+  }
+
   it.each([
-    { paid: 50000, amount: 50000, mode: 'refund', net: 0, offset: 50000, due: 0 },
-    { paid: 50000, amount: 10000, mode: 'refund', net: 40000, offset: 10000, due: 0 },
-    { paid: 30000, amount: 10000, mode: 'refund', net: 20000, offset: 10000, due: 20000 },
-    { paid: 50000, amount: 7500, mode: 'repayment', net: 42500, offset: 0, due: 7500 },
-    { paid: 50000, amount: 50000, mode: 'repayment', net: 0, offset: 0, due: 50000 },
-    { paid: 30000, amount: 10000, mode: 'repayment', net: 20000, offset: 0, due: 30000 },
-  ] as const)('T014/T021 $mode $amount out of $paid paid leaves $due due', async ({ paid, amount, mode, net, offset, due }) => {
+    { paid: 50000, amount: 50000, mode: 'refund', net: 0, offset: 50000, due: 0, scheduler: '' },
+    { paid: 50000, amount: 10000, mode: 'refund', net: 40000, offset: 10000, due: 0, scheduler: '' },
+    { paid: 30000, amount: 10000, mode: 'refund', net: 20000, offset: 10000, due: 20000, scheduler: '' },
+    { paid: 50000, amount: 7500, mode: 'repayment', net: 42500, offset: 0, due: 7500, scheduler: '' },
+    { paid: 50000, amount: 50000, mode: 'repayment', net: 0, offset: 0, due: 50000, scheduler: 'enabled-mandate scheduler' },
+    { paid: 30000, amount: 10000, mode: 'repayment', net: 20000, offset: 0, due: 30000, scheduler: '' },
+  ] as const)('T014/T021 $mode $amount out of $paid paid leaves $due due $scheduler', async ({ paid, amount, mode, net, offset, due, scheduler }) => {
     const f = await adjustmentFixture(paid, amount, mode);
     const { tenant, connectionId, invoiceId } = f;
+    const lines = () => db('invoice_charges').where({ tenant, invoice_id: invoiceId }).orderBy('item_id');
+    const originalLines = await lines();
     const refund = await f.providerRefund();
     await f.ack(refund);
 
@@ -757,6 +852,8 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(totalPaid).toBe(net);
     expect(Number(invoice.total_amount)).toBe(50000);
     expect(Number(invoice.tax)).toBe(5000);
+    expect(Number(invoice.subtotal)).toBe(45000);
+    expect(await lines()).toEqual(originalLines);
     expect(Number(invoice.credit_applied)).toBe(offset);
     expect(computeBalanceDue({ totalPaid, totalAmount: Number(invoice.total_amount), creditApplied: Number(invoice.credit_applied) })).toBe(due);
     expect(invoice.status).toBe(due === 0 ? 'paid' : net > 0 ? 'partially_applied' : 'sent');
@@ -764,6 +861,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(Number(delegation.pending_amount_minor)).toBe(due);
     if (mode !== 'repayment') {
       expect(delegation.state).toBe(due === 0 ? 'paid' : net > 0 ? 'partially_paid' : 'open');
+      expect(delegation.coordination_state.repayment_hold_adjustment_id).toBeFalsy();
     }
 
     const effects = await f.effects();
@@ -801,6 +899,8 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(publishedWorkflowEvents.filter(e => e.eventType === 'PAYMENT_REFUNDED')).toHaveLength(1);
 
     if (mode === 'repayment') {
+      const direct = scheduler ? await enableDirectMandate(f) : null;
+      await direct?.expectBlocked();
       expect(delegation.coordination_state.repayment_hold_adjustment_id).toBe(f.adjustment.adjustment_id);
       const user: IUserWithRoles = { ...(await db('users').where({ tenant, user_id: f.actor }).first()), roles: [] };
       const credit = f.originalCredit[0];
@@ -834,14 +934,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       expect(await release()).toEqual({ status: 'unavailable' });
       const foreignTenant = await createTenant(db, 'Other repayment tenant');
       expect(await release({ ...user, tenant: foreignTenant }, foreignTenant)).toEqual({ status: 'unavailable' });
-      const roleId = randomUUID();
-      await db('roles').insert({ tenant, role_id: roleId, role_name: roleId, msp: true, client: false });
-      await db('user_roles').insert({ tenant, user_id: user.user_id, role_id: roleId });
-      const permission = await db('permissions').where({ tenant, resource: 'algapay', action: 'refund' }).first()
-        ?? (await db('permissions').insert({
-          tenant, permission_id: randomUUID(), resource: 'algapay', action: 'refund', msp: true, client: false,
-        }).returning('*'))[0];
-      await db('role_permissions').insert({ tenant, role_id: roleId, permission_id: permission.permission_id });
+      await grantRepaymentRelease(tenant, user.user_id);
       expect(await release(user, tenant, refreshed.revision + 1)).toEqual({ status: 'stale' });
       await syncStore.connectionTransaction(tenant, connectionId, async tx => {
         const reservation = await tx.insertAttemptReservation(tenant, {
@@ -908,8 +1001,9 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         if (result.status !== 'queued') throw new Error('Expected a release command');
         return result;
       };
-      let reservation = await reserve();
-      expect(await release()).toEqual(reservation);
+      const [firstRelease, competingRelease] = await Promise.all([reserve(), reserve()]);
+      expect(competingRelease).toEqual(firstRelease);
+      let reservation = firstRelease;
       const row = () => db('algapay_command_outbox').where({ tenant, command_id: reservation.commandId }).first();
       if (amount === 7500) {
         await control('algapay/faults/lost-response/arm', { operation: 'POST /payment-requests', mode: 'destroy' });
@@ -979,7 +1073,9 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         });
         expect((await dispatch()).parked).toBe(1);
         expect((await row()).payload.issuance_resolution).toBe('rejected');
-        expect(await release()).toMatchObject({ status: 'unsupported' });
+        expect(await release()).toMatchObject({
+          status: 'unsupported', reason: 'fresh_manual_request_contract_required',
+        });
         await syncStore.connectionTransaction(tenant, connectionId, tx =>
           tx.updateDelegationReconciliation(tenant, connectionId, f.delegationId, {
             coordination_state: { ...refreshed.coordination_state, last_reconciled_at: '2030-01-01T00:00:00.000Z' },
@@ -1034,6 +1130,30 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         liveInvoice: await syncStore.getLiveInvoiceState(tenant, invoiceId),
         ownerResolution: { owner: 'algapay', reason: 'delegated' }, activeReservations: [], openCommands: [],
       })).toMatchObject({ decision: 'defer', reason: 'repayment_collection_held' });
+      if (direct) {
+        await direct.expectBlocked();
+        await direct.expectOrdinaryAutopay();
+        direct.provider.mockRestore();
+        const remote = { connectionId: f.remoteConnectionId, requestId };
+        const { attempt } = await control('algapay/actions/request-confirmation', { ...remote, amount });
+        const confirmation = vi.spyOn(AlgaPayClient.prototype, 'submitConfirmation');
+        try {
+          await f.engine.pollEvents(tenant, connectionId);
+          const commands = () => db('algapay_command_outbox').where({ tenant, delegation_id: f.delegationId });
+          expect(await commands().where({ operation: 'confirmation.approve' })).toHaveLength(0);
+          expect(await commands().where({ operation: 'confirmation.defer', status: 'pending' })).toHaveLength(1);
+          expect(await f.engine.dispatchOutbox(tenant, connectionId, { operations: ['confirmation.defer'] }))
+            .toMatchObject({ succeeded: 1 });
+          expect(confirmation).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+            attempt_id: attempt.attempt_id, decision: 'defer',
+          }), expect.any(Object));
+          expect(await db('algapay_attempt_reservations').where({ tenant, attempt_ref: attempt.attempt_id }))
+            .toHaveLength(0);
+          expect(await client.getPaymentRequest(requestId!)).toMatchObject({ amount_paid: 0, active_attempt_id: null });
+        } finally {
+          confirmation.mockRestore();
+        }
+      }
       await f.engine.repairFromSnapshot(tenant, connectionId);
       await f.deliver(refund);
       expect((await syncStore.findDelegationById(tenant, f.delegationId))?.remote_request_id).toBe(requestId);
@@ -1085,6 +1205,83 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     }
   }, 30_000);
 
+  it('T021 blocks an idle partly paid repayment before refund dispatch and rejects the old checkout before status dispatch', async () => {
+    const f = await adjustmentFixture(30000, 10000, 'repayment', 50000);
+    const client = makeClientFactory()(f.accessToken, { writerGeneration: 1 });
+    const old = await client.getPaymentRequest(f.requestId);
+    expect(old).toMatchObject({ state: 'partially_paid', amount_remaining: 20000, active_attempt_id: null });
+    expect(old.hosted_url).toBeTruthy();
+    const refundCalls = vi.spyOn(AlgaPayClient.prototype, 'createRefund');
+    const dispatchRefund = () => f.engine.dispatchOutbox(f.tenant, f.connectionId, { operations: ['refund.create'] });
+    try {
+      expect(await dispatchRefund()).toMatchObject({ deferred: 1 });
+      expect(await f.commandQuery().first()).toMatchObject({
+        status: 'pending', last_error_code: 'repayment_provider_withdrawal_required',
+      });
+      expect(refundCalls).not.toHaveBeenCalled();
+      expect(await f.payments()).toEqual([f.source]);
+      expect((await syncStore.getLiveInvoiceState(f.tenant, f.invoiceId))?.balance_due).toBe(20000);
+
+      // Simulate independently confirmed withdrawal. The checkout control is the
+      // emulator's provider-side action behind the original URL, keyed by request ID.
+      await client.withdrawPaymentRequest(f.requestId, { reason: 'repayment_preflight' }, {
+        ifMatch: old.revision, idempotencyKey: 'protect-before-repayment',
+      });
+      await f.commandQuery().update({ next_attempt_at: host.clock.now() });
+      expect(await dispatchRefund()).toMatchObject({ succeeded: 1 });
+      expect(refundCalls).toHaveBeenCalledTimes(1);
+      await f.engine.pollEvents(f.tenant, f.connectionId);
+
+      expect((await syncStore.getLiveInvoiceState(f.tenant, f.invoiceId))?.balance_due).toBe(30000);
+      expect(await f.effects()).toHaveLength(1);
+      const status = () => db('algapay_command_outbox').where({
+        tenant: f.tenant, delegation_id: f.delegationId, operation: 'payment_request.read_status',
+      }).first();
+      expect(await status()).toMatchObject({ status: 'pending', attempt_count: 0 });
+      expect(await client.getPaymentRequest(f.requestId)).toMatchObject({ hosted_url: old.hosted_url, state: 'withdrawn' });
+      await expect(control('algapay/actions/start-guest-checkout', {
+        connectionId: f.remoteConnectionId, requestId: f.requestId, method: 'card', amount: 20000,
+      })).rejects.toThrow(/state "withdrawn"/);
+      expect((await client.getPaymentRequest(f.requestId)).active_attempt_id).toBeNull();
+      expect(await status()).toMatchObject({ status: 'pending', attempt_count: 0 });
+      await f.engine.dispatchOutbox(f.tenant, f.connectionId, { operations: ['payment_request.read_status'] });
+      const delegation = await syncStore.findDelegationById(f.tenant, f.delegationId);
+      expect(delegation?.coordination_state?.repayment_remote_status).toMatchObject({
+        state: 'withdrawn', amount_paid: 30000, amount_remaining: 0, active_attempt_id: null,
+      });
+      const user: IUserWithRoles = { ...(await db('users').where({ tenant: f.tenant, user_id: f.actor }).first()), roles: [] };
+      await grantRepaymentRelease(f.tenant, user.user_id);
+      expect(await releaseAlgaPayRepayment(db, user, f.tenant, {
+        adjustmentId: f.adjustment.adjustment_id, expectedRevision: delegation!.revision,
+      })).toMatchObject({ status: 'queued' });
+      expect(await f.engine.dispatchOutbox(f.tenant, f.connectionId, { operations: ['payment_request.release_repayment'] }))
+        .toMatchObject({ succeeded: 1 });
+      const fresh = await syncStore.findDelegationById(f.tenant, f.delegationId);
+      expect(fresh?.hosted_url).toBeTruthy();
+      expect(fresh?.hosted_url).not.toBe(old.hosted_url);
+      const requestId = fresh!.remote_request_id!;
+      expect(requestId).not.toBe(f.requestId);
+      expect(await client.getPaymentRequest(requestId)).toMatchObject({
+        amount: 30000, authorization_reference: null, collection: { mode: 'manual' },
+      });
+      const { attempt } = await control('algapay/actions/start-guest-checkout', {
+        connectionId: f.remoteConnectionId, requestId, method: 'card', amount: 30000,
+      });
+      const { payment } = await control<{ payment: Payment }>('algapay/actions/complete-collection-attempt', {
+        connectionId: f.remoteConnectionId, attemptId: attempt.attempt_id,
+      });
+      await f.engine.pollEvents(f.tenant, f.connectionId);
+      expect((await syncStore.getLiveInvoiceState(f.tenant, f.invoiceId))?.balance_due).toBe(0);
+      const [quoteSource] = await db.transaction(trx =>
+        inspectAlgaPayAdjustmentSettlements(trx, f.tenant, f.invoiceId, payment.transaction_id));
+      // The original $300 settlement already used $100 of the invoice's $500
+      // compensation capacity. A fresh settlement still has its full $300 available.
+      expect(calculateSettlementCapacity(quoteSource.state, 'refund').maximumGross).toBe(30000);
+    } finally {
+      refundCalls.mockRestore();
+    }
+  }, 30000);
+
   it('T021 preserves an in-flight stale checkout and withdraws the old request once idle', async () => {
     const f = await adjustmentFixture(30000, 10000, 'repayment', 50000);
     const remote = { connectionId: f.remoteConnectionId, requestId: f.requestId };
@@ -1103,6 +1300,12 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     await f.engine.dispatchOutbox(f.tenant, f.connectionId, { operations: ['payment_request.read_status'] });
     const delegation = () => syncStore.findDelegationById(f.tenant, f.delegationId);
     expect((await delegation())?.coordination_state?.repayment_remote_status?.active_attempt_id).toBe(attempt.attempt_id);
+
+    const user: IUserWithRoles = { ...(await db('users').where({ tenant: f.tenant, user_id: f.actor }).first()), roles: [] };
+    await grantRepaymentRelease(f.tenant, user.user_id);
+    expect(await releaseAlgaPayRepayment(db, user, f.tenant, {
+      adjustmentId: f.adjustment.adjustment_id, expectedRevision: (await delegation())!.revision,
+    })).toEqual({ status: 'reconciliation_required' });
 
     const withdraw = () => f.engine.dispatchOutbox(f.tenant, f.connectionId, { operations: ['payment_request.withdraw'] });
     expect((await withdraw()).retried).toBe(1);
