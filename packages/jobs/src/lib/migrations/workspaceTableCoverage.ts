@@ -38,8 +38,7 @@ export const UNCARRIED_DETAILS: Partial<Record<AmpEntityType, { table: string; d
   inventory_movements: { table: 'stock_movements', details: { check_out: ['source_doc_id'] } },
   returns: { table: 'rma_cases', details: { check_out: ['custody_id'] } },
   // Which template a generated PDF was made from. The file itself travels.
-  // Whether clients see a document travels as its own field; sharing it with the client's IT does not (those arrive private).
-  documents: { table: 'documents', details: { document_template: ['source_template_id', 'source_template_version'], shared_audience: ['audience'] } },
+  documents: { table: 'documents', details: { document_template: ['source_template_id', 'source_template_version'] } },
   workspaces: { table: 'tenant_settings', details: { settings: ['settings'] } },
   checklist_rules: { table: 'checklist_template_apply_rules', details: { service_request: ['service_request_definition_id', 'where'] } },
 };
@@ -62,8 +61,6 @@ export const REMAINDERS: Readonly<Record<string, string>> = {
   'schedule_entries.work_item_type': "work_item_id is not null and lower(work_item_type) not in ('ticket', 'project_task', 'project task', 'ad_hoc')",
   // Every other origin is an AMP reference.
   'stock_movements.source_doc_id': "source_doc_id is not null and source_doc_type in ('checkout', 'loan')",
-  // `requester` and `organization_private` are what `is_client_visible` already carries.
-  'documents.audience': "audience = 'shared_it'",
   'tenant_settings.settings': UNDECIDED_TENANT_SETTINGS,
   'checklist_template_apply_rules.where': `"where"::text like '%"service_request_definition_id"%'`,
 };

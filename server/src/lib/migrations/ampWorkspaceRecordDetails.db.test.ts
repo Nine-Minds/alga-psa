@@ -115,12 +115,12 @@ async function exportPackage(source: Workspace) {
   return { record, bytes, path };
 }
 
-async function work(): Promise<void> {
+async function work(beforeApply?: (migrationJobId: string) => Promise<unknown>): Promise<void> {
   while (scheduled.length) {
     const { name, data } = scheduled.shift()!;
     const id = (await db('migration_jobs').where({ migration_job_id: data.migrationJobId }).first('job_id')).job_id ?? randomUUID();
     if (name === 'migration_prepare') await handleMigrationPrepareJob(id, data as any);
-    else await handleMigrationApplyJob({ id, data } as any, {});
+    else { await beforeApply?.(data.migrationJobId); await handleMigrationApplyJob({ id, data } as any, {}); }
   }
 }
 
@@ -173,7 +173,7 @@ const CARRIED_BEFORE: Readonly<Record<string, string>> = {
 /** What stays at the source on purpose. */
 const LEFT_BEHIND: ReadonlyArray<readonly [reason: string, columns: Readonly<Record<string, string>>]> = [
   ['computed from a column that travels, or given here', { organizations: 'asset_prefix_normalized', contact_email_labels: 'normalized_label', contact_emails: 'normalized_email_address', contact_phone_labels: 'normalized_label',
-    contact_phones: 'normalized_phone_number', software: 'normalized_name', document_folders: 'audience', project_phases: 'wbs_code', projects: 'completion_timestamps wbs_code', work_items: 'status_id wbs_code', ticket_comments: 'markdown_content',
+    contact_phones: 'normalized_phone_number', software: 'normalized_name', project_phases: 'wbs_code', projects: 'completion_timestamps wbs_code', work_items: 'status_id wbs_code', ticket_comments: 'markdown_content',
     assets: 'asset_tag_claim_key asset_tag_legacy_exempt asset_tag_legacy_key asset_tag_managed asset_tag_normalized asset_tag_unmanaged_policy', workspaces: 'asset_tag_claims_required' }],
   ['a global row of the product, which has another identity in another installation; its name travels', { project_states: 'standard_status_id', service_types: 'standard_service_type_id', interaction_kinds: 'system_type_id',
     work_categories: 'standard_category_id', documents: 'shared_type_id' }],
@@ -333,39 +333,56 @@ describe('the details, tags and custom fields of a full transfer', { timeout: 18
     expect(review.gaps.filter(boards)).toEqual([said]);
   });
 
-  it('restores who sees a document from whether clients see it, and says that sharing with the client’s IT stays behind', async () => {
+  it('restores who may read each document and folder, and never widens it', async () => {
     const source = await signUp(db, 'community', 'Shared desk IT');
     await finishTicketing(source);
-    const document = (document_name: string, audience: string) => rows('documents', source.tenant).insert({ tenant: source.tenant, document_id: randomUUID(), document_name,
-      user_id: source.admin, created_by: source.admin, is_client_visible: audience === 'requester', audience });
-    await document('Client handbook', 'requester');
-    await document('Team runbook', 'organization_private');
-    await rows('document_folders', source.tenant).insert({ tenant: source.tenant, folder_id: randomUUID(), folder_path: '/Handbooks', folder_name: 'Handbooks',
-      is_client_visible: true, audience: 'requester' });
-    const documents = ({ entity }: { entity?: string }) => entity === 'documents';
-    // What clients see travels already, so nothing is said of it.
-    expect((await exportPackage(source)).record.exclusions.filter(documents)).toEqual([]);
+    const add = async (name: string, audience: string, is_client_visible = audience === 'requester') => {
+      await rows('documents', source.tenant).insert({ tenant: source.tenant, document_id: randomUUID(), document_name: name, user_id: source.admin, created_by: source.admin, audience, is_client_visible });
+      await rows('document_folders', source.tenant).insert({ tenant: source.tenant, folder_id: randomUUID(), folder_path: `/${name}`, folder_name: name, audience, is_client_visible });
+    };
+    const read = async (path: string) => {
+      const reader = new AmpSqliteReader(path);
+      try {
+        return { version: reader.manifestRows()[0].format_version, columns: reader.columnNames('documents'), folderColumns: reader.columnNames('document_folders') };
+      } finally { reader.close(); }
+    };
+    const arrive = async (bytes: Buffer, name: string, change?: (migrationJobId: string) => Promise<unknown>) => {
+      const target = await signUp(db, 'community', name);
+      const { migrationJobId, review } = await uploadPackage(target, bytes);
+      expect(review.state, JSON.stringify([review.blockers, review.found])).toBe('ready');
+      expect(await startTenantImport(migrationJobId, { fingerprint: review.fingerprint, acceptGaps: true, acceptReplacements: true })).toEqual({ ok: true });
+      await work(change);
+      expect((await rows('migration_record_outcomes', target.tenant, { action: 'failed' })).map(row => row.errors)).toEqual([]);
+      const found = async (table: string, label: string) => Object.fromEntries((await rows(table, target.tenant).where(label, 'like', 'Audience %'))
+        .map(row => [row[label], [row.audience, row.is_client_visible]]));
+      const documents = await found('documents', 'document_name');
+      expect(await found('document_folders', 'folder_name')).toEqual(documents);
+      return documents;
+    };
 
-    await document('Firewall notes for their IT', 'shared_it');
-    const { record, bytes } = await exportPackage(source);
-    const said = expect.objectContaining({ code: 'DETAILS_NOT_CARRIED', entity: 'documents', fields: 'shared_audience' });
-    expect(record.exclusions.filter(documents)).toEqual([said]);
-    const target = await signUp(db, 'community', 'Shared desk IT, moved');
-    const { migrationJobId, review } = await uploadPackage(target, bytes);
-    expect(review.gaps.filter(documents)).toEqual([said]);
-    expect(await startTenantImport(migrationJobId, { fingerprint: review.fingerprint, acceptGaps: true, acceptReplacements: true })).toEqual({ ok: true });
-    await work();
-    expect((await rows('migration_record_outcomes', target.tenant, { action: 'failed' })).map(row => row.errors)).toEqual([]);
+    await add('Audience clients', 'requester');
+    await add('Audience team', 'organization_private');
+    // The client flag was changed after the audience was stored. The flag is what clients are held to.
+    await add('Audience shown later', 'organization_private', true);
+    await add('Audience hidden later', 'requester', false);
+    const plain = { 'Audience clients': ['requester', true], 'Audience team': ['organization_private', false],
+      'Audience shown later': ['requester', true], 'Audience hidden later': ['organization_private', false] };
+    // Nothing here needs the field, so this is the package an older export writes: without it.
+    const older = await exportPackage(source), olderFile = await read(older.path);
+    expect(olderFile.version).toBe('2.13.0');
+    expect([...olderFile.columns, ...olderFile.folderColumns]).not.toContain('audience');
+    expect(await arrive(older.bytes, 'Shared desk IT, from an older package')).toEqual(plain);
 
-    // The audience agrees with the client view it arrived with; a document shared with the client's IT arrives private.
-    const restored = Object.fromEntries((await rows('documents', target.tenant).whereIn('document_name', ['Client handbook', 'Team runbook', 'Firewall notes for their IT'])
-      .select('document_name', 'audience', 'is_client_visible')).map(({ document_name, ...seen }) => [document_name, seen]));
-    expect(restored).toEqual({
-      'Client handbook': { audience: 'requester', is_client_visible: true },
-      'Team runbook': { audience: 'organization_private', is_client_visible: false },
-      'Firewall notes for their IT': { audience: 'organization_private', is_client_visible: false },
-    });
-    expect(await rows('document_folders', target.tenant, { folder_path: '/Handbooks' }).first('audience', 'is_client_visible')).toEqual({ audience: 'requester', is_client_visible: true });
+    await add('Audience client IT', 'shared_it');
+    const { bytes, path, record } = await exportPackage(source);
+    expect((await read(path)).version).toBe('2.15.0');
+    expect(record.exclusions.filter(({ entity }) => entity === 'documents' || entity === 'document_folders')).toEqual([]);
+    expect(await arrive(bytes, 'Shared desk IT, moved')).toEqual({ ...plain, 'Audience client IT': ['shared_it', false] });
+
+    // Validation refuses an unknown value. Should one get past it, the record arrives private, whatever its client flag says.
+    const unknown = (migrationJobId: string) => db('migration_staged_records').where({ migration_job_id: migrationJobId }).whereIn('entity_type', ['documents', 'document_folders'])
+      .update({ payload: db.raw(`payload::jsonb || '{"audience": "everyone"}'::jsonb`) });
+    expect(new Set(Object.values(await arrive(bytes, 'Shared desk IT, altered', unknown)).map(value => JSON.stringify(value)))).toEqual(new Set([JSON.stringify(['organization_private', false])]));
   });
 
   // A column added to one of these tables shows up here. Carry it, declare it, or say in the list above why it stays.
