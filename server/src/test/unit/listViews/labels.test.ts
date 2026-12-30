@@ -5,6 +5,7 @@ import type { ListColumnCatalog } from '@alga-psa/types';
 import { ASSET_LIST_COLUMNS } from '../../../../../packages/assets/src/lib/assetListColumns';
 import { CLIENT_LIST_COLUMNS, CONTACT_LIST_COLUMNS } from '../../../../../packages/clients/src/lib/clientListColumns';
 import { TICKET_LIST_COLUMNS } from '../../../../../packages/tickets/src/lib/ticketColumnCatalog';
+import { ACTIVITY_LIST_COLUMNS } from '../../../../../packages/user-activities/src/lib/activityListColumns';
 
 const root = path.resolve(__dirname, '../../../../..');
 const locales = path.join(root, 'server/public/locales');
@@ -26,6 +27,7 @@ const catalogs: [string, ListColumnCatalog][] = [
   ['clients', CLIENT_LIST_COLUMNS],
   ['contacts', CONTACT_LIST_COLUMNS],
   ['assets', ASSET_LIST_COLUMNS],
+  ['user activities', ACTIVITY_LIST_COLUMNS],
 ];
 
 describe('labels of the list view control', () => {

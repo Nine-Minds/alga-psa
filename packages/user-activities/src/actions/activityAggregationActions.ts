@@ -307,6 +307,27 @@ async function collectProcessedActivities(
     scheduleRangeStart, scheduleRangeEnd, scheduleHasMore, adHocHasMore, scheduleSourceComplete, adHocSourceComplete };
 }
 
+/** The sources know the assignees by id only; their names are looked up once, for the rows that are shown. */
+async function withAssigneeNames(tenantId: string, activities: Activity[]): Promise<Activity[]> {
+  const ids = [...new Set(activities.flatMap((activity) => activity.assignedTo ?? []))];
+  if (ids.length === 0) return activities;
+  try {
+    const { knex, tenant } = await createTenantKnex(tenantId);
+    const users: Array<{ user_id: string; first_name?: string | null; last_name?: string | null; username?: string | null }> =
+      await tenantDb(knex, tenant).table('users').whereIn('user_id', ids).select('user_id', 'first_name', 'last_name', 'username');
+    const names = new Map(users.map((user) =>
+      [user.user_id, `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim() || user.username || '']));
+    return activities.map((activity) => ({
+      ...activity,
+      assignedToNames: (activity.assignedTo ?? []).map((id) => names.get(id)).filter((name): name is string => !!name),
+    }));
+  } catch (error) {
+    // The rows are worth showing without the names.
+    console.error('Error loading assignee names:', error);
+    return activities;
+  }
+}
+
 /**
  * Core (identity-explicit) implementation of the unified activity fetch. Shared by the
  * `withAuth` web wrapper above and the v1 REST API, which resolves the user from an API
@@ -327,7 +348,7 @@ export async function fetchUserActivitiesForApi(
   const totalCount = processedActivities.length;
   const pageCount = Math.ceil(totalCount / pageSize);
   const startIndex = (page - 1) * pageSize;
-  const paginatedActivities = processedActivities.slice(startIndex, startIndex + pageSize);
+  const paginatedActivities = await withAssigneeNames(tenantId, processedActivities.slice(startIndex, startIndex + pageSize));
   const pageConsumedAggregation = startIndex + paginatedActivities.length >= totalCount;
 
   const response: ActivityResponse = {
@@ -839,6 +860,8 @@ export async function fetchProjectActivities(
           "project_phases.phase_name",
           "project_phases.project_id",
           "projects.project_name",
+          "projects.client_id",
+          "clients.client_name",
           // Resolve status name and is_closed from either custom or standard status,
           // preferring psm.custom_name if provided.
           db.raw(
@@ -858,6 +881,7 @@ export async function fetchProjectActivities(
 
       scopedDb.tenantJoin(projectTasksQuery, "project_phases", "project_tasks.phase_id", "project_phases.phase_id", { type: "left" });
       scopedDb.tenantJoin(projectTasksQuery, "projects", "project_phases.project_id", "projects.project_id", { type: "left" });
+      scopedDb.tenantJoin(projectTasksQuery, "clients", "projects.client_id", "clients.client_id", { type: "left" });
       scopedDb.tenantJoin(projectTasksQuery, "statuses as project_statuses", "projects.status", "project_statuses.status_id", { type: "left" });
       scopedDb.tenantJoin(projectTasksQuery, "priorities", "project_tasks.priority_id", "priorities.priority_id", { type: "left" });
       scopedDb.tenantJoin(
@@ -1080,6 +1104,8 @@ export async function fetchProjectActivities(
         projectId: task.project_id || task.phase_id,
         phaseId: task.phase_id,
         projectName: task.project_name,
+        clientId: task.client_id || undefined,
+        clientName: task.client_name || undefined,
         phaseName: task.phase_name,
         statusMappingId: task.project_status_mapping_id,
         estimatedHours: task.estimated_hours || undefined,
@@ -1142,6 +1168,7 @@ export async function fetchTicketActivities(
         .select(
           "tickets.*",
           "clients.client_name",
+          "boards.board_name",
           "contacts.full_name as contact_name",
           "statuses.name as status_name",
           "statuses.is_closed",
@@ -1150,6 +1177,7 @@ export async function fetchTicketActivities(
         );
 
       scopedDb.tenantJoin(ticketsQuery, "clients", "tickets.client_id", "clients.client_id", { type: "left" });
+      scopedDb.tenantJoin(ticketsQuery, "boards", "tickets.board_id", "boards.board_id", { type: "left" });
       scopedDb.tenantJoin(ticketsQuery, "contacts", "tickets.contact_name_id", "contacts.contact_name_id", { type: "left" });
       scopedDb.tenantJoin(ticketsQuery, "statuses", "tickets.status_id", "statuses.status_id", { type: "left" });
       scopedDb.tenantJoin(ticketsQuery, "priorities", "tickets.priority_id", "priorities.priority_id", { type: "left" });
@@ -1283,6 +1311,7 @@ export async function fetchTicketActivities(
         sourceType: ActivityType.TICKET,
         ticketNumber: ticket.ticket_number,
         boardId: ticket.board_id,
+        boardName: ticket.board_name || undefined,
         statusId: ticket.status_id,
         clientId: ticket.client_id,
         clientName: ticket.client_name,
@@ -1773,6 +1802,8 @@ export async function fetchOpportunityActivities(
         sourceType: ActivityType.SCHEDULE,
         workItemId: row.step_id,
         workItemType: 'opportunity_step',
+        clientId: row.client_id,
+        clientName: row.client_name,
         link,
         actions: [{ id: 'view', label: 'Open opportunity' }],
         isClosed: false,

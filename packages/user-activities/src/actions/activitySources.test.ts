@@ -32,6 +32,7 @@ import {
   fetchScheduleActivitiesPage,
   fetchTicketActivities,
   fetchTimeEntryActivities,
+  fetchUserActivitiesForApi,
 } from './activityAggregationActions';
 import { fetchWorkflowTaskActivities } from '../../../../ee/server/src/user-activities/workflowTasks.server';
 
@@ -166,5 +167,39 @@ describe('sources whose items have no client', () => {
     rowsFor = (sql) => (sql.includes('count(') ? [{ count: '0' }] : []);
     await run({ types: [ActivityType.NOTIFICATION] });
     expect(queries.length).toBeGreaterThan(0);
+  });
+});
+
+describe('what the optional columns show', () => {
+  const ticket = (id: string, assigned_to: string | null) => ({
+    ticket_id: id, title: id, status_name: 'Open', assigned_to, client_id: 'c1', client_name: 'Emerald City', board_id: 'b1',
+    board_name: 'Service desk', is_closed: false, entered_at: '2026-12-01T00:00:00.000Z', updated_at: '2026-12-01T00:00:00.000Z', tenant: TENANT,
+  });
+
+  it('looks the assignees of the shown rows up once', async () => {
+    rowsFor = (sql) => {
+      if (sql.includes('from "tickets"')) return [ticket('t1', 'u1'), ticket('t2', 'u2'), ticket('t3', 'u1'), ticket('t4', null), ticket('t5', 'u9')];
+      return sql.includes('from "users"') ? [{ user_id: 'u1', first_name: 'Dorothy', last_name: 'Gale' }, { user_id: 'u2', first_name: null, username: 'toto' }] : [];
+    };
+    const page = await fetchUserActivitiesForApi({ user_id: USER }, TENANT, { types: [ActivityType.TICKET], sortBy: 'title' }, 1, 4);
+    expect(page.activities.map((activity) => activity.assignedToNames)).toEqual([['Dorothy Gale'], ['toto'], ['Dorothy Gale'], []]);
+    expect(page.activities[0]).toMatchObject({ clientName: 'Emerald City', boardName: 'Service desk' });
+    const lookups = queries.filter((query) => query.sql.includes('from "users"'));
+    expect(lookups).toHaveLength(1);
+    expect(lookups[0].bindings).toEqual(expect.arrayContaining(['u1', 'u2']));
+    expect(lookups[0].bindings).not.toContain('u9');
+  });
+
+  it('keeps an item without a client or a board in the list', async () => {
+    const [tickets] = await asked((filters) => fetchTicketActivities(USER, TENANT, filters), {});
+    expect(tickets.sql).toMatch(/left join "boards"/);
+    const [tasks] = await asked((filters) => fetchProjectActivities(USER, TENANT, filters), {});
+    expect(tasks.sql).toMatch(/left join "clients"/);
+  });
+
+  it('names the client of a deal step', async () => {
+    rowsFor = () => [{ step_id: 's1', step_title: 'Call', due_at: '2026-12-30T00:00:00Z', step_status: 'planned', assigned_to: USER,
+      created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z', opportunity_id: 'o1', client_id: 'c1', client_name: 'Emerald City' }];
+    await expect(fetchOpportunityActivities(USER, TENANT, {})).resolves.toMatchObject([{ clientId: 'c1', clientName: 'Emerald City' }]);
   });
 });
