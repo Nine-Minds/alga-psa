@@ -81,7 +81,7 @@ function createFakeKnex(state: FakeState) {
 
   const knex: any = (table: string) => {
     const builder: any = {};
-    for (const method of ['where', 'andWhere', 'whereIn', 'select', 'orderBy']) {
+    for (const method of ['where', 'andWhere', 'whereIn', 'whereNotNull', 'whereRaw', 'select', 'orderBy']) {
       builder[method] = (...args: any[]) => {
         for (const arg of args) {
           if (typeof arg === 'function') arg.call(builder, builder);
@@ -93,11 +93,14 @@ function createFakeKnex(state: FakeState) {
       updates.push({ table, patch });
       return Promise.resolve(1);
     };
+    builder.pluck = (column: string) =>
+      Promise.resolve((tableData[table]?.() ?? []).filter(row => row.refund_origin_leg_id).map(row => row[column]));
     builder.first = () => Promise.resolve(tableData[table]?.()[0]);
     builder.then = (onFulfilled: any, onRejected: any) =>
       Promise.resolve(tableData[table]?.() ?? []).then(onFulfilled, onRejected);
     return builder;
   };
+  knex.raw = vi.fn();
   knex.__updates = updates;
   // These mapping fixtures have no contract-change settlement table.
   knex.schema = { hasTable: vi.fn(async () => false) };
@@ -169,6 +172,21 @@ async function run(state: FakeState, resolver = createFakeResolver()) {
 }
 
 describe('AccountingExportValidation.ensureMappingsForBatch', () => {
+  it('blocks an AlgaPay credit note before checking provider tax codes', async () => {
+    const state = baseState({
+      batch: { batch_id: 'batch-1', tenant: TENANT, adapter_type: 'quickbooks_online', target_realm: 'company-a' },
+      invoices: [{ invoice_id: 'inv-1', client_id: 'client-1', invoice_type: 'credit_note',
+        tax_source: 'internal', refund_origin_leg_id: 'leg-1' }],
+      charges: [{ item_id: 'charge-1', invoice_id: 'inv-1', service_id: 'svc-1',
+        tax_region: 'NY', tax_amount: 25 }],
+    });
+    const { repo, resolver } = await run(state);
+    expect(repo.errors).toEqual([expect.objectContaining({ code: 'adjustment_credit_note_not_exportable' })]);
+    expect(repo.updateBatchStatus).toHaveBeenCalledWith('batch-1', { status: 'needs_attention' });
+    expect(resolver.resolveTaxCodeMapping).not.toHaveBeenCalled();
+    expect(allowedLineTaxCodesMock).not.toHaveBeenCalled();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     allowedLineTaxCodesMock.mockReset();

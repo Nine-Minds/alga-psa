@@ -29,6 +29,7 @@ export const TENANT_TABLE_FOREIGN_KEYS: readonly TenantTableForeignKey[] = [
   { child: 'acceptance_requests', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'acceptance_requests_tenant_foreign' },
   { child: 'acceptance_requests', parent: 'users', column: 'created_by', deleteRule: 'NO ACTION', name: 'acceptance_requests_created_by_fk' },
   { child: 'acceptance_requests', parent: 'users', column: 'user_id', deleteRule: 'NO ACTION', name: 'acceptance_requests_user_fk' },
+  { child: 'accounting_sync_operations', parent: 'algapay_adjustment_effects', column: 'algapay_effect_id', deleteRule: 'NO ACTION', name: 'accounting_sync_algapay_effect_fk' },
   { child: 'algapay_adjustment_attempts', parent: 'algapay_adjustment_attempts', column: 'adjustment_id,leg_id,supersedes_attempt_number', deleteRule: 'NO ACTION', name: 'algapay_adj_attempt_supersedes_fk' },
   { child: 'algapay_adjustment_attempts', parent: 'algapay_adjustment_legs', column: 'adjustment_id,leg_id,connection_id', deleteRule: 'NO ACTION', name: 'algapay_adj_attempt_leg_fk' },
   { child: 'algapay_adjustment_attempts', parent: 'algapay_command_outbox', column: 'connection_id,command_id', deleteRule: 'NO ACTION', name: 'algapay_adj_attempt_command_fk' },
