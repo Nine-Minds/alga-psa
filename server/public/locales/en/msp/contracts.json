@@ -711,7 +711,8 @@
       "prospectiveSeatHelp": "Seats bill quantity × unit rate. Changes apply at this service-period boundary; earlier quantities and pricing are preserved.",
       "recurringUnits": "Recurring seats/units",
       "semanticsEffectiveFrom": "Service pricing and measurement changes effective from",
-      "prospectiveSemanticsHelp": "Changes apply at this service-period boundary; earlier quantities, measurement and pricing are preserved. Changing the date reloads the applicable settings for review."
+      "prospectiveSemanticsHelp": "Changes apply at this service-period boundary; earlier quantities, measurement and pricing are preserved. Changing the date reloads the applicable settings for review.",
+      "upcomingRate": "{{rate}} starts {{date}}"
     },
     "title": "Contract lines",
     "rateProvenance": {

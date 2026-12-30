@@ -12,7 +12,8 @@ import { IService } from '@alga-psa/types';
 import { v4 as uuidv4 } from 'uuid';
 import { ContractLineServiceConfigurationService } from '../services/contractLineServiceConfigurationService';
 import * as planServiceConfigActions from './contractLineServiceConfigurationActions';
-import { resolveUnitPricingViewDate } from '../lib/billing/seatRevisions';
+import { resolveUnitPricingViewDate, resolveUpcomingUnitRate } from '../lib/billing/seatRevisions';
+import { resolveRecurringUnitKind } from '@alga-psa/shared/billingClients/recurringUnitPricing';
 import {
   loadCatalogUnitRates,
   type CatalogUnitRate,
@@ -76,6 +77,11 @@ type ContractLineServiceWithConfiguration = {
    * that resolves a member's effective rate needs it too.
    */
   service_line_custom_rate?: number | null;
+  /**
+   * A saved unit rate that is not yet in effect, for display beside the current
+   * one. Kept outside `typeConfig`, which seeds the editor's saved values.
+   */
+  upcoming_unit_rate?: { rateCents: number; effectiveDate: string };
   /**
    * Display-only catalog price for a seat-priced service that follows the
    * catalog, set only when the caller passes `effectiveDate`. Not a stored rate.
@@ -669,6 +675,25 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
       bucketConfigDetails = bucketDetails.typeConfig as IContractLineServiceBucketConfig;
     }
 
+    const unitKind = pricingDate
+      ? resolveRecurringUnitKind({
+          configurationType: configToUse.configuration_type,
+          pricingBasis: (configDetails.typeConfig as IContractLineServiceFixedConfig | null)?.pricing_basis,
+          itemKind: service.item_kind,
+        })
+      : null;
+    const upcomingUnitRate = pricingDate && unitKind
+      ? await resolveUpcomingUnitRate({
+          trx,
+          tenant,
+          contractLineId,
+          serviceId,
+          configId: configToUse.config_id,
+          kind: unitKind,
+          viewDate: pricingDate,
+        })
+      : null;
+
     const fixedConfig = configDetails.typeConfig as IContractLineServiceFixedConfig | null;
     if (
       pricingDate
@@ -692,6 +717,7 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
       userTypeRates: userTypeRates,
       bucketConfig: bucketConfigDetails, // Add the merged bucket config
       service_line_custom_rate: serviceLineCustomRates.get(serviceId) ?? null,
+      ...(upcomingUnitRate ? { upcoming_unit_rate: upcomingUnitRate } : {}),
       });
     }
 

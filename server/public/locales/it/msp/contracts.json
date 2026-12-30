@@ -711,7 +711,8 @@
       "prospectiveSeatHelp": "Le postazioni fatturano quantità × tariffa unitaria. Le modifiche si applicano al confine del periodo di servizio; quantità e prezzi precedenti restano invariati.",
       "recurringUnits": "Postazioni/unità ricorrenti",
       "semanticsEffectiveFrom": "Modifiche a prezzi e misurazione del servizio con effetto dal",
-      "prospectiveSemanticsHelp": "Le modifiche si applicano al confine del periodo di servizio; quantità, misurazione e prezzi precedenti restano invariati. Cambiando la data si ricaricano le impostazioni applicabili da rivedere."
+      "prospectiveSemanticsHelp": "Le modifiche si applicano al confine del periodo di servizio; quantità, misurazione e prezzi precedenti restano invariati. Cambiando la data si ricaricano le impostazioni applicabili da rivedere.",
+      "upcomingRate": "{{rate}} a partire dal {{date}}"
     },
     "title": "Linee contrattuali",
     "rateProvenance": {

@@ -769,6 +769,10 @@
           "label": "Zichtbaar in klantportaal",
           "help": "Indien uitgeschakeld zijn dit bord en de bijbehorende tickets verborgen voor alle gebruikers van het klantportaal, ongeacht contactgroepen."
         },
+        "clientDefaultContactGroup": {
+          "label": "Nieuwe tickets delen met de standaardcontactgroep van de klant",
+          "help": "Indien uitgeschakeld worden nieuwe tickets op dit bord niet gedeeld met de standaardcontactgroep van de klant. Een groep die op het ticket is gekozen, geldt altijd."
+        },
         "defaultBoard": {
           "label": "Standaardbord voor tickets uit klantportaal",
           "help": "Nieuwe tickets die via het klantportaal worden ingediend, komen op dit bord terecht. Slechts één bord kan het standaardbord zijn."
@@ -2961,6 +2965,7 @@
         "check_out": "koppeling met de uitgifte of bewaring van het asset",
         "asset_holder": "wie ze heeft",
         "inbound_defaults": "standaardwaarden voor inkomende tickets",
+        "contact_group_sharing": "de keuze om nieuwe tickets niet te delen met de standaardcontactgroep van de klant (deze borden komen aan met delen ingeschakeld)",
         "calendar": "agenda waarin ze staan",
         "document_template": "documentsjabloon waarmee ze zijn gemaakt",
         "service_request": "serviceaanvraagvoorwaarde",

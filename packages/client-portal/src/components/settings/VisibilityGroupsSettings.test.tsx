@@ -217,6 +217,18 @@ describe('VisibilityGroupsSettings behavior', () => {
     expect(document.querySelector('#visibility-group-delete-requests-note')?.textContent ?? null).toBe(note);
   });
 
+  it.each([true, false])('says before deleting whether new tickets start with the group (%s)', async (isClientDefault) => {
+    getDeleteImpactMock.mockResolvedValue({
+      limitsPortalVisibility: false, serviceRequestScope: 'contact', members: [], hiddenMemberCount: 0, serviceRequestCount: 0, ticketCount: 0, isClientDefault,
+    });
+    render(<VisibilityGroupsSettings />);
+    await screen.findByText('Assigned Empty Group');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await screen.findByTestId('visibility-group-delete-confirmation');
+    expect(document.querySelector('#visibility-group-delete-default')?.textContent ?? null)
+      .toBe(isClientDefault ? 'This is the default group for new tickets. New tickets are then no longer shared with a group automatically.' : null);
+  });
+
   it('names the members and counts the forms before deleting, and reports a group that is already gone', async () => {
     deleteClientPortalVisibilityGroupMock.mockResolvedValue({ ok: false, code: 'NOT_FOUND' });
 

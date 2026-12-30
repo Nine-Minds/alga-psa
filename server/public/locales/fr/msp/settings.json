@@ -769,6 +769,10 @@
           "label": "Visible dans le portail client",
           "help": "Si désactivé, ce tableau et ses tickets sont masqués pour tous les utilisateurs du portail client, quels que soient les groupes de contacts."
         },
+        "clientDefaultContactGroup": {
+          "label": "Partager les nouveaux tickets avec le groupe de contacts par défaut du client",
+          "help": "Si désactivé, les nouveaux tickets de ce tableau ne sont pas partagés avec le groupe de contacts par défaut du client. Un groupe choisi sur le ticket s’applique toujours."
+        },
         "defaultBoard": {
           "label": "Tableau par défaut pour les tickets du portail client",
           "help": "Les nouveaux tickets soumis depuis le portail client sont ajoutés à ce tableau. Un seul tableau peut être défini par défaut."
@@ -2961,6 +2965,7 @@
         "check_out": "lien vers le prêt ou la garde de l’actif",
         "asset_holder": "qui les détient",
         "inbound_defaults": "valeurs par défaut des tickets entrants",
+        "contact_group_sharing": "le choix de ne pas partager les nouveaux tickets avec le groupe de contacts par défaut du client (ces tableaux arrivent avec le partage activé)",
         "calendar": "calendrier où ils se trouvent",
         "document_template": "modèle de document dont ils sont issus",
         "service_request": "condition de demande de service",
