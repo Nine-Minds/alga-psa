@@ -1,6 +1,6 @@
 import { JobService, JobStepResult } from 'server/src/services/job.service';
 import { runAsJobActingUser } from './jobActingUser';
-import { createPDFGenerationService, prepareInvoicePdfAttachment, publishGeneratedDocumentsToClient, publishInvoicePdfAttachment } from '@alga-psa/billing/services';
+import { createPDFGenerationService, prepareInvoicePdfAttachment, publishGeneratedDocumentsToClient, publishInvoicePdfAttachment, publishInvoicePdfAttachmentForRetry } from '@alga-psa/billing/services';
 import { resolveInvoiceBillingRecipient } from '@alga-psa/billing/services';
 import type { InvoiceCopyOptions } from '@alga-psa/billing/lib/invoiceEmailJobPayload';
 import { buildInvoiceCc, resolveInvoiceCopyRecipients } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
@@ -440,9 +440,7 @@ export class InvoiceEmailHandler {
             // Idempotent retry of an already-acknowledged local send: skip duplicate email.
             if (isAlreadyAcknowledgedDeliveryRetry(prepared)) {
               const priorAttachment = prepared.record.invoice_attachment;
-              const publicationError = await (priorAttachment
-                ? publishInvoicePdfAttachment(priorAttachment)
-                : publishGeneratedDocumentsToClient(tenantId, 'invoice', invoiceId)).then(() => undefined).catch((visibilityError) => {
+              const publicationError = await publishInvoicePdfAttachmentForRetry(tenantId, invoiceId, priorAttachment).catch((visibilityError) => {
                 logger.warn('[InvoiceEmailHandler] Failed to publish invoice document to client', {
                   tenantId,
                   invoiceId,

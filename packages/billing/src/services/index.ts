@@ -37,6 +37,7 @@ export {
   publishGeneratedDocumentsToClient,
   prepareInvoicePdfAttachment,
   publishInvoicePdfAttachment,
+  publishInvoicePdfAttachmentForRetry,
   publishGeneratedDocumentsToClientWithDb,
   type StoredPdfResult,
 } from './pdfGenerationService';

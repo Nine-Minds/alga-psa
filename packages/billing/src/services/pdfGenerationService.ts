@@ -354,6 +354,18 @@ export async function publishInvoicePdfAttachment(identity: InvoiceDeliveryAttac
   await publishGeneratedDocumentsToClient(identity.tenant, 'invoice', identity.invoiceId, identity);
 }
 
+/** A historical local delivery without attachment provenance cannot publish anew. */
+export async function publishInvoicePdfAttachmentForRetry(
+  tenant: string,
+  invoiceId: string,
+  attachment?: InvoiceDeliveryAttachmentIdentity | null,
+): Promise<void> {
+  if (!attachment) {
+    throw new GeneratedPdfIntegrityError(undefined, 'The original invoice attachment was not recorded.');
+  }
+  await publishGeneratedDocumentsToClient(tenant, 'invoice', invoiceId, attachment);
+}
+
 async function publishReservedInvoicePdf(
   trx: Knex.Transaction,
   identity: InvoiceDeliveryAttachmentIdentity,

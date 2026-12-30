@@ -430,6 +430,38 @@ describe('AlgaPay Slice S8 ambiguous-timeout recovery, retry vs resend, and hand
     });
   });
 
+  it('reconciles a legacy local acknowledgement without publishing an inferred attachment', async () => {
+    const fake = makeFakeDeliveryTx();
+    fake.addDelegation();
+    const handler = createAlgaPayDeliveryEventHandler();
+    const event: AlgaPayEventEnvelope = {
+      event_id: 'evt_legacy_local',
+      sequence: 1,
+      schema_version: '1.0',
+      occurred_at: '2027-01-01T12:01:00Z',
+      type: 'delivery.sent',
+      external_reference: 'inv_opaque_001',
+      request_id: 'pr_remote_001',
+      revision: 1,
+      payload: {
+        delivery_id: 'deliv_remote_legacy',
+        send_reference: 'send_legacy_local',
+        request_id: 'pr_remote_001',
+        communication_type: 'original',
+        owner: 'psa',
+        status: 'sent',
+      },
+    };
+    const context = { tenant: TENANT, connectionId: CONN_ID, tx: fake.tx, clock: () => new Date(event.occurred_at) };
+
+    await expect(handler({ ...context, event })).resolves.toEqual({ status: 'applied' });
+    expect([...fake.rows.values()][0]).toMatchObject({ status: 'sent', owner: 'psa' });
+    expect(fake.publishedInvoices).toEqual([]);
+
+    await expect(handler({ ...context, event })).resolves.toEqual({ status: 'applied' });
+    expect(fake.publishedInvoices).toEqual([]);
+  });
+
   it('snapshot reconciler reconciles delivery_status and detects owner mismatches', async () => {
     const fake = makeFakeDeliveryTx();
     fake.addDelegation();

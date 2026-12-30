@@ -53,6 +53,7 @@ vi.mock('@alga-psa/billing/services', async () => ({
     identity: { tenant, invoiceId, documentId: stored.document_id, fileId: stored.file_id, sha256: stored.generation_sha256 },
   }),
   publishInvoicePdfAttachment: mocks.publishGeneratedDocumentsToClient,
+  publishInvoicePdfAttachmentForRetry: mocks.publishGeneratedDocumentsToClient,
   createPDFGenerationService: mocks.createPDFGenerationService,
   publishGeneratedDocumentsToClient: mocks.publishGeneratedDocumentsToClient,
   PDFGenerationService: class {},

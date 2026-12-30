@@ -4,7 +4,7 @@ import logger from '@alga-psa/core/logger';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
 import { getInvoiceForRendering } from './invoiceQueries';
-import { createPDFGenerationService, prepareInvoicePdfAttachment, publishGeneratedDocumentsToClient, publishInvoicePdfAttachment } from '../services/pdfGenerationService';
+import { createPDFGenerationService, prepareInvoicePdfAttachment, publishGeneratedDocumentsToClient, publishInvoicePdfAttachment, publishInvoicePdfAttachmentForRetry } from '../services/pdfGenerationService';
 import { StaticTemplateProcessor, TenantEmailService } from '@alga-psa/email';
 import { formatCurrency, formatLocalizedCalendarDate, isValidEmail, enqueueImmediateJob } from '@alga-psa/core';
 import { resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
@@ -820,9 +820,7 @@ export const sendInvoiceEmailAction = withAuth(async (
           // Idempotent retry of an already-acknowledged local send: do not send a duplicate email.
           if (isAlreadyAcknowledgedDeliveryRetry(prepared)) {
             const priorAttachment = prepared.record.invoice_attachment;
-            const publicationError = await (priorAttachment
-              ? publishInvoicePdfAttachment(priorAttachment)
-              : publishGeneratedDocumentsToClient(tenant, 'invoice', invoiceId)).then(() => undefined).catch((error) => {
+            const publicationError = await publishInvoicePdfAttachmentForRetry(tenant, invoiceId, priorAttachment).catch((error) => {
               logger.warn('[sendInvoiceEmailAction] Failed to publish invoice document to client', {
                 error,
                 invoiceId,

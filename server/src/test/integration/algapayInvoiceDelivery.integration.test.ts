@@ -599,6 +599,19 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     );
     expect(testRuntime.sentEmails).toHaveLength(1);
 
+    // Historical local acknowledgements preserve the sent status without
+    // inferring the original attachment from whatever PDF is now filed.
+    const deliveryRow = db('algapay_delivery_records').where({ tenant, delivery_id: singleDeliveryRow.delivery_id });
+    await deliveryRow.clone().update({ invoice_attachment: null });
+    const legacyRetry = await sendInvoiceEmailAction([single.invoiceId]);
+    expect(legacyRetry).toMatchObject({
+      successCount: 1,
+      failureCount: 0,
+      results: [{ success: true, publicationError: 'invoice-pdf-publication-failed' }],
+    });
+    expect(testRuntime.sentEmails).toHaveLength(1);
+    await deliveryRow.update({ invoice_attachment: singleDeliveryRow.invoice_attachment });
+
     // Dispatch outbox -> reports POST /deliveries (owner: 'psa') to simulator
     const engine = makeEngine();
     const outbox1 = await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });

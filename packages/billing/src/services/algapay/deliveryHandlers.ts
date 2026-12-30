@@ -242,9 +242,12 @@ async function publishDocsIfAcknowledged(
   invoiceId: string,
   status: string,
   deps: AlgaPayDeliveryHandlersDeps,
+  owner: 'psa' | 'algapay',
   attachment?: InvoiceDeliveryAttachmentIdentity | null,
 ): Promise<void> {
   if (!isAcknowledgedDeliveryStatus(status)) return;
+  // Only a delegated delivery can publish without a locally verified attachment.
+  if (owner === 'psa' && !attachment) return;
   if (deps.publishInvoiceDocuments) {
     if (attachment) await deps.publishInvoiceDocuments(tenant, invoiceId, attachment);
     else await deps.publishInvoiceDocuments(tenant, invoiceId);
@@ -270,6 +273,7 @@ async function applyRemoteDeliveryRecordInTx(
     connectionId,
     record.send_reference,
   );
+  if (record.owner === 'psa' && !existing) return;
   const ackAt =
     existing?.acknowledged_at ??
     (isAcknowledgedDeliveryStatus(record.status) ? new Date(record.occurred_at) : null);
@@ -282,7 +286,7 @@ async function applyRemoteDeliveryRecordInTx(
     delay_reason: sanitizeOptionalReason(record.delay_reason),
   });
 
-  await publishDocsIfAcknowledged(tx, tenant, invoiceId, record.status, deps, existing?.invoice_attachment);
+  await publishDocsIfAcknowledged(tx, tenant, invoiceId, record.status, deps, record.owner, existing?.invoice_attachment);
 }
 
 /**
@@ -589,6 +593,9 @@ export function createAlgaPayDeliveryEventHandler(
           detail: `Inbound delivery event owner "${payload.owner}" conflicts with local pinned owner "${existing.owner}".`,
         };
       }
+      if (existing.owner === 'psa' && existing.send_reference !== payload.send_reference) {
+        return { status: 'ignored' };
+      }
 
       const nextAckAt =
         existing.acknowledged_at ??
@@ -617,6 +624,7 @@ export function createAlgaPayDeliveryEventHandler(
           delegation.invoice_id,
           payload.status,
           deps,
+          existing.owner,
           existing.invoice_attachment,
         );
       }
@@ -653,6 +661,7 @@ export function createAlgaPayDeliveryEventHandler(
       delegation.invoice_id,
       payload.status,
       deps,
+      payload.owner,
     );
     return { status: 'applied' };
   };
@@ -712,6 +721,7 @@ export function createAlgaPayDeliverySnapshotReconciler(
           });
           continue;
         }
+        if (existing.owner === 'psa' && existing.send_reference !== sendRef) continue;
         await ctx.tx.updateDeliveryRecord(ctx.tenant, ctx.connectionId, existing.delivery_id, {
           status: deliveryStatus.original,
           acknowledged_at: existing.acknowledged_at ?? ackAt,
@@ -722,6 +732,7 @@ export function createAlgaPayDeliverySnapshotReconciler(
           delegation.invoice_id,
           deliveryStatus.original,
           deps,
+          existing.owner,
           existing.invoice_attachment,
         );
         continue;
@@ -746,6 +757,7 @@ export function createAlgaPayDeliverySnapshotReconciler(
         delegation.invoice_id,
         deliveryStatus.original,
         deps,
+        req.delivery.original,
       );
     }
   };

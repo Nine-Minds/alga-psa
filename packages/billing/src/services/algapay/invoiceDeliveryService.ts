@@ -513,6 +513,7 @@ export async function prepareAlgaPayDeliveryRecordInTx(
           provider_message_id: null,
           bounce_reason: null,
           delay_reason: null,
+          invoice_attachment: null,
         },
       );
       return { record: updated, created: false, resent: true };
