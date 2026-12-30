@@ -2440,7 +2440,7 @@
     "title": "Pagamento automatico · {{profile}}",
     "active": "Attivo",
     "notCollecting": "Il pagamento automatico non sta incassando: {{method}} richiede una nuova autorizzazione. Il cliente deve aggiungere di nuovo questo metodo di pagamento nel portale clienti e sceglierlo per il pagamento automatico.",
-    "notCollectingCard": "Il pagamento automatico non sta incassando: non è possibile addebitare {{method}}. Il cliente deve aggiungere di nuovo questa carta o usarne un'altra nel portale clienti, quindi sceglierla per il pagamento automatico.",
+    "notCollectingCard": "Il pagamento automatico non sta incassando: non è possibile effettuare addebiti su {{method}}. Il cliente deve aggiungere di nuovo questa carta o usarne un'altra nel portale clienti, quindi sceglierla per il pagamento automatico.",
     "authorization": "Autorizzato da {{user}} il {{date}} ({{source}})",
     "attestation": "Il cliente ha autorizzato addebiti ricorrenti",
     "enable": "Attiva il pagamento automatico",
