@@ -1,19 +1,32 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import en from '../../../../../server/public/locales/en/msp/billing.json';
+import af from '../../../../../server/public/locales/af/msp/billing.json';
+import de from '../../../../../server/public/locales/de/msp/billing.json';
+import es from '../../../../../server/public/locales/es/msp/billing.json';
 import fr from '../../../../../server/public/locales/fr/msp/billing.json';
+import it from '../../../../../server/public/locales/it/msp/billing.json';
+import nl from '../../../../../server/public/locales/nl/msp/billing.json';
+import pl from '../../../../../server/public/locales/pl/msp/billing.json';
+import pt from '../../../../../server/public/locales/pt/msp/billing.json';
+import sv from '../../../../../server/public/locales/sv/msp/billing.json';
 import { AlgaPayInvoiceTimelinePanel } from '../../../src/components/billing-dashboard/invoicing/AlgaPayInvoiceTimelinePanel';
 import { AlgaPayCollectionsPanel } from '../../../src/components/billing-dashboard/payments/AlgaPayCollectionsPanel';
 import type { AlgaPayCollectionItem, AlgaPayOperationsOverview } from '../../../src/services/algapay/operationsReadModel';
 
 const params = new URLSearchParams(location.search);
-const locale = params.get('locale') === 'fr' ? 'fr-FR' : 'en-US';
+const resources = {
+  af: ['af-ZA', af], de: ['de-DE', de], en: ['en-US', en], es: ['es-ES', es], fr: ['fr-FR', fr],
+  it: ['it-IT', it], nl: ['nl-NL', nl], pl: ['pl-PL', pl], pt: ['pt-BR', pt], sv: ['sv-SE', sv],
+} as const;
+const [locale, dict] = resources[params.get('locale') as keyof typeof resources] ?? resources.en;
 const currency = 'USD';
 const invoiceId = '11111111-1111-4111-8111-111111111111';
 const invoiceNumber = 'INV-500';
 const clientName = 'Northwind';
 const transactionReference = 'txn-500';
 const paymentReference = 'payment-500';
+const paymentDisplayReferences = ['A2B4-C6D8-EC92', 'AC05-2346-E002', 'E923-AB72-ED36'];
 const occurredAt = '2026-12-20T12:00:00Z';
 const amountMinor = Number(params.get('paid') ?? 50000);
 const canRefund = params.get('legacy') !== 'denied';
@@ -30,7 +43,6 @@ export function useFeatureFlag() {
 export function useTranslation(namespace: string | string[]) {
   return {
     t(key: string, options: Record<string, unknown> | string = {}) {
-      const dict = locale === 'fr-FR' ? fr : en;
       const lookup = key.replace(/^msp\/billing:/, '').split('.');
       const template = lookup.reduce<unknown>((value, part) => (value as Record<string, unknown>)?.[part],
         key.startsWith('msp/billing:') || namespace === 'msp/billing' ? dict : undefined);
@@ -62,7 +74,11 @@ export async function getAlgaPayInvoiceTimelineAction() {
   return {
     timeline: {
       invoiceId, invoiceNumber, clientName, currencyCode: currency,
-      timeline: [], fees: [], payouts: [], alerts: [], discrepancies: [], totalFeesMinor: 0,
+      timeline: (params.has('matching') ? paymentDisplayReferences.slice(0, 2) : paymentDisplayReferences.slice(0, 1)).map((paymentDisplayReference, index) => ({
+        eventKey: `fixture-settlement-${index}`, kind: 'payment_settled', occurredAt,
+        title: 'Payment settled', status: 'settled', amountMinor, currencyCode: currency,
+        paymentDisplayReference,
+      })), fees: [], payouts: [], alerts: [], discrepancies: [], totalFeesMinor: 0,
       refundablePayments: [{
         paymentId: paymentReference, transactionId: transactionReference, method: 'card',
         currencyCode: currency, grossAmountMinor: amountMinor, remainingRefundableMinor: amountMinor,
@@ -75,6 +91,7 @@ export async function getAlgaPayInvoiceTimelineAction() {
 
 const collection: AlgaPayCollectionItem = {
   itemKey: transactionReference, status: 'settled', invoiceId, invoiceNumber, clientName,
+  paymentDisplayReference: paymentDisplayReferences[0],
   delegationState: 'paid', paymentReference, transactionReference, method: 'card', amountMinor, feeAmountMinor: 0,
   currencyCode: currency, occurredAt, dueDate: null, scheduledAutopay: false, hasActiveReservation: false,
   achPendingSuppressesDunning: false, failureCode: null, failureDetail: null, recoveryStatus: null,
@@ -85,8 +102,8 @@ const collection: AlgaPayCollectionItem = {
 
 const collections = params.has('multiple') ? [
   collection,
-  ...['other', 'unmasked'].map(suffix => ({
-    ...collection, itemKey: `txn-${suffix}`, transactionReference: `txn-${suffix}`, paymentReference: `payment-${suffix}`,
+  ...(params.has('matching') ? ['other'] : ['other', 'unmasked']).map((suffix, index) => ({
+    ...collection, paymentDisplayReference: paymentDisplayReferences[index + 1], itemKey: `txn-${suffix}`, transactionReference: `txn-${suffix}`, paymentReference: `payment-${suffix}`,
   })),
 ] : [collection];
 

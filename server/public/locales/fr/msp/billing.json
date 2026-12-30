@@ -1221,7 +1221,12 @@
       "viewCreditApplication": "Voir la facture ayant utilisé l’avoir",
       "viewCreditNote": "Voir la note de crédit",
       "viewPaymentActivity": "Voir l’activité de paiement",
-      "viewPayments": "Voir les paiements AlgaPay"
+      "viewPayments": "Voir les paiements AlgaPay",
+      "paymentReferenceLabel": "Référence du paiement",
+      "paymentReference": "Référence du paiement {{reference}}",
+      "savedReceipt": "Reçu de l’ajustement · {{reference}} · {{mode}} · {{amount}} · {{date}}",
+      "receiptRefreshFailed": "Impossible d’actualiser le reçu. Réessayez.",
+      "repaymentConfirmation": "Confirmer en {{currency}} : rembourser {{cash}} avec le mode de paiement d’origine et demander le règlement du solde de {{due}}."
     },
     "alerts": {
       "openReviewQueue": "Ouvrir la file d’examen",

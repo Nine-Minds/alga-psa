@@ -74,6 +74,8 @@ export const AlgaPayInvoiceTimelinePanel: React.FC<AlgaPayInvoiceTimelinePanelPr
 }) => {
   const flag = useFeatureFlag('alga-pay', { defaultValue: false });
   const algaPayEnabled = flag.enabled;
+  const adjustmentsEnabled = flag.enabled && flag.resolved && !flag.loading && !flag.error;
+  const { t: tBilling } = useTranslation('msp/billing');
   const { t } = useTranslation('msp/invoicing');
   const { locale } = useFormatters();
 
@@ -225,7 +227,7 @@ export const AlgaPayInvoiceTimelinePanel: React.FC<AlgaPayInvoiceTimelinePanelPr
 
           {!readOnly && (
             <AlgaPayAdjustmentEntry
-              enabled={flag.enabled && flag.resolved && !flag.loading && !flag.error}
+              enabled={adjustmentsEnabled}
               invoiceId={invoiceId}
               locale={locale}
               onReserved={() => { void loadTimeline(); onUpdated?.(); }}
@@ -321,7 +323,11 @@ export const AlgaPayInvoiceTimelinePanel: React.FC<AlgaPayInvoiceTimelinePanelPr
                     <span className="font-medium text-[rgb(var(--color-text-900))]">
                       {evt.title}
                     </span>
-                    {evt.reference ? (
+                    {adjustmentsEnabled && evt.paymentDisplayReference ? (
+                      <span className="text-[rgb(var(--color-text-500))]">
+                        {tBilling('payments.adjustments.paymentReference', { reference: evt.paymentDisplayReference })}
+                      </span>
+                    ) : evt.reference ? (
                       <span className="text-[rgb(var(--color-text-500))]">
                         ({evt.reference})
                       </span>

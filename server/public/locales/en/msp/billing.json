@@ -1221,7 +1221,12 @@
       "viewCreditApplication": "View invoice using this credit",
       "viewCreditNote": "View credit note",
       "viewPaymentActivity": "View payment activity",
-      "viewPayments": "View AlgaPay Payments"
+      "viewPayments": "View AlgaPay Payments",
+      "paymentReferenceLabel": "Payment reference",
+      "paymentReference": "Payment reference {{reference}}",
+      "savedReceipt": "Adjustment receipt · {{reference}} · {{mode}} · {{amount}} · {{date}}",
+      "receiptRefreshFailed": "The receipt could not be refreshed. Try again.",
+      "repaymentConfirmation": "Confirm in {{currency}}: return {{cash}} to the original payment method and request repayment of the resulting balance of {{due}}."
     },
     "alerts": {
       "openReviewQueue": "Open review queue",

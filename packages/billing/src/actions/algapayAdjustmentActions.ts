@@ -21,6 +21,7 @@ import {
 } from '../services/algapay/adjustmentQuote';
 import { cashEligibilityError, quoteAlgaPayAdjustmentForInput, type CashEligibilityError } from '../services/algapay/adjustmentQuoteForInput';
 import { readAlgaPayAdjustment, retryAlgaPayAdjustmentLeg } from '../services/algapay/adjustmentRecovery';
+import { algaPayPaymentDisplayReference } from '../services/algapay/paymentDisplayReference';
 import { submitAlgaPayAdjustment } from '../services/algapay/adjustmentSubmission';
 import { AdjustmentQuoteError, sumMinor, type AdjustmentQuoteState } from '../services/algapay/adjustmentQuoteCalculation';
 
@@ -113,6 +114,7 @@ async function discover(
       source: publicSource(source),
       settledAt,
       method,
+      paymentDisplayReference: algaPayPaymentDisplayReference(source.connectionId, source.transactionId),
       // The v1 payment snapshots and money events carry a method type only.
       // A payer authorization's masked label does not identify this settlement.
       maskedMethodLabel: null as string | null,

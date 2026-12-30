@@ -347,6 +347,10 @@ The MSP invoice payment timeline and Billing → Payments → Collections share 
 
 The dialog requires a resolved, enabled `alga-pay` flag and server admission under the existing `alga-pay-adjustments` decision. Admission defaults to closed. Missing or unavailable server evaluations and `DISABLE_FEATURE_FLAGS=true` close admission. When admission is closed, both surfaces retain the existing permission-gated refund dialog. When `alga-pay` is off or unresolved, the surfaces expose no new adjustment controls. Discovery, quote, and submission enforce staff permissions and source scope. Cash requires `algapay:refund`, credit requires `credit:create`, and split requires both.
 
+Match the payment reference in the adjustment dialog to the same reference in the settled payment row. AlgaPay v1 settlement records supply the payment method type. The dialog indicates when historical masked details are unavailable.
+
+Saved adjustment receipts can be reopened for individual payments even when admission closes or eligibility changes, while `alga-pay` is enabled. Collections shows receipts for the selected transaction. Receipt lookup and refresh read the authorized ledger record without submitting an adjustment.
+
 ### 15. `ticket-conversations`
 Rollout flag for the `ticket-conversations` capability (see [Capabilities](#capabilities)), which
 has the same name. It replaces the 2.0 release flag `release-v2-0-feature`, which nothing reads any

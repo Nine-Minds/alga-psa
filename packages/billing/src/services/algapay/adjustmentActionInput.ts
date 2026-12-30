@@ -110,7 +110,10 @@ export const adjustmentPreviewInput = z.union([
 
 export const adjustmentReceiptInput = z.union([
   adjustmentDetailInput,
-  adjustmentInvoiceInput.extend({ submissionKey: submissionFields.submissionKey }).strict(),
+  adjustmentInvoiceInput.extend({
+    submissionKey: submissionFields.submissionKey,
+    transactionReference: reference.optional(),
+  }).strict(),
 ]);
 
 export type AdjustmentSubmission = z.output<typeof adjustmentSubmissionInput>;

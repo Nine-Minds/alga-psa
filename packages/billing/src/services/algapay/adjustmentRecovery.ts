@@ -16,6 +16,7 @@ import {
 import { inspectAlgaPayRetryCapacity } from './adjustmentQuote';
 import { minor, sumMinor } from './adjustmentQuoteCalculation';
 import { cashEligibilityError, cashRefundPayload } from './adjustmentQuoteForInput';
+import { algaPayPaymentDisplayReference } from './paymentDisplayReference';
 import { ALGAPAY_OPERATION_REFUND_CREATE } from './refundHandlers';
 import { createKnexAlgaPaySyncTx, lockAlgaPayConnectionSync } from './syncStore';
 
@@ -58,7 +59,7 @@ function retryable(leg: AlgapayAdjustmentLegRow, attempt: AlgapayAdjustmentAttem
 
 export async function readAlgaPayAdjustment(
   knex: Knex, tenant: string, user: IUserWithRoles,
-  locator: string | { invoiceId: string; submissionKey: string }, admissionEnabled: boolean,
+  locator: string | { invoiceId: string; submissionKey: string; transactionReference?: string }, admissionEnabled: boolean,
 ) {
   return knex.transaction(async trx => {
     const ledger = algapayAdjustmentTables(trx, tenant);
@@ -68,7 +69,12 @@ export async function readAlgaPayAdjustment(
     if (!modes.length) return null;
     const adjustment = await ledger.adjustments().findOne(typeof locator === 'string'
       ? { adjustment_id: locator }
-      : { source_invoice_id: locator.invoiceId, submission_key: locator.submissionKey, actor_user_id: principal.user_id });
+      : {
+          source_invoice_id: locator.invoiceId,
+          submission_key: locator.submissionKey,
+          actor_user_id: principal.user_id,
+          ...(locator.transactionReference ? { source_transaction_id: locator.transactionReference } : {}),
+        });
     if (!adjustment || !await hasAlgaPayAdjustmentScope(trx, principal, tenant, adjustment)) return null;
     const adjustmentId = adjustment.adjustment_id;
     const ids = { adjustment_id: adjustmentId };
@@ -101,6 +107,7 @@ export async function readAlgaPayAdjustment(
       adjustmentId,
       mode: adjustment.mode,
       createdAt: adjustment.created_at.toISOString(),
+      paymentDisplayReference: algaPayPaymentDisplayReference(adjustment.connection_id, adjustment.source_transaction_id),
       source: {
         invoiceId: adjustment.source_invoice_id,
         paymentId: adjustment.source_payment_id,

@@ -285,9 +285,9 @@ export function AlgaPayAdjustmentEditor({ id, settlement, locale, restore, onCon
               {t(`${namespace}.repaymentDue`, { due: money(review.quote.projected.amountDue), currency })}
             </p>
           )}
-          <p id={`adjustment-confirmation-${id}`}>{t(`${namespace}.confirmation`, {
+          <p id={`adjustment-confirmation-${id}`}>{t(`${namespace}.${mode === 'repayment' ? 'repaymentConfirmation' : 'confirmation'}`, {
             currency, cash: money(review.quote.amounts.cash), credit: money(review.quote.amounts.futureCredit),
-            offset: money(review.quote.amounts.immediateCorrection),
+            offset: money(review.quote.amounts.immediateCorrection), due: money(review.quote.projected.amountDue),
           })}</p>
           <Button id={`adjustment-confirm-${id}`} type="button" aria-describedby={`adjustment-confirmation-${id}`}
             onClick={() => onConfirm(review.reviewed)}>

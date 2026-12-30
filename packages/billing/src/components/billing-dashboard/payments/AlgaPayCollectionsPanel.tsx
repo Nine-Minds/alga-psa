@@ -78,6 +78,7 @@ export function AlgaPayCollectionsPanel({
   const { t, i18n } = useTranslation('msp/billing');
   const flag = useFeatureFlag('alga-pay', { defaultValue: false });
   const adjustmentsEnabled = flag.enabled && flag.resolved && !flag.loading && !flag.error;
+  const [receiptRefresh, setReceiptRefresh] = useState(0);
   const [adjustment, setAdjustment] = useState<{ discovery: AdjustmentDiscovery; transactionReference: string }>();
   const [refundTarget, setRefundTarget] = useState<AlgaPayCollectionItem | null>(null);
   const [withdrawTarget, setWithdrawTarget] = useState<AlgaPayCollectionItem | null>(null);
@@ -374,7 +375,11 @@ export function AlgaPayCollectionsPanel({
                         <div className="text-xs text-[rgb(var(--color-text-800))]">
                           {formatMethodLabel(item.method, t)}
                         </div>
-                        {item.paymentReference ? (
+                        {adjustmentsEnabled && item.paymentDisplayReference ? (
+                          <div className="text-[11px] text-[rgb(var(--color-text-500))]">
+                            {t('payments.adjustments.paymentReference', { reference: item.paymentDisplayReference })}
+                          </div>
+                        ) : item.paymentReference ? (
                           <div className="text-[11px] text-[rgb(var(--color-text-500))]">
                             {item.paymentReference}
                           </div>
@@ -404,10 +409,11 @@ export function AlgaPayCollectionsPanel({
                         </span>
                       </TableCell>
                       <TableCell className="text-right">
-                        <div className="flex justify-end gap-1.5">
+                        <div className="flex flex-wrap justify-end gap-1.5">
                           {item.transactionReference && item.paymentReference && (
                             <AlgaPayAdjustmentEntry
                               enabled={adjustmentsEnabled}
+                              receiptRefresh={receiptRefresh}
                               onOpen={discovery => {
                                 if (item.transactionReference) setAdjustment({ discovery, transactionReference: item.transactionReference });
                               }}
@@ -460,7 +466,10 @@ export function AlgaPayCollectionsPanel({
           transactionReference={adjustment?.transactionReference}
           onClose={() => setAdjustment(undefined)}
           locale={locale ?? i18n.language}
-          onReserved={() => onActionCompleted?.()}
+          onReserved={() => {
+            setReceiptRefresh(value => value + 1);
+            onActionCompleted?.();
+          }}
         />
       )}
 

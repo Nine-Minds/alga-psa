@@ -60,7 +60,7 @@ function storedKey(slot: string): string | null {
 }
 
 export function savedAdjustmentKeys(invoiceId: string) {
-  return receiptKeys(receiptPrefix(invoiceId));
+  return [...new Set(receiptKeys(receiptPrefix(invoiceId)))];
 }
 
 function clearReceipt(slot: string, key: string) {
@@ -109,14 +109,18 @@ export function AlgaPayAdjustmentDialog({ isOpen, onClose, discovery: initialDis
               label={t(`${namespace}.allocation`)}
               value={keyFor(settlement)}
               onValueChange={setSelected}
-              options={settlements.map((item, index) => ({
-                value: keyFor(item),
-                label: t(`${namespace}.allocationOption`, {
+              options={settlements.map((item, index) => {
+                const allocation = t(`${namespace}.allocationOption`, {
                   number: index + 1,
                   date: formatAlgaPayTimestamp(item.settledAt, locale) ?? '—',
                   amount: formatExactCurrencyFromMinorUnits(item.source.allocated, item.source.currency, locale),
-                }) + ' · ' + paymentMethod(item, key => t(`${namespace}.${key}`)),
-              }))}
+                });
+                const reference = t(`${namespace}.paymentReference`, { reference: item.paymentDisplayReference });
+                return {
+                  value: keyFor(item),
+                  label: [allocation, paymentMethod(item, key => t(`${namespace}.${key}`)), reference].join(' · '),
+                };
+              })}
             />
           )}
           <AdjustmentAllocation
@@ -126,6 +130,7 @@ export function AlgaPayAdjustmentDialog({ isOpen, onClose, discovery: initialDis
             settlement={settlement}
             locale={locale}
             onReserved={onReserved}
+            transactionReference={transactionReference}
             onRefreshDiscovery={async () => {
               const invoiceId = settlement.source.invoiceId;
               const result = await (transactionReference
@@ -145,11 +150,12 @@ export function AlgaPayAdjustmentDialog({ isOpen, onClose, discovery: initialDis
   );
 }
 
-function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefreshDiscovery }: {
+function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefreshDiscovery, transactionReference }: {
   id: string;
   slot: string;
   onRefreshDiscovery: () => Promise<boolean>;
   settlement: AdjustmentSettlement;
+  transactionReference?: string;
   locale: string;
   onReserved: () => void;
 }) {
@@ -183,7 +189,7 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
     const version = ++readVersion.current;
     setCheckingReceipt(true);
     try {
-      const result = await readAlgaPayAdjustmentAction({ invoiceId, submissionKey: key });
+      const result = await readAlgaPayAdjustmentAction({ invoiceId, submissionKey: key, transactionReference });
       if (readVersion.current !== version) return false;
       if ('kind' in result && result.kind === 'adjustment') {
         sessionStorage.removeItem(receiptLocation(slot, key));
@@ -301,6 +307,7 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
         <div><dt>{label('paymentDate')}</dt><dd>{formatAlgaPayTimestamp(settlement.settledAt, locale) ?? '—'}</dd></div>
         <div><dt>{label('allocation')}</dt><dd>{money(settlement.source.allocated)}</dd></div>
         <div><dt>{label('paymentMethod')}</dt><dd>{paymentMethod(settlement, label)}</dd></div>
+        <div><dt>{label('paymentReferenceLabel')}</dt><dd>{settlement.paymentDisplayReference}</dd></div>
         <div><dt>{label('paymentStatus')}</dt><dd>{label('settled')}</dd></div>
       </dl>
       {message && !checkingReceipt && <p role="alert" className="text-sm text-destructive">{message}</p>}

@@ -24,6 +24,7 @@ import { runAdjustmentCreditWorker } from '@alga-psa/billing/services/algapay/ad
 import {
   createAlgaPayRefundCreateHandler, RefundCreateCommandPayloadSchema,
 } from '@alga-psa/billing/services/algapay/refundHandlers';
+import { getAlgaPayInvoiceTimeline, getAlgaPayOperationsOverview } from '@alga-psa/billing/services/algapay/operationsReadModel';
 import { createKnexAlgaPaySyncStore } from '@alga-psa/billing/services/algapay/syncStore';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
@@ -388,6 +389,40 @@ describeDb('AlgaPay adjustment staff action access (T003)', () => {
       expect(result).toMatchObject({ settlements: [{ settledAt: date.toISOString() }] });
       expect(JSON.stringify(result)).not.toContain(postedAt.toISOString());
     }
+  });
+
+  it('maps identical settlements to the payment references in both staff source records', async () => {
+    await grant(true, true);
+    const first = await settledPayment(trx, tenant, { ...fixture.source, delegationId: fixture.delegationId }, 12500);
+    const second = await settledPayment(trx, tenant, { ...fixture.source, delegationId: fixture.delegationId }, 12500);
+    await tenantDb(trx, tenant).table('invoice_payments').where({ payment_id: fixture.source.paymentId }).update({ amount: 25000 });
+    await algapayTables(trx, tenant).transactionIdentities().where({ transaction_id: fixture.transactionReference }).update({ amount_minor: 25000 });
+    await algapayTables(trx, tenant).allocationIdentities().where({ allocation_id: fixture.source.allocationId }).update({ amount_minor: 25000 });
+
+    const { invoiceId } = fixture.source;
+    const [invoice, timeline, overview] = await Promise.all([
+      discoverAlgaPayInvoiceAdjustmentsAction({ invoiceId }),
+      getAlgaPayInvoiceTimeline(trx, tenant, invoiceId),
+      getAlgaPayOperationsOverview(trx, tenant),
+    ]);
+    if (!('kind' in invoice) || invoice.kind !== 'settlements') throw new Error('Expected production discovery');
+    const references = [];
+    for (const payment of [first, second]) {
+      const item = invoice.settlements.find(item => item.source.allocationId === payment.source.allocationId);
+      expect(item).toMatchObject({
+        source: { ...payment.source, allocated: 12500 }, method: 'card', maskedMethodLabel: null, settledAt: date.toISOString(),
+      });
+      const reference = item?.paymentDisplayReference;
+      expect(reference).toMatch(/^[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}$/);
+      references.push(reference);
+      expect(timeline?.timeline.find(event => event.kind === 'payment_settled' && event.reference === payment.remotePaymentId))
+        .toMatchObject({ paymentDisplayReference: reference });
+      expect(overview.collections.find(row => row.transactionReference === payment.transactionReference))
+        .toMatchObject({ paymentDisplayReference: reference });
+      expect(await discoverAlgaPayCollectionsAdjustmentsAction({ invoiceId, transactionReference: payment.transactionReference }))
+        .toMatchObject({ settlements: [item] });
+    }
+    expect(new Set(references).size).toBe(2);
   });
 
   it('preserves the S3 quote and keeps the three text fields separate and out of the response', async () => {
@@ -1186,6 +1221,43 @@ describeDb('AlgaPay adjustment submission (T004, T008, T009)', () => {
     expect(await submissionActor.run(otherStaff, () => readAlgaPayAdjustmentAction(locator)))
       .toMatchObject({ kind: 'rejected', code: 'permission_denied' });
     expectInert();
+  });
+
+  it('reads two pending receipts after admission closes without adding reservations or commands', async () => {
+    const { tenant, delegationId, source: { invoiceId, connectionId, paymentId, allocationId }, transactionReference } = fixture;
+    const second = await db.transaction(async trx => {
+      await tenantDb(trx, tenant).table('invoice_payments').where({ payment_id: paymentId }).update({ amount: 25000 });
+      await algapayTables(trx, tenant).transactionIdentities().where({ transaction_id: transactionReference }).update({ amount_minor: 25000 });
+      await algapayTables(trx, tenant).allocationIdentities().where({ allocation_id: allocationId }).update({ amount_minor: 25000 });
+      return settledPayment(trx, tenant, { invoiceId, connectionId, delegationId }, 25000);
+    });
+    const firstInput = await request(quoteInput(fixture, 'refund'));
+    const first = await submitAlgaPayAdjustmentAction(firstInput);
+    const secondInput = await request({ ...quoteInput({ ...fixture, ...second }, 'repayment'), gross: 7500, cash: 7500 });
+    const other = await submitAlgaPayAdjustmentAction(secondInput);
+    expect([first, other]).toMatchObject([{ kind: 'reserved' }, { kind: 'reserved' }]);
+    const before = await rows();
+    expect(before.adjustments).toHaveLength(2);
+    expect(before.legs).toHaveLength(2);
+    const commands = () => algapayTables(db, tenant).commandOutbox().where({ operation: 'refund.create' });
+    const priorCommands = await commands();
+    expect(priorCommands).toHaveLength(2);
+
+    vi.stubEnv('NEXT_PUBLIC_DISABLE_FEATURE_FLAGS', undefined);
+    vi.stubEnv('DISABLE_FEATURE_FLAGS', 'true');
+    expect(await discoverAlgaPayInvoiceAdjustmentsAction({ invoiceId })).toMatchObject({ messageKey: `${key}.disabled` });
+    for (const [input, transactionId] of [[firstInput, transactionReference], [secondInput, second.transactionReference]] as const) {
+      const locator = { invoiceId, submissionKey: input.submissionKey };
+      const expected = { source: { ...input.source, transactionId }, mode: input.mode, gross: input.gross, currency: 'USD', outcome: 'pending' };
+      expect(await readAlgaPayAdjustmentAction(locator)).toMatchObject(expected);
+      expect(await readAlgaPayAdjustmentAction({ ...locator, transactionReference: transactionId })).toMatchObject(expected);
+      const mismatched = transactionId === transactionReference ? second.transactionReference : transactionReference;
+      expect(await readAlgaPayAdjustmentAction({ ...locator, transactionReference: mismatched }))
+        .toEqual({ kind: 'rejected', code: 'permission_denied' });
+    }
+    expect(await rows()).toEqual(before);
+    expect(await commands()).toEqual(priorCommands);
+    expect(context.dispatch).not.toHaveBeenCalled();
   });
 
   it('scopes S14 detail and recovery to the original invoice and live operation right', async () => {
