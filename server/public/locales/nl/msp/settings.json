@@ -5506,10 +5506,6 @@
       "retry": "Opnieuw proberen"
     },
     "policyForm": {
-      "actions": {
-        "cancel": "Annuleren",
-        "create": "SLA-beleid maken"
-      },
       "basics": {
         "assignBoards": "Aan borden toewijzen",
         "assignClients": "Aan klanten toewijzen",
@@ -5524,7 +5520,8 @@
         "searchBoards": "Borden zoeken...",
         "searchClients": "Klanten zoeken...",
         "setAsDefault": "Instellen als standaardbeleid",
-        "title": "Basisgegevens"
+        "title": "Basisgegevens",
+        "groupDescription": "Geef het beleid een naam, kies de uren waarin de tijd telt en selecteer de borden en klanten die het gebruiken."
       },
       "errors": {
         "loadFailed": "Gegevens konden niet worden geladen",

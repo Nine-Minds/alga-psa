@@ -5506,10 +5506,6 @@
       "retry": "Försök igen"
     },
     "policyForm": {
-      "actions": {
-        "cancel": "Avbryt",
-        "create": "Skapa policy"
-      },
       "basics": {
         "assignBoards": "Tilldela till tavlor",
         "assignClients": "Tilldela till kunder",
@@ -5524,7 +5520,8 @@
         "searchBoards": "Sök tavlor…",
         "searchClients": "Sök kunder…",
         "setAsDefault": "Ange som standardpolicy",
-        "title": "Grundläggande information"
+        "title": "Grundläggande information",
+        "groupDescription": "Namnge policyn, välj de tider då dess tid räknas och välj de tavlor och kunder som använder den."
       },
       "errors": {
         "loadFailed": "Det gick inte att läsa in data",

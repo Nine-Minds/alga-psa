@@ -5506,10 +5506,6 @@
       "retry": "Probeer weer"
     },
     "policyForm": {
-      "actions": {
-        "cancel": "Kanselleer",
-        "create": "Skep beleid"
-      },
       "basics": {
         "assignBoards": "Wys aan borde toe",
         "assignClients": "Wys aan kliënte toe",
@@ -5524,7 +5520,8 @@
         "searchBoards": "Soek borde…",
         "searchClients": "Soek kliënte…",
         "setAsDefault": "Stel as verstekbeleid in",
-        "title": "Basiese inligting"
+        "title": "Basiese inligting",
+        "groupDescription": "Gee die beleid ’n naam, kies die ure waarin die tyd tel en kies die borde en kliënte wat dit gebruik."
       },
       "errors": {
         "loadFailed": "Data kon nie gelaai word nie.",

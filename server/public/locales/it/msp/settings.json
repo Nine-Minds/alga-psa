@@ -5506,10 +5506,6 @@
       "retry": "Riprova"
     },
     "policyForm": {
-      "actions": {
-        "cancel": "Annulla",
-        "create": "Crea politica"
-      },
       "basics": {
         "assignBoards": "Assegna alle bacheche",
         "assignClients": "Assegna ai clienti",
@@ -5524,7 +5520,8 @@
         "searchBoards": "Cerca bacheche...",
         "searchClients": "Cerca clienti...",
         "setAsDefault": "Imposta come politica predefinita",
-        "title": "Informazioni di base"
+        "title": "Informazioni di base",
+        "groupDescription": "Assegna un nome alla politica, scegli gli orari in cui il tempo viene conteggiato e seleziona le bacheche e i clienti che la usano."
       },
       "errors": {
         "loadFailed": "Impossibile caricare i dati",

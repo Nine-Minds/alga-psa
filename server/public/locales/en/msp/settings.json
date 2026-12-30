@@ -5506,10 +5506,6 @@
       "retry": "Retry"
     },
     "policyForm": {
-      "actions": {
-        "cancel": "Cancel",
-        "create": "Create policy"
-      },
       "basics": {
         "assignBoards": "Assign to boards",
         "assignClients": "Assign to clients",
@@ -5524,7 +5520,8 @@
         "searchBoards": "Search boards...",
         "searchClients": "Search clients...",
         "setAsDefault": "Set as default policy",
-        "title": "Basic information"
+        "title": "Basic information",
+        "groupDescription": "Name the policy, choose the hours its time counts in, and pick the boards and clients that use it."
       },
       "errors": {
         "loadFailed": "Failed to load data",

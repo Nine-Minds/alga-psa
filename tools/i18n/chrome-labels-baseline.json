@@ -189,7 +189,7 @@
     "cancel": 1
   },
   "msp/settings": {
-    "cancel": 25,
+    "cancel": 24,
     "addNew": 1,
     "createNew": 5,
     "createA": 1

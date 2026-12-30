@@ -253,9 +253,9 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
         </Alert>
       )}
       {policies.length === 0 ? (
-        <div className="text-center py-8 text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           {t('sla.policyList.empty', { defaultValue: 'No SLA policies found. Click "New policy" to create your first policy.' })}
-        </div>
+        </p>
       ) : (
         <DataTable
           id="sla-policies-table"

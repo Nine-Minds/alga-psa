@@ -1307,20 +1307,13 @@
     "ui-raw-button": 3
   },
   "packages/sla/src/components/BusinessHoursSettings.tsx": {
-    "ui-settings-group": 4,
-    "ui-settings-spacing": 17
+    "ui-settings-spacing": 1
   },
   "packages/sla/src/components/EscalationManagerSettings.tsx": {
-    "ui-settings-spacing": 2
-  },
-  "packages/sla/src/components/SlaPauseSettings.tsx": {
     "ui-settings-spacing": 1
   },
   "packages/sla/src/components/SlaPolicyForm.tsx": {
     "ui-raw-button": 2,
-    "ui-settings-group": 6
-  },
-  "packages/sla/src/components/SlaPolicyList.tsx": {
     "ui-settings-spacing": 1
   },
   "packages/sla/src/components/reports/SlaBreachRateReport.tsx": {
@@ -1516,9 +1509,6 @@
   "server/src/app/msp/settings/opportunities/OpportunitiesSettingsBody.tsx": {
     "ui-settings-spacing": 1
   },
-  "server/src/app/msp/settings/sla/page.tsx": {
-    "ui-settings-group": 1
-  },
   "server/src/app/msp/test/onboarding/page.tsx": {
     "ui-page-heading": 2
   },
@@ -1613,11 +1603,10 @@
     "ui-raw-button": 2
   },
   "server/src/components/licenses/ApplianceAiSection.tsx": {
-    "ui-settings-spacing": 8
+    "ui-settings-spacing": 4
   },
   "server/src/components/licenses/LicenseManagementPage.tsx": {
-    "ui-settings-group": 1,
-    "ui-settings-spacing": 6
+    "ui-settings-spacing": 4
   },
   "server/src/components/platform-updates/PlatformUpdateDetail.tsx": {
     "ui-page-heading": 1

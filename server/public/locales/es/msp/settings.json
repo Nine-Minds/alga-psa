@@ -5506,10 +5506,6 @@
       "retry": "Volver a intentar"
     },
     "policyForm": {
-      "actions": {
-        "cancel": "Cancelar",
-        "create": "Crear política"
-      },
       "basics": {
         "assignBoards": "Asignar a tableros",
         "assignClients": "Asignar a clientes",
@@ -5524,7 +5520,8 @@
         "searchBoards": "Buscar tableros...",
         "searchClients": "Buscar clientes...",
         "setAsDefault": "Establecer como política predeterminada",
-        "title": "Información básica"
+        "title": "Información básica",
+        "groupDescription": "Asigne un nombre a la política, elija el horario en el que cuenta su tiempo y seleccione los tableros y clientes que la usan."
       },
       "errors": {
         "loadFailed": "No se pudieron cargar los datos",

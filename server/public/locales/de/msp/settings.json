@@ -5506,10 +5506,6 @@
       "retry": "Erneut versuchen"
     },
     "policyForm": {
-      "actions": {
-        "cancel": "Abbrechen",
-        "create": "Richtlinie erstellen"
-      },
       "basics": {
         "assignBoards": "Boards zuweisen",
         "assignClients": "Kunden zuweisen",
@@ -5524,7 +5520,8 @@
         "searchBoards": "Boards durchsuchen...",
         "searchClients": "Kunden durchsuchen...",
         "setAsDefault": "Als Standardrichtlinie festlegen",
-        "title": "Grundlegende Informationen"
+        "title": "Grundlegende Informationen",
+        "groupDescription": "Benennen Sie die Richtlinie, wählen Sie die Zeiten, in denen ihre Fristen laufen, und legen Sie fest, welche Boards und Kunden sie verwenden."
       },
       "errors": {
         "loadFailed": "Daten konnten nicht geladen werden",

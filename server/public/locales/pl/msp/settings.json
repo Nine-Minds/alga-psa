@@ -5536,10 +5536,6 @@
       "retry": "Spróbuj ponownie"
     },
     "policyForm": {
-      "actions": {
-        "cancel": "Anuluj",
-        "create": "Utwórz politykę"
-      },
       "basics": {
         "assignBoards": "Przypisz do tablic",
         "assignClients": "Przypisz do klientów",
@@ -5554,7 +5550,8 @@
         "searchBoards": "Szukaj tablic...",
         "searchClients": "Szukaj klientów...",
         "setAsDefault": "Ustaw jako politykę domyślną",
-        "title": "Informacje podstawowe"
+        "title": "Informacje podstawowe",
+        "groupDescription": "Nazwij politykę, wybierz godziny, w których liczony jest jej czas, oraz wskaż tablice i klientów, którzy z niej korzystają."
       },
       "errors": {
         "loadFailed": "Nie udało się wczytać danych",

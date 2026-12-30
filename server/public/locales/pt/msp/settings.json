@@ -5506,10 +5506,6 @@
       "retry": "Tentar novamente"
     },
     "policyForm": {
-      "actions": {
-        "cancel": "Cancelar",
-        "create": "Criar política"
-      },
       "basics": {
         "assignBoards": "Atribuir a quadros",
         "assignClients": "Atribuir a clientes",
@@ -5524,7 +5520,8 @@
         "searchBoards": "Pesquisar quadros...",
         "searchClients": "Pesquisar clientes...",
         "setAsDefault": "Definir como política padrão",
-        "title": "Informações básicas"
+        "title": "Informações básicas",
+        "groupDescription": "Dê um nome à política, escolha o horário em que o tempo dela é contado e selecione os quadros e clientes que a usam."
       },
       "errors": {
         "loadFailed": "Não foi possível carregar os dados",

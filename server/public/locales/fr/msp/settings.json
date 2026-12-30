@@ -5506,10 +5506,6 @@
       "retry": "Réessayer"
     },
     "policyForm": {
-      "actions": {
-        "cancel": "Annuler",
-        "create": "Créer la politique"
-      },
       "basics": {
         "assignBoards": "Attribuer aux tableaux",
         "assignClients": "Attribuer aux clients",
@@ -5524,7 +5520,8 @@
         "searchBoards": "Rechercher des tableaux...",
         "searchClients": "Rechercher des clients...",
         "setAsDefault": "Définir comme politique par défaut",
-        "title": "Informations de base"
+        "title": "Informations de base",
+        "groupDescription": "Nommez la politique, choisissez les heures pendant lesquelles son temps est décompté et sélectionnez les tableaux et les clients qui l’utilisent."
       },
       "errors": {
         "loadFailed": "Impossible de charger les données",
