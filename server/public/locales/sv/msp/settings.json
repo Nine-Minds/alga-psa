@@ -6019,7 +6019,7 @@
       },
       "dialog": {
         "title": "Koppla från klient",
-        "message": "Koppla från ”{{name}}”? Den förlorar åtkomsten omedelbart och måste godkännas på nytt för att ansluta igen.",
+        "message": "Koppla från ”{{name}}”? Åtkomsten återkallas omedelbart och klientens händelseprenumerationer tas bort. Du måste godkänna klienten på nytt för att ansluta igen.",
         "confirm": "Koppla från",
         "cancel": "Avbryt"
       }

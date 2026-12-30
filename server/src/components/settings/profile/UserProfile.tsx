@@ -2,7 +2,7 @@
 
 // App-owned profile settings page (depends on auth/users/etc; keep out of @alga-psa/ui).
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { Card } from '@alga-psa/ui/components/Card';
@@ -29,7 +29,7 @@ import ApiKeysSetup from './ApiKeysSetup';
 import KeyboardShortcutsPanel from '@/components/keyboard-shortcuts/KeyboardShortcutsPanel';
 import { isCalendarEnterpriseEdition } from '@alga-psa/integrations/lib/calendarAvailability';
 import { HolderEquipmentSection } from '@alga-psa/assets/components/equipment/HolderEquipmentSection';
-import { getEligibleProfileTabIds, isAvatarUploadEligible, resolveEligibleProfileTab } from './profileTabEligibility';
+import { getEligibleProfileTabIds, isAvatarUploadEligible, MCP_CONNECTIONS_PROFILE_TAB, resolveEligibleProfileTab } from './profileTabEligibility';
 import { useProduct } from '@/context/ProductContext';
 import { toast } from 'react-hot-toast';
 import { translateFieldValidation, validateContactName, validateEmailAddress, validateEmailAddressField, validatePhoneNumberField } from '@alga-psa/validation';
@@ -79,6 +79,8 @@ const CalendarProfileSettings = dynamic(
   },
 );
 
+const ConnectedClientsCard = dynamic(() => import('../mcp/ConnectedClientsCard'));
+
 type NotificationView = 'email' | 'internal';
 
 interface UserProfileProps {
@@ -91,9 +93,15 @@ export default function UserProfile({ userId }: UserProfileProps) {
   const { t: tValidation } = useTranslation('common');
   const searchParams = useSearchParams();
   const tabParam = searchParams?.get('tab');
-  const { isAlgaDesk, surfaceKind } = useProduct();
+  const { edition, isPsa, isAlgaDesk, surfaceKind } = useProduct();
   const isCalendarTabAvailable = isCalendarEnterpriseEdition() && !isAlgaDesk;
   const isEquipmentTabAvailable = !isAlgaDesk;
+  const tabEligibility = {
+    surfaceKind,
+    isCalendarTabAvailable,
+    isEquipmentTabAvailable,
+    isMcpTabAvailable: isPsa && edition === 'enterprise',
+  };
   
   const [user, setUser] = useState<IUserWithRoles | null>(null);
   const [loading, setLoading] = useState(true);
@@ -112,9 +120,7 @@ export default function UserProfile({ userId }: UserProfileProps) {
   const [isLocaleLoading, setIsLocaleLoading] = useState(false);
   
   // Determine initial tab from URL or default to "Profile"
-  const initialTab = useMemo(() => {
-    return resolveEligibleProfileTab(tabParam, { surfaceKind, isCalendarTabAvailable, isEquipmentTabAvailable });
-  }, [isCalendarTabAvailable, isEquipmentTabAvailable, surfaceKind, tabParam]);
+  const initialTab = resolveEligibleProfileTab(tabParam, tabEligibility);
 
   const [activeTab, setActiveTab] = useState<string>(initialTab);
 
@@ -512,6 +518,11 @@ export default function UserProfile({ userId }: UserProfileProps) {
       content: <ApiKeysSetup />,
     },
     {
+      id: MCP_CONNECTIONS_PROFILE_TAB,
+      label: t('profile.tabs.mcpConnections', { defaultValue: 'MCP connections' }),
+      content: <ConnectedClientsCard />,
+    },
+    {
       id: 'notifications',
       label: t('profile.tabs.notifications', { defaultValue: 'Notifications' }),
       content: (
@@ -563,7 +574,7 @@ export default function UserProfile({ userId }: UserProfileProps) {
   ];
 
   // Navigation and the URL tab come from the same eligibility decision.
-  const eligibleTabIds = getEligibleProfileTabIds({ surfaceKind, isCalendarTabAvailable, isEquipmentTabAvailable });
+  const eligibleTabIds = getEligibleProfileTabIds(tabEligibility);
   const eligibleTabs = tabContent.filter((tab) => eligibleTabIds.includes(tab.id));
 
   return (

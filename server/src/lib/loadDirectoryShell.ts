@@ -6,6 +6,7 @@ import { getCurrentUser, getThemePreferenceAction, getUserAvatarUrlAction, getUs
 import {
   billingNavigationSections,
   collectRequiredPermissionKeys,
+  isInternalAdmin,
   menuItems as legacyMenuItems,
   navigationSections as originalSections,
 } from '@/config/menuConfig';
@@ -41,6 +42,7 @@ export function loadDirectoryShell(userId: string, tenant: string, selfHost: Pro
   const identity = getCurrentUser().then((user) => user && ({
       user_id: user.user_id,
       user_type: user.user_type,
+      isAdmin: isInternalAdmin(user),
       tenant: user.tenant,
       contact_id: user.contact_id,
       email: user.email,

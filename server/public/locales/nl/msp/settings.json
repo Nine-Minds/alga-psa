@@ -6019,7 +6019,7 @@
       },
       "dialog": {
         "title": "Verbinding met client verbreken",
-        "message": "Wilt u de verbinding met \"{{name}}\" verbreken? De client verliest onmiddellijk de toegang en moet opnieuw worden geautoriseerd om weer verbinding te maken.",
+        "message": "‘{{name}}’ loskoppelen? De toegang wordt direct ingetrokken en de gebeurtenisabonnementen van de client worden verwijderd. U moet de client opnieuw autoriseren om weer verbinding te maken.",
         "confirm": "Verbinding verbreken",
         "cancel": "Annuleren"
       }

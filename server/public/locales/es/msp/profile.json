@@ -5,6 +5,7 @@
       "security": "Seguridad",
       "sso": "Inicio de sesión único",
       "apiKeys": "Claves API",
+      "mcpConnections": "Conexiones MCP",
       "notifications": "Notificaciones",
       "calendar": "Calendario",
       "keyboardShortcuts": "Atajos de teclado",

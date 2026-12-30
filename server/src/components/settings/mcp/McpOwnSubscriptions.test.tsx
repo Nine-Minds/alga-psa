@@ -54,14 +54,13 @@ describe('McpOwnSubscriptions', () => {
 
   it('pauses at once and stops only after a confirmation', async () => {
     actions.listOwnMcpSubscriptions.mockResolvedValue([row('a')]);
-    const onChanged = vi.fn();
     const user = userEvent.setup();
-    render(<McpOwnSubscriptions onChanged={onChanged} />);
+    render(<McpOwnSubscriptions />);
     await waitFor(() => expect(byId('mcp-subscription-pause-a')).toBeInTheDocument());
 
     await user.click(byId('mcp-subscription-pause-a')!);
     expect(actions.pauseOwnMcpSubscription).toHaveBeenCalledWith('a');
-    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(actions.listOwnMcpSubscriptions).toHaveBeenCalledTimes(2));
 
     await user.click(byId('mcp-subscription-stop-a')!);
     expect(actions.deleteOwnMcpSubscription).not.toHaveBeenCalled();

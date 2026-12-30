@@ -5,6 +5,7 @@
       "security": "Sicherheit",
       "sso": "Single Sign-On",
       "apiKeys": "API-Schlüssel",
+      "mcpConnections": "MCP-Verbindungen",
       "notifications": "Benachrichtigungen",
       "calendar": "Kalender",
       "keyboardShortcuts": "Tastenkürzel",

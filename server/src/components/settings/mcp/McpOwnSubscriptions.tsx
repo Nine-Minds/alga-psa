@@ -15,14 +15,7 @@ import {
 } from '@/lib/actions/mcpSubscriptionActions';
 
 /** The signed-in user's own MCP event subscriptions. Shows nothing when there are none. */
-export default function McpOwnSubscriptions({
-  version = 0,
-  onChanged,
-}: {
-  /** Reloads the list when it changes. */
-  version?: number;
-  onChanged?: () => void;
-}) {
+export default function McpOwnSubscriptions() {
   const { t } = useTranslation('msp/settings');
   const { formatDate } = useFormatters();
   const [subscriptions, setSubscriptions] = useState<OwnMcpSubscription[]>([]);
@@ -41,7 +34,7 @@ export default function McpOwnSubscriptions({
 
   useEffect(() => {
     void reload();
-  }, [reload, version]);
+  }, [reload]);
 
   const change = async (run: () => Promise<unknown>) => {
     setBusy(true);
@@ -50,7 +43,6 @@ export default function McpOwnSubscriptions({
       const result = await run();
       if (isActionMessageError(result)) setError(getErrorMessage(result));
       await reload();
-      onChanged?.();
     } catch (e) {
       console.error('Failed to change own MCP subscription:', e);
       setError(t('mcpServer.subscriptions.errors.change'));

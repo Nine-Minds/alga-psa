@@ -5,6 +5,7 @@
       "security": "Beveiliging",
       "sso": "Single sign-on",
       "apiKeys": "API-sleutels",
+      "mcpConnections": "MCP-verbindingen",
       "notifications": "Meldingen",
       "calendar": "Agenda",
       "keyboardShortcuts": "Sneltoetsen",

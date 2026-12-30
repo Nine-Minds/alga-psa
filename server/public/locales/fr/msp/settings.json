@@ -6019,7 +6019,7 @@
       },
       "dialog": {
         "title": "Déconnecter le client",
-        "message": "Déconnecter « {{name}} » ? Il perdra immédiatement l'accès et devra être autorisé de nouveau pour se reconnecter.",
+        "message": "Déconnecter « {{name}} » ? Son accès sera immédiatement révoqué et ses abonnements aux événements seront supprimés. Vous devrez autoriser à nouveau ce client pour le reconnecter.",
         "confirm": "Déconnecter",
         "cancel": "Annuler"
       }

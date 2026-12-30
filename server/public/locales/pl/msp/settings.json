@@ -6049,7 +6049,7 @@
       },
       "dialog": {
         "title": "Odłącz klienta",
-        "message": "Czy chcesz odłączyć klienta „{{name}}”? Natychmiast utraci dostęp i przed ponownym połączeniem będzie wymagać ponownej autoryzacji.",
+        "message": "Odłączyć klienta „{{name}}”? Natychmiast straci dostęp, a jego subskrypcje zdarzeń zostaną usunięte. Ponowne połączenie wymaga ponownej autoryzacji.",
         "confirm": "Odłącz",
         "cancel": "Anuluj"
       }

@@ -6019,7 +6019,7 @@
       },
       "dialog": {
         "title": "Disconnetti client",
-        "message": "Vuoi disconnettere \"{{name}}\"? Perderà immediatamente l’accesso e dovrà essere autorizzato di nuovo per riconnettersi.",
+        "message": "Disconnettere «{{name}}»? L’accesso verrà revocato immediatamente e le sottoscrizioni agli eventi del client verranno eliminate. Per riconnetterlo dovrai autorizzarlo di nuovo.",
         "confirm": "Disconnetti",
         "cancel": "Annulla"
       }

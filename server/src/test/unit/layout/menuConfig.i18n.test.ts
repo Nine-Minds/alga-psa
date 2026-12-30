@@ -137,6 +137,7 @@ describe('menuConfig i18n metadata', () => {
       'settings.tabs.language',
       'settings.tabs.appearance',
       'settings.tabs.clientPortal',
+      'settings.tabs.mcp',
       'settings.tabs.license',
       'settings.tabs.ticketing',
       'settings.tabs.tags',

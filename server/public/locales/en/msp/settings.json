@@ -6019,7 +6019,7 @@
       },
       "dialog": {
         "title": "Disconnect client",
-        "message": "Disconnect \"{{name}}\"? It will lose access immediately and need to be re-authorized to reconnect.",
+        "message": "Disconnect \"{{name}}\"? This immediately revokes access and deletes its event subscriptions. You will need to authorize it again to reconnect.",
         "confirm": "Disconnect",
         "cancel": "Cancel"
       }

@@ -6,6 +6,7 @@
       "security": "Säkerhet",
       "sso": "Enkel inloggning",
       "apiKeys": "API-nycklar",
+      "mcpConnections": "MCP-anslutningar",
       "notifications": "Aviseringar",
       "calendar": "Kalender",
       "keyboardShortcuts": "Tangentbordsgenvägar",

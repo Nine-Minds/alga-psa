@@ -6,6 +6,7 @@
       "security": "Sekuriteit",
       "sso": "Enkelaanmelding",
       "apiKeys": "API-sleutels",
+      "mcpConnections": "MCP-verbindings",
       "notifications": "Kennisgewings",
       "calendar": "Kalender",
       "keyboardShortcuts": "Sleutelbordkortpaaie",

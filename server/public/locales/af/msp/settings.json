@@ -6019,7 +6019,7 @@
       },
       "dialog": {
         "title": "Ontkoppel kliënt",
-        "message": "Ontkoppel “{{name}}”? Toegang verval onmiddellik en nuwe magtiging is nodig om weer te koppel.",
+        "message": "Ontkoppel “{{name}}”? Toegang verval onmiddellik en die kliënt se gebeurtenisintekeninge word uitgevee. U moet weer magtiging gee om weer te koppel.",
         "confirm": "Ontkoppel",
         "cancel": "Kanselleer"
       }
