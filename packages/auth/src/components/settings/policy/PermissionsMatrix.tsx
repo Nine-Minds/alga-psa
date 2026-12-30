@@ -4,9 +4,11 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
-import { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useAddressView } from '@alga-psa/ui/hooks/useAddressView';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import ViewSwitcher, { ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
@@ -81,10 +83,8 @@ export default function PermissionsMatrix() {
   tRef.current = t;
   const [permissions, setPermissions] = useState<IPermission[]>([]);
   const [roles, setRoles] = useState<IRole[]>([]);
-  const [selectedRole, setSelectedRole] = useState<string>('all');
   const [rolePermissions, setRolePermissions] = useState<string[]>([]);
-  const [viewMode, setViewMode] = useState<ViewMode>('msp');
-  const [selectedResource, setSelectedResource] = useState<string>('all');
+  const [viewMode, setViewMode] = useAddressView<ViewMode>('perms.view', ['msp', 'client']);
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
   const [isUpdating, setIsUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -134,12 +134,6 @@ export default function PermissionsMatrix() {
     fetchRoles();
   }, [fetchPermissions, fetchRoles]);
 
-  useEffect(() => {
-    if (selectedRole && selectedRole !== 'all') {
-      fetchRolePermissions(selectedRole);
-    }
-  }, [selectedRole, fetchRolePermissions]);
-
   // Filter permissions by view mode
   const filteredPermissions = useMemo(() => {
     return permissions.filter(p => viewMode === 'msp' ? p.msp : p.client);
@@ -151,6 +145,52 @@ export default function PermissionsMatrix() {
       .filter(r => viewMode === 'msp' ? r.msp : r.client)
       .sort((a, b) => a.role_name.localeCompare(b.role_name));
   }, [roles, viewMode]);
+
+  const list = useListController({
+    id: 'permissions',
+    filters: [
+      selectFilter({
+        key: 'role',
+        name: t('permissions.columns.role', { defaultValue: 'Role' }),
+        options: [
+          { value: 'all', label: t('permissions.filters.allRoles', { defaultValue: 'All roles' }) },
+          ...filteredRoles.map(role => ({
+            value: role.role_id,
+            label: isManagedRole(role) ? `${role.role_name} · ${t('managedRole.badge')}` : role.role_name
+          })),
+        ],
+        all: 'all',
+        optionsLoadLater: true,
+      }),
+      selectFilter({
+        key: 'resource',
+        name: t('permissions.columns.resource', { defaultValue: 'Resource' }),
+        options: [
+          { value: 'all', label: t('permissions.filters.allResources', { defaultValue: 'All resources' }) },
+          ...Array.from(new Set(filteredPermissions.map(p => p.resource))).sort()
+            .map(resource => ({ value: resource, label: resourceLabel(resource) })),
+        ],
+        all: 'all',
+        optionsLoadLater: true,
+      }),
+    ],
+    address: { prefix: 'perms.' },
+  });
+  const { resource: selectedResource, role } = list.query.values;
+  // The address may name a role that is gone, not loaded yet or of the other view. The matrix must
+  // never edit a role that the role control does not name.
+  const selectedRole = filteredRoles.some(r => r.role_id === role) ? role : 'all';
+
+  const showView = (view: ViewMode) => {
+    setViewMode(view);
+    if (!roles.some(r => r.role_id === role && r[view])) list.setFilter('role', 'all');
+  };
+
+  useEffect(() => {
+    if (selectedRole && selectedRole !== 'all') {
+      fetchRolePermissions(selectedRole);
+    }
+  }, [selectedRole, fetchRolePermissions]);
 
   const roleIsManaged = useCallback(
     (roleId: string) => roles.some(r => r.role_id === roleId && isManagedRole(r)),
@@ -197,22 +237,6 @@ export default function PermissionsMatrix() {
       fetchAllRolePermissions();
     }
   }, [filteredRoles, fetchAllRolePermissions]);
-
-  // Get unique resources for dropdown
-  const resourceOptions = useMemo((): SelectOption[] => {
-    const resources = new Set<string>();
-    filteredPermissions.forEach(p => resources.add(p.resource));
-    
-    const sortedResources = Array.from(resources).sort();
-    
-    return [
-      { value: 'all', label: t('permissions.filters.allResources', { defaultValue: 'All resources' }) },
-      ...sortedResources.map(resource => ({
-        value: resource,
-        label: resourceLabel(resource)
-      }))
-    ];
-  }, [filteredPermissions, resourceLabel, t]);
 
   // Create permission rows (one per resource)
   const permissionRows = useMemo((): PermissionRow[] => {
@@ -581,6 +605,7 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.create', { defaultValue: 'Create' }),
       dataIndex: 'create',
+      keep: 2,
       width: '10%',
       minWidth: '84px',
       render: (value: IPermission | undefined) => (
@@ -592,6 +617,7 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.read', { defaultValue: 'Read' }),
       dataIndex: 'read',
+      keep: 1,
       width: '10%',
       minWidth: '84px',
       render: (value: IPermission | undefined) => (
@@ -603,6 +629,7 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.update', { defaultValue: 'Update' }),
       dataIndex: 'update',
+      keep: 3,
       width: '10%',
       minWidth: '84px',
       render: (value: IPermission | undefined) => (
@@ -614,6 +641,7 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.delete', { defaultValue: 'Delete' }),
       dataIndex: 'delete',
+      keep: 4,
       width: '10%',
       minWidth: '84px',
       render: (value: IPermission | undefined) => (
@@ -625,6 +653,7 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.specialActions', { defaultValue: 'Special actions' }),
       dataIndex: 'specialActions',
+      keep: 5,
       width: '30%',
       minWidth: '160px',
       render: (value: IPermission[], record: PermissionRow) => {
@@ -680,6 +709,7 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.create', { defaultValue: 'Create' }),
       dataIndex: 'create',
+      keep: 2,
       width: '10%',
       minWidth: '84px',
       render: (value: IPermission | undefined, record: RolePermissionRow) => (
@@ -691,6 +721,7 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.read', { defaultValue: 'Read' }),
       dataIndex: 'read',
+      keep: 1,
       width: '10%',
       minWidth: '84px',
       render: (value: IPermission | undefined, record: RolePermissionRow) => (
@@ -702,6 +733,7 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.update', { defaultValue: 'Update' }),
       dataIndex: 'update',
+      keep: 3,
       width: '10%',
       minWidth: '84px',
       render: (value: IPermission | undefined, record: RolePermissionRow) => (
@@ -713,6 +745,7 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.delete', { defaultValue: 'Delete' }),
       dataIndex: 'delete',
+      keep: 4,
       width: '10%',
       minWidth: '84px',
       render: (value: IPermission | undefined, record: RolePermissionRow) => (
@@ -724,6 +757,7 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.specialActions', { defaultValue: 'Special actions' }),
       dataIndex: 'specialActions',
+      keep: 5,
       width: '30%',
       minWidth: '160px',
       render: (value: IPermission[], record: RolePermissionRow) => {
@@ -765,41 +799,18 @@ export default function PermissionsMatrix() {
 
   return (
     <SettingsSection
+      wide
       title={t('permissions.title', { defaultValue: 'Manage permissions' })}
       description={t('permissions.description', { defaultValue: 'Configure access permissions for different roles and resources' })}
       actions={(
         <ViewSwitcher
           currentView={viewMode}
-          onChange={setViewMode}
+          onChange={showView}
           options={buildViewOptions(t)}
         />
       )}
     >
-      <SettingsRow>
-        {/* Role Selector */}
-        <CustomSelect
-          value={selectedRole}
-          onValueChange={setSelectedRole}
-          options={[
-            { value: 'all', label: t('permissions.filters.allRoles', { defaultValue: 'All roles' }) },
-            ...filteredRoles.map(role => ({
-              value: role.role_id,
-              label: isManagedRole(role) ? `${role.role_name} · ${t('managedRole.badge')}` : role.role_name
-            }))
-          ]}
-          placeholder={t('permissions.filters.selectRole', { defaultValue: 'Select a role' })}
-        />
-        {/* Resource Filter */}
-        <CustomSelect
-          value={selectedResource}
-          onValueChange={setSelectedResource}
-          options={resourceOptions}
-          placeholder={t('permissions.filters.filterByResource', { defaultValue: 'Filter by resource' })}
-          customStyles={{
-            content: 'max-h-[256px]'
-          }}
-        />
-      </SettingsRow>
+      <ListFilterToolbar controller={list} />
 
       {/* A capability-owned role is inspected here, never edited. */}
       {selectedManagedRole && <ManagedRoleNotice role={selectedManagedRole} roleName={selectedManagedRole.role_name} />}

@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Label } from '@alga-psa/ui/components/Label';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { ICreditTracking } from '@alga-psa/types';
@@ -53,7 +53,9 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
   const failedToLoadCredits = t('application.failedToLoadCredits', { defaultValue: 'Failed to load available credits' });
   const [availableCredits, setAvailableCredits] = useState<ICreditTracking[]>([]);
   const [selectedCreditId, setSelectedCreditId] = useState<string>('');
-  const [applicationAmount, setApplicationAmount] = useState<number>(0);
+  // In minor units; undefined while the field is empty.
+  const [enteredAmount, setApplicationAmount] = useState<number | undefined>();
+  const applicationAmount = enteredAmount ?? 0;
   const [loading, setLoading] = useState<boolean>(true);
   const [applying, setApplying] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -148,6 +150,9 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
   const invoiceLimit = protectedListing ? wholeMinorUnits(remainingInvoiceAmount ?? invoiceAmount) : invoiceAmount;
   const selectedCredit = availableCredits.find(credit => credit.credit_id === selectedCreditId);
   const protectedMaxAmount = Math.min(invoiceLimit, wholeMinorUnits(selectedCredit?.remaining_amount ?? 0));
+  const maxAmount = protectedListing
+    ? protectedMaxAmount
+    : Math.min(invoiceAmount || Infinity, selectedCredit?.remaining_amount ?? Infinity);
   const canApply = protectedListing
     ? !loading && Boolean(selectedCredit) && Number.isSafeInteger(applicationAmount) &&
       applicationAmount > 0 && applicationAmount <= protectedMaxAmount
@@ -158,24 +163,6 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
     setApplicationAmount(protectedListing
       ? Math.min(invoiceLimit, wholeMinorUnits(credit.remaining_amount))
       : Math.min(invoiceAmount || credit.remaining_amount, credit.remaining_amount));
-  };
-
-  const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (protectedListing) {
-      const value = e.target.valueAsNumber;
-      setApplicationAmount(Number.isSafeInteger(value) && value > 0 ? Math.min(value, protectedMaxAmount) : 0);
-      return;
-    }
-
-    const value = parseFloat(e.target.value);
-    if (isNaN(value)) {
-      setApplicationAmount(0);
-    } else if (selectedCredit) {
-      const maxAmount = invoiceAmount
-        ? Math.min(invoiceAmount, selectedCredit.remaining_amount)
-        : selectedCredit.remaining_amount;
-      setApplicationAmount(Math.min(value, maxAmount));
-    }
   };
 
   const handleApplyCredit = async () => {
@@ -222,11 +209,13 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
     {
       title: t('columns.created', { defaultValue: 'Created' }),
       dataIndex: 'created_at',
+      keep: 2,
       render: (value: string) => formatDateOnly(new Date(value))
     },
     {
       title: t('columns.expiration', { defaultValue: 'Expiration' }),
       dataIndex: 'expiration_date',
+      keep: 1,
       render: (value: string | undefined, record: ICreditTracking) => (
         <div className="flex items-center">
           {value ? (
@@ -247,6 +236,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
     {
       title: t('columns.select', { defaultValue: 'Select' }),
       dataIndex: 'credit_id',
+      keep: 'always' as const,
       render: (value: string, record: ICreditTracking) => (
         <Button
           id={`select-credit-${value}`}
@@ -326,16 +316,14 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
               <Label htmlFor="amount-input">
                 {t('application.amountToApply', { defaultValue: 'Amount to apply' })}
               </Label>
-              <Input
+              <NumericInput
                 id="amount-input"
-                type="number"
-                min={protectedListing ? 1 : 0}
-                max={protectedListing ? protectedMaxAmount : undefined}
-                step={protectedListing ? 1 : 0.01}
-                value={applicationAmount}
-                onChange={handleAmountChange}
                 disabled={protectedListing ? loading || applying || protectedMaxAmount === 0 : !selectedCreditId}
                 className="w-full"
+                maxDecimals={protectedListing ? 0 : 2}
+                max={maxAmount}
+                value={enteredAmount}
+                onChange={setApplicationAmount}
               />
               <p className="text-xs text-muted-foreground">
                 {creditOrder === 'oldest_first'

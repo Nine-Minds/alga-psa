@@ -172,7 +172,7 @@ const WITHHELD: ReadonlyArray<{ group: WithheldAuditGroup; tables?: readonly str
   { group: 'accounting_reads', operations: /^ACCOUNTING_CATALOG_READ$/ },
   { group: 'shared_work', tables: ['tickets', 'project_tasks', 'co_managed_ticket_references', 'co_managed_project_task_references'] },
   { group: 'shared_work', operations: /^co_managed_/ },
-  { group: 'other', operations: /^contact_group_(?:deleted|removed_on_client_change)$/ },
+  { group: 'other', operations: /^contact_group_(?:default_changed|deleted|removed_on_client_change)$/ },
 ];
 
 /** What the import of an earlier package wrote. The entry it holds is judged by its own operation. */

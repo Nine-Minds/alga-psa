@@ -92,7 +92,6 @@
       "allTypes": "Alla typer",
       "allStatuses": "Alla statusar"
     },
-    "clearFilters": "Rensa filter",
     "columns": {
       "name": "Namn",
       "type": "Typ",
@@ -103,7 +102,7 @@
     },
     "notAvailable": "Saknas",
     "detailsTitle": "Enhetsdetaljer",
-    "createTicket": "Skapa ärende",
+    "createTicket": "Lägg till ärende",
     "createTicketForDevice": "Skapa ett ärende för den här enheten",
     "rowActionsLabel": "Radåtgärder",
     "loadFailed": "Det gick inte att läsa in enheterna"
@@ -311,7 +310,7 @@
     },
     "quickActions": {
       "title": "Snabbåtgärder",
-      "createTicket": "Skapa ärende",
+      "createTicket": "Nytt ärende",
       "requestAppointment": "Begär bokning",
       "viewLatestInvoice": "Visa senaste fakturan",
       "newServiceRequest": "Ny tjänsteförfrågan",
@@ -970,6 +969,7 @@
       "title": "Användarhantering",
       "searchUsers": "Sök användare",
       "addNewUser": "Lägg till ny användare",
+      "newUser": "Ny användare",
       "addUser": "Lägg till användare",
       "editUser": "Redigera användare",
       "removeUser": "Ta bort användare",
@@ -1126,6 +1126,7 @@
       "deleteSharedRequestsNote": "Medlemmarna ser inte längre varandras tjänsteförfrågningar, om ingen annan grupp delar dem.",
       "deleteAllRequestsNote": "Medlemmarna ser då bara sina egna tjänsteförfrågningar och de från medarbetare som rapporterar till dem, om ingen annan grupp delar fler.",
       "deleteForms": "Formulär för tjänstebegäran som erbjuds gruppen: {{count}}. Gruppen tas bort från dem.",
+      "deleteDefault": "Det här är standardgruppen för nya ärenden. Nya ärenden delas därefter inte längre automatiskt med någon grupp.",
       "deleteTickets": "Ärenden som delas med gruppen: {{count}}. Gruppen tas bort från dem.",
       "showMembers": "Visa medlemmar",
       "hideMembers": "Dölj medlemmar",
@@ -1206,21 +1207,11 @@
     "needsAttention": "Kräver åtgärd ({{count}})",
     "lowPriority": "Låg prioritet ({{count}})",
     "filters": {
-      "title": "Filtrera aviseringar",
-      "description": "Välj kriterier för att filtrera aviseringsaktiviteter.",
-      "statusLabel": "Status",
-      "unreadOnly": "Endast olästa",
-      "showRead": "Visa lästa",
       "categoryLabel": "Kategori",
       "allCategories": "Alla kategorier",
-      "categoryPlaceholder": "Välj kategori…",
       "dateRangeLabel": "Datumintervall",
       "priorityLabel": "Prioritet",
-      "allPriorities": "Alla prioriteter",
-      "priorityPlaceholder": "Välj prioritet…",
-      "reset": "Återställ",
-      "cancel": "Avbryt",
-      "apply": "Tillämpa filter"
+      "allPriorities": "Alla prioriteter"
     },
     "card": {
       "unread": "Oläst",

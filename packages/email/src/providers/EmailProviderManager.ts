@@ -2,6 +2,7 @@
  * Email Provider Manager - Handles email provider configuration and sending
  */
 
+import type { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { findProviderSecretMismatch, normalizeProviderSecretAliases, SECRET_IDENTITY_MISMATCH_MESSAGE } from '@alga-psa/core/providerConnectionIdentity';
@@ -30,16 +31,7 @@ export class EmailProviderManager implements IEmailProviderManager {
 
   async initialize(tenantSettings: TenantEmailSettings): Promise<void> {
     const tenantId = tenantSettings.tenantId;
-    const secretMismatch = findProviderSecretMismatch(tenantSettings);
-    if (secretMismatch) {
-      throw new EmailProviderError(
-        SECRET_IDENTITY_MISMATCH_MESSAGE,
-        secretMismatch.providerId ?? secretMismatch.providerType,
-        secretMismatch.providerType,
-        false,
-        'SECRET_IDENTITY_MISMATCH',
-      );
-    }
+    this.assertProviderSecretsMatch(tenantSettings);
     logger.info(`[EmailProviderManager] Initializing for tenant: ${tenantId}`);
     
     this.tenantSettings.set(tenantId, tenantSettings);
@@ -255,20 +247,43 @@ export class EmailProviderManager implements IEmailProviderManager {
     logger.info(`[EmailProviderManager] Updated settings for tenant: ${tenantId}`);
   }
 
+  /** Check a selected, configured transport without initializing it or opening a connection. */
+  async validateConfiguredTransport(
+    settings: TenantEmailSettings, config: EmailProviderConfig, providerId: string | undefined, db: Knex,
+  ): Promise<void> {
+    this.assertProviderSecretsMatch(settings);
+    const resolved = await this.resolveProviderConfig(settings.tenantId, config, providerId, db);
+    const provider = await this.createProvider(config);
+    provider.validateConfiguration(resolved);
+  }
+
+  private assertProviderSecretsMatch(tenantSettings: TenantEmailSettings): void {
+    const secretMismatch = findProviderSecretMismatch(tenantSettings);
+    if (secretMismatch) {
+      throw new EmailProviderError(
+        SECRET_IDENTITY_MISMATCH_MESSAGE,
+        secretMismatch.providerId ?? secretMismatch.providerType,
+        secretMismatch.providerType,
+        false,
+        'SECRET_IDENTITY_MISMATCH',
+      );
+    }
+  }
+
   /**
    * Resolve the runtime config for a saved provider config using the same
    * secret/vendor lookups as real sending (Microsoft inbound provider binding,
    * Resend secret fallback). Exposed so diagnostics dispatch through production
    * selection instead of re-deriving it.
    */
-  public async resolveProviderConfig(tenantId: string, config: EmailProviderConfig, providerId?: string): Promise<Record<string, any>> {
+  public async resolveProviderConfig(tenantId: string, config: EmailProviderConfig, providerId?: string, db?: Knex): Promise<Record<string, any>> {
     const rawConfig = typeof config.config === 'object' && config.config !== null ? config.config : {};
     const originalConfig = config.providerType === 'resend'
       ? normalizeProviderSecretAliases(rawConfig, config.providerType)
       : rawConfig;
 
     if (config.providerType === 'microsoft') {
-      return this.resolveMicrosoftProviderConfig(tenantId, config, providerId ?? config.providerId);
+      return this.resolveMicrosoftProviderConfig(tenantId, config, providerId ?? config.providerId, db);
     }
 
     if (config.providerType !== 'resend' && config.providerType !== 'smtp') {
@@ -303,10 +318,11 @@ export class EmailProviderManager implements IEmailProviderManager {
   private async resolveMicrosoftProviderConfig(
     tenantId: string,
     config: EmailProviderConfig,
-    providerId: string
+    providerId: string,
+    connection?: Knex,
   ): Promise<Record<string, any>> {
     const requestedProviderId = providerId;
-    const knex = await getConnection(tenantId);
+    const knex = connection ?? await getConnection(tenantId);
     const db = tenantDb(knex, tenantId);
     const provider = await db.table('email_providers')
       .where({ id: requestedProviderId, provider_type: 'microsoft' })
@@ -426,7 +442,7 @@ export class EmailProviderManager implements IEmailProviderManager {
     return `system:${tenantId}`;
   }
 
-  private async createProvider(config: EmailProviderConfig): Promise<IEmailProvider> {
+  private async createProvider(config: EmailProviderConfig) {
     // Dynamic provider creation based on type
     switch (config.providerType) {
       case 'smtp':

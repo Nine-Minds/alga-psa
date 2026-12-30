@@ -62,7 +62,8 @@
     },
     "filters": {
       "searchPlaceholder": "Fournisseurs de recherche...",
-      "allProviders": "Tous les fournisseurs"
+      "allProviders": "Tous les fournisseurs",
+      "providerType": "Type de fournisseur"
     },
     "actions": {
       "refresh": "Rafraîchir"
@@ -981,7 +982,7 @@
   },
   "inboundRules": {
     "actions": {
-      "addRule": "Ajouter une règle",
+      "addRule": "Nouvelle règle",
       "aiClassify": "Classer avec l'IA",
       "aiClassifyUpsell": "Nécessite le module complémentaire Assistant IA",
       "extractAssign": "Attribuer le client à partir du texte extrait",
@@ -1217,8 +1218,7 @@
       "allMailboxes": "Toutes les boîtes",
       "allReasons": "Tous les motifs",
       "allStatuses": "Tous les statuts",
-      "ticket": "Filtré sur un ticket",
-      "clearTicket": "Afficher tous les tickets"
+      "ticket": "Filtré sur un ticket"
     },
     "status": {
       "open": "Ouvert",

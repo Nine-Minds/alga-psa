@@ -76,7 +76,6 @@
       "allTypes": "Todos os tipos",
       "allStatuses": "Todos os status"
     },
-    "clearFilters": "Limpar filtros",
     "columns": {
       "name": "Nome",
       "type": "Tipo",
@@ -87,7 +86,7 @@
     },
     "notAvailable": "N/D",
     "detailsTitle": "Detalhes do recurso",
-    "createTicket": "Criar ticket",
+    "createTicket": "Adicionar ticket",
     "createTicketForDevice": "Crie um ticket para este dispositivo",
     "rowActionsLabel": "Ações de linha",
     "loadFailed": "Falha ao carregar os dispositivos"
@@ -295,7 +294,7 @@
     },
     "quickActions": {
       "title": "Ações rápidas",
-      "createTicket": "Criar ticket",
+      "createTicket": "Novo ticket",
       "requestAppointment": "Solicitar agendamento",
       "viewLatestInvoice": "Ver última fatura",
       "newServiceRequest": "Nova solicitação de serviço",
@@ -954,6 +953,7 @@
       "title": "Gerenciamento de usuários",
       "searchUsers": "Pesquisar usuários",
       "addNewUser": "Adicionar novo usuário",
+      "newUser": "Novo usuário",
       "addUser": "Adicionar usuário",
       "editUser": "Editar usuário",
       "removeUser": "Remover usuário",
@@ -1110,6 +1110,7 @@
       "deleteSharedRequestsNote": "Os membros deixam de ver as solicitações de serviço uns dos outros, a menos que outro grupo as compartilhe.",
       "deleteAllRequestsNote": "Os membros passam a ver somente as próprias solicitações de serviço e as de seus subordinados, a menos que outro grupo compartilhe mais.",
       "deleteForms": "Formulários de solicitação de serviço oferecidos a este grupo: {{count}}. O grupo é removido deles.",
+      "deleteDefault": "Este é o grupo padrão para novos tickets. Depois disso, eles deixarão de ser compartilhados automaticamente com um grupo.",
       "deleteTickets": "Tickets compartilhados com este grupo: {{count}}. O grupo é removido deles.",
       "showMembers": "Mostrar membros",
       "hideMembers": "Ocultar membros",
@@ -1190,21 +1191,11 @@
     "needsAttention": "Requer atenção ({{count}})",
     "lowPriority": "Prioridade baixa ({{count}})",
     "filters": {
-      "title": "Filtrar notificações",
-      "description": "Selecione critérios para filtrar as atividades de notificação.",
-      "statusLabel": "Status",
-      "unreadOnly": "Somente não lidas",
-      "showRead": "Mostrar lidas",
       "categoryLabel": "Categoria",
       "allCategories": "Todas as categorias",
-      "categoryPlaceholder": "Selecione uma categoria...",
       "dateRangeLabel": "Intervalo de datas",
       "priorityLabel": "Prioridade",
-      "allPriorities": "Todas as prioridades",
-      "priorityPlaceholder": "Selecione uma prioridade...",
-      "reset": "Redefinir",
-      "cancel": "Cancelar",
-      "apply": "Aplicar filtros"
+      "allPriorities": "Todas as prioridades"
     },
     "card": {
       "unread": "Não lida",

@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
@@ -60,22 +61,26 @@ export function ContentLibrary({
     {
       title: t('marketing.content.columns.campaign', 'Campaign'),
       dataIndex: 'campaign_id',
+      keep: 1,
       render: (value: string | null) => campaignName(value),
     },
     {
       title: t('marketing.content.columns.variants', 'Variants'),
       dataIndex: 'channel_variants',
+      keep: 2,
       sortable: false,
       render: (value: Record<string, string>) => Object.keys(value ?? {}).length,
     },
     {
       title: t('marketing.content.columns.updated', 'Updated'),
       dataIndex: 'updated_at',
+      keep: 3,
       render: (value: string) => formatDate(value),
     },
     {
       title: t('marketing.content.columns.actions', 'Actions'),
       dataIndex: 'content_id',
+      keep: 'always',
       sortable: false,
       render: (_value: string, record: IMarketingContent) => (
         <div className="flex items-center gap-1.5">
@@ -110,16 +115,15 @@ export function ContentLibrary({
       <ListPageHeading
         title={t('marketing.content.title', 'Content')}
         actions={
-          <Button
+          <CreateButton
             id="marketing-content-new"
             type="button"
             onClick={() => {
               setEditorFor(null);
               setEditorOpen(true);
             }}
-          >
-            {t('marketing.content.new', 'New content')}
-          </Button>
+            label={t('marketing.content.new', 'New content')}
+          />
         }
       />
 
@@ -132,7 +136,7 @@ export function ContentLibrary({
             'Write the posts you want to publish, then schedule them from the Posts page.'
           )}
           action={
-            <Button
+            <CreateButton
               id="marketing-content-empty-new"
               type="button"
               size="sm"
@@ -140,9 +144,8 @@ export function ContentLibrary({
                 setEditorFor(null);
                 setEditorOpen(true);
               }}
-            >
-              {t('marketing.content.new', 'New content')}
-            </Button>
+              label={t('marketing.content.new', 'New content')}
+            />
           }
         />
       ) : (

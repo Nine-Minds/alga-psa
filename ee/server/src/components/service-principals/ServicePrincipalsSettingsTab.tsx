@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
@@ -131,6 +132,7 @@ export function ServicePrincipalsSettingsTab() {
       {
         title: t('servicePrincipals.columns.kind', { defaultValue: 'Type' }),
         dataIndex: 'kind',
+        keep: 4,
         minWidth: '100px',
         render: (value: ServicePrincipalRow['kind']) => (
           <Badge variant={value === 'mcp_agent' ? 'info' : 'default-muted'}>
@@ -143,6 +145,7 @@ export function ServicePrincipalsSettingsTab() {
       {
         title: t('servicePrincipals.columns.allowActAs', { defaultValue: 'Act-as' }),
         dataIndex: 'allow_act_as',
+        keep: 5,
         minWidth: '80px',
         render: (value: boolean) =>
           value
@@ -152,6 +155,7 @@ export function ServicePrincipalsSettingsTab() {
       {
         title: t('servicePrincipals.columns.status', { defaultValue: 'Status' }),
         dataIndex: 'is_inactive',
+        keep: 1,
         minWidth: '140px',
         render: (_: boolean, record) => (
           <div className="flex items-center gap-2">
@@ -175,18 +179,21 @@ export function ServicePrincipalsSettingsTab() {
       {
         title: t('servicePrincipals.columns.roles', { defaultValue: 'Roles' }),
         dataIndex: 'role_names',
+        keep: 2,
         minWidth: '120px',
         render: (value: string[]) => (value.length ? value.join(', ') : '—'),
       },
       {
         title: t('servicePrincipals.columns.keys', { defaultValue: 'Active keys' }),
         dataIndex: 'active_key_count',
+        keep: 3,
         minWidth: '90px',
         render: (value: number) => value,
       },
       {
         title: t('servicePrincipals.columns.lastUsed', { defaultValue: 'Last used' }),
         dataIndex: 'last_used_at',
+        keep: 6,
         minWidth: '100px',
         render: (value: string | null) =>
           value ? formatDate(new Date(value)) : t('servicePrincipals.keys.never', { defaultValue: 'Never' }),
@@ -194,12 +201,14 @@ export function ServicePrincipalsSettingsTab() {
       {
         title: t('servicePrincipals.columns.createdBy', { defaultValue: 'Created by' }),
         dataIndex: 'created_by_name',
+        keep: 7,
         minWidth: '110px',
         render: (value: string | null) => value ?? '—',
       },
       {
         title: t('servicePrincipals.columns.actions', { defaultValue: 'Actions' }),
         dataIndex: 'user_id',
+        keep: 'always',
         minWidth: '215px',
         sortable: false,
         render: (_: string, record) => (
@@ -305,13 +314,12 @@ export function ServicePrincipalsSettingsTab() {
       <DataTable id="service-principals-table" data={activeRows} columns={columns} pagination={false} />
       {hasPro && (
         <SettingsRow>
-          <Button
+          <CreateButton
             id="service-principal-new"
             disabled={!canCreate}
             onClick={() => setDialog({ open: true, principal: null })}
-          >
-            {t('servicePrincipals.actions.new', { defaultValue: 'New service principal' })}
-          </Button>
+            label={t('servicePrincipals.actions.new', { defaultValue: 'New service principal' })}
+          />
         </SettingsRow>
       )}
 

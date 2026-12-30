@@ -28,11 +28,13 @@ import type React from 'react';
 import type { CommentAudience, ITicket, TicketTimeEntriesSummary, WorkItemType } from '@alga-psa/types';
 import type { BackToKey } from '@alga-psa/ui/components/BackNav';
 import type {
+  canReadTicketConversationAnchor,
   getTicketConversationAttention,
   acknowledgeTicketConversationMessages,
   setTicketConversationFollowing,
   setTicketConversationStatus,
   createTicketConversation,
+  getTicketConversationActivity,
   getTicketConversation,
   getTicketConversationCreationAudiences,
   listTicketConversations,
@@ -229,7 +231,7 @@ export interface TicketCapabilities {
   sla: boolean;
   /** Duplicate ticket button. */
   duplicate: boolean;
-  /** "Create template from ticket" menu. */
+  /** "New template from ticket" menu. */
   createTemplate: boolean;
   /** "Create workflow from ticket" menu entry (the injected `renderCreateWorkflowFromTicket` node). */
   createWorkflow: boolean;
@@ -732,6 +734,8 @@ export interface TicketResponsibilityMethods {
  * conversations surface, so non-native sources omit this group.
  */
 export interface TicketNamedConversationMethods {
+  canReadTicketConversationAnchor: typeof canReadTicketConversationAnchor;
+  getTicketConversationActivity: typeof getTicketConversationActivity;
   getTicketConversationAttention: typeof getTicketConversationAttention;
   acknowledgeTicketConversationMessages: typeof acknowledgeTicketConversationMessages;
   setTicketConversationFollowing: typeof setTicketConversationFollowing;

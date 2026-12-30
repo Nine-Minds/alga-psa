@@ -162,26 +162,22 @@
     }
   },
   "createNew": "Skapa nytt ärende",
-  "createButton": "Skapa supportärende",
+  "createButton": "Nytt supportärende",
   "viewAll": "Visa alla ärenden",
   "myTickets": "Mina ärenden",
-  "resetFilters": "Återställ",
   "filters": {
     "allStatuses": "Alla statusar",
     "allClients": "Alla kunder",
     "unknownClient": "Okänd kund",
     "unknownContactGroup": "Okänd grupp",
-    "allTickets": "Alla ärenden",
     "sharedWithMyGroups": "Delade med mina grupper",
     "allOpen": "Alla öppna ärenden",
     "allClosed": "Alla stängda ärenden",
     "allPriorities": "Alla prioriteter",
     "search": "Sök i ärenden och kommentarer…",
-    "button": "Filter",
     "unassigned": "Ej tilldelat",
     "me": "Jag",
     "category": "Filtrera efter kategori",
-    "removeFilterChip": "Ta bort filter: {{label}}",
     "assignee": "Ansvarig",
     "allAssignees": "Alla ansvariga",
     "responseState": "Svarsstatus",
@@ -218,8 +214,7 @@
     "droppedFromLink": "Vissa filter i den här länken är ogiltiga och ignorerades.",
     "clearFilters": "Rensa filter",
     "location": "Plats",
-    "requesterLocation": "Beställarens plats",
-    "selectStatus": "Välj status"
+    "requesterLocation": "Beställarens plats"
   },
   "create": {
     "title": "Skapa supportärende",
@@ -364,8 +359,8 @@
     "rowActions": "Åtgärder",
     "openMenu": "Öppna meny",
     "moreActions": "Fler åtgärder",
-    "createTemplate": "Skapa mall från ärende",
-    "createWorkflowFromTicket": "Skapa arbetsflöde från ärende",
+    "createTemplate": "Ny mall från ärende",
+    "createWorkflowFromTicket": "Nytt arbetsflöde från ärende",
     "printWorkTag": "Skriv ut arbetsetikett",
     "retry": "Försök igen",
     "duplicateMultiple": "Duplicera flera gånger …",
@@ -648,7 +643,7 @@
   },
   "dashboard": {
     "title": "Ärendeöversikt",
-    "addTicket": "Lägg till ärende",
+    "addTicket": "Nytt ärende",
     "shareTooltip": "Skriv ut, importera och exportera",
     "exportCsv": "Exportera CSV",
     "bundledToggle": "Grupperade",
@@ -1330,8 +1325,8 @@
       "title": "Kategorier",
       "sectionDescription": "Sortera en tavlas ärenden efter ämne. Varje kategori hör till en tavla och kan ha underkategorier.",
       "allBoards": "Alla tavlor",
-      "filterByBoard": "Filtrera efter tavla",
       "addCategory": "Lägg till kategori",
+      "newCategory": "Ny kategori",
       "importStandardCategories": "Importera från standardkategorier",
       "copyToBoard": "Kopiera kategorier till en annan tavla",
       "copyTitle": "Kopiera kategorier till en annan tavla",
@@ -1345,7 +1340,6 @@
       "enterCategoryName": "Ange kategorinamn",
       "selectBoard": "Välj en tavla",
       "displayOrder": "Visningsordning",
-      "enterDisplayOrder": "Ange visningsordning",
       "displayOrderHelp": "Styr i vilken ordning kategorier visas i rullgardinsmenyer på hela plattformen. Lägre nummer visas först.",
       "boardChangeWarning": "Om du ändrar tavlan för den här överordnade kategorin flyttas även alla dess underkategorier till samma tavla.",
       "importTitle": "Importera standardkategorier",
@@ -1605,7 +1599,7 @@
     "placeholder": "Välj kategorier…",
     "searchPlaceholder": "Sök kategorier…",
     "noCategory": "Ingen kategori",
-    "addNew": "Lägg till ny kategori",
+    "addNew": "Ny kategori",
     "itilBadge": "ITIL",
     "categoriesCount_one": "{{count}} kategori",
     "categoriesCount_other": "{{count}} kategorier",
@@ -2048,7 +2042,7 @@
   },
   "checklist": {
     "addFailed": "Det gick inte att lägga till checklistpunkten",
-    "addItem": "Lägg till",
+    "addItem": "Lägg till punkt",
     "addItemPlaceholder": "Lägg till en checklistpunkt",
     "applyTemplate": "Tillämpa mall",
     "applyTemplateFailed": "Det gick inte att tillämpa checklistmallen",
@@ -2280,7 +2274,7 @@
       "documents": "Dokument",
       "addOrManageDocuments": "Lägg till eller hantera dokument",
       "clientVisible": "Synligt för kunden",
-      "addDocument": "Lägg till ett dokument",
+      "addDocument": "Lägg till dokument",
       "timeLoggedPerDay": "Registrerad tid per dag: {{details}}",
       "team": "Team",
       "billable": "Debiterbart",
@@ -2710,6 +2704,7 @@
         "clients": "Kunder"
       },
       "new": "Nytt återkommande ärende",
+      "add": "Lägg till återkommande ärende",
       "hasFailure": "Den senaste körningen misslyckades. Öppna den för att se varför.",
       "title": "Återkommande ärenden",
       "empty": "Inga återkommande ärenden här ännu.",
@@ -2919,7 +2914,7 @@
     "list": {
       "title": "Ärendemallar",
       "new": "Ny mall",
-      "empty": "Inga ärendemallar än. Öppna ett ärende och välj \"Skapa mall från ärende\", eller skapa en från grunden.",
+      "empty": "Inga ärendemallar än. Öppna ett ärende och välj \"Ny mall från ärende\", eller skapa en från grunden.",
       "showInactive": "Visa inaktiva",
       "deleted": "Mallen har tagits bort",
       "deleteTitle": "Ta bort mall",
@@ -2934,8 +2929,7 @@
         "schedules": "Scheman"
       },
       "deleteBlocked": "Används av {{count}} återkommande schema(n). Peka dem på en annan mall eller arkivera dem först.",
-      "allClients": "Alla kunder",
-      "clientFilter": "Alla kunder"
+      "allClients": "Alla kunder"
     },
     "status": {
       "active": "Aktiv",
@@ -3105,7 +3099,6 @@
       "new": "Nytt färdigt svar",
       "showInactive": "Visa inaktiva",
       "searchPlaceholder": "Sök på namn, kategori eller text…",
-      "searchLabel": "Sök färdiga svar",
       "allCategories": "Alla kategorier",
       "noResults": "Inga färdiga svar matchar dina filter.",
       "empty": "Inga färdiga svar ännu. Skapa ett för att återanvända det i ärendesvar.",
@@ -3439,8 +3432,7 @@
       "entryType": "Typ",
       "eventType": "Händelse",
       "source": "Källa",
-      "actorType": "Aktör",
-      "reset": "Återställ filter"
+      "actorType": "Aktör"
     },
     "columns": {
       "when": "När",
@@ -3615,6 +3607,9 @@
     "audiencesFailed": "Tillgängliga målgrupper kunde inte läsas in.",
     "loadingMessages": "Läser in meddelanden…",
     "noMessages": "Inga meddelanden än.",
+    "allActivity": "All aktivitet",
+    "reply": "Svara",
+    "messagesFailed": "Det gick inte att läsa in meddelandena.",
     "readFailed": "Den här konversationen är inte tillgänglig.",
     "choice": "{{name}} · {{kind}} · {{audience}}",
     "metadata": "{{kind}} · {{audience}}"

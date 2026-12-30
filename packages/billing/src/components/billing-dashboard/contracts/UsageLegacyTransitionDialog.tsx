@@ -198,7 +198,7 @@ export const UsageLegacyTransitionDialog: React.FC<UsageLegacyTransitionDialogPr
             <p>
               {t('contractOverview.legacyTransition.recurringSeats.manualHandoff', {
                 defaultValue:
-                  'Go to Contract lines → Create custom, choose Fixed, add this service, and select “Recurring seats/units”. Review the quantity, unit rate and billing schedule before saving. This creates a separate recurring commitment; it does not convert or close this Usage service. Coordinate its start with the end of usage billing and review outstanding usage before enabling both for the same period.',
+                  'Go to Contract lines → Add custom line, choose Fixed, add this service, and select “Recurring seats/units”. Review the quantity, unit rate and billing schedule before saving. This creates a separate recurring commitment; it does not convert or close this Usage service. Coordinate its start with the end of usage billing and review outstanding usage before enabling both for the same period.',
               })}
             </p>
           </div>

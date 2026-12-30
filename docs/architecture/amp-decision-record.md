@@ -126,6 +126,15 @@ six-entity roster above.
    not count as one of the new workspace. It is the first record type that is read page by page to disk, because a log
    outgrows the memory an export may use. Its entries are not sorted by time, which would need an index or a large sort.
 
+13. **A file whose access rule does not travel is its own table.** AMP 2.14 (2026-12-28) added
+   `protected_files` for the published files of named ticket conversations. An `attachments` row needs
+   an owner record, and an import turns it into a tenant file that any user holding its id can
+   download; a conversation's file must not become that. A protected row has no owner, and no importer
+   stages its bytes. Only a package that holds one declares 2.14.0 (`packageFormatVersion`), so
+   co-managed packages and connector packages keep 2.13.0, and an older destination refuses exactly the
+   packages it would not know how to protect. Restoring the files needs the conversations and their
+   audiences to travel first; that is a later minor.
+
 Export is served only through the capability-gated co-managed customer-admin surface (`co-managed:serves`). The
 tenant comes from the verified session. The package is written to private temporary disk and streamed from disk
 in chunks with a `Content-Length` set on the response (Next.js strips it from streamed App Route responses, so

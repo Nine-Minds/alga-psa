@@ -16,6 +16,10 @@ const mocks = vi.hoisted(() => ({
   tableProps: null as Record<string, any> | null,
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('@alga-psa/clients/actions', () => ({
   getInteractionsPage: mocks.getInteractionsPage,
   getAllInteractionTypes: mocks.getAllInteractionTypes,
@@ -43,7 +47,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
     }
     return value;
   };
-  return { useTranslation: () => ({ t }) };
+  return { useTranslation: () => ({ t }), useFormatters: () => ({ formatDate: (date: Date) => date.toISOString() }) };
 });
 vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) => <button {...props}>{children}</button>,
@@ -150,6 +154,7 @@ const clients = [{
 
 describe('OverallInteractionsFeed table', () => {
   beforeEach(() => {
+    window.history.replaceState(null, '', '/');
     mocks.tableProps = null;
     mocks.getInteractionsPage.mockReset().mockResolvedValue({
       interactions: [interaction],
@@ -193,7 +198,7 @@ describe('OverallInteractionsFeed table', () => {
     fireEvent.change(screen.getByPlaceholderText('Search interactions'), {
       target: { value: 'urgent' },
     });
-    await new Promise((resolve) => setTimeout(resolve, 350));
+    await new Promise((resolve) => setTimeout(resolve, 550));
     await waitFor(() => expect(mocks.getInteractionsPage).toHaveBeenCalledWith(
       expect.objectContaining({ search: 'urgent', page: 1, pageSize: 10 }),
     ));
@@ -243,7 +248,7 @@ describe('OverallInteractionsFeed table', () => {
 
     render(<OverallInteractionsFeed users={[]} contacts={[]} />);
     fireEvent.change(screen.getByPlaceholderText('Search interactions'), { target: { value: 'needle' } });
-    await new Promise((resolve) => setTimeout(resolve, 350));
+    await new Promise((resolve) => setTimeout(resolve, 550));
     await waitFor(() => expect(mocks.getInteractionsPage).toHaveBeenCalledWith(expect.objectContaining({
       search: 'needle', page: 1,
     })));
@@ -276,24 +281,35 @@ describe('OverallInteractionsFeed table', () => {
     expect(await screen.findByText('Follow up')).toBeTruthy();
   });
 
-  it('keeps advanced filters collapsed until the standard Filters control is opened', async () => {
+  it('puts every filter in the row and offers Reset only while one is active', async () => {
     render(<OverallInteractionsFeed users={[]} contacts={[]} />);
     await screen.findByTestId('interaction-data-table');
 
-    expect(document.getElementById('overall-interactions-expanded-filters')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
-    const expandedFilters = document.getElementById('overall-interactions-expanded-filters');
-    expect(expandedFilters).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Reset' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Reset' }).hasAttribute('disabled')).toBe(true);
-    expect(screen.getByRole('button', { name: 'Reset' }).parentElement?.className).not.toContain('col-span');
+    const filters = Array.from(document.querySelectorAll('[data-list-filter]'), (cell) => cell.getAttribute('data-list-filter'));
+    expect(filters).toEqual(['typeId', 'userId', 'clientId', 'contactId', 'statusId', 'date']);
+    expect(document.getElementById('overall-interactions-reset')).toBeDisabled();
+    fireEvent.change(screen.getByPlaceholderText('Search interactions'), { target: { value: 'urgent' } });
+    await waitFor(() => expect(document.getElementById('overall-interactions-reset')).toBeEnabled());
+    fireEvent.click(document.getElementById('overall-interactions-reset')!);
+    expect(screen.getByPlaceholderText('Search interactions')).toHaveValue('');
   });
 
-  it('restores the Add interaction action and opens the standalone quick-add dialog', async () => {
+  it('loads what the address asks for, times included', async () => {
+    window.history.replaceState(null, '', '/?clientId=client-1&statusId=status-1&date=2026-08-01T10%3A00%3A00.000Z&date=');
+    render(<OverallInteractionsFeed users={[]} contacts={[]} />);
+    await waitFor(() => expect(mocks.getInteractionsPage).toHaveBeenCalledWith(expect.objectContaining({
+      clientId: 'client-1',
+      statusId: 'status-1',
+      dateFrom: new Date('2026-08-01T10:00:00.000Z'),
+      dateTo: undefined,
+    })));
+  });
+
+  it('restores the New interaction action and opens the standalone quick-add dialog', async () => {
     render(<OverallInteractionsFeed users={[]} contacts={[]} />);
     await screen.findByTestId('interaction-data-table');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add interaction' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New interaction' }));
 
     expect(screen.getByTestId('quick-add-interaction')).toBeTruthy();
   });

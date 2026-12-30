@@ -258,7 +258,7 @@ describe('AsyncClientPicker', () => {
     const onAddNew = vi.fn();
     renderPicker({ searchClients: vi.fn(async (_p?: any) => ({ clients: mk(1), total: 1 })), onAddNew });
     open();
-    fireEvent.click(await screen.findByText('Add new client'));
+    fireEvent.click(await screen.findByText('New client'));
     expect(onAddNew).toHaveBeenCalledTimes(1);
   });
 });

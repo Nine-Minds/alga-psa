@@ -173,7 +173,7 @@ const CARRIED_BEFORE: Readonly<Record<string, string>> = {
 /** What stays at the source on purpose. */
 const LEFT_BEHIND: ReadonlyArray<readonly [reason: string, columns: Readonly<Record<string, string>>]> = [
   ['computed from a column that travels, or given here', { organizations: 'asset_prefix_normalized', contact_email_labels: 'normalized_label', contact_emails: 'normalized_email_address', contact_phone_labels: 'normalized_label',
-    contact_phones: 'normalized_phone_number', software: 'normalized_name', project_phases: 'wbs_code', projects: 'completion_timestamps wbs_code', work_items: 'status_id wbs_code', ticket_comments: 'markdown_content',
+    contact_phones: 'normalized_phone_number', software: 'normalized_name', document_folders: 'audience', project_phases: 'wbs_code', projects: 'completion_timestamps wbs_code', work_items: 'status_id wbs_code', ticket_comments: 'markdown_content',
     assets: 'asset_tag_claim_key asset_tag_legacy_exempt asset_tag_legacy_key asset_tag_managed asset_tag_normalized asset_tag_unmanaged_policy', workspaces: 'asset_tag_claims_required' }],
   ['a global row of the product, which has another identity in another installation; its name travels', { project_states: 'standard_status_id', service_types: 'standard_service_type_id', interaction_kinds: 'system_type_id',
     work_categories: 'standard_category_id', documents: 'shared_type_id' }],
@@ -319,6 +319,55 @@ describe('the details, tags and custom fields of a full transfer', { timeout: 18
     expect(scheduled).toEqual([]);
   });
 
+  it('says that a board which keeps its tickets from the default contact group arrives sharing them', async () => {
+    const source = await signUp(db, 'community', 'Private desk IT');
+    await finishTicketing(source);
+    const boards = ({ entity }: { entity?: string }) => entity === 'work_boards';
+    expect((await exportPackage(source)).record.exclusions.filter(boards)).toEqual([]);
+
+    await rows('boards', source.tenant).update({ use_client_default_contact_group: false });
+    const { record, bytes } = await exportPackage(source);
+    const said = expect.objectContaining({ code: 'DETAILS_NOT_CARRIED', entity: 'work_boards', fields: 'contact_group_sharing' });
+    expect(record.exclusions.filter(boards)).toEqual([said]);
+    const { review } = await uploadPackage(await signUp(db, 'community', 'Private desk IT, moved'), bytes);
+    expect(review.gaps.filter(boards)).toEqual([said]);
+  });
+
+  it('restores who sees a document from whether clients see it, and says that sharing with the client’s IT stays behind', async () => {
+    const source = await signUp(db, 'community', 'Shared desk IT');
+    await finishTicketing(source);
+    const document = (document_name: string, audience: string) => rows('documents', source.tenant).insert({ tenant: source.tenant, document_id: randomUUID(), document_name,
+      user_id: source.admin, created_by: source.admin, is_client_visible: audience === 'requester', audience });
+    await document('Client handbook', 'requester');
+    await document('Team runbook', 'organization_private');
+    await rows('document_folders', source.tenant).insert({ tenant: source.tenant, folder_id: randomUUID(), folder_path: '/Handbooks', folder_name: 'Handbooks',
+      is_client_visible: true, audience: 'requester' });
+    const documents = ({ entity }: { entity?: string }) => entity === 'documents';
+    // What clients see travels already, so nothing is said of it.
+    expect((await exportPackage(source)).record.exclusions.filter(documents)).toEqual([]);
+
+    await document('Firewall notes for their IT', 'shared_it');
+    const { record, bytes } = await exportPackage(source);
+    const said = expect.objectContaining({ code: 'DETAILS_NOT_CARRIED', entity: 'documents', fields: 'shared_audience' });
+    expect(record.exclusions.filter(documents)).toEqual([said]);
+    const target = await signUp(db, 'community', 'Shared desk IT, moved');
+    const { migrationJobId, review } = await uploadPackage(target, bytes);
+    expect(review.gaps.filter(documents)).toEqual([said]);
+    expect(await startTenantImport(migrationJobId, { fingerprint: review.fingerprint, acceptGaps: true, acceptReplacements: true })).toEqual({ ok: true });
+    await work();
+    expect((await rows('migration_record_outcomes', target.tenant, { action: 'failed' })).map(row => row.errors)).toEqual([]);
+
+    // The audience agrees with the client view it arrived with; a document shared with the client's IT arrives private.
+    const restored = Object.fromEntries((await rows('documents', target.tenant).whereIn('document_name', ['Client handbook', 'Team runbook', 'Firewall notes for their IT'])
+      .select('document_name', 'audience', 'is_client_visible')).map(({ document_name, ...seen }) => [document_name, seen]));
+    expect(restored).toEqual({
+      'Client handbook': { audience: 'requester', is_client_visible: true },
+      'Team runbook': { audience: 'organization_private', is_client_visible: false },
+      'Firewall notes for their IT': { audience: 'organization_private', is_client_visible: false },
+    });
+    expect(await rows('document_folders', target.tenant, { folder_path: '/Handbooks' }).first('audience', 'is_client_visible')).toEqual({ audience: 'requester', is_client_visible: true });
+  });
+
   // A column added to one of these tables shows up here. Carry it, declare it, or say in the list above why it stays.
   it('accounts for every column of the records it restores', async () => {
     const pinned = [CARRIED_BEFORE, ...LEFT_BEHIND.map(([, columns]) => columns)];
@@ -326,8 +375,6 @@ describe('the details, tags and custom fields of a full transfer', { timeout: 18
     for (const [entity, mapping] of [...Object.entries(CORE_DETAIL_MAPPING), ...Object.entries(WORKSPACE_MAPPING)] as Array<[AmpEntityType, { table: string; key: string; columns: Record<string, string> }]>) {
       if (AMP_BILLING_TABLES.includes(entity as never) || entity === 'services' || entity === 'time_records') continue;
       const known = new Set([mapping.key, ...Object.values(mapping.columns), ...Object.values(UNCARRIED_DETAILS[entity]?.details ?? {}).flat(), 'tenant', 'created_at', 'updated_at', 'created_by', 'updated_by']);
-      // AMP restores the initial audience of documents and folders from the carried visibility flag.
-      if (entity === 'documents' || entity === 'document_folders') known.add('audience');
       const columns = Object.keys(await db(mapping.table).columnInfo()), decided = pinned.flatMap(list => list[entity]?.split(/\s+/) ?? []);
       const enterprise = LEFT_BEHIND_ENTERPRISE[entity]?.split(/\s+/) ?? [];
       undecided.push(...columns.filter(column => !known.has(column) && !decided.includes(column) && !enterprise.includes(column)).map(column => `${entity}: ${mapping.table}.${column}`));

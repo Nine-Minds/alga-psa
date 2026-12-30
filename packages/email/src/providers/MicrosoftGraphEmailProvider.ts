@@ -66,9 +66,8 @@ export class MicrosoftGraphEmailProvider implements IEmailProvider {
 
   async initialize(config: Record<string, any>): Promise<void> {
     try {
-      const validated = this.validateConfig(config);
+      const validated = this.validateConfiguration(config);
       this.mailbox = validated.inboundProvider.mailbox.trim();
-      this.assertMailSendConsent(validated.inboundProvider.provider_config?.access_token);
       this.adapter = new MicrosoftGraphAdapter(validated.inboundProvider);
       await this.adapter.connect();
       this.initialized = true;
@@ -130,7 +129,7 @@ export class MicrosoftGraphEmailProvider implements IEmailProvider {
     }
   }
 
-  private validateConfig(config: Record<string, any>): MicrosoftGraphConfig {
+  validateConfiguration(config: Record<string, any>): MicrosoftGraphConfig {
     const inboundProvider = config?.inboundProvider as InboundEmailProviderConfig | undefined;
     if (!inboundProvider?.id || inboundProvider.provider_type !== 'microsoft') {
       throw new Error('A Microsoft inbound email provider is required');
@@ -147,6 +146,7 @@ export class MicrosoftGraphEmailProvider implements IEmailProvider {
       throw new Error('Microsoft OAuth tokens are missing. Reconnect the mailbox.');
     }
 
+    this.assertMailSendConsent(vendorConfig.access_token);
     return { inboundProvider };
   }
 

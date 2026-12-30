@@ -127,6 +127,7 @@ export function RmmUserContactMappingPanel({
     {
       title: t('integrations.rmm.signedInUsers.columns.devices', { defaultValue: 'Devices' }),
       dataIndex: 'deviceCount',
+      keep: 3,
       minWidth: '90px',
       sortable: false,
       render: (value: number) => <span className="text-sm">{value}</span>,
@@ -134,6 +135,7 @@ export function RmmUserContactMappingPanel({
     {
       title: t('integrations.rmm.signedInUsers.columns.method', { defaultValue: 'Matched by' }),
       dataIndex: 'method',
+      keep: 2,
       minWidth: '120px',
       sortable: false,
       render: (_value, row) => <span className="text-sm">{methodLabel(row.method)}</span>,
@@ -141,6 +143,7 @@ export function RmmUserContactMappingPanel({
     {
       title: t('integrations.rmm.signedInUsers.columns.contact', { defaultValue: 'Contact' }),
       dataIndex: 'contactId',
+      keep: 1,
       minWidth: '240px',
       sortable: false,
       render: (_value, row) => (

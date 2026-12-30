@@ -29,8 +29,8 @@ export type ContractCadenceFrequencyMismatch = {
   clientName: string | null;
   /** What the line says it bills on. The engine does not read it here. */
   authoredFrequency: string;
-  /** What the engine actually bills it on. */
-  clientBillingCycle: string;
+  /** What the engine actually bills it on: its billing profile's cycle, or the client's. */
+  billingCycle: string;
   currencyCode: string;
   /** Resolved fixed charge in minor units; null when no current charge is established. */
   periodCents: number | null;
@@ -62,11 +62,10 @@ const MAX_MISMATCH_LIMIT = 100;
 
 /**
  * Client-cadence contract lines whose stored `billing_frequency` is not the
- * billing cycle of the client that owns the contract.
+ * cycle they bill on: the client's, or their billing profile's own.
  *
- * The engine derives their service periods from the client's cycle and never
- * reads the line frequency, so each of these bills its full rate once per CLIENT
- * period — a "quarterly" 900.00 line on a monthly client bills 900.00 a month.
+ * The engine derives their service periods from that cycle and never reads the
+ * line frequency, so each of these bills its full rate once per period of it — a "quarterly" 900.00 line on a monthly client bills 900.00 a month.
  * They are listed, never rewritten: an unrelated edit leaves them alone and a
  * client cycle change leaves them alone, so the only way out is an explicit
  * choice on the line (bill on the contract's own schedule at the authored
@@ -138,7 +137,7 @@ export const listContractCadenceFrequencyMismatches = withAuth(async (
 
   const mismatches = rows.map((row) => {
     const authoredFrequency = canonicalCadenceName(row.billing_frequency)!;
-    const clientBillingCycle = canonicalCadenceName(row.client_billing_cycle)!;
+    const billingCycle = canonicalCadenceName(row.billing_cycle)!;
     // custom_rate is only the bundle portion: unit-priced members can add to
     // it. Reuse report valuation, without changing its rate-resolution rules.
     // Variable and inactive lines stay visible, with no asserted billed amount.
@@ -155,10 +154,10 @@ export const listContractCadenceFrequencyMismatches = withAuth(async (
       clientId: row.client_id,
       clientName: row.client_name,
       authoredFrequency,
-      clientBillingCycle,
+      billingCycle,
       currencyCode: row.currency_code,
       periodCents: hasRate ? periodCents : null,
-      billedMonthlyCents: hasRate ? normalizeToMonthlyCents(periodCents, clientBillingCycle) : null,
+      billedMonthlyCents: hasRate ? normalizeToMonthlyCents(periodCents, billingCycle) : null,
       authoredMonthlyCents: hasRate ? normalizeToMonthlyCents(periodCents, authoredFrequency) : null,
       contractCadenceSupported: isSupportedContractCadenceFrequency(authoredFrequency),
       isCurrentlyBilling: billsToday(row),

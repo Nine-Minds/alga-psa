@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
@@ -343,17 +345,12 @@ const ConditionValueInput: React.FC<{
 
   if (field?.type === 'number') {
     return (
-      <Input
+      <NumericInput
         id={`${idPrefix}-number`}
-        type="number"
-        value={typeof value === 'number' ? String(value) : ''}
-        onChange={(event) => {
-          const raw = event.target.value;
-          const parsed = Number(raw);
-          onChange(raw.trim() === '' || !Number.isFinite(parsed) ? '' : parsed);
-        }}
-        placeholder={t('designer.conditionBuilder.numberPlaceholder', { defaultValue: 'Number' })}
         disabled={disabled}
+        maxDecimals={20}
+        value={typeof value === 'number' ? value : undefined}
+        onChange={(next) => onChange(next ?? '')}
       />
     );
   }
@@ -427,17 +424,15 @@ const ConditionValueEditor: React.FC<{
           )}
         </div>
       ))}
-      <Button
+      <CreateButton
         id={`${idPrefix}-add-value`}
         type="button"
         variant="ghost"
         size="sm"
         onClick={() => onChange([...rows, defaultValueForField(field)])}
         disabled={disabled}
-      >
-        <Plus className="mr-1 h-3.5 w-3.5" />
-        {t('designer.conditionBuilder.addValue', { defaultValue: 'Add value' })}
-      </Button>
+        label={t('designer.conditionBuilder.addValue', { defaultValue: 'Add value' })}
+      />
     </div>
   );
 };
@@ -690,17 +685,15 @@ export const WorkflowConditionBuilder: React.FC<WorkflowConditionBuilderProps> =
             </p>
           )}
 
-          <Button
+          <CreateButton
             id={`${idPrefix}-add-condition`}
             type="button"
             variant="outline"
             size="sm"
             onClick={addClause}
             disabled={disabled || fields.length === 0 || pendingClause}
-          >
-            <Plus className="mr-1 h-3.5 w-3.5" />
-            {t('designer.conditionBuilder.addCondition', { defaultValue: 'Add condition' })}
-          </Button>
+            label={t('designer.conditionBuilder.addCondition', { defaultValue: 'Add condition' })}
+          />
         </div>
       )}
     </div>

@@ -92,7 +92,6 @@
       "allTypes": "Wszystkie typy",
       "allStatuses": "Wszystkie statusy"
     },
-    "clearFilters": "Wyczyść filtry",
     "columns": {
       "name": "Nazwa",
       "type": "Typ",
@@ -103,7 +102,7 @@
     },
     "notAvailable": "Brak",
     "detailsTitle": "Szczegóły zasobu",
-    "createTicket": "Utwórz zgłoszenie",
+    "createTicket": "Dodaj zgłoszenie",
     "createTicketForDevice": "Utwórz zgłoszenie dla tego urządzenia",
     "rowActionsLabel": "Akcje wiersza",
     "loadFailed": "Nie udało się załadować urządzeń"
@@ -311,7 +310,7 @@
     },
     "quickActions": {
       "title": "Szybkie akcje",
-      "createTicket": "Utwórz zgłoszenie",
+      "createTicket": "Nowe zgłoszenie",
       "requestAppointment": "Zarezerwuj wizytę",
       "viewLatestInvoice": "Zobacz ostatnią fakturę",
       "newServiceRequest": "Nowe zgłoszenie serwisowe",
@@ -974,6 +973,7 @@
       "title": "Zarządzanie użytkownikami",
       "searchUsers": "Szukaj użytkowników",
       "addNewUser": "Dodaj nowego użytkownika",
+      "newUser": "Nowy użytkownik",
       "addUser": "Dodaj użytkownika",
       "editUser": "Edytuj użytkownika",
       "removeUser": "Usuń użytkownika",
@@ -1130,6 +1130,7 @@
       "deleteSharedRequestsNote": "Członkowie przestaną widzieć nawzajem swoje wnioski o usługi, chyba że udostępnia je inna grupa.",
       "deleteAllRequestsNote": "Członkowie będą widzieć tylko własne wnioski o usługi i wnioski swoich podwładnych, chyba że inna grupa udostępnia więcej.",
       "deleteForms": "Formularze zgłoszeń serwisowych oferowane tej grupie: {{count}}. Grupa zostanie z nich usunięta.",
+      "deleteDefault": "To domyślna grupa dla nowych zgłoszeń. Potem nowe zgłoszenia nie będą już automatycznie udostępniane żadnej grupie.",
       "deleteTickets": "Zgłoszenia udostępnione tej grupie: {{count}}. Grupa zostanie z nich usunięta.",
       "showMembers": "Pokaż członków",
       "hideMembers": "Ukryj członków",
@@ -1210,21 +1211,11 @@
     "needsAttention": "Wymaga uwagi ({{count}})",
     "lowPriority": "Niski priorytet ({{count}})",
     "filters": {
-      "title": "Filtruj powiadomienia",
-      "description": "Wybierz kryteria filtrowania aktywności powiadomień.",
-      "statusLabel": "Status",
-      "unreadOnly": "Tylko nieprzeczytane",
-      "showRead": "Pokaż przeczytane",
       "categoryLabel": "Kategoria",
       "allCategories": "Wszystkie kategorie",
-      "categoryPlaceholder": "Wybierz kategorię...",
       "dateRangeLabel": "Zakres dat",
       "priorityLabel": "Priorytet",
-      "allPriorities": "Wszystkie priorytety",
-      "priorityPlaceholder": "Wybierz priorytet...",
-      "reset": "Resetuj",
-      "cancel": "Anuluj",
-      "apply": "Zastosuj filtry"
+      "allPriorities": "Wszystkie priorytety"
     },
     "card": {
       "unread": "Nieprzeczytane",

@@ -3,14 +3,20 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import type { TFunction } from 'i18next';
-import { Archive, Plus, RefreshCw, Layers } from 'lucide-react';
+import { Archive, RefreshCw } from 'lucide-react';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { toggleFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -95,9 +101,23 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
   const { t } = useTranslation('msp/billing-settings');
   const format = useCurrencyFormat();
   const [policies, setPolicies] = useState<MarketplacePricingPolicyWithVersions[]>([]);
-  const [includeArchived, setIncludeArchived] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const list = useListController({
+    id: 'marketplace-policies',
+    filters: [
+      toggleFilter({
+        key: 'includeArchived',
+        name: t('marketplace.policies.showArchived', { defaultValue: 'Show archived policies' }),
+      }),
+    ],
+    address: { prefix: 'pricing.' },
+    rows: policies,
+    // The server already left the archived ones out.
+    match: () => true,
+  });
+  const { includeArchived } = list.query.values;
   const [saving, setSaving] = useState(false);
 
   const [dialogMode, setDialogMode] = useState<'create' | 'version' | null>(null);
@@ -308,6 +328,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.mode', { defaultValue: 'Rule' }),
         dataIndex: 'effectiveVersion',
+        keep: 1,
         id: 'policy-rule',
         width: '150px',
         minWidth: '130px',
@@ -338,6 +359,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.timing', { defaultValue: 'Repricing timing' }),
         dataIndex: 'effectiveVersion',
+        keep: 3,
         id: 'policy-timing',
         width: '220px',
         minWidth: '160px',
@@ -352,6 +374,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.authority', { defaultValue: 'Cost authority' }),
         dataIndex: 'effectiveVersion',
+        keep: 4,
         id: 'policy-authority',
         width: '180px',
         minWidth: '140px',
@@ -369,6 +392,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.version', { defaultValue: 'Version' }),
         dataIndex: 'versions',
+        keep: 5,
         id: 'policy-version',
         width: '150px',
         minWidth: '130px',
@@ -380,6 +404,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.status', { defaultValue: 'Status' }),
         dataIndex: 'policy',
+        keep: 2,
         id: 'policy-status',
         width: '180px',
         minWidth: '165px',
@@ -397,6 +422,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.actions', { defaultValue: 'Actions' }),
         dataIndex: 'policy',
+        keep: 'always',
         id: 'policy-actions',
         width: '205px',
         minWidth: '195px',
@@ -404,16 +430,14 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
         render: (_: unknown, row) =>
           row.policy.status === 'active' ? (
             <div className="flex items-center gap-2">
-              <Button
+              <CreateButton
                 id={`marketplace-policy-new-version-${row.policy.policyKey}`}
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => openVersionDialog(row)}
-              >
-                <Layers className="mr-1 h-3.5 w-3.5" />
-                {t('marketplace.policies.actions.newVersion', { defaultValue: 'New version' })}
-              </Button>
+                label={t('marketplace.policies.actions.newVersion', { defaultValue: 'New version' })}
+              />
               <Button
                 id={`marketplace-policy-archive-${row.policy.policyKey}`}
                 type="button"
@@ -478,12 +502,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
         </Button>
       )}
     >
-        <SwitchWithLabel
-          id="marketplace-policies-include-archived"
-          checked={includeArchived}
-          onCheckedChange={setIncludeArchived}
-          label={t('marketplace.policies.showArchived', { defaultValue: 'Show archived policies' })}
-        />
+      <ListFilterToolbar controller={list} />
 
       {error && (
         <Alert id="marketplace-policies-error" variant="destructive">
@@ -501,18 +520,19 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       ) : (
         <DataTable
           id="marketplace-policies-table"
-          data={policies}
           columns={columns}
           pagination
-          pageSize={10}
+          {...list.table}
         />
       )}
 
       <SettingsRow>
-        <Button id="marketplace-policies-create" type="button" onClick={openCreateDialog}>
-          <Plus className="mr-1.5 h-3.5 w-3.5" />
-          {t('marketplace.policies.actions.new', { defaultValue: 'New pricing policy' })}
-        </Button>
+        <CreateButton
+          id="marketplace-policies-create"
+          type="button"
+          onClick={openCreateDialog}
+          label={t('marketplace.policies.actions.new', { defaultValue: 'New pricing policy' })}
+        />
       </SettingsRow>
 
       <Dialog
@@ -616,15 +636,14 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
                         defaultValue: 'Markup percentage (%) — non-negative',
                       })}
                 </Label>
-                <Input
+                <NumericInput
                   id="marketplace-policy-rate-percent"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  max={draft.pricingMode === 'target_margin' ? '99.9999' : undefined}
-                  value={draft.ratePercent}
-                  onChange={(e) => setDraft({ ...draft, ratePercent: e.target.value })}
                   required
+                  maxDecimals={4}
+                  min={0}
+                  max={draft.pricingMode === 'target_margin' ? 99.9999 : undefined}
+                  value={textToNumber(draft.ratePercent)}
+                  onChange={(value) => setDraft({ ...draft, ratePercent: numberToText(value) })}
                 />
               </div>
             )}

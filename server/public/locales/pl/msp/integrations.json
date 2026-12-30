@@ -866,7 +866,8 @@
             "scheduled": "Zaplanowane"
           },
           "title": "Historia synchronizacji",
-          "description": "Każde uruchomienie synchronizacji i wprowadzone przez nie zmiany. Listę można filtrować i wyeksportować do pliku CSV."
+          "description": "Każde uruchomienie synchronizacji i wprowadzone przez nie zmiany. Listę można filtrować i wyeksportować do pliku CSV.",
+          "previewsHidden": "Podglądy ukryte"
         },
         "lastRun": {
           "columns": {
@@ -1516,7 +1517,7 @@
       },
       "setup": {
         "appRegistration": {
-          "addButton": "Dodaj rejestrację aplikacji",
+          "addButton": "Nowa rejestracja aplikacji",
           "bindFailed": "Nie udało się zapisać wybranej aplikacji Microsoft dla usługi Entra.",
           "emptyBody": "Połączenie bezpośrednie korzysta z rejestracji aplikacji Microsoft Twojej organizacji. Zarejestruj aplikację wielodostępną w organizacji partnerskiej, dodaj identyfikator URI przekierowania Entra i udziel zgody administratora dla ManagedTenants.Read.All oraz Directory.Read.All.",
           "label": "Rejestracja aplikacji Microsoft",
@@ -2563,7 +2564,7 @@
         },
         "actions": {
           "entraLink": "Microsoft Entra",
-          "newProfile": "Nowy profil",
+          "newProfile": "Nowa rejestracja aplikacji",
           "openTeamsSetup": "Otwórz konfigurację Teams",
           "refresh": "Odśwież",
           "resetProviders": "Zresetuj dostawców Microsoft",
@@ -4110,7 +4111,7 @@
           "labelPlaceholder": "Na przykład: fabric Acme",
           "keyField": "Klucz API",
           "addKey": "Dodaj klucz",
-          "addAnother": "Dodaj kolejny klucz",
+          "addAnother": "Dodaj klucz",
           "cancel": "Anuluj",
           "replaceKey": "Zamień klucz",
           "replaceTitle": "Zamień klucz: {{label}}",
@@ -4580,7 +4581,7 @@
       },
       "msp": {
         "actions": {
-          "add": "Dodaj",
+          "add": "Dodaj domenę",
           "refresh": "Odśwież",
           "request": "Zgłoś",
           "resetChallenge": "Zresetuj wyzwanie",
@@ -4889,7 +4890,11 @@
             "botProfileManifest": "Wygeneruj ponownie pakiet aplikacji Teams, aby identyfikator bota odpowiadał profilowi Microsoft wybranemu dla Teams.",
             "userLinkage": "Połącz swoje konto Microsoft w ustawieniach profilu.",
             "conversationReference": "Otwórz bota AlgaPSA w Teams i wyślij mu najpierw dowolną wiadomość, a następnie spróbuj ponownie.",
-            "deliveryFailure": "Przejrzyj najnowszy błąd dostarczania Teams i spróbuj ponownie po usunięciu przyczyny."
+            "deliveryFailure": "Przejrzyj najnowszy błąd dostarczania Teams i spróbuj ponownie po usunięciu przyczyny.",
+            "transcriptAccess": "W centrum administracyjnym Teams otwórz Meetings > Meeting settings > Transcript API access i włącz \"Microsoft Graph access\".",
+            "speakerAttribution": "W centrum administracyjnym Teams otwórz Meetings > Meeting settings > Transcript API access, wybierz Configure i włącz \"Include speaker attribution\".",
+            "transcriptConsent": "Udziel zgody administratora na OnlineMeetingTranscript.Read.All w Microsoft Entra i sprawdź zasady dostępu aplikacji Teams dla organizatora spotkania.",
+            "recordingConsent": "Udziel zgody administratora na OnlineMeetingRecording.Read.All w Microsoft Entra i sprawdź zasady dostępu aplikacji Teams dla organizatora spotkania."
           },
           "channelReadiness": {
             "title": "Gotowość kanałów i testowa karta zgłoszenia",
@@ -4932,6 +4937,13 @@
               "eeUnavailable": "Integracja Microsoft Teams jest dostępna tylko w wersji Enterprise Edition.",
               "skipped": "Testowa karta zgłoszenia Teams została pominięta."
             }
+          },
+          "recordingCapture": {
+            "transcriptAccessDisabled": "Microsoft odmawia udostępnienia transkrypcji spotkań, ponieważ opcja \"Microsoft Graph access\" jest wyłączona w centrum administracyjnym Teams. Nagrania są nadal zapisywane.",
+            "speakerAttributionDisabled": "Transkrypcje spotkań są zapisywane bez nazwisk mówców, ponieważ opcja \"Include speaker attribution\" jest wyłączona w centrum administracyjnym Teams.",
+            "transcriptPermissionDenied": "Microsoft odmawia AlgaPSA dostępu do transkrypcji spotkań.",
+            "recordingPermissionDenied": "Microsoft odmawia AlgaPSA dostępu do nagrań spotkań.",
+            "affected": "Spotkania, których to dotyczy, z ostatnich 7 dni: {{total}}."
           }
         },
         "meetings": {
@@ -5070,8 +5082,7 @@
           "filter": {
             "surfaceLabel": "Powierzchnia",
             "surfaceAll": "Wszystkie powierzchnie",
-            "actionLabel": "Identyfikator akcji",
-            "actionPlaceholder": "np. assign_ticket"
+            "actionLabel": "Identyfikator akcji"
           },
           "surface": {
             "bot": "Bot Teams",
@@ -5416,7 +5427,25 @@
           "dangerTitle": "Odłącz Xero"
         },
         "connectNeedsAttention": "Autoryzacja Xero została zakończona, ale połączenie nadal wymaga uwagi. Synchronizacja pozostaje wstrzymana.",
-        "credentialsStoredDescription": "Identyfikator i sekret klienta są bezpiecznie przechowywane."
+        "credentialsStoredDescription": "Identyfikator i sekret klienta są bezpiecznie przechowywane.",
+        "ownApp": {
+          "description": "AlgaPSA łączy się przez aplikację Xero należącą do Twojej firmy. Skonfiguruj ją raz, a następnie kliknij „Połącz Xero”.",
+          "stepsTitle": "Skonfiguruj swoją aplikację Xero",
+          "stepCreate": "Zaloguj się do portalu deweloperskiego Xero, kliknij „New app” i wybierz „Web app”.",
+          "openPortal": "Otwórz portal deweloperski Xero",
+          "stepRedirect": "Wpisz adres witryny swojej firmy i identyfikator URI przekierowania pokazany poniżej, a następnie utwórz aplikację.",
+          "stepCredentials": "Otwórz stronę „Configuration” aplikacji, skopiuj identyfikator klienta i wygeneruj klucz tajny klienta. Xero pokazuje go tylko raz.",
+          "stepSave": "Wklej obie wartości w pola poniżej i zapisz je.",
+          "redirectUriCopied": "Skopiowano identyfikator URI przekierowania",
+          "redirectUriCopyFailed": "Nie udało się skopiować identyfikatora URI przekierowania."
+        },
+        "sharedApp": {
+          "title": "Wspólna aplikacja AlgaPSA",
+          "optionDescription": "Możesz też połączyć się bez własnej aplikacji. Xero ogranicza liczbę organizacji, które można połączyć ze wspólną aplikacją, więc może odrzucić połączenie.",
+          "connect": "Połącz przez wspólną aplikację",
+          "connectedTitle": "Używana jest wspólna aplikacja AlgaPSA",
+          "connectedDescription": "Aby przejść na własną aplikację Xero, najpierw odłącz Xero, a następnie wprowadź tutaj swoje poświadczenia. Nowe połączenie nie zachowuje obecnych mapowań."
+        }
       }
     },
     "stripe": {

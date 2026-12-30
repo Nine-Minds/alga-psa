@@ -396,6 +396,22 @@ export function register(reg: ControlRegistry, core: MsGraphCore): void {
   });
 
   reg.action({
+    name: 'teams-meeting-configuration',
+    description:
+      'Turn the tenant-wide transcript settings on or off, as Set-CsTeamsMeetingConfiguration does: Graph transcript access and speaker names',
+    params: z.object({
+      enableGraphTranscriptAccess: z.boolean().optional(),
+      enableAttributedTranscripts: z.boolean().optional(),
+    }),
+    run: ({ enableGraphTranscriptAccess, enableAttributedTranscripts }) => {
+      const configuration = core.teamsMeetingConfiguration;
+      if (enableGraphTranscriptAccess !== undefined) configuration.enableGraphTranscriptAccess = enableGraphTranscriptAccess;
+      if (enableAttributedTranscripts !== undefined) configuration.enableAttributedTranscripts = enableAttributedTranscripts;
+      return { ...configuration };
+    },
+  });
+
+  reg.action({
     name: 'save-seed-preset',
     description: 'Store a named seed payload so the console can replay it without retyping',
     params: z.object({
@@ -507,6 +523,12 @@ export function register(reg: ControlRegistry, core: MsGraphCore): void {
           contentBytes: content.length,
         })),
       })),
+  });
+
+  reg.stateView({
+    name: 'teams-meeting-configuration',
+    description: 'Tenant-wide transcript settings (Graph transcript access, speaker names)',
+    get: () => ({ ...core.teamsMeetingConfiguration }),
   });
 
   reg.stateView({

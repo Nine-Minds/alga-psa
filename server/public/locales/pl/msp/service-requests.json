@@ -1,9 +1,8 @@
 {
   "management": {
     "title": "Zgłoszenia serwisowe",
-    "showArchived": "Pokaż zarchiwizowane",
     "showArchivedWithCount": "Pokaż zarchiwizowane ({{count}})",
-    "createBlank": "Utwórz pusty",
+    "createBlank": "Nowe zgłoszenie usługi",
     "startFromExample": "Zacznij od przykładu",
     "loading": "Ładowanie zgłoszeń serwisowych…",
     "columns": {

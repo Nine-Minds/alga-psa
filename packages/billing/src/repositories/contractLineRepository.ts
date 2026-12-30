@@ -27,7 +27,7 @@ import {
   resolveCopiedClientCadenceFrequency,
   type DivergentFrequencyResolution,
 } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
-import { getOwnerClientBillingCycleForContract } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
+import { getContractLineBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
 import {
   assertLiveLineMatchesTemplateCurrency,
   nonNegativeCentsOrNull,
@@ -2071,7 +2071,9 @@ export async function addContractLine(
   contractId: string,
   contractLineId: string,
   customRate?: number,
-  divergentFrequencyResolution?: DivergentFrequencyResolution
+  divergentFrequencyResolution?: DivergentFrequencyResolution,
+  /** The profile the caller puts the new line on; it decides the cycle the rate is compared with. */
+  billingProfileId?: string | null
 ): Promise<IContractLineMapping> {
   const template = await isTemplateContract(trx, tenant, contractId);
 
@@ -2108,7 +2110,7 @@ export async function addContractLine(
     {
       customRate,
       currencyCode: contractRow?.currency_code ?? undefined,
-      clientBillingCycle: await getOwnerClientBillingCycleForContract(trx, tenant, contractId),
+      clientBillingCycle: await getContractLineBillingCycle(trx, tenant, contractId, { billingProfileId }),
       divergentFrequencyResolution,
     },
   );
@@ -2245,7 +2247,7 @@ export async function updateContractLine(
     lineType: existingLine?.contract_line_type ?? null,
     billingFrequency: payload.billing_frequency,
     fallbackBillingFrequency: existingLine?.billing_frequency,
-    clientBillingCycle: await getOwnerClientBillingCycleForContract(knex, tenant, contractId),
+    clientBillingCycle: await getContractLineBillingCycle(knex, tenant, contractId, { contractLineId }),
     cadenceOwner: payload.cadence_owner,
     fallbackCadenceOwner: existingLine?.cadence_owner ?? DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
     billingTiming: payload.billing_timing,

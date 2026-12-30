@@ -4,6 +4,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Info } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -816,7 +819,7 @@ export default function WorkflowScheduleDialog({
             <label className="text-sm font-medium text-[rgb(var(--color-text-800))]">
               {label}{isRequired ? <span className="text-destructive"> *</span> : null}
             </label>
-            <Button
+            <CreateButton
               id={`schedule-form-array-add-${fieldPath || 'root'}`}
               variant="outline"
               size="sm"
@@ -824,9 +827,8 @@ export default function WorkflowScheduleDialog({
                 const next = [...items, buildDefaultValueFromSchema(resolved.items ?? {}, rootSchema)];
                 updateFormValue((previous) => setValueAtPath(previous, path, next));
               }}
-            >
-              {t('schedules.dialog.payload.actions.addItem', { defaultValue: 'Add item' })}
-            </Button>
+              label={t('schedules.dialog.payload.actions.addItem', { defaultValue: 'Add item' })}
+            />
           </div>
           {items.length === 0 && (
             <div className="text-xs text-[rgb(var(--color-text-500))]">
@@ -983,17 +985,25 @@ export default function WorkflowScheduleDialog({
     return (
       <div className="space-y-1">
         {fieldLabel}
-        <Input
-          id={`schedule-form-${fieldPath}`}
-          aria-label={label}
-          type={isNumeric ? 'number' : 'text'}
-          value={value == null ? '' : String(value)}
-          onChange={(event) => {
-            const raw = event.target.value;
-            const parsed = raw === '' ? null : (isNumeric ? Number(raw) : raw);
-            updateFormValue((previous) => setValueAtPath(previous, path, parsed));
-          }}
-        />
+        {isNumeric ? (
+          <NumericInput
+            id={`schedule-form-${fieldPath}`}
+            aria-label={label}
+            maxDecimals={type === 'integer' ? 0 : 20}
+            value={value == null ? undefined : Number(value)}
+            onChange={(next) => updateFormValue((previous) => setValueAtPath(previous, path, next ?? null))}
+          />
+        ) : (
+          <Input
+            id={`schedule-form-${fieldPath}`}
+            aria-label={label}
+            value={value == null ? '' : String(value)}
+            onChange={(event) => {
+              const next = event.target.value === '' ? null : event.target.value;
+              updateFormValue((previous) => setValueAtPath(previous, path, next));
+            }}
+          />
+        )}
         {fieldFooter}
       </div>
     );
@@ -1405,20 +1415,14 @@ export default function WorkflowScheduleDialog({
                         />
                       </div>
                       {recurringBuilder.frequency === 'monthly' ? (
-                        <Input
+                        <NumericInput
                           id="schedule-dialog-recurring-day-of-month"
                           label={t('schedules.dialog.fields.dayOfMonth', { defaultValue: 'Day of month' })}
-                          type="number"
-                          value={recurringBuilder.dayOfMonth}
-                          onChange={(event) => {
-                            const nextDayOfMonth = event.target.value;
-                            setRecurringBuilder((current) => ({
-                              ...current,
-                              dayOfMonth: nextDayOfMonth,
-                            }));
-                          }}
-                          min="1"
-                          max="31"
+                          maxDecimals={0}
+                          min={1}
+                          max={31}
+                          value={textToNumber(recurringBuilder.dayOfMonth)}
+                          onChange={(value) => setRecurringBuilder((current) => ({ ...current, dayOfMonth: numberToText(value) }))}
                         />
                       ) : (
                         <div className="flex items-end text-xs text-[rgb(var(--color-text-500))]">

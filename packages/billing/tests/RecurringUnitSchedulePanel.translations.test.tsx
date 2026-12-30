@@ -32,6 +32,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
   const { formatDateValue } = await import('@alga-psa/ui/lib/i18n/formatDateValue');
   const { countryDateFormat } = await import('@alga-psa/core/i18n/countryDateFormat');
   return {
+    useOptionalI18n: () => undefined,
     useTranslation: (namespace?: string | string[]) => useTranslation(namespace as any),
     useFormatters: () => ({
       formatCurrency: (amount: number) => `$${amount.toFixed(2)}`,

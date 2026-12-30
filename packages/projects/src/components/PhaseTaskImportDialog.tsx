@@ -1196,6 +1196,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                   {
                     title: importT('table.valid', 'Valid'),
                     dataIndex: 'status',
+                    keep: 1,
                     render: (value: boolean) =>
                       value ? (
                         <div className="flex justify-center">
@@ -1214,18 +1215,22 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                   {
                     title: importT('table.row', 'Row'),
                     dataIndex: 'rowNumber',
+                    keep: 5,
                   },
                   {
                     title: importT('table.phase', 'Phase'),
                     dataIndex: 'phase_name',
+                    keep: 3,
                   },
                   {
                     title: importT('table.task', 'Task'),
                     dataIndex: 'task_name',
+                    keep: 'always',
                   },
                   {
                     title: importT('table.status', 'Status'),
                     dataIndex: 'resolvedStatus',
+                    keep: 4,
                     render: (value: unknown) => {
                       const v = value as { name: string; isUnmatched: boolean; isFallback: boolean };
                       if (v.isUnmatched) {
@@ -1254,6 +1259,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                   {
                     title: importT('table.issues', 'Issues'),
                     dataIndex: 'issues',
+                    keep: 2,
                     width: '30%',
                     render: (value: unknown, record: Record<string, unknown>) => {
                       const recordErrors = (record.errors || []) as string[];

@@ -66,7 +66,10 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
   client paging by default (uncontrolled), exposing the items-per-page selector without requiring
   the parent to hold `pageSize`; keep the controlled props as an opt-in escape hatch for
   server-side paging. Migrate callers, then delete the boilerplate.
-- **Status:** watching (markers placed this pass — detection only, no extraction).
+- **Status:** extracted (2026-12-28). `DataTable` keeps the page and its size unless `currentPage` is
+  given, returns to page 1 when `resetPageKey` or the sort changes, and stays on a page that exists.
+  Every marked site is migrated. `BoardsSettings` and the client tables in `AdminWebhooksSetup` still
+  hold the page, because their table is unmounted while an editor or a log is open.
 
 ---
 
@@ -78,7 +81,9 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 - **Where (2 sites, marked):** `UserList.tsx`, `RecentJobsDataTable.tsx`.
 - **Gate:** friction (weighs heavy — direct evidence the layer is wrong); fixing the root cause
   above removes the need for the remount hack entirely.
-- **Status:** watching (resolve together with `datatable-client-paging`).
+- **Status:** extracting. Gone from the marked sites and from `ClientsList.tsx` (2026-12-28), together
+  with `datatable-client-paging`. The same key, never marked, is still in `ClientsImportDialog.tsx`,
+  `ContactsImportDialog.tsx`, `TicketImportDialog.tsx` and `ActivitiesDataTable.tsx`.
 
 ---
 
@@ -87,44 +92,47 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 - **What:** Tables with filters re-implement the same list-controller shape with no shared layer:
   filter state, a 300ms debounce on text search, "reset page to 1" on every filter/size/sort
   change, and either a client-side `filteredX` `useMemo` or a server fetch state machine.
-- **Where (strong instances, marked):**
-  - `packages/tickets/src/components/TicketingDashboard.tsx` (**largest instance** — full server list-query: filter state + 500ms search debounce + reset-page + manual fetch + URL sync; added 2026-06-19 during the ticket-list redesign)
-  - `server/src/components/settings/profile/ApiKeysSetup.tsx` (client filter + debounce + reset)
-  - `server/src/components/settings/security/AdminApiKeysSetup.tsx` (near-identical to ApiKeysSetup — the two files are ~95% duplicate components, a separate candidate)
-  - `server/src/app/msp/email-logs/EmailLogsClient.tsx` (server variant: fetch + debounce + reset + manual sort)
+- **Where:** no marked site is left. `packages/tickets/src/components/TicketingDashboard.tsx` was
+  the largest one, added 2026-06-19 during the ticket-list redesign.
 - **Lighter / partial instances (not marked — different/smaller shape):**
-  - `SecretsManagement.tsx` (search-only `filteredSecrets`, no debounce, no page reset)
   - `ServiceRequestsManagementPage.tsx` (`showArchived` toggle → `visibleDefinitions`)
-  - `UserList.tsx` (`selectedClientId` → `visibleUsers`)
-  - `AdminWebhooksSetup.tsx` inbound deliveries (server paging + `inboundDeliveryStatusFilter`)
+- **Full list:** the `ui-list-filter` entries in `eslint-plugin-custom-rules/ui-chrome-baseline.json`
+  (95 controls in 62 files on 2026-12-26, 4 in 2 after the ticket list) and the audit under
+  "List filters" in `docs/plans/2026-12-19-page-chrome-consolidation.md`, which also has the lists the rule cannot see.
 - **Gate:** frequency strong; cost medium (debounce + page-reset coordination is easy to get
   subtly wrong); leverage high. Missing layer, not a wrong one → **extract** a `useListController`
   / `useFilteredTable` hook (filters + paging + sort + debounce + reset, client or server).
 - **Axis-2 (how to land):** bounded-now to promote-to-plan — a hook is additive (callers migrate
   incrementally), but coordinating with the `datatable-client-paging` engine revision argues for a
   single plan.
-- **Status:** watching.
+- **Status:** extracted (2026-12-29). `useListController` with `ListFilterToolbar` is the layer. The
+  settings lists, the entity lists and the ticket list use it. The filters of the documents page and
+  the knowledge base stand in a side pane and wait for a decision
+  (`docs/plans/2026-12-19-page-chrome-consolidation.md`, "Left out, and why").
+- **One exception:** the ticket list takes only the toolbar half of the controller (`address: false`
+  with `kept`). `TicketingDashboardContainer` keeps the page address and the loading, because they
+  carry more than filters: the conditions of saved views and older links (`where`), a step in the
+  browser's history for each board tab, the filters remembered for the user, and a first page that
+  the server sends with the screen.
 
 ---
 
 ## filter-descriptor-table — pattern
 
 - **What:** Within a single filtered list, each filter dimension's three facts — *is it active*,
-  *its human label*, and *how to clear it* — get written once per consumer of that knowledge. In
-  `TicketingDashboard` that's now three copies: the toolbar control's `onValueChange`, the
-  `activeFilterCount` memo, and the `activeFilterChips` memo. Adding the chips this session was the
-  third hand-written copy across ~12 dimensions (board, client, assignee, team, unassigned, status,
-  response, priority, due, sla, category, tags).
-- **Where:** `packages/tickets/src/components/TicketingDashboard.tsx` (marked at `activeFilterChips`).
+  *its human label*, and *how to clear it* — got written once per consumer of that knowledge.
+  `TicketingDashboard` had three copies: the toolbar control's `onValueChange`, the
+  `activeFilterCount` memo, and the `activeFilterChips` memo, across ~12 dimensions (board, client,
+  assignee, team, unassigned, status, response, priority, due, sla, category, tags).
+- **Where:** `packages/tickets/src/components/TicketingDashboard.tsx`. No marker is left.
 - **Gate:** frequency 3 copies × ~12 dimensions; cost medium (every new filter or chip must touch
   all three in sync — drift = a chip that doesn't clear, or a miscount); stability good (filter set
   is stable); leverage real but **local to one component** so far.
-- **Shape if extracted:** one `FILTER_DESCRIPTORS` list of `{ key, isActive(filters), label(filters,
-  lookups), clear() }`; the count, the chips, and (eventually) the controls all derive from it.
-- **Axis-2:** in-pass/bounded-now — self-contained to this component, no API ripple. Worth doing if
-  a 4th consumer of the per-dimension knowledge appears (e.g. a saved-views feature).
-- **Status:** watching (1 component; revisit if it recurs in another filtered list, at which point
-  it converges with `datatable-filter-paging`).
+- **Shape:** one `ListFilter` per filter (`packages/ui/src/components/ListFilters.tsx`). The control,
+  the count, the chips, the clear actions and Reset follow from it.
+- **Status:** extracted (2026-12-29). The ticket list describes its filters in
+  `packages/tickets/src/components/ticketListFilters.tsx`, each with a `read` and a `write` that
+  tie it to `ITicketListFilters`.
 
 ---
 
@@ -356,3 +364,14 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
   edition was on the page and not in the menu.
 - **Axis-2 (how to land):** one list with the edition, tier and product of each tab, read by both.
 - **Status:** open. The registry now also holds each tab's page title and subtitle.
+
+---
+
+## datatable-fit-no-flex-columns — friction
+
+- **What:** `computeColumnFit` decided which columns stay from accidents: a column called `id`, a
+  declared width, the position. Screens set a width only to keep a column on screen.
+- **Where:** `packages/ui/src/components/dataTableColumnFit.ts` (marked).
+- **Status:** half resolved 2026-12-28. Which columns stay is declared with `keep`
+  ([rule](../ui/design_guidelines.md#tables-which-columns-stay)). Open: the fit has no flexible
+  column, so spare space is still shared by `minWidth` and the browser. That is the next table card.

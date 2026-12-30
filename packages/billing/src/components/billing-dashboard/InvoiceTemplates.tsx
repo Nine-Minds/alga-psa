@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -257,6 +258,7 @@ const InvoiceTemplates: React.FC = () => {
     {
       title: t('templates.columns.type', { defaultValue: 'Type' }),
       dataIndex: 'isStandard',
+      keep: 2,
       render: (value) => value
         ? t('templates.types.standard', { defaultValue: 'Standard' })
         : t('templates.types.custom', { defaultValue: 'Custom' }),
@@ -264,6 +266,7 @@ const InvoiceTemplates: React.FC = () => {
     {
       title: t('templates.columns.default', { defaultValue: 'Default' }),
       dataIndex: 'isTenantDefault',
+      keep: 1,
       headerClassName: 'text-center align-middle',
       cellClassName: 'text-center align-middle max-w-none',
       render: (_, record) =>
@@ -276,6 +279,7 @@ const InvoiceTemplates: React.FC = () => {
     {
       title: t('templates.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'template_id',
+      keep: 'always',
       width: '10%',
       render: (_, record) => (
         <DropdownMenu>
@@ -356,14 +360,11 @@ const InvoiceTemplates: React.FC = () => {
   return (
     <ListPage edge="shell">
       <PageHeaderActions>
-        <Button
+        <CreateButton
           id="create-new-template-button"
           onClick={() => handleNavigateToEditor('new')}
-        >
-          {t('templates.actions.create', {
-            defaultValue: 'Create new layout',
-          })}
-        </Button>
+          label={t('templates.actions.create', { defaultValue: 'New layout' })}
+        />
       </PageHeaderActions>
       {error && (
         <Alert variant="destructive" className="mb-block">

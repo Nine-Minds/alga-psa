@@ -2,7 +2,7 @@
   "namedTerms": {
     "title": "Namngivna betalningsvillkor",
     "help": "Ändringar gäller framtida fakturor. Arkiverade villkor gäller fortfarande där de redan har tilldelats. Du kan återanvända ett arkiverat namn.",
-    "add": "Lägg till villkor",
+    "add": "Nytt betalningsvillkor",
     "name": "Namn",
     "rule": "Förfalloregel",
     "days": "Dagar efter fakturadatum",
@@ -136,7 +136,6 @@
       "subtotal": "Delsumma för platsen",
       "unassigned": "Rader utan plats",
       "pickerPlaceholder": "Välj en plats",
-      "addLocationButton": "+ Lägg till plats",
       "removeGroup": "Ta bort plats",
       "emptyGroup": "Inga rader för den här platsen ännu.",
       "needMoreLocations": "Den här kunden har bara en aktiv plats. Lägg till en andra plats i kundinställningarna för att kunna fakturera för flera platser.",
@@ -230,7 +229,6 @@
       "notSet": "Ingen plats vald",
       "groupHeading": "Plats",
       "pickerPlaceholder": "Välj en plats",
-      "addLocationButton": "+ Lägg till plats",
       "removeGroup": "Ta bort plats",
       "needMoreLocations": "Den här kunden har bara en aktiv plats. Lägg till en andra plats i kundinställningarna för att kunna skapa offerter för flera platser.",
       "emptyGroup": "Inga rader för den här platsen ännu.",
@@ -313,7 +311,7 @@
       },
       "changed": {
         "title": "Den här offerten har ändrats",
-        "body": "Den här offerten har ändrats sedan du öppnade den. Kontakta oss."
+        "body": "Den här offerten har ändrats sedan du öppnade den. Ladda om sidan för att se den uppdaterade totalsumman."
       },
       "optionalItems": "Valfria poster",
       "optionalHint": "Välj de valfria poster du vill ha. Ditt val skickas när du godkänner.",
@@ -451,7 +449,6 @@
       "mixBoth": "återkommande och engångsdebiteringar",
       "mixRecurring": "återkommande debiteringar",
       "mixOneTime": "engångsdebiteringar",
-      "addLocation": "+ Lägg till plats",
       "fromTemplate": "+ Från mall"
     },
     "clientFacing": {

@@ -2,9 +2,10 @@
 
 import React, { useState, useEffect } from 'react';
 import { Button } from './Button';
+import { CreateButton } from './CreateButton';
 import { Input } from './Input';
 import { Label } from './Label';
-import { Pencil, Trash2, Plus, Check, X } from 'lucide-react';
+import { Pencil, Trash2, Check, X } from 'lucide-react';
 import * as Select from '@radix-ui/react-select';
 import { ChevronDown } from 'lucide-react';
 import { ConfirmationDialog } from './ConfirmationDialog';
@@ -325,18 +326,19 @@ export function EditableServiceTypeSelect({
                   )}
                 </div>
               ) : (
-                <button
-                  className="w-full flex items-center gap-2 px-8 py-2 text-sm text-primary-600 hover:bg-primary-50 cursor-pointer"
+                <CreateButton
+                  id="service-type-select-add-new-btn"
+                  variant="ghost"
+                  size="sm"
+                  className="w-full justify-start rounded-none px-8 text-primary-600"
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
                     handleStartAdd();
                   }}
                   disabled={isSaving}
-                >
-                  <Plus className="h-4 w-4" />
-                  {t('serviceTypeSelect.addNew')}
-                </button>
+                  label={t('serviceTypeSelect.addNew')}
+                />
               )}
             </div>
           </Select.Content>

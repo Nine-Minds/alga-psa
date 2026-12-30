@@ -342,7 +342,7 @@
         "editTitle": "Redigera skatteregion"
       },
       "actions": {
-        "add": "Lägg till skatteregion",
+        "add": "Ny skatteregion",
         "edit": "Redigera",
         "activate": "Aktivera",
         "deactivate": "Inaktivera"
@@ -449,16 +449,13 @@
       },
       "fields": {
         "minAmount": {
-          "label": "Minimibelopp *",
-          "placeholder": "T.ex. 0"
+          "label": "Minimibelopp *"
         },
         "maxAmount": {
-          "label": "Maximibelopp (lämna tomt för ingen gräns)",
-          "placeholder": "T.ex. 10000 eller tomt"
+          "label": "Maximibelopp (lämna tomt för ingen gräns)"
         },
         "rate": {
-          "label": "Skattesats (%) *",
-          "placeholder": "T.ex. 10"
+          "label": "Skattesats (%) *"
         }
       },
       "actions": {
@@ -512,12 +509,10 @@
           "placeholder": "T.ex. federal skatt, delstatsskatt"
         },
         "rate": {
-          "label": "Skattesats (%) *",
-          "placeholder": "T.ex. 10"
+          "label": "Skattesats (%) *"
         },
         "sequence": {
-          "label": "Ordning *",
-          "placeholder": "T.ex. 1"
+          "label": "Ordning *"
         },
         "compound": {
           "label": "Skatt på skatt",
@@ -685,12 +680,11 @@
       },
       "displayOrder": {
         "label": "Visningsordning",
-        "placeholder": "Ange visningsordning",
         "help": "Styr i vilken ordning tjänstekategorier visas i rullgardinsmenyer på hela plattformen. Lägre nummer visas först."
       }
     },
     "actions": {
-      "add": "Lägg till tjänstekategori",
+      "add": "Ny tjänstekategori",
       "importFromStandard": "Importera från standardkategorier",
       "create": "Skapa",
       "update": "Uppdatera"
@@ -753,13 +747,12 @@
       },
       "displayOrder": {
         "label": "Visningsordning *",
-        "placeholder": "T.ex. 1, 2, 3…",
         "help": "Styr i vilken ordning tjänstetyper visas i rullgardinsmenyer på hela plattformen. Lägre nummer visas först.",
         "usedOrders": "Använda ordningsnummer: {{orders}}"
       }
     },
     "actions": {
-      "add": "Lägg till anpassad typ",
+      "add": "Ny tjänstetyp",
       "importFromStandard": "Importera från standardtjänstetyper",
       "close": "Stäng"
     },
@@ -809,9 +802,7 @@
     },
     "filters": {
       "allServiceTypes": "Alla tjänstetyper",
-      "serviceTypePlaceholder": "Filtrera efter tjänstetyp…",
       "allBillingMethods": "Alla debiteringsmetoder",
-      "billingMethodPlaceholder": "Filtrera efter debiteringsmetod…",
       "searchPlaceholder": "Sök tjänster efter namn, SKU eller beskrivning…"
     },
     "fields": {
@@ -836,8 +827,7 @@
         "primaryRateHelp": "Priset i den första valutan är det primära priset.",
         "multiCurrencyHelp": "Lägg till priser i flera valutor. Priset i den första valutan är det primära priset.",
         "placeholders": {
-          "currency": "Valuta",
-          "rate": "0,00"
+          "currency": "Valuta"
         },
         "rateType": {
           "monthly": "Månadsvis",
@@ -861,12 +851,10 @@
         "placeholder": "SKU"
       },
       "inventoryCount": {
-        "label": "Lagerantal",
-        "placeholder": "Lagerantal"
+        "label": "Lagerantal"
       },
       "seatLimit": {
-        "label": "Maximalt antal användarplatser",
-        "placeholder": "Maximalt antal användarplatser"
+        "label": "Maximalt antal användarplatser"
       },
       "licenseTerm": {
         "label": "Licensperiod",
@@ -876,7 +864,7 @@
     "actions": {
       "edit": "Redigera",
       "delete": "Radera",
-      "addCurrency": "+ Lägg till valuta",
+      "addCurrency": "Lägg till valuta",
       "remove": "Ta bort",
       "cancel": "Avbryt"
     },
@@ -946,7 +934,7 @@
     "loading": "Läser in produkter",
     "thisProduct": "den här produkten",
     "actions": {
-      "add": "Lägg till produkt",
+      "add": "Ny produkt",
       "search": "Sök",
       "edit": "Redigera",
       "restore": "Återställ",
@@ -989,7 +977,7 @@
       "inactive": "Inaktiv",
       "allCategories": "Alla kategorier",
       "allTypes": "Alla typer",
-      "loading": "Läser in…"
+      "status": "Status"
     },
     "table": {
       "product": "Produkt",
@@ -1026,8 +1014,8 @@
       "title": "Lägg till ny tjänst"
     },
     "actions": {
-      "trigger": "Lägg till tjänst",
-      "addCurrency": "+ Lägg till valuta",
+      "trigger": "Ny tjänst",
+      "addCurrency": "Lägg till valuta",
       "remove": "Ta bort",
       "cancel": "Avbryt",
       "save": "Spara tjänst"
@@ -1053,8 +1041,7 @@
         "label": "Prissättning *",
         "help": "Lägg till priser i flera valutor. Priset i den första valutan är det primära priset.",
         "placeholders": {
-          "currency": "Valuta",
-          "rate": "0,00"
+          "currency": "Valuta"
         },
         "rateType": {
           "monthly": "Månadsvis",
@@ -1081,12 +1068,10 @@
         "placeholder": "SKU"
       },
       "inventoryCount": {
-        "label": "Lagerantal",
-        "placeholder": "Lagerantal"
+        "label": "Lagerantal"
       },
       "seatLimit": {
-        "label": "Maximalt antal användarplatser",
-        "placeholder": "Maximalt antal användarplatser"
+        "label": "Maximalt antal användarplatser"
       },
       "licenseTerm": {
         "label": "Licensperiod",
@@ -1117,7 +1102,7 @@
       "editTitle": "Redigera produkt"
     },
     "actions": {
-      "addCurrency": "+ Lägg till valuta",
+      "addCurrency": "Lägg till valuta",
       "remove": "Ta bort",
       "cancel": "Avbryt",
       "create": "Skapa"
@@ -1150,8 +1135,7 @@
         "label": "Tillverkare"
       },
       "cost": {
-        "label": "Kostnad",
-        "placeholder": "0,00"
+        "label": "Kostnad"
       },
       "billingMethod": {
         "label": "Debiteringsmetod"
@@ -1163,8 +1147,7 @@
           "rate": "Pris"
         },
         "placeholders": {
-          "currency": "Valuta",
-          "rate": "0,00"
+          "currency": "Valuta"
         }
       },
       "taxRate": {
@@ -1494,8 +1477,7 @@
       },
       "initialValue": {
         "label": "Startvärde",
-        "help": "Ange startnumret för nummerföljden. Det kan bara anges en gång.",
-        "placeholder": "Ange värde"
+        "help": "Ange startnumret för nummerföljden. Det kan bara anges en gång."
       },
       "lastUsedNumber": {
         "label": "Senast använda nummer",
@@ -1827,7 +1809,7 @@
     },
     "actions": {
       "setDefault": "Ange standardtimkostnad",
-      "addRate": "Lägg till timkostnad",
+      "addRate": "Ny timkostnad",
       "addUserRate": "Lägg till timkostnad för användare",
       "edit": "Redigera",
       "delete": "Radera",

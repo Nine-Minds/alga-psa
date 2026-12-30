@@ -400,29 +400,30 @@ export function GhostUsageReport({
     {
       title: t('ghostUsage.columns.title', 'Title'),
       dataIndex: 'title',
+      keep: 1,
       render: (v: any) => (
         <span className="block max-w-[20rem] truncate" title={v || ''}>
           {v || t('common.emptyValue', '—')}
         </span>
       ),
     },
-    { title: t('ghostUsage.columns.board', 'Board'), dataIndex: 'board_name', render: (v: any) => v || t('common.emptyValue', '—') },
-    { title: t('ghostUsage.columns.category', 'Category'), dataIndex: 'category_name', render: (v: any) => v || t('common.emptyValue', '—') },
-    { title: t('ghostUsage.columns.client', 'Client'), dataIndex: 'client_name', render: (v: any) => v || t('common.emptyValue', '—') },
-    { title: t('ghostUsage.columns.closed', 'Closed'), dataIndex: 'closed_at', render: (v: any) => shortDate(v) },
-    { title: t('ghostUsage.columns.closedBy', 'Closed by'), dataIndex: 'closed_by_name', render: (v: any) => v || t('common.emptyValue', '—') },
-    { title: t('ghostUsage.columns.assignedTo', 'Assigned to'), dataIndex: 'assigned_to_name', render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('ghostUsage.columns.board', 'Board'), dataIndex: 'board_name', keep: 7, render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('ghostUsage.columns.category', 'Category'), dataIndex: 'category_name', keep: 8, render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('ghostUsage.columns.client', 'Client'), dataIndex: 'client_name', keep: 2, render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('ghostUsage.columns.closed', 'Closed'), dataIndex: 'closed_at', keep: 4, render: (v: any) => shortDate(v) },
+    { title: t('ghostUsage.columns.closedBy', 'Closed by'), dataIndex: 'closed_by_name', keep: 5, render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('ghostUsage.columns.assignedTo', 'Assigned to'), dataIndex: 'assigned_to_name', keep: 6, render: (v: any) => v || t('common.emptyValue', '—') },
   ];
 
   const candidateColumns: ColumnDefinition<GhostUsageCandidateRow>[] = [
     ...baseColumns,
-    { title: t('ghostUsage.columns.aiVerdict', 'AI verdict'), dataIndex: 'ai_classification', render: (_v: any, rec) => verdictCell(rec) },
-    { title: t('common.actions', 'Actions'), dataIndex: 'review_id', render: (_v: any, rec) => candidateActions(rec) },
+    { title: t('ghostUsage.columns.aiVerdict', 'AI verdict'), dataIndex: 'ai_classification', keep: 3, render: (_v: any, rec) => verdictCell(rec) },
+    { title: t('common.actions', 'Actions'), dataIndex: 'review_id', keep: 'always', render: (_v: any, rec) => candidateActions(rec) },
   ];
 
   const worklistColumns: ColumnDefinition<GhostUsageCandidateRow>[] = [
     ...baseColumns,
-    { title: t('common.actions', 'Actions'), dataIndex: 'ticket_id', render: (_v: any, rec) => worklistActions(rec) },
+    { title: t('common.actions', 'Actions'), dataIndex: 'ticket_id', keep: 'always', render: (_v: any, rec) => worklistActions(rec) },
   ];
 
   // Print drops the links/badges/action buttons and keeps the evidence columns.

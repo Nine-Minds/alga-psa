@@ -6,9 +6,12 @@ import { fileURLToPath } from 'node:url';
 import tsParser from '@typescript-eslint/parser';
 import { RuleTester } from 'eslint';
 import uiBackNav from './ui-back-nav.js';
+import uiCreateButton from './ui-create-button.js';
 import uiListSpacing from './ui-list-spacing.js';
+import uiListFilter from './ui-list-filter.js';
 import uiPageHeading from './ui-page-heading.js';
 import uiRawButton from './ui-raw-button.js';
+import uiRawNumberField from './ui-raw-number-field.js';
 import uiSettingsGroup from './ui-settings-group.js';
 import uiViewSwitcherClass from './ui-view-switcher-class.js';
 
@@ -27,7 +30,9 @@ const ruleTester = new RuleTester({
 
 for (const { name, rule, fixture, count, occurrence, dir = '.' } of [
   { name: 'ui-back-nav', rule: uiBackNav, fixture: 'back-nav', count: 11, occurrence: '<a href="/msp">← Home</a>' },
+  { name: 'ui-create-button', rule: uiCreateButton, fixture: 'create-button', count: 11, occurrence: '<Button>+ Extra</Button>' },
   { name: 'ui-list-spacing', rule: uiListSpacing, fixture: 'list-spacing', count: 10, occurrence: '<ListPage className="p-6" />' },
+  { name: 'ui-list-filter', rule: uiListFilter, fixture: 'list-filter', count: 7, occurrence: '<SearchInput />' },
   { name: 'ui-page-heading', rule: uiPageHeading, fixture: 'page-heading', count: 2, occurrence: '<h1>Extra</h1>' },
   { name: 'ui-raw-button', rule: uiRawButton, fixture: 'raw-button', count: 2, occurrence: '<button>Extra</button>' },
   { name: 'ui-settings-group', rule: uiSettingsGroup, fixture: 'settings-group', count: 10, occurrence: '<h2>Extra</h2>', dir: 'components/settings' },
@@ -80,6 +85,24 @@ for (const { name, rule, fixture, count, occurrence, dir = '.' } of [
   });
 }
 
+const fixtureCase = (name) => {
+  const filename = path.join(FIXTURES, `${name}.fixture.tsx`);
+  return { code: fs.readFileSync(filename, 'utf8'), filename };
+};
+
+ruleTester.run('ui-raw-number-field has no baseline', uiRawNumberField, {
+  valid: [{ name: 'shared controls and look-alikes', ...fixtureCase('clean') }],
+  invalid: [
+    {
+      name: 'reports every occurrence',
+      ...fixtureCase('number-field'),
+      errors: [
+        5, 9, 9, 10, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
+      ].map((line) => ({ messageId: 'found', line })),
+    },
+  ],
+});
+
 ruleTester.run('ui-list-spacing outside list pages', uiListSpacing, {
   valid: [
     {
@@ -90,6 +113,36 @@ ruleTester.run('ui-list-spacing outside list pages', uiListSpacing, {
     },
   ],
   invalid: [],
+});
+
+ruleTester.run('ui-list-filter outside list screens', uiListFilter, {
+  valid: [{ name: 'a search field in a file without a DataTable', code: '<SearchInput />;', options }],
+  invalid: [],
+});
+
+const emptyList = (onClick, setup = 'const list = useListController({ id: "a", filters: [] });') =>
+  `function List() { ${setup} return <DataTable emptyState={<Button id="a-clear-filters" onClick={${onClick}}>Clear filters</Button>} />; }`;
+
+ruleTester.run('ui-list-filter and the clear button of an empty list', uiListFilter, {
+  valid: [
+    ['the reset of a list controller', 'list.reset'],
+    ['the reset of a list controller in a function', '() => list.reset()'],
+    ['emptying the search of a list controller', "() => list.search?.setDraft('')"],
+  ].map(([name, onClick]) => ({ name, code: emptyList(onClick), options })),
+  invalid: [
+    ['the reset of a form', 'form.reset', 'const form = useForm(); const list = useListController({ id: "a", filters: [] });'],
+    ['a reset without an object', 'reset', 'const { reset } = useListController({ id: "a", filters: [] });'],
+    ['the reset of a prop', 'props.list.reset'],
+    ['a controller of the same name in another function', '() => list.reset()', 'const list = useForm(); const Other = () => { const list = useListController({}); return list; };'],
+    ['more than the reset', '() => { list.reset(); setOpen(false); }'],
+    ['another call on the controller', "() => list.setFilter('status', 'all')"],
+    ['putting a text into the search', "() => list.search?.setDraft('open')"],
+  ].map(([name, onClick, setup]) => ({
+    name,
+    code: emptyList(onClick, setup),
+    options,
+    errors: [{ messageId: 'overCeiling', data: { count: 1, ceiling: 0 } }],
+  })),
 });
 
 const settingsFile = path.join(FIXTURES, 'components/settings/other.fixture.tsx');
@@ -136,7 +189,8 @@ ruleTester.run('ui-settings-group scope, sub-headings and descriptions', uiSetti
 });
 
 it('the failure message links to the guideline section of the rule', () => {
-  const link = (rule) => rule.meta.messages.overCeiling.match(/design_guidelines\.md#[\w-]+/)[0];
+  const link = ({ meta: { messages } }) => (messages.overCeiling ?? messages.found).match(/design_guidelines\.md#[\w-]+/)[0];
   assert.equal(link(uiRawButton), 'design_guidelines.md#page-chrome');
+  assert.equal(link(uiRawNumberField), 'design_guidelines.md#number-fields');
   assert.equal(link(uiViewSwitcherClass), 'design_guidelines.md#view-switcher');
 });

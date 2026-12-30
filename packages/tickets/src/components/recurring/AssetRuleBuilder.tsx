@@ -8,6 +8,7 @@ import {
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { RecurringAssetRule } from '../../lib/recurring/definitionInput';
 import { useRecurringTicketsCrossFeature } from './RecurringTicketsFeatureContext';
@@ -80,17 +81,15 @@ export function AssetRuleBuilder({ idPrefix, value, disabled, onChange }: AssetR
         t(`recurring.assetRule.conditions.${condition.labelKey}`, condition.label),
         rule[condition.key] !== undefined,
         (enabled) => (enabled ? patch({ [condition.key]: condition.initial } as Partial<RecurringAssetRule>) : clear(condition.key)),
-        <Input
+        <NumericInput
           id={`${idPrefix}-${condition.key}-value`}
-          type="number"
+          maxDecimals={0}
           min={condition.min}
           max={condition.max}
           className="max-w-[12rem]"
-          value={String(rule[condition.key] ?? condition.initial)}
+          value={rule[condition.key] ?? condition.initial}
           disabled={disabled}
-          onChange={(event) => patch({
-            [condition.key]: Number.parseInt(event.target.value || String(condition.initial), 10),
-          } as Partial<RecurringAssetRule>)}
+          onChange={(entered) => patch({ [condition.key]: entered ?? condition.initial } as Partial<RecurringAssetRule>)}
         />
       ))}
 

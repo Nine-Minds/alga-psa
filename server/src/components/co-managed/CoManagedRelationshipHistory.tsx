@@ -46,15 +46,17 @@ export default function CoManagedRelationshipHistory({ idPrefix, clientId, relat
       dataIndex: 'eventType',
       render: (value: string) => t(`coManaged.history.events.${value}`, { defaultValue: humanize(value) }),
     },
-    { title: t('coManaged.history.revision', { defaultValue: 'Revision' }), dataIndex: 'revision' },
+    { title: t('coManaged.history.revision', { defaultValue: 'Revision' }), dataIndex: 'revision', keep: 3 },
     {
       title: t('coManaged.history.when', { defaultValue: 'When' }),
       dataIndex: 'occurredAt',
+      keep: 1,
       render: (value: string) => formatDate(new Date(value), { dateStyle: 'medium', timeStyle: 'short' }),
     },
     {
       title: t('coManaged.history.by', { defaultValue: 'By' }),
       dataIndex: 'partyName',
+      keep: 2,
       render: (_value: string | null, row) => row.party === 'you'
         ? t('coManaged.history.you', { defaultValue: 'You' })
         : row.partyName ?? t('coManaged.history.provider', { defaultValue: 'Provider' }),

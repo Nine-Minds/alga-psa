@@ -8,7 +8,7 @@
  * - Comprehensive tenant data deletion
  */
 
-import { Context } from '@temporalio/activity';
+import { ApplicationFailure, Context } from '@temporalio/activity';
 import { Client, Connection } from '@temporalio/client';
 import crypto from 'crypto';
 import { getAdminConnection, refreshAdminConnection } from '@alga-psa/db/admin.js';
@@ -35,6 +35,7 @@ import type {
   TriggerReactivationPasswordResetInput,
   RecordReactivationPaymentAlertInput,
 } from '../types/tenant-deletion-types.js';
+import { ConversationFileRemovalError, removeConversationFileObjects } from './conversation-file-deletion.js';
 import { insertStripeSubscriptionForTenant, bindStripeCustomerToTenant } from '../db/tenant-operations.js';
 import { updateSubscriptionMetadata } from '../services/stripe-service.js';
 import { sendBillingOpsAlert } from '../services/billing-ops-alert.js';
@@ -115,6 +116,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'algapay_connections',
   'email_sender_routes',
   'email_conversation_correspondents',
+  'email_conversation_send_operations',
   'email_conversation_channels',
   'email_sender_addresses',
   // rma_cases has a NO ACTION FK to asset_custody (rma_cases_custody_fk) plus FKs to clients/assets/
@@ -275,6 +277,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'comment_threads',
   'conversation_ai_runs',
   'conversation_drafts',
+  'conversation_lineage',
   'conversation_message_publications',
   'conversation_notification_deliveries',
   'conversation_message_events',
@@ -834,6 +837,32 @@ interface TenantDeletionTableBoundary {
 }
 
 const logger = () => Context.current().log;
+
+async function removeTenantConversationFiles(knex: Knex, tenantId: string): Promise<number> {
+  const held = async (table: string) =>
+    (await resolveTenantDeletionTableBoundary(knex, table, tenantDeletionBoundaryReason(table))) !== null;
+  return removeConversationFileObjects(knex, tenantId,
+    { files: await held('conversation_files'), pending: await held('file_upload_session_files') });
+}
+
+/**
+ * Removes a tenant's conversation file objects from storage while the rows that record them still
+ * exist. Scheduled with a longer retry than the data deletion, to outlast a storage outage.
+ */
+export async function removeTenantConversationFileObjects(tenantId: string): Promise<{ removed: number }> {
+  const log = logger();
+  let knex = await getAdminConnection();
+  if (tenantId === await getManagementTenantIdInternal(knex)) {
+    throw ApplicationFailure.nonRetryable('BLOCKED: Cannot delete master/management tenant. This is a critical safety check.', 'ValidationError');
+  }
+  const removed = await retryOnReadOnly(
+    () => removeTenantConversationFiles(knex, tenantId),
+    async () => { knex = await refreshAdminConnection(); },
+    { logLabel: 'removeTenantConversationFileObjects', logger: { warn: (msg, meta) => log.warn(msg, meta as any) } },
+  );
+  if (removed) log.info('Removed tenant conversation file objects', { tenantId, removed });
+  return { removed };
+}
 
 /**
  * Get the management tenant ID for 'Nine Minds LLC'
@@ -1975,6 +2004,11 @@ export async function deleteTenantData(
     let tablesAffected = 0;
     const errors: string[] = [];
 
+    // Conversation file objects go before any row does: the rows are what a retry reads. The
+    // workflow removes them in an activity of its own; this catches what arrived since, and
+    // workflows that started before it did.
+    await removeTenantConversationFiles(adminKnex, tenantId);
+
     // Step 1: Break circular dependencies first
     await withReadOnlyRetry(
       (k) => breakCircularDependencies(k, tenantId, log),
@@ -2119,6 +2153,8 @@ export async function deleteTenantData(
       tenantId,
       deletionId,
     });
+    // Nothing has been deleted yet, so let Temporal run the activity again.
+    if (error instanceof ConversationFileRemovalError) throw error;
     return { success: false, error: errorMsg };
   }
 }

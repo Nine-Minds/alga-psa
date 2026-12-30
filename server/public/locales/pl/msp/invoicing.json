@@ -14,7 +14,6 @@
       "selectAllExplanation": "Wybierz grupy nadrzędne lub pojedyncze wiersze, aby kontrolować generowanie faktur.",
       "filterPlaceholder": "Filtruj wiersze gotowe do wystawienia faktury",
       "dateRange": "Okno faktury",
-      "search": "Szukaj",
       "groupedPreviewUnavailable": "Podgląd obsługuje zaznaczenia grupowe; bezpośrednie „Generuj z podglądu” pozostaje tylko pojedynczym wyborem.",
       "selectionHintCombined": "1 faktura, jeśli wybrano opcję nadrzędną",
       "selectionHintSeparate": "Wybierz elementy indywidualnie",
@@ -342,12 +341,10 @@
       "notYetDue": "Jeszcze nie wymagalne"
     },
     "filters": {
-      "title": "Filtry",
       "windowOpen": "Okno otwarte",
       "charge": "Rodzaj",
       "currency": "Waluta",
-      "any": "dowolne",
-      "clear": "Wyczyść",
+      "any": "Dowolne",
       "countSummary": "{{groups}} grup(y) · {{obligations}} pozycj(e)"
     },
     "lateTime": {
@@ -857,10 +854,9 @@
     }
   },
   "billingCycles": {
-    "description": "Harmonogramy rozliczeń klienta definiują okna fakturowania dla wierszy cyklicznych, które wystawiają faktury zgodnie z harmonogramem rozliczeń klienta. Linie z okazji rocznicy kontraktu mogą przebiegać według własnego rytmu i nie są tutaj wyświetlane.",
+    "description": "Harmonogramy rozliczeń klienta definiują okna fakturowania dla wierszy cyklicznych, które wystawiają faktury zgodnie z harmonogramem rozliczeń klienta. Profil rozliczeniowy może mieć własny cykl; ta lista pokazuje cykl, w którym rozliczany jest domyślny profil klienta. Linie z okazji rocznicy kontraktu mogą przebiegać według własnego rytmu i nie są tutaj wyświetlane.",
     "searchPlaceholder": "Wyszukaj klientów...",
     "dateRange": "Zakres dat cyklu rozliczeniowego",
-    "search": "Szukaj",
     "loading": "Ładowanie cykli rozliczeniowych",
     "errors": {
       "loadFailed": "Nie udało się pobrać danych. Spróbuj ponownie później."
@@ -1194,7 +1190,7 @@
       "setDefault": "Ustaw jako domyślny",
       "delete": "Usuń",
       "openMenu": "Otwórz menu",
-      "create": "Utwórz nowy układ"
+      "create": "Nowy układ"
     },
     "loading": "Ładowanie układów faktur",
     "values": {
@@ -1496,7 +1492,6 @@
       "descriptionOptional": "Opis (optional)"
     },
     "placeholders": {
-      "amount": "Wpisz kwotę",
       "prepaymentDescription": "Przedpłata na przyszłe usługi"
     },
     "errors": {
@@ -2022,7 +2017,7 @@
         "defaultLabel": "Załącznik",
         "title": "Tytuł",
         "items": "Elementy",
-        "add": "Dodaj",
+        "add": "Dodaj załącznik",
         "empty": "Nie zdefiniowano załączników."
       },
       "media": {
@@ -3479,10 +3474,10 @@
       "pipeline": {
         "title": "Potok transformacji",
         "description": "Operacje są wykonywane od góry do dołu.",
-        "addFilter": "+ Filtr",
-        "addSort": "+ Sortowanie",
-        "addGroup": "+ Grupa",
-        "addAggregate": "+ Agregacja",
+        "addFilter": "Dodaj filtr",
+        "addSort": "Dodaj sortowanie",
+        "addGroup": "Dodaj grupę",
+        "addAggregate": "Dodaj agregację",
         "empty": "Dodaj operacje, aby zbudować potok transformacji.",
         "moveUp": "Przenieś {{operation}} wyżej",
         "moveDown": "Przenieś {{operation}} niżej",
@@ -3501,13 +3496,13 @@
         "sortKey": "Klucz sortowania {{index}}",
         "remove": "Usuń",
         "direction": "Kierunek",
-        "addSortKey": "+ Klucz sortowania",
+        "addSortKey": "Dodaj klucz sortowania",
         "groupField": "Pole grupowania",
         "groupLabel": "Etykieta (opcjonalna)",
         "aggregation": "Agregacja {{index}}",
         "outputId": "Identyfikator wyjścia",
         "operation": "Operacja",
-        "addAggregation": "+ Agregacja"
+        "addAggregation": "Dodaj agregację"
       },
       "output": {
         "title": "Podgląd danych wyjściowych",
@@ -3619,7 +3614,7 @@
       },
       "columns": {
         "title": "Kolumny tabeli",
-        "add": "+ Kolumna",
+        "add": "Dodaj kolumnę",
         "quickAdd": "Szybkie dodawanie:",
         "newColumnHeader": "Nowa kolumna",
         "empty": "Nie zdefiniowano kolumn. Dodaj co najmniej jedną kolumnę.",
@@ -3633,13 +3628,13 @@
         "type": "Typ",
         "width": "Szerokość",
         "stackedLines": "Wiersze skumulowane",
-        "addLine": "+ Wiersz",
+        "addLine": "Dodaj wiersz",
         "clearLines": "Pojedynczy wiersz",
         "stackedLinesHint": "Każdy niepusty wiersz jest wyświetlany w osobnym wierszu. Gdy wszystkie wiersze są puste, wyświetlany jest klucz powiązania kolumny podany powyżej.",
         "removeLine": "Usuń wiersz {{index}}",
         "valueLabels": "Brzmienie wartości",
-        "addKnownValues": "+ Znane wartości",
-        "addValueLabel": "+ Wartość",
+        "addKnownValues": "Dodaj znane wartości",
+        "addValueLabel": "Dodaj wartość",
         "valueLabelsHint": "Wybierz słowa drukowane dla wartości, np. true → Wliczone. Pusta etykieta nic nie drukuje.",
         "valueLabelKey": "Wartość",
         "valueLabelKeyPlaceholder": "true",

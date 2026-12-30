@@ -5,7 +5,8 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { checkCurrentUserPermissions } from '@alga-psa/auth/actions/permissionActions';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, MoreVertical, HelpCircle, ChevronDown, AlertTriangle, CheckCircle2, Settings2, Users, ListChecks, Mail, Zap, Clock, Inbox, Star, LayoutGrid, EyeOff, Bell } from "lucide-react";
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { MoreVertical, HelpCircle, ChevronDown, AlertTriangle, CheckCircle2, Settings2, Users, ListChecks, Mail, Zap, Clock, Inbox, Star, LayoutGrid, EyeOff, Bell } from "lucide-react";
 import { IBoard, ITeam, ITicketCategory, CategoryType, PriorityType, IPriority, IUser, DeletionValidationResult, DeletionDependency, isSenderActionFailure, type SenderActionFailure } from '@alga-psa/types';
 import {
   getAllBoards,
@@ -64,7 +65,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Label } from '@alga-psa/ui/components/Label';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
@@ -74,6 +75,8 @@ import { Switch } from '@alga-psa/ui/components/Switch';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import type { ColumnDefinition } from '@alga-psa/types';
 import {
@@ -309,7 +312,9 @@ function describeBoardSavedView(
   }
   if (view.columnVisibility) {
     const stored = view.columnVisibility as Partial<Record<TicketListColumnKey, boolean>>;
-    const visible = Object.values(resolveTicketColumnVisibility(stored)).filter(Boolean).length;
+    const visibility = resolveTicketColumnVisibility(stored);
+    // A folded column shows inside another cell, whatever an older view stored for it.
+    const visible = TICKET_COLUMNS.filter((column) => column.kind !== 'folded' && visibility[column.key]).length;
     parts.push(
       // `columns`, not `count`: `count` is reserved by i18next for plural
       // resolution, and we have declared no plural forms for this key.
@@ -432,9 +437,6 @@ const collapsedExceptFirstSection = (): Set<string> => new Set<string>(EDITOR_SE
 const collapsedForCreate = (): Set<string> =>
   new Set<string>(EDITOR_SECTION_IDS.filter((id) => id !== 'general' && id !== 'statuses'));
 
-// Initial page size for the boards list.
-const BOARDS_PAGE_SIZE = 10;
-
 // Minimal SLA policy shape this component renders. Injected by the host so the
 // tickets package doesn't import the sla feature package directly
 // (see custom-rules/no-feature-to-feature-imports).
@@ -526,6 +528,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     inbound_reply_ai_ack_suppression_enabled: false,
     enable_live_ticket_timer: DEFAULT_BOARD_STOPWATCH_ENABLED,
     client_portal_visible: true,
+    use_client_default_contact_group: true,
     is_pinned: true,
     status_seed_mode: 'copy_existing' as TicketStatusSeedMode,
     copy_ticket_statuses_from_board_id: '',
@@ -559,9 +562,18 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
   const [priorities, setPriorities] = useState<IPriority[]>([]);
   const [slaPolicies, setSlaPolicies] = useState<BoardSlaPolicyOption[]>([]);
   const [boardStats, setBoardStats] = useState<Record<string, BoardListStats>>({});
-  const [listSearch, setListSearch] = useState('');
-  const [boardsPage, setBoardsPage] = useState(1);
-  const [boardsPageSize, setBoardsPageSize] = useState(BOARDS_PAGE_SIZE);
+  // Held here because the table is unmounted while the board editor is open.
+  const list = useListController({
+    id: 'boards',
+    search: { placeholder: t('ticketing.boards.searchPlaceholder', 'Search boards…') },
+    filters: [],
+    address: { prefix: 'boards.' },
+    rows: boards,
+    match: (board, { search }) => {
+      const term = search.trim().toLowerCase();
+      return (board.board_name || '').toLowerCase().includes(term) || (board.description || '').toLowerCase().includes(term);
+    },
+  });
   const [error, setError] = useState<string | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
   // Per-section validation errors shown inside the relevant accordion section,
@@ -1077,6 +1089,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
       inbound_reply_ai_ack_suppression_enabled: board.inbound_reply_ai_ack_suppression_enabled ?? false,
       enable_live_ticket_timer: resolveBoardStopwatchEnabled(board.enable_live_ticket_timer),
       client_portal_visible: board.client_portal_visible ?? true,
+      use_client_default_contact_group: board.use_client_default_contact_group ?? true,
       is_pinned: board.is_pinned ?? false,
       ticket_statuses: [],
     });
@@ -1453,6 +1466,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
           inbound_reply_ai_ack_suppression_enabled: formData.inbound_reply_ai_ack_suppression_enabled,
           enable_live_ticket_timer: formData.enable_live_ticket_timer,
           client_portal_visible: formData.client_portal_visible,
+          use_client_default_contact_group: formData.use_client_default_contact_group,
           is_pinned: formData.is_pinned,
           ticket_statuses: normalizedTicketStatuses,
         });
@@ -1543,6 +1557,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
           inbound_reply_ai_ack_suppression_enabled: formData.inbound_reply_ai_ack_suppression_enabled,
           enable_live_ticket_timer: formData.enable_live_ticket_timer,
           client_portal_visible: formData.client_portal_visible,
+          use_client_default_contact_group: formData.use_client_default_contact_group,
           // The pin toggle renders during creation too, so it has to be sent:
           // createBoard defaults is_pinned to true, which would silently ignore
           // an admin turning it off on the way in.
@@ -1814,6 +1829,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     display: JSON.stringify({
       enable_live_ticket_timer: formData.enable_live_ticket_timer,
       client_portal_visible: formData.client_portal_visible,
+      use_client_default_contact_group: formData.use_client_default_contact_group,
       is_itil_compliant: formData.is_itil_compliant,
     }),
     appearance: JSON.stringify({
@@ -1856,12 +1872,6 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
       formData.status_seed_mode === 'copy_existing' &&
       !formData.copy_ticket_statuses_from_board_id);
 
-  const visibleBoards = boards.filter((b) => {
-    const q = listSearch.trim().toLowerCase();
-    if (!q) return true;
-    return (b.board_name || '').toLowerCase().includes(q) || (b.description || '').toLowerCase().includes(q);
-  });
-
   // Columns for the boards DataTable. Derived per-board values (stats, assignee,
   // SLA) are resolved inside each render from the component-scope lookups. Only
   // the Name column is sortable; the composite/derived columns opt out so the
@@ -1896,6 +1906,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.table.defaultAgent'),
       dataIndex: 'default_assigned_to',
+      keep: 1,
       minWidth: '150px',
       sortable: false,
       render: (_value: string, board: IBoard) => {
@@ -1928,6 +1939,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.fields.slaPolicy.label', 'SLA policy'),
       dataIndex: 'sla_policy_id',
+      keep: 3,
       minWidth: '140px',
       sortable: false,
       render: (_value: string, board: IBoard) => {
@@ -1938,6 +1950,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.table.statuses', 'Statuses'),
       dataIndex: ['board_id', 'statusCount'],
+      keep: 4,
       minWidth: '100px',
       sortable: false,
       render: (_value: unknown, board: IBoard) => {
@@ -1952,6 +1965,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.table.ticketLoad', 'Ticket load'),
       dataIndex: ['board_id', 'ticketLoad'],
+      keep: 2,
       minWidth: '150px',
       sortable: false,
       render: (_value: unknown, board: IBoard) => {
@@ -1962,6 +1976,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.editor.sections.automation', 'Automation'),
       dataIndex: ['board_id', 'automation'],
+      keep: 5,
       minWidth: '170px',
       sortable: false,
       render: (_value: unknown, board: IBoard) => {
@@ -2029,42 +2044,33 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
           </Alert>
         )}
 
-        {/* Toolbar: search + active/inactive counts */}
-        <SettingsRow className="items-center">
-          <SearchInput
-            id="boards-search"
-            value={listSearch}
-            onChange={(e) => { setListSearch(e.target.value); setBoardsPage(1); }}
-            onClear={() => { setListSearch(''); setBoardsPage(1); }}
-            placeholder={t('ticketing.boards.searchPlaceholder', 'Search boards…')}
-            containerClassName="p-0"
-            className="w-short-control"
-          />
-          <ListPill tone="indigo">{boards.filter((b) => !b.is_inactive).length} {t('ticketing.boards.statusLabels.active')}</ListPill>
-          <ListPill tone="gray">{boards.filter((b) => b.is_inactive).length} {t('ticketing.boards.statusLabels.inactive')}</ListPill>
-        </SettingsRow>
+        <ListFilterToolbar
+          controller={list}
+          end={(
+            <>
+              <ListPill tone="indigo">{boards.filter((b) => !b.is_inactive).length} {t('ticketing.boards.statusLabels.active')}</ListPill>
+              <ListPill tone="gray">{boards.filter((b) => b.is_inactive).length} {t('ticketing.boards.statusLabels.inactive')}</ListPill>
+            </>
+          )}
+        />
 
         {/* Rich board table — shared DataTable (consistent with the other settings tabs). */}
         <DataTable
           id="boards-settings-table"
-          data={visibleBoards}
           columns={boardColumns}
           pagination={true}
-          currentPage={boardsPage}
-          onPageChange={setBoardsPage}
-          pageSize={boardsPageSize}
-          onItemsPerPageChange={(size) => { setBoardsPageSize(size); setBoardsPage(1); }}
+          {...list.table}
           onRowClick={boardPermissions.update ? (board) => startEditing(board) : undefined}
           rowClassName={(board) => (board.is_inactive ? 'opacity-60' : '')}
         />
-        {visibleBoards.length === 0 && (
+        {list.rows.length === 0 && (
           <p className="text-center text-sm text-gray-400">
             {t('ticketing.boards.empty', 'No boards found.')}
           </p>
         )}
         {boardPermissions.create && (
         <SettingsRow>
-          <Button
+          <CreateButton
             id="add-board-button"
             onClick={() => {
               setEditingBoard(null);
@@ -2091,9 +2097,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
               setIsLoadingCloseRules(false);
               void loadChatChannelProviders();
             }}
-          >
-            <Plus className="h-4 w-4 mr-2" /> {t('ticketing.boards.actions.addBoard')}
-          </Button>
+            label={t('ticketing.boards.actions.addBoard')}
+          />
           <Button
             id="import-boards-button"
             variant="outline"
@@ -2288,12 +2293,11 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
             </div>
             <div>
               <Label htmlFor="display_order">{t('ticketing.boards.fields.displayOrder.label')}</Label>
-              <Input
+              <NumericInput
                 id="display_order"
-                type="number"
+                maxDecimals={0}
                 value={formData.display_order}
-                onChange={(e) => setFormData({ ...formData, display_order: parseInt(e.target.value) || 0 })}
-                placeholder={t('ticketing.boards.fields.displayOrder.placeholder')}
+                onChange={(value) => setFormData({ ...formData, display_order: value ?? 0 })}
               />
               <p className="text-xs text-muted-foreground mt-1">
                 {t('ticketing.boards.fields.displayOrder.help')}
@@ -2556,7 +2560,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                   {t('ticketing.boards.editor.sections.notificationsRulesHelp', 'Recipients get one notification per event. They are not added as watchers.')}
                 </p>
               </div>
-              <Button
+              <CreateButton
                 id="add-board-notification-rule-button"
                 type="button"
                 variant="outline"
@@ -2564,10 +2568,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                 onClick={() =>
                   setNotificationRules((prev) => [...prev, createEmptyNotificationRule(prev.length)])
                 }
-              >
-                <Plus className="h-4 w-4 mr-1" />
-                {t('ticketing.boards.editor.sections.notificationsAddRule', 'Add rule')}
-              </Button>
+                label={t('ticketing.boards.editor.sections.notificationsAddRule', 'Add rule')}
+              />
             </div>
 
             {notificationRules.map((rule, index) => {
@@ -2664,17 +2666,12 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
 
               <div>
                 <Label htmlFor="inbound_reply_reopen_cutoff_hours">{t('ticketing.boards.fields.inboundReplyReopen.cutoffHoursLabel')}</Label>
-                <Input
+                <NumericInput
                   id="inbound_reply_reopen_cutoff_hours"
-                  type="number"
+                  maxDecimals={0}
                   min={1}
                   value={formData.inbound_reply_reopen_cutoff_hours}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      inbound_reply_reopen_cutoff_hours: Math.max(1, parseInt(e.target.value || '168', 10) || 168),
-                    })
-                  }
+                  onChange={(value) => setFormData({ ...formData, inbound_reply_reopen_cutoff_hours: value ?? 168 })}
                   disabled={!formData.inbound_reply_reopen_enabled}
                 />
                 <p className="text-xs text-muted-foreground mt-1">
@@ -2862,7 +2859,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                       {t('ticketing.boards.closeRules.autoCloseHelp')}
                     </p>
                   </div>
-                  <Button
+                  <CreateButton
                     id="add-auto-close-rule-button"
                     type="button"
                     variant="outline"
@@ -2870,10 +2867,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                     onClick={() =>
                       setAutoCloseRulesForm((prev) => [...prev, createEmptyAutoCloseRule(prev.length)])
                     }
-                  >
-                    <Plus className="h-4 w-4 mr-1" />
-                    {t('ticketing.boards.closeRules.addAutoCloseRule')}
-                  </Button>
+                    label={t('ticketing.boards.closeRules.addAutoCloseRule')}
+                  />
                 </div>
 
                 {autoCloseRulesForm.map((rule, index) => {
@@ -2914,30 +2909,23 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                         </div>
                         <div>
                           <Label htmlFor={`auto-close-days-${index}`}>{t('ticketing.boards.closeRules.inactivityDaysLabel')}</Label>
-                          <Input
+                          <NumericInput
                             id={`auto-close-days-${index}`}
-                            type="number"
+                            maxDecimals={0}
                             min={1}
                             value={rule.inactivity_days}
-                            onChange={(e) =>
-                              updateRule({ inactivity_days: Math.max(1, parseInt(e.target.value || '1', 10) || 1) })
-                            }
+                            onChange={(value) => updateRule({ inactivity_days: value ?? 1 })}
                           />
                         </div>
                         <div>
                           <Label htmlFor={`auto-close-warning-${index}`}>{t('ticketing.boards.closeRules.warningDaysLabel')}</Label>
-                          <Input
+                          <NumericInput
                             id={`auto-close-warning-${index}`}
-                            type="number"
+                            maxDecimals={0}
                             min={1}
-                            value={rule.warning_days_before ?? ''}
+                            value={rule.warning_days_before}
                             placeholder={t('ticketing.boards.closeRules.warningDaysPlaceholder')}
-                            onChange={(e) => {
-                              const raw = e.target.value;
-                              updateRule({
-                                warning_days_before: raw === '' ? null : Math.max(1, parseInt(raw, 10) || 1),
-                              });
-                            }}
+                            onChange={(value) => updateRule({ warning_days_before: value ?? null })}
                           />
                         </div>
                       </div>
@@ -3239,9 +3227,13 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
 
                 {!isLoadingBoardStatuses && (
                   <div className="flex justify-start">
-                    <Button id="add-inline-ticket-status-button" type="button" variant="outline" onClick={addManagedTicketStatus}>
-                      {t('ticketing.boards.actions.addStatus')}
-                    </Button>
+                    <CreateButton
+                      id="add-inline-ticket-status-button"
+                      type="button"
+                      variant="outline"
+                      onClick={addManagedTicketStatus}
+                      label={t('ticketing.boards.actions.addStatus')}
+                    />
                   </div>
                 )}
 
@@ -3296,6 +3288,20 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                   id="client_portal_visible"
                   checked={formData.client_portal_visible}
                   onCheckedChange={(checked) => setFormData({ ...formData, client_portal_visible: checked })}
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <Label htmlFor="board-use-client-default-contact-group">{t('ticketing.boards.fields.clientDefaultContactGroup.label')}</Label>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {t('ticketing.boards.fields.clientDefaultContactGroup.help')}
+                  </p>
+                </div>
+                <Switch
+                  id="board-use-client-default-contact-group"
+                  checked={formData.use_client_default_contact_group}
+                  onCheckedChange={(checked) => setFormData({ ...formData, use_client_default_contact_group: checked })}
                 />
               </div>
 

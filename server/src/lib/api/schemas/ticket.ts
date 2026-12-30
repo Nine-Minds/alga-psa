@@ -148,7 +148,7 @@ export const createTicketFieldsSchema = z.object({
   /** Omitted asks the contact where the ticket belongs; null is "explicitly none" and is kept. */
   location_id: uuidSchema.nullish(),
   contact_name_id: uuidSchema.optional(),
-  /** A contact group of the ticket's client. */
+  /** A contact group of the ticket's client. Omitted takes the client's default group; null is "explicitly none" and is kept. */
   contact_group_id: uuidSchema.nullish(),
   status_id: uuidSchema,
   category_id: uuidSchema.optional(),

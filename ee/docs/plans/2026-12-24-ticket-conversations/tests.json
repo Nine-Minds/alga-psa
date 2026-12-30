@@ -55,7 +55,7 @@
   {
     "id": "T007",
     "description": "Migrated database: deleting a ticket and exporting or deleting a tenant handle every conversation table and file",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F012",
       "F021"
@@ -85,7 +85,7 @@
   {
     "id": "T010",
     "description": "Edit, delete, react and download in a named conversation follow comment permissions, and a file URL from a private conversation is refused to a seat technician",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F019",
       "F020"
@@ -165,8 +165,8 @@
   },
   {
     "id": "T018",
-    "description": "Browser: create an internal conversation, post, switch, go back and forward, reload, open a message link, open All activity, and open a denied link",
-    "implemented": false,
+    "description": "Browser: create an internal conversation, post, switch, go back and forward, reload, open a message link, and follow Reply from All activity to both sources in Entry and Grid. Check native comment links and named isolation on shared tickets, and compare the neutral response for unknown, cross-ticket and simultaneously revoked destinations.",
+    "implemented": true,
     "featureIds": [
       "F040",
       "F041",
@@ -187,7 +187,7 @@
   {
     "id": "T020",
     "description": "Migrated database: share into the main stream and into a conversation; only chosen files copy; source edits do not propagate; a reader without source access sees no origin; an existing draft is protected",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F046",
       "F047",

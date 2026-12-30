@@ -72,7 +72,7 @@
       "addDocument": "Attach a document",
       "confidence": "Your confidence",
       "confidenceNote": "Confidence is the owner’s call. The stage comes from evidence. The two are shown side by side, never merged.",
-      "createQuote": "Create quote",
+      "createQuote": "Add quote",
       "documents": "Documents",
       "documentsLoading": "Loading documents…",
       "draftFollowUp": "Draft the follow-up",
@@ -204,6 +204,7 @@
       "title": "Pipeline review"
     },
     "new": "New opportunity",
+    "add": "Add opportunity",
     "onePager": {
       "average": "Monthly average",
       "billed": "Billed",
@@ -364,8 +365,7 @@
       "won": "Won"
     },
     "steps": {
-      "add": "Add a step",
-      "addHere": "Add a step here",
+      "add": "Add step",
       "addTitle": "Add a step",
       "applyTemplate_one": "Add the {{count}} suggested step",
       "applyTemplate_other": "Add the {{count}} suggested steps",

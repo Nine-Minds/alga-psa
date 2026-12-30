@@ -274,7 +274,7 @@ describe('ContractTemplateDetail per-seat unit rate (template currency)', () => 
 
     await vi.waitFor(() => expect(document.getElementById('contract-line-rate')).not.toBeNull());
     const input = document.getElementById('contract-line-rate') as HTMLInputElement;
-    expect(input.value).toBe('10000');
+    expect(input.value).toBe('10,000');
     fireEvent.change(input, { target: { value: '300' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await vi.waitFor(() => expect(updateContractLineRateMock).toHaveBeenCalled());

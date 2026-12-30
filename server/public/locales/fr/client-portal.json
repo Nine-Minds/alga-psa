@@ -92,7 +92,6 @@
       "allTypes": "Tous les types",
       "allStatuses": "Tous les statuts"
     },
-    "clearFilters": "Effacer les filtres",
     "columns": {
       "name": "Nom",
       "type": "Type",
@@ -103,7 +102,7 @@
     },
     "notAvailable": "N/D",
     "detailsTitle": "Détails de l'actif",
-    "createTicket": "Créer un ticket",
+    "createTicket": "Ajouter un ticket",
     "createTicketForDevice": "Créer un ticket pour cet appareil",
     "rowActionsLabel": "Actions de ligne",
     "loadFailed": "Impossible de charger les appareils"
@@ -311,7 +310,7 @@
     },
     "quickActions": {
       "title": "Actions rapides",
-      "createTicket": "Créer un ticket",
+      "createTicket": "Nouveau ticket",
       "requestAppointment": "Demander un rendez-vous",
       "viewLatestInvoice": "Voir la dernière facture",
       "newServiceRequest": "Nouvelle demande de service",
@@ -970,6 +969,7 @@
       "title": "Gestion des utilisateurs",
       "searchUsers": "Rechercher des utilisateurs",
       "addNewUser": "Ajouter un nouvel utilisateur",
+      "newUser": "Nouvel utilisateur",
       "addUser": "Ajouter un utilisateur",
       "editUser": "Modifier l'utilisateur",
       "removeUser": "Retirer l'utilisateur",
@@ -1126,6 +1126,7 @@
       "deleteSharedRequestsNote": "Les membres ne voient plus leurs demandes de service respectives, sauf si un autre groupe les partage.",
       "deleteAllRequestsNote": "Les membres ne voient alors que leurs propres demandes de service et celles des personnes sous leur responsabilité, sauf si un autre groupe en partage davantage.",
       "deleteForms": "Formulaires de demande de service proposés à ce groupe : {{count}}. Le groupe en est retiré.",
+      "deleteDefault": "C’est le groupe par défaut pour les nouveaux tickets. Ensuite, ils ne seront plus partagés automatiquement avec un groupe.",
       "deleteTickets": "Tickets partagés avec ce groupe : {{count}}. Le groupe en est retiré.",
       "showMembers": "Afficher les membres",
       "hideMembers": "Masquer les membres",
@@ -1206,21 +1207,11 @@
     "needsAttention": "Requiert votre attention ({{count}})",
     "lowPriority": "Priorité basse ({{count}})",
     "filters": {
-      "title": "Filtrer les notifications",
-      "description": "Sélectionnez des critères pour filtrer les activités de notification.",
-      "statusLabel": "Statut",
-      "unreadOnly": "Non lues uniquement",
-      "showRead": "Afficher les notifications lues",
       "categoryLabel": "Catégorie",
       "allCategories": "Toutes les catégories",
-      "categoryPlaceholder": "Sélectionnez une catégorie...",
       "dateRangeLabel": "Plage de dates",
       "priorityLabel": "Priorité",
-      "allPriorities": "Toutes les priorités",
-      "priorityPlaceholder": "Sélectionnez une priorité...",
-      "reset": "Réinitialiser",
-      "cancel": "Annuler",
-      "apply": "Appliquer les filtres"
+      "allPriorities": "Toutes les priorités"
     },
     "card": {
       "unread": "Non lue",

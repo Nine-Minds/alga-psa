@@ -186,26 +186,22 @@
     }
   },
   "createNew": "Crear nuevo ticket",
-  "createButton": "Crear ticket de soporte",
+  "createButton": "Nuevo ticket de soporte",
   "viewAll": "Ver todos los tickets",
   "myTickets": "Mis tickets",
-  "resetFilters": "Reiniciar",
   "filters": {
     "allStatuses": "Todos los estados",
     "allClients": "Todos los clientes",
     "unknownClient": "Cliente desconocido",
     "unknownContactGroup": "Grupo desconocido",
-    "allTickets": "Todos los tickets",
     "sharedWithMyGroups": "Compartidos con mis grupos",
     "allOpen": "Todos los tickets abiertos",
     "allClosed": "Todos los tickets cerrados",
     "allPriorities": "Todas las prioridades",
     "search": "Buscar tickets y comentarios...",
-    "button": "Filtros",
     "unassigned": "Sin asignar",
     "me": "Yo",
     "category": "Filtrar por categoría",
-    "removeFilterChip": "Quitar filtro: {{label}}",
     "assignee": "Asignado",
     "allAssignees": "Todos los asignados",
     "responseState": "Estado de respuesta",
@@ -242,8 +238,7 @@
     "droppedFromLink": "Algunos filtros de este enlace no son válidos y se ignoraron.",
     "clearFilters": "Limpiar filtros",
     "location": "Ubicación",
-    "requesterLocation": "Ubicación del solicitante",
-    "selectStatus": "Seleccionar estado"
+    "requesterLocation": "Ubicación del solicitante"
   },
   "create": {
     "title": "Crear ticket de soporte",
@@ -388,8 +383,8 @@
     "rowActions": "Acciones",
     "openMenu": "Abrir menú",
     "moreActions": "Más acciones",
-    "createTemplate": "Crear plantilla desde el ticket",
-    "createWorkflowFromTicket": "Crear flujo de trabajo desde el ticket",
+    "createTemplate": "Nueva plantilla desde el ticket",
+    "createWorkflowFromTicket": "Nuevo flujo de trabajo desde el ticket",
     "printWorkTag": "Imprimir etiqueta de trabajo",
     "retry": "Reintentar",
     "duplicateMultiple": "Duplicar varias veces…",
@@ -682,7 +677,7 @@
   },
   "dashboard": {
     "title": "Panel de tickets",
-    "addTicket": "Agregar ticket",
+    "addTicket": "Nuevo ticket",
     "shareTooltip": "Imprimir, importar y exportar",
     "exportCsv": "Exportar CSV",
     "bundledToggle": "Agrupado",
@@ -1209,7 +1204,7 @@
     },
     "attachments": {
       "heading": "Archivos adjuntos",
-      "add": "Añadir archivos",
+      "add": "Agregar archivos",
       "remove": "Quitar {{name}}"
     },
     "watchers": {
@@ -1434,8 +1429,8 @@
       "title": "Categorías",
       "sectionDescription": "Clasifique los tickets de un tablero por tema. Cada categoría pertenece a un tablero y puede tener subcategorías.",
       "allBoards": "Todos los foros",
-      "filterByBoard": "Filtrar por tablero",
       "addCategory": "Agregar categoría",
+      "newCategory": "Nueva categoría",
       "importStandardCategories": "Importar desde categorías estándar",
       "copyToBoard": "Copiar categorías a otro tablero",
       "copyTitle": "Copiar categorías a otro tablero",
@@ -1449,7 +1444,6 @@
       "enterCategoryName": "Ingresar nombre de categoría",
       "selectBoard": "Seleccione un tablero",
       "displayOrder": "Orden de visualización",
-      "enterDisplayOrder": "Ingresar orden de visualización",
       "displayOrderHelp": "Controla el orden en que aparecen las categorías en los menús desplegables en toda la plataforma. Los números más bajos aparecen primero.",
       "boardChangeWarning": "Cambiar el tablero para esta categoría principal también actualizará todas sus subcategorías al mismo tablero.",
       "importTitle": "Importar categorías estándar",
@@ -1727,7 +1721,7 @@
     "placeholder": "Seleccione categorías...",
     "searchPlaceholder": "Buscar categorías...",
     "noCategory": "Sin categoría",
-    "addNew": "Agregar nueva categoría",
+    "addNew": "Nueva categoría",
     "itilBadge": "ITIL",
     "categoriesCount_one": "{{count}} categoría",
     "categoriesCount_other": "{{count}} categorías",
@@ -2184,7 +2178,7 @@
   },
   "checklist": {
     "addFailed": "Error al agregar el elemento de la lista de verificación",
-    "addItem": "Agregar",
+    "addItem": "Agregar elemento",
     "addItemPlaceholder": "Agregar un elemento a la lista de verificación",
     "applyTemplate": "Aplicar plantilla",
     "applyTemplateFailed": "Error al aplicar la plantilla de lista de verificación",
@@ -2416,7 +2410,7 @@
       "documents": "Documentos",
       "addOrManageDocuments": "Agregar o gestionar documentos",
       "clientVisible": "Visible para el cliente",
-      "addDocument": "Agregar un documento",
+      "addDocument": "Agregar documento",
       "timeLoggedPerDay": "Tiempo registrado por día: {{details}}",
       "team": "Equipo",
       "billable": "Facturable",
@@ -2848,6 +2842,7 @@
         "clients": "Clientes"
       },
       "new": "Nuevo ticket recurrente",
+      "add": "Agregar ticket recurrente",
       "hasFailure": "La última ejecución falló. Ábrala para ver el motivo.",
       "title": "Tickets recurrentes",
       "empty": "Aún no hay tickets recurrentes aquí.",
@@ -3057,7 +3052,7 @@
     "list": {
       "title": "Plantillas de tickets",
       "new": "Nueva plantilla",
-      "empty": "Aún no hay plantillas de tickets. Abra un ticket y elija \"Crear plantilla desde el ticket\", o cree una desde cero.",
+      "empty": "Aún no hay plantillas de tickets. Abra un ticket y elija \"Nueva plantilla desde el ticket\", o cree una desde cero.",
       "showInactive": "Mostrar inactivas",
       "deleted": "Plantilla eliminada",
       "deleteTitle": "Eliminar plantilla",
@@ -3072,8 +3067,7 @@
         "schedules": "Programaciones"
       },
       "deleteBlocked": "Usada por {{count}} programación(es) recurrente(s). Asígneles otra plantilla o archívelas primero.",
-      "allClients": "Todos los clientes",
-      "clientFilter": "Todos los clientes"
+      "allClients": "Todos los clientes"
     },
     "status": {
       "active": "Activa",
@@ -3116,14 +3110,14 @@
       "moveUp": "Subir",
       "moveDown": "Bajar",
       "remove": "Quitar elemento",
-      "add": "Añadir elemento"
+      "add": "Agregar elemento"
     },
     "customFields": {
       "empty": "Sin valores de campos personalizados.",
       "name": "Nombre del campo",
       "value": "Valor",
       "remove": "Quitar campo",
-      "add": "Añadir campo"
+      "add": "Agregar campo"
     },
     "editor": {
       "newTitle": "Nueva plantilla de ticket",
@@ -3243,7 +3237,6 @@
       "new": "Nueva respuesta predefinida",
       "showInactive": "Mostrar inactivas",
       "searchPlaceholder": "Buscar por nombre, categoría o texto…",
-      "searchLabel": "Buscar respuestas predefinidas",
       "allCategories": "Todas las categorías",
       "noResults": "Ninguna respuesta predefinida coincide con sus filtros.",
       "empty": "Aún no hay respuestas predefinidas. Cree una para reutilizarla en las respuestas de tickets.",
@@ -3346,7 +3339,7 @@
     "replace": "Sustituir",
     "contactsLabel": "Contactos",
     "contactsPlaceholder": "Seleccionar contactos…",
-    "addBlankRow": "Añadir copia sin contacto",
+    "addBlankRow": "Agregar copia sin contacto",
     "count": "{{count}} de {{max}}",
     "capReached": "Máximo de {{max}} copias por lote.",
     "columns": {
@@ -3577,8 +3570,7 @@
       "entryType": "Tipo",
       "eventType": "Evento",
       "source": "Origen",
-      "actorType": "Actor",
-      "reset": "Restablecer filtros"
+      "actorType": "Actor"
     },
     "columns": {
       "when": "Cuándo",
@@ -3632,7 +3624,7 @@
   },
   "fixedFeeServices": {
     "title": "Servicios",
-    "add": "Añadir servicio",
+    "add": "Agregar servicio",
     "service": "Servicio",
     "selectService": "Buscar servicios",
     "currency": "Moneda",
@@ -3755,6 +3747,9 @@
     "audiencesFailed": "No se pudieron cargar las audiencias disponibles.",
     "loadingMessages": "Cargando mensajes…",
     "noMessages": "Todavía no hay mensajes.",
+    "allActivity": "Toda la actividad",
+    "reply": "Responder",
+    "messagesFailed": "No se pudieron cargar los mensajes.",
     "readFailed": "Esta conversación no está disponible.",
     "choice": "{{name}} · {{kind}} · {{audience}}",
     "metadata": "{{kind}} · {{audience}}"

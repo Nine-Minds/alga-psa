@@ -3,7 +3,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { standardCategoryFilterOptions } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, MoreVertical } from "lucide-react";
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { MoreVertical } from "lucide-react";
 import { IBoard, IPriority, ITicketCategory, ColumnDefinition } from '@alga-psa/types';
 import {
   getAllBoards,
@@ -46,7 +47,10 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { SettingsField, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { clientFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -80,22 +84,17 @@ const ChecklistTemplatesSettings: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
 
-  // LEVERAGE: friction datatable-client-paging — re-derives page/size state + reset handler DataTable already owns internally
-  // Pagination state
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-  };
-
   // State for Add/Edit Dialog
   const [showAddEditDialog, setShowAddEditDialog] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<IChecklistTemplate | null>(null);
   const [formData, setFormData] = useState<{ name: string; description: string; is_active: boolean; client_id: string | null }>({ name: '', description: '', is_active: true, client_id: null });
-  // Settings list filter: null = every template; otherwise only templates scoped to that client
-  const [clientFilterId, setClientFilterId] = useState<string | null>(null);
+  const list = useListController({
+    id: 'checklist-templates',
+    filters: [clientFilter({ key: 'client', name: t('ticketing.checklistTemplates.filter.client') })],
+    address: { prefix: 'checklists.' },
+    rows: templates,
+    match: (template, { values }) => !values.client || template.client_id === values.client,
+  });
   const [duplicateDialog, setDuplicateDialog] = useState<{ template: IChecklistTemplate | null; clientId: string | null }>({ template: null, clientId: null });
   const [items, setItems] = useState<IChecklistTemplateItem[]>([]);
   const [newItemName, setNewItemName] = useState('');
@@ -611,6 +610,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.description'),
       dataIndex: 'description',
+      keep: 4,
       width: '25%',
       minWidth: '170px',
       render: (value: string | null) => (
@@ -620,6 +620,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.scope'),
       dataIndex: 'client_id',
+      keep: 3,
       width: '12%',
       minWidth: '110px',
       render: (_value: string | null, record: IChecklistTemplate) => (
@@ -633,6 +634,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.items'),
       dataIndex: 'items',
+      keep: 2,
       width: '12%',
       minWidth: '90px',
       render: (value: IChecklistTemplateItem[] | undefined) => (
@@ -642,6 +644,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.status'),
       dataIndex: 'is_active',
+      keep: 1,
       width: '15%',
       minWidth: '140px',
       render: (value: boolean, record: IChecklistTemplate) => (
@@ -671,6 +674,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.actions'),
       dataIndex: 'template_id',
+      keep: 'always',
       width: '8%',
       minWidth: '90px',
       render: (value: string, record: IChecklistTemplate) => (
@@ -706,6 +710,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
   return (
     <>
       <SettingsSection
+        wide
         title={t('ticketing.checklistTemplates.title')}
         description={t('ticketing.checklistTemplates.alert')}
       >
@@ -714,39 +719,19 @@ const ChecklistTemplatesSettings: React.FC = () => {
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
-        <SettingsRow>
-          <SettingsField label={t('ticketing.checklistTemplates.filter.client')} htmlFor="checklist-template-client-filter">
-            <ClientPicker
-              id="checklist-template-client-filter"
-              searchClients={searchClientsForPicker}
-              selectedClientId={clientFilterId}
-              onSelect={(clientId) => { setClientFilterId(clientId); setCurrentPage(1); }}
-              placeholder={t('ticketing.checklistTemplates.filter.allClients')}
-            />
-          </SettingsField>
-          {clientFilterId && (
-            <Button id="clear-checklist-template-client-filter" variant="ghost" onClick={() => { setClientFilterId(null); setCurrentPage(1); }}>
-              {t('ticketing.checklistTemplates.filter.clear')}
-            </Button>
-          )}
-        </SettingsRow>
+        <ListFilterToolbar controller={list} />
         <DataTable
           id="checklist-templates-table"
-          data={clientFilterId ? templates.filter((template) => template.client_id === clientFilterId) : templates}
           columns={columns}
           pagination={true}
-          currentPage={currentPage}
-          onPageChange={setCurrentPage}
-          pageSize={pageSize}
-          onItemsPerPageChange={handlePageSizeChange}
+          {...list.table}
         />
         <SettingsRow>
-          <Button
+          <CreateButton
             id="add-checklist-template-button"
             onClick={startAdding}
-          >
-            <Plus className="h-4 w-4 mr-2" /> {t('ticketing.checklistTemplates.actions.addTemplate')}
-          </Button>
+            label={t('ticketing.checklistTemplates.actions.addTemplate')}
+          />
         </SettingsRow>
       </SettingsSection>
 
@@ -958,15 +943,14 @@ const ChecklistTemplatesSettings: React.FC = () => {
                       placeholder={t('ticketing.checklistTemplates.fields.items.newItemPlaceholder')}
                     />
                   </div>
-                  <Button
+                  <CreateButton
                     id="add-checklist-template-item-button"
                     type="button"
                     variant="outline"
                     onClick={handleAddItem}
                     disabled={!newItemName.trim()}
-                  >
-                    {t('ticketing.checklistTemplates.actions.addItem')}
-                  </Button>
+                    label={t('ticketing.checklistTemplates.actions.addItem')}
+                  />
                 </div>
               </div>
             )}
@@ -1019,14 +1003,13 @@ const ChecklistTemplatesSettings: React.FC = () => {
                 ))}
 
                 <div className="flex justify-start">
-                  <Button
+                  <CreateButton
                     id="add-checklist-template-rule-button"
                     type="button"
                     variant="outline"
                     onClick={handleAddRule}
-                  >
-                    {t('ticketing.checklistTemplates.actions.addRule')}
-                  </Button>
+                    label={t('ticketing.checklistTemplates.actions.addRule')}
+                  />
                 </div>
               </div>
             )}

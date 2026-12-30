@@ -317,6 +317,7 @@ export function TimePeriodList({
     {
       title: t('timePeriodList.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'timeSheetStatus',
+      keep: 1,
       width: '20%',
       render: (status: TimeSheetStatus, record: ITimePeriodWithStatusView) => {
         const config = getStatusBadgeConfig(status);
@@ -335,18 +336,21 @@ export function TimePeriodList({
     {
       title: t('timePeriodList.columns.hoursEntered', { defaultValue: 'Hours entered' }),
       dataIndex: 'hoursEntered',
+      keep: 2,
       width: '12%',
       render: (hoursEntered: number) => formatHoursEntered(hoursEntered)
     },
     {
       title: t('timePeriodList.columns.daysLogged', { defaultValue: 'Days logged' }),
       dataIndex: 'daysLogged',
+      keep: 3,
       width: '10%',
       render: (daysLogged: number) => formatDaysLogged(daysLogged)
     },
     {
       title: t('timePeriodList.columns.lastEntry', { defaultValue: 'Last entry' }),
       dataIndex: 'lastEntryDate',
+      keep: 4,
       width: '14%',
       render: (lastEntryDate?: string) => formatLastEntryDate(lastEntryDate)
     },

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -31,7 +32,7 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
   existingStatuses
 }) => {
   const [statusName, setStatusName] = useState('');
-  const [statusOrder, setStatusOrder] = useState(0);
+  const [statusOrder, setStatusOrder] = useState<number | undefined>();
   const [isClosed, setIsClosed] = useState(false);
   const [isDefault, setIsDefault] = useState(false);
   const { t } = useTranslation('common');
@@ -46,7 +47,7 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
   useEffect(() => {
     if (editingStatus) {
       setStatusName(editingStatus.name);
-      setStatusOrder(editingStatus.order_number || 0);
+      setStatusOrder(editingStatus.order_number || undefined);
       setIsClosed(editingStatus.is_closed || false);
       setIsDefault(editingStatus.is_default || false);
     } else {
@@ -120,7 +121,7 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
       onSuccess();
       onOpenChange(false);
       setStatusName('');
-      setStatusOrder(0);
+      setStatusOrder(undefined);
       setIsClosed(false);
       setIsDefault(false);
     } catch (error) {
@@ -146,7 +147,7 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
         onClick={() => {
           onOpenChange(false);
           setStatusName('');
-          setStatusOrder(0);
+          setStatusOrder(undefined);
           setIsClosed(false);
           setIsDefault(false);
         }}
@@ -195,14 +196,14 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 {t('statusDialog.orderLabel', 'Order number (1-100, lower numbers appear first)')}
               </label>
-              <Input
+              <NumericInput
                 id="status-order"
-                type="number"
-                min="1"
-                max="100"
-                value={statusOrder}
-                onChange={(e) => setStatusOrder(parseInt(e.target.value) || 0)}
                 required
+                maxDecimals={0}
+                min={1}
+                max={100}
+                value={statusOrder}
+                onChange={setStatusOrder}
               />
               <p className="text-xs text-gray-500 mt-1">
                 {t(

@@ -7,7 +7,9 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { FixedMemberRatePairError } from '@alga-psa/shared/billingClients/fixedMemberRate';
 import { TEMPLATE_RATE_TIERS_UNSUPPORTED } from '../lib/billing/contractLineMembership';
+import { FixedServiceBasisError } from '../lib/fixedServiceBasis';
 import { isRecurringUnitRevisionError } from '../lib/billing/recurringUnitRevisionError';
+import { fixedServiceBasisActionError } from './fixedServiceBasisActionError';
 
 export type ContractLineServiceActionError = ActionMessageError | ActionPermissionError;
 
@@ -18,6 +20,10 @@ export function contractLineServiceActionErrorFrom(error: unknown): ContractLine
 
   if (isRecurringUnitRevisionError(error)) {
     return actionError(error.message);
+  }
+
+  if (error instanceof FixedServiceBasisError) {
+    return fixedServiceBasisActionError(error);
   }
 
   if (error instanceof Error) {

@@ -88,10 +88,11 @@ export function SpreadsheetColumnMappingStep({
 
   const columns: ColumnDefinition<MappingRow>[] = [
     { title: labels.sourceColumn, dataIndex: 'header', sortable: false },
-    { title: labels.sampleValues, dataIndex: 'samples', sortable: false },
+    { title: labels.sampleValues, dataIndex: 'samples', keep: 1, sortable: false },
     {
       title: labels.mapsTo,
       dataIndex: 'header',
+      keep: 'always',
       id: 'maps-to',
       sortable: false,
       width: '16rem',

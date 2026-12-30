@@ -4,7 +4,6 @@ import {
   composeTimeWaitDurationMs,
   decomposeTimeWaitDurationMs,
   formatTimeWaitDuration,
-  parseTimeWaitDurationPart,
 } from '../timeWaitDuration';
 
 describe('timeWaitDuration helpers', () => {
@@ -33,11 +32,5 @@ describe('timeWaitDuration helpers', () => {
   it('formats duration summaries readably', () => {
     expect(formatTimeWaitDuration(93_784_000)).toBe('1d 2h 3m 4s');
     expect(formatTimeWaitDuration(1_500)).toBe('1.5s');
-  });
-
-  it('parses positive integer duration parts', () => {
-    expect(parseTimeWaitDurationPart('12.9')).toBe(12);
-    expect(parseTimeWaitDurationPart('')).toBe(0);
-    expect(parseTimeWaitDurationPart('-3')).toBe(0);
   });
 });

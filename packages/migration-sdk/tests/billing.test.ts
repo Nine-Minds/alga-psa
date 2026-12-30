@@ -233,7 +233,8 @@ describe('format version after the marketplace pricing addition', () => {
     expect(isSupportedFormatVersion('2.11.0')).toBe(true);
     expect(isSupportedFormatVersion('2.12.0')).toBe(true);
     expect(isSupportedFormatVersion('2.13.0')).toBe(true);
-    expect(isSupportedFormatVersion('2.14.0')).toBe(false);
+    expect(isSupportedFormatVersion('2.14.0')).toBe(true);
+    expect(isSupportedFormatVersion('2.15.0')).toBe(false);
     expect(isSupportedFormatVersion('3.0.0')).toBe(false);
   });
 });

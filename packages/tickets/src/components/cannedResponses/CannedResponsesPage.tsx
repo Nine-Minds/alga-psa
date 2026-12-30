@@ -8,8 +8,8 @@ import type { CannedResponseListItem, CannedResponseScope, ColumnDefinition } fr
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import {
   DropdownMenu,
@@ -17,15 +17,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import DataTableSkeleton from '@alga-psa/ui/components/skeletons/DataTableSkeleton';
-import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import {
   ListCard,
   ListCardBody,
   ListPage,
   ListPageHeading,
-  ListToolbarRow,
   ListToolbarSurface,
 } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -38,10 +35,12 @@ import {
 } from '../../actions/cannedResponseActions';
 import { recurringErrorMessage, unwrapRecurring } from '../recurring/recurringUi';
 import { useCannedResponsePermissions } from './useCannedResponsePermissions';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter, toggleFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 const SKELETON_CELLS = ['w-40', 'w-24', 'w-24', 'w-56', 'w-16'];
 const ALL = '__all__';
-const SEARCH_DEBOUNCE_MS = 250;
 
 /** Admin library of canned ticket responses: search, category filter, active toggle and row actions. */
 // LEVERAGE: pattern admin-library-list-page — list + search + active toggle + row-action menu + delete confirm, as in TicketTemplatesPage; a shared library-list layer would remove most of this file
@@ -51,24 +50,36 @@ export function CannedResponsesPage() {
   const permissions = useCannedResponsePermissions();
   const [items, setItems] = useState<CannedResponseListItem[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
-  const [includeInactive, setIncludeInactive] = useState(false);
-  const [searchText, setSearchText] = useState('');
-  const [query, setQuery] = useState('');
-  const [category, setCategory] = useState<string>(ALL);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<CannedResponseListItem | null>(null);
 
-  useEffect(() => {
-    const handle = setTimeout(() => setQuery(searchText.trim()), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(handle);
-  }, [searchText]);
+  const list = useListController({
+    id: 'canned-responses',
+    search: { placeholder: t('cannedResponses.list.searchPlaceholder', 'Search name, category or text…') },
+    filters: [
+      selectFilter({
+        key: 'category',
+        name: t('cannedResponses.list.columns.category', 'Category'),
+        all: ALL,
+        optionsLoadLater: true,
+        options: [
+          { value: ALL, label: t('cannedResponses.list.allCategories', 'All categories') },
+          ...categories.map((name) => ({ value: name, label: name })),
+        ],
+      }),
+      toggleFilter({ key: 'inactive', name: t('cannedResponses.list.showInactive', 'Show inactive') }),
+    ],
+  });
+  const query = list.query.search.trim();
+  const { category, inactive: includeInactive } = list.query.values;
+  const { openRecord } = list;
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [list, cats] = await Promise.all([
+      const [responses, cats] = await Promise.all([
         listCannedResponses({
           includeInactive,
           query: query || undefined,
@@ -76,7 +87,7 @@ export function CannedResponsesPage() {
         }),
         listCannedResponseCategories(),
       ]);
-      setItems(unwrapRecurring(list));
+      setItems(unwrapRecurring(responses));
       setCategories(unwrapRecurring(cats));
     } catch (loadError) {
       setItems([]);
@@ -136,22 +147,26 @@ export function CannedResponsesPage() {
       {
         title: t('cannedResponses.list.columns.category', 'Category'),
         dataIndex: 'category',
+        keep: 2,
         render: (value: string | null) => value || '—',
       },
       {
         title: t('cannedResponses.list.columns.scope', 'Available to'),
         dataIndex: 'scope',
+        keep: 3,
         render: (_value: unknown, record: CannedResponseListItem) => scopeLabel(record),
       },
       {
         title: t('cannedResponses.list.columns.preview', 'Preview'),
         dataIndex: 'preview',
+        keep: 4,
         sortable: false,
         render: (value: string) => <span className="line-clamp-1 text-[rgb(var(--color-text-500))]">{value}</span>,
       },
       {
         title: t('cannedResponses.list.columns.status', 'Status'),
         dataIndex: 'is_active',
+        keep: 1,
         render: (value: boolean) => (
           <Badge variant={value ? 'success' : 'default-muted'}>
             {value ? t('cannedResponses.status.active', 'Active') : t('cannedResponses.status.inactive', 'Inactive')}
@@ -196,7 +211,7 @@ export function CannedResponsesPage() {
                     id={`edit-canned-response-menu-item-${record.canned_response_id}`}
                     onClick={(event) => {
                       event.stopPropagation();
-                      router.push(`/msp/tickets/canned-responses/${record.canned_response_id}`);
+                      openRecord(`/msp/tickets/canned-responses/${record.canned_response_id}`);
                     }}
                   >
                     <Pencil className="h-4 w-4 mr-2" />
@@ -231,7 +246,7 @@ export function CannedResponsesPage() {
       },
     ];
     return cols;
-  }, [t, scopeLabel, permissions.update, permissions.delete, router, toggleActive, toggleFavorite]);
+  }, [t, scopeLabel, permissions.update, permissions.delete, openRecord, toggleActive, toggleFavorite]);
 
   const openNew = () => router.push('/msp/tickets/canned-responses/new');
 
@@ -240,48 +255,15 @@ export function CannedResponsesPage() {
       <ListPageHeading
         title={t('cannedResponses.list.title', 'Canned responses')}
         actions={
-          <>
-            <SwitchWithLabel
-              id="canned-responses-show-inactive"
-              label={t('cannedResponses.list.showInactive', 'Show inactive')}
-              checked={includeInactive}
-              onCheckedChange={setIncludeInactive}
-            />
-            {permissions.create && (
-              <Button id="canned-responses-new" type="button" onClick={openNew}>
-                {t('cannedResponses.list.new', 'New canned response')}
-              </Button>
-            )}
-          </>
+          permissions.create && (
+            <CreateButton id="canned-responses-new" type="button" onClick={openNew} label={t('cannedResponses.list.new', 'New canned response')} />
+          )
         }
       />
 
       <ListCard>
         <ListToolbarSurface>
-          <ListToolbarRow>
-            <div className="w-full max-w-sm">
-              <SearchInput
-                id="canned-responses-search"
-                className="w-full"
-                value={searchText}
-                onChange={(event) => setSearchText(event.target.value)}
-                onClear={() => setSearchText('')}
-                placeholder={t('cannedResponses.list.searchPlaceholder', 'Search name, category or text…')}
-                aria-label={t('cannedResponses.list.searchLabel', 'Search canned responses')}
-              />
-            </div>
-            <div className="w-56">
-              <CustomSelect
-                id="canned-responses-category-filter"
-                value={category}
-                onValueChange={setCategory}
-                options={[
-                  { value: ALL, label: t('cannedResponses.list.allCategories', 'All categories') },
-                  ...categories.map((name) => ({ value: name, label: name })),
-                ]}
-              />
-            </div>
-          </ListToolbarRow>
+          <ListFilterToolbar controller={list} />
         </ListToolbarSurface>
         <ListCardBody>
           {error && <Alert id="canned-responses-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
@@ -299,8 +281,9 @@ export function CannedResponsesPage() {
                 data={items}
                 columns={columns}
                 pagination
+                {...list.paging}
                 onRowClick={permissions.update || permissions.read
-                  ? (row) => router.push(`/msp/tickets/canned-responses/${row.canned_response_id}`)
+                  ? (row) => openRecord(`/msp/tickets/canned-responses/${row.canned_response_id}`)
                   : undefined}
               />
               {!error && items.length === 0 && (
@@ -311,9 +294,7 @@ export function CannedResponsesPage() {
                       : t('cannedResponses.list.empty', 'No canned responses yet. Create one to reuse it in ticket replies.')}
                   </p>
                   {permissions.create && !query && category === ALL && (
-                    <Button id="canned-responses-empty-new" type="button" onClick={openNew}>
-                      {t('cannedResponses.list.new', 'New canned response')}
-                    </Button>
+                    <CreateButton id="canned-responses-empty-new" type="button" onClick={openNew} label={t('cannedResponses.list.new', 'New canned response')} />
                   )}
                 </div>
               )}

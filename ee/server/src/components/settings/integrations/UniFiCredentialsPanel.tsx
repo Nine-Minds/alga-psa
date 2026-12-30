@@ -13,6 +13,7 @@ import { MoreVertical } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -193,12 +194,14 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
     {
       title: t('integrations.rmm.unifi.credentials.columns.type', { defaultValue: 'Type' }),
       dataIndex: 'mode',
+      keep: 3,
       minWidth: '130px',
       render: (_v, item) => modeLabel(item.mode),
     },
     {
       title: t('integrations.rmm.unifi.credentials.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 1,
       minWidth: '110px',
       sortable: false,
       render: (_v, item) => statusBadge(item.status),
@@ -206,6 +209,7 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
     {
       title: t('integrations.rmm.unifi.credentials.columns.consoles', { defaultValue: 'Consoles reached' }),
       dataIndex: 'consoles',
+      keep: 4,
       minWidth: '180px',
       sortable: false,
       render: (_v, item) =>
@@ -220,6 +224,7 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
     {
       title: t('integrations.rmm.unifi.credentials.columns.lastError', { defaultValue: 'Last error' }),
       dataIndex: 'lastError',
+      keep: 2,
       minWidth: '160px',
       sortable: false,
       render: (_v, item) => item.lastError ?? <span className="text-muted-foreground">—</span>,
@@ -227,6 +232,7 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
     {
       title: t('integrations.rmm.unifi.credentials.columns.lastChecked', { defaultValue: 'Last checked' }),
       dataIndex: 'lastCheckedAt',
+      keep: 5,
       minWidth: '160px',
       sortable: false,
       render: (_v, item) =>
@@ -239,6 +245,7 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
     {
       title: t('integrations.rmm.unifi.credentials.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'credentialId',
+      keep: 'always',
       sortable: false,
       width: '1%',
       render: (_v, item) => (
@@ -402,9 +409,13 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
           </SettingsRow>
         </>
       ) : (
-        <Button id="unifi-add-key" variant="outline" onClick={() => setShowAdd(true)} disabled={disabled || isWorking}>
-          {t('integrations.rmm.unifi.credentials.addAnother', { defaultValue: 'Add another key' })}
-        </Button>
+        <CreateButton
+          id="unifi-add-key"
+          variant="outline"
+          onClick={() => setShowAdd(true)}
+          disabled={disabled || isWorking}
+          label={t('integrations.rmm.unifi.credentials.addAnother', { defaultValue: 'Add key' })}
+        />
       )}
 
       <Dialog

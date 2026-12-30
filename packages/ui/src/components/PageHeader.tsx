@@ -27,9 +27,9 @@ export interface PageHeaderProps {
 
 /**
  * The one page header, in one row: back control, title with its subtitle, then
- * the actions on the right. The actions drop under the title when the row is too
- * narrow for both; the back control stays beside the title. It owns no strings
- * and uses no hooks, so server components can render it. Its title also names
+ * the actions on the right. When the row is too narrow for both, a `CreateButton`
+ * gives up its text first, then the actions drop under the title; the back control
+ * stays beside the title. It owns no strings and uses no hooks, so server components can render it. Its title also names
  * the page in the top bar's breadcrumb, through the small `PageHeaderCrumb`.
  *
  * A `<div>`, not a `<header>`: globals.css paints every dark-theme `<header>` as
@@ -43,7 +43,7 @@ export function PageHeader({ back, title, crumb, crumbUnder, badges, subtitle, a
         under={crumbUnder}
         title={crumb !== false && typeof title === 'string' ? title : null}
       />
-      <div className="flex flex-wrap items-center justify-between gap-x-toolbar gap-y-head">
+      <div className="flex flex-wrap items-center justify-between gap-x-toolbar gap-y-head" data-action-row>
         {/* The basis keeps a long title or subtitle from pushing the actions to the next line. */}
         <div className="flex min-w-0 flex-[1_1_16rem] items-start gap-block">
           {back}

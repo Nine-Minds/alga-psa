@@ -712,10 +712,12 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
                     {
                       title: tCommon('recordsImport.table.row', { defaultValue: 'Row' }),
                       dataIndex: 'row',
+                      keep: 5,
                     },
                     {
                       title: t('contactsImportDialog.table.status', { defaultValue: 'Status' }),
                       dataIndex: 'status',
+                      keep: 1,
                       render: (value: boolean) => value ? (
                         <div className="flex justify-center">
                           <Tooltip content={t('contactsImportDialog.tooltips.validReady', { defaultValue: 'Valid - Ready to import' })}>
@@ -733,18 +735,22 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
                     {
                       title: t('contactsImportDialog.table.name', { defaultValue: 'Name' }),
                       dataIndex: 'full_name',
+                      keep: 'always',
                     },
                     {
                       title: t('contactsImportDialog.table.email', { defaultValue: 'Email' }),
                       dataIndex: 'email',
+                      keep: 3,
                     },
                     {
                       title: t('contactsImportDialog.table.exists', { defaultValue: 'Exists' }),
                       dataIndex: 'exists',
+                      keep: 4,
                     },
                     {
                       title: t('contactsImportDialog.table.issues', { defaultValue: 'Issues' }),
                       dataIndex: 'issues',
+                      keep: 2,
                       width: '40%',
                       render: (value: any, record: any) => {
                         const errors = record.errors || [];

@@ -186,26 +186,22 @@
     }
   },
   "createNew": "Criar novo ticket",
-  "createButton": "Criar ticket de suporte",
+  "createButton": "Novo ticket de suporte",
   "viewAll": "Ver todos os tickets",
   "myTickets": "Meus tickets",
-  "resetFilters": "Reiniciar",
   "filters": {
     "allStatuses": "Todos os status",
     "allClients": "Todos os clientes",
     "unknownClient": "Cliente desconhecido",
     "unknownContactGroup": "Grupo desconhecido",
-    "allTickets": "Todos os tickets",
     "sharedWithMyGroups": "Compartilhados com meus grupos",
     "allOpen": "Todos os tickets abertos",
     "allClosed": "Todos os tickets fechados",
     "allPriorities": "Todas as prioridades",
     "search": "Pesquisar tickets e comentários...",
-    "button": "Filtros",
     "unassigned": "Não atribuído",
     "me": "Eu",
     "category": "Filtrar por categoria",
-    "removeFilterChip": "Remover filtro: {{label}}",
     "assignee": "Responsável",
     "allAssignees": "Todos os responsáveis",
     "responseState": "Estado de resposta",
@@ -242,8 +238,7 @@
     "droppedFromLink": "Alguns filtros deste link não são válidos e foram ignorados.",
     "clearFilters": "Limpar filtros",
     "location": "Localização",
-    "requesterLocation": "Localização do solicitante",
-    "selectStatus": "Selecione o status"
+    "requesterLocation": "Localização do solicitante"
   },
   "create": {
     "title": "Criar ticket de suporte",
@@ -388,8 +383,8 @@
     "rowActions": "Ações",
     "openMenu": "Abrir menu",
     "moreActions": "Mais ações",
-    "createTemplate": "Criar modelo a partir do ticket",
-    "createWorkflowFromTicket": "Criar fluxo de trabalho a partir do ticket",
+    "createTemplate": "Novo modelo a partir do ticket",
+    "createWorkflowFromTicket": "Novo fluxo de trabalho a partir do ticket",
     "printWorkTag": "Imprimir etiqueta de trabalho",
     "retry": "Tentar novamente",
     "duplicateMultiple": "Duplicar várias vezes…",
@@ -682,7 +677,7 @@
   },
   "dashboard": {
     "title": "Painel de tickets",
-    "addTicket": "Adicionar ticket",
+    "addTicket": "Novo ticket",
     "shareTooltip": "Imprimir, importar e exportar",
     "exportCsv": "Exportar CSV",
     "bundledToggle": "Empacotado",
@@ -1434,8 +1429,8 @@
       "title": "Categorias",
       "sectionDescription": "Organize os tickets de um quadro por assunto. Cada categoria pertence a um quadro e pode ter subcategorias.",
       "allBoards": "Todos os quadros",
-      "filterByBoard": "Filtrar por quadro",
       "addCategory": "Adicionar categoria",
+      "newCategory": "Nova categoria",
       "importStandardCategories": "Importar de categorias padrão",
       "copyToBoard": "Copiar categorias para outro quadro",
       "copyTitle": "Copiar categorias para outro quadro",
@@ -1449,7 +1444,6 @@
       "enterCategoryName": "Digite o nome da categoria",
       "selectBoard": "Selecione um quadro",
       "displayOrder": "Ordem de exibição",
-      "enterDisplayOrder": "Insira a ordem de exibição",
       "displayOrderHelp": "Controla a ordem em que as categorias aparecem nos menus suspensos em toda a plataforma. Os números mais baixos aparecem primeiro.",
       "boardChangeWarning": "Alterar o quadro desta categoria pai também atualizará todas as suas subcategorias para o mesmo quadro.",
       "importTitle": "Importar categorias padrão",
@@ -1727,7 +1721,7 @@
     "placeholder": "Selecione categorias...",
     "searchPlaceholder": "Pesquisar categorias...",
     "noCategory": "Nenhuma categoria",
-    "addNew": "Adicionar nova categoria",
+    "addNew": "Nova categoria",
     "itilBadge": "ITIL",
     "categoriesCount_one": "Categoria {{count}}",
     "categoriesCount_other": "Categorias de {{count}}",
@@ -2184,7 +2178,7 @@
   },
   "checklist": {
     "addFailed": "Falha ao adicionar item da lista de verificação",
-    "addItem": "Adicionar",
+    "addItem": "Adicionar item",
     "addItemPlaceholder": "Adicione um item da lista de verificação",
     "applyTemplate": "Aplicar modelo",
     "applyTemplateFailed": "Falha ao aplicar o modelo de lista de verificação",
@@ -2416,7 +2410,7 @@
       "documents": "Documentos",
       "addOrManageDocuments": "Adicionar ou gerenciar documentos",
       "clientVisible": "Visível ao cliente",
-      "addDocument": "Adicionar um documento",
+      "addDocument": "Adicionar documento",
       "timeLoggedPerDay": "Tempo registrado por dia: {{details}}",
       "team": "Equipe",
       "billable": "Faturável",
@@ -2848,6 +2842,7 @@
         "clients": "Clientes"
       },
       "new": "Novo ticket recorrente",
+      "add": "Adicionar ticket recorrente",
       "hasFailure": "A última execução falhou. Abra para ver o motivo.",
       "title": "Tickets recorrentes",
       "empty": "Nenhum ticket recorrente aqui ainda.",
@@ -3057,7 +3052,7 @@
     "list": {
       "title": "Modelos de tickets",
       "new": "Novo modelo",
-      "empty": "Ainda não há modelos de tickets. Abra um ticket e escolha \"Criar modelo a partir do ticket\", ou crie um de raiz.",
+      "empty": "Ainda não há modelos de tickets. Abra um ticket e escolha \"Novo modelo a partir do ticket\", ou crie um de raiz.",
       "showInactive": "Mostrar inativos",
       "deleted": "Modelo eliminado",
       "deleteTitle": "Eliminar modelo",
@@ -3072,8 +3067,7 @@
         "schedules": "Agendamentos"
       },
       "deleteBlocked": "Usado por {{count}} agendamento(s) recorrente(s). Aponte-os para outro modelo ou arquive-os primeiro.",
-      "allClients": "Todos os clientes",
-      "clientFilter": "Todos os clientes"
+      "allClients": "Todos os clientes"
     },
     "status": {
       "active": "Ativo",
@@ -3243,7 +3237,6 @@
       "new": "Nova resposta pronta",
       "showInactive": "Mostrar inativas",
       "searchPlaceholder": "Pesquisar por nome, categoria ou texto…",
-      "searchLabel": "Pesquisar respostas prontas",
       "allCategories": "Todas as categorias",
       "noResults": "Nenhuma resposta pronta corresponde aos filtros.",
       "empty": "Ainda não há respostas prontas. Crie uma para a reutilizar nas respostas aos tickets.",
@@ -3577,8 +3570,7 @@
       "entryType": "Tipo",
       "eventType": "Evento",
       "source": "Origem",
-      "actorType": "Autor",
-      "reset": "Redefinir filtros"
+      "actorType": "Autor"
     },
     "columns": {
       "when": "Quando",
@@ -3755,6 +3747,9 @@
     "audiencesFailed": "Não foi possível carregar os públicos disponíveis.",
     "loadingMessages": "Carregando mensagens…",
     "noMessages": "Ainda não há mensagens.",
+    "allActivity": "Toda a atividade",
+    "reply": "Responder",
+    "messagesFailed": "Não foi possível carregar as mensagens.",
     "readFailed": "Esta conversa está indisponível.",
     "choice": "{{name}} · {{kind}} · {{audience}}",
     "metadata": "{{kind}} · {{audience}}"

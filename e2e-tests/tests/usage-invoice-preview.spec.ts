@@ -61,7 +61,7 @@ test('Add Usage selects the usage line over an overlapping bucket and previews t
   await expect(usageRow).toContainText(service.name);
   // DataTable hides lower-priority columns at this viewport. Reveal them through
   // the same control an operator uses before checking the selected line.
-  const showAll = usageTable.getByRole('button', { name: 'Show all', exact: true });
+  const showAll = usageTable.locator('[data-automation-id="usage-tracking-table-columns-toggle"]');
   if (await showAll.isVisible()) await showAll.click();
   await expect(usageRow).toContainText(usageLine.id.slice(0, 8));
   const quantityLabel = new RegExp(`^${quantity}(?:\\.0+)?$`);
@@ -87,7 +87,7 @@ test('Add Usage selects the usage line over an overlapping bucket and previews t
   expect((await records())[0].contract_line_id).toBe(usageLine.id);
 
   await page.goto('/msp/billing?tab=invoicing&subtab=generate');
-  await page.locator('#filter-clients-input').fill(client.name);
+  await page.locator('#automatic-invoices-search').fill(client.name);
   const monthLabel = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${period.start}T00:00:00Z`));
   const dueRow = page.locator('[data-automation-id="automatic-invoices-table"]').getByRole('row')
     .filter({ hasText: client.name }).filter({ hasText: monthLabel })
