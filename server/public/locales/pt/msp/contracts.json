@@ -1506,7 +1506,8 @@
       "baseCurrency": "(moeda base)",
       "changeBaseCurrency": "Alterar moeda base",
       "changeBaseConfirm": "Alterar a moeda base para {{currency}}? Os valores existentes NÃO são convertidos: mantêm o valor numérico e passam a ser lidos como {{currency}}.",
-      "noSlots": "Este modelo ainda não tem valores para precificar."
+      "noSlots": "Este modelo ainda não tem valores para precificar.",
+      "unitRateZero": "Insira um preço acima de zero para \"{{service}}\" ou deixe em branco e defina o preço ao criar o contrato."
     },
     "discounts": {
       "title": "Descontos padrão do contrato",

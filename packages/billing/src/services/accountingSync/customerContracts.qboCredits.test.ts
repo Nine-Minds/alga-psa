@@ -132,14 +132,26 @@ function makeFakeKnex(invoiceRow: any = { status: 'sent', total_amount: 30000, c
   return trx;
 }
 
-/** knex used by the auto-export producer: answers the invoice_type/date lookup. */
-function makeProducerKnex(invoiceType: string, invoiceDate: string | null = null): any {
-  const query: any = {
-    where: vi.fn(() => query),
-    select: vi.fn(() => query),
-    first: vi.fn(async () => ({ invoice_type: invoiceType, invoice_date: invoiceDate }))
+/** Serve the invoice lookup and both sources of AlgaPay credit-note provenance. */
+function makeProducerKnex(invoiceType: string, origin?: 'spendable' | 'consumed') {
+  const invoices = {
+    where: vi.fn(() => invoices),
+    select: vi.fn(() => invoices),
+    first: vi.fn(async () => ({ invoice_type: invoiceType, invoice_date: null })),
+    whereIn: vi.fn(() => invoices),
+    whereNotNull: vi.fn(() => invoices),
+    pluck: vi.fn(async () => origin === 'spendable' ? ['inv-cn-1'] : []),
   };
-  return Object.assign(vi.fn(() => query), { fn: { now: vi.fn() } });
+  const transactions = {
+    where: vi.fn(() => transactions),
+    whereRaw: vi.fn(() => transactions),
+    select: vi.fn(async () => origin === 'consumed' ? [{ note_id: 'inv-cn-1' }] : []),
+  };
+  const knex = Object.assign(
+    vi.fn((table: string) => table === 'transactions' ? transactions : invoices),
+    { raw: vi.fn() },
+  );
+  return { knex: knex as unknown as Parameters<typeof enqueueInvoiceAutoExport>[0], invoices, transactions };
 }
 
 function lastEnqueueFn(): ReturnType<typeof vi.fn> | undefined {
@@ -259,7 +271,7 @@ describe('Contract 2 — applying a QBO credit to a synced invoice in QBO lands 
 // ── Contract 3 ──────────────────────────────────────────────────────────────
 describe('Contract 3 — credit notes issued in Alga export to QBO', () => {
   it('finalizing a credit note enqueues export_credit_memo', async () => {
-    await enqueueInvoiceAutoExport(makeProducerKnex('credit_note'), TENANT, 'inv-cn-1');
+    await enqueueInvoiceAutoExport(makeProducerKnex('credit_note').knex, TENANT, 'inv-cn-1');
 
     const enqueueFn = lastEnqueueFn();
     expect(enqueueFn).toBeDefined();
@@ -270,6 +282,15 @@ describe('Contract 3 — credit notes issued in Alga export to QBO', () => {
         adapterType: ADAPTER
       })
     );
+  });
+
+  it.each(['spendable', 'consumed'] as const)('keeps a %s AlgaPay note out of generic QBO export', async origin => {
+    const { knex, invoices, transactions } = makeProducerKnex('credit_note', origin);
+    await enqueueInvoiceAutoExport(knex, TENANT, 'inv-cn-1');
+
+    expect(invoices.pluck).toHaveBeenCalledWith('invoice_id');
+    expect(transactions.select).toHaveBeenCalledOnce();
+    expect(SyncOperationsRepository).not.toHaveBeenCalled();
   });
 });
 
@@ -434,7 +455,7 @@ describe('Contract 6 — prepayment credits stay Alga-only', () => {
   // later is expected — but it must be opt-in and forward-only from a cutoff,
   // and this test must only change together with that rollout.
   it('finalizing a prepayment invoice enqueues nothing', async () => {
-    await enqueueInvoiceAutoExport(makeProducerKnex('prepayment'), TENANT, 'inv-pp-1');
+    await enqueueInvoiceAutoExport(makeProducerKnex('prepayment').knex, TENANT, 'inv-pp-1');
 
     for (const result of vi.mocked(SyncOperationsRepository).mock.results) {
       const enqueueFn = (result.value as any)?.enqueue;

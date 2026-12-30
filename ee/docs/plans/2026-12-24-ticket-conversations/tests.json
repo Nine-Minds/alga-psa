@@ -112,7 +112,8 @@
   {
     "id": "T013",
     "description": "Component: switching and reloading restores the draft; inserting a prepared draft into a composer with text asks first; Entry and Grid composers are otherwise unchanged",
-    "implemented": false,
+    "implemented": true,
+    "verificationNote": "S16 component tests cover draft restore after switching conversations and after a remount standing in for reload, the pending save flushed on switch, conflicts keeping the typed text, a retried post reusing its operation id, no composer on a read-only screen, unchanged Entry and Grid native composers, and no named-conversation requests with the flag off. Real browser reload was not exercised. Still open (S20): inserting a prepared draft into a composer with text asks first.",
     "featureIds": [
       "F024",
       "F027"
@@ -199,7 +200,7 @@
   {
     "id": "T021",
     "description": "Test mailbox: two email conversations on one ticket send to separate recipients with separate threads, no ticket history, no customer copy and no new contacts or users",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F051",
       "F054",
@@ -210,7 +211,7 @@
   {
     "id": "T022",
     "description": "A change to sender, recipients, body or one file byte after review blocks the send and keeps the draft; double submit sends once; an unknown outcome is not retried; a seat technician cannot send",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F052",
       "F053",
@@ -271,6 +272,11 @@
     "id": "T028",
     "description": "Local AI provider: ask and get an attributed answer with no email; synthesize a long source in full or refuse; late output does not overwrite edits; AI unavailable hides only AI",
     "implemented": true,
+    "coverage": {
+      "S35": "Server-side Ask AI tested with a local provider, including source admission, attributed publication, attention, failure handling, and completion-time authorization of sources counted in the omission notice.",
+      "S36": "Composer controls and availability UI remain.",
+      "S37": "Full-source synthesis or refusal, confirmed draft replacement, and protection against late generation are covered."
+    },
     "featureIds": [
       "F074",
       "F075",
