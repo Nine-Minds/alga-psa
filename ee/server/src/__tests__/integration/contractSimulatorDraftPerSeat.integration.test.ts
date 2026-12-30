@@ -196,6 +196,36 @@ describe("Draft contract simulation – per-seat fixed services", () => {
     expect(period.lines.reduce((sum, line) => sum + line.net_amount, 0)).toBe(97_000);
   });
 
+  it("reports a service with no price in the contract currency and totals the priced one", async () => {
+    await context.db("service_prices").insert({
+      tenant: context.tenantId,
+      service_id: user,
+      currency_code: "EUR",
+      rate: 8_000,
+      effective_date: "1970-01-01",
+    });
+    const scenario = await draftContractToScenario(
+      context.db,
+      context.tenantId,
+      draft([unit(user, 10, null), unit(endpoint, 10, null)], { currency_code: "EUR" }),
+    );
+    const result = await simulateContractScenario(context.db, context.tenantId, scenario);
+
+    expect(result.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    const period = result.periods.find((p) => p.lines.some((l) => l.charge_type === "fixed"))!;
+    expect(period.lines.map((line) => line.service_id)).toEqual([user]);
+    expect(period.lines.reduce((sum, line) => sum + line.net_amount, 0)).toBe(80_000);
+    expect(result.diagnostics).toContainEqual(expect.objectContaining({
+      severity: "warning",
+      service_id: endpoint,
+      message_key: "contractSimulator.diagnostics.missingPrice",
+      message_params: expect.objectContaining({
+        serviceName: "Managed Endpoint",
+        currencyCode: "EUR",
+      }),
+    }));
+  });
+
   it("splits the line base rate across allocation members only on a mixed line", async () => {
     const items: FixedItem[] = [
       { service_id: flat, quantity: 1, pricing_basis: "bundle" },

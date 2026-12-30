@@ -2618,7 +2618,7 @@
       "title": "Notas da simulação",
       "scheduleWithoutFixedFee": "{{period}}: a tarifa programada de {{rate}} não alterou nada em {{line}}. Um plano de preços substitui uma taxa fixa, e esta linha não tem nenhuma: os seus serviços são faturados por unidade ou são produtos com preço individual.",
       "scheduleWithoutService": "{{period}}: a tarifa programada de {{rate}} não alterou nada em {{line}}. A linha não tem nenhum serviço sobre o qual faturar a taxa, portanto nada é faturado com essa tarifa.",
-      "missingPrice": "{{serviceName}} não tem preço em {{currencyCode}} para o período {{period}}, por isso é omitido nesse período. Adicione uma tarifa de catálogo ou de serviço para o incluir.",
+      "missingPrice": "{{serviceName}} não tem preço em {{currencyCode}} para o período {{period}}, por isso é omitido nesse período e o total está incompleto. Adicione uma tarifa de catálogo ou de serviço para o incluir.",
       "unnamedLine": "Linha de contrato"
     },
     "emptyScenario": {
