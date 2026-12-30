@@ -120,6 +120,12 @@ export function createServerActionErrorResponse(error: ServerActionErrorResult):
     }, { status: 403 });
   }
 
+  // A refused external link is the same conflict here as when the create paths throw it.
+  const code = (error as { code?: unknown }).code;
+  if (typeof code === 'string' && EXTERNAL_LINK_ERROR_STATUS[code] === 409) {
+    return NextResponse.json({ error: { code, message: error.actionError } }, { status: 409 });
+  }
+
   const status = getActionErrorStatus(error.actionError);
   return NextResponse.json({
     error: {
@@ -195,6 +201,7 @@ const EXTERNAL_LINK_ERROR_STATUS: Record<string, number> = {
   system_label_required: 422,
   origin_exists: 409,
   duplicate_external_link: 409,
+  ambiguous_external_link: 409,
   system_in_use: 409,
 };
 

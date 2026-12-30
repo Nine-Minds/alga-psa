@@ -2488,6 +2488,7 @@
       "invalidEntityType": "Ungültiger Entitätstyp",
       "originExists": "Diese Entität hat bereits einen Ursprungs-Link",
       "duplicateExternalLink": "Dieser externe Datensatz ist bereits verlinkt",
+      "ambiguousExternalLink": "Dieser externe Datensatz existiert auf mehreren Websites; geben Sie den Bereich an",
       "systemInUse": "Dieses externe System wird von bestehenden Links verwendet",
       "systemInUseCount": "Dieses externe System wird von {{count}} Link(s) verwendet",
       "invalidSystemKey": "Benutzerdefinierte Systemschlüssel müssen custom:<slug> entsprechen",

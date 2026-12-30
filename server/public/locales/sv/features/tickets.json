@@ -2488,6 +2488,7 @@
       "invalidEntityType": "Ogiltig entitetstyp",
       "originExists": "Den här entiteten har redan en ursprungslänk",
       "duplicateExternalLink": "Den externa posten är redan länkad",
+      "ambiguousExternalLink": "Den externa posten finns på mer än en webbplats; ange realm",
       "systemInUse": "Det här externa systemet används av befintliga länkar",
       "systemInUseCount": "Länkar som använder det här externa systemet: {{count}}",
       "invalidSystemKey": "Anpassade systemnycklar måste följa formatet custom:<slug> med gemener, siffror eller understreck",

@@ -2626,6 +2626,7 @@
       "invalidEntityType": "Ongeldig entiteitstype",
       "originExists": "Deze entiteit heeft al een oorsprongskoppeling",
       "duplicateExternalLink": "Dat externe record is al gekoppeld",
+      "ambiguousExternalLink": "Dat externe record bestaat op meer dan één site; geef het domein op",
       "systemInUse": "Dit externe systeem wordt gebruikt door bestaande koppelingen",
       "systemInUseCount": "Dit externe systeem wordt gebruikt door {{count}} koppeling(en)",
       "invalidSystemKey": "Aangepaste systeemsleutels moeten overeenkomen met custom:<slug>",
