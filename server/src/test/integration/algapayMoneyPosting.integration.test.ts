@@ -785,6 +785,8 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         expect(await attempts().where({ attempt_id: attemptId }).first()).toMatchObject({
           status: 'cancelled', payment_intent_id: null,
         });
+        expect(await service.createRetryAttempt(attemptId, new Date().toISOString())).toEqual({ status: 'skip' });
+        expect(await attempts().whereIn('status', ['scheduled', 'processing'])).toHaveLength(0);
         expect(provider).not.toHaveBeenCalled();
       },
       async expectOrdinaryAutopay() {
