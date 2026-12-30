@@ -16,6 +16,7 @@ import {
 } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -317,12 +318,11 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
             label={t('email.smtp.port.label', { defaultValue: 'Port' })}
             htmlFor="smtp-port"
           >
-            <Input
+            <NumericInput
               id="smtp-port"
-              type="number"
+              maxDecimals={0}
               value={config.config.port || 587}
-              placeholder={t('email.smtp.port.placeholder', { defaultValue: '587' })}
-              onChange={(e) => updateProviderConfig(config.providerId, { port: parseInt(e.target.value) })}
+              onChange={(value) => updateProviderConfig(config.providerId, { port: value ?? 587 })}
             />
           </SettingsField>
         </div>
@@ -643,17 +643,13 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
             label={t('email.general.dailyLimit', { defaultValue: 'Daily email limit' })}
             htmlFor="daily-limit"
           >
-            <Input
+            <NumericInput
               id="daily-limit"
-              type="number"
+              maxDecimals={0}
+              min={1}
               value={settings?.maxDailyEmails || 1000}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                if (settings) {
-                  setSettings({
-                    ...settings,
-                    maxDailyEmails: parseInt(e.target.value) || undefined
-                  });
-                }
+              onChange={(value) => {
+                if (settings) setSettings({ ...settings, maxDailyEmails: value ?? 1000 });
               }}
             />
           </SettingsField>

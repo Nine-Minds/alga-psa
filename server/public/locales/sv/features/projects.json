@@ -145,7 +145,6 @@
     "projectManagerLabel": "Projektledare",
     "projectManagerPlaceholder": "Välj ansvarig",
     "budgetedHoursLabel": "Budgeterade timmar",
-    "budgetedHoursPlaceholder": "Ange budgeterade timmar",
     "serviceLabel": "Standardtjänst (för tidposter)",
     "noService": "Ingen tjänst",
     "servicePlaceholder": "Välj standardtjänst",
@@ -175,7 +174,6 @@
     "contactLabel": "Kontakt",
     "contactPlaceholder": "Välj kontakt",
     "budgetedHoursLabel": "Budgeterade timmar",
-    "budgetedHoursPlaceholder": "Ange budgeterade timmar",
     "tagsLabel": "Taggar",
     "startDatePlaceholder": "Välj startdatum",
     "endDatePlaceholder": "Välj slutdatum",
@@ -196,15 +194,11 @@
   },
   "projectDetail": {
     "permissionDenied": "Du har inte behörighet att visa det här projektet.",
-    "allAgents": "Alla handläggare",
-    "primaryAssigneeOnly": "Visa endast uppgifter där den valda handläggaren är huvudansvarig",
     "taskType": "Uppgiftstyp",
     "priority": "Prioritet",
     "searchTasksPlaceholder": "Sök uppgifter…",
     "caseSensitive": "Skiftlägeskänslig",
     "wholeWord": "Helt ord",
-    "wholeWordShort": "Ord",
-    "clearSearch": "Rensa sökning",
     "spacing": {
       "compact": "Kompakt",
       "spacious": "Luftig",
@@ -244,7 +238,6 @@
     "taskNotFound": "Uppgiften hittades inte",
     "taskPhaseNotFound": "Uppgiftens fas hittades inte",
     "allTypes": "Alla typer",
-    "primaryShort": "Primär",
     "deletePhaseTitle": "Radera fas",
     "deletePhaseMessage": "Vill du radera fasen ”{{phaseName}}”? Alla uppgifter och deras checklistor i den här fasen raderas också.",
     "deleteTaskTitle": "Radera uppgift",
@@ -330,7 +323,8 @@
     "tasksReorderFailed": "Det gick inte att ändra uppgifternas ordning",
     "taskDuplicateLoadFailed": "Det gick inte att läsa in uppgiftsinformationen för duplicering.",
     "taskDuplicateFailed": "Det gick inte att duplicera uppgiften.",
-    "taskDeleteFailed": "Det gick inte att radera uppgiften."
+    "taskDeleteFailed": "Det gick inte att radera uppgiften.",
+    "primaryAssigneeFilter": "Endast huvudansvarig"
   },
   "taskForm": {
     "addTitle": "Lägg till ny uppgift",
@@ -922,9 +916,7 @@
   },
   "filters": {
     "deadline": {
-      "placeholder": "Filtrera efter sista datum",
       "filterTypeLabel": "Filtertyp",
-      "selectFilterType": "Välj filtertyp",
       "before": "Före",
       "after": "Efter",
       "on": "Den",
@@ -933,7 +925,6 @@
       "startDate": "Startdatum",
       "endDate": "Slutdatum",
       "clear": "Rensa",
-      "apply": "Tillämpa filter",
       "beforeDate": "Före {{date}}",
       "afterDate": "Efter {{date}}",
       "onDate": "Den {{date}}",
@@ -1115,7 +1106,6 @@
     "list": {
       "title": "Projektmallar",
       "searchPlaceholder": "Sök mallar…",
-      "categoryPlaceholder": "Filtrera efter kategori",
       "loading": "Läser in…",
       "loadFailed": "Det gick inte att läsa in mallar",
       "deletedSuccess": "Mallen har raderats",
@@ -1251,7 +1241,6 @@
       "phaseDescription": "Fasbeskrivning",
       "phaseDescriptionPlaceholder": "Beskrivning (valfri)",
       "duration": "Varaktighet",
-      "daysPlaceholder": "Dagar",
       "startOffset": "Startförskjutning",
       "statusColumnsTooltip": "Statuskolumner: {{value}}",
       "customStatusesCount": "Anpassade ({{count}} st.)",
@@ -1369,7 +1358,6 @@
         "description": "Beskrivning",
         "descriptionPlaceholder": "Beskriv vad som händer i den här fasen…",
         "duration": "Varaktighet (dagar)",
-        "optionalPlaceholder": "Valfritt",
         "startOffset": "Startförskjutning (dagar)",
         "daysAfterProjectStart": "Dagar efter projektstart",
         "durationSummary": "Varaktighet: {{days}} d",

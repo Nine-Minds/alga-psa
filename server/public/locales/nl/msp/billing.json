@@ -147,15 +147,12 @@
       "newUsage": "Nieuw gebruiksrecord",
       "updateUsage": "Gebruik bijwerken",
       "edit": "Bewerken",
-      "delete": "Verwijderen",
-      "resetFilters": "Opnieuw instellen"
+      "delete": "Verwijderen"
     },
     "filters": {
       "client": "Klant",
       "service": "Dienst",
       "clientPlaceholder": "Filter op klant",
-      "servicePlaceholder": "Filter op dienst",
-      "allClients": "Alle klanten",
       "allServices": "Alle diensten"
     },
     "table": {
@@ -216,8 +213,7 @@
     "periodReport": "Gebruiksrapport per periode",
     "periodAlreadyInvoiced": "Deze periode is al gefactureerd. Corrigeer dit via het correctieproces voor facturen.",
     "periodFilter": {
-      "notice": "Toont het gebruik voor de serviceperiode {{start}} tot {{end}}",
-      "clear": "Wissen"
+      "notice": "Toont het gebruik voor de serviceperiode {{start}} tot {{end}}"
     }
   },
   "lineItem": {
@@ -1167,15 +1163,7 @@
       "withdrawing": "Intrekken...",
       "confirmWithdraw": "Intrekking bevestigen",
       "filters": {
-        "all": "Alle",
-        "upcoming": "Aankomend",
-        "processing": "In verwerking",
-        "settled": "Verrekend",
-        "failed": "Mislukt",
-        "returned": "Teruggestort",
-        "disputed": "Betwist",
-        "refunded": "Terugbetaald",
-        "ariaLabel": "Filters voor incassostatus"
+        "all": "Alle"
       },
       "status": {
         "upcoming": "Aankomend",
@@ -1263,7 +1251,7 @@
         "open": "Open",
         "resolved": "Opgelost",
         "all": "Alle",
-        "ariaLabel": "Statusfilters voor de beoordelingswachtrij"
+        "kind": "Type conflict"
       },
       "status": {
         "open": "Open",
@@ -1342,8 +1330,6 @@
     },
     "filters": {
       "searchPlaceholder": "Zoeken op klant, contract, product of object...",
-      "statusLabel": "Filter op probleemstatus",
-      "severityLabel": "Filter op ernst van probleem",
       "openAndAcknowledged": "Openstaand en bevestigd",
       "openOnly": "Alleen openstaand",
       "acknowledgedOnly": "Alleen bevestigd",
@@ -1351,7 +1337,9 @@
       "allStatuses": "Alle statussen",
       "allSeverities": "Alle ernstniveaus",
       "blockingHolds": "Blokkades",
-      "warnings": "Waarschuwingen"
+      "warnings": "Waarschuwingen",
+      "status": "Status",
+      "severity": "Ernst"
     },
     "history": {
       "title": "Probleemgeschiedenis",

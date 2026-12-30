@@ -198,6 +198,12 @@ const billingCycleAlignmentPostInventoryRemovals = new Set([
 // pass-0 inventory snapshot was taken (recurring service-period ledger work
 // landed after the inventory was captured).
 const servicePeriodPostInventoryRefs = new Set([
+  // alga-2026-0003876: the contract line save suite seeds a service period to prove
+  // which boundary view mode reads saved unit pricing at.
+  'packages/billing/tests/contractLineSave.db.test.ts',
+  // alga-2026-0003876: the per-seat display suite moves a line's first service period to
+  // prove the overview prices its rate and amount at the same date.
+  'server/src/test/integration/contractServicesPerSeatDisplay.integration.test.ts',
   // alga-2026-0002825: tenant export redaction policy names the service-period keys
   // an audit entry may carry out of the tenant.
   'packages/jobs/src/lib/migrations/auditEntryPolicy.ts',

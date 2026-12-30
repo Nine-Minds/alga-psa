@@ -23,7 +23,7 @@ import {
   setMyDefaultListView,
   updateListView,
 } from '../actions/listViewActions';
-import { LIST_VIEW_URL_PARAM } from '../lib/registry';
+import { LIST_VIEW_URL_PARAM, NO_LIST_VIEW } from '../lib/registry';
 
 /**
  * Everything a list screen needs to support named views, so that screens
@@ -61,8 +61,8 @@ export interface UseListViewsOptions<TLive, F> {
    * router-authoritative URL. This matters because the patched `history`
    * `replaceState` turns every null-state call into a router action, and a
    * filter write immediately followed by a second view write races itself and
-   * can settle on the older URL. Lists that carry only `?view=` (Clients,
-   * Contacts, Assets) leave this off and the hook writes the parameter for them.
+   * can settle on the older URL. Lists that carry only `?view=` (Contacts, Assets)
+   * leave this off and the hook writes the parameter for them.
    */
   // LEVERAGE: friction list-view-url-ownership — URL ownership is split between
   // this hook and each list (lists that mirror filters opt into `ownsUrl` and
@@ -293,6 +293,7 @@ export function useListViews<TLive, F = Record<string, unknown>>({
     resolvedInitialRef.current = true;
 
     const requested = readViewParam();
+    if (requested === NO_LIST_VIEW) return;
     if (requested) {
       const listed = collection.views.find((view) => view.view_id === requested);
       if (listed) {

@@ -3,6 +3,7 @@
 // Onboarding step: seed initial billing/service type configuration.
 
 import React, { useState, useEffect } from 'react';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -44,11 +45,11 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
   const [tenantTypesLoaded, setTenantTypesLoaded] = useState(false);
 
   // Form state for new service type
-  const [serviceTypeForm, setServiceTypeForm] = useState({
+  const [serviceTypeForm, setServiceTypeForm] = useState<{ name: string; description: string; isActive: boolean; displayOrder: number | undefined }>({
     name: '',
     description: '',
     isActive: true,
-    displayOrder: 0
+    displayOrder: undefined
   });
 
   // The service types panel is the only path to a usable Service Type
@@ -376,14 +377,15 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                         defaultValue: 'Display order'
                       })}
                     </Label>
-                    <Input
+                    <NumericInput
                       id="displayOrder"
-                      type="number"
-                      value={serviceTypeForm.displayOrder}
-                      onChange={(e) => setServiceTypeForm(prev => ({ ...prev, displayOrder: parseInt(e.target.value) || 0 }))}
                       placeholder={t('billingSetupStep.serviceTypes.addForm.fields.displayOrder.placeholder', {
                         defaultValue: 'Leave empty for auto-generate'
                       })}
+                      maxDecimals={0}
+                      min={0}
+                      value={serviceTypeForm.displayOrder}
+                      onChange={(displayOrder) => setServiceTypeForm(prev => ({ ...prev, displayOrder }))}
                     />
                     <p className="text-xs text-muted-foreground mt-1">
                       {t('billingSetupStep.serviceTypes.addForm.fields.displayOrder.help', {
@@ -405,7 +407,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                         name: '',
                         description: '',
                         isActive: true,
-                        displayOrder: 0
+                        displayOrder: undefined
                       });
                     }}
                   >
@@ -485,7 +487,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                           name: '',
                           description: '',
                           isActive: true,
-                          displayOrder: 0
+                          displayOrder: undefined
                         });
                         setShowAddForm(false);
                       } catch (error) {

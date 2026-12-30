@@ -2,15 +2,16 @@
 
 import { translateMigrationMessage } from './migrationMessages';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Label } from '@alga-psa/ui/components/Label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import Spinner from '@alga-psa/ui/components/Spinner';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
 import {
   getMigrationOutcomeRecords,
@@ -61,8 +62,34 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
   const [isLoadingSummary, setIsLoadingSummary] = useState(true);
   const [summaryError, setSummaryError] = useState<MigrationDisplayError | null>(null);
 
-  const [entityFilter, setEntityFilter] = useState('');
-  const [actionFilter, setActionFilter] = useState('');
+  const list = useListController({
+    id: 'migration-results',
+    filters: [
+      selectFilter({
+        key: 'entity',
+        name: t('importExport.migration.results.columns.entity', { defaultValue: 'Entity' }),
+        options: [
+          { value: 'all', label: t('importExport.migration.results.filters.allEntities', { defaultValue: 'All entities' }) },
+          ...summary.map((row) => ({ value: row.entityType, label: migrationEntityLabel(row.entityType, t) })),
+        ],
+        optionsLoadLater: true,
+        all: 'all',
+      }),
+      selectFilter({
+        key: 'action',
+        name: t('importExport.migration.results.columns.action', { defaultValue: 'Action' }),
+        options: [
+          { value: 'all', label: t('importExport.migration.results.filters.allActions', { defaultValue: 'All actions' }) },
+          { value: 'created', label: t('importExport.migration.results.actions.created', { defaultValue: 'Created' }) },
+          { value: 'skipped', label: t('importExport.migration.results.actions.skipped', { defaultValue: 'Skipped' }) },
+          { value: 'failed', label: t('importExport.migration.results.actions.failed', { defaultValue: 'Failed' }) },
+        ],
+        all: 'all',
+      }),
+    ],
+    address: { prefix: 'results.' },
+  });
+  const { entity, action } = list.query.values;
   const [records, setRecords] = useState<MigrationOutcomeRecord[]>([]);
   const [isLoadingRecords, setIsLoadingRecords] = useState(true);
   const [recordsError, setRecordsError] = useState<MigrationDisplayError | null>(null);
@@ -143,8 +170,8 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
     setRecordsError(null);
 
     getMigrationOutcomeRecords(details.migrationJobId, {
-      entityType: (entityFilter || undefined) as AmpEntityType | undefined,
-      action: (actionFilter || undefined) as MigrationOutcomeRecord['action'] | undefined,
+      entityType: entity === 'all' ? undefined : (entity as AmpEntityType),
+      action: action === 'all' ? undefined : (action as MigrationOutcomeRecord['action']),
       limit: RECORD_LIMIT,
     })
       .then((loaded) => {
@@ -166,7 +193,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
     return () => {
       cancelled = true;
     };
-  }, [actionFilter, details.migrationJobId, entityFilter]);
+  }, [action, details.migrationJobId, entity]);
 
   const handleDownloadCsv = useCallback(async () => {
     setIsDownloading(true);
@@ -180,24 +207,6 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
       setIsDownloading(false);
     }
   }, [details.migrationJobId]);
-
-  const entityFilterOptions = useMemo(
-    () =>
-      summary.map((row) => ({
-        value: row.entityType,
-        label: migrationEntityLabel(row.entityType, t),
-      })),
-    [summary, t]
-  );
-
-  const actionFilterOptions = useMemo(
-    () => [
-      { value: 'created', label: t('importExport.migration.results.actions.created', { defaultValue: 'Created' }) },
-      { value: 'skipped', label: t('importExport.migration.results.actions.skipped', { defaultValue: 'Skipped' }) },
-      { value: 'failed', label: t('importExport.migration.results.actions.failed', { defaultValue: 'Failed' }) },
-    ],
-    [t]
-  );
 
   const createdNothing = migrationCreatedNothing(details.state, details.entityCounts);
   const skipSentence = migrationSkipSentence(skipProvenance, t);
@@ -306,30 +315,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
       <MigrationCarriedSummary carried={carried} retained />
 
       <div className="space-y-3">
-        <div className="flex flex-col gap-3 md:flex-row md:items-end">
-          <div className="w-full space-y-2 md:w-56">
-            <Label htmlFor="amp-outcome-entity-filter">{t('importExport.migration.results.columns.entity', { defaultValue: 'Entity' })}</Label>
-            <CustomSelect
-              id="amp-outcome-entity-filter"
-              options={entityFilterOptions}
-              value={entityFilter}
-              onValueChange={setEntityFilter}
-              placeholder={t('importExport.migration.results.filters.allEntities', { defaultValue: 'All entities' })}
-              allowClear
-            />
-          </div>
-          <div className="w-full space-y-2 md:w-56">
-            <Label htmlFor="amp-outcome-action-filter">{t('importExport.migration.results.columns.action', { defaultValue: 'Action' })}</Label>
-            <CustomSelect
-              id="amp-outcome-action-filter"
-              options={actionFilterOptions}
-              value={actionFilter}
-              onValueChange={setActionFilter}
-              placeholder={t('importExport.migration.results.filters.allActions', { defaultValue: 'All actions' })}
-              allowClear
-            />
-          </div>
-        </div>
+        <ListFilterToolbar controller={list} />
 
         {recordsError ? (
           <Alert variant="destructive">

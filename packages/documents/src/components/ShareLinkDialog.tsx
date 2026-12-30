@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -38,6 +39,8 @@ import {
 } from '@alga-psa/documents/actions';
 import { getShareUrl } from '../lib/documentUtils';
 
+const DEFAULT_MAX_DOWNLOADS = 10;
+
 interface ShareLinkDialogProps {
   isOpen: boolean;
   onClose: () => void;
@@ -71,7 +74,7 @@ export default function ShareLinkDialog({
   const [hasExpiry, setHasExpiry] = useState(false);
   const [expiryDate, setExpiryDate] = useState<Date | undefined>(undefined);
   const [hasMaxDownloads, setHasMaxDownloads] = useState(false);
-  const [maxDownloads, setMaxDownloads] = useState('10');
+  const [maxDownloads, setMaxDownloads] = useState(DEFAULT_MAX_DOWNLOADS);
 
   const loadLinks = useCallback(async () => {
     setIsLoading(true);
@@ -99,7 +102,7 @@ export default function ShareLinkDialog({
     setHasExpiry(false);
     setExpiryDate(undefined);
     setHasMaxDownloads(false);
-    setMaxDownloads('10');
+    setMaxDownloads(DEFAULT_MAX_DOWNLOADS);
     setShowCreateForm(false);
   };
 
@@ -116,7 +119,7 @@ export default function ShareLinkDialog({
         shareType,
         password: shareType === 'password' ? password : undefined,
         expiresAt: hasExpiry && expiryDate ? expiryDate : undefined,
-        maxDownloads: hasMaxDownloads ? parseInt(maxDownloads, 10) : undefined,
+        maxDownloads: hasMaxDownloads ? maxDownloads : undefined,
       };
 
       const result = await createShareLink(input);
@@ -340,12 +343,12 @@ export default function ShareLinkDialog({
                   </div>
 
                   {hasMaxDownloads && (
-                    <Input
-                      type="number"
-                      min="1"
+                    <NumericInput
+                      maxDecimals={0}
+                      min={1}
+                      aria-label={t('shareLinks.maxDownloadsPlaceholder', { defaultValue: 'Max downloads' })}
                       value={maxDownloads}
-                      onChange={(e) => setMaxDownloads(e.target.value)}
-                      placeholder={t('shareLinks.maxDownloadsPlaceholder', { defaultValue: 'Max downloads' })}
+                      onChange={(value) => setMaxDownloads(value ?? DEFAULT_MAX_DOWNLOADS)}
                     />
                   )}
 

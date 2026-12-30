@@ -5,7 +5,7 @@ import { pipeline } from 'node:stream/promises';
 import type { Job } from 'pg-boss';
 import type { Knex } from 'knex';
 import { getConnection, runWithTenant } from '@alga-psa/db';
-import { AMP_FORMAT_VERSION } from '@alga-psa/migration-spec';
+import { packageFormatVersion } from '@alga-psa/migration-spec';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { withFileUploadTransaction } from '@alga-psa/storage/fileUploadTransaction';
 import { getUploadPolicy } from '@alga-psa/storage/config/storage';
@@ -375,7 +375,7 @@ async function writeTenantExport(run: TenantExportRun): Promise<TenantExportOutc
         signal,
         manifest: {
           packageId,
-          formatVersion: AMP_FORMAT_VERSION,
+          formatVersion: packageFormatVersion(snapshot.rows),
           producerName: 'alga-export',
           producerVersion: '1.0.0',
           exportStartedAt: snapshot.window.startedAt,

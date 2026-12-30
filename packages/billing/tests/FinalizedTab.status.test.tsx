@@ -32,6 +32,7 @@ vi.mock('@alga-psa/billing/actions/invoiceGeneration', () => ({ downloadInvoiceP
 vi.mock('@alga-psa/billing/actions/invoiceJobActions', () => ({ scheduleInvoiceZipAction: vi.fn() }));
 vi.mock('@alga-psa/billing/actions/paymentActions', () => ({ getInvoiceAutopayContexts: mocks.getInvoiceAutopayContexts }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({ t: mocks.translate }),
   useFormatters: () => ({ locale: 'en-US', formatCurrency: (value: number) => `$${value}`, formatDate: () => 'today' }),
 }));
@@ -119,6 +120,9 @@ async function renderWith(invoices: Array<Record<string, unknown>>) {
   render(<FinalizedTab onRefreshNeeded={vi.fn()} refreshTrigger={0} />);
   return screen.findByTestId(`row-${invoices[0].invoice_id}`);
 }
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('FinalizedTab status column', () => {
   beforeEach(() => {

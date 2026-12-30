@@ -145,7 +145,6 @@
     "projectManagerLabel": "Responsabile progetto",
     "projectManagerPlaceholder": "Seleziona responsabile",
     "budgetedHoursLabel": "Ore a budget",
-    "budgetedHoursPlaceholder": "Inserisci le ore a budget",
     "serviceLabel": "Servizio predefinito (per registrazioni ore)",
     "noService": "Nessun servizio",
     "servicePlaceholder": "Seleziona servizio predefinito",
@@ -175,7 +174,6 @@
     "contactLabel": "Contatto",
     "contactPlaceholder": "Seleziona contatto",
     "budgetedHoursLabel": "Ore a budget",
-    "budgetedHoursPlaceholder": "Inserisci le ore a budget",
     "tagsLabel": "Tag",
     "startDatePlaceholder": "Seleziona la data di inizio",
     "endDatePlaceholder": "Seleziona la data di fine",
@@ -196,15 +194,11 @@
   },
   "projectDetail": {
     "permissionDenied": "Non hai il permesso di visualizzare questo progetto.",
-    "allAgents": "Tutti gli agenti",
-    "primaryAssigneeOnly": "Mostra solo le attività in cui l’agente selezionato è l’assegnatario principale",
     "taskType": "Tipo attività",
     "priority": "Priorità",
     "searchTasksPlaceholder": "Cerca attività...",
     "caseSensitive": "Maiuscole/minuscole",
     "wholeWord": "Parola intera",
-    "wholeWordShort": "Parola",
-    "clearSearch": "Cancella ricerca",
     "spacing": {
       "compact": "Compatto",
       "spacious": "Ampio",
@@ -244,7 +238,6 @@
     "taskNotFound": "Attività non trovata",
     "taskPhaseNotFound": "Fase dell’attività non trovata",
     "allTypes": "Tutti i tipi",
-    "primaryShort": "Principale",
     "deletePhaseTitle": "Elimina fase",
     "deletePhaseMessage": "Sicuro di voler eliminare la fase \"{{phaseName}}\"? Verranno eliminate anche tutte le attività e le relative checklist di questa fase.",
     "deleteTaskTitle": "Elimina attività",
@@ -330,7 +323,8 @@
     "tasksReorderFailed": "Impossibile riordinare le attività",
     "taskDuplicateLoadFailed": "Impossibile caricare i dettagli dell'attività da duplicare.",
     "taskDuplicateFailed": "Impossibile duplicare l'attività.",
-    "taskDeleteFailed": "Impossibile eliminare l'attività."
+    "taskDeleteFailed": "Impossibile eliminare l'attività.",
+    "primaryAssigneeFilter": "Solo assegnatario principale"
   },
   "taskForm": {
     "addTitle": "Aggiungi attività",
@@ -922,9 +916,7 @@
   },
   "filters": {
     "deadline": {
-      "placeholder": "Filtra per scadenza",
       "filterTypeLabel": "Tipo filtro",
-      "selectFilterType": "Seleziona tipo filtro",
       "before": "Prima di",
       "after": "Dopo",
       "on": "Il",
@@ -933,7 +925,6 @@
       "startDate": "Data di inizio",
       "endDate": "Data di fine",
       "clear": "Cancella",
-      "apply": "Applica filtro",
       "beforeDate": "Prima del {{date}}",
       "afterDate": "Dopo il {{date}}",
       "onDate": "Il {{date}}",
@@ -1115,7 +1106,6 @@
     "list": {
       "title": "Modelli di progetto",
       "searchPlaceholder": "Cerca modelli...",
-      "categoryPlaceholder": "Filtra per categoria",
       "loading": "Caricamento...",
       "loadFailed": "Impossibile caricare i modelli",
       "deletedSuccess": "Modello eliminato con successo",
@@ -1251,7 +1241,6 @@
       "phaseDescription": "Descrizione fase",
       "phaseDescriptionPlaceholder": "Descrizione (facoltativa)",
       "duration": "Durata",
-      "daysPlaceholder": "Giorni",
       "startOffset": "Offset iniziale",
       "statusColumnsTooltip": "Colonne di stato: {{value}}",
       "customStatusesCount": "Personalizzato ({{count}} stati)",
@@ -1367,7 +1356,6 @@
         "description": "Descrizione",
         "descriptionPlaceholder": "Descrivi cosa succede in questa fase...",
         "duration": "Durata (giorni)",
-        "optionalPlaceholder": "Facoltativo",
         "startOffset": "Offset iniziale (giorni)",
         "daysAfterProjectStart": "Giorni dopo l'inizio del progetto",
         "durationSummary": "Durata: {{days}} giorni",

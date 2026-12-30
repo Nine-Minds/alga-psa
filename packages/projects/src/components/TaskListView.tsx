@@ -8,6 +8,7 @@ import { ChevronDown, ChevronRight, Pencil, Copy, Trash2, Link2, Ban, GitBranch,
 import { phaseBadgeClasses, type PhaseBillingBadge } from '@alga-psa/core';
 import { extractTaskDescriptionText } from '../lib/taskRichText';
 import { filterTasks } from '../lib/taskFilters';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
@@ -94,23 +95,20 @@ const taskTypeIcons: Record<string, React.ComponentType<any>> = {
 function InlineHoursEdit({ minutes, onCommit }: { minutes: number | null; onCommit: (minutes: number | null) => void }) {
   const { t } = useTranslation('features/projects');
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState<number | undefined>(undefined);
   const display = minutes != null ? (minutes / 60).toFixed(1) : '-';
 
   const begin = () => {
-    setDraft(minutes != null ? String(Number((minutes / 60).toFixed(2))) : '');
+    setDraft(minutes != null ? minutes / 60 : undefined);
     setEditing(true);
   };
   const commit = () => {
     setEditing(false);
-    const trimmed = draft.trim();
-    if (trimmed === '') {
+    if (draft === undefined) {
       if (minutes != null) onCommit(null);
       return;
     }
-    const hours = Number(trimmed);
-    if (!Number.isFinite(hours) || hours < 0) return;
-    const nextMinutes = Math.round(hours * 60);
+    const nextMinutes = Math.round(draft * 60);
     if (nextMinutes !== minutes) onCommit(nextMinutes);
   };
 
@@ -127,20 +125,20 @@ function InlineHoursEdit({ minutes, onCommit }: { minutes: number | null; onComm
     );
   }
   return (
-    <input
-      type="number"
-      min="0"
-      step="0.5"
+    <NumericInput
+      min={0}
+      step={0.5}
+      size="sm"
       autoFocus
       value={draft}
       onClick={(e) => e.stopPropagation()}
-      onChange={(e) => setDraft(e.target.value)}
+      onChange={setDraft}
       onBlur={commit}
       onKeyDown={(e) => {
         if (e.key === 'Enter') { e.preventDefault(); commit(); }
         else if (e.key === 'Escape') { setEditing(false); }
       }}
-      className="w-16 px-1 py-0.5 text-[13px] border border-[rgb(var(--color-border-300))] rounded bg-[rgb(var(--color-card))] text-[rgb(var(--color-text-900))] focus:outline-none focus:ring-1 focus:ring-primary-500"
+      containerClassName="w-16"
     />
   );
 }

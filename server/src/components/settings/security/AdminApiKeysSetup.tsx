@@ -5,12 +5,11 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { DatePicker } from '@alga-psa/ui/components/DatePicker';
-import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
+import { dateFilter, selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import type { ColumnDefinition } from '@alga-psa/types';
 import {
@@ -25,7 +24,8 @@ import {
   type ApiRateLimitSettingsView,
 } from '@/lib/actions/apiKeyRateLimitActions';
 import { ApiKeyPrincipalCell } from '@enterprise/components/service-principals/ApiKeyPrincipalCell';
-import { RotateCcw } from 'lucide-react';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { dateFromString } from '@alga-psa/ui/lib/dateInput';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
@@ -59,73 +59,36 @@ export default function AdminApiKeysSetup() {
   const [savingRateLimitKeyId, setSavingRateLimitKeyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // LEVERAGE: friction datatable-client-paging — re-derives page/size state + reset handler DataTable already owns internally
-  // Pagination state
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
-  // LEVERAGE: pattern datatable-filter-paging — filter state + debounced search + reset-page-to-1 + client filtering re-implemented per table; no list-controller layer
-  // Filter state
-  const [searchInput, setSearchInput] = useState('');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('active');
-  const [lastUsedAfter, setLastUsedAfter] = useState<Date | undefined>(undefined);
-  const [expiresBeforeDate, setExpiresBeforeDate] = useState<Date | undefined>(undefined);
-
-  const isFiltered = searchTerm !== '' || statusFilter !== 'active' || !!lastUsedAfter || !!expiresBeforeDate;
-
-  // Debounce search input
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setSearchTerm(searchInput);
-      setCurrentPage(1);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [searchInput]);
-
-  const handleSearchInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchInput(e.target.value);
-  }, []);
-
-  const handleResetFilters = useCallback(() => {
-    setSearchInput('');
-    setSearchTerm('');
-    setStatusFilter('active');
-    setLastUsedAfter(undefined);
-    setExpiresBeforeDate(undefined);
-    setCurrentPage(1);
-  }, []);
-
-  // Handle page size change - reset to page 1
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-  };
-
-  // Filter keys client-side
-  const filteredKeys = useMemo(() => {
-    return apiKeys.filter((key) => {
-      if (statusFilter === 'active' && !key.active) return false;
-      if (statusFilter === 'inactive' && key.active) return false;
-      if (searchTerm) {
-        const term = searchTerm.toLowerCase();
-        const matchesDescription = key.description?.toLowerCase().includes(term);
-        const matchesUsername = key.username?.toLowerCase().includes(term);
-        const matchesFirstName = key.first_name?.toLowerCase().includes(term);
-        const matchesLastName = key.last_name?.toLowerCase().includes(term);
-        const fullName = [key.first_name, key.last_name].filter(Boolean).join(' ').toLowerCase();
-        const matchesFullName = fullName.includes(term);
-        if (!matchesDescription && !matchesUsername && !matchesFirstName && !matchesLastName && !matchesFullName) return false;
-      }
-      if (lastUsedAfter) {
-        if (!key.last_used_at || new Date(key.last_used_at) < lastUsedAfter) return false;
-      }
-      if (expiresBeforeDate) {
-        if (!key.expires_at || new Date(key.expires_at) > expiresBeforeDate) return false;
-      }
-      return true;
-    });
-  }, [apiKeys, statusFilter, searchTerm, lastUsedAfter, expiresBeforeDate]);
+  const list = useListController({
+    id: 'admin-api-keys',
+    search: { placeholder: t('security.apiKeys.admin.searchPlaceholder') },
+    filters: [
+      selectFilter({
+        key: 'status',
+        name: t('security.apiKeys.list.columns.status'),
+        options: [
+          { value: 'all', label: t('security.apiKeys.list.filters.allStatuses') },
+          { value: 'active', label: t('security.apiKeys.list.filters.active') },
+          { value: 'inactive', label: t('security.apiKeys.list.filters.inactive') },
+        ],
+        defaultValue: 'active',
+      }),
+      dateFilter({ key: 'lastUsedAfter', name: t('security.apiKeys.list.filters.lastUsedAfter') }),
+      dateFilter({ key: 'expiresBefore', name: t('security.apiKeys.list.filters.expiresBefore') }),
+    ],
+    address: { prefix: 'keys.' },
+    rows: apiKeys,
+    match: (key, { search, values }) => {
+      if (values.status !== 'all' && key.active !== (values.status === 'active')) return false;
+      const term = search.toLowerCase();
+      const fullName = [key.first_name, key.last_name].filter(Boolean).join(' ');
+      if (term && ![key.description, key.username, fullName].some((text) => text?.toLowerCase().includes(term))) return false;
+      const lastUsedAfter = dateFromString(values.lastUsedAfter);
+      if (lastUsedAfter && !(key.last_used_at && key.last_used_at >= lastUsedAfter)) return false;
+      const expiresBefore = dateFromString(values.expiresBefore);
+      return !expiresBefore || Boolean(key.expires_at && key.expires_at <= expiresBefore);
+    },
+  });
 
   useEffect(() => {
     loadApiKeys();
@@ -190,14 +153,13 @@ export default function AdminApiKeysSetup() {
   const handleRateLimitDraftChange = useCallback((
     apiKeyId: string,
     field: keyof ApiRateLimitSettingsValue,
-    value: string,
+    value: number | undefined,
   ) => {
-    const parsed = Number.parseInt(value, 10);
     setRateLimitDrafts((previous) => ({
       ...previous,
       [apiKeyId]: {
         ...(previous[apiKeyId] ?? { maxTokens: 120, refillPerMin: 60 }),
-        [field]: Number.isFinite(parsed) ? parsed : 0,
+        [field]: value ?? 0,
       },
     }));
   }, []);
@@ -364,23 +326,19 @@ export default function AdminApiKeysSetup() {
             {isEditing ? (
               <div className="space-y-2">
                 <div className="grid grid-cols-2 gap-2">
-                  <Input
+                  <NumericInput
                     id={`api-rate-limit-max-tokens-${record.api_key_id}`}
-                    type="number"
+                    maxDecimals={0}
                     min={1}
-                    value={String(draft.maxTokens)}
-                    onChange={(event) =>
-                      handleRateLimitDraftChange(record.api_key_id, 'maxTokens', event.target.value)
-                    }
+                    value={draft.maxTokens}
+                    onChange={(value) => handleRateLimitDraftChange(record.api_key_id, 'maxTokens', value)}
                   />
-                  <Input
+                  <NumericInput
                     id={`api-rate-limit-refill-${record.api_key_id}`}
-                    type="number"
+                    maxDecimals={0}
                     min={1}
-                    value={String(draft.refillPerMin)}
-                    onChange={(event) =>
-                      handleRateLimitDraftChange(record.api_key_id, 'refillPerMin', event.target.value)
-                    }
+                    value={draft.refillPerMin}
+                    onChange={(value) => handleRateLimitDraftChange(record.api_key_id, 'refillPerMin', value)}
                   />
                 </div>
                 <div className="flex gap-2">
@@ -498,69 +456,12 @@ export default function AdminApiKeysSetup() {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
-      <SettingsRow>
-        <SearchInput
-          id="search-admin-api-keys"
-          containerClassName="p-0"
-          className="w-64"
-          onClear={() => setSearchInput('')}
-          value={searchInput}
-          onChange={handleSearchInputChange}
-          placeholder={t('security.apiKeys.admin.searchPlaceholder')}
-        />
-        <CustomSelect
-          id="admin-api-keys-status-filter"
-          value={statusFilter}
-          onValueChange={(value) => {
-            setStatusFilter(value as 'all' | 'active' | 'inactive');
-            setCurrentPage(1);
-          }}
-          options={[
-            { value: 'all', label: t('security.apiKeys.list.filters.allStatuses') },
-            { value: 'active', label: t('security.apiKeys.list.filters.active') },
-            { value: 'inactive', label: t('security.apiKeys.list.filters.inactive') },
-          ]}
-        />
-        <DatePicker
-          id="admin-api-keys-last-used-filter"
-          value={lastUsedAfter}
-          onChange={(date) => {
-            setLastUsedAfter(date);
-            setCurrentPage(1);
-          }}
-          clearable
-          placeholder={t('security.apiKeys.list.filters.lastUsedAfter')}
-        />
-        <DatePicker
-          id="admin-api-keys-expires-before-filter"
-          value={expiresBeforeDate}
-          onChange={(date) => {
-            setExpiresBeforeDate(date);
-            setCurrentPage(1);
-          }}
-          clearable
-          placeholder={t('security.apiKeys.list.filters.expiresBefore')}
-        />
-        <Button
-          id="reset-admin-api-keys-filters"
-          variant="ghost"
-          className={isFiltered ? 'gap-1' : 'invisible'}
-          onClick={handleResetFilters}
-          disabled={!isFiltered}
-        >
-          <RotateCcw size={14} />
-          {t('security.apiKeys.list.filters.reset')}
-        </Button>
-      </SettingsRow>
+      <ListFilterToolbar controller={list} />
       <DataTable
         id="admin-api-keys-table"
-        data={filteredKeys}
         columns={columns}
         pagination={true}
-        currentPage={currentPage}
-        onPageChange={setCurrentPage}
-        pageSize={pageSize}
-        onItemsPerPageChange={handlePageSizeChange}
+        {...list.table}
       />
     </SettingsSection>
   );

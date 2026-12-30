@@ -516,6 +516,11 @@ function formatActivityPrintDate(dateString?: string): string {
     setCurrentPage(1);
   }, [filterState]);
 
+  const handleAddressFilters = useCallback((addressFilters: ActivityFilters | null) => {
+    filterState.setAddressFilters(addressFilters);
+    setCurrentPage(1);
+  }, [filterState]);
+
   const currentKey = useMemo(
     () => buildLoadedKey(getEffectiveFilters(), listViewMode),
     [getEffectiveFilters, listViewMode]
@@ -779,6 +784,8 @@ function formatActivityPrintDate(dateString?: string): string {
         <ActivitiesTableFilters
           filters={filters}
           onChange={handleFilterChange}
+          onAddress={handleAddressFilters}
+          inAddress={!filterState.hasOverride}
           {...filterOptions}
         />
         {isInitialLoad || (isLoading && activities.length === 0) ? (

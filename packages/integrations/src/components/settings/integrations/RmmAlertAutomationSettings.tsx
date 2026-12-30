@@ -8,6 +8,7 @@ import { RMM_ALERT_PREDICATE_FIELDS } from './rmmAlertPredicateFields';
 import { formatPredicateSummary } from './predicateSummary';
 import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
 import { Button } from "@alga-psa/ui/components/Button";
+import { NumericInput } from "@alga-psa/ui/components/NumericInput";
 import { CreateButton } from "@alga-psa/ui/components/CreateButton";
 import { Input } from "@alga-psa/ui/components/Input";
 import { DateTimePicker } from "@alga-psa/ui/components/DateTimePicker";
@@ -1164,7 +1165,7 @@ export function RmmAlertAutomationSettings({
 
   // ── polling (providers with a reconciliation fetcher) ────────────────────
   const [pollingEnabled, setPollingEnabled] = React.useState(true);
-  const [pollingInterval, setPollingInterval] = React.useState(15);
+  const [pollingInterval, setPollingInterval] = React.useState<number | undefined>(15);
   const [pollingLastAt, setPollingLastAt] = React.useState<string | null>(null);
   const [savingPolling, setSavingPolling] = React.useState(false);
 
@@ -1474,7 +1475,7 @@ export function RmmAlertAutomationSettings({
 
   // ── polling ───────────────────────────────────────────────────────────────
   const handleSavePolling = async () => {
-    if (pollingInterval < 5 || pollingInterval > 60) {
+    if (pollingInterval === undefined || pollingInterval < 5 || pollingInterval > 60) {
       toast({
         title: t("integrations.rmm.alertAutomation.toasts.invalidInterval"),
         description: t(
@@ -1813,16 +1814,16 @@ export function RmmAlertAutomationSettings({
             label={t("integrations.rmm.alertAutomation.polling.interval")}
             htmlFor={`${provider}-polling-interval`}
           >
-            <Input
+            <NumericInput
               id={`${provider}-polling-interval`}
-              type="number"
+              disabled={savingPolling}
+              maxDecimals={0}
               min={5}
               max={60}
               value={pollingInterval}
-              onChange={(e) => setPollingInterval(Number(e.target.value))}
-              disabled={savingPolling}
+              onChange={setPollingInterval}
             />
-            {(pollingInterval < 5 || pollingInterval > 60) && (
+            {(pollingInterval === undefined || pollingInterval < 5 || pollingInterval > 60) && (
               <div className="text-sm text-destructive">
                 {t("integrations.rmm.alertAutomation.polling.intervalError")}
               </div>
@@ -1842,7 +1843,7 @@ export function RmmAlertAutomationSettings({
             type="button"
             onClick={handleSavePolling}
             disabled={
-              savingPolling || pollingInterval < 5 || pollingInterval > 60
+              savingPolling || pollingInterval === undefined || pollingInterval < 5 || pollingInterval > 60
             }
           >
             {savingPolling ? (

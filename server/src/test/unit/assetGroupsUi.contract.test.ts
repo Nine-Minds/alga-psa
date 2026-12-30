@@ -91,7 +91,8 @@ describe('asset group surfaces', () => {
     const text = source('packages/assets/src/components/AssetDashboardClient.tsx');
 
     expect(text).toContain('id="bulk-add-to-group"');
-    expect(text).toContain('group_id: groupFilter || undefined');
+    expect(text).toContain("key: 'groupId'");
+    expect(source('packages/assets/src/lib/assetListAddress.ts')).toContain('group_id: groupId || undefined');
     // F075: the Group column reads `record.group`, which listAssets must fill.
     expect(text).toMatch(/record\.group\?\.name/);
   });

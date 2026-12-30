@@ -497,6 +497,7 @@ export const MIGRATION_AUXILIARY_LABELS = {
   package_diagnostics: 'Package notes',
   attachments: 'Attachments',
   exclusions: 'Exclusions',
+  protected_files: 'Files from named conversations',
 } satisfies Record<AmpAuxiliaryTable, string>;
 
 export function recordTypeLabel(type: string, t: MigrationTranslate): string {
@@ -1706,6 +1707,7 @@ const MIGRATION_DIAGNOSTIC_COPY = {
   AMP_211_REQUIRED: 'This table requires AMP 2.11.0 or later.',
   AMP_212_REQUIRED: 'This table requires AMP 2.12.0 or later.',
   AMP_213_REQUIRED: 'This table requires AMP 2.13.0 or later.',
+  AMP_214_REQUIRED: 'This table requires AMP 2.14.0 or later.',
   CONTRACT_DATE_INVALID: 'Use valid contract dates in YYYY-MM-DD format.',
   CONTRACT_DATE_ORDER: 'The contract ends before it starts.',
   TIME_ENTRY_DURATION_INVALID: 'The time entry duration must be a whole number of minutes from 0 to 2147483647.',
@@ -1713,6 +1715,7 @@ const MIGRATION_DIAGNOSTIC_COPY = {
   CONTRACT_OWNER_UNAVAILABLE: 'Resolve the organization for each contract before applying the import.',
   TIME_ENTRY_TICKET_UNAVAILABLE: 'Resolve the ticket for each time entry before applying the import.',
   CATALOG_PRICES_DEFERRED: 'Download the staged prices and import them through Price books to review their effective date. This job skips price changes.',
+  PROTECTED_FILES_HELD_BACK: 'Files from named ticket conversations are held back. Their conversations are not part of the package, so they are not imported.',
   ATTACHMENT_FILES_EXCLUDED: 'Ticket attachment files are unavailable. Download the exclusion list for file names, sizes and tickets.',
   TIME_ENTRY_TECHNICIAN_UNMAPPED: 'Time entries without a mapped active MSP user will be skipped.',
   CONTRACTS_IMPORTED_AS_DRAFTS: 'Contracts arrive as inactive drafts and require manual activation.',
@@ -1982,6 +1985,7 @@ export const EXPORT_EXCLUSION_COPY = {
   CONVERSATION_FILE_PRIVATE: 'A conversation attachment private to the managing MSP was left out.',
   CONVERSATION_FILE_UNLINKED: 'A conversation attachment whose message is not in this export was left out.',
   CONVERSATION_FILE_UNREADABLE: 'A conversation attachment could not be read or was over a size limit.',
+  PROTECTED_FILES_HELD_BACK: '{{count}} file(s) from named ticket conversations: the package carries them, and an import holds them back because their conversations do not travel.',
   DOMAIN_NOT_PROVISIONED: '{{entity}}: this installation does not have this record type.',
   FINANCIAL_HISTORY_UNSUPPORTED: '{{entity}}: the format does not carry these billing records. They stay in the exported workspace.',
   BILLING_DETAILS_NOT_CARRIED: '{{entity}}: the records travel, but some of their billing details do not. Those details stay in the exported workspace.',
@@ -2020,7 +2024,7 @@ export const EXPORT_EXCLUSION_COPY = {
 
 const ARRIVAL_CODES = ['ARRIVES_UNSCHEDULED', 'ARRIVES_CANCELLED', 'ARRIVES_ENDED', 'ARRIVES_OFF', 'ARRIVES_PAUSED', 'ARRIVES_AS_HISTORY', 'ARRIVES_AS_AUDIT_HISTORY'];
 const AUDIT_GROUP_CODES: ReadonlySet<string> = new Set(['AUDIT_SECURITY_WITHHELD', 'AUDIT_ENTRIES_NOT_CARRIED']);
-const COUNTED_EXCLUSIONS = new Set(['COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL', 'DOCUMENTS_RESTRICTED', 'PRODUCT_ARTIFACTS', 'MANAGED_ROLES', 'FOLDER_OWNER_UNAVAILABLE', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED', 'PART_NOT_CARRIED', 'AUDIT_DETAILS_WITHHELD', 'INVOICE_PDFS_RENDERED', ...AUDIT_GROUP_CODES, ...ARRIVAL_CODES]);
+const COUNTED_EXCLUSIONS = new Set(['PROTECTED_FILES_HELD_BACK', 'COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL', 'DOCUMENTS_RESTRICTED', 'PRODUCT_ARTIFACTS', 'MANAGED_ROLES', 'FOLDER_OWNER_UNAVAILABLE', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED', 'PART_NOT_CARRIED', 'AUDIT_DETAILS_WITHHELD', 'INVOICE_PDFS_RENDERED', ...AUDIT_GROUP_CODES, ...ARRIVAL_CODES]);
 const ENTITY_EXCLUSIONS = new Set(['FINANCIAL_HISTORY_UNSUPPORTED', 'BILLING_DETAILS_NOT_CARRIED', 'USAGE_HISTORY_UNSUPPORTED', 'RECORDS_NOT_CARRIED', 'DETAILS_NOT_CARRIED', 'PART_NOT_CARRIED', 'DOMAIN_NOT_PROVISIONED', 'FIELDS_NOT_PROVISIONED', 'PARENT_UNAVAILABLE', 'REFERENCE_CLEARED', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED', ...ARRIVAL_CODES]);
 
 /** The statements that name a business area. An older export names some by a word that is a record type today. */

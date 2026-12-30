@@ -11,6 +11,7 @@ const entries = {
   'packages/jobs/src/lib/handlers/tenantExportHandler.js': ['handleTenantExportJob'],
   'ee/temporal-workflows/src/activities/tenant-export-invoice-pdfs.js': ['registerForwardedInvoicePdfExport'],
   'packages/co-managed/src/attachmentExport.js': ['listWorkspaceConversationDocumentsForExport', 'openAttachmentStream'],
+  'packages/conversations/src/files/exportSource.js': ['listPublishedConversationFilesForExport', 'openConversationFileStream'],
   'packages/jobs/src/lib/migrations/recordsImport/apply.js': ['applyRecordsImport'],
   'packages/jobs/src/lib/migrations/recordsImport/registry.js': ['recordsImportDefinition'],
   'packages/jobs/src/lib/migrations/catalogPricePlan.js': ['planCatalogPrices'],

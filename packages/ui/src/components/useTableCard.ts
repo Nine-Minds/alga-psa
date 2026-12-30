@@ -79,6 +79,8 @@ const maxContentWidth = (element: HTMLElement) => {
 const oneLineWidth = (row: HTMLElement): number => {
   row.setAttribute('data-measuring', '');
   const widths = (Array.from(row.children) as HTMLElement[]).map((child) => {
+    // Out of the flow, so it takes no room on the line: the hidden copy of the filters.
+    if (getComputedStyle(child).position === 'absolute') return 0;
     const { width } = child.getBoundingClientRect();
     if (width < row.clientWidth) return width;
     child.style.width = 'max-content';
@@ -89,7 +91,7 @@ const oneLineWidth = (row: HTMLElement): number => {
   row.removeAttribute('data-measuring');
   const { columnGap, paddingLeft, paddingRight } = getComputedStyle(row);
   const [gap, left, right] = [columnGap, paddingLeft, paddingRight].map(value => Number.parseFloat(value) || 0);
-  return Math.ceil(widths.reduce((sum, width) => sum + width, 0) + gap * Math.max(widths.length - 1, 0) + left + right);
+  return Math.ceil(widths.reduce((sum, width) => sum + Math.ceil(width), 0) + gap * Math.max(widths.length - 1, 0) + left + right);
 };
 
 // A digit of the paging text, rounded up.

@@ -2029,8 +2029,7 @@
     "skip": "Pomiń ten element",
     "rename": "Importuj pod inną nazwą",
     "newNamePlaceholder": "Wpisz nową nazwę",
-    "reorder": "Importuj z inną kolejnością",
-    "newOrderPlaceholder": "Wpisz nową kolejność"
+    "reorder": "Importuj z inną kolejnością"
   },
   "tags": {
     "editTitle": "Edytuj tag",
@@ -2172,6 +2171,10 @@
     "disabledByAdmin": "Wyłączone przez administratora",
     "mixed": "Częściowo włączone",
     "empty": "Brak kategorii powiadomień e-mail."
+  },
+  "listToolbar": {
+    "filters": "Filtry",
+    "removeFilter": "Usuń filtr: {{label}}"
   },
   "listViews": {
     "columnChooser": {

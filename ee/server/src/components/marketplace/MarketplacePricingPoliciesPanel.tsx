@@ -6,12 +6,17 @@ import type { TFunction } from 'i18next';
 import { Archive, RefreshCw } from 'lucide-react';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { toggleFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -96,9 +101,23 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
   const { t } = useTranslation('msp/billing-settings');
   const format = useCurrencyFormat();
   const [policies, setPolicies] = useState<MarketplacePricingPolicyWithVersions[]>([]);
-  const [includeArchived, setIncludeArchived] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const list = useListController({
+    id: 'marketplace-policies',
+    filters: [
+      toggleFilter({
+        key: 'includeArchived',
+        name: t('marketplace.policies.showArchived', { defaultValue: 'Show archived policies' }),
+      }),
+    ],
+    address: { prefix: 'pricing.' },
+    rows: policies,
+    // The server already left the archived ones out.
+    match: () => true,
+  });
+  const { includeArchived } = list.query.values;
   const [saving, setSaving] = useState(false);
 
   const [dialogMode, setDialogMode] = useState<'create' | 'version' | null>(null);
@@ -485,12 +504,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
         </Button>
       )}
     >
-        <SwitchWithLabel
-          id="marketplace-policies-include-archived"
-          checked={includeArchived}
-          onCheckedChange={setIncludeArchived}
-          label={t('marketplace.policies.showArchived', { defaultValue: 'Show archived policies' })}
-        />
+      <ListFilterToolbar controller={list} />
 
       {error && (
         <Alert id="marketplace-policies-error" variant="destructive">
@@ -508,10 +522,9 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       ) : (
         <DataTable
           id="marketplace-policies-table"
-          data={policies}
           columns={columns}
           pagination
-          pageSize={10}
+          {...list.table}
         />
       )}
 
@@ -625,15 +638,14 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
                         defaultValue: 'Markup percentage (%) — non-negative',
                       })}
                 </Label>
-                <Input
+                <NumericInput
                   id="marketplace-policy-rate-percent"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  max={draft.pricingMode === 'target_margin' ? '99.9999' : undefined}
-                  value={draft.ratePercent}
-                  onChange={(e) => setDraft({ ...draft, ratePercent: e.target.value })}
                   required
+                  maxDecimals={4}
+                  min={0}
+                  max={draft.pricingMode === 'target_margin' ? 99.9999 : undefined}
+                  value={textToNumber(draft.ratePercent)}
+                  onChange={(value) => setDraft({ ...draft, ratePercent: numberToText(value) })}
                 />
               </div>
             )}

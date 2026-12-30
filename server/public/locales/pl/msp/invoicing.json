@@ -14,7 +14,6 @@
       "selectAllExplanation": "Wybierz grupy nadrzędne lub pojedyncze wiersze, aby kontrolować generowanie faktur.",
       "filterPlaceholder": "Filtruj wiersze gotowe do wystawienia faktury",
       "dateRange": "Okno faktury",
-      "search": "Szukaj",
       "groupedPreviewUnavailable": "Podgląd obsługuje zaznaczenia grupowe; bezpośrednie „Generuj z podglądu” pozostaje tylko pojedynczym wyborem.",
       "selectionHintCombined": "1 faktura, jeśli wybrano opcję nadrzędną",
       "selectionHintSeparate": "Wybierz elementy indywidualnie",
@@ -342,12 +341,10 @@
       "notYetDue": "Jeszcze nie wymagalne"
     },
     "filters": {
-      "title": "Filtry",
       "windowOpen": "Okno otwarte",
       "charge": "Rodzaj",
       "currency": "Waluta",
-      "any": "dowolne",
-      "clear": "Wyczyść",
+      "any": "Dowolne",
       "countSummary": "{{groups}} grup(y) · {{obligations}} pozycj(e)"
     },
     "lateTime": {
@@ -860,7 +857,6 @@
     "description": "Harmonogramy rozliczeń klienta definiują okna fakturowania dla wierszy cyklicznych, które wystawiają faktury zgodnie z harmonogramem rozliczeń klienta. Profil rozliczeniowy może mieć własny cykl; ta lista pokazuje cykl, w którym rozliczany jest domyślny profil klienta. Linie z okazji rocznicy kontraktu mogą przebiegać według własnego rytmu i nie są tutaj wyświetlane.",
     "searchPlaceholder": "Wyszukaj klientów...",
     "dateRange": "Zakres dat cyklu rozliczeniowego",
-    "search": "Szukaj",
     "loading": "Ładowanie cykli rozliczeniowych",
     "errors": {
       "loadFailed": "Nie udało się pobrać danych. Spróbuj ponownie później."
@@ -1496,7 +1492,6 @@
       "descriptionOptional": "Opis (optional)"
     },
     "placeholders": {
-      "amount": "Wpisz kwotę",
       "prepaymentDescription": "Przedpłata na przyszłe usługi"
     },
     "errors": {

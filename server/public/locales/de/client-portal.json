@@ -92,7 +92,6 @@
       "allTypes": "Alle Typen",
       "allStatuses": "Alle Status"
     },
-    "clearFilters": "Filter zurücksetzen",
     "columns": {
       "name": "Name",
       "type": "Typ",
@@ -1205,21 +1204,11 @@
     "needsAttention": "Erfordert Aufmerksamkeit ({{count}})",
     "lowPriority": "Niedrige Priorität ({{count}})",
     "filters": {
-      "title": "Benachrichtigungen filtern",
-      "description": "Wählen Sie Kriterien zum Filtern von Benachrichtigungsaktivitäten aus.",
-      "statusLabel": "Status",
-      "unreadOnly": "Nur ungelesene",
-      "showRead": "Gelesene anzeigen",
       "categoryLabel": "Kategorie",
       "allCategories": "Alle Kategorien",
-      "categoryPlaceholder": "Kategorie auswählen...",
       "dateRangeLabel": "Datumsbereich",
       "priorityLabel": "Priorität",
-      "allPriorities": "Alle Prioritäten",
-      "priorityPlaceholder": "Priorität auswählen...",
-      "reset": "Zurücksetzen",
-      "cancel": "Abbrechen",
-      "apply": "Filter anwenden"
+      "allPriorities": "Alle Prioritäten"
     },
     "card": {
       "unread": "Ungelesen",

@@ -44,8 +44,6 @@
     "all": "Alle Lebenszyklusphasen"
   },
   "clientsPage": {
-    "filterByLifecycle": "Nach Lebenszyklus filtern",
-    "lifecycleFilterLabel": "Lebenszyklusfilter",
     "title": "Kundenseite",
     "description": "Hauptseite zur Kundenverwaltung mit Suche, Filtern und Kundenraster-/Listenansicht",
     "searchPlaceholder": "Kunden, Notizen, Dokumente und Interaktionen suchen",
@@ -58,8 +56,6 @@
     "individuals": "Einzelpersonen",
     "filterByStatus": "Nach Status filtern",
     "filterByType": "Nach Typ filtern",
-    "statusFilterLabel": "Statusfilter",
-    "clientTypeFilterLabel": "Clienttypfilter",
     "cardsView": "Karten",
     "tableView": "Tabelle",
     "loadingClients": "Kunden werden geladen...",
@@ -69,7 +65,6 @@
     "deleteSelectedClients": "Ausgewählte Kunden löschen",
     "markAsInactive": "Als inaktiv markieren",
     "markShort": "Markieren",
-    "reset": "Zurücksetzen",
     "deleteResults": "Ergebnisse löschen",
     "associatedRecords": "Zugehörige Aufzeichnungen",
     "deleteBlockedSingle": "Dieser Kunde kann aufgrund der folgenden zugehörigen Datensätze nicht gelöscht werden:",
@@ -976,10 +971,8 @@
     "endDateAfterStart": "Das Enddatum muss nach dem Startdatum liegen",
     "endDateRequired": "Das Enddatum ist erforderlich, wenn es nicht läuft",
     "noticePeriodInvalid": "Die Tage der Kündigungsfrist müssen eine nicht negative ganze Zahl sein",
-    "noticePeriodPlaceholder": "z.B. 30",
     "renewalMode": "Erneuerungsmodus",
     "renewalTermInvalid": "Bei Verträgen mit automatischer Verlängerung müssen die Monate der Verlängerungslaufzeit eine positive ganze Zahl sein",
-    "renewalTermPlaceholder": "z.B. 12",
     "startDate": "Startdatum",
     "startDateRequired": "Startdatum ist erforderlich",
     "updateAssignment": "Zuweisung aktualisieren",
@@ -1485,7 +1478,6 @@
     "loadingRegions": "Regionen werden geladen...",
     "loadTaxRegionsError": "Steuerregionen konnten nicht geladen werden.",
     "percentageLabel": "Prozentsatz (%) *",
-    "percentagePlaceholder": "z.B. 8,25 *",
     "regionLabel": "Steuerregion *",
     "selectRegion": "Steuerregion auswählen *",
     "startDateLabel": "Startdatum *",
@@ -1737,7 +1729,9 @@
         "cancelled": "Abgesagt",
         "failed": "Aufzeichnung nicht verfügbar",
         "recordingPending": "Aufzeichnung ausstehend"
-      }
+      },
+      "transcriptAccessDisabled": "Transkripte sind in Microsoft Teams deaktiviert. Bitten Sie Ihren Teams-Administrator, sie zu aktivieren.",
+      "transcriptPermissionDenied": "Microsoft hat den Zugriff auf das Transkript verweigert. Bitten Sie Ihren Teams-Administrator, die Berechtigungen zu prüfen."
     },
     "quickAdd": {
       "clientRequired": "Wählen Sie einen Kunden für diese Interaktion aus",
@@ -1884,11 +1878,7 @@
       "addInteraction": "Interaktion hinzufügen",
       "newInteraction": "Neue Interaktion",
       "allTypes": "Alle Typen",
-      "applyFilters": "Filter anwenden",
       "endDate": "Enddatum",
-      "filter": "Filter",
-      "filterDialogTitle": "Interaktionen filtern",
-      "reset": "Zurücksetzen",
       "searchPlaceholder": "Interaktionen suchen",
       "startDate": "Startdatum",
       "title": "Interaktionen",
@@ -1897,7 +1887,6 @@
       "typesLoadFailed": "Interaktionstypen konnten nicht geladen werden. Versuchen Sie es erneut."
     },
     "overall": {
-      "allContacts": "Alle Kontakte",
       "allStatuses": "Alle Status",
       "allUsers": "Alle Benutzer",
       "columns": {
@@ -1918,15 +1907,9 @@
       "openUser": "Benutzer {{name}} öffnen",
       "byUser": "Von {{name}}",
       "collapse": "Letzte Interaktionen einklappen",
-      "contactsFromClient": "Kontakte des ausgewählten Kunden",
-      "endTime": "Endzeit",
       "endTimeLabel": "Endzeit der Interaktion",
-      "endTimePlaceholder": "Bis zu dieser Endzeit filtern",
       "expand": "Letzte Interaktionen ausklappen",
-      "startTime": "Startzeit",
       "startTimeLabel": "Startzeit der Interaktion",
-      "startTimePlaceholder": "Ab dieser Startzeit filtern",
-      "statusPlaceholder": "Status",
       "title": "Letzte Interaktionen",
       "statusesLoadFailed": "Interaktionsstatus konnten nicht geladen werden. Versuchen Sie es erneut."
     },
@@ -2024,7 +2007,6 @@
       },
       "drawerLoadError": "Asset-Details können derzeit nicht geladen werden. Bitte versuchen Sie es erneut.",
       "expiredSuffix": "(Abgelaufen)",
-      "filterByType": "Nach Typ filtern",
       "inventory": {
         "subtitle": "Alle Assets des Kunden verwalten und nachverfolgen",
         "title": "Asset-Inventar"
@@ -2051,7 +2033,6 @@
         "totalAssets": "Assets gesamt",
         "upcomingMaintenance": "Bevorstehende Wartung"
       },
-      "typePlaceholder": "Alle Asset-Typen...",
       "types": {
         "all": "Alle Asset-Typen",
         "mobileDevice": "Mobilgerät",
@@ -2089,12 +2070,7 @@
     "tickets": {
       "addTicket": "Ticket hinzufügen",
       "filters": {
-        "allAssignees": "Alle Zuständigen",
-        "allPriorities": "Alle Prioritäten",
-        "categoryPlaceholder": "Nach Kategorie filtern",
-        "reset": "Zurücksetzen",
-        "searchPlaceholder": "Tickets suchen...",
-        "statusPlaceholder": "Status auswählen"
+        "searchPlaceholder": "Tickets suchen..."
       },
       "loadMore": {
         "label": "Mehr Tickets laden",
@@ -2272,14 +2248,12 @@
     "creditSwitch": "Prepaid-Guthaben-Warnungen",
     "creditSwitchHelp": "Warnen, wenn das verfügbare Prepaid-Guthaben unter den konfigurierten Schwellenwert fällt",
     "creditThreshold": "Guthaben-Schwellenwert",
-    "creditThresholdPlaceholder": "z. B. 500,00",
     "creditThresholdHelp": "Restliches Prepaid-Guthaben, das eine Warnung auslöst",
     "creditCurrency": "Währung",
     "creditAmountError": "Geben Sie einen positiven Guthaben-Schwellenwert ein",
     "bucketSwitch": "Paketnutzungs-Warnungen",
     "bucketSwitchHelp": "Warnen, wenn ein Prepaid-Stundenpaket den konfigurierten Verbrauch erreicht",
     "bucketPercent": "Verbrauchsschwellenwert (%)",
-    "bucketPercentPlaceholder": "z. B. 80",
     "bucketPercentHelp": "Prozentsatz der Paketkapazität, der eine Warnung auslöst",
     "percentRangeError": "Geben Sie eine ganze Zahl von 1 bis 100 ein",
     "notifyClient": "Auch den Rechnungsempfänger des Kunden per E-Mail benachrichtigen",

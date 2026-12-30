@@ -1,12 +1,11 @@
 'use client'
 
 // BillingCycles.tsx
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import ClientNameCell from '@alga-psa/ui/components/ClientNameCell';
 import { Button } from '@alga-psa/ui/components/Button';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import {
   getAllBillingCycles
@@ -24,7 +23,10 @@ import { BillingCycleType, IClient } from '@alga-psa/types';
 import { ColumnDefinition } from '@alga-psa/types';
 import { IContract } from '@alga-psa/types';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
-import { DateRangePicker, type DateRange } from '@alga-psa/ui/components/DateRangePicker';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { dateRangeFilter, type ListDateRange } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
@@ -35,7 +37,6 @@ import {
   ListCard,
   ListCardBody,
   ListPage,
-  ListToolbarRow,
   ListToolbarSurface,
 } from '@alga-psa/ui/components/ListToolbar';
 
@@ -45,23 +46,17 @@ const isReturnedActionError = (value: unknown) =>
 const getDefaultStartDate = () => {
   const date = new Date();
   date.setDate(date.getDate() - 7);
-  date.setHours(0, 0, 0, 0);
-  return date;
+  return dateToString(date);
 };
 
-const buildDateRangeFilter = (range: DateRange): BillingCycleDateRange | undefined => {
+const buildDateRangeFilter = (range: ListDateRange): BillingCycleDateRange | undefined => {
   if (!range.from && !range.to) {
     return undefined;
   }
 
-  const from = range.from
-    ? new Date(range.from.getFullYear(), range.from.getMonth(), range.from.getDate(), 0, 0, 0, 0).toISOString()
-    : undefined;
-  const to = range.to
-    ? new Date(range.to.getFullYear(), range.to.getMonth(), range.to.getDate(), 23, 59, 59, 999).toISOString()
-    : undefined;
-
-  return { from, to };
+  const to = dateFromString(range.to);
+  to?.setHours(23, 59, 59, 999);
+  return { from: dateFromString(range.from)?.toISOString(), to: to?.toISOString() };
 };
 
 const MONTH_KEY_BY_NUMBER = {
@@ -88,63 +83,40 @@ const BillingCycles: React.FC = () => {
   const [clients, setClients] = useState<Partial<IClient>[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [searchTerm, setSearchTerm] = useState<string>('');
-  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState<string>('');
-  const [currentPage, setCurrentPage] = useState<number>(1);
-  const [pageSize, setPageSize] = useState<number>(10);
   const [totalCount, setTotalCount] = useState<number>(0);
-  const [sortBy, setSortBy] = useState<string>('client_name');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
-  const [pendingDateRange, setPendingDateRange] = useState<DateRange>(() => ({
-    from: getDefaultStartDate(),
-    to: undefined,
-  }));
-  const [appliedDateRange, setAppliedDateRange] = useState<DateRange>(() => ({
-    from: getDefaultStartDate(),
-    to: undefined,
-  }));
   const [clientContracts, setClientContracts] = useState<{
     [clientId: string]: Array<{ clientContractId: string; contractId: string }>;
   }>({});
   const [contracts, setContracts] = useState<{ [contractId: string]: IContract }>({});
 
-  // Debounce search term
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      setDebouncedSearchTerm(searchTerm);
-    }, 300); // 300ms delay
-
-    return () => {
-      clearTimeout(handler);
-    };
-  }, [searchTerm]);
+  const [defaultDateRange] = useState<ListDateRange>(() => ({ from: getDefaultStartDate(), to: '' }));
+  const list = useListController({
+    id: 'billing-cycles',
+    search: { placeholder: t('billingCycles.searchPlaceholder', { defaultValue: 'Search clients...' }) },
+    filters: [
+      dateRangeFilter({
+        key: 'dates',
+        name: t('billingCycles.dateRange', { defaultValue: 'Billing cycle date range' }),
+        defaultValue: defaultDateRange,
+      }),
+    ],
+    defaultSort: { by: 'client_name', direction: 'asc' },
+    address: { prefix: 'cycles.' },
+  });
 
   useEffect(() => {
     fetchData();
-  }, [currentPage, pageSize, debouncedSearchTerm, sortBy, sortDirection, appliedDateRange]);
+  }, [list.query]);
 
   const fetchData = async () => {
     setLoading(true);
     try {
-      const rangeFilter = buildDateRangeFilter(appliedDateRange);
+      const { search, values: { dates }, sort, page, pageSize } = list.query;
+      const clientQuery = { page, pageSize, searchTerm: search, includeInactive: true, sortBy: sort?.by, sortDirection: sort?.direction };
+      const rangeFilter = buildDateRangeFilter(dates);
       const clientsPromise = rangeFilter
-        ? getClientsWithBillingCycleRangePaginatedForBilling({
-          page: currentPage,
-          pageSize,
-          searchTerm: debouncedSearchTerm,
-          includeInactive: true,
-          sortBy,
-          sortDirection,
-          dateRange: rangeFilter
-        })
-        : getAllClientsPaginatedForBilling({
-          page: currentPage,
-          pageSize,
-          searchTerm: debouncedSearchTerm,
-          includeInactive: true,
-          sortBy,
-          sortDirection
-        });
+        ? getClientsWithBillingCycleRangePaginatedForBilling({ ...clientQuery, dateRange: rangeFilter })
+        : getAllClientsPaginatedForBilling(clientQuery);
 
       const [cycles, clientsResponse, allContracts] = await Promise.all([
         getAllBillingCycles(),
@@ -391,16 +363,6 @@ const BillingCycles: React.FC = () => {
     },
   ];
 
-  const handlePageChange = (page: number) => {
-    setCurrentPage(page);
-  };
-
-  const handleSortChange = useCallback((newSortBy: string, newSortDirection: 'asc' | 'desc') => {
-    setSortBy(newSortBy);
-    setSortDirection(newSortDirection);
-    setCurrentPage(1); // Reset to first page when sorting changes
-  }, []);
-
   return (
     <ListPage edge="shell">
       <p className="mb-head text-sm text-muted-foreground">
@@ -410,45 +372,7 @@ const BillingCycles: React.FC = () => {
       </p>
       <ListCard>
         <ListToolbarSurface>
-          <ListToolbarRow className="items-end">
-            <div className="relative flex-1 min-w-[240px] max-w-md">
-              <SearchInput
-                placeholder={t('billingCycles.searchPlaceholder', {
-                  defaultValue: 'Search clients...',
-                })}
-                value={searchTerm}
-                onChange={(e) => {
-                  setSearchTerm(e.target.value);
-                  setCurrentPage(1);
-                }}
-                onClear={() => {
-                  setSearchTerm('');
-                  setCurrentPage(1);
-                }}
-                className="w-full text-sm"
-              />
-            </div>
-            <DateRangePicker
-              id="billing-cycle-date-range"
-              label={t('billingCycles.dateRange', {
-                defaultValue: 'Billing cycle date range',
-              })}
-              value={pendingDateRange}
-              onChange={(range) => {
-                setPendingDateRange(range);
-              }}
-            />
-            <Button
-              id="apply-billing-cycle-date-filter"
-              variant="outline"
-              onClick={() => {
-                setAppliedDateRange(pendingDateRange);
-                setCurrentPage(1);
-              }}
-            >
-              {t('billingCycles.search', { defaultValue: 'Search' })}
-            </Button>
-          </ListToolbarRow>
+          <ListFilterToolbar controller={list} />
         </ListToolbarSurface>
         <ListCardBody>
           {error && (
@@ -471,15 +395,8 @@ const BillingCycles: React.FC = () => {
               data={clients}
               columns={columns}
               pagination={true}
-              currentPage={currentPage}
-              pageSize={pageSize}
+              {...list.table}
               totalItems={totalCount}
-              onPageChange={handlePageChange}
-              onItemsPerPageChange={(nextPageSize) => { setPageSize(nextPageSize); setCurrentPage(1); }}
-              manualSorting={true}
-              sortBy={sortBy}
-              sortDirection={sortDirection}
-              onSortChange={handleSortChange}
             />
           )}
         </ListCardBody>

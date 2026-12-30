@@ -8,14 +8,11 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { BillingProfilePicker } from '@alga-psa/ui/components/BillingProfilePicker';
 import { getClientBillingProfilesForBilling } from '@alga-psa/billing/actions/billingProfileActions';
-import { Input } from '@alga-psa/ui/components/Input';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import ClientNameCell from '@alga-psa/ui/components/ClientNameCell';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
-import { DateRangePicker, DateRange } from '@alga-psa/ui/components/DateRangePicker';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { AlertTriangle, X, MoreVertical, Eye, ChevronRight, ChevronDown, Check, Link2, Clock, Hourglass, Wrench, FileText, Filter } from 'lucide-react';
+import { AlertTriangle, X, MoreVertical, Eye, ChevronRight, ChevronDown, Check, Link2, Clock, Hourglass, Wrench, FileText } from 'lucide-react';
 import type {
   IExpectedRecurringPricingSource,
   InvoiceBillingEmailWarning,
@@ -55,8 +52,6 @@ import { normalizeInvoiceScopeValue, recurringInvoiceScopeKey } from '../../lib/
 import { InactiveLineWorkNotices } from './InactiveLineWorkNotices';
 import { LateHourlyTimeNotices } from './LateHourlyTimeNotices';
 import { Dialog, DialogContent, DialogDescription } from '@alga-psa/ui/components/Dialog';
-import { Popover, PopoverContent, PopoverTrigger } from '@alga-psa/ui/components/Popover';
-import { Switch } from '@alga-psa/ui/components/Switch';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -82,6 +77,10 @@ import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { useRangeSelection } from '@alga-psa/ui/hooks';
 import { parseRecurringServicePeriodScheduleKey } from '@alga-psa/shared/billingClients/recurringServicePeriodKeys';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { dateRangeFilter, selectFilter, toggleFilter, type ListDateRange } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { dateToString } from '@alga-psa/ui/lib/dateInput';
 
 interface AutomaticInvoicesProps {
   onGenerateSuccess: () => void;
@@ -326,25 +325,8 @@ const buildRecurringInvoiceParentGroups = (candidates: ReadyPeriod[]): Recurring
     };
   });
 
-// Convert DateRange to API format using YYYY-MM-DD to avoid timezone drift
-const buildDateRangeFilter = (range: DateRange): BillingPeriodDateRange | undefined => {
-  if (!range.from && !range.to) {
-    return undefined;
-  }
-
-  // Use YYYY-MM-DD format for date-only comparisons (avoids timezone issues)
-  const formatDate = (date: Date): string => {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  };
-
-  const from = range.from ? formatDate(range.from) : undefined;
-  const to = range.to ? formatDate(range.to) : undefined;
-
-  return { from, to };
-};
+const buildDateRangeFilter = ({ from, to }: ListDateRange): BillingPeriodDateRange | undefined =>
+  from || to ? { from: from || undefined, to: to || undefined } : undefined;
 
 const getTodayDate = (): Date => {
   const today = new Date();
@@ -385,16 +367,6 @@ const buildUsageTrackingHref = (
     params.set('periodEnd', toPlainDate(input.periodEnd.slice(0, 10)).add({days: 1}).toString());
   }
   return `/msp/billing?${params.toString()}`;
-};
-
-const AUTOMATIC_INVOICES_CLIENT_FILTER_QUERY_PARAM = 'automaticClientFilter';
-
-const readAutomaticInvoicesClientFilterFromLocation = (): string => {
-  if (typeof window === 'undefined') {
-    return '';
-  }
-
-  return new URLSearchParams(window.location.search).get(AUTOMATIC_INVOICES_CLIENT_FILTER_QUERY_PARAM) ?? '';
 };
 
 const buildReviewApprovalsHref = (input: {
@@ -550,7 +522,8 @@ const resolveIncompatibilityReasons = (candidate: ReadyPeriod): AutomaticInvoice
 // brand palette (primary = purple, secondary = cyan, accent = orange) plus the
 // semantic warning token; the family also tells the user whether the dollar
 // figure is known up front (Fixed) or only finalized at generation.
-type RecurringChargeTypeKey = 'Fixed' | 'Hourly' | 'Usage' | 'Bucket' | 'PrepaidBlock';
+const CHARGE_TYPES = ['Fixed', 'Hourly', 'Usage', 'Bucket', 'PrepaidBlock'] as const;
+type RecurringChargeTypeKey = (typeof CHARGE_TYPES)[number];
 
 const CHARGE_TAG_META: Record<RecurringChargeTypeKey, {
   labelKey: string;
@@ -666,7 +639,7 @@ const resolveStatusKey = (summary: {
 // Saved views shown as the segmented control above the grid. Each is a pure
 // predicate over the already-loaded page of candidates, so view counts and chips
 // still apply only to the loaded page (server pagination still applies). The
-// client filter is different: it runs on the server before pagination.
+// client search is different: it runs on the server before pagination.
 type AutomaticInvoiceViewKey = 'all' | 'ready' | 'combinable' | 'attention' | 'notYetDue';
 
 const matchesAutomaticInvoiceView = (
@@ -763,38 +736,12 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
   const [selectedTargets, setSelectedTargets] = useState<Set<string>>(new Set());
   const [expandedParentGroups, setExpandedParentGroups] = useState<Set<string>>(new Set());
   const [activeView, setActiveView] = useState<AutomaticInvoiceViewKey>('all');
-  const [chargeFilter, setChargeFilter] = useState<RecurringChargeTypeKey | ''>('');
-  const [currencyFilter, setCurrencyFilter] = useState<string>('');
-  const [windowOpenOnly, setWindowOpenOnly] = useState<boolean>(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isReversing, setIsReversing] = useState(false);
   const [errors, setErrors] = useState<{[key: string]: string}>({});
   const [errorOperation, setErrorOperation] = useState<AutomaticInvoiceErrorOperation>('finalize');
-  const [clientFilter, setClientFilter] = useState<string>(() => readAutomaticInvoicesClientFilterFromLocation());
-
-  // Date range filter state (pending = user selection, applied = active filter)
-  const [pendingDateRange, setPendingDateRange] = useState<DateRange>(() => ({
-    from: undefined,
-    to: getTodayDate(),
-  }));
-  const [appliedDateRange, setAppliedDateRange] = useState<DateRange>(() => ({
-    from: undefined,
-    to: getTodayDate(),
-  }));
   const [invoicedPeriods, setInvoicedPeriods] = useState<InvoicedPeriod[]>([]);
-  const [invoicedCurrentPage, setInvoicedCurrentPage] = useState(1);
-  const [invoicedPageSize, setInvoicedPageSize] = useState(10);
   const [totalInvoicedPeriods, setTotalInvoicedPeriods] = useState(0);
-  const [invoicedSearchTerm, setInvoicedSearchTerm] = useState('');
-  const [debouncedInvoicedSearchTerm, setDebouncedInvoicedSearchTerm] = useState('');
-  // Trimmed, debounced copy of clientFilter that drives the server fetch. Seeded
-  // from the same URL value so a deep link fetches filtered results first time.
-  const [debouncedClientFilter, setDebouncedClientFilter] = useState<string>(
-    () => readAutomaticInvoicesClientFilterFromLocation().trim(),
-  );
-  const debouncedClientFilterRef = useRef(debouncedClientFilter);
-  debouncedClientFilterRef.current = debouncedClientFilter;
-  const [currentReadyPage, setCurrentReadyPage] = useState(1);
   const [isInvoicedLoading, setIsInvoicedLoading] = useState(true);
   const [isPeriodsLoading, setIsPeriodsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -924,75 +871,91 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
   const [materializationGaps, setMaterializationGaps] = useState<IRecurringDueWorkMaterializationGap[]>([]);
   const [lateHourlyTime, setLateHourlyTime] = useState<Array<ILateHourlyTimeNotice | IInactiveLineWorkNotice>>([]);
   const [totalPeriods, setTotalPeriods] = useState(0);
-  const [pageSize, setPageSize] = useState(10);
+
+  // The rows of one page tell the currencies; one seen stays on offer, so a choice survives paging.
+  const [currencies, setCurrencies] = useState<string[]>([]);
+  useEffect(() => {
+    setCurrencies((known) => {
+      const next = new Set([...known, ...periods.flatMap((period) => period.currencyCode?.trim() || [])]);
+      return next.size === known.length ? known : [...next].sort();
+    });
+  }, [periods]);
+
+  const list = useListController({
+    id: 'automatic-invoices',
+    search: { placeholder: t('automaticInvoices.ready.filterPlaceholder', { defaultValue: 'Filter by client' }) },
+    filters: [
+      dateRangeFilter({
+        key: 'period',
+        name: t('automaticInvoices.ready.dateRange', { defaultValue: 'Invoice window' }),
+        defaultValue: { from: '', to: dateToString(getTodayDate()) },
+      }),
+      selectFilter({
+        key: 'charge',
+        name: t('automaticInvoices.filters.charge', { defaultValue: 'Charge' }),
+        all: 'all' as const,
+        options: [
+          { value: 'all' as const, label: t('automaticInvoices.filters.any', { defaultValue: 'Any' }) },
+          ...CHARGE_TYPES.map((type) => ({
+            value: type,
+            label: t(CHARGE_TAG_META[type].labelKey, { defaultValue: CHARGE_TAG_META[type].default }),
+          })),
+        ],
+      }),
+      {
+        ...selectFilter({
+          key: 'currency',
+          name: t('automaticInvoices.filters.currency', { defaultValue: 'Currency' }),
+          all: '',
+          optionsLoadLater: true,
+          options: [
+            { value: '', label: t('automaticInvoices.filters.any', { defaultValue: 'Any' }) },
+            ...currencies.map((code) => ({ value: code, label: code })),
+          ],
+        }),
+        // Nothing to choose from while every row has the same currency.
+        linkOnly: currencies.length < 2,
+      },
+      toggleFilter({ key: 'windowOpen', name: t('automaticInvoices.filters.windowOpen', { defaultValue: 'Window open' }) }),
+    ],
+    address: { prefix: 'generate.', searchKey: 'automaticClientFilter' },
+  });
+  const { page: currentReadyPage, pageSize, values: { period, charge: chargeFilter, currency: currencyFilter, windowOpen: windowOpenOnly } } = list.query;
+  const { setPage: setCurrentReadyPage } = list;
+  const clientName = list.query.search.trim();
+
+  const history = useListController({
+    id: 'invoice-history',
+    search: { placeholder: t('automaticInvoices.history.filterPlaceholder', { defaultValue: 'Filter clients...' }) },
+    filters: [],
+    address: { prefix: 'history.' },
+  });
+  const { search: invoicedSearchTerm, page: invoicedCurrentPage, pageSize: invoicedPageSize } = history.query;
+  const { setPage: setInvoicedCurrentPage } = history;
 
   const initialLoadDone = useRef(false);
   const invoicedInitialLoadDone = useRef(false);
 
-  // Only URL persistence is deferred; visible rows and selection change together.
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (typeof window !== 'undefined') {
-        const params = new URLSearchParams(window.location.search);
-        const normalizedFilter = clientFilter.trim();
-        if (normalizedFilter) {
-          params.set(AUTOMATIC_INVOICES_CLIENT_FILTER_QUERY_PARAM, normalizedFilter);
-        } else {
-          params.delete(AUTOMATIC_INVOICES_CLIENT_FILTER_QUERY_PARAM);
-        }
-
-        const nextSearch = params.toString();
-        const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
-        const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-        if (nextUrl !== currentUrl) {
-          window.history.replaceState(window.history.state, '', nextUrl);
-        }
-      }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [clientFilter]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const trimmed = clientFilter.trim();
-      // A filter that settles back to the committed value changes nothing.
-      // Prior selections are cleared synchronously in handleClientFilterChange,
-      // so do not wipe a new selection checked while the debounce is pending.
-      if (trimmed === debouncedClientFilterRef.current) return;
-      setDebouncedClientFilter(trimmed);
-      setCurrentReadyPage(1);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [clientFilter]);
-
-  const handleClientFilterChange = (value: string) => {
-    if (value === clientFilter) return;
-    setClientFilter(value);
+  const clearSelection = () => {
     setSelectedTargets(new Set());
     setExpandedParentGroups(new Set());
   };
 
+  // The selection goes with the first key, not with the rows that follow: what is checked while the
+  // search waits stays checked.
+  const clientDraft = list.search?.draft;
+  useEffect(clearSelection, [clientDraft, period]);
+
   // Handle page size change - reset to page 1 and clear selection
   const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentReadyPage(1);
-    setSelectedTargets(new Set());
-    setExpandedParentGroups(new Set());
+    list.paging.onItemsPerPageChange(newPageSize);
+    clearSelection();
   };
 
   // Handle page change - clear selection (server-side pagination means selected items may not be visible)
   const handleReadyPageChange = (newPage: number) => {
     setCurrentReadyPage(newPage);
-    setSelectedTargets(new Set());
-    setExpandedParentGroups(new Set());
-  };
-
-  // Handle date range search - apply filter, reset page, and clear selection
-  const handleDateRangeSearch = () => {
-    setAppliedDateRange(pendingDateRange);
-    setCurrentReadyPage(1);
-    setSelectedTargets(new Set());
-    setExpandedParentGroups(new Set());
+    clearSelection();
   };
 
   // Load available billing periods with server-side pagination
@@ -1009,12 +972,12 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
       setMaterializationGaps([]);
       setTotalPeriods(0);
       try {
-        const dateRangeFilter = buildDateRangeFilter(appliedDateRange);
+        const dateRangeFilter = buildDateRangeFilter(period);
         const result = await getAvailableRecurringDueWork({
           page: currentReadyPage,
           pageSize: pageSize,
           dateRange: dateRangeFilter,
-          ...(debouncedClientFilter ? { clientName: debouncedClientFilter } : {}),
+          ...(clientName ? { clientName } : {}),
         });
 
         if (!isMounted) return;
@@ -1055,7 +1018,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
     return () => {
       isMounted = false;
     };
-  }, [currentReadyPage, pageSize, appliedDateRange, debouncedClientFilter, refreshTrigger]);
+  }, [currentReadyPage, pageSize, period, clientName, refreshTrigger]);
 
   // Late-time notices are tenant-wide and independent of paging and filters: load on mount and
   // after a generation refreshes the list (refreshTrigger), so the panel clears once the time has billed.
@@ -1117,7 +1080,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
     }
   };
 
-  // The client filter is applied by the server before pagination, so `periods`
+  // The client search is applied by the server before pagination, so `periods`
   // is already the filtered page.
   const parentGroups = buildRecurringInvoiceParentGroups(periods);
   const needsApprovalParentGroups = parentGroups.filter(
@@ -1283,19 +1246,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
     if (matchesAutomaticInvoiceView('notYetDue', group.parentSummary)) viewCounts.notYetDue += 1;
   }
 
-  // Quick filter chips operate on the loaded page alongside the saved view.
-  const availableCurrencies = Array.from(
-    new Set(
-      readyParentGroups
-        .map((group) => group.candidate.currencyCode?.trim())
-        .filter((code): code is string => Boolean(code)),
-    ),
-  ).sort();
-  const availableChargeTypes = (['Fixed', 'Hourly', 'Usage', 'Bucket', 'PrepaidBlock'] as RecurringChargeTypeKey[]).filter((type) =>
-    readyParentGroups.some((group) =>
-      group.childExecutionRows.some((member) => (member as { chargeType?: string | null }).chargeType === type),
-    ),
-  );
+  // Charge, currency and window open operate on the loaded page alongside the saved view.
   const matchesQuickFilters = (group: RecurringInvoiceParentGroup): boolean => {
     if (windowOpenOnly && group.parentSummary.notYetDue) {
       return false;
@@ -1303,7 +1254,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
     if (currencyFilter && group.candidate.currencyCode?.trim() !== currencyFilter) {
       return false;
     }
-    if (chargeFilter && !group.childExecutionRows.some((member) => (member as { chargeType?: string | null }).chargeType === chargeFilter)) {
+    if (chargeFilter !== 'all' && !group.childExecutionRows.some((member) => (member as { chargeType?: string | null }).chargeType === chargeFilter)) {
       return false;
     }
     return true;
@@ -1312,13 +1263,6 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
   const viewFilteredGroups = readyParentGroups.filter(
     (group) => matchesAutomaticInvoiceView(activeView, group.parentSummary) && matchesQuickFilters(group),
   );
-  // Badge on the Filters popover button: count every applied refinement (incl. a
-  // service-period lower bound) so the data-first toolbar still signals hidden state.
-  const activeFilterCount =
-    (chargeFilter ? 1 : 0) +
-    (currencyFilter ? 1 : 0) +
-    (windowOpenOnly ? 1 : 0) +
-    (appliedDateRange.from ? 1 : 0);
 
   const automaticInvoiceDisplayRows: AutomaticInvoiceDisplayRow[] = [];
   for (const group of viewFilteredGroups) {
@@ -1428,8 +1372,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
         counts.set(type, (counts.get(type) ?? 0) + 1);
       }
     }
-    const order: RecurringChargeTypeKey[] = ['Fixed', 'Hourly', 'Usage', 'Bucket', 'PrepaidBlock'];
-    return order
+    return CHARGE_TYPES
       .filter((type) => counts.has(type))
       .map((type) => ({ type, count: counts.get(type) ?? 0 }));
   };
@@ -1531,23 +1474,6 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
     );
   };
 
-  // Debounce invoiced search term
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedInvoicedSearchTerm(invoicedSearchTerm);
-      if (initialLoadDone.current) {
-        setInvoicedCurrentPage(1);
-      }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [invoicedSearchTerm]);
-
-  // Handle invoiced page size change
-  const handleInvoicedPageSizeChange = (newPageSize: number) => {
-    setInvoicedPageSize(newPageSize);
-    setInvoicedCurrentPage(1);
-  };
-
   // Load recurring invoice history with server-side pagination
   useEffect(() => {
     let isMounted = true;
@@ -1558,7 +1484,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
         const result = await getRecurringInvoiceHistoryPaginated({
           page: invoicedCurrentPage,
           pageSize: invoicedPageSize,
-          searchTerm: debouncedInvoicedSearchTerm
+          searchTerm: invoicedSearchTerm
         });
 
         if (!isMounted) return;
@@ -1594,7 +1520,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
     return () => {
       isMounted = false;
     };
-  }, [invoicedCurrentPage, invoicedPageSize, debouncedInvoicedSearchTerm, refreshTrigger]);
+  }, [invoicedCurrentPage, invoicedPageSize, invoicedSearchTerm, refreshTrigger]);
 
   // Select All chooses parent rows when a group is combinable and falls back to individual child rows when a group is not combinable.
   const handleSelectAll = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -2469,12 +2395,8 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
             </div>
           ) : null}
 
-          {/* Data-first toolbar: views · Filters popover · client search — one slim row,
-              the grid sits immediately below. The "Ready to Invoice" heading and the
-              three stacked filter rows (segmented views, quick-filter chips, date range)
-              were collapsed here; rarely-touched refinements live behind the Filters
-              popover so the table starts ~400px higher. */}
-          <div className="mb-4 flex flex-wrap items-center gap-2">
+          {/* Data-first: the saved views and one filter row, the grid sits immediately below. */}
+          <div className="mb-4 space-y-head">
             <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-card p-1">
               {([
                 { key: 'all', labelKey: 'automaticInvoices.views.all', default: 'All' },
@@ -2503,146 +2425,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
               })}
             </div>
 
-            <Popover>
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  id="automatic-invoices-filters-button"
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors ${
-                    activeFilterCount > 0
-                      ? 'border-primary-200 bg-primary-50 text-primary-700'
-                      : 'border-border bg-card text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  <Filter className="h-4 w-4" />
-                  {t('automaticInvoices.filters.title', { defaultValue: 'Filters' })}
-                  {activeFilterCount > 0 ? (
-                    <span className="ml-0.5 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-primary-500 px-1 text-2xs font-bold text-white">
-                      {activeFilterCount}
-                    </span>
-                  ) : null}
-                </button>
-              </PopoverTrigger>
-              <PopoverContent
-                align="start"
-                className="w-80"
-                onInteractOutside={(event) => {
-                  // Keep the Filters popover open while the user interacts with the
-                  // nested DatePicker calendar, which portals its content outside
-                  // this popover's DOM subtree.
-                  const target = event.target as HTMLElement | null;
-                  if (target?.closest('[data-radix-popper-content-wrapper]')) {
-                    event.preventDefault();
-                  }
-                }}
-              >
-                <div className="mb-3 flex items-center justify-between">
-                  <h4 className="text-2xs font-bold uppercase tracking-wide text-muted-foreground">
-                    {t('automaticInvoices.filters.title', { defaultValue: 'Filters' })}
-                  </h4>
-                  {activeFilterCount > 0 ? (
-                    <button
-                      type="button"
-                      id="automatic-invoices-filter-clear"
-                      onClick={() => {
-                        setChargeFilter('');
-                        setCurrencyFilter('');
-                        setWindowOpenOnly(false);
-                        const resetRange: DateRange = { from: undefined, to: getTodayDate() };
-                        setPendingDateRange(resetRange);
-                        setAppliedDateRange(resetRange);
-                      }}
-                      className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
-                    >
-                      <X className="h-3 w-3" />
-                      {t('automaticInvoices.filters.clear', { defaultValue: 'Clear' })}
-                    </button>
-                  ) : null}
-                </div>
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-foreground">
-                      {t('automaticInvoices.filters.windowOpen', { defaultValue: 'Window open' })}
-                    </span>
-                    <Switch
-                      id="automatic-invoices-filter-window-open"
-                      size="sm"
-                      checked={windowOpenOnly}
-                      onCheckedChange={(checked) => setWindowOpenOnly(Boolean(checked))}
-                    />
-                  </div>
-                  {availableChargeTypes.length > 0 ? (
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-sm text-foreground">
-                        {t('automaticInvoices.filters.charge', { defaultValue: 'Charge' })}
-                      </span>
-                      <select
-                        id="automatic-invoices-filter-charge"
-                        value={chargeFilter}
-                        onChange={(event) => setChargeFilter(event.target.value as RecurringChargeTypeKey | '')}
-                        className="rounded-md border border-border bg-card px-2 h-control text-sm font-medium text-foreground focus:outline-none"
-                      >
-                        <option value="">{t('automaticInvoices.filters.any', { defaultValue: 'any' })}</option>
-                        {availableChargeTypes.map((type) => (
-                          <option key={type} value={type}>
-                            {t(CHARGE_TAG_META[type].labelKey, { defaultValue: CHARGE_TAG_META[type].default })}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  ) : null}
-                  {availableCurrencies.length > 1 ? (
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-sm text-foreground">
-                        {t('automaticInvoices.filters.currency', { defaultValue: 'Currency' })}
-                      </span>
-                      <select
-                        id="automatic-invoices-filter-currency"
-                        value={currencyFilter}
-                        onChange={(event) => setCurrencyFilter(event.target.value)}
-                        className="rounded-md border border-border bg-card px-2 h-control text-sm font-medium text-foreground focus:outline-none"
-                      >
-                        <option value="">{t('automaticInvoices.filters.any', { defaultValue: 'any' })}</option>
-                        {availableCurrencies.map((code) => (
-                          <option key={code} value={code}>{code}</option>
-                        ))}
-                      </select>
-                    </div>
-                  ) : null}
-                  <div className="space-y-2 border-t border-border pt-3">
-                    <DateRangePicker
-                      id="billing-period-date-range"
-                      label={t('automaticInvoices.ready.dateRange', {
-                        defaultValue: 'Invoice window',
-                      })}
-                      value={pendingDateRange}
-                      onChange={(range) => setPendingDateRange(range)}
-                    />
-                    <Button
-                      id="apply-billing-period-date-filter"
-                      variant="outline"
-                      size="sm"
-                      className="w-full"
-                      onClick={handleDateRangeSearch}
-                    >
-                      {t('automaticInvoices.ready.search', { defaultValue: 'Apply' })}
-                    </Button>
-                  </div>
-                </div>
-              </PopoverContent>
-            </Popover>
-
-            <Input
-              id="filter-clients-input"
-              type="text"
-              placeholder={t('automaticInvoices.ready.filterPlaceholder', {
-                defaultValue: 'Filter by client',
-              })}
-              containerClassName=""
-              value={clientFilter}
-              onChange={(e) => handleClientFilterChange(e.target.value)}
-              className="w-64"
-            />
+            <ListFilterToolbar controller={list} />
           </div>
 
           {Object.keys(errors).length > 0 && (
@@ -3103,7 +2886,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                                 </span>
                               ),
                             ];
-                            if (currencyCode && availableCurrencies.length > 1) {
+                            if (currencyCode && currencies.length > 1) {
                               meta.push(<span key="currency">{currencyCode}</span>);
                             }
                             if (poScope) {
@@ -3265,22 +3048,13 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
         </div>
 
         <div>
-          <div className="flex justify-between items-center mb-4">
+          <div className="mb-4 space-y-head">
             <h2 className="text-lg font-semibold">
               {t('automaticInvoices.history.title', {
                 defaultValue: 'Recurring invoice history',
               })}
             </h2>
-            <SearchInput
-              id="filter-invoiced-clients-input"
-              placeholder={t('automaticInvoices.history.filterPlaceholder', {
-                defaultValue: 'Filter clients...',
-              })}
-              value={invoicedSearchTerm}
-              onChange={(e) => setInvoicedSearchTerm(e.target.value)}
-              onClear={() => setInvoicedSearchTerm('')}
-              className="w-64 h-9 text-sm"
-            />
+            <ListFilterToolbar controller={history} />
           </div>
           {isHistoryInitialLoading ? (
             <BillingTableSkeleton columns={6} />
@@ -3436,7 +3210,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
             currentPage={invoicedCurrentPage}
             onPageChange={setInvoicedCurrentPage}
             pageSize={invoicedPageSize}
-            onItemsPerPageChange={handleInvoicedPageSizeChange}
+            onItemsPerPageChange={history.paging.onItemsPerPageChange}
             totalItems={totalInvoicedPeriods}
           />
           )}

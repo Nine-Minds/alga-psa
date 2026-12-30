@@ -7,6 +7,9 @@ import { useBillingFrequencyOptions, useFormatBillingFrequency } from '@alga-psa
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { UnitOfMeasureInput } from '@alga-psa/ui/components/UnitOfMeasureInput';
 import type { UnitSelection } from '@alga-psa/ui/components/UnitOfMeasureInput';
@@ -38,39 +41,40 @@ import {
   type DraftQuoteItem,
 } from './quoteLineItemDraft';
 import { isQuoteItemIncluded } from '../../../lib/quoteItemInclusion';
-import { minorUnitsToRateText, parseRateTextToMinorUnits, rateInputStep } from '../../../lib/currency/rateInput';
+import { minorUnitsToRateText, parseRateTextToMinorUnits } from '../../../lib/currency/rateInput';
 
 interface InlineEditableValueProps {
   displayValue: string;
-  editValue: string;
-  onCommit: (value: string, edited: boolean) => void;
+  value: number;
+  onCommit: (value: number | undefined, edited: boolean) => void;
+  /** Makes the value an amount of money; without it, it is a whole number from 1. */
+  currencyCode?: string;
   disabled?: boolean;
-  type?: 'number' | 'text';
-  min?: string;
-  step?: string;
   highlight?: boolean;
 }
 
 const InlineEditableValue: React.FC<InlineEditableValueProps> = ({
   displayValue,
-  editValue,
+  value,
   onCommit,
+  currencyCode,
   disabled = false,
-  type = 'number',
-  min,
-  step,
   highlight = false,
 }) => {
   const [isEditing, setIsEditing] = useState(false);
-  const [draft, setDraft] = useState(editValue);
+  const [draft, setDraft] = useState<number | undefined>(value);
   const [edited, setEdited] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (isEditing) {
-      setDraft(editValue);
+      setDraft(value);
       setEdited(false);
-      setTimeout(() => inputRef.current?.select(), 0);
+      setTimeout(() => {
+        inputRef.current?.select();
+        // Selecting focuses the field but does not scroll the line table to it.
+        inputRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      }, 0);
     }
   }, [isEditing]);
 
@@ -93,24 +97,26 @@ const InlineEditableValue: React.FC<InlineEditableValueProps> = ({
     );
   }
 
-  return (
-    <Input
-      ref={inputRef}
-      type="text"
-      inputMode={type === 'number' ? 'decimal' : 'text'}
-      value={draft}
-      onChange={(event) => {
-        setDraft(event.target.value);
-        setEdited(true);
-      }}
-      onBlur={commit}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') commit();
-        if (event.key === 'Escape') setIsEditing(false);
-      }}
-      className="w-full"
-    />
-  );
+  const field = {
+    ref: inputRef,
+    value: draft,
+    onChange: (next: number | undefined) => {
+      setDraft(next);
+      setEdited(true);
+    },
+    onBlur: commit,
+    onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
+      if (event.key === 'Enter') commit();
+      if (event.key === 'Escape') setIsEditing(false);
+    },
+    className: 'w-full scroll-mx-3',
+  };
+
+  // A table cell shrinks to its content: without a smallest width the padding and the
+  // currency sign leave no room for the number in a narrow window.
+  return currencyCode
+    ? <CurrencyInput {...field} currencyCode={currencyCode} min={0} containerClassName="min-w-32" />
+    : <NumericInput {...field} maxDecimals={0} min={1} containerClassName="min-w-20" />;
 };
 
 interface PhaseSectionInputProps {
@@ -660,15 +666,9 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
           ) : (
             <InlineEditableValue
               displayValue={String(item.quantity)}
-              editValue={String(item.quantity)}
-              type="number"
-              min="1"
-              step="1"
+              value={Number(item.quantity)}
               disabled={disabled}
-              onCommit={(value) => {
-                const quantity = Number.parseInt(value, 10);
-                updateItem(item.local_id, { quantity: Number.isNaN(quantity) || quantity <= 0 ? 1 : quantity });
-              }}
+              onCommit={(quantity) => updateItem(item.local_id, { quantity: quantity || 1 })}
             />
           )}
         </td>
@@ -681,15 +681,13 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
                 displayValue={item.needs_price
                   ? t('quoteLineItems.labels.setPrice', { defaultValue: 'Set price' })
                   : formatMoney(item.unit_price)}
-                editValue={minorUnitsToRateText(item.unit_price, currencyCode)}
-                type="number"
-                min="0"
-                step={rateInputStep(currencyCode)}
+                value={Number(minorUnitsToRateText(item.unit_price, currencyCode))}
+                currencyCode={currencyCode}
                 disabled={disabled}
                 highlight={item.needs_price}
                 onCommit={(value, edited) => {
                   if (!edited) return;
-                  const unitPrice = parseRateTextToMinorUnits(value, currencyCode);
+                  const unitPrice = parseRateTextToMinorUnits(numberToText(value), currencyCode);
                   if (unitPrice == null || unitPrice < 0) return;
                   updateItem(item.local_id, { unit_price: unitPrice, needs_price: false });
                 }}
@@ -1005,15 +1003,23 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
               },
             ]}
           />
-          <Input
-            type="number"
-            min="0"
-            step={discountType === 'percentage' ? '1' : rateInputStep(currencyCode)}
-            value={discountValue}
-            onChange={(event) => setDiscountValue(event.target.value)}
-            disabled={disabled}
-            placeholder={discountType === 'percentage' ? '10' : minorUnitsToRateText(0, currencyCode)}
-          />
+          {discountType === 'percentage' ? (
+            <NumericInput
+              maxDecimals={0}
+              min={0}
+              value={textToNumber(discountValue)}
+              onChange={(percent) => setDiscountValue(numberToText(percent))}
+              disabled={disabled}
+            />
+          ) : (
+            <CurrencyInput
+              currencyCode={currencyCode}
+              min={0}
+              value={textToNumber(discountValue)}
+              onChange={(amount) => setDiscountValue(numberToText(amount))}
+              disabled={disabled}
+            />
+          )}
           <CustomSelect
             id="quote-discount-target-type"
             value={discountTargetType}

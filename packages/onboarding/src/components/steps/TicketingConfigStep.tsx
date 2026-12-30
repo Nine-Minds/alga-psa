@@ -3,6 +3,7 @@
 // Onboarding step: configure ticketing defaults.
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -73,7 +74,7 @@ interface AddFormState {
 interface BoardFormData {
   name: string;
   description: string;
-  displayOrder: number;
+  displayOrder: number | undefined;
   isActive: boolean;
   isDefault: boolean;
   isItilCompliant: boolean;
@@ -82,7 +83,7 @@ interface BoardFormData {
 interface CategoryFormData {
   name: string;
   parentCategory: string;
-  displayOrder: number;
+  displayOrder: number | undefined;
   boardId: string;
 }
 
@@ -90,13 +91,13 @@ interface StatusFormData {
   name: string;
   isClosed: boolean;
   isDefault: boolean;
-  displayOrder: number;
+  displayOrder: number | undefined;
 }
 
 interface PriorityFormData {
   name: string;
   color: string;
-  displayOrder: number;
+  displayOrder: number | undefined;
 }
 
 export function TicketingConfigStep({ data, updateData }: StepProps) {
@@ -130,7 +131,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
   const [boardForm, setBoardForm] = useState<BoardFormData>({
     name: '',
     description: '',
-    displayOrder: 0,
+    displayOrder: undefined,
     isActive: true,
     isDefault: false,
     isItilCompliant: false
@@ -138,19 +139,19 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
   const [categoryForm, setCategoryForm] = useState<CategoryFormData>({ 
     name: '', 
     parentCategory: '', 
-    displayOrder: 0,
+    displayOrder: undefined,
     boardId: '' 
   });
   const [statusForm, setStatusForm] = useState<StatusFormData>({ 
     name: '', 
     isClosed: false, 
     isDefault: false, 
-    displayOrder: 0 
+    displayOrder: undefined 
   });
   const [priorityForm, setPriorityForm] = useState<PriorityFormData>({ 
     name: '', 
     color: '#3b82f6', 
-    displayOrder: 0 
+    displayOrder: undefined 
   });
 
   // Available standard data
@@ -835,7 +836,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
       setImportedCategories(prev => [...prev, createdCategory.category_name]);
       
       // Reset form and close dialog
-      setCategoryForm({ name: '', parentCategory: '', displayOrder: 0, boardId: '' });
+      setCategoryForm({ name: '', parentCategory: '', displayOrder: undefined, boardId: '' });
       setShowAddForms(prev => ({ ...prev, category: false }));
     } catch (error) {
       handleError(error, t('ticketingConfigStep.categories.errors.create', {
@@ -869,7 +870,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
       // Calculate the next order number if not provided or if already in use
       let orderNumber = priorityForm.displayOrder;
       const existingPriorities = [...importedPriorities, ...data.priorities.filter(p => typeof p === 'object')];
-      const maxOrder = existingPriorities.reduce((max, priority) => 
+      const maxOrder: number = existingPriorities.reduce((max, priority) => 
         Math.max(max, priority.order_number || 0), 0
       );
       
@@ -910,7 +911,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
       });
       
       // Reset form and close dialog
-      setPriorityForm({ name: '', color: '#3b82f6', displayOrder: 0 });
+      setPriorityForm({ name: '', color: '#3b82f6', displayOrder: undefined });
       setShowAddForms(prev => ({ ...prev, priority: false }));
     } catch (error) {
       handleError(error, t('ticketingConfigStep.priorities.errors.create', {
@@ -1448,13 +1449,13 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                     defaultValue: 'Padding length'
                   })}
                 </Label>
-                <Input
+                <NumericInput
                   id="ticketPaddingLength"
-                  type="number"
+                  maxDecimals={0}
+                  min={0}
+                  max={10}
                   value={data.ticketPaddingLength ?? 6}
-                  onChange={(e) => updateData({ ticketPaddingLength: parseInt(e.target.value) || 0 })}
-                  min="1"
-                  max="10"
+                  onChange={(value) => updateData({ ticketPaddingLength: value ?? 0 })}
                 />
                 <p className="text-xs text-gray-500">
                   {t('ticketingConfigStep.numbering.fields.paddingLength.help', {
@@ -1468,12 +1469,12 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                     defaultValue: 'Starting number'
                   })}
                 </Label>
-                <Input
+                <NumericInput
                   id="ticketStartNumber"
-                  type="number"
+                  maxDecimals={0}
+                  min={1}
                   value={data.ticketStartNumber || 1}
-                  onChange={(e) => updateData({ ticketStartNumber: parseInt(e.target.value) || 1 })}
-                  min="1"
+                  onChange={(value) => updateData({ ticketStartNumber: value || 1 })}
                 />
               </div>
             </div>
@@ -1619,14 +1620,15 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                         defaultValue: 'Display order'
                       })}
                     </Label>
-                    <Input
+                    <NumericInput
                       id="new-board-order"
-                      type="number"
-                      value={boardForm.displayOrder}
-                      onChange={(e) => setBoardForm(prev => ({ ...prev, displayOrder: parseInt(e.target.value) || 0 }))}
                       placeholder={t('ticketingConfigStep.boards.addForm.fields.displayOrder.placeholder', {
                         defaultValue: 'Leave empty for auto-generate'
                       })}
+                      maxDecimals={0}
+                      min={0}
+                      value={boardForm.displayOrder}
+                      onChange={(displayOrder) => setBoardForm(prev => ({ ...prev, displayOrder }))}
                     />
                     <p className="text-xs text-muted-foreground mt-1">
                       {t('ticketingConfigStep.boards.addForm.fields.displayOrder.help', {
@@ -1676,7 +1678,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                     variant="outline"
                     onClick={() => {
                       setShowAddForms(prev => ({ ...prev, board: false }));
-                      setBoardForm({ name: '', description: '', displayOrder: 0, isActive: true, isDefault: false, isItilCompliant: false });
+                      setBoardForm({ name: '', description: '', displayOrder: undefined, isActive: true, isDefault: false, isItilCompliant: false });
                     }}
                     className="flex-1"
                   >
@@ -1750,7 +1752,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                         }
                         
                         // Reset and close
-                        setBoardForm({ name: '', description: '', displayOrder: 0, isActive: true, isDefault: false, isItilCompliant: false });
+                        setBoardForm({ name: '', description: '', displayOrder: undefined, isActive: true, isDefault: false, isItilCompliant: false });
                         setShowAddForms(prev => ({ ...prev, board: false }));
                         
                         // Reload available boards for category creation
@@ -2216,14 +2218,15 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                         defaultValue: 'Display order'
                       })}
                     </Label>
-                    <Input
+                    <NumericInput
                       id="new-category-order"
-                      type="number"
-                      value={categoryForm.displayOrder}
-                      onChange={(e) => setCategoryForm(prev => ({ ...prev, displayOrder: parseInt(e.target.value) || 0 }))}
                       placeholder={t('ticketingConfigStep.categories.addForm.fields.displayOrder.placeholder', {
                         defaultValue: 'Leave empty for auto-generate'
                       })}
+                      maxDecimals={0}
+                      min={0}
+                      value={categoryForm.displayOrder}
+                      onChange={(displayOrder) => setCategoryForm(prev => ({ ...prev, displayOrder }))}
                     />
                     <p className="text-xs text-muted-foreground mt-1">
                       {t('ticketingConfigStep.categories.addForm.fields.displayOrder.help', {
@@ -2239,7 +2242,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                     variant="outline"
                     onClick={() => {
                       setShowAddForms(prev => ({ ...prev, category: false }));
-                      setCategoryForm({ name: '', parentCategory: '', displayOrder: 0, boardId: '' });
+                      setCategoryForm({ name: '', parentCategory: '', displayOrder: undefined, boardId: '' });
                     }}
                     className="flex-1"
                   >
@@ -2736,7 +2739,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                   setShowAddForms(prev => {
                     const next = !prev.status;
                     if (next) {
-                      setStatusForm({ name: '', isClosed: false, isDefault: false, displayOrder: 0 });
+                      setStatusForm({ name: '', isClosed: false, isDefault: false, displayOrder: undefined });
                     }
                     return { ...prev, status: next };
                   });
@@ -2778,14 +2781,15 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                         defaultValue: 'Display order'
                       })}
                     </Label>
-                    <Input
+                    <NumericInput
                       id="new-status-order"
-                      type="number"
-                      value={statusForm.displayOrder}
-                      onChange={(e) => setStatusForm(prev => ({ ...prev, displayOrder: parseInt(e.target.value) || 0 }))}
                       placeholder={t('ticketingConfigStep.statuses.addForm.fields.displayOrder.placeholder', {
                         defaultValue: 'Leave empty for auto-generate'
                       })}
+                      maxDecimals={0}
+                      min={0}
+                      value={statusForm.displayOrder}
+                      onChange={(displayOrder) => setStatusForm(prev => ({ ...prev, displayOrder }))}
                     />
                     <p className="text-xs text-muted-foreground mt-1">
                       {t('ticketingConfigStep.statuses.addForm.fields.displayOrder.help', {
@@ -2844,7 +2848,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                     variant="outline"
                     onClick={() => {
                       setShowAddForms(prev => ({ ...prev, status: false }));
-                      setStatusForm({ name: '', isClosed: false, isDefault: false, displayOrder: 0 });
+                      setStatusForm({ name: '', isClosed: false, isDefault: false, displayOrder: undefined });
                     }}
                     className="flex-1"
                   >
@@ -2931,7 +2935,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                         updateData({ statuses: allStatuses });
                         
                         // Reset and close
-                        setStatusForm({ name: '', isClosed: false, isDefault: false, displayOrder: 0 });
+                        setStatusForm({ name: '', isClosed: false, isDefault: false, displayOrder: undefined });
                         setShowAddForms(prev => ({ ...prev, status: false }));
                       } catch (error) {
                         handleError(error, t('ticketingConfigStep.statuses.errors.create', {
@@ -3319,14 +3323,15 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                         defaultValue: 'Display order'
                       })}
                     </Label>
-                    <Input
+                    <NumericInput
                       id="new-priority-order"
-                      type="number"
-                      value={priorityForm.displayOrder}
-                      onChange={(e) => setPriorityForm(prev => ({ ...prev, displayOrder: parseInt(e.target.value) || 0 }))}
                       placeholder={t('ticketingConfigStep.priorities.addForm.fields.displayOrder.placeholder', {
                         defaultValue: 'Leave empty for auto-generate'
                       })}
+                      maxDecimals={0}
+                      min={0}
+                      value={priorityForm.displayOrder}
+                      onChange={(displayOrder) => setPriorityForm(prev => ({ ...prev, displayOrder }))}
                     />
                     <p className="text-xs text-muted-foreground mt-1">
                       {t('ticketingConfigStep.priorities.addForm.fields.displayOrder.help', {
@@ -3383,7 +3388,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                     variant="outline"
                     onClick={() => {
                       setShowAddForms(prev => ({ ...prev, priority: false }));
-                      setPriorityForm({ name: '', color: '#3b82f6', displayOrder: 0 });
+                      setPriorityForm({ name: '', color: '#3b82f6', displayOrder: undefined });
                     }}
                     className="flex-1"
                   >

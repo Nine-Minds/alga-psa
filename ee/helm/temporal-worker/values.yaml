@@ -166,6 +166,8 @@ tolerations: []
 affinity: {}
 
 # Additional environment variables
+# Tenant deletion and native jobs read and remove tenant files from this worker: give it the same
+# STORAGE_* values as the server.
 extraEnv: []
   # - name: EXTRA_VAR
   #   value: "extra-value"

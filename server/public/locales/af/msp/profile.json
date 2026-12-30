@@ -246,7 +246,6 @@
       "title": "Alle gebruikersessies",
       "description": "Almal wat nou aangemeld is, u eie gebruikers en gebruikers van die kliënteportaal. As u ’n sessie herroep, word daardie persoon op daardie toestel afgemeld.",
       "filters": {
-        "search": "Soek",
         "searchPlaceholder": "Soek volgens naam, e-posadres, toestel of IP-adres...",
         "user": "Gebruiker",
         "allUsers": "Alle gebruikers",
@@ -255,9 +254,7 @@
         "userType": "Gebruikerstipe",
         "allTypes": "Alle tipes",
         "from": "Vanaf",
-        "to": "Tot",
-        "selectDate": "Kies datum",
-        "reset": "Stel terug"
+        "to": "Tot"
       },
       "loginMethods": {
         "password": "Wagwoord",
@@ -865,8 +862,7 @@
           "active": "Aktief",
           "inactive": "Onaktief",
           "lastUsedAfter": "Laas gebruik ná",
-          "expiresBefore": "Verval voor",
-          "reset": "Stel terug"
+          "expiresBefore": "Verval voor"
         },
         "columns": {
           "description": "Beskrywing",

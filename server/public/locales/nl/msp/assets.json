@@ -201,15 +201,13 @@
     },
     "filters": {
       "searchPlaceholder": "Zoek op naam, tag, serienummer of bron-ID",
-      "reset": "Opnieuw instellen",
       "status": "Status",
       "type": "Type",
       "agent": "Tussenpersoon",
       "columns": "Kolommen",
       "client": {
         "loading": "Klanten laden…",
-        "placeholder": "Klant",
-        "clear": "Cliëntfilter wissen"
+        "placeholder": "Klant"
       },
       "rmmManaged": {
         "managed": "RMM beheerd",
@@ -234,24 +232,15 @@
         "stale": "Niet gecontroleerd in de afgelopen 90 dagen"
       },
       "sourceIdPlaceholder": "Bron-ID",
-      "sourceIdLabel": "Filteren op bron-ID",
       "holderKind": {
         "any": "Elke houder"
       },
       "overdue": {
-        "any": "Elke vervaldatum",
         "overdue": "Achterstallig"
       },
       "acceptance": {
         "any": "Elke acceptatie"
       }
-    },
-    "activeFilters": {
-      "status": "Status: {{value}}",
-      "type": "Type: {{value}}",
-      "client": "Klant: {{value}}",
-      "agent": "Medewerker: {{value}}",
-      "sourceId": "Bron-ID: {{value}}"
     },
     "columns": {
       "select": "selecteren",
@@ -756,7 +745,6 @@
       "selectContact": "Selecteer een contact",
       "noVendor": "Geen leverancier",
       "selectVendor": "Selecteer een leverancier",
-      "purchaseCost": "0,00",
       "clientDefaultProfile": "Standaard van de klant",
       "loadingOwnCompany": "Uw bedrijf laden…"
     },
@@ -1155,7 +1143,6 @@
       "modelName": "bijv. ThinkPad T14",
       "noVendor": "Geen leverancier",
       "selectVendor": "Selecteer leverancier",
-      "purchaseCost": "0,00",
       "orderNumber": "Voer ordernummer in"
     },
     "sections": {
@@ -1374,7 +1361,6 @@
       "description": "Optionele beschrijving...",
       "maintenanceType": "Selecteer onderhoudstype",
       "frequency": "Selecteer frequentie",
-      "interval": "1",
       "nextMaintenanceDate": "Datum selecteren"
     },
     "frequencyOptions": {
@@ -1604,14 +1590,13 @@
       "allStatuses": "Alle statussen",
       "completed": "Voltooid",
       "skipped": "Overgeslagen",
-      "button": "Filters",
-      "allClients": "Alle klanten",
       "allAssetTypes": "Alle assettypen",
       "allPlanTypes": "Alle plantypen",
       "due": "Onderhoudsdatum",
-      "clearAll": "Alles wissen",
-      "done": "Klaar",
-      "clientChip": "Klant"
+      "clientChip": "Klant",
+      "status": "Status",
+      "assetType": "Assettype",
+      "planType": "Plantype"
     },
     "viewMode": {
       "list": "Lijst",
@@ -2443,7 +2428,8 @@
         "allLocations": "Alle locaties",
         "holder": "Houder",
         "allPurposes": "Alle doelen",
-        "mine": "Van mij"
+        "mine": "Van mij",
+        "anyHolder": "Elke houder"
       },
       "empty": "Er is geen apparatuur in bewaring voor deze weergave."
     },
@@ -3127,10 +3113,8 @@
       "acceptance": "Acceptatie",
       "from": "Uitgegeven vanaf",
       "to": "Uitgegeven tot",
-      "clear": "Filters wissen",
       "allItemKinds": "Alle artikelsoorten",
       "allHolderKinds": "Alle ontvangersoorten",
-      "allClients": "Alle klanten",
       "allStatuses": "Alle statussen",
       "allAcceptance": "Alle acceptatiestatussen"
     },

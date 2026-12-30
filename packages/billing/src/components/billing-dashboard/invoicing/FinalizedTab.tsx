@@ -1,13 +1,14 @@
 'use client'
 
 import { invoiceDisplayStatus } from '@alga-psa/shared/billingClients/invoiceDisplayStatus';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -115,8 +116,6 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
   const [invoices, setInvoices] = useState<DbInvoiceViewModel[]>([]);
   const [templates, setTemplates] = useState<IInvoiceTemplate[]>([]);
   const [selectedInvoices, setSelectedInvoices] = useState<Set<string>>(new Set());
-  const [searchTerm, setSearchTerm] = useState('');
-  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setErrorState] = useState<string | null>(null);
   const [explainBlockUsage, setExplainBlockUsage] = useState(false);
@@ -133,8 +132,6 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
   const [tableKey, setTableKey] = useState(0);
 
   // Pagination state - server-side
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
   const [totalInvoices, setTotalInvoices] = useState(0);
 
   // Email dialog state
@@ -147,38 +144,19 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
   const [paymentsDialogOpen, setPaymentsDialogOpen] = useState(false);
   const [paymentsDialogInvoice, setPaymentsDialogInvoice] = useState<{ id: string; number: string; currencyCode?: string } | null>(null);
 
-  // Ref to track if initial load has happened
-  const initialLoadDone = useRef(false);
+  const list = useListController({
+    id: 'invoice-finalized',
+    search: { placeholder: t('finalizedTab.searchPlaceholder', { defaultValue: 'Search invoices...' }) },
+    filters: [],
+    address: { prefix: 'finalized.' },
+  });
+  const { page: currentPage, pageSize, search } = list.query;
 
   const selectedInvoiceId = searchParams?.get('invoiceId') ?? null;
   const selectedTemplateId = searchParams?.get('templateId') ?? null;
 
-  // Debounce search term
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearchTerm(searchTerm);
-      // Reset to page 1 and clear selection when search changes
-      if (initialLoadDone.current) {
-        setCurrentPage(1);
-        setSelectedInvoices(new Set());
-      }
-    }, 300);
-
-    return () => clearTimeout(timer);
-  }, [searchTerm]);
-
-  // Handle page size change - reset to page 1 and clear selection
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-    setSelectedInvoices(new Set());
-  };
-
-  // Handle page change - clear selection (server-side pagination means selected items may not be visible)
-  const handlePageChange = (newPage: number) => {
-    setCurrentPage(newPage);
-    setSelectedInvoices(new Set());
-  };
+  // The rows of another search or page are not the selected ones.
+  useEffect(() => setSelectedInvoices(new Set()), [search, currentPage, pageSize]);
 
   // For server-side pagination, filteredInvoices is just invoices (already filtered server-side)
   const filteredInvoices = invoices;
@@ -202,7 +180,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
   // Load data when pagination, search, or refresh changes
   useEffect(() => {
     loadData();
-  }, [currentPage, pageSize, debouncedSearchTerm, refreshTrigger]);
+  }, [currentPage, pageSize, search, refreshTrigger]);
 
   const loadData = async () => {
     setIsLoading(true);
@@ -212,7 +190,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
         fetchInvoicesPaginated({
           page: currentPage,
           pageSize: pageSize,
-          searchTerm: debouncedSearchTerm,
+          searchTerm: search,
           status: 'finalized',
           sortBy: 'finalized_at',
           sortOrder: 'desc'
@@ -235,13 +213,11 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
       setInvoices(paginatedResult.invoices);
       setTotalInvoices(paginatedResult.total);
       setTemplates(fetchedTemplates);
-      initialLoadDone.current = true;
 
       // Clamp page if current page is beyond available pages (e.g., after delete/filter)
       const maxPage = Math.max(1, Math.ceil(paginatedResult.total / pageSize));
       if (currentPage > maxPage) {
-        setCurrentPage(maxPage);
-        setSelectedInvoices(new Set()); // Clear selection since visible rows changed
+        list.setPage(maxPage);
       }
     } catch (error) {
       console.error('Error fetching data:', error);
@@ -636,20 +612,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center">
-        <div className="flex items-center gap-4 flex-1 max-w-md">
-          <div className="relative flex-1">
-            <SearchInput
-              placeholder={t('finalizedTab.searchPlaceholder', { defaultValue: 'Search invoices...' })}
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              onClear={() => setSearchTerm('')}
-              className="w-full h-9 text-sm"
-              aria-label={t('finalizedTab.searchPlaceholder', { defaultValue: 'Search invoices...' })}
-            />
-          </div>
-        </div>
-      </div>
+      <ListFilterToolbar controller={list} />
 
       <BulkActionBar
         idPrefix="finalized-bulk-action-bar"
@@ -743,10 +706,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
                 columns={columns}
                 cellsLoading={syncLoading || autopayLoadedKey !== invoiceIdsKey}
                 pagination={true}
-                currentPage={currentPage}
-                onPageChange={handlePageChange}
-                pageSize={pageSize}
-                onItemsPerPageChange={handlePageSizeChange}
+                {...list.paging}
                 totalItems={totalInvoices}
                 onRowClick={handleInvoiceSelect}
                 rowClassName={(record) =>

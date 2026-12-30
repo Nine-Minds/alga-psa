@@ -145,7 +145,6 @@
     "projectManagerLabel": "Projekbestuurder",
     "projectManagerPlaceholder": "Kies toegewysde persoon",
     "budgetedHoursLabel": "Begrote ure",
-    "budgetedHoursPlaceholder": "Voer begrote ure in",
     "serviceLabel": "Verstekdiens (vir tydinskrywings)",
     "noService": "Geen diens",
     "servicePlaceholder": "Kies verstekdiens",
@@ -175,7 +174,6 @@
     "contactLabel": "Kontakpersoon",
     "contactPlaceholder": "Kies kontakpersoon",
     "budgetedHoursLabel": "Begrote ure",
-    "budgetedHoursPlaceholder": "Voer begrote ure in",
     "tagsLabel": "Etikette",
     "startDatePlaceholder": "Kies begindatum",
     "endDatePlaceholder": "Kies einddatum",
@@ -196,15 +194,11 @@
   },
   "projectDetail": {
     "permissionDenied": "U het nie toestemming om hierdie projek te bekyk nie.",
-    "allAgents": "Alle agente",
-    "primaryAssigneeOnly": "Wys slegs take waarvoor die gekose agent die primêre toegewysde persoon is",
     "taskType": "Taaktipe",
     "priority": "Prioriteit",
     "searchTasksPlaceholder": "Soek take...",
     "caseSensitive": "Hooflettersensitief",
     "wholeWord": "Hele woord",
-    "wholeWordShort": "Woord",
-    "clearSearch": "Vee soektog uit",
     "spacing": {
       "compact": "Kompak",
       "spacious": "Ruim",
@@ -244,7 +238,6 @@
     "taskNotFound": "Taak nie gevind nie",
     "taskPhaseNotFound": "Taak se fase nie gevind nie",
     "allTypes": "Alle tipes",
-    "primaryShort": "Primêr",
     "deletePhaseTitle": "Skrap fase",
     "deletePhaseMessage": "Is u seker u wil die fase “{{phaseName}}” skrap? Al die take in dié fase en hul kontrolelyste sal ook geskrap word.",
     "deleteTaskTitle": "Skrap taak",
@@ -330,7 +323,8 @@
     "tasksReorderFailed": "Die taakvolgorde kon nie verander word nie.",
     "taskDuplicateLoadFailed": "Die taakbesonderhede vir die duplikaat kon nie gelaai word nie.",
     "taskDuplicateFailed": "Die taak kon nie gedupliseer word nie.",
-    "taskDeleteFailed": "Die taak kon nie geskrap word nie."
+    "taskDeleteFailed": "Die taak kon nie geskrap word nie.",
+    "primaryAssigneeFilter": "Slegs primêre toegewysde persoon"
   },
   "taskForm": {
     "addTitle": "Voeg nuwe taak by",
@@ -922,9 +916,7 @@
   },
   "filters": {
     "deadline": {
-      "placeholder": "Filtreer volgens sperdatum",
       "filterTypeLabel": "Filtertipe",
-      "selectFilterType": "Kies filtertipe",
       "before": "Voor",
       "after": "Ná",
       "on": "Op",
@@ -933,7 +925,6 @@
       "startDate": "Begindatum",
       "endDate": "Einddatum",
       "clear": "Vee uit",
-      "apply": "Pas filter toe",
       "beforeDate": "Voor {{date}}",
       "afterDate": "Ná {{date}}",
       "onDate": "Op {{date}}",
@@ -1115,7 +1106,6 @@
     "list": {
       "title": "Projeksjablone",
       "searchPlaceholder": "Soek sjablone...",
-      "categoryPlaceholder": "Filtreer volgens kategorie",
       "loading": "Laai tans...",
       "loadFailed": "Die sjablone kon nie gelaai word nie.",
       "deletedSuccess": "Sjabloon suksesvol geskrap",
@@ -1251,7 +1241,6 @@
       "phaseDescription": "Fasebeskrywing",
       "phaseDescriptionPlaceholder": "Beskrywing (opsioneel)",
       "duration": "Tydsduur",
-      "daysPlaceholder": "Dae",
       "startOffset": "Beginverskuiwing",
       "statusColumnsTooltip": "Statuskolomme: {{value}}",
       "customStatusesCount": "Pasgemaak (statusse: {{count}})",
@@ -1369,7 +1358,6 @@
         "description": "Beskrywing",
         "descriptionPlaceholder": "Beskryf wat in hierdie fase gebeur...",
         "duration": "Tydsduur (dae)",
-        "optionalPlaceholder": "Opsioneel",
         "startOffset": "Beginverskuiwing (dae)",
         "daysAfterProjectStart": "Dae ná die projek se begin",
         "durationSummary": "Tydsduur (dae): {{days}}",

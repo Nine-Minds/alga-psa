@@ -127,8 +127,7 @@
         "placeholder": "⟦şḿŧƥ.ḗẋȧḿƥŀḗ.ƈȯḿ⟧"
       },
       "port": {
-        "label": "⟦Ƥȯřŧ⟧",
-        "placeholder": "⟦587⟧"
+        "label": "⟦Ƥȯřŧ⟧"
       },
       "username": {
         "label": "⟦Ŭşḗřƞȧḿḗ⟧",
@@ -702,10 +701,8 @@
       "startDate": "⟦Şŧȧřŧ ḓȧŧḗ⟧",
       "endDate": "⟦Ḗƞḓ ḓȧŧḗ⟧",
       "status": "⟦Şŧȧŧŭş⟧",
-      "recipient": "⟦Řḗƈīƥīḗƞŧ⟧",
-      "recipientPlaceholder": "⟦Şḗȧřƈħ ḗḿȧīŀ…⟧",
-      "ticket": "⟦Ŧīƈķḗŧ⟧",
-      "ticketPlaceholder": "⟦Ŧīƈķḗŧ #…⟧",
+      "recipientPlaceholder": "⟦Şḗȧřƈħ ƀẏ řḗƈīƥīḗƞŧ…⟧",
+      "ticket": "⟦Ŧīƈķḗŧ ƞŭḿƀḗř⟧",
       "statusOptions": {
         "all": "⟦Ȧŀŀ⟧",
         "sent": "⟦Şḗƞŧ⟧",

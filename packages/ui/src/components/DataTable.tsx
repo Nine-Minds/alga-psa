@@ -339,6 +339,8 @@ export interface ExtendedDataTableProps<T extends object> extends DataTableProps
   hasMorePages?: boolean;
   /** Set false for tables whose id is not a stable table identity. */
   persistPageSize?: boolean;
+  /** Show the pager with its page-size choice also where sizes are not remembered (client portal). */
+  showPageSizeChoice?: boolean;
 }
 
 export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): React.ReactElement => {
@@ -348,9 +350,10 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
     columns: rawColumns,
     pagination = true,
     onRowClick,
-    currentPage = 1,
+    currentPage: controlledPage,
     onPageChange,
     pageSize = 10,
+    resetPageKey,
     totalItems,
     totalItemsExact = true,
     hasMorePages,
@@ -368,6 +371,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
     expandedRowRender,
     cellsLoading = false,
     persistPageSize = true,
+    showPageSizeChoice = false,
     columnSizing: controlledColumnSizing,
     onColumnSizingChange,
     showAllColumns: controlledShowAllColumns,
@@ -375,6 +379,10 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
     columnVisibility,
     columnOrder,
   } = props;
+  // Paging has two modes. Without `currentPage` the table owns the page and the size: the caller
+  // passes rows and nothing else. With `currentPage` the caller owns them, as server paging needs.
+  const ownsPage = controlledPage === undefined;
+  const currentPage = controlledPage ?? 1;
   // Every downstream lookup (cells, sizing, sorting, visibility) is keyed by column id.
   const inputColumns = useMemo(() => withUniqueColumnIds(rawColumns), [rawColumns]);
   // Caller-controlled visibility and order are applied first, so everything
@@ -405,6 +413,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
   // LEVERAGE: pattern datatable-page-size-state — callers with legacy per-table persistence opt out here to keep one source of truth.
   const supportsPageSizeChange = totalItems === undefined || !!onItemsPerPageChange;
   const pageSizePreference = useDataTablePageSizePreference(persistPageSize && supportsPageSizeChange ? id : undefined);
+  const offersPageSize = !!onItemsPerPageChange || pageSizePreference.enabled || showPageSizeChoice;
 
   // Reference to the table container for measuring available width
   const tableContainerRef = useRef<HTMLDivElement>(null);
@@ -680,6 +689,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
     [columns, visibleColumnIds, columnLayout, columnFit]
   );
 
+  const callerHandlesPageSize = !!onItemsPerPageChange;
   const pageSizeChangedRef = useRef(false);
   const appliedSavedSizeRef = useRef(false);
 
@@ -702,10 +712,20 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
     previousPageSizePropRef.current = pageSize;
     setPagination(prev => ({
       ...prev,
-      pageIndex: currentPage - 1,
-      pageSize: onItemsPerPageChange || pageSizePropChanged ? pageSize : prev.pageSize
+      pageIndex: ownsPage ? (pageSizePropChanged ? 0 : prev.pageIndex) : currentPage - 1,
+      pageSize: callerHandlesPageSize || pageSizePropChanged ? pageSize : prev.pageSize
     }));
-  }, [currentPage, pageSize, onItemsPerPageChange]);
+  }, [ownsPage, currentPage, pageSize, callerHandlesPageSize]);
+
+  // A table that owns its page never stays past the last row, nor on a page of the previous filter.
+  // No rows at all is usually a reload, so the page waits for them.
+  const [appliedResetPageKey, setAppliedResetPageKey] = useState(resetPageKey);
+  if (appliedResetPageKey !== resetPageKey) {
+    setAppliedResetPageKey(resetPageKey);
+    if (ownsPage) setPagination(prev => ({ ...prev, pageIndex: 0 }));
+  } else if (ownsPage && totalItems === undefined && totalPages > 0 && pageIndex >= totalPages) {
+    setPagination(prev => ({ ...prev, pageIndex: totalPages - 1 }));
+  }
 
   // Manage sorting state - filter to only include columns that exist
   const [sorting, setSorting] = React.useState<SortingState>(() => {
@@ -791,6 +811,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
       } else {
         const newSorting = typeof updater === 'function' ? updater(sorting) : updater;
         setSorting(newSorting);
+        if (ownsPage) setPagination(prev => ({ ...prev, pageIndex: 0 }));
         // Client-side sorting stays the table's; the callback only reports it
         // (e.g. so a saved list view can capture the sort).
         if (onSortChange && newSorting.length > 0) {
@@ -1147,7 +1168,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
             </tbody>
           </table>
         </div>
-        {pagination && (safeData.length > 0 || pageIndex > 0 || hasMorePages) && (pageIndex > 0 || hasMorePages || totalPages > 1 || onItemsPerPageChange || pageSizePreference.enabled) && (
+        {pagination && (safeData.length > 0 || pageIndex > 0 || hasMorePages) && (pageIndex > 0 || hasMorePages || totalPages > 1 || offersPageSize) && (
           <div ref={pagingRef} className="border-t border-[rgb(var(--color-border-200)/0.7)]">
             <Pagination
               id={`${id || generatedTableId}-pagination`}
@@ -1177,7 +1198,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
               }}
               showItemsPerPage={supportsPageSizeChange && (!pageSizePreference.enabled || total > Math.max(10, Math.min(...pageSizeOptions.map(option => Number(option.value)))))}
               itemsPerPageOptions={pageSizeOptions}
-              variant={onItemsPerPageChange || pageSizePreference.enabled ? "clients" : "compact"}
+              variant={offersPageSize ? "clients" : "compact"}
               className="px-4 py-3"
             />
           </div>

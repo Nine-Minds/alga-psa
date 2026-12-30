@@ -449,16 +449,13 @@
       },
       "fields": {
         "minAmount": {
-          "label": "Minimalna kwota *",
-          "placeholder": "np. 0"
+          "label": "Minimalna kwota *"
         },
         "maxAmount": {
-          "label": "Maksymalna kwota (pozostaw puste, aby nie było limitu)",
-          "placeholder": "np. 10000 lub pusty"
+          "label": "Maksymalna kwota (pozostaw puste, aby nie było limitu)"
         },
         "rate": {
-          "label": "Wskaźnik (%) *",
-          "placeholder": "np. 10"
+          "label": "Wskaźnik (%) *"
         }
       },
       "actions": {
@@ -512,12 +509,10 @@
           "placeholder": "np. podatek federalny, podatek stanowy"
         },
         "rate": {
-          "label": "Wskaźnik (%) *",
-          "placeholder": "np. 10"
+          "label": "Wskaźnik (%) *"
         },
         "sequence": {
-          "label": "Sekwencja *",
-          "placeholder": "np. 1"
+          "label": "Sekwencja *"
         },
         "compound": {
           "label": "Podatek złożony",
@@ -685,7 +680,6 @@
       },
       "displayOrder": {
         "label": "Kolejność wyświetlania",
-        "placeholder": "Wprowadź kolejność wyświetlania",
         "help": "Kontroluje kolejność wyświetlania kategorii usług w menu rozwijanych na platformie. Najpierw pojawiają się niższe liczby."
       }
     },
@@ -753,7 +747,6 @@
       },
       "displayOrder": {
         "label": "Kolejność wyświetlania *",
-        "placeholder": "np. 1, 2, 3...",
         "help": "Kontroluje kolejność, w jakiej typy usług pojawiają się w menu rozwijanych na platformie. Najpierw pojawiają się niższe liczby.",
         "usedOrders": "Wykorzystane zamówienia: {{orders}}"
       }
@@ -811,9 +804,7 @@
     },
     "filters": {
       "allServiceTypes": "Wszystkie rodzaje usług",
-      "serviceTypePlaceholder": "Filtruj według typu usługi...",
       "allBillingMethods": "Wszystkie metody rozliczeń",
-      "billingMethodPlaceholder": "Filtruj według metody rozliczeń...",
       "searchPlaceholder": "Szukaj usług według nazwy, SKU lub opisu..."
     },
     "fields": {
@@ -838,8 +829,7 @@
         "primaryRateHelp": "Pierwsza waluta to kurs podstawowy.",
         "multiCurrencyHelp": "Dodaj ceny w wielu walutach. Pierwsza waluta to kurs podstawowy.",
         "placeholders": {
-          "currency": "Waluta",
-          "rate": "0,00"
+          "currency": "Waluta"
         },
         "rateType": {
           "monthly": "Miesięczny",
@@ -863,12 +853,10 @@
         "placeholder": "SKU"
       },
       "inventoryCount": {
-        "label": "Liczba zapasów",
-        "placeholder": "Liczba zapasów"
+        "label": "Liczba zapasów"
       },
       "seatLimit": {
-        "label": "Limit miejsc",
-        "placeholder": "Limit miejsc"
+        "label": "Limit miejsc"
       },
       "licenseTerm": {
         "label": "Okres licencji",
@@ -991,7 +979,7 @@
       "inactive": "Nieaktywny",
       "allCategories": "Wszystkie kategorie",
       "allTypes": "Wszystkie typy",
-      "loading": "Załadunek..."
+      "status": "Status"
     },
     "table": {
       "product": "Produkt",
@@ -1055,8 +1043,7 @@
         "label": "Ceny *",
         "help": "Dodaj ceny w wielu walutach. Pierwsza waluta to kurs podstawowy.",
         "placeholders": {
-          "currency": "Waluta",
-          "rate": "0,00"
+          "currency": "Waluta"
         },
         "rateType": {
           "monthly": "Miesięczny",
@@ -1083,12 +1070,10 @@
         "placeholder": "SKU"
       },
       "inventoryCount": {
-        "label": "Liczba zapasów",
-        "placeholder": "Liczba zapasów"
+        "label": "Liczba zapasów"
       },
       "seatLimit": {
-        "label": "Limit miejsc",
-        "placeholder": "Limit miejsc"
+        "label": "Limit miejsc"
       },
       "licenseTerm": {
         "label": "Okres licencji",
@@ -1152,8 +1137,7 @@
         "label": "Producent"
       },
       "cost": {
-        "label": "Koszt",
-        "placeholder": "0,00"
+        "label": "Koszt"
       },
       "billingMethod": {
         "label": "Metoda rozliczeniowa"
@@ -1165,8 +1149,7 @@
           "rate": "Wskaźnik"
         },
         "placeholders": {
-          "currency": "Waluta",
-          "rate": "0,00"
+          "currency": "Waluta"
         }
       },
       "taxRate": {
@@ -1496,8 +1479,7 @@
       },
       "initialValue": {
         "label": "Wartość początkowa",
-        "help": "Ustaw numer początkowy sekwencji. Można to ustawić tylko raz.",
-        "placeholder": "Wprowadź wartość"
+        "help": "Ustaw numer początkowy sekwencji. Można to ustawić tylko raz."
       },
       "lastUsedNumber": {
         "label": "Ostatnio użyty numer",

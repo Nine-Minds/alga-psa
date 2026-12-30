@@ -449,16 +449,13 @@
       },
       "fields": {
         "minAmount": {
-          "label": "Montant minimum *",
-          "placeholder": "par exemple, 0"
+          "label": "Montant minimum *"
         },
         "maxAmount": {
-          "label": "Montant maximum (laisser vide pour aucune limite)",
-          "placeholder": "par exemple, 10 000 ou vide"
+          "label": "Montant maximum (laisser vide pour aucune limite)"
         },
         "rate": {
-          "label": "Taux (%) *",
-          "placeholder": "par exemple, 10"
+          "label": "Taux (%) *"
         }
       },
       "actions": {
@@ -512,12 +509,10 @@
           "placeholder": "par exemple, impôt fédéral, impôt d'État"
         },
         "rate": {
-          "label": "Taux (%) *",
-          "placeholder": "par exemple, 10"
+          "label": "Taux (%) *"
         },
         "sequence": {
-          "label": "Séquence *",
-          "placeholder": "par exemple, 1"
+          "label": "Séquence *"
         },
         "compound": {
           "label": "Impôt composé",
@@ -685,7 +680,6 @@
       },
       "displayOrder": {
         "label": "Ordre d'affichage",
-        "placeholder": "Entrez l'ordre d'affichage",
         "help": "Contrôle l'ordre dans lequel les catégories de services apparaissent dans les menus déroulants sur toute la plateforme. Les nombres inférieurs apparaissent en premier."
       }
     },
@@ -753,7 +747,6 @@
       },
       "displayOrder": {
         "label": "Ordre d'affichage *",
-        "placeholder": "par exemple, 1, 2, 3...",
         "help": "Contrôle l'ordre dans lequel les types de services apparaissent dans les menus déroulants sur toute la plateforme. Les nombres inférieurs apparaissent en premier.",
         "usedOrders": "Commandes utilisées : {{orders}}"
       }
@@ -809,9 +802,7 @@
     },
     "filters": {
       "allServiceTypes": "Tous les types de services",
-      "serviceTypePlaceholder": "Filtrer par type de service...",
       "allBillingMethods": "Toutes les méthodes de facturation",
-      "billingMethodPlaceholder": "Filtrer par mode de facturation...",
       "searchPlaceholder": "Rechercher des services par nom, SKU ou description..."
     },
     "fields": {
@@ -836,8 +827,7 @@
         "primaryRateHelp": "La première devise est le taux primaire.",
         "multiCurrencyHelp": "Ajoutez des prix dans plusieurs devises. La première devise est le taux primaire.",
         "placeholders": {
-          "currency": "Devise",
-          "rate": "0,00"
+          "currency": "Devise"
         },
         "rateType": {
           "monthly": "Mensuel",
@@ -861,12 +851,10 @@
         "placeholder": "UGS"
       },
       "inventoryCount": {
-        "label": "Inventaire",
-        "placeholder": "Inventaire"
+        "label": "Inventaire"
       },
       "seatLimit": {
-        "label": "Limite de sièges",
-        "placeholder": "Limite de sièges"
+        "label": "Limite de sièges"
       },
       "licenseTerm": {
         "label": "Durée de la licence",
@@ -989,7 +977,7 @@
       "inactive": "Inactif",
       "allCategories": "Toutes les catégories",
       "allTypes": "Tous types",
-      "loading": "Chargement..."
+      "status": "Statut"
     },
     "table": {
       "product": "Produit",
@@ -1053,8 +1041,7 @@
         "label": "Tarif *",
         "help": "Ajoutez des prix dans plusieurs devises. La première devise est le taux primaire.",
         "placeholders": {
-          "currency": "Devise",
-          "rate": "0,00"
+          "currency": "Devise"
         },
         "rateType": {
           "monthly": "Mensuel",
@@ -1081,12 +1068,10 @@
         "placeholder": "UGS"
       },
       "inventoryCount": {
-        "label": "Inventaire",
-        "placeholder": "Inventaire"
+        "label": "Inventaire"
       },
       "seatLimit": {
-        "label": "Limite de sièges",
-        "placeholder": "Limite de sièges"
+        "label": "Limite de sièges"
       },
       "licenseTerm": {
         "label": "Durée de la licence",
@@ -1150,8 +1135,7 @@
         "label": "Fabricant"
       },
       "cost": {
-        "label": "Coût",
-        "placeholder": "0,00"
+        "label": "Coût"
       },
       "billingMethod": {
         "label": "Méthode de facturation"
@@ -1163,8 +1147,7 @@
           "rate": "Taux"
         },
         "placeholders": {
-          "currency": "Devise",
-          "rate": "0,00"
+          "currency": "Devise"
         }
       },
       "taxRate": {
@@ -1494,8 +1477,7 @@
       },
       "initialValue": {
         "label": "Valeur initiale",
-        "help": "Définissez le numéro de départ de la séquence. Cette valeur ne peut être définie qu'une seule fois.",
-        "placeholder": "Saisir une valeur"
+        "help": "Définissez le numéro de départ de la séquence. Cette valeur ne peut être définie qu'une seule fois."
       },
       "lastUsedNumber": {
         "label": "Dernier numéro utilisé",
