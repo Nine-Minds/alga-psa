@@ -1815,6 +1815,23 @@ By the operator on 2026-12-29 and 2026-12-30:
 Pictures of the chosen option are in Mission Control:
 `~/Library/Application Support/mission-control/cards/10f92dc5-3f4a-4b0e-9b92-5e05ba30f260-artifacts/option-3-reference/`.
 
+### Decided for User activities
+
+By the operator on 2026-12-30, for the card that gave this screen saved views and columns:
+
+- What a visit opens with: a link, then filters left changed, then "My start view", then the page as
+  it was left. The rule is in
+  [A list that remembers its filters](../ui/design_guidelines.md#a-list-that-remembers-its-filters).
+- Saved views need the permission to read the user schedule. A role without it keeps the page and
+  the columns.
+- Client, Assignee, "Board / project" and Created can be added and start hidden. Client and Created
+  can be sorted.
+- The client filter takes several clients: "client picker there should accept multiple selection
+  (already works on tickets list)".
+- Items without a client are hidden while a client is chosen, marketing reminders included.
+- Columns and sort without a saved view last until the page is left.
+- The start view is called "My start view", as in every list: "let's use shared button".
+
 ### Audit of view controls
 
 "Before" is `main` on 2026-12-30.
@@ -1826,6 +1843,7 @@ Pictures of the chosen option are in Mission Control:
 | Contacts (`Contacts`) | Same as clients | Saved view | Views, columns |
 | Assets (`AssetDashboardClient`) | "Columns" without reordering, then view picker | Saved view | Views, columns |
 | Projects list (`Projects`) | View picker | Saved view | Views |
+| User activities (`ActivitiesTableFilters`) | None | Saved view; last applied view: `activitiesAppliedListView` | Views; columns in the flat table, not in the groups or the cards |
 | Project page, Kanban (`ProjectDetail`) | Loose zoom, pin header and sticky status names | `project_kanban_zoom_level`, `project_header_pinned`, `project_kanban_sticky_status_names` | Column width, display |
 | Project page, List | Loose spacing and pin header | `project_list_density_level`, `project_header_pinned` | Density, display |
 | Project page, Timeline (`ProjectGanttView`) | Loose pin header; scale and "Display options" in the chart toolbar | `project_gantt_settings`, `project_header_pinned` | Scale, display |
@@ -1850,7 +1868,7 @@ Long tables people work in daily that have neither saved views nor a choice of c
 | Area | Lists |
 |---|---|
 | Billing | `QuotesTab`, `DraftsTab`, `FinalizedTab`, `AutomaticInvoices`, `ClientContractsTab`, `ContractLinesOverview`, `CreditsTable`, `ServiceCatalogManager`, `ProductsManager` |
-| Time and activities | `TimePeriodList`, `ManagerApprovalDashboard`, `ActivitiesDataTable` (the next card), `OverallInteractionsFeed` |
+| Time and activities | `TimePeriodList`, `ManagerApprovalDashboard`, `OverallInteractionsFeed` |
 | Inventory and assets | `PurchaseOrdersManager`, `SalesOrdersManager`, `CheckoutLedger`, `LicensesList` |
 | Tickets on a record | `MspClientTickets`, `MspContactTickets` |
 | Administration | `EmailLogsClient`, `WorkflowRunList` |
