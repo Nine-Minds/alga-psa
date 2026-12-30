@@ -383,6 +383,8 @@ Never give this notice a row of its own. In a last column under 104 px the heade
 the button and stays readable for screen readers.
 The table is its own stacking context (`isolate`), so a sticky bar of the page with any `z-*` covers
 the button on scroll. A header cell a screen pins inside the table stays at `z-20` or lower.
+A table drawn by hand that hides columns by width uses the same piece, `HiddenColumnsToggle`. The task
+list of a project does.
 
 ### Tables: column widths
 

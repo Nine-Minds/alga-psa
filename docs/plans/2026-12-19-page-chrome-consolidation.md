@@ -1197,8 +1197,8 @@ Left as it is:
 
 - Finalized invoices at 390 px scroll sideways: the list shares its row with the invoice preview
   (operator, 2026-12-28).
-- The task lists of projects, project templates and the client portal are not `DataTable`s and keep
-  their own hidden-columns row.
+- The task lists of project templates and the client portal are not `DataTable`s and keep their own
+  hidden-columns row. The task list of a project got the button in the header row on 2026-12-30.
 - Extension iframes use the table of `packages/ui-kit`.
 
 ### Tables: column widths
@@ -2286,11 +2286,13 @@ By the operator on 2026-12-30, for the card that gave this screen saved views an
 The timeline's scale and display options moved too. Otherwise its toolbar would keep a second view
 button beside the shared one. "Today", the legend and export act on the chart and stay there.
 
+The task list of a project gets no column checkboxes (operator, 2026-12-30): width decides which
+columns show. It has the hidden-columns button of the shared table instead of its own row.
+
 ### Open for the list view control
 
 | Question | Proposal |
 |---|---|
-| Task list of a project: `TaskListView` hides columns by width and has "Show all" | Choose its columns in the panel, without moving it to `DataTable` |
 | Project templates show the same loose controls | Give the template editor the project page's panel |
 
 Long tables people work in daily that have neither saved views nor a choice of columns:

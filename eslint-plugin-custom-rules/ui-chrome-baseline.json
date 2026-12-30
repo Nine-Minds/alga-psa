@@ -2457,7 +2457,7 @@
     "ui-raw-label": 13
   },
   "packages/projects/src/components/TaskListView.tsx": {
-    "ui-raw-button": 7
+    "ui-raw-button": 5
   },
   "packages/projects/src/components/TaskTicketLinks.tsx": {
     "ui-dialog-footer": 1,
