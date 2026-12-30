@@ -5134,7 +5134,54 @@
           "title": "Il pacchetto dell'app Teams non è aggiornato",
           "warning": "Il pacchetto dell'app Teams non è aggiornato — rigeneralo e ricaricalo.",
           "regenerate": "Rigenera pacchetto",
-          "regenerating": "Rigenerazione..."
+          "regenerating": "Rigenerazione...",
+          "brandingWarning": "Il branding dell'app è cambiato dopo la generazione dell'ultimo pacchetto. Rigenera il pacchetto e caricalo di nuovo in Teams, altrimenti Teams continua a mostrare il nome, l'icona e il colore precedenti."
+        },
+        "branding": {
+          "title": "Branding dell'app",
+          "description": "Mostra l'app Teams con il tuo nome, la tua icona e il tuo colore. L'editore e i link a privacy e termini restano quelli di AlgaPSA.",
+          "enabled": {
+            "label": "Usa il mio branding",
+            "help": "Se è disattivato, Teams mostra AlgaPSA. I tuoi valori vengono conservati.",
+            "notConfigured": "Salva prima la configurazione di Teams qui sopra."
+          },
+          "name": {
+            "label": "Nome dell'app",
+            "help": "{{used}} caratteri su {{max}}. Usato per l'app, la sua scheda e i testi del bot."
+          },
+          "color": {
+            "label": "Colore d'accento",
+            "help": "Teams può mostrarlo dietro l'icona."
+          },
+          "icon": {
+            "label": "Icona",
+            "help": "L'ideale è un'immagine quadrata di almeno 192 x 192 pixel. PNG, JPEG, GIF, WebP o SVG, fino a 5 MB.",
+            "tenantLogo": "Logo del tenant",
+            "upload": "Immagine caricata",
+            "default": "Icona AlgaPSA",
+            "choose": "Scegli immagine",
+            "unavailable": "Impossibile leggere l'icona salvata, quindi il pacchetto usa l'icona AlgaPSA. Scegli di nuovo l'icona.",
+            "outlineFallback": "Teams richiede anche una piccola icona bianca su sfondo trasparente. Non è possibile crearla da questa immagine, quindi al suo posto viene usato un semplice fumetto. Un logo con sfondo trasparente evita il problema."
+          },
+          "preview": {
+            "label": "Anteprima",
+            "icon": "Icona dell'app",
+            "outline": "Icona piccola dell'app"
+          },
+          "reset": "Ripristina il branding del tenant",
+          "save": "Salva branding",
+          "saved": "Branding di Teams salvato.",
+          "errors": {
+            "load": "Impossibile caricare il branding di Teams",
+            "save": "Impossibile salvare il branding di Teams",
+            "icon": "Impossibile leggere l'immagine",
+            "nameRequired": "Inserisci un nome.",
+            "nameTooLong": "Teams consente al massimo {{max}} caratteri. Accorcia il nome.",
+            "color": "Inserisci un colore nel formato #RRGGBB.",
+            "iconTooLarge": "L'immagine è troppo grande. Usane una di massimo 5 MB.",
+            "iconUnsupported": "Non è possibile usare questo file. Scegli un'immagine PNG, JPEG, GIF, WebP o SVG.",
+            "iconMissing": "Il branding del tenant non ha più un logo. Scegli un'altra icona."
+          }
         }
       },
       "unavailable": {

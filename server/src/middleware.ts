@@ -342,6 +342,9 @@ export function shouldSkipApiKeyAuth(pathname: string): boolean {
         // Original-email view for MSP and client-portal readers; the route
         // authenticates the session and reuses the ticket read authorization.
         pathname.endsWith('/email-html'))) ||
+    // Named conversation file downloads: the handler authenticates the session, runs
+    // capabilityRouteGuard and the conversation's audience check. Single-segment ids only.
+    /^\/api\/conversation-files\/[^/]+$/.test(pathname) ||
     // The close-warning handler checks the session, capability and ticket audience.
     /^\/api\/tickets\/[^/]+\/open-email-conversations$/.test(pathname) ||
     (pathname.startsWith('/api/documents/') &&

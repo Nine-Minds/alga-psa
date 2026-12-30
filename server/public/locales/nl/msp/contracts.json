@@ -1506,7 +1506,8 @@
       "baseCurrency": "(basis)",
       "changeBaseCurrency": "Basisvaluta wijzigen",
       "changeBaseConfirm": "Basisvaluta wijzigen naar {{currency}}? Bestaande bedragen worden NIET omgerekend: ze behouden hun numerieke waarde en worden gelezen als {{currency}}.",
-      "noSlots": "Deze sjabloon heeft nog geen bedragen om te prijzen."
+      "noSlots": "Deze sjabloon heeft nog geen bedragen om te prijzen.",
+      "unitRateZero": "Voer voor \"{{service}}\" een prijs hoger dan nul in, of laat het veld leeg en stel de prijs in wanneer u het contract aanmaakt."
     },
     "discounts": {
       "title": "Standaardcontractkortingen",

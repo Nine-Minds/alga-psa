@@ -1506,7 +1506,8 @@
       "baseCurrency": "(bas)",
       "changeBaseCurrency": "Ändra basvaluta",
       "changeBaseConfirm": "Ändra basvalutan till {{currency}}? Befintliga belopp räknas INTE om: de behåller sitt numeriska värde och läses som {{currency}}.",
-      "noSlots": "Den här mallen har inga belopp att prissätta ännu."
+      "noSlots": "Den här mallen har inga belopp att prissätta ännu.",
+      "unitRateZero": "Ange ett pris över noll för ”{{service}}”, eller lämna fältet tomt och ange priset när du skapar avtalet."
     },
     "discounts": {
       "title": "Standardrabatter för avtal",

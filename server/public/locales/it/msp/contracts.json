@@ -1506,7 +1506,8 @@
       "baseCurrency": "(valuta di base)",
       "changeBaseCurrency": "Cambia valuta di base",
       "changeBaseConfirm": "Cambiare la valuta di base in {{currency}}? Gli importi esistenti NON vengono convertiti: mantengono il valore numerico e sono letti come {{currency}}.",
-      "noSlots": "Questo modello non ha ancora importi da valorizzare."
+      "noSlots": "Questo modello non ha ancora importi da valorizzare.",
+      "unitRateZero": "Inserisci un prezzo superiore a zero per \"{{service}}\" oppure lascia il campo vuoto e imposta il prezzo quando crei il contratto."
     },
     "discounts": {
       "title": "Sconti predefiniti del contratto",

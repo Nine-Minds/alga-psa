@@ -23,6 +23,11 @@ export async function cleanupConversationFiles(db: Knex, tenantInput: string, re
   await db.transaction(async trx => {
     const owner = tenantDb(trx, tenant);
     const stale = await owner.table(PUBLICATIONS).where('status', 'prepared').where('last_activity_at', '<=', cutoff)
+      .whereNotExists(owner.table('conversation_drafts as draft').select(trx.raw('1'))
+        .whereNotNull('draft.content')
+        .whereRaw("draft.provenance->>'kind' = 'conversation-share-v1'")
+        .whereRaw("draft.provenance->>'fileOperationId' = conversation_file_publications.operation_id::text")
+        .whereRaw("draft.selected_files <> '[]'::jsonb"))
       .orderBy('last_activity_at').orderBy('operation_id').limit(limit).forUpdate().skipLocked();
     for (const receipt of stale) {
       await owner.table(PUBLICATIONS).where('operation_id', receipt.operation_id).update({ status: 'abandoned', abandoned_at: now, last_activity_at: now });

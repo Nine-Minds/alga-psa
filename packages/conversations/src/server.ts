@@ -22,7 +22,10 @@ export * from './conversations';
 export {
   TICKET_CONVERSATIONS_CAPABILITY, ticketConversationParticipants, registerTicketConversationsParticipation,
 } from './participation';
-export { assertMentionsReadable, bindReviewedConversationPublisher, publishConversationMessage } from './messages';
+export {
+  assertMentionsReadable, bindReviewedConversationPublisher, canReadConversation, publishConversationAiExchange,
+  publishConversationMessage,
+} from './messages';
 export { prepareConversationMessageFiles } from './messageFiles';
 export { registerConversationFileOwnerAccess } from './files/conversationOwner';
 export { ConversationFileError, isConversationFileError, type ConversationFileErrorCode } from './files/errors';
@@ -36,3 +39,5 @@ export {
 } from './drafts';
 export { reconcileConversationMessageEvents } from './messageWorkflowDelivery';
 export { registerConversationNotificationDispatcher, type ConversationNotificationKey } from './messageNotificationDispatch';
+export { prepareConversationShare, type PrepareConversationShareInput } from './sharing';
+export { getConversationShareOrigin, type ConversationShareOrigin } from './shareLineage';
