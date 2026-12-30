@@ -20,7 +20,7 @@ interface Props {
   legacy: ReactNode;
   locale: string;
   onReserved: () => void;
-  onOpen?: (discovery: AdjustmentDiscovery, receipts: AdjustmentReceipts) => void;
+  onOpen?: (discovery: AdjustmentDiscovery, receipts: AdjustmentReceipts, onAdmissionClosed: () => void) => void;
   eligibilityRefresh?: unknown;
 }
 
@@ -49,6 +49,13 @@ function AdjustmentEntry({
 
   useLayoutEffect(() => () => { discoveryVersion.current++; }, [eligibilityRefresh]);
   useLayoutEffect(() => () => { receiptVersion.current++; }, []);
+
+  function closeAdmission() {
+    // A pending entry discovery must not overwrite the dialog's confirmed closure.
+    discoveryVersion.current++;
+    setDiscovery('closed');
+    setCheckingDiscovery(false);
+  }
 
   async function refreshDiscovery(openAfter?: (result: AdjustmentDiscovery) => void) {
     const version = ++discoveryVersion.current;
@@ -113,7 +120,9 @@ function AdjustmentEntry({
       {typeof discovery === 'object' && (
         <Button id={`algapay-adjustment-open-${id}`} variant="outline" size="sm" aria-disabled={checkingDiscovery}
           onClick={() => {
-            if (!checkingDiscovery) void refreshDiscovery(result => onOpen ? onOpen(result, store) : setOpenedDiscovery(result));
+            if (!checkingDiscovery) {
+              void refreshDiscovery(result => onOpen ? onOpen(result, store, closeAdmission) : setOpenedDiscovery(result));
+            }
           }}>
           {t('payments.adjustments.title', { defaultValue: 'Refund or issue credit' })}
         </Button>
@@ -127,6 +136,7 @@ function AdjustmentEntry({
         locale={locale}
         receipts={store}
         onReserved={onReserved}
+        onAdmissionClosed={closeAdmission}
       />}
       {failedKeys.size > 0 && (
         <div className="space-y-1">

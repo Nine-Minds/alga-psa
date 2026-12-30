@@ -90,6 +90,7 @@ export function AlgaPayCollectionsPanel({
     transactionReference: string;
     paymentReference: string;
     receipts: AdjustmentReceipts;
+    onAdmissionClosed: () => void;
   }>();
   const [refundTarget, setRefundTarget] = useState<AlgaPayCollectionItem | null>(null);
   const [withdrawTarget, setWithdrawTarget] = useState<AlgaPayCollectionItem | null>(null);
@@ -437,9 +438,9 @@ export function AlgaPayCollectionsPanel({
                               key={item.paymentReference}
                               enabled={adjustmentsEnabled}
                               eligibilityRefresh={collections}
-                              onOpen={(discovery, receipts) => {
+                              onOpen={(discovery, receipts, onAdmissionClosed) => {
                                 if (item.transactionReference && item.paymentReference) setAdjustment({
-                                  discovery, receipts, invoiceId: item.invoiceId,
+                                  discovery, receipts, onAdmissionClosed, invoiceId: item.invoiceId,
                                   transactionReference: item.transactionReference, paymentReference: item.paymentReference,
                                 });
                               }}
@@ -493,6 +494,7 @@ export function AlgaPayCollectionsPanel({
           transactionReference={adjustmentInScope ? adjustment?.transactionReference : undefined}
           receipts={adjustmentInScope ? adjustment?.receipts : undefined}
           onClose={() => setAdjustment(undefined)}
+          onAdmissionClosed={adjustmentInScope ? adjustment?.onAdmissionClosed : undefined}
           locale={locale ?? i18n.language}
           onReserved={() => onActionCompleted?.()}
         />

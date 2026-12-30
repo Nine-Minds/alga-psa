@@ -1917,15 +1917,21 @@ describe.each(['invoice', 'collections'] as const)('T031 %s read and eligibility
     } finally { await page.close(); }
   });
 
-  it.each(['transport', 'removed', 'closed'] as const)('blocks editing after a preview-time discovery failure (%s)', async failure => {
-    const { page, calls, consumeEligibility, failDiscovery, removeOriginalSettlement, closeAdmission } = await mount({ surface });
+  it.each(['transport', 'removed', 'closed', 'closed without refund permission'] as const)('blocks editing after a preview-time discovery failure (%s)', async failure => {
+    const legacyDenied = failure === 'closed without refund permission';
+    const closed = failure === 'closed' || legacyDenied;
+    const { page, calls, consumeEligibility, failDiscovery, removeOriginalSettlement, closeAdmission } = await mount({
+      surface,
+      legacy: legacyDenied ? 'denied' : undefined,
+      modes: legacyDenied ? ['credit'] : undefined,
+    });
     try {
       const dialog = await open(page);
-      await fillCustom(page, 'refund', 100);
+      await fillCustom(page, legacyDenied ? 'credit' : 'refund', 100);
       consumeEligibility();
       if (failure === 'transport') failDiscovery();
       if (failure === 'removed') removeOriginalSettlement();
-      if (failure === 'closed') closeAdmission();
+      if (closed) closeAdmission();
       const preview = dialog.getByRole('button', { name: 'Preview adjustment', exact: true });
       await preview.click();
       const retry = dialog.getByRole('button', { name: 'Retry payment eligibility check' });
@@ -1939,11 +1945,21 @@ describe.each(['invoice', 'collections'] as const)('T031 %s read and eligibility
         await dialog.getByRole('radio', { name: modeLabel.credit, exact: true }).check();
         await browserExpect(preview).toBeEnabled();
       }
-      if (failure === 'closed') {
+      if (closed) {
+        const discoveryCount = calls.filter(call => call.action === surface).length;
         await page.keyboard.press('Escape');
-        await page.getByRole('button', { name: 'Refund or issue credit', exact: true }).click();
-        await browserExpect(page.getByRole('button', { name: surface === 'invoice' ? 'Issue refund' : 'Refund', exact: true })).toBeVisible();
         await browserExpect(dialog).toHaveCount(0);
+        await capture(page, surface, `dismissed-preview-discovery-${failure.replaceAll(' ', '-')}`);
+        await browserExpect(page.getByRole('button', { name: 'Refund or issue credit', exact: true })).toHaveCount(0);
+        const legacy = page.getByRole('button', { name: surface === 'invoice' ? 'Issue refund' : 'Refund', exact: true });
+        if (legacyDenied) {
+          await browserExpect(legacy).toHaveCount(0);
+        } else {
+          await browserExpect(legacy).toBeVisible();
+          await legacy.click();
+          await browserExpect(page.getByRole('dialog', { name: 'Issue AlgaPay refund' })).toContainText('A2B4-C6D8-EC92');
+        }
+        expect(calls.filter(call => call.action === surface)).toHaveLength(discoveryCount);
       }
       expect(calls.filter(call => call.action === 'submit')).toHaveLength(0);
     } finally { await page.close(); }

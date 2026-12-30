@@ -106,6 +106,7 @@ interface Props {
   transactionReference?: string;
   locale: string;
   onReserved: () => void;
+  onAdmissionClosed?: () => void;
   receipts?: AdjustmentReceipts;
 }
 
@@ -128,7 +129,9 @@ type SessionProps = Omit<Props, 'isOpen' | 'onClose' | 'discovery' | 'receipts'>
   receipts: AdjustmentReceipts;
 };
 
-function AdjustmentDialogSession({ id, discovery: initialDiscovery, eligibilityRefresh, transactionReference, locale, onReserved, receipts }: SessionProps) {
+function AdjustmentDialogSession({
+  id, discovery: initialDiscovery, eligibilityRefresh, transactionReference, locale, onReserved, onAdmissionClosed, receipts,
+}: SessionProps) {
   const { t } = useTranslation('msp/billing');
   const label = (key: string) => t(`${namespace}.${key}`);
   const [selected, setSelected] = useState<string>();
@@ -163,7 +166,10 @@ function AdjustmentDialogSession({ id, discovery: initialDiscovery, eligibilityR
     if (parentRevision.current !== eligibilityRefresh) return 'previewUnavailable';
     if (!('kind' in result) || result.kind !== 'settlements') {
       const reason = getActionErrorMessageKey(result);
-      if (reason === `msp/billing:${namespace}.disabled`) return 'disabled';
+      if (reason === `msp/billing:${namespace}.disabled`) {
+        onAdmissionClosed?.();
+        return 'disabled';
+      }
       if (reason === `msp/billing:${namespace}.permissionDenied`) return 'permissionDenied';
       return 'sourceUnavailable';
     }
