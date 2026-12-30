@@ -5,7 +5,7 @@ import { decimalTextToMinorUnits, formatExactCurrencyFromMinorUnits, minorUnitsT
 import { Button } from '@alga-psa/ui/components/Button';
 import { CurrencyTextInput } from '@alga-psa/ui/components/CurrencyInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import { getActionErrorMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -21,7 +21,7 @@ export type ReviewedAdjustment = Omit<Extract<Submission, { mode: 'repayment' }>
 type Preview = Parameters<typeof quoteAlgaPayAdjustmentAction>[0];
 type Quote = Extract<Awaited<ReturnType<typeof quoteAlgaPayAdjustmentAction>>, { kind: 'quoted' }>['quote'];
 type Mode = Submission['mode'];
-type LineEdit = { kind: 'none' | AdjustmentLineSelection['kind']; quantity?: string; amount?: string };
+type LineEdit = { kind: 'none' | AdjustmentLineSelection['kind']; quantity?: number; amount?: string };
 
 const namespace = 'payments.adjustments';
 const ordinaryModes = ['refund', 'credit', 'split'] as const;
@@ -60,7 +60,6 @@ export function AlgaPayAdjustmentEditor({ id, settlement, locale, restore, eligi
   const restoredSelection = restore?.mode === 'repayment' ? undefined : restore?.selection;
   const restoredLines = restoredSelection?.kind === 'lines' ? restoredSelection.lines : [];
   const missingRestoredLine = restoredLines.some(edit => !settlement.lineLimits.some(line => line.lineId === edit.lineId));
-  const decimal = new Intl.NumberFormat(locale).formatToParts(1.1).find(part => part.type === 'decimal')?.value ?? '.';
   const [mode, setMode] = useState<Mode | undefined>(() => restore?.mode ??
     ordinaryModes.find(choice => available(choice)));
   const [selection, setSelection] = useState<'lines' | 'custom'>(restoredSelection?.kind ?? 'lines');
@@ -68,7 +67,7 @@ export function AlgaPayAdjustmentEditor({ id, settlement, locale, restore, eligi
     restoredLines.filter(edit => settlement.lineLimits.some(line => line.lineId === edit.lineId))
       .map(line => [line.lineId, {
         kind: line.kind,
-        quantity: line.kind === 'quantity' ? line.quantity.replace('.', decimal) : undefined,
+        quantity: line.kind === 'quantity' ? Number(line.quantity) : undefined,
         amount: line.kind === 'gross' ? amountText(line.gross) : undefined,
       }]),
   ));
@@ -123,12 +122,14 @@ export function AlgaPayAdjustmentEditor({ id, settlement, locale, restore, eligi
         }
         if (edit.kind === 'whole') lines.push({ kind: 'whole', lineId: line.lineId });
         if (edit.kind === 'quantity') {
-          const quantity = edit.quantity?.trim().replace(decimal, '.') ?? '';
-          if (!/^\d+(?:\.\d{1,6})?$/.test(quantity) || Number(quantity) <= 0 || Number(quantity) > Number(line.quantity)) {
+          const quantity = edit.quantity;
+          if (quantity === undefined || quantity <= 0 || quantity > Number(line.quantity)) {
             setError(label('lineSelectionInvalid'));
             return;
           }
-          lines.push({ kind: 'quantity', lineId: line.lineId, quantity });
+          // Invoice line quantities are numeric(14,6). A valid value round-trips
+          // through NumericInput and back to the decimal string the quote expects.
+          lines.push({ kind: 'quantity', lineId: line.lineId, quantity: String(quantity) });
         }
         if (edit.kind === 'gross') {
           const amount = positiveMinor(edit.amount);
@@ -315,8 +316,8 @@ export function AlgaPayAdjustmentEditor({ id, settlement, locale, restore, eligi
                       options={(['none', 'whole', 'quantity', 'gross'] as const).map(kind => ({
                         value: kind, label: label(`lineKind.${kind}`), disabled: !line.gross && kind !== 'none',
                       }))} />
-                    {edit.kind === 'quantity' && <Input id={`${fieldId}-quantity`} label={label('quantity')} inputMode="decimal"
-                      value={edit.quantity ?? ''} maxLength={32} onChange={event => update({ ...edit, quantity: event.target.value })} />}
+                    {edit.kind === 'quantity' && <NumericInput id={`${fieldId}-quantity`} label={label('quantity')}
+                      value={edit.quantity} min={0} maxDecimals={6} onChange={quantity => update({ ...edit, quantity })} />}
                     {edit.kind === 'gross' && <CurrencyTextInput id={`${fieldId}-amount`} label={label('lineGross')} currencyCode={currency}
                       value={edit.amount ?? ''} onChange={amount => update({ ...edit, amount })} />}
                   </div>

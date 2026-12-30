@@ -1169,7 +1169,7 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
       await page.getByRole('radio', { name: modeLabel.split, exact: true }).check();
       await page.getByRole('combobox', { name: 'Adjustment for Managed services' }).click();
       await page.getByRole('option', { name: 'Partial quantity' }).click();
-      await page.getByLabel('Quantity to adjust').fill('1.5');
+      await page.getByLabel('Quantity to adjust').fill('1.500001');
       await page.getByLabel('Cash refund', { exact: true }).fill('100');
       await page.getByLabel('Reason for adjustment').fill('Restore the saved draft');
       await page.getByRole('button', { name: 'Preview adjustment' }).click();
@@ -1180,7 +1180,7 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
       await page.getByRole('button', { name: 'Retry same submission' }).click();
       await browserExpect(page.getByRole('alert')).toContainText('quote has changed');
       await browserExpect(page.getByRole('radio', { name: modeLabel.split, exact: true })).toBeChecked();
-      await browserExpect(page.getByLabel('Quantity to adjust')).toHaveValue('1.5');
+      await browserExpect(page.getByLabel('Quantity to adjust')).toHaveValue('1.500001');
       await browserExpect(page.getByLabel('Cash refund', { exact: true })).toHaveValue('100.00');
       await browserExpect(page.getByLabel('Reason for adjustment')).toHaveValue('Restore the saved draft');
       const confirm = page.getByRole('button', { name: 'Confirm adjustment' });
@@ -1190,6 +1190,9 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
       await confirm.click();
       await browserExpect(page.getByText('Pending fulfillment')).toBeVisible();
       const submissions = calls.filter(call => call.action === 'submit').map(call => call.input as AdjustmentSubmission);
+      expect(submissions[0]).toMatchObject({
+        selection: { kind: 'lines', lines: [{ kind: 'quantity', lineId: sourceLine.lineId, quantity: '1.500001' }] },
+      });
       expect(submissions[1]).toEqual(submissions[0]);
       expect(submissions[2]).toEqual({ ...submissions[0], expectedQuoteRevision: submissions[2].expectedQuoteRevision });
       expect(submissions[2].expectedQuoteRevision).not.toBe(submissions[0].expectedQuoteRevision);
