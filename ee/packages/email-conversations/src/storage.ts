@@ -5,6 +5,7 @@ import { z } from 'zod';
 
 export const mailboxAddress = z.string().trim().toLowerCase().pipe(z.email().max(254));
 
+export const ROUTES = 'email_conversation_outbound_routes';
 export const CHANNELS = 'email_conversation_channels';
 const CORRESPONDENTS = 'email_conversation_correspondents';
 

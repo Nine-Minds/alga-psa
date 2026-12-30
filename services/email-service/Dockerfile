@@ -71,6 +71,14 @@ RUN npm run build
 WORKDIR /app/packages/storage
 RUN npm run build
 
+# EE compiles the runtime together with the worker and its shared registry.
+# The CE build context can omit ee/ entirely.
+ARG INCLUDE_EE=false
+RUN --mount=type=bind,target=/source \
+    if [ "$INCLUDE_EE" = true ]; then \
+      mkdir -p /app/ee/packages && cp -R /source/ee/packages/email-conversations /app/ee/packages/; \
+    fi
+
 WORKDIR /app/services/email-service
 COPY services/email-service/ ./
 RUN npm run build

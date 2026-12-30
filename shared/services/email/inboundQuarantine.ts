@@ -1,3 +1,4 @@
+import type { Knex } from 'knex';
 /**
  * Inbound email quarantine: durable record + best-effort admin notification.
  *
@@ -159,7 +160,8 @@ export type InboundQuarantineRecordResult =
 const TABLE = 'inbound_email_quarantine';
 
 export async function recordInboundQuarantine(
-  input: InboundQuarantineRecordInput
+  input: InboundQuarantineRecordInput,
+  trx?: Knex.Transaction,
 ): Promise<InboundQuarantineRecordResult> {
   const messageIdHash = hashQuarantineMessageId(input.messageId);
   const subject = truncateQuarantineSubject(input.subject);
@@ -243,7 +245,7 @@ export async function recordInboundQuarantine(
         quarantinedAt,
       },
     } as const;
-  });
+  }, trx);
 }
 
 /**
@@ -264,5 +266,21 @@ export async function surfaceInboundQuarantine(input: InboundQuarantineRecordInp
       reason: input.reason,
       error: error instanceof Error ? error.message : String(error),
     });
+  }
+}
+
+/** Conversation admission must commit its quarantine before acknowledging the
+ * message. The durable caller also owns the inbox transition in this transaction. */
+export async function commitInboundConversationQuarantine(
+  input: InboundQuarantineRecordInput, trx?: Knex.Transaction,
+): Promise<void> {
+  const result = await recordInboundQuarantine(input, trx);
+  if (result.status !== 'inserted') return;
+  const notify = () => dispatchInboundQuarantineNotification(result.notification);
+  if (trx) {
+    const { registerAfterCommitWithConnection } = await import('@alga-psa/db');
+    registerAfterCommitWithConnection(trx, notify, 'inbound conversation quarantine notification');
+  } else {
+    await notify();
   }
 }

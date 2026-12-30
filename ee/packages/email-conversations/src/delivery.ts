@@ -12,9 +12,8 @@ import { isTicketConversationsProAvailable } from '@alga-psa/licensing';
 import { normalizeRfc822MessageId, TICKET_CONVERSATION_MESSAGE_ID_PREFIX } from '@alga-psa/shared/services/email/inboundEmailIdentity';
 import { resolveMailboxSender, validateMailboxReadiness } from './mailbox';
 import { hashEmailConversationEnvelope, OPERATIONS, type Operation } from './sendReview';
-import { CHANNELS } from './storage';
+import { CHANNELS, ROUTES } from './storage';
 
-const ROUTES = 'email_conversation_outbound_routes';
 const ABANDONED_AFTER_MS = 15 * 60_000;
 const BATCH_SIZE = 50;
 const RESEND_WIRE_POLL_MS = 60_000;
@@ -87,6 +86,7 @@ type OutboundRoute = {
   mailbox_id: string;
   message_id: string;
   issued: boolean;
+  receiving_provider_id: string | null;
 };
 
 /** The caller holds the channel lock. An alias collision leaves the thread untouched. */
@@ -98,7 +98,8 @@ async function appendWireReference(
   if (onWire !== route.message_id) {
     const inserted = await scoped.table(ROUTES).insert({
       tenant: route.tenant, conversation_id: route.conversation_id, operation_id: route.operation_id,
-      mailbox_id: route.mailbox_id, message_id: onWire, issued: false, reply_token_hash: null, created_at: now,
+      mailbox_id: route.mailbox_id, message_id: onWire, issued: false, reply_token_hash: null,
+      receiving_provider_id: route.receiving_provider_id, created_at: now,
     }).onConflict(['tenant', 'message_id']).ignore().returning('message_id');
     if (!inserted.length) return false;
   }
@@ -227,9 +228,18 @@ export async function deliverEmailConversationSend(
     // Commit the issued Message-ID and token hash before making the message available to transport.
     // A crash after acceptance still leaves both match keys, including when the relay rewrites the ID.
     const now = new Date();
-    await tenantDb(trx, tenant).table(ROUTES).insert({ ...route, created_at: now });
+    const scoped = tenantDb(trx, tenant);
+    const binding = { receiving_provider_id: identity.receivingProviderId };
+    // Match native reply-token lifetime. Stable wire IDs remain useful for
+    // authenticated replies to long-running threads after the token expires.
+    const configuredDays = Number(process.env.EMAIL_REPLY_TOKEN_LIFETIME_DAYS ?? 30);
+    const days = Number.isFinite(configuredDays) && configuredDays > 0 ? configuredDays : 30;
+    const tokenExpiresAt = new Date(now.getTime() + days * 86_400_000);
+    await scoped.table(ROUTES).insert({ ...route, ...binding, created_at: now, token_expires_at: tokenExpiresAt });
+    await scoped.table('email_providers').where({ id: identity.receivingProviderId })
+      .whereNull('conversation_routes_issued_at').update({ conversation_routes_issued_at: now });
     await active(trx).update({ updated_at: now });
-    return { status: 'ready', settings: sender.settings, chain: current.reference_chain } as const;
+    return { status: 'ready', settings: sender.settings, chain: current.reference_chain, binding } as const;
   });
   if (prepared.status === 'lost') return persistedResult(await read());
   if (prepared.status === 'changed') return fail('mailbox_changed');
@@ -261,7 +271,7 @@ export async function deliverEmailConversationSend(
     const now = new Date();
     const resend = envelope.transport === 'resend';
     const onWire = wireMessageId(result.rfcMessageId) ?? (resend ? null : issued);
-    const recorded = onWire !== null && await appendWireReference(trx, route, current, onWire, now);
+    const recorded = onWire !== null && await appendWireReference(trx, { ...route, ...prepared.binding }, current, onWire, now);
     const resendReceipt = resend ? result.providerMessageId || null : null;
     if (!recorded && !resendReceipt) {
       await active(trx).update({ outcome_unknown: true, updated_at: now });

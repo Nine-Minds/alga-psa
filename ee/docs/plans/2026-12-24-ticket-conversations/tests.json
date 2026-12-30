@@ -233,7 +233,7 @@
   {
     "id": "T024",
     "description": "Forged, conflicting, expired and unauthenticated replies, and any conversation reply on Community or under the kill switch, create no comment and no ticket and are quarantined in every inbound runtime",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F063",
       "F064"

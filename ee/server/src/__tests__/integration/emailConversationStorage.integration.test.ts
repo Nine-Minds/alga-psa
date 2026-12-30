@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import knexFactory, { type Knex } from 'knex';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../../server/test-utils/dbConfig';
@@ -29,16 +29,22 @@ import {
   EMAIL_RECIPIENTS_DRAFT_FIELD, hashEmailConversationEnvelope, prepareEmailConversationSend, registerEmailConversationMatcherAvailability,
   type EmailConversationSendReview,
 } from '@alga-psa/ee-email-conversations';
-import { registerEmailConversationKind } from '../../lib/conversations/registerEmailConversationKind';
+import { registerEmailConversationInboundRuntime, registerEmailConversationKind } from '../../lib/conversations/registerEmailConversationKind';
 import { exportTenantData } from '../../lib/tenant-management/tenant-export';
 import { exportTenantData as exportTenantDataActivity } from '../../../../temporal-workflows/src/activities/tenant-export-activities';
 import { deleteTenantData } from '../../../../temporal-workflows/src/activities/tenant-deletion-activities';
 import { startSmtpCapture, type SmtpCapture } from './helpers/smtpCapture';
 import emailConversationStorageMigration from '../../../migrations/20261227172835_create_email_conversation_storage.cjs';
 
+import { processInboundEmailInApp } from '@alga-psa/shared/services/email/processInboundEmailInApp';
+import { processInboundInbox } from '@alga-psa/shared/services/email/inboundEmailCoreProcessor';
+import { upsertInbox, upsertIngress } from '@alga-psa/shared/services/email/inboundEmailDurableStore';
+import { parseStagedMimeIntoEmailDetails } from '@alga-psa/shared/services/email/inboundEmailSourceStager';
+import { admitTicketConversationInbound } from '@alga-psa/shared/services/email/ticketConversationInboundAdmission';
+
 const harness = vi.hoisted(() => {
   process.env.EDITION = 'enterprise';
-  return { admin: undefined as Knex | undefined, uploads: [] as string[], publishWorkflow: vi.fn() };
+  return { admin: undefined as Knex | undefined, uploads: [] as string[], publishWorkflow: vi.fn(), sources: new Map<string, Buffer>() };
 });
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishStoredWorkflowEvent: harness.publishWorkflow }));
 vi.mock('@temporalio/activity', () => ({
@@ -49,6 +55,16 @@ vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: async () => harness.a
 vi.mock('@alga-psa/db', async (load) => ({
   ...await load() as typeof import('@alga-psa/db'),
   getConnection: async () => harness.admin,
+}));
+vi.mock('@alga-psa/storage/StorageProviderFactory', async (load) => ({
+  ...await load<typeof import('@alga-psa/storage/StorageProviderFactory')>(),
+  StorageProviderFactory: { createProvider: async () => ({
+    download: async (key: string) => {
+      const body = harness.sources.get(key);
+      if (!body) throw new Error('object not found');
+      return body;
+    },
+  }) },
 }));
 vi.mock('@ee/lib/storage/s3-client', () => ({
   getBucket: () => 'test-bucket',
@@ -92,6 +108,7 @@ beforeEach(() => {
   registerFeatureFlagChecker(async (flag) => flag === 'ticket-conversations');
   invalidateCapability('ticket-conversations');
   harness.uploads.length = 0;
+  harness.sources.clear();
   smtp.messages.length = 0;
   harness.publishWorkflow.mockClear();
 });
@@ -1834,5 +1851,242 @@ describe('S23 committed email delivery', () => {
     invalidateCapability('ticket-conversations');
     expect(await deliver(f, pending)).toEqual({ status: 'unavailable' });
     expect(smtp.messages).toHaveLength(0);
+  });
+});
+
+describe('S25 inbound email conversations', () => {
+  const receipts = 'email_conversation_inbound_receipts';
+  const enabled = { outcome: 'conversation_accepted' };
+  const invalid = { outcome: 'quarantined', reason: 'conversation_reply_evidence_invalid' };
+
+  async function world() {
+    // This is the same Enterprise boot entry called by Next instrumentation.
+    removeMatcher = registerEmailConversationInboundRuntime();
+    const f = await fixture();
+    const table = (name: string) => tenantDb(db, f.tenant).table(name);
+    const provider = await table('email_providers').where({ id: f.sender.providerId }).first('mailbox');
+    await table('imap_email_provider_config').where({ email_provider_id: f.sender.providerId })
+      .update({ trusted_authserv_ids: JSON.stringify(['inbound.example.test']) });
+    const first = await f.create();
+    const second = await f.create(f.input(f.sender.mailboxId, 'Second vendor'));
+    const issue = async (conversationId: string) => {
+      const operationId = randomUUID();
+      const issued = `alga-tc1.${randomUUID()}@example.test`;
+      const alias = `${randomUUID()}@relay.example.test`;
+      const token = `tc1:${randomBytes(32).toString('hex')}`;
+      const now = new Date();
+      await table(operations).insert({
+        tenant: f.tenant, operation_id: operationId, conversation_id: conversationId, author_id: f.actor.userId,
+        draft_revision: 1, reviewed_envelope: '{}', envelope_hash: 'a'.repeat(64), state: 'reviewed',
+        created_at: now, updated_at: now,
+      });
+      const base = {
+        tenant: f.tenant, operation_id: operationId, conversation_id: conversationId, mailbox_id: f.sender.mailboxId,
+        receiving_provider_id: f.sender.providerId, created_at: now,
+      };
+      await table(routes).insert([
+        { ...base, issued: true, message_id: issued, reply_token_hash: createHash('sha256').update(token).digest('hex'),
+          token_expires_at: new Date(now.getTime() + 86_400_000) },
+        { ...base, issued: false, message_id: alias, reply_token_hash: null, token_expires_at: null },
+      ]);
+      await table('email_providers').where({ id: f.sender.providerId }).update({ conversation_routes_issued_at: now });
+      return { conversationId, operationId, issued, alias, token };
+    };
+    return { ...f, table, address: provider.mailbox as string, a: await issue(first.conversationId), b: await issue(second.conversationId) };
+  }
+
+  type World = Awaited<ReturnType<typeof world>>;
+  type Draft = { id?: string; text?: string; token?: string; references?: string[]; authenticated?: boolean };
+
+  async function message(f: World, draft: Draft = {}) {
+    const id = draft.id ?? `${randomUUID()}@vendor.example.test`;
+    const rawMime = Buffer.from([
+      'From: New colleague <colleague@vendor.example.test>',
+      `To: <${f.address}>`,
+      'Subject: Re: [Ticket #1234]',
+      `Message-ID: <${id}>`,
+      ...(draft.authenticated === false ? [] : ['Authentication-Results: inbound.example.test; dmarc=pass header.from=vendor.example.test']),
+      ...(draft.references?.length ? [`References: ${draft.references.map((ref) => `<${ref}>`).join(' ')}`] : []),
+      'Content-Type: text/plain; charset=utf-8', '', draft.text ?? 'A new colleague replied.',
+      ...(draft.token ? ['', `[ALGA-REPLY-TOKEN ${draft.token}]`] : []), '',
+    ].join('\r\n'));
+    const { emailData } = await parseStagedMimeIntoEmailDetails({
+      tenant: f.tenant, providerId: f.sender.providerId, providerType: 'imap', rawMime,
+      imapTrustedAuthservIds: ['inbound.example.test'],
+    });
+    return { id, rawMime, input: { tenantId: f.tenant, providerId: f.sender.providerId, emailData } };
+  }
+
+  async function stage(f: World, msg: Awaited<ReturnType<typeof message>>) {
+    const key = randomUUID();
+    harness.sources.set(key, msg.rawMime);
+    const ingress = await upsertIngress(db, {
+      tenant: f.tenant, provider_id: f.sender.providerId, provider_type: 'imap',
+      ingress_key: key, provider_pointer: { messageId: msg.id },
+    });
+    return upsertInbox(db, {
+      tenant: f.tenant, provider_id: f.sender.providerId, provider_type: 'imap',
+      ingress_id: ingress.ingress_id, normalized_message_id: `rfc822:${msg.id}`, provider_message_id: null, rfc_message_id: msg.id,
+      source_object_key: key, source_sha256: msg.input.emailData.sourceSha256!, source_size_bytes: msg.rawMime.length,
+      source_staged_at: new Date(), envelope: {},
+    });
+  }
+
+  it('T023 accepts token, issued ID, alias, and accepted vendor references in their own conversations', async () => {
+    const f = await world();
+    const ticketBefore = await f.table('tickets').first();
+    await f.table('conversations').where({ conversation_id: f.a.conversationId }).update({ status: 'done' });
+    registerFeatureFlagChecker(async () => false);
+    invalidateCapability('ticket-conversations');
+    const first = await message(f, { token: f.a.token });
+
+    expect(await Promise.all([
+      processInboundEmailInApp(first.input), processInboundEmailInApp(first.input),
+    ])).toEqual([enabled, enabled]);
+    expect(await processInboundEmailInApp(first.input)).toEqual(enabled);
+
+    for (const [ref, destination] of [[first.id, f.a], [f.b.issued, f.b], [f.b.alias, f.b]] as const) {
+      const reply = await message(f, { references: [ref] });
+      expect(await processInboundEmailInApp(reply.input)).toEqual(enabled);
+      expect(await f.table(receipts).where({ message_id: reply.id }).first()).toMatchObject({
+        conversation_id: destination.conversationId, sender_address: 'colleague@vendor.example.test',
+      });
+    }
+    const row = await f.table(receipts).where({ message_id: first.id }).first();
+    const pub = await f.table('conversation_message_publications').where({ operation_id: row.publication_id }).first();
+    expect(await f.table('comments').where({ comment_id: pub.comment_id }).first()).toMatchObject({
+      author_type: 'unknown', user_id: null, is_internal: true, publish_state: 'published',
+    });
+    expect(await f.table('comment_threads').where({ thread_id: pub.thread_id }).first()).toMatchObject({
+      conversation_id: f.a.conversationId, collaboration_audience: 'organization_private', is_internal: true,
+    });
+    expect(await f.table('conversation_message_events').where({ comment_id: pub.comment_id }).select('origin', 'author_id'))
+      .toEqual([{ origin: 'external_reply', author_id: null }]);
+    expect(await f.table('conversations').where({ conversation_id: f.a.conversationId }).first('status')).toEqual({ status: 'open' });
+    expect(await f.table('email_providers').where({ id: f.sender.providerId }).first('conversation_reply_accepted_at'))
+      .toMatchObject({ conversation_reply_accepted_at: expect.any(Date) });
+    expect(await f.table(receipts)).toHaveLength(4);
+    expect(await f.table('comments')).toHaveLength(4);
+    expect(await f.table('tickets').first()).toEqual(ticketBefore);
+    expect(await f.table('contacts')).toHaveLength(0);
+    expect(await f.table('users')).toHaveLength(1);
+    expect(await f.table('ticket_watchers')).toHaveLength(0);
+
+    const changed = await message(f, { id: first.id, token: f.b.token, text: 'Different content' });
+    expect(await processInboundEmailInApp(changed.input)).toMatchObject({
+      outcome: 'quarantined', reason: 'conversation_reply_identity_conflict',
+    });
+    expect(await f.table(receipts).where({ message_id: first.id }).first()).toEqual(row);
+    expect(await f.table('comments')).toHaveLength(4);
+    expect(harness.publishWorkflow.mock.calls.map(([event]) => event)).toEqual(
+      Array.from({ length: 4 }, () => expect.objectContaining({
+        eventType: 'TICKET_CONVERSATION_MESSAGE_ADDED', payload: expect.objectContaining({ direction: 'inbound' }),
+      })),
+    );
+    const ordinary = await message(f, { references: ['unrelated@example.test'] });
+    expect(await admitTicketConversationInbound({
+      ...ordinary.input, mailbox: { address: f.address, conversationReplyAcceptedAt: new Date() }, options: {},
+    })).toEqual({ outcome: 'not_ours' });
+  });
+
+  it('T024 quarantines forged, conflicting, unknown, expired, unauthenticated and wrong-mailbox evidence', async () => {
+    const f = await world();
+    for (const draft of [
+      { token: `tc1:${'0'.repeat(64)}` },
+      { token: f.a.token, references: [f.b.issued] },
+      { token: f.a.token, text: `[ALGA-REPLY-TOKEN ${f.b.token}]` },
+      { token: f.a.token, references: ['alga-tc1.unknown@example.test'] },
+      { references: [f.a.alias, f.b.issued] },
+    ]) {
+      expect(await processInboundEmailInApp((await message(f, draft)).input)).toMatchObject(invalid);
+    }
+    const wrong = await f.mailbox('different@example.test');
+    const cross = await message(f, { references: [f.a.issued] });
+    expect(await processInboundEmailInApp({ ...cross.input, providerId: wrong.providerId })).toMatchObject(invalid);
+    const foreign = await fixture();
+    await foreign.create();
+    expect(await processInboundEmailInApp({
+      ...cross.input, tenantId: foreign.tenant, providerId: foreign.sender.providerId,
+    })).toMatchObject(invalid);
+    expect(await processInboundEmailInApp((await message(f, { token: f.a.token, authenticated: false })).input)).toMatchObject({
+      outcome: 'quarantined', reason: 'conversation_reply_sender_unauthenticated',
+    });
+    await f.table(routes).where({ operation_id: f.a.operationId, issued: true }).update({ token_expires_at: new Date(0) });
+    expect(await processInboundEmailInApp((await message(f, { token: f.a.token, references: [f.a.issued] })).input))
+      .toMatchObject(invalid);
+    const held = { outcome: 'quarantined', reason: 'conversation_reply_unserved' };
+    vi.stubEnv('FORCE_CAPABILITIES', 'ticket-conversations:off');
+    expect(await processInboundEmailInApp((await message(f, { references: [f.b.alias] })).input)).toMatchObject(held);
+    vi.unstubAllEnvs();
+    invalidateCapability('ticket-conversations');
+    await db('tenants').where({ tenant: f.tenant }).update({ plan: 'essentials' });
+    expect(await processInboundEmailInApp((await message(f, { references: [f.b.issued] })).input)).toMatchObject(held);
+    expect(await f.table(receipts)).toHaveLength(0);
+    expect(await f.table('comments')).toHaveLength(0);
+    expect(await f.table('tickets')).toHaveLength(1);
+  });
+
+  it('T023/T024 commits durable acceptance and quarantine, and rolls back and retries a failed publication', async () => {
+    const f = await world();
+    const msg = await message(f, { token: f.a.token, references: [f.a.issued] });
+    const row = await stage(f, msg);
+    const dispatch = (inboxId: string) => processInboundInbox({
+      tenantId: f.tenant, inboxId, owner: randomUUID(), leaseTtlMs: 20_000, mode: 'enforce',
+    });
+    const inbox = () => f.table('inbound_email_inbox').where({ inbox_id: row.inbox_id });
+
+    // A failure after the writer has run must roll back comments, attention, receipts and stamp.
+    await db.raw(`ALTER TABLE email_conversation_inbound_receipts ADD CONSTRAINT s25_test_fail
+      CHECK (tenant <> '${f.tenant}' OR publication_id IS NULL)`);
+    try {
+      expect(await dispatch(row.inbox_id)).toMatchObject({ disposition: 'retry' });
+      expect(await f.table(receipts)).toHaveLength(0);
+      expect(await f.table('comments')).toHaveLength(0);
+      expect(await f.table('conversation_message_events')).toHaveLength(0);
+      expect(await f.table('conversation_message_publications')).toHaveLength(0);
+      expect(await f.table('email_providers').where({ id: f.sender.providerId }).first('conversation_reply_accepted_at'))
+        .toEqual({ conversation_reply_accepted_at: null });
+    } finally {
+      await db.raw('ALTER TABLE email_conversation_inbound_receipts DROP CONSTRAINT s25_test_fail');
+    }
+    await inbox().update({ next_attempt_at: new Date(0) });
+    const success = { disposition: 'ack', outcome: 'conversation_accepted' };
+    expect(await dispatch(row.inbox_id)).toMatchObject(success);
+    expect(await dispatch(row.inbox_id)).toMatchObject(success);
+    expect(await f.table(receipts)).toHaveLength(1);
+    expect(await f.table('conversation_message_events')).toHaveLength(1);
+
+    const uncertain = await stage(f, await message(f, { token: f.a.token, references: [f.b.issued] }));
+    const held = { disposition: 'ack', ...invalid };
+    expect(await dispatch(uncertain.inbox_id)).toEqual(held);
+    expect(await dispatch(uncertain.inbox_id)).toEqual(held);
+    expect(await f.table('inbound_email_inbox').where({ inbox_id: uncertain.inbox_id }).first()).toMatchObject({
+      status: 'skipped', outcome_reason: invalid.reason, attempt_count: 1, last_error: null,
+    });
+    expect(await f.table('inbound_email_quarantine')).toHaveLength(1);
+    expect(await f.table('comments')).toHaveLength(1);
+    expect(await f.table('tickets')).toHaveLength(1);
+  });
+
+  it('settles conflicting concurrent claims even when they name different channels', async () => {
+    const f = await world();
+    const first = await message(f, { token: f.a.token });
+    const second = await message(f, { id: first.id, token: f.b.token });
+    const outcomes = await Promise.all([
+      processInboundEmailInApp(first.input),
+      processInboundEmailInApp(second.input),
+    ]);
+    expect(outcomes).toEqual(expect.arrayContaining([enabled, expect.objectContaining({
+      outcome: 'quarantined', reason: 'conversation_reply_identity_conflict',
+    })]));
+    expect(await f.table(receipts)).toHaveLength(1);
+    expect(await f.table('conversation_message_publications')).toHaveLength(1);
+    expect(await f.table('conversation_message_events')).toHaveLength(1);
+    expect(await f.table('comments')).toHaveLength(1);
+    await runWithTenant(f.tenant, () => db.transaction(async (trx) => {
+      await deleteTicketChildRecords(trx, f.ticketId, f.tenant, { ticket_number: 'S25' });
+      await tenantDb(trx, f.tenant).table('tickets').where({ ticket_id: f.ticketId }).delete();
+    }));
+    expect(await f.table(receipts)).toHaveLength(0);
   });
 });

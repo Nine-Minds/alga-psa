@@ -1,4 +1,4 @@
 export async function registerEmailConversationKindAtBoot(): Promise<void> {
-  const { registerEmailConversationKind } = await import('@enterprise/lib/conversations/registerEmailConversationKind');
-  registerEmailConversationKind();
+  const { registerEmailConversationInboundRuntime } = await import('@enterprise/lib/conversations/registerEmailConversationKind');
+  registerEmailConversationInboundRuntime();
 }

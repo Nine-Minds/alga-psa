@@ -295,6 +295,7 @@
     "documents": "distributed",
     "email_conversation_channels": "distributed",
     "email_conversation_correspondents": "distributed",
+    "email_conversation_inbound_receipts": "distributed",
     "email_conversation_outbound_routes": "distributed",
     "email_conversation_send_operations": "distributed",
     "email_domains": "local",

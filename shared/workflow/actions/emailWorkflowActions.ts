@@ -1352,18 +1352,19 @@ export async function findEmailProviderMailboxAddress(
 export async function findInboundEmailProviderMailbox(
   providerId: string,
   tenant: string
-): Promise<{ address: string | null; conversationReplyAcceptedAt: Date | null }> {
+): Promise<{ address: string | null; conversationReplyAcceptedAt: Date | null; hasConversationRoutes: boolean }> {
   const { withAdminTransaction } = await import('@alga-psa/db');
 
   return withAdminTransaction(async (trx: Knex.Transaction) => {
     const provider = await tenantDb(trx, tenant).table('email_providers')
-      .select('mailbox', 'conversation_reply_accepted_at')
+      .select('mailbox', 'conversation_reply_accepted_at', 'conversation_routes_issued_at')
       .where({ id: providerId })
-      .first<{ mailbox: string | null; conversation_reply_accepted_at: Date | null }>();
+      .first<{ mailbox: string | null; conversation_reply_accepted_at: Date | null; conversation_routes_issued_at: Date | null }>();
 
     return {
       address: normalizeEmailAddress(provider?.mailbox ?? undefined),
       conversationReplyAcceptedAt: provider?.conversation_reply_accepted_at ?? null,
+      hasConversationRoutes: provider?.conversation_routes_issued_at != null,
     };
   });
 }

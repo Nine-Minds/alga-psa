@@ -36,6 +36,9 @@ const REASON_DESCRIPTIONS: Record<QuarantineReason, string> = {
   reply_to_named_conversation:
     'it replied to a separate ticket conversation that does not accept replies this way',
   conversation_reply_unserved: 'conversation reply processing was unavailable',
+  conversation_reply_evidence_invalid: 'the reply could not be matched safely to a conversation in this mailbox',
+  conversation_reply_sender_unauthenticated: 'the sender could not be authenticated',
+  conversation_reply_identity_conflict: 'a message with the same Message-ID was already accepted with different content',
   co_managed_token_refused: 'the co-managed reply link it used was refused (expired or no longer valid)',
   co_managed_token_unserved: 'the co-managed reply link it used belongs to a thread this workspace cannot accept replies for',
   co_managed_sender_unauthenticated:

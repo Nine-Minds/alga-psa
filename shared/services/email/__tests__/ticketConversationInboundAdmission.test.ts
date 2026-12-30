@@ -97,6 +97,31 @@ describe('conversation inbound admission', () => {
     expect(await admitTicketConversationInbound({ ...input, emailData: { ...input.emailData, ...patch } })).toEqual(held);
   });
 
+  it('passes every token marker and normalized reference to the matcher', async () => {
+    registerCapabilityParticipation('ticket-conversations', async () => new Set([tenantId]));
+    const match = vi.fn(async () => notOurs);
+    unregister = registerTicketConversationInboundMatcher({ isTenantEligible: async () => true, match });
+    const reply = multipartReply(
+      '<p>[ALGA-REPLY-TOKEN tc1&colon;inline]</p>'
+      + '<div data-alga-reply-token="tc1:attribute"></div><!-- alga:reply-token: tc1:comment -->',
+    );
+    await admitTicketConversationInbound({
+      ...reply, replyToken: 'tc1:selected',
+      emailData: {
+        ...reply.emailData, inReplyTo: '<Vendor@UPPER.TEST>',
+        headers: { references: '<alga-tc1.issued@TEST.EXAMPLE>\n<Hidden@UPPER.TEST>' },
+        body: { ...reply.emailData.body, text: '[ALGA-REPLY-TOKEN tc1:malformed?!]' },
+      },
+    });
+    expect(match).toHaveBeenCalledOnce();
+    expect(match).toHaveBeenCalledWith(expect.objectContaining({
+      tokenCandidates: expect.arrayContaining([
+        'tc1:malformed?!', 'tc1:inline', 'tc1:attribute', 'tc1:comment', 'tc1:selected',
+      ]),
+      referenceIds: expect.arrayContaining(['Vendor@upper.test', 'alga-tc1.issued@test.example', 'Hidden@upper.test']),
+    }));
+  });
+
   it('serves existing participants without consulting rollout, and denies downgraded or killed tenants', async () => {
     vi.stubEnv('CAPABILITY_CACHE_TTL_MS', '0');
     vi.stubEnv('FORCE_CAPABILITIES', '');
