@@ -224,9 +224,12 @@ export function ListPageActions({ id, controls, secondary: actions = [], primary
   );
 }
 
-/** The raised card that holds a list's toolbar and results. */
+/**
+ * The raised card that holds a list's toolbar and results. It ends with its table, toolbar
+ * included, but never narrower than the toolbar row needs on one line (styles/data-table.css).
+ */
 export function ListCard({ className, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('bg-[rgb(var(--color-card))] shadow rounded-lg', className)} {...rest} />;
+  return <div className={cn('bg-[rgb(var(--color-card))] shadow rounded-lg', className)} data-list-card="" {...rest} />;
 }
 
 /**
@@ -237,6 +240,7 @@ export function ListToolbarSurface({ density = LIST_BASE, children, ...rest }: {
   return (
     <div
       className={`sticky top-0 z-40 bg-[rgb(var(--color-card))] rounded-t-lg ${density.filterPadding} pb-head`}
+      data-list-toolbar=""
       {...rest}
     >
       {children}

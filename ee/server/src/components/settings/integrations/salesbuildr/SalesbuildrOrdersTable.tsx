@@ -124,9 +124,9 @@ export function SalesbuildrOrdersTable({ summary, refreshKey, describeError, for
         </div>
       ),
     },
-    { title: t('integrations.salesbuildr.orders.columns.received'), dataIndex: 'receivedAt', keep: 2, sortable: false, render: (_value, row) => formatTime(row.receivedAt) },
+    { title: t('integrations.salesbuildr.orders.columns.received'), dataIndex: 'receivedAt', kind: 'date', keep: 2, sortable: false, render: (_value, row) => formatTime(row.receivedAt) },
     {
-      title: t('integrations.salesbuildr.orders.columns.status'), dataIndex: 'status', keep: 1, sortable: false,
+      title: t('integrations.salesbuildr.orders.columns.status'), dataIndex: 'status', kind: 'status', keep: 1, sortable: false,
       render: (_value, row) => (
         <div className="space-y-1">
           <Badge variant={STATUS_VARIANT[row.status]}>{t(`integrations.salesbuildr.orders.statuses.${row.status}`)}</Badge>
@@ -137,6 +137,8 @@ export function SalesbuildrOrdersTable({ summary, refreshKey, describeError, for
     },
     {
       title: t('integrations.salesbuildr.orders.columns.actions'), dataIndex: 'externalId', keep: 'always', sortable: false,
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '230px',
       render: (_value, row) => (
         <div className="flex flex-wrap gap-1">
           {['attention', 'failed', 'ignored'].includes(row.status) && (

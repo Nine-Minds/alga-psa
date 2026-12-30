@@ -1897,7 +1897,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                 {board.is_inactive && <ListPill tone="gray">{t('ticketing.boards.statusLabels.inactive')}</ListPill>}
                 {board.client_portal_visible === false && <ListPill tone="gray"><EyeOff className="h-3 w-3" />{t('ticketing.boards.statusLabels.hiddenFromPortal')}</ListPill>}
               </div>
-              {board.description && <p className="truncate text-xs text-gray-500 max-w-[260px]">{board.description}</p>}
+              {board.description && <p className="truncate text-xs text-gray-500">{board.description}</p>}
             </div>
           </div>
         );

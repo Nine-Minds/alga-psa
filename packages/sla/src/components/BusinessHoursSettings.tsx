@@ -461,8 +461,7 @@ export function BusinessHoursSettings() {
       title: t('sla.businessHours.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'schedule_id',
       keep: 'always',
-      minWidth: '80px',
-      width: '80px',
+      kind: 'actions',
       render: (_: unknown, record: IBusinessHoursSchedule) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -547,8 +546,7 @@ export function BusinessHoursSettings() {
       title: t('sla.businessHours.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'holiday_id',
       keep: 'always',
-      minWidth: '80px',
-      width: '80px',
+      kind: 'actions',
       render: (_: unknown, record: IHoliday) => (
         <Button
           variant="ghost"

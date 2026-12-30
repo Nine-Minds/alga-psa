@@ -207,8 +207,8 @@ export default function UserRoleAssignment() {
       dataIndex: 'user_id',
       keep: 'always',
       sortable: false,
-      width: '20%',
-      minWidth: '180px',
+      // A button cannot end in "…": wide enough in every language to remove a role with a long name.
+      minWidth: '250px',
       render: (userId) => {
         const roles = getFilteredUserRoles(userId);
         // Counted over every portal: the server refuses only the removal that

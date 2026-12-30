@@ -89,7 +89,8 @@ export function SettingsSection({
   ) : foldButton ?? text;
 
   return (
-    <Card id={id} className={cn('@container p-card', tone === 'danger' && 'border-destructive/50', className)}>
+    // `data-card`: a group keeps the width of the groups around it. A table in it ends its own frame.
+    <Card data-card={undefined} id={id} className={cn('@container p-card', tone === 'danger' && 'border-destructive/50', className)}>
       <div className={cn('grid grid-cols-[minmax(0,1fr)] items-start gap-y-card-head', open && !wide && TWO_COLUMNS)}>
         {actions ? (
           <div className="flex flex-wrap items-start justify-between gap-toolbar" data-action-row>

@@ -427,9 +427,7 @@ export function StockOverview({
     {
       title: t('stock.columns.product', 'Product'),
       dataIndex: 'service_name',
-      // Product is the wide identifier column; pin it so the responsive table spends
-      // slack here (name + Serial badge) rather than hiding a column.
-      width: '240px',
+      kind: 'name',
       render: (v: any, rec: InventoryProduct) => {
         const roleLabel = assetRoleLabel(rec.asset_role);
         return (
@@ -449,12 +447,13 @@ export function StockOverview({
         );
       },
     },
-    { title: t('stock.columns.sku', 'SKU'), dataIndex: 'sku', keep: 3, render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('stock.columns.sku', 'SKU'), dataIndex: 'sku', kind: 'identifier', keep: 3, render: (v: any) => v || t('common.emptyValue', '—') },
     {
       // Lead with Available — the sellable number every judgment (status pill,
       // filter, reorder) is computed from. Physical on-hand lives in the levels dialog.
       title: t('stock.columns.available', 'Available'),
       dataIndex: 'available',
+      kind: 'number',
       keep: 1,
       headerClassName: NUM_HEADER,
       cellClassName: `${NUM_CELL} font-semibold text-gray-900`,
@@ -463,6 +462,7 @@ export function StockOverview({
     {
       title: t('common.status', 'Status'),
       dataIndex: 'any_out',
+      kind: 'status',
       keep: 2,
       sortable: false,
       render: (_: any, rec: InventoryProduct) => {
@@ -479,6 +479,8 @@ export function StockOverview({
       title: t('common.actions', 'Actions'),
       dataIndex: 'service_id',
       keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '310px',
       headerClassName: 'text-right',
       render: (_: any, rec: InventoryProduct) => (
         <div className="flex justify-end gap-2">

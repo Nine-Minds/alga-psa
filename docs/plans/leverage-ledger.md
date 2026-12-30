@@ -420,7 +420,12 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 
 - **What:** `computeColumnFit` decided which columns stay from accidents: a column called `id`, a
   declared width, the position. Screens set a width only to keep a column on screen.
-- **Where:** `packages/ui/src/components/dataTableColumnFit.ts` (marked).
-- **Status:** half resolved 2026-12-28. Which columns stay is declared with `keep`
-  ([rule](../ui/design_guidelines.md#tables-which-columns-stay)). Open: the fit has no flexible
-  column, so spare space is still shared by `minWidth` and the browser. That is the next table card.
+- **Where:** `packages/ui/src/components/dataTableColumnFit.ts`.
+- **Status:** resolved 2026-12-29. Which columns stay is declared with `keep`
+  ([rule](../ui/design_guidelines.md#tables-which-columns-stay)). What a column holds is declared with
+  `kind` ([rule](../ui/design_guidelines.md#tables-column-widths)): the table measures the content
+  once (`useColumnContentWidths`), keeps it inside the limits of the kind (`dataTableColumnKinds.ts`),
+  gives spare room only to text and narrows text before it hides a column. The browser shares nothing
+  any more (`table-layout: fixed`), and the card ends with the table (`useTableCard`,
+  `styles/data-table.css`). The measured widths outlive a remount, so the tables of
+  [[datatable-paging-remount]] keep theirs.
