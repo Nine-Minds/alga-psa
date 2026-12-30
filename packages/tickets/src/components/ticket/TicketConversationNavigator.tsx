@@ -18,6 +18,7 @@ import type { TicketNamedConversationMethods } from '../../lib/ticketDataSource'
 import { extractTicketRichTextPlainText } from '../../lib/ticketRichText';
 import type { ConversationComposerHandle } from './conversation/composerTypes';
 import { conversationComposer } from './conversation/conversationComposers';
+import { ConversationFileList } from './conversation/ConversationFileList';
 import { NamedConversationMessages } from './conversation/NamedConversationMessages';
 import { NewTicketConversationDialog } from './NewTicketConversationDialog';
 import { useTicketDataSource } from './TicketDataSourceContext';
@@ -651,6 +652,7 @@ function ActivityEntries({ id, entries, commentId, isInDrawer, anchor, onSelect 
             <p className="whitespace-pre-wrap break-words text-sm">
               {extractTicketRichTextPlainText(message.note ?? message.markdownContent)}
             </p>
+            <ConversationFileList id={`${id}-activity-${message.commentId}`} files={message.files} />
             <Button id={`${id}-reply-${message.commentId}`} type="button" variant="ghost" size="sm"
               onClick={() => onSelect(message.conversationId, message.commentId)}>
               {t('navigator.reply')}
