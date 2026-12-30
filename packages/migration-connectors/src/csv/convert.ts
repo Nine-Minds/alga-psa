@@ -370,7 +370,7 @@ export async function convertPriceBookSpreadsheet(
       throw new Error(`Mapping for source column "${header}" targets "${target}", which is not a price book column.`);
     }
   }
-  const sheet = await streamSpreadsheet(resolve(baseDir, config.path), config.format);
+  const sheet = await streamSpreadsheet(resolve(baseDir, config.path), config.format, 'named-feed');
   const conversionDiagnostics = fileFormatNotes(sheet, config.path);
   const inputs = streamPriceBookInputs(sheet, config.mapping, {
     label: config.path,
@@ -421,6 +421,8 @@ async function readSampleRows(sheet: StreamingSheet, limit: number): Promise<Arr
 /** What the mapping step of a single-spreadsheet import shows. */
 export interface EntitySpreadsheetInspection {
   headers: string[];
+  /** Physical labels in order, before suffixing and omitting blank columns. */
+  sourceHeaders: string[];
   sampleRows: Array<Record<string, string>>;
   /** The proposed mapping (header -> AMP column). Empty when no column was recognized. */
   mapping: Record<string, string>;
@@ -433,8 +435,8 @@ export async function inspectEntitySpreadsheet(path: string, entityType: AmpEnti
   const sheet = await streamSpreadsheet(path, {}, 'spreadsheet');
   await requireRows(sheet, path);
   return {
-    // A workbook may repeat a header; its rows have one value for it.
-    headers: [...new Set(sheet.headers)],
+    headers: sheet.headers,
+    sourceHeaders: sheet.sourceHeaders,
     sampleRows: await readSampleRows(sheet, MAX_SAMPLE_ROWS),
     mapping: inferSpreadsheetMappingFromHeaders(sheet.headers, entityType),
     ...(sheet.format ? { format: sheet.format } : {}),
@@ -446,7 +448,7 @@ export async function inspectSpreadsheet(
   path: string,
   options: { sampleRows?: number; includeMarketplace?: boolean; format?: Partial<CsvFormat> } = {}
 ): Promise<SpreadsheetInspection> {
-  const sheet = await streamSpreadsheet(path, options.format);
+  const sheet = await streamSpreadsheet(path, options.format, 'named-feed');
   await requireRows(sheet, path);
   const limit = Math.min(Math.max(options.sampleRows ?? MAX_SAMPLE_ROWS, 0), MAX_SAMPLE_ROWS);
   const sampleRows = await readSampleRows(sheet, limit);
@@ -473,7 +475,7 @@ export async function extractMarketplaceRowsFromSpreadsheet(
   mapping: Record<string, string>,
   options: { defaultCurrency?: string; defaultEffectiveDate?: string; format?: Partial<CsvFormat> } = {}
 ): Promise<MarketplaceSpreadsheetExtraction> {
-  const sheet = await streamSpreadsheet(path, options.format);
+  const sheet = await streamSpreadsheet(path, options.format, 'named-feed');
   const rows: Array<Record<string, string>> = [];
   for await (const row of sheet.rows) {
     rows.push(row);

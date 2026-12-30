@@ -214,6 +214,16 @@ describe('the details, tags and custom fields of a full transfer', { timeout: 18
     const source = await signUp(db, edition, 'Orchard IT');
     await finishTicketing(source);
     const id = await seedRecordDetails(db, { tenant: source.tenant, user: source.admin, file: store });
+    const hasAudience = await db.schema.hasColumn('documents', 'audience');
+    if (hasAudience) {
+      await rows('documents', source.tenant, { document_id: id.guide }).update({
+        is_client_visible: true, audience: 'requester',
+      });
+      await db('document_folders').insert([
+        { tenant: source.tenant, folder_id: randomUUID(), folder_name: 'Shared guides', folder_path: '/Shared guides', is_client_visible: true, audience: 'requester' },
+        { tenant: source.tenant, folder_id: randomUUID(), folder_name: 'Internal guides', folder_path: '/Internal guides', is_client_visible: false, audience: 'organization_private' },
+      ]);
+    }
     const { record, bytes, path } = await exportPackage(source);
 
     // The fixture is complete: a value in every field, and a row in every table, that 2.10 brought.
@@ -249,6 +259,16 @@ describe('the details, tags and custom fields of a full transfer', { timeout: 18
     expect(held).toBe(true);
     expect(report!.adjustments).toEqual({});
     expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
+    if (hasAudience) {
+      expect(await rows('documents', target.tenant, { document_name: 'Cleaning a screen' }).first())
+        .toMatchObject({ is_client_visible: true, audience: 'requester' });
+      expect(await rows('documents', target.tenant, { document_name: 'Client notes' }).first())
+        .toMatchObject({ is_client_visible: false, audience: 'organization_private' });
+      expect(await rows('document_folders', target.tenant, { folder_path: '/Shared guides' }).first())
+        .toMatchObject({ is_client_visible: true, audience: 'requester' });
+      expect(await rows('document_folders', target.tenant, { folder_path: '/Internal guides' }).first())
+        .toMatchObject({ is_client_visible: false, audience: 'organization_private' });
+    }
 
     // Field by field. Two things differ on purpose: a running clock is paused, and a default that is here stays the default.
     const before = await details(source.tenant, false, id), after = await details(target.tenant, true, id);
