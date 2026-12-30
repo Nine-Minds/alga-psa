@@ -395,25 +395,25 @@ const columns: ColumnDefinition<Invoice>[] = [
 |---|---|---|---|---|
 | `name` | The name of the record. One per table | 220 | 480 | 3 |
 | `longText` | A description, an address | 160 | 400 | 2 |
-| `text` | Short text. Also a column that declares nothing | 96 | 240 | 1 |
-| `control` | A picker or field edited in the row. Not measured: it starts at 200 | 140 | 320 | 1 |
+| `text` | Short text, a period from one date to another | 96 | 240 | 1 |
+| `control` | A picker or a text field edited in the row. Not measured: it starts at 200 | 140 | 320 | 1 |
 | `person` | A person or a company with a picture | 120 | 220 | – |
 | `identifier` | A number or code: ticket number, SKU, phone | 88 | 200 | – |
-| `status` | A status, a priority, a badge, also an amount with a badge or with its total | 80 | 200 | – |
+| `status` | A status, a priority, a badge, yes or no, a type with its icon, a switch with a label or a long heading, also an amount with a badge or with its total | 80 | 200 | – |
 | `date` | A date or a time | 96 | 200 | – |
-| `number` | An amount or a count | 72 | 160 | – |
+| `number` | An amount or a count, also a number field | 72 | 160 | – |
 | `tags` | Tags | 96 | 280 | – |
-| `selection` | A checkbox or a switch | 48 | 120 | – |
+| `selection` | A checkbox, a switch alone, a drag handle, the arrow that opens a row | 48 | 120 | – |
 | `actions` | The row menu or row buttons | 56 | 180 | – |
 
 The values are px and live in `packages/ui/src/components/dataTableColumnKinds.ts`. Change them there,
 for every table, never on one screen.
 
-- **Without a kind** a column is `text`, except the ids `selection`, `checkbox` and `select`, `actions`
-  and `action`, `tags`, and `title` (a `name`), and a last column of row actions known by its title.
-  Declare badges, dates, amounts and the column that names the row: as `text` they narrow to 96 before
-  a column hides.
-  Other field names are not read: `client_id` is a name in one table and the row menu in another.
+- **Every column declares its kind**, in the column itself and not in a spread; the lint rule
+  `ui-table-column-kind` checks it. The table still guesses for a column without one, such as a column
+  of an extension: `text`, except the ids `selection`, `checkbox` and `select`, `actions` and `action`,
+  `tags`, and `title` (a `name`), and a last column of row actions known by its title. A badge, a date or
+  an amount taken for `text` narrows to 96 before a column hides.
 - **No cut text beside spare room.** Spare room goes first to every column whose content is cut, past the
   widest of its kind and also with a px width, until its content fits or the room runs out. Only a
   dragged width stays as it is. So do not cap a value inside its cell (`max-w-…`): the column limits it.
@@ -429,7 +429,7 @@ for every table, never on one screen.
   `data-list-card={undefined}` or `data-card={undefined}`. A `SettingsSection` keeps the width of the
   groups around it, and only the frame ends.
 - **The floor.** The card is never narrower than its toolbar row and its paging row need on one line. The
-  columns then share the rest, past their widest: by their declared percents, else by the same shares.
+  columns then share the rest, past their widest, by the same shares.
   The filters stand in a `ListToolbarRow`, also in a `Card`; a toolbar without one takes
   `data-list-toolbar` and counts at its content. A heading, messages, chips and an open filter panel wrap
   inside the card.
@@ -445,12 +445,13 @@ for every table, never on one screen.
 - **A width a person dragged** always wins, is remembered per table `id`, and counts when the table
   decides what fits. A double-click on the column edge forgets it and fits the column to the rows on
   screen.
-- **`width` and `minWidth`** win over the kind. A px or rem width is taken as it is, grows only when it
+- **`width` and `minWidth`** win over the kind. Their one use is a cell of buttons that needs more than
+  180 px, see "Row buttons with text" below; `ui-table-column-fixed-width` holds the list of
+  columns that have one. A px or rem width is taken as it is, grows only when it
   cuts its content in a table with room to spare, and narrows only to a declared `minWidth`, so never
   give one to a badge, a date, an amount or a phrase: another language needs more.
-- **A percent width** does not say how wide a column is. While all columns fit at their content it counts
-  for nothing: the column is sized like one with no width. It is a proportion, for a table that is short
-  of room and for a card that is wider than its table. Do not add one to a new column; declare the kind.
+- **No percent widths.** A percent does not say how wide a column is, and no table has one any more.
+  `ui-table-column-percent` rejects it; declare the kind.
 - **Row buttons with text** cannot end in "…", and in a full table `actions` stops at 180. Up to 180 the buttons are
   measured: set no width. When they need more, declare a `minWidth` that holds the widest row of
   buttons in the longest language, with 28 px of cell padding. That room is empty in the shorter
@@ -730,6 +731,9 @@ fall but never rise. The same check runs the rules' own tests.
 | `custom-rules/ui-view-switcher-class` | A `<ViewSwitcher>` whose `className` sets a colour, border, height or text size | The shared look; see [View switcher](#view-switcher) | same file, no entries |
 | `custom-rules/ui-list-spacing` | In a file that renders `<ListPage>`: margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`) | The named steps, see [List pages](#list-pages) | same file |
 | `custom-rules/ui-create-button` | A button holding a plain plus icon (`Plus`, `PlusCircle`, …) or text that starts with "+ ". Icons like `UserPlus` don't count | `CreateButton`, see [Create buttons](#create-buttons) | same file |
+| `custom-rules/ui-table-column-kind` | A column of a `DataTable` (an object with a `title` and a `dataIndex`) without a `kind` of its own | The kind, see [Tables: column widths](#tables-column-widths) | none: every occurrence is an error |
+| `custom-rules/ui-table-column-percent` | A percent in the `width` or `minWidth` of a column, also as one side of a condition | Same | none: every occurrence is an error |
+| `custom-rules/ui-table-column-fixed-width` | A column with a px or rem `width` or with a `minWidth`, counted once | Same; a new one needs a reason beside it and a raised ceiling | same file |
 | `tools/i18n/check-chrome-labels.cjs` | English values outside `common.json` that read "Save", "Save changes", "Saving…" or "Cancel", start with the word "Back", or contain "←" (any letter case) | `common:actions.*` | per namespace, `tools/i18n/chrome-labels-baseline.json` |
 | Same script, `common.json` included | English values that start with "+ ", "Add new", "Create new" or "Create a" | "New <thing>" or "Add <thing>" | same file |
 | `tools/i18n/sentence-case.cjs --check` | Title case in supported languages except German, and code fallbacks that differ from their English labels | See [Capitalisation](#capitalisation) | zero findings in every namespace |
