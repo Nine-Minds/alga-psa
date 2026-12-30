@@ -56,6 +56,7 @@ const i18nStubs = vi.hoisted(() => ({
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useFormatters: () => i18nStubs.formatters,
+  useOptionalI18n: () => null,
   useTranslation: () => i18nStubs.translation,
 }));
 
@@ -207,9 +208,11 @@ describe('document layout editor header row', () => {
     const version = byId<HTMLInputElement>('document-template-version-input');
     expect(version.value).toBe('2');
 
-    for (const typed of ['0', '-3', 'abc']) {
+    // The shared number field applies its bounds when it is left, and takes no minus sign here.
+    for (const [typed, kept] of [['0', '1'], ['abc', '1'], ['2.7', '2'], ['-3', '3']]) {
       fireEvent.change(version, { target: { value: typed } });
-      expect(byId<HTMLInputElement>('document-template-version-input').value).toBe('1');
+      fireEvent.blur(version);
+      expect(version.value).toBe(kept);
     }
   });
 

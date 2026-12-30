@@ -31,6 +31,7 @@ import { registerCoManagedUploadCleanup } from './handlers/coManagedUploadCleanu
 import { SERVER_MAINTENANCE_JOBS } from './serverMaintenanceJobNames';
 import { defineScheduleReminderScanJob } from './handlers/scheduleReminderScanJob';
 import { runBoardUnassignedEscalationSweep } from '../notifications/boardUnassignedEscalationSweep';
+import { fulfillAlgaPayAdjustmentCredit, tenantsWithAlgaPayAdjustmentCredit } from './handlers/algapayAdjustmentCreditHandler';
 import { algapaySyncHandler, tenantsWithActiveAlgaPayConnections } from './handlers/algapaySyncHandler';
 import { marketplaceRenewalWindowScanHandler } from './handlers/marketplaceRenewalWindowScanHandler';
 
@@ -193,6 +194,12 @@ export function registerServerMaintenanceJobs(): void {
     scope: 'tenant',
     run: (tenantId) => algapaySyncHandler({ tenantId }),
     tenants: tenantsWithActiveAlgaPayConnections,
+    concurrency: 3,
+  });
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.algapayAdjustmentCredit, {
+    scope: 'tenant',
+    run: fulfillAlgaPayAdjustmentCredit,
+    tenants: tenantsWithAlgaPayAdjustmentCredit,
     concurrency: 3,
   });
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.cleanupExpiredWebhookSubscriptions, {

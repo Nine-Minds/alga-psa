@@ -29,7 +29,10 @@ vi.mock('../actions/assetCheckoutActions', () => ({
   bulkCheckInAssets: vi.fn(),
 }));
 vi.mock('./checkouts/CheckOutDialog', () => ({ CheckOutDialog: () => null }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 
 vi.mock('./custody/CustodyBadge', () => ({ useCustodyBadges: () => new Map(), CustodyBadge: () => null }));
 vi.mock('./warranty/RmaBadge', () => ({ useRmaBadges: () => new Map(), RmaBadge: () => null }));
@@ -86,6 +89,7 @@ vi.mock('../context/AssetCrossFeatureContext', () => ({
 // (the real hook reaches the server actions and the auth stack).
 vi.mock('@alga-psa/list-views/hooks', () => ({
   useListViews: () => ({ isLoading: false, views: [] }),
+  useOpenedListViews: () => ({ address: new URLSearchParams(window.location.search), hasFilters: false }),
 }));
 vi.mock('@alga-psa/list-views/components', () => ({ ListViewPicker: () => null }));
 vi.mock('./QuickAddAsset', () => ({ QuickAddAsset: () => null }));
@@ -109,6 +113,8 @@ const stableT = (key: string, options?: Record<string, unknown>) => {
 const stableTranslation = { t: stableT };
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useOptionalI18n: () => null,
   useTranslation: () => stableTranslation,
 }));
 
@@ -204,7 +210,7 @@ vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
   DropdownMenu: ({ children }: any) => <div>{children}</div>,
   DropdownMenuTrigger: ({ children }: any) => <>{children}</>,
   DropdownMenuContent: ({ children }: any) => <div>{children}</div>,
-  DropdownMenuItem: ({ children, id }: any) => <div id={id}>{children}</div>,
+  DropdownMenuItem: ({ children, id, onSelect }: any) => <div id={id} onClick={onSelect}>{children}</div>,
   DropdownMenuSeparator: () => null,
 }));
 
@@ -306,6 +312,9 @@ function initialAssets(): AssetListResponse {
   };
 }
 
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
+
 describe('AssetDashboardClient custom types (T314)', () => {
   beforeEach(() => {
     mockListAssets.mockReset();
@@ -366,16 +375,14 @@ describe('AssetDashboardClient custom types (T314)', () => {
     render(<AssetDashboardClient initialAssets={initialAssets()} />);
 
     // Filter option appears once the registry resolves.
-    const checkbox = await waitFor(() => {
-      const el = document.getElementById('type-checkbox-door_access');
+    const option = await waitFor(() => {
+      const el = document.getElementById('assets-filter-type-door_access');
       expect(el).toBeTruthy();
-      return el as HTMLInputElement;
+      return el!;
     });
+    expect(option.textContent).toContain('Door Access System');
 
-    const optionRow = document.getElementById('filter-type-door_access')!;
-    expect(optionRow.textContent).toContain('Door Access System');
-
-    await userEvent.click(checkbox);
+    await userEvent.click(option);
 
     await waitFor(() => {
       expect(mockListAssets).toHaveBeenLastCalledWith(

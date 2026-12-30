@@ -44,8 +44,6 @@
     "all": "All lifecycle stages"
   },
   "clientsPage": {
-    "filterByLifecycle": "Filter by lifecycle",
-    "lifecycleFilterLabel": "Lifecycle filter",
     "title": "Clients page",
     "description": "Main clients management page with search, filters, and client grid/list view",
     "searchPlaceholder": "Search clients, notes, documents, and interactions",
@@ -58,8 +56,6 @@
     "individuals": "Individuals",
     "filterByStatus": "Filter by status",
     "filterByType": "Filter by type",
-    "statusFilterLabel": "Status filter",
-    "clientTypeFilterLabel": "Client type filter",
     "cardsView": "Cards",
     "tableView": "Table",
     "loadingClients": "Loading clients...",
@@ -69,7 +65,6 @@
     "deleteSelectedClients": "Delete selected clients",
     "markAsInactive": "Mark as inactive",
     "markShort": "Mark",
-    "reset": "Reset",
     "deleteResults": "Delete results",
     "associatedRecords": "Associated records",
     "deleteBlockedSingle": "Unable to delete this client due to the following associated records:",
@@ -272,6 +267,10 @@
       "memberAdded": "Contact added to the group",
       "memberRemoved": "Contact removed from the group",
       "memberFailed": "Failed to change the group’s members",
+      "defaultLabel": "Default group for new tickets: {{name}}",
+      "defaultTooltip": "Default group for new tickets: new tickets of this client are shared with this group. Its members get the ticket emails and can open the tickets in the portal.",
+      "defaultSaved": "Default contact group updated",
+      "defaultFailed": "Failed to save the default contact group",
       "deleteTitle": "Delete “{{name}}”?",
       "deleteUnused": "Nothing uses this group.",
       "deleteMembers_one": "{{count}} contact is removed from the group:",
@@ -286,6 +285,7 @@
       "deleteTickets_few": "The group is removed from {{count}} tickets.",
       "deleteTickets_many": "The group is removed from {{count}} tickets.",
       "deleteTickets_other": "The group is removed from {{count}} tickets.",
+      "deleteDefault": "This is the client’s default group. New tickets are then no longer shared with a group automatically.",
       "deletePortalNote": "Members that no other group limits see all of this client’s tickets, devices and projects in the client portal.",
       "deleteSharedRequestsNote": "Members no longer see each other’s service requests, unless another group shares them.",
       "deleteAllRequestsNote": "Members then see only their own service requests and those of their reports, unless another group shares more.",
@@ -336,6 +336,18 @@
       "serviceRequestSummary": "Service requests: {{serviceRequests}}",
       "serviceRequestSummaryClient": "Entire company",
       "serviceRequestSummaryContact": "Own and reports"
+    },
+    "defaultContactGroup": {
+      "label": "Default contact group",
+      "help": "New tickets of this client are shared with this group. Its members get the ticket emails and can open the tickets in the portal.",
+      "none": "None",
+      "option_one": "{{name}} ({{count}} member)",
+      "option_few": "{{name}} ({{count}} members)",
+      "option_many": "{{name}} ({{count}} members)",
+      "option_other": "{{name}} ({{count}} members)",
+      "nobodyNotified": "Nobody will be notified",
+      "empty": "This client has no contact groups yet.",
+      "openGroups": "Open contact groups"
     },
     "assets": "Assets",
     "documents": "Documents",
@@ -976,10 +988,8 @@
     "endDateAfterStart": "End date must be after start date",
     "endDateRequired": "End date is required when not ongoing",
     "noticePeriodInvalid": "Notice period days must be a non-negative whole number",
-    "noticePeriodPlaceholder": "e.g., 30",
     "renewalMode": "Renewal mode",
     "renewalTermInvalid": "Renewal term months must be a positive whole number for auto-renew contracts",
-    "renewalTermPlaceholder": "e.g., 12",
     "startDate": "Start date",
     "startDateRequired": "Start date is required",
     "updateAssignment": "Update assignment",
@@ -1485,7 +1495,6 @@
     "loadingRegions": "Loading regions...",
     "loadTaxRegionsError": "Failed to load tax regions.",
     "percentageLabel": "Percentage (%) *",
-    "percentagePlaceholder": "e.g., 8.25 *",
     "regionLabel": "Tax region *",
     "selectRegion": "Select tax region *",
     "startDateLabel": "Start date *",
@@ -1737,7 +1746,9 @@
         "cancelled": "Cancelled",
         "failed": "Recording unavailable",
         "recordingPending": "Recording pending"
-      }
+      },
+      "transcriptAccessDisabled": "Transcripts are turned off in Microsoft Teams. Ask your Teams administrator to turn them on.",
+      "transcriptPermissionDenied": "Microsoft denied access to the transcript. Ask your Teams administrator to check the permissions."
     },
     "quickAdd": {
       "clientRequired": "Select a client for this interaction",
@@ -1884,11 +1895,7 @@
       "addInteraction": "Add interaction",
       "newInteraction": "New interaction",
       "allTypes": "All types",
-      "applyFilters": "Apply filters",
       "endDate": "End date",
-      "filter": "Filters",
-      "filterDialogTitle": "Filter interactions",
-      "reset": "Reset",
       "searchPlaceholder": "Search interactions",
       "startDate": "Start date",
       "title": "Interactions",
@@ -1897,7 +1904,6 @@
       "typesLoadFailed": "Interaction types could not be loaded. Please try again."
     },
     "overall": {
-      "allContacts": "All contacts",
       "allStatuses": "All statuses",
       "allUsers": "All users",
       "columns": {
@@ -1918,15 +1924,9 @@
       "openUser": "Open user {{name}}",
       "byUser": "By {{name}}",
       "collapse": "Collapse recent interactions",
-      "contactsFromClient": "Contacts from selected client",
-      "endTime": "End time",
       "endTimeLabel": "Interaction end time",
-      "endTimePlaceholder": "Filter until this end time",
       "expand": "Expand recent interactions",
-      "startTime": "Start time",
       "startTimeLabel": "Interaction start time",
-      "startTimePlaceholder": "Filter from this start time",
-      "statusPlaceholder": "Status",
       "title": "Recent interactions",
       "statusesLoadFailed": "Interaction statuses could not be loaded. Please try again."
     },
@@ -2024,7 +2024,6 @@
       },
       "drawerLoadError": "Unable to load asset details right now. Please try again.",
       "expiredSuffix": "(Expired)",
-      "filterByType": "Filter by type",
       "inventory": {
         "subtitle": "Manage and track all client assets",
         "title": "Assets"
@@ -2051,7 +2050,6 @@
         "totalAssets": "Total assets",
         "upcomingMaintenance": "Upcoming maintenance"
       },
-      "typePlaceholder": "All asset types...",
       "types": {
         "all": "All asset types",
         "mobileDevice": "Mobile device",
@@ -2089,12 +2087,7 @@
     "tickets": {
       "addTicket": "Add ticket",
       "filters": {
-        "allAssignees": "All assignees",
-        "allPriorities": "All priorities",
-        "categoryPlaceholder": "All categories",
-        "reset": "Reset",
-        "searchPlaceholder": "Search tickets...",
-        "statusPlaceholder": "Select status"
+        "searchPlaceholder": "Search tickets..."
       },
       "loadMore": {
         "label": "Load more tickets",
@@ -2272,14 +2265,12 @@
     "creditSwitch": "Prepaid credit alerts",
     "creditSwitchHelp": "Alert when available prepaid credit drops below the configured threshold",
     "creditThreshold": "Credit threshold",
-    "creditThresholdPlaceholder": "e.g. 500.00",
     "creditThresholdHelp": "Remaining prepaid credit that triggers an alert",
     "creditCurrency": "Currency",
     "creditAmountError": "Enter a positive credit threshold",
     "bucketSwitch": "Bucket usage alerts",
     "bucketSwitchHelp": "Alert when a prepaid hour bucket reaches the configured consumption",
     "bucketPercent": "Consumption threshold (%)",
-    "bucketPercentPlaceholder": "e.g. 80",
     "bucketPercentHelp": "Percentage of bucket capacity that triggers an alert",
     "percentRangeError": "Enter a whole number from 1 to 100",
     "notifyClient": "Also email the client billing recipient",

@@ -6,6 +6,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 const actions = vi.hoisted(() => ({ billing: vi.fn(), overview: vi.fn(), combined: vi.fn() }));
 const capability = vi.hoisted(() => ({ admitted: true, seat: false }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('@alga-psa/ui/hooks', () => ({
   useCapability: (key: string) => key === 'co-managed-seat'
     ? { enabled: capability.seat, admitted: capability.seat, resolved: true }
@@ -19,6 +23,8 @@ vi.mock('@/lib/actions/coManagedActions', () => ({
 }));
 vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: any) => <a href={href} {...rest}>{children}</a> }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useOptionalI18n: () => null,
   useTranslation: () => ({ t: (_k: string, o?: any) => (o?.defaultValue ?? _k).replace(/\{\{(\w+)\}\}/g, (_m: string, k: string) => String(o?.[k])) }),
 }));
 
@@ -34,6 +40,9 @@ const row = (o: any = {}) => ({
 
 beforeEach(() => { capability.admitted = true; capability.seat = false; actions.combined.mockReset(); actions.billing.mockReset().mockResolvedValue({ allocated: 3, capacity: 10 }); actions.overview.mockReset(); });
 afterEach(cleanup);
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('co-managed overview', () => {
   it('empty: pool numbers and an empty message', async () => {

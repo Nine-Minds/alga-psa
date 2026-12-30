@@ -53,6 +53,7 @@ const { t } = vi.hoisted(() => ({
   t: (key: string, options?: Record<string, unknown>) => String(options?.defaultValue ?? key),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({ t }),
   useFormatters: () => ({ formatDate: (value: unknown) => String(value) }),
 }));
@@ -106,6 +107,16 @@ describe('WorkflowEventList URL-driven selection', () => {
       `/msp/workflow-control?section=events&eventId=${EVENT_B}`,
       { scroll: false }
     );
+  });
+
+  it('shows the events of the type that a link names', async () => {
+    window.history.replaceState({}, '', '/msp/workflow-control?section=events&eventType=TICKET_CREATED');
+    navigationMocks.searchParams = new URLSearchParams(window.location.search);
+    render(<WorkflowEventList isActive />);
+    await waitFor(() =>
+      expect(actionMocks.listWorkflowEventsPagedAction).toHaveBeenLastCalledWith(expect.objectContaining({ eventName: 'TICKET_CREATED' }))
+    );
+    expect(window.location.search).toBe('?section=events&events.search=TICKET_CREATED');
   });
 
   it('swaps the detail when eventId changes while mounted', async () => {

@@ -12,6 +12,7 @@ import { renderWithProviders } from '../../utils/testWrapper';
 
 // Keep the production locale lookup instead of the global English-default mock.
 vi.mock('@alga-psa/ui/lib/i18n/client', async () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: (await import('react-i18next')).useTranslation,
 }));
 vi.mock('@alga-psa/integrations/actions', () => ({

@@ -214,8 +214,7 @@
     "filter": {
       "all": "Tous les utilisateurs",
       "active": "Utilisateurs actifs",
-      "inactive": "Utilisateurs inactifs",
-      "selectStatus": "Sélectionner le statut"
+      "inactive": "Utilisateurs inactifs"
     },
     "tabs": {
       "list": "Liste",
@@ -428,7 +427,6 @@
       },
       "weeklyCapacity": {
         "label": "Capacité hebdomadaire (heures)",
-        "placeholder": "p. ex. 40",
         "help": "Utilisé uniquement à défaut d’heures de travail définies ci-dessus."
       },
       "lastLogin": "Dernière connexion",
@@ -581,7 +579,6 @@
         },
         "initialValue": {
           "label": "Valeur initiale",
-          "placeholder": "Saisir la valeur",
           "help": "Définissez le numéro de départ de la séquence. Ce paramètre ne peut être défini qu'une seule fois."
         },
         "lastUsedNumber": {
@@ -698,7 +695,6 @@
         },
         "displayOrder": {
           "label": "Ordre d'affichage",
-          "placeholder": "Saisir l'ordre d'affichage",
           "help": "Contrôle l'ordre d'apparition des tableaux dans la liste"
         },
         "inactive": "Marquer comme inactif",
@@ -772,6 +768,10 @@
         "clientPortalVisible": {
           "label": "Visible dans le portail client",
           "help": "Si désactivé, ce tableau et ses tickets sont masqués pour tous les utilisateurs du portail client, quels que soient les groupes de contacts."
+        },
+        "clientDefaultContactGroup": {
+          "label": "Partager les nouveaux tickets avec le groupe de contacts par défaut du client",
+          "help": "Si désactivé, les nouveaux tickets de ce tableau ne sont pas partagés avec le groupe de contacts par défaut du client. Un groupe choisi sur le ticket s’applique toujours."
         },
         "defaultBoard": {
           "label": "Tableau par défaut pour les tickets du portail client",
@@ -1348,9 +1348,7 @@
         "unknownClient": "Client inconnu"
       },
       "filter": {
-        "client": "Client",
-        "allClients": "Tous les clients",
-        "clear": "Effacer le filtre"
+        "client": "Client"
       },
       "predicate": {
         "fields": {
@@ -1559,8 +1557,7 @@
           "placeholder": "ex. : « Appel d'intégration client », « Démonstration commerciale », « Revue de projet »"
         },
         "displayOrder": {
-          "label": "Ordre d'affichage :",
-          "placeholder": "ex. : 1, 2, 3..."
+          "label": "Ordre d'affichage :"
         },
         "icon": {
           "label": "Choisir une icône :"
@@ -2128,8 +2125,7 @@
       },
       "description": "Chaque type d'événement dispose d'un modèle standard personnalisable. Vous pouvez utiliser le modèle standard ou créer une version personnalisée.",
       "filter": {
-        "languages": "Langues",
-        "reset": "Réinitialiser"
+        "languages": "Langues"
       },
       "test": {
         "sentTo": "E-mail de test envoyé à {{recipient}}",
@@ -2969,6 +2965,7 @@
         "check_out": "lien vers le prêt ou la garde de l’actif",
         "asset_holder": "qui les détient",
         "inbound_defaults": "valeurs par défaut des tickets entrants",
+        "contact_group_sharing": "le choix de ne pas partager les nouveaux tickets avec le groupe de contacts par défaut du client (ces tableaux arrivent avec le partage activé)",
         "calendar": "calendrier où ils se trouvent",
         "document_template": "modèle de document dont ils sont issus",
         "service_request": "condition de demande de service",
@@ -4801,7 +4798,6 @@
       "unlinkSelected": "Délier les utilisateurs sélectionnés",
       "actionPlaceholder": "Sélectionner une action SSO en masse",
       "actionDescription": "La liaison ajoute le fournisseur à chaque utilisateur sélectionné. La déliaison supprime le fournisseur afin que l'utilisateur revienne à la connexion par mot de passe/TOTP jusqu'à ce qu'il se relie.",
-      "searchLabel": "Rechercher des utilisateurs internes",
       "searchPlaceholder": "Rechercher par e-mail ou par nom",
       "noneSelected": "Aucun utilisateur sélectionné pour le moment.",
       "selected_one": "{{count}} utilisateur sélectionné.",
@@ -5335,9 +5331,7 @@
     },
     "filters": {
       "allResources": "Toutes les ressources",
-      "allRoles": "Tous les rôles",
-      "selectRole": "Sélectionner un rôle",
-      "filterByResource": "Filtrer par ressource"
+      "allRoles": "Tous les rôles"
     },
     "columns": {
       "resource": "Ressource",
@@ -5547,7 +5541,6 @@
         "level1": "Niveau 1 (%)",
         "level2": "Niveau 2 (%)",
         "level3": "Niveau 3 (%)",
-        "minutesPlaceholder": "Minutes",
         "minutesUnit": "minutes",
         "noTarget": "Aucun objectif",
         "notConfigured": "Non configuré",

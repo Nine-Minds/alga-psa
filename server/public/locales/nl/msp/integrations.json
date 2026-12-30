@@ -860,7 +860,8 @@
             "scheduled": "Gepland"
           },
           "title": "Synchronisatiegeschiedenis",
-          "description": "Elke synchronisatierun en wat die heeft gewijzigd. Filter de lijst en exporteer deze als CSV."
+          "description": "Elke synchronisatierun en wat die heeft gewijzigd. Filter de lijst en exporteer deze als CSV.",
+          "previewsHidden": "Previews verborgen"
         },
         "lastRun": {
           "columns": {
@@ -4863,7 +4864,11 @@
             "botProfileManifest": "Genereer het Teams-app-pakket opnieuw zodat de bot-ID overeenkomt met het voor Teams geselecteerde Microsoft-profiel.",
             "userLinkage": "Koppel uw Microsoft-account in uw profielinstellingen.",
             "conversationReference": "Open de AlgaPSA-bot in Teams en stuur er eerst een willekeurig bericht naartoe, en probeer het daarna opnieuw.",
-            "deliveryFailure": "Bekijk de meest recente Teams-leveringsfout en probeer het opnieuw nadat u de oorzaak heeft verholpen."
+            "deliveryFailure": "Bekijk de meest recente Teams-leveringsfout en probeer het opnieuw nadat u de oorzaak heeft verholpen.",
+            "transcriptAccess": "Open in het Teams-beheercentrum Meetings > Meeting settings > Transcript API access en schakel \"Microsoft Graph access\" in.",
+            "speakerAttribution": "Open in het Teams-beheercentrum Meetings > Meeting settings > Transcript API access, selecteer Configure en schakel \"Include speaker attribution\" in.",
+            "transcriptConsent": "Verleen in Microsoft Entra beheerderstoestemming voor OnlineMeetingTranscript.Read.All en controleer het Teams-toepassingstoegangsbeleid voor de organisator van de vergadering.",
+            "recordingConsent": "Verleen in Microsoft Entra beheerderstoestemming voor OnlineMeetingRecording.Read.All en controleer het Teams-toepassingstoegangsbeleid voor de organisator van de vergadering."
           },
           "channelReadiness": {
             "title": "Kanaalgereedheid & test-ticketkaart",
@@ -4906,6 +4911,13 @@
               "eeUnavailable": "Microsoft Teams-integratie is alleen beschikbaar in Enterprise Edition.",
               "skipped": "Teams test-ticketkaart is overgeslagen."
             }
+          },
+          "recordingCapture": {
+            "transcriptAccessDisabled": "Microsoft weigert vergadertranscripties omdat \"Microsoft Graph access\" is uitgeschakeld in het Teams-beheercentrum. Opnamen worden nog steeds opgeslagen.",
+            "speakerAttributionDisabled": "Vergadertranscripties worden zonder sprekersnamen opgeslagen omdat \"Include speaker attribution\" is uitgeschakeld in het Teams-beheercentrum.",
+            "transcriptPermissionDenied": "Microsoft weigert AlgaPSA toegang tot vergadertranscripties.",
+            "recordingPermissionDenied": "Microsoft weigert AlgaPSA toegang tot vergaderopnamen.",
+            "affected": "Getroffen vergaderingen in de afgelopen 7 dagen: {{total}}."
           }
         },
         "meetings": {
@@ -5044,8 +5056,7 @@
           "filter": {
             "surfaceLabel": "Oppervlak",
             "surfaceAll": "Alle oppervlakken",
-            "actionLabel": "Actie-id",
-            "actionPlaceholder": "bijv. assign_ticket"
+            "actionLabel": "Actie-id"
           },
           "surface": {
             "bot": "Bot",
@@ -5390,7 +5401,25 @@
           "dangerTitle": "Xero ontkoppelen"
         },
         "connectNeedsAttention": "De Xero-autorisatie is voltooid, maar de verbinding vereist nog aandacht. Synchronisatie blijft gepauzeerd.",
-        "credentialsStoredDescription": "De client-ID en het clientgeheim worden veilig opgeslagen."
+        "credentialsStoredDescription": "De client-ID en het clientgeheim worden veilig opgeslagen.",
+        "ownApp": {
+          "description": "AlgaPSA maakt verbinding via een Xero-app die van uw bedrijf is. Stel deze één keer in en klik daarna op “Xero verbinden”.",
+          "stepsTitle": "Uw Xero-app instellen",
+          "stepCreate": "Meld u aan bij de Xero-ontwikkelaarsportal, klik op “New app” en kies “Web app”.",
+          "openPortal": "Xero-ontwikkelaarsportal openen",
+          "stepRedirect": "Voer de website van uw bedrijf en de onderstaande redirect URI in en maak daarna de app aan.",
+          "stepCredentials": "Open de pagina “Configuration” van de app, kopieer de client-ID en genereer een client secret. Xero toont het secret maar één keer.",
+          "stepSave": "Plak beide waarden in de velden hieronder en sla ze op.",
+          "redirectUriCopied": "Redirect URI gekopieerd",
+          "redirectUriCopyFailed": "De redirect URI kon niet worden gekopieerd."
+        },
+        "sharedApp": {
+          "title": "Gedeelde AlgaPSA-app",
+          "optionDescription": "U kunt ook verbinding maken zonder eigen app. Xero beperkt hoeveel organisaties aan de gedeelde app gekoppeld kunnen worden en kan de verbinding dus weigeren.",
+          "connect": "Verbinden met de gedeelde app",
+          "connectedTitle": "De gedeelde AlgaPSA-app wordt gebruikt",
+          "connectedDescription": "Als u wilt overstappen op uw eigen Xero-app, verbreekt u eerst de verbinding met Xero en voert u daarna hier uw inloggegevens in. De nieuwe verbinding behoudt uw huidige toewijzingen niet."
+        }
       }
     },
     "stripe": {

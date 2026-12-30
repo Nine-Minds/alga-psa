@@ -519,6 +519,17 @@ describe('who gets a composer', () => {
     expect(get).not.toHaveBeenCalled();
   });
 
+  it('offers no edit or delete on a reviewed email conversation', async () => {
+    published.set('earlier', { commentId: 'message-earlier', content: 'Sent' });
+    composerId = 'email';
+    rows = rows.map((r) => ({ ...r, kind: 'email' }));
+    render(view());
+    await choose('Escalation');
+    expect(await screen.findByText('Sent')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+  });
+
   it('offers edit and delete on the viewer\'s own messages only, without @everyone', async () => {
     published.set('earlier', { commentId: 'message-earlier', content: 'Mine' });
     render(view());

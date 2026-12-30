@@ -81,6 +81,7 @@ export const MAINTENANCE_FANOUT_SCHEDULES: ReadonlyArray<{ jobName: string; cron
   { jobName: 'report-schedule-dispatch', cron: '*/5 * * * *' },
   { jobName: 'board-unassigned-escalation-sweep', cron: '*/5 * * * *' },
   { jobName: 'algapay-sync', cron: '*/1 * * * *' },
+  { jobName: 'algapay-adjustment-credit', cron: '*/1 * * * *' },
   { jobName: 'marketplace-renewal-window-scan', cron: '*/15 * * * *' },
 ];
 

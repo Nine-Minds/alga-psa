@@ -3,6 +3,18 @@ import type { IBillingCharge, ScenarioDiscount } from '@alga-psa/types';
 import { calculateContractBilling } from '@alga-psa/billing/lib/billing/domain';
 import { applyScenarioDiscounts } from '../../lib/billing/simulator/applyScenarioDiscounts';
 import { formatScheduleDiagnosticParams } from '../../components/billing/simulator/formatScheduleDiagnosticParams';
+import af from '../../../../../server/public/locales/af/msp/contracts.json';
+import de from '../../../../../server/public/locales/de/msp/contracts.json';
+import en from '../../../../../server/public/locales/en/msp/contracts.json';
+import es from '../../../../../server/public/locales/es/msp/contracts.json';
+import fr from '../../../../../server/public/locales/fr/msp/contracts.json';
+import itLocale from '../../../../../server/public/locales/it/msp/contracts.json';
+import nl from '../../../../../server/public/locales/nl/msp/contracts.json';
+import pl from '../../../../../server/public/locales/pl/msp/contracts.json';
+import pt from '../../../../../server/public/locales/pt/msp/contracts.json';
+import sv from '../../../../../server/public/locales/sv/msp/contracts.json';
+import xx from '../../../../../server/public/locales/xx/msp/contracts.json';
+import yy from '../../../../../server/public/locales/yy/msp/contracts.json';
 
 const charge = (line: string, amount: number, type = 'fixed', service = 'service') => ({
   type, serviceId: service, serviceName: service, client_contract_line_id: line,
@@ -105,5 +117,33 @@ describe('schedule diagnostic localization', () => {
     expect(params.rate).toContain(',56');
     expect(params.period).not.toContain('Mar ');
     expect(params.period).toContain(locale === 'de' ? 'März' : 'mars');
+  });
+
+  it('formats a period without a rate through its inclusive last day', () => {
+    const params = formatScheduleDiagnosticParams({ currencyCode: 'USD', periodStart: '2026-03-01', periodEnd: '2026-05-01' }, 'en-US');
+    expect(params.period).toBe('Mar 1, 2026 – Apr 30, 2026');
+    expect(params).not.toHaveProperty('rate');
+  });
+
+  it('leaves schedule-note output unchanged', () => {
+    const raw = { rateCents: 20000, currencyCode: 'USD', periodStart: '2026-11-01', periodEnd: '2026-12-01', line: 'Product' };
+    expect(formatScheduleDiagnosticParams(raw, 'en-US')).toEqual({ ...raw, rate: '$200.00', period: 'Nov 1, 2026 – Nov 30, 2026' });
+  });
+
+  it.each(Object.entries({ af, de, en, es, fr, it: itLocale, nl, pl, pt, sv, xx, yy }))(
+    'ships the missing-price warning in %s', (locale, resource) => {
+      const template = resource.contractSimulator.diagnostics.missingPrice;
+      for (const placeholder of ['{{serviceName}}', '{{currencyCode}}', '{{period}}']) {
+        expect(template).toContain(placeholder);
+      }
+      if (locale !== 'en') expect(template).not.toBe(en.contractSimulator.diagnostics.missingPrice);
+    });
+
+  it('renders the missing-price warning in German with the name and period', () => {
+    const params = formatScheduleDiagnosticParams(
+      { serviceName: 'Managed seat', currencyCode: 'USD', periodStart: '2026-03-01', periodEnd: '2026-04-01' }, 'de');
+    const rendered = de.contractSimulator.diagnostics.missingPrice
+      .replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(params[name]));
+    expect(rendered).toBe('Managed seat hat keinen Preis in USD für den Zeitraum 1. März 2026 – 31. März 2026 und wird dort daher ausgelassen. Fügen Sie einen Katalog- oder Servicesatz hinzu, um die Position einzubeziehen.');
   });
 });

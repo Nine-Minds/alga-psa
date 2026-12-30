@@ -91,14 +91,17 @@ export async function prepareConversationFilePublication(db: Knex, actorInput: C
 
 /** Runs INSIDE the caller's message transaction. Locks the receipt, asserts every manifest copy
  * is ready, live and matches its recorded hash and size, then flips prepared → published. */
-export async function publishConversationFilePublication(trx: Knex.Transaction, actorInput: ConversationFileActor, operationId: string): Promise<ConversationFilePublicationReceipt> {
+export async function publishConversationFilePublication(
+  trx: Knex.Transaction, actorInput: ConversationFileActor, operationId: string,
+  verifyCopy?: (sourceFileId: string, copy: ConversationFileRow) => Promise<void>,
+): Promise<ConversationFilePublicationReceipt> {
   if (!trx?.isTransaction) throw new ConversationFileError('INVALID_FILE');
   const actor = assertActor(actorInput);
   if (!isConversationFileUuid(operationId)) return notFound();
   const owner = tenantDb(trx, actor.tenant);
   const row = await owner.table(PUBLICATIONS).where('operation_id', operationId.toLowerCase()).forUpdate().first();
   if (!row || row.actor_user_id !== actor.userId) return notFound();
-  if (row.status === 'published') return receiptOf(row);
+  if (row.status === 'published' && !verifyCopy) return receiptOf(row);
   if (row.status !== 'prepared') return conflict();
   await assertOwnerAccess(trx, actor, { ownerType: row.owner_type, ownerId: row.owner_id }, 'write');
   const receipt = receiptOf(row);
@@ -109,6 +112,7 @@ export async function publishConversationFilePublication(trx: Knex.Transaction, 
     const copy = copies.find(c => c.file_id === entry.fileId);
     if (!copy || copy.status !== 'ready' || copy.discarded_at || copy.purged_at || copy.owner_type !== row.owner_type || copy.owner_id !== row.owner_id
       || copy.content_hash !== entry.contentHash || Number(copy.file_size) !== entry.size || copy.file_name !== entry.fileName || copy.source_file_id !== entry.sourceFileId) return conflict();
+    await verifyCopy?.(entry.sourceFileId, copy);
   }
   const now = new Date();
   await owner.table(PUBLICATIONS).where('operation_id', receipt.operationId).update({ status: 'published', published_at: now, last_activity_at: now });

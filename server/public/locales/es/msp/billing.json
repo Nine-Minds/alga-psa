@@ -147,15 +147,12 @@
       "newUsage": "Nuevo registro de uso",
       "updateUsage": "Actualizar uso",
       "edit": "Editar",
-      "delete": "Borrar",
-      "resetFilters": "Reiniciar"
+      "delete": "Borrar"
     },
     "filters": {
       "client": "Cliente",
       "service": "Servicio",
       "clientPlaceholder": "Filtrar por cliente",
-      "servicePlaceholder": "Filtrar por servicio",
-      "allClients": "Todos los clientes",
       "allServices": "Todos los servicios"
     },
     "table": {
@@ -216,8 +213,7 @@
     "periodReport": "Informe de uso del período",
     "periodAlreadyInvoiced": "Este período ya está facturado. Corríjalo mediante el proceso de ajuste de facturas.",
     "periodFilter": {
-      "notice": "Mostrando el uso del período de servicio del {{start}} al {{end}}",
-      "clear": "Limpiar"
+      "notice": "Mostrando el uso del período de servicio del {{start}} al {{end}}"
     }
   },
   "lineItem": {
@@ -1167,15 +1163,7 @@
       "withdrawing": "Retirando...",
       "confirmWithdraw": "Confirmar retiro",
       "filters": {
-        "all": "Todos",
-        "upcoming": "Próximos",
-        "processing": "En proceso",
-        "settled": "Liquidados",
-        "failed": "Fallidos",
-        "returned": "Devueltos",
-        "disputed": "En disputa",
-        "refunded": "Reembolsados",
-        "ariaLabel": "Filtros de estado de cobro"
+        "all": "Todos"
       },
       "status": {
         "upcoming": "Próximo",
@@ -1263,7 +1251,7 @@
         "open": "Abiertos",
         "resolved": "Resueltos",
         "all": "Todos",
-        "ariaLabel": "Filtros de estado de la cola de revisión"
+        "kind": "Tipo de conflicto"
       },
       "status": {
         "open": "Abierto",
@@ -1342,8 +1330,6 @@
     },
     "filters": {
       "searchPlaceholder": "Buscar por cliente, contrato, producto o elemento...",
-      "statusLabel": "Filtro por estado de incidencia",
-      "severityLabel": "Filtro por gravedad de incidencia",
       "openAndAcknowledged": "Abiertas y reconocidas",
       "openOnly": "Solo abiertas",
       "acknowledgedOnly": "Solo reconocidas",
@@ -1351,7 +1337,9 @@
       "allStatuses": "Todos los estados",
       "allSeverities": "Todas las gravedades",
       "blockingHolds": "Retenciones bloqueantes",
-      "warnings": "Advertencias"
+      "warnings": "Advertencias",
+      "status": "Estado",
+      "severity": "Gravedad"
     },
     "history": {
       "title": "Historial de la incidencia",

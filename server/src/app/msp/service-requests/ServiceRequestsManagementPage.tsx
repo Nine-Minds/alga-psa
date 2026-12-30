@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { Switch } from '@alga-psa/ui/components/Switch';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { Archive, Copy, MoreVertical, Sparkles, Trash2, Undo2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
@@ -32,6 +31,9 @@ import {
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
 import { ListPage, ListPageActions, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { toggleFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 interface ServiceRequestDefinitionRow {
   definition_id: string;
@@ -72,7 +74,6 @@ export default function ServiceRequestsManagementPage() {
   const [definitions, setDefinitions] = useState<ServiceRequestDefinitionRow[]>([]);
   const [templates, setTemplates] = useState<ServiceRequestTemplateRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showArchived, setShowArchived] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [definitionToDelete, setDefinitionToDelete] = useState<DeleteServiceRequestDefinitionTarget | null>(null);
 
@@ -81,13 +82,15 @@ export default function ServiceRequestsManagementPage() {
     () => definitions.filter((definition) => definition.lifecycle_state === 'archived').length,
     [definitions]
   );
-  const visibleDefinitions = useMemo(
-    () =>
-      showArchived
-        ? definitions
-        : definitions.filter((definition) => definition.lifecycle_state !== 'archived'),
-    [definitions, showArchived]
-  );
+  const list = useListController({
+    id: 'service-requests',
+    filters: archivedCount > 0
+      ? [toggleFilter({ key: 'archived', name: t('management.showArchivedWithCount', { count: archivedCount }) })]
+      : [],
+    rows: definitions,
+    match: (definition, { values }) => values.archived || definition.lifecycle_state !== 'archived',
+    pageSize: 25,
+  });
 
   const reload = async () => {
     const [definitionsResult, templatesResult] = await Promise.all([
@@ -270,63 +273,50 @@ export default function ServiceRequestsManagementPage() {
           <ListPageActions
             id="service-requests-page"
             controls={
-              <>
-                <Switch
-                  id="service-request-show-archived-toggle"
-                  checked={showArchived}
-                  onCheckedChange={(checked) => setShowArchived(checked === true)}
-                  disabled={loading || archivedCount === 0}
-                  label={
-                    archivedCount > 0
-                      ? t('management.showArchivedWithCount', { count: archivedCount })
-                      : t('management.showArchived')
-                  }
-                />
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      id="service-request-create-from-template"
-                      variant="outline"
-                      disabled={!hasTemplates || isPending}
-                    >
-                      <Sparkles className="mr-2 h-4 w-4" />
-                      {t('management.startFromExample')}
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    {templates.map((template) => (
-                      <DropdownMenuItem
-                        key={`${template.providerKey}:${template.templateId}`}
-                        onClick={() =>
-                          startTransition(async () => {
-                            try {
-                              const result = await createServiceRequestDefinitionFromTemplateAction(
-                                template.providerKey,
-                                template.templateId
-                              );
-                              if (!result.success) {
-                                toast.error(result.message);
-                                return;
-                              }
-                              toast.success(
-                                t('messages.success.draftCreatedFromExample', {
-                                  name: template.templateName,
-                                })
-                              );
-                              router.push(`/msp/service-requests/${result.data.definition_id}`);
-                            } catch (error) {
-                              console.error('Failed to create draft from template', error);
-                              toast.error(t('messages.error.createFromExampleFailed'));
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    id="service-request-create-from-template"
+                    variant="outline"
+                    disabled={!hasTemplates || isPending}
+                  >
+                    <Sparkles className="mr-2 h-4 w-4" />
+                    {t('management.startFromExample')}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {templates.map((template) => (
+                    <DropdownMenuItem
+                      key={`${template.providerKey}:${template.templateId}`}
+                      onClick={() =>
+                        startTransition(async () => {
+                          try {
+                            const result = await createServiceRequestDefinitionFromTemplateAction(
+                              template.providerKey,
+                              template.templateId
+                            );
+                            if (!result.success) {
+                              toast.error(result.message);
+                              return;
                             }
-                          })
-                        }
-                      >
-                        {template.templateName} <span className="ml-2 text-xs opacity-70">({template.providerDisplayName})</span>
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </>
+                            toast.success(
+                              t('messages.success.draftCreatedFromExample', {
+                                name: template.templateName,
+                              })
+                            );
+                            router.push(`/msp/service-requests/${result.data.definition_id}`);
+                          } catch (error) {
+                            console.error('Failed to create draft from template', error);
+                            toast.error(t('messages.error.createFromExampleFailed'));
+                          }
+                        })
+                      }
+                    >
+                      {template.templateName} <span className="ml-2 text-xs opacity-70">({template.providerDisplayName})</span>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
             }
             secondary={canSubmitOnBehalf ? [{
               id: 'service-request-submit-on-behalf',
@@ -356,15 +346,13 @@ export default function ServiceRequestsManagementPage() {
         }
       />
 
-      {/* LEVERAGE: friction datatable-client-paging — no-op variant: passes dummy currentPage/onPageChange because the paging props feel required even for plain client-side data */}
+      {archivedCount > 0 && <ListFilterToolbar controller={list} className="mb-block" />}
       <DataTable
         id="service-requests-management-table"
-        data={visibleDefinitions}
+        data={list.rows}
         columns={columns}
         pagination={true}
-        currentPage={1}
-        pageSize={25}
-        onPageChange={() => {}}
+        {...list.paging}
       />
       {loading && <div className="pt-head text-sm text-[rgb(var(--color-text-600))]">{t('management.loading')}</div>}
       <DeleteServiceRequestDefinitionDialog

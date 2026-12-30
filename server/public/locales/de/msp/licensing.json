@@ -657,7 +657,6 @@
       "client": "Kunde",
       "empty": "Keine Co-Managed-Kunden entsprechen dieser Suche.",
       "loadError": "Co-Managed-Kunden konnten nicht geladen werden.",
-      "search": "Kunden suchen",
       "seats": "Plätze",
       "status": "Status",
       "unnamed": "Kunde",
@@ -1095,7 +1094,6 @@
       "direction": "Reihenfolge",
       "asc": "Aufsteigend",
       "desc": "Absteigend",
-      "search": "Tickets suchen",
       "loadError": "Tickets konnten nicht geladen werden. Aktualisieren Sie die Ansicht, um Ihren Zugriff zu prüfen.",
       "counts_one": "{{count}} Ticket · {{open}} offen · {{closed}} geschlossen",
       "counts_other": "{{count}} Tickets · {{open}} offen · {{closed}} geschlossen",
@@ -1145,7 +1143,11 @@
       "searchPlaceholder": "Nach Nummer oder Titel suchen",
       "mspAlsoAssigned": "MSP ebenfalls zugewiesen",
       "unavailableWorkspace": "Nicht verfügbarer Arbeitsbereich",
-      "reset": "Zurücksetzen"
+      "signals": {
+        "escalatedUnassigned": "Eskaliert, nicht zugewiesen",
+        "awaitingReply": "Wartet auf Ihre Antwort"
+      },
+      "client": "Kunde"
     },
     "projects": {
       "assignment": {

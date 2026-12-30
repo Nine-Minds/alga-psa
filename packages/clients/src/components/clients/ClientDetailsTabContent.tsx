@@ -24,6 +24,7 @@ import { useAutomationIdAndRegister } from '@alga-psa/ui/ui-reflection/useAutoma
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { clientSinceInputValue } from '../../lib/clientSince';
 import { ClientLanguagePreference } from './ClientLanguagePreference';
+import ClientDefaultContactGroupField from './contact-groups/ClientDefaultContactGroupField';
 
 const ClientLocations = dynamic(() => import('./ClientLocations'), {
   loading: () => <div className="h-24 animate-pulse rounded-md bg-[rgb(var(--color-border-100))]" aria-hidden="true" />,
@@ -207,6 +208,9 @@ export interface ClientDetailsTabContentProps {
   onTagsChange: (updatedTags: ITag[]) => void;
   onManageLocations: () => void;
   onSave: () => void | Promise<void>;
+  contactGroupsRevision?: number;
+  onContactGroupsChanged?: () => void;
+  onOpenContactGroups?: () => void;
   onAddTicket: () => void;
   renderSurveySummaryCard: (props: { summary: SurveyClientSatisfactionSummary | null }) => React.ReactNode;
 }
@@ -250,6 +254,9 @@ export function ClientDetailsTabContent({
   onTagsChange,
   onManageLocations,
   onSave,
+  contactGroupsRevision,
+  onContactGroupsChanged,
+  onOpenContactGroups,
   onAddTicket,
   renderSurveySummaryCard,
 }: ClientDetailsTabContentProps) {
@@ -337,6 +344,13 @@ export function ClientDetailsTabContent({
             />
             )}
           </FieldContainer>
+
+          <ClientDefaultContactGroupField
+            clientId={editedClient.client_id}
+            revision={contactGroupsRevision}
+            onChanged={onContactGroupsChanged}
+            onOpenGroupsTab={onOpenContactGroups}
+          />
 
           <FieldContainer
             label={t('clientDetails.inboundTicketDestination', { defaultValue: 'Inbound ticket destination' })}

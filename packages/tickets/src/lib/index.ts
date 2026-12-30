@@ -75,6 +75,7 @@ export {
   normalizeTicketListPageSize,
   parseTicketListPresentation,
   parseTicketListScope,
+  parseTicketListWorkspace,
   resetQualifiedTicketListPresentation,
   serializeTicketListQuery,
   switchTicketListView,

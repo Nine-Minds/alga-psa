@@ -657,7 +657,6 @@
       "client": "Kund",
       "empty": "Inga samhanterade kunder matchar sökningen.",
       "loadError": "Det gick inte att läsa in samhanterade kunder.",
-      "search": "Sök kunder",
       "seats": "Användarlicenser",
       "status": "Status",
       "unnamed": "Kund",
@@ -1095,7 +1094,6 @@
       "direction": "Ordning",
       "asc": "Stigande",
       "desc": "Fallande",
-      "search": "Sök ärenden",
       "loadError": "Det gick inte att läsa in ärenden. Uppdatera för att kontrollera din aktuella åtkomst.",
       "counts_one": "{{count}} ärende · {{open}} öppet · {{closed}} stängt",
       "counts_other": "{{count}} ärenden · {{open}} öppna · {{closed}} stängda",
@@ -1145,7 +1143,11 @@
       "searchPlaceholder": "Sök efter nummer eller titel",
       "mspAlsoAssigned": "MSP också tilldelad",
       "unavailableWorkspace": "Arbetsytan är inte tillgänglig",
-      "reset": "Återställ"
+      "signals": {
+        "escalatedUnassigned": "Eskalerade, otilldelade",
+        "awaitingReply": "Väntar på ditt svar"
+      },
+      "client": "Kund"
     },
     "projects": {
       "assignment": {

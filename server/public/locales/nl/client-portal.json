@@ -940,6 +940,7 @@
       "deleteSharedRequestsNote": "Leden zien elkaars serviceaanvragen niet meer, tenzij een andere groep ze deelt.",
       "deleteAllRequestsNote": "Leden zien dan alleen nog hun eigen serviceaanvragen en die van medewerkers die aan hen rapporteren, tenzij een andere groep meer deelt.",
       "deleteForms": "Serviceaanvraagformulieren voor deze groep: {{count}}. De groep wordt eruit verwijderd.",
+      "deleteDefault": "Dit is de standaardgroep voor nieuwe tickets. Nieuwe tickets worden daarna niet meer automatisch met een groep gedeeld.",
       "deleteTickets": "Tickets gedeeld met deze groep: {{count}}. De groep wordt eruit verwijderd.",
       "showMembers": "Leden tonen",
       "hideMembers": "Leden verbergen",
@@ -1031,21 +1032,11 @@
     "needsAttention": "Vereist aandacht ({{count}})",
     "lowPriority": "Lage prioriteit ({{count}})",
     "filters": {
-      "title": "Notificaties filteren",
-      "description": "Selecteer criteria om notificatieactiviteiten te filteren.",
-      "statusLabel": "Status",
-      "unreadOnly": "Alleen ongelezen",
-      "showRead": "Gelezen tonen",
       "categoryLabel": "Categorie",
       "allCategories": "Alle categorieën",
-      "categoryPlaceholder": "Selecteer een categorie...",
       "dateRangeLabel": "Datumbereik",
       "priorityLabel": "Prioriteit",
-      "allPriorities": "Alle prioriteiten",
-      "priorityPlaceholder": "Selecteer een prioriteit...",
-      "reset": "Opnieuw instellen",
-      "cancel": "Annuleren",
-      "apply": "Filters toepassen"
+      "allPriorities": "Alle prioriteiten"
     },
     "card": {
       "unread": "Ongelezen",
@@ -1095,7 +1086,6 @@
       "allTypes": "Alle types",
       "allStatuses": "Alle statussen"
     },
-    "clearFilters": "Filters wissen",
     "columns": {
       "name": "Naam",
       "type": "Type",

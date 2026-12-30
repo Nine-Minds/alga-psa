@@ -54,6 +54,13 @@ describe('owner registry', () => {
   });
 });
 
+it('keeps reviewed publication unavailable without an edition registration', async () => {
+  const { bindReviewedConversationPublisher, getConversationKind, INTERNAL_CONVERSATION_KIND } = await import('../server');
+  expect(getConversationKind('email')).toBeUndefined();
+  expect(() => bindReviewedConversationPublisher(INTERNAL_CONVERSATION_KIND))
+    .toThrowError(expect.objectContaining({ code: 'CONVERSATION_KIND_UNAVAILABLE' }));
+});
+
 describe('download route adapter', () => {
   const deps = (guard: () => Response | null) => {
     const getDb = vi.fn(); const resolveActor = vi.fn(async () => null); const storage = vi.fn();

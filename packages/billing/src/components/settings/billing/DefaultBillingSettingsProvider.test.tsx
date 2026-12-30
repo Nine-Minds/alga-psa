@@ -33,6 +33,7 @@ vi.mock('../../../actions/billingSettingsActions', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({
     t: (key: string, opts?: { defaultValue?: string }) => opts?.defaultValue ?? key,
   }),
@@ -136,7 +137,7 @@ describe('Billing → General shared settings load', () => {
     // Every card shows its own value from that one read.
     expect((screen.getByTestId('default-currency-code') as HTMLInputElement).value).toBe('AUD');
     expect((screen.getByTestId('default-payment-terms-select') as HTMLSelectElement).value).toBe('net_7');
-    expect((screen.getByTestId('default-quote-validity-days') as HTMLInputElement).value).toBe('15');
+    await waitFor(() => expect((screen.getByTestId('default-quote-validity-days') as HTMLInputElement).value).toBe('15'));
     expect(getDefaultBillingSettings).toHaveBeenCalledTimes(1);
   });
 

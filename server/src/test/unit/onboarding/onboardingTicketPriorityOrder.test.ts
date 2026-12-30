@@ -32,7 +32,7 @@ beforeEach(() => {
       display_order integer, is_inactive integer, is_default integer, category_type text, priority_type text,
       default_assigned_to text, default_assigned_team_id text, default_priority_id text, manager_user_id text, sla_policy_id text,
       inbound_reply_reopen_enabled integer, inbound_reply_reopen_cutoff_hours integer, inbound_reply_reopen_status_id text,
-      inbound_reply_ai_ack_suppression_enabled integer, enable_live_ticket_timer integer, client_portal_visible integer, is_pinned integer);
+      inbound_reply_ai_ack_suppression_enabled integer, enable_live_ticket_timer integer, client_portal_visible integer, use_client_default_contact_group integer, is_pinned integer);
     CREATE TABLE priorities (tenant text, priority_id text, priority_name text, color text, order_number integer, item_type text,
       created_by text, created_at text, updated_at text, is_from_itil_standard integer, itil_priority_level integer);
     CREATE TABLE statuses (tenant text, status_id text, board_id text, status_type text);

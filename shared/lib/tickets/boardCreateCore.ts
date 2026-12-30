@@ -94,6 +94,7 @@ export interface BoardCreateFields {
   /** Already resolved by the caller: `@alga-psa/tickets/lib/boardLiveTicketTimer` owns the default. */
   enable_live_ticket_timer?: boolean;
   client_portal_visible?: boolean;
+  use_client_default_contact_group?: boolean;
   is_pinned?: boolean;
 }
 
@@ -228,6 +229,7 @@ export async function createBoardRecord<Row extends Record<string, any> = Record
         ? {}
         : { enable_live_ticket_timer: board.enable_live_ticket_timer }),
       client_portal_visible: board.client_portal_visible ?? true,
+      use_client_default_contact_group: board.use_client_default_contact_group ?? true,
       // A new board is pinned by default: it was just created deliberately, so it earns a tab
       // until an admin decides otherwise. list_view_settings starts NULL — a new board inherits
       // the tenant view rather than freezing a copy of it at creation time.

@@ -12,6 +12,11 @@ const { tableProps, listInboundQuarantineMock, dismissInboundQuarantineMock } = 
   dismissInboundQuarantineMock: vi.fn(),
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
+
 vi.mock('../../../actions/email-actions/inboundQuarantineActions', () => ({
   listInboundQuarantine: listInboundQuarantineMock,
   dismissInboundQuarantine: dismissInboundQuarantineMock,
@@ -76,6 +81,7 @@ describe('InboundQuarantineQueue', () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+    window.history.replaceState(null, '', '/');
   });
 
   it('renders each column through its render function: ticket number link, subject fallback, date, dismiss', async () => {
@@ -110,11 +116,37 @@ describe('InboundQuarantineQueue', () => {
       mailboxes: [],
     });
 
-    render(<InboundQuarantineQueue initialStatus="dismissed" />);
+    window.history.replaceState(null, '', '/msp/settings/email/quarantine?status=dismissed');
+    render(<InboundQuarantineQueue />);
 
     await waitFor(() => expect(screen.getAllByText('Hello').length).toBeGreaterThan(0));
     expect(screen.queryAllByRole('button', { name: 'Dismiss' })).toHaveLength(0);
     expect(document.querySelector('a[href^="/msp/tickets/"]')).toBeNull();
+  });
+
+  it('opens with the open entries of every ticket', async () => {
+    listInboundQuarantineMock.mockResolvedValue({ rows: [makeRow()], total: 1, mailboxes: [] });
+    render(<InboundQuarantineQueue />);
+    await waitFor(() => expect(listInboundQuarantineMock).toHaveBeenCalledExactlyOnceWith({
+      providerId: undefined, reason: undefined, status: 'open', ticketId: undefined, page: 1, pageSize: 25,
+    }));
+    expect(screen.queryByText('Filtered to one ticket')).not.toBeInTheDocument();
+  });
+
+  it('shows the ticket of a link as a chip and lists every ticket once it is removed', async () => {
+    window.history.replaceState(null, '', `/msp/settings/email/quarantine?ticketId=${TICKET_ID}&status=all`);
+    listInboundQuarantineMock.mockResolvedValue({ rows: [makeRow()], total: 1, mailboxes: [] });
+    render(<InboundQuarantineQueue />);
+    await waitFor(() => expect(listInboundQuarantineMock).toHaveBeenCalledWith(
+      expect.objectContaining({ ticketId: TICKET_ID, status: undefined }),
+    ));
+
+    expect(screen.getByText('Filtered to one ticket')).toBeInTheDocument();
+    fireEvent.click(document.getElementById('inbound-quarantine-filter-ticket-id-remove')!);
+    await waitFor(() => expect(listInboundQuarantineMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ticketId: undefined, status: undefined }),
+    ));
+    expect(window.location.search).toBe('?status=all');
   });
 
   // About 1126px is left for the table in a 1440px window, 15px less with a scrollbar.

@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import type { IDocument, UpdateDocumentContentInput } from '@alga-psa/types';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -23,7 +25,7 @@ interface DocumentFormProps {
 
 const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
     const { t } = useTranslation('features/documents');
-    const { register, handleSubmit, formState: { errors } } = useForm<DocumentFormData>();
+    const { register, control, handleSubmit, formState: { errors } } = useForm<DocumentFormData>();
     const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
 
     // Same messages feed both the inline field errors and the summary alert.
@@ -154,11 +156,20 @@ const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
                 <label className="text-sm font-medium block mb-2">
                     {t('form.fields.orderNumber', { defaultValue: 'Order number *' })}
                 </label>
-                <Input
-                    id="order-number-input"
-                    type="number"
-                    {...register('order_number', { required: requiredMessages.orderNumber })}
-                    className={hasAttemptedSubmit && errors.order_number ? 'border-red-500' : ''}
+                <Controller
+                    control={control}
+                    name="order_number"
+                    rules={{ required: requiredMessages.orderNumber }}
+                    render={({ field }) => (
+                        <NumericInput
+                            id="order-number-input"
+                            maxDecimals={0}
+                            {...field}
+                            value={textToNumber(String(field.value ?? ''))}
+                            onChange={(value) => field.onChange(numberToText(value))}
+                            className={hasAttemptedSubmit && errors.order_number ? 'border-red-500' : ''}
+                        />
+                    )}
                 />
                 {errors.order_number && (
                     <p className="text-xs text-[rgb(var(--color-destructive))] mt-1">

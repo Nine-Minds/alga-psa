@@ -4,6 +4,7 @@ import {
   computeBucketPeriodState,
   computeDiscountsAndAdjustments,
   computeFixedCharges,
+  fixedChargeKey,
   computeHourBlockDrawCharges,
   computeCadencePrepaidBlockCharges,
   computePrepaidBlockCharges,
@@ -766,14 +767,25 @@ function calculateContractChargeImpl(
     };
   };
   switch (obligation.kind) {
-    case "fixed":
+    case "fixed": {
+      const fixed = associate(
+        computeFixedCharges(obligation.inputs, obligation.taxContext),
+      );
+      // A mismatched pair would explain one service's charge with another's math.
+      for (const [index, charge] of fixed.charges.entries()) {
+        const explanation = fixed.explanations[index];
+        if (explanation.chargeKey !== fixedChargeKey(charge)) {
+          throw new Error(
+            `Fixed charge ${fixedChargeKey(charge)} on contract line ${charge.client_contract_line_id} was paired with the explanation for ${explanation.chargeKey}`,
+          );
+        }
+      }
       return {
         kind: obligation.kind,
         executionMode: obligation.executionMode,
-        ...associate(
-          computeFixedCharges(obligation.inputs, obligation.taxContext),
-        ),
+        ...fixed,
       };
+    }
     case "hourly":
       return {
         kind: obligation.kind,

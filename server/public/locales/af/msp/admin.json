@@ -127,8 +127,7 @@
         "placeholder": "smtp.example.com"
       },
       "port": {
-        "label": "Poort",
-        "placeholder": "587"
+        "label": "Poort"
       },
       "username": {
         "label": "Gebruikersnaam",
@@ -702,10 +701,8 @@
       "startDate": "Begindatum",
       "endDate": "Einddatum",
       "status": "Status",
-      "recipient": "Ontvanger",
-      "recipientPlaceholder": "Soek e-posadres…",
-      "ticket": "Ondersteuningskaartjie",
-      "ticketPlaceholder": "Voer nommer in…",
+      "recipientPlaceholder": "Soek volgens ontvanger…",
+      "ticket": "Ondersteuningskaartjienommer",
       "statusOptions": {
         "all": "Alles",
         "sent": "Gestuur",

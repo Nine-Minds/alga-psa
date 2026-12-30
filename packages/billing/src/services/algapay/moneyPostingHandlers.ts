@@ -2076,7 +2076,7 @@ async function applyRefundEvidence(
       (snapshotReversalId && recordedEvidence.snapshot_reversal_id && recordedEvidence.snapshot_reversal_id !== snapshotReversalId))) {
       return conflict();
     }
-    if (effect || correction || existing?.applied_at) {
+    if (recordedEvidence || match.superseded || effect || correction || existing?.applied_at) {
       const sameIdentity = existing?.applied_at &&
         existing.original_transaction_id === evidence.originalTransactionId &&
         Number(existing.amount_minor) === evidence.amount && existing.currency_code === evidence.currency;
@@ -2088,7 +2088,7 @@ async function applyRefundEvidence(
         Number(allocation.amount_minor) === evidence.amount && allocation.currency_code === evidence.currency &&
         (match.adjustment.mode === 'repayment' ? !correction : correction &&
           correction.attempt_id === effect.attempt_id && Number(correction.amount_minor) === evidence.amount);
-      const sameFailure = !effect && !correction && !allocation && evidence.status === 'failed' &&
+      const sameFailure = (match.superseded || (!effect && !correction)) && !allocation && evidence.status === 'failed' &&
         existing?.transaction_kind === 'refund_failed';
       if (!recordedEvidence || !sameIdentity || (!samePosting && !sameFailure)) return conflict();
       if ((snapshotReversalId && !recordedEvidence.snapshot_reversal_id) || (ctx.eventId && !recordedEvidence.event_id)) {

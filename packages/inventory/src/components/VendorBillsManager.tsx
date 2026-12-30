@@ -13,7 +13,6 @@ import {
   ListCardBody,
   ListPage,
   ListPageHeading,
-  ListToolbarRow,
   ListToolbarSurface,
 } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -39,6 +38,9 @@ import {
   type VendorBillView,
 } from '../actions';
 import type { VendorBillExportStatus, VendorBillExportState } from '../lib/integrationTypes';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 type BillRow = IVendorBill & { vendor_name: string | null; po_number: string | null };
 
@@ -81,7 +83,6 @@ export function VendorBillsManager({
   const { t } = useTranslation('features/inventory');
   const { money } = useCurrencyFormat();
   const [bills, setBills] = useState<BillRow[]>(initialBills || []);
-  const [statusFilter, setStatusFilter] = useState('');
   const [vendors, setVendors] = useState<IVendor[]>([]);
   const [pos, setPos] = useState<Array<{ po_id: string; po_number: string; vendor_id: string }>>([]);
   const [createOpen, setCreateOpen] = useState(false);
@@ -391,7 +392,25 @@ export function VendorBillsManager({
     },
   ];
 
-  const filtered = statusFilter ? bills.filter((b) => b.status === statusFilter) : bills;
+  const list = useListController({
+    id: 'vendor-bills',
+    filters: [
+      selectFilter({
+        key: 'status',
+        name: t('stockUnits.filter.status', 'Status'),
+        all: '',
+        options: [
+          { value: '', label: t('vendorBills.allStatuses', 'All statuses') },
+          { value: 'draft', label: t('vendorBills.status.draft', 'Draft') },
+          { value: 'open', label: t('vendorBills.status.open', 'Open') },
+          { value: 'paid', label: t('vendorBills.status.paid', 'Paid') },
+          { value: 'void', label: t('vendorBills.status.void', 'Void') },
+        ],
+      }),
+    ],
+    rows: bills,
+    match: (bill, { values }) => !values.status || bill.status === values.status,
+  });
 
   return (
     <ListPage edge="shell" id="vendor-bills-page">
@@ -405,25 +424,10 @@ export function VendorBillsManager({
 
       <ListCard>
         <ListToolbarSurface>
-          <ListToolbarRow>
-            <div className="w-52">
-              <CustomSelect
-                id="vendor-bills-status-filter"
-                value={statusFilter}
-                onValueChange={setStatusFilter}
-                options={[
-                  { value: '', label: t('vendorBills.allStatuses', 'All statuses') },
-                  { value: 'draft', label: t('vendorBills.status.draft', 'Draft') },
-                  { value: 'open', label: t('vendorBills.status.open', 'Open') },
-                  { value: 'paid', label: t('vendorBills.status.paid', 'Paid') },
-                  { value: 'void', label: t('vendorBills.status.void', 'Void') },
-                ]}
-              />
-            </div>
-          </ListToolbarRow>
+          <ListFilterToolbar controller={list} />
         </ListToolbarSurface>
         <ListCardBody>
-          <DataTable id="vendor-bills-table" data={filtered} columns={columns} />
+          <DataTable id="vendor-bills-table" data={list.rows} columns={columns} {...list.paging} />
         </ListCardBody>
       </ListCard>
 

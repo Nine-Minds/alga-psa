@@ -87,7 +87,7 @@ test('Add Usage selects the usage line over an overlapping bucket and previews t
   expect((await records())[0].contract_line_id).toBe(usageLine.id);
 
   await page.goto('/msp/billing?tab=invoicing&subtab=generate');
-  await page.locator('#filter-clients-input').fill(client.name);
+  await page.locator('#automatic-invoices-search').fill(client.name);
   const monthLabel = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${period.start}T00:00:00Z`));
   const dueRow = page.locator('[data-automation-id="automatic-invoices-table"]').getByRole('row')
     .filter({ hasText: client.name }).filter({ hasText: monthLabel })

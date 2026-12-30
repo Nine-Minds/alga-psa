@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import Link from 'next/link';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -55,9 +55,6 @@ function formatDateTime(value: string, locale: string, unknownLabel: string): st
 
 export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
   const { locale } = useFormatters();
-  // LEVERAGE: friction datatable-client-paging — re-derives page/size state + reset handler DataTable already owns internally
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
   const columns = useMemo<ColumnDefinition<MyRequestsTableRow>[]>(
     () => [
       {
@@ -123,13 +120,7 @@ export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
       data={rows}
       columns={columns}
       pagination
-      currentPage={currentPage}
-      onPageChange={setCurrentPage}
-      pageSize={pageSize}
-      onItemsPerPageChange={(size) => {
-        setPageSize(size);
-        setCurrentPage(1);
-      }}
+      showPageSizeChoice
     />
   );
 }

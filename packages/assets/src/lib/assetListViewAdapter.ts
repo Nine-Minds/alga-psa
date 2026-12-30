@@ -52,7 +52,8 @@ export function assetColumnsFromView<K extends string>(
 
 export function createAssetListViewAdapter(context: {
   defaultPageSize: number;
-  defaultColumns: { columnVisibility: Record<string, boolean>; columnOrder: string[] };
+  /** Left out where only the filters matter. */
+  defaultColumns?: { columnVisibility: Record<string, boolean>; columnOrder: string[] };
   /** Undefined while clients are loading: nothing is dropped. */
   knownClientIds?: ReadonlySet<string>;
 }): ListViewAdapter<AssetListLiveState, AssetListViewFilters> {
@@ -63,8 +64,8 @@ export function createAssetListViewAdapter(context: {
       filters: {},
       sort: DEFAULT_ASSET_LIST_SORT,
       pageSize: context.defaultPageSize,
-      columnVisibility: context.defaultColumns.columnVisibility,
-      columnOrder: context.defaultColumns.columnOrder,
+      columnVisibility: context.defaultColumns?.columnVisibility,
+      columnOrder: context.defaultColumns?.columnOrder,
     },
     capturesColumns: true,
     sanitizeFilters: (filters, collector) => ({

@@ -1552,6 +1552,7 @@ const ContractTemplateDetail: React.FC = () => {
         templateId={contract.contract_id}
         definitions={templateMetadata.default_discounts ?? []}
         lines={templateLines}
+        currencyCode={templateCurrency}
         onSaved={() => void loadTemplate(contract.contract_id)}
       />
 

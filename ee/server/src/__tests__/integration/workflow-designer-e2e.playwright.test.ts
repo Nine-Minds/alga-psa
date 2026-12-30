@@ -265,7 +265,6 @@ test.describe('Workflow Designer UI - E2E flows', () => {
 
       await openRunsTab(page);
       await page.locator('#workflow-runs-search').fill(runId);
-      await page.locator('#workflow-runs-apply').click();
       const row = findRunRow(page, runId);
       await expect(row).toBeVisible();
     } finally {
@@ -301,7 +300,6 @@ test.describe('Workflow Designer UI - E2E flows', () => {
 
       await openRunsTab(page);
       await page.locator('#workflow-runs-search').fill(runId);
-      await page.locator('#workflow-runs-apply').click();
       await page.locator(`#workflow-runs-view-${runId}`).click();
       await page.locator('#workflow-run-cancel').click();
       await page.locator('#workflow-run-cancel-reason').fill('Cancel run');

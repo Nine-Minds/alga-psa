@@ -180,7 +180,9 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
   // Uses history.replaceState to avoid triggering a Next.js soft navigation
   // (which would re-fetch the RSC payload and potentially block state updates)
   const handleUrlUpdate = useCallback((phaseId: string | null, taskId: string | null) => {
-    const params = new URLSearchParams();
+    // The other parameters stay: the task filters, and the way back to the project list.
+    const params = new URLSearchParams(window.location.search);
+    ['phaseId', 'taskId', 'view'].forEach((name) => params.delete(name));
     if (phaseId) {
       params.set('phaseId', phaseId);
     }

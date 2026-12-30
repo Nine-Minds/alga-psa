@@ -92,7 +92,6 @@
       "allTypes": "Alle tipes",
       "allStatuses": "Alle statusse"
     },
-    "clearFilters": "Vee filters uit",
     "columns": {
       "name": "Naam",
       "type": "Tipe",
@@ -1127,6 +1126,7 @@
       "deleteSharedRequestsNote": "Lede sien nie meer mekaar se diensversoeke nie, tensy ’n ander groep dit deel.",
       "deleteAllRequestsNote": "Lede sien dan slegs hul eie diensversoeke en dié van hul ondergeskiktes, tensy ’n ander groep meer deel.",
       "deleteForms": "Diensversoekvorms wat aan hierdie groep aangebied word: {{count}}. Die groep word daaruit verwyder.",
+      "deleteDefault": "Dit is die verstekgroep vir nuwe kaartjies. Nuwe kaartjies word daarna nie meer outomaties met ’n groep gedeel nie.",
       "deleteTickets": "Kaartjies wat met hierdie groep gedeel word: {{count}}. Die groep word daaruit verwyder.",
       "showMembers": "Wys lede",
       "hideMembers": "Versteek lede",
@@ -1207,21 +1207,11 @@
     "needsAttention": "Verg aandag ({{count}})",
     "lowPriority": "Lae prioriteit ({{count}})",
     "filters": {
-      "title": "Filtreer kennisgewings",
-      "description": "Kies die kriteria waarvolgens u kennisgewings wil filtreer.",
-      "statusLabel": "Status",
-      "unreadOnly": "Slegs ongelese kennisgewings",
-      "showRead": "Wys gelese kennisgewings",
       "categoryLabel": "Kategorie",
       "allCategories": "Alle kategorieë",
-      "categoryPlaceholder": "Kies kategorie...",
       "dateRangeLabel": "Datumreeks",
       "priorityLabel": "Prioriteit",
-      "allPriorities": "Alle prioriteite",
-      "priorityPlaceholder": "Kies prioriteit...",
-      "reset": "Stel terug",
-      "cancel": "Kanselleer",
-      "apply": "Pas filters toe"
+      "allPriorities": "Alle prioriteite"
     },
     "card": {
       "unread": "Ongelees",

@@ -145,7 +145,6 @@
     "projectManagerLabel": "Chef de projet",
     "projectManagerPlaceholder": "Sélectionner un responsable",
     "budgetedHoursLabel": "Heures budgétées",
-    "budgetedHoursPlaceholder": "Saisir les heures budgétées",
     "serviceLabel": "Service par défaut (pour les saisies de temps)",
     "noService": "Aucun service",
     "servicePlaceholder": "Sélectionner un service par défaut",
@@ -175,7 +174,6 @@
     "contactLabel": "Contact",
     "contactPlaceholder": "Sélectionner un contact",
     "budgetedHoursLabel": "Heures budgétées",
-    "budgetedHoursPlaceholder": "Saisir les heures budgétées",
     "tagsLabel": "Étiquettes",
     "startDatePlaceholder": "Sélectionner une date de début",
     "endDatePlaceholder": "Sélectionner une date de fin",
@@ -196,15 +194,11 @@
   },
   "projectDetail": {
     "permissionDenied": "Vous n'avez pas la permission d'afficher ce projet.",
-    "allAgents": "Tous les agents",
-    "primaryAssigneeOnly": "Afficher uniquement les tâches où l’agent sélectionné est l’assigné principal",
     "taskType": "Type de tâche",
     "priority": "Priorité",
     "searchTasksPlaceholder": "Rechercher des tâches...",
     "caseSensitive": "Sensible à la casse",
     "wholeWord": "Mot entier",
-    "wholeWordShort": "Mot",
-    "clearSearch": "Effacer la recherche",
     "spacing": {
       "compact": "Compacte",
       "spacious": "Spacieux",
@@ -244,7 +238,6 @@
     "taskNotFound": "Tâche introuvable",
     "taskPhaseNotFound": "Phase de la tâche introuvable",
     "allTypes": "Tous les types",
-    "primaryShort": "Principal",
     "deletePhaseTitle": "Supprimer la phase",
     "deletePhaseMessage": "Êtes-vous sûr de vouloir supprimer la phase « {{phaseName}} » ? Toutes les tâches et leurs listes de cette phase seront également supprimées.",
     "deleteTaskTitle": "Supprimer la tâche",
@@ -330,7 +323,8 @@
     "tasksReorderFailed": "Échec du réordonnancement des tâches",
     "taskDuplicateLoadFailed": "Échec du chargement des détails de la tâche à dupliquer.",
     "taskDuplicateFailed": "Échec de la duplication de la tâche.",
-    "taskDeleteFailed": "Échec de la suppression de la tâche."
+    "taskDeleteFailed": "Échec de la suppression de la tâche.",
+    "primaryAssigneeFilter": "Assigné principal uniquement"
   },
   "taskForm": {
     "addTitle": "Ajouter une tâche",
@@ -922,9 +916,7 @@
   },
   "filters": {
     "deadline": {
-      "placeholder": "Filtrer par échéance",
       "filterTypeLabel": "Type de filtre",
-      "selectFilterType": "Sélectionner le type de filtre",
       "before": "Avant",
       "after": "Après",
       "on": "Le",
@@ -933,7 +925,6 @@
       "startDate": "Date de début",
       "endDate": "Date de fin",
       "clear": "Effacer",
-      "apply": "Appliquer le filtre",
       "beforeDate": "Avant le {{date}}",
       "afterDate": "Après le {{date}}",
       "onDate": "Le {{date}}",
@@ -1115,7 +1106,6 @@
     "list": {
       "title": "Modèles de projet",
       "searchPlaceholder": "Rechercher des modèles...",
-      "categoryPlaceholder": "Filtrer par catégorie",
       "loading": "Chargement...",
       "loadFailed": "Échec du chargement des modèles",
       "deletedSuccess": "Modèle supprimé avec succès",
@@ -1251,7 +1241,6 @@
       "phaseDescription": "Description de la phase",
       "phaseDescriptionPlaceholder": "Description (facultative)",
       "duration": "Durée",
-      "daysPlaceholder": "Jours",
       "startOffset": "Décalage de début",
       "statusColumnsTooltip": "Colonnes de statut : {{value}}",
       "customStatusesCount": "Personnalisé ({{count}} statuts)",
@@ -1367,7 +1356,6 @@
         "description": "Description",
         "descriptionPlaceholder": "Décrivez ce qui se passe dans cette phase...",
         "duration": "Durée (jours)",
-        "optionalPlaceholder": "Facultatif",
         "startOffset": "Décalage de début (jours)",
         "daysAfterProjectStart": "Jours après le début du projet",
         "durationSummary": "Durée : {{days}} jours",

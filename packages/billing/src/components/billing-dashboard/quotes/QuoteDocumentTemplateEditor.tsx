@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardHeader } from '@alga-psa/ui/components/Card';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -600,15 +601,14 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
             >
               {t('templateEditor.fields.version', { defaultValue: 'Version' })}
             </label>
-            <Input
+            <NumericInput
               id="quote-template-version-input"
-              type="number"
-              min="1"
-              step="1"
-              value={String(template?.version || 1)}
-              onChange={(event) => setTemplate((current) => ({ ...(current ?? {}), version: Math.max(1, Number(event.target.value) || 1) }))}
               disabled={isLoading}
               containerClassName="w-20"
+              maxDecimals={0}
+              min={1}
+              value={template?.version || 1}
+              onChange={(version) => setTemplate((current) => ({ ...(current ?? {}), version: version || 1 }))}
             />
           </div>
           <div className="flex items-center gap-2">

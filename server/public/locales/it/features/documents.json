@@ -268,9 +268,9 @@
     "no": "No",
     "feedbackThanks": "Grazie per il tuo feedback!",
     "feedbackError": "Invio del feedback non riuscito",
-    "filterByTags": "Filtra per tag...",
     "showCategories": "Mostra categorie",
-    "collapseCategories": "Comprimi categorie"
+    "collapseCategories": "Comprimi categorie",
+    "tags": "Tag"
   },
   "visibility": {
     "cascadeTitle": "Aggiorna visibilità documenti",

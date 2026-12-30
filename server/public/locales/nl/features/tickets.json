@@ -189,23 +189,19 @@
   "createButton": "Nieuw supportticket",
   "viewAll": "Alle tickets bekijken",
   "myTickets": "Mijn tickets",
-  "resetFilters": "Resetten",
   "filters": {
     "allStatuses": "Alle statussen",
     "allClients": "Alle klanten",
     "unknownClient": "Onbekende klant",
     "unknownContactGroup": "Onbekende groep",
-    "allTickets": "Alle tickets",
     "sharedWithMyGroups": "Gedeeld met mijn groepen",
     "allOpen": "Alle open tickets",
     "allClosed": "Alle gesloten tickets",
     "allPriorities": "Alle prioriteiten",
     "search": "Tickets en opmerkingen zoeken...",
-    "button": "Filters",
     "unassigned": "Niet toegewezen",
     "me": "Ik",
     "category": "Filter op categorie",
-    "removeFilterChip": "Filter verwijderen: {{label}}",
     "assignee": "Toegewezene",
     "allAssignees": "Alle toegewezen personen",
     "responseState": "Antwoordstatus",
@@ -242,8 +238,7 @@
     "droppedFromLink": "Sommige filters in deze link zijn ongeldig en zijn genegeerd.",
     "clearFilters": "Filters wissen",
     "location": "Locatie",
-    "requesterLocation": "Locatie van aanvrager",
-    "selectStatus": "Status selecteren"
+    "requesterLocation": "Locatie van aanvrager"
   },
   "create": {
     "title": "Supportticket aanmaken",
@@ -1434,7 +1429,6 @@
       "title": "Categorieën",
       "sectionDescription": "Deel de tickets van een bord in op onderwerp. Elke categorie hoort bij één bord en kan subcategorieën hebben.",
       "allBoards": "Alle borden",
-      "filterByBoard": "Filter op bord",
       "addCategory": "Categorie toevoegen",
       "newCategory": "Nieuwe categorie",
       "importStandardCategories": "Importeren vanuit standaardcategorieën",
@@ -1450,7 +1444,6 @@
       "enterCategoryName": "Categorienaam invoeren",
       "selectBoard": "Kies een bord",
       "displayOrder": "Weergavevolgorde",
-      "enterDisplayOrder": "Weergavevolgorde invoeren",
       "displayOrderHelp": "Bepaalt de volgorde waarin categorieën in dropdownmenu's in het platform verschijnen. Lagere nummers komen eerst.",
       "boardChangeWarning": "Als u het bord voor deze hoofdcategorie wijzigt, worden ook alle subcategorieën naar hetzelfde bord bijgewerkt.",
       "importTitle": "Standaardcategorieën importeren",
@@ -3074,8 +3067,7 @@
         "schedules": "Schema's"
       },
       "deleteBlocked": "In gebruik door {{count}} terugkerend(e) schema('s). Wijs ze eerst naar een andere sjabloon of archiveer ze.",
-      "allClients": "Alle klanten",
-      "clientFilter": "Alle klanten"
+      "allClients": "Alle klanten"
     },
     "status": {
       "active": "Actief",
@@ -3245,7 +3237,6 @@
       "new": "Nieuw standaardantwoord",
       "showInactive": "Inactieve tonen",
       "searchPlaceholder": "Zoek op naam, categorie of tekst…",
-      "searchLabel": "Standaardantwoorden zoeken",
       "allCategories": "Alle categorieën",
       "noResults": "Geen standaardantwoorden komen overeen met uw filters.",
       "empty": "Nog geen standaardantwoorden. Maak er een om het opnieuw te gebruiken in ticketantwoorden.",
@@ -3579,8 +3570,7 @@
       "entryType": "Type",
       "eventType": "Gebeurtenis",
       "source": "Bron",
-      "actorType": "Uitvoerder",
-      "reset": "Filters wissen"
+      "actorType": "Uitvoerder"
     },
     "columns": {
       "when": "Wanneer",
