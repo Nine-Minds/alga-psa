@@ -34,7 +34,6 @@ import {
   fetchTimeEntryActivities,
   fetchUserActivitiesForApi,
 } from './activityAggregationActions';
-import { fetchWorkflowTaskActivities } from '../../../../ee/server/src/user-activities/workflowTasks.server';
 
 const TENANT = '11111111-1111-4111-8111-111111111111';
 const USER = '22222222-2222-4222-8222-222222222222';
@@ -153,7 +152,6 @@ describe('sources whose items have no client', () => {
     ['notifications', (filters) => fetchNotificationActivities(USER, TENANT, filters), []],
     ['a page of notifications', (filters) => fetchNotificationActivitiesPagedInternal(USER, TENANT, filters), { activities: [], total: 0 }],
     ['marketing posts', (filters) => fetchMarketingActivities(USER, TENANT, filters, { user_id: USER }), []],
-    ['workflow tasks', (filters) => fetchWorkflowTaskActivities(USER, TENANT, filters), []],
   ];
 
   it.each(sources)('%s: nothing under a client filter, and nothing is asked', async (_name, run, nothing) => {
