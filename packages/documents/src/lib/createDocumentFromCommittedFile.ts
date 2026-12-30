@@ -343,7 +343,8 @@ export async function createDocumentFromCommittedFile(
       folderAudience,
       canHoldSharedIt,
     });
-    if (!resolved.ok) {
+    // `=== false`, not `!resolved.ok`: ee/server type-checks this file with strict off, where truthiness does not narrow the union.
+    if (resolved.ok === false) {
       return permissionError(`Permission denied: Cannot store this document's audience (${resolved.refusal})`);
     }
     const audience = resolved.audience;

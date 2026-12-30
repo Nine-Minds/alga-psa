@@ -159,7 +159,7 @@ describe('document audience at creation (integration)', () => {
   it('seat technician cannot choose organization_private explicitly (T007); nothing is stored', async () => {
     const before = await t('documents').where({ created_by: seatUser.user_id }).count('* as n').first();
     const { result } = await upload(seatUser, { audience: 'organization_private' });
-    expect(result).toHaveProperty('permissionError');
+    expect(result).toHaveProperty('permissionError', expect.stringContaining('(audience_not_allowed)'));
     const after = await t('documents').where({ created_by: seatUser.user_id }).count('* as n').first();
     expect(after?.n).toEqual(before?.n);
     expect((await upload(seatUser, { audience: 'requester' })).row).toMatchObject({ audience: 'requester', is_client_visible: true });
@@ -173,8 +173,9 @@ describe('document audience at creation (integration)', () => {
 
   it('shared_it is refused where neither co-managed capability is served (F025)', async () => {
     state.served = false; state.served_seat = false;
-    expect((await upload(seatUser)).result).toHaveProperty('permissionError');
-    expect((await upload(staffUser, { audience: 'shared_it' })).result).toHaveProperty('permissionError');
+    // The refusal names its reason, so a caller can tell an unserved tenant from a choice the author may not make.
+    expect((await upload(seatUser)).result).toHaveProperty('permissionError', expect.stringContaining('(shared_it_unavailable)'));
+    expect((await upload(staffUser, { audience: 'shared_it' })).result).toHaveProperty('permissionError', expect.stringContaining('(shared_it_unavailable)'));
     expect((await upload(staffUser)).row).toMatchObject({ audience: 'organization_private', is_client_visible: false });
     state.served = true;
   });
