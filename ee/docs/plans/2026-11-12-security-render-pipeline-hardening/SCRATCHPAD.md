@@ -347,3 +347,58 @@ For a live review, use an invoice and a sent quote filed before generation keys 
 | `NODE_OPTIONS=--max-old-space-size=16384 npm -w server run typecheck` | Passed. |
 
 Follow-up logs are in `/tmp/render-historical-review`.
+
+## Client invoice preview repair
+
+The default, paginated, unavailable-pagination and override previews all use `PreviewSheetFrame`. The template document builder and continuous preview use the same escaped style element and CSP. A pagination result with zero pages uses the caller's paper wrapper. The frame measures continuous content and the portal scales the paper inside its scroll pane.
+
+The portal payload and WASM view-model adapter carry the original stored image references through validation. `renderTemplateOnServer` resolves the logo binding and template image sources together under the viewer's principal. The stored-asset validator, document-view authorization and tenant-logo exemption apply at that boundary. The browser displays the resulting embedded images. Invoice access, template selection and component price selection follow the existing action paths.
+
+### Regression evidence
+
+- Private mount comparison against `bcaf3a72b41ca08f439ae9a3230dbde928a6df98`. `cd packages/billing && ../../node_modules/.bin/vitest run TemplateRenderer.paginated --maxWorkers=1` failed three fragment-path cases and passed the paginated control. `cd packages/client-portal && ../../node_modules/.bin/vitest run client-billing.invoicePreview -t 'keeps both stored SVG references'` failed at the second action with `layout.children.1.src: Invalid image source.` The comparison mounted the original renderer, portal action and server render helper privately.
+- Chrome 156.0.8078.47 mounted the production portal preview, template renderer, paper wrapper and iframe. The harness ran the real portal and rendering actions in-process with invoice, principal, authorization and storage fixtures. Eleven branding cases confirmed decoded images with nonzero natural and layout dimensions, including both stored SVGs together and both rasters. Chromium decoded the red logo and blue template image pixels and confirmed opaque raster pixels. The unavailable-asset scenarios confirmed the invoice stayed visible and omitted rejected images. Four layout cases covered the default, paginated, fallback and override modes. The narrow portal scrolled to the final invoice row.
+- The standalone browser checks confirmed `sandbox="allow-same-origin"` and the script-denying CSP in all four modes. The positive script marker executed and the preview marker stayed inert. Invoice CSS applied inside the frame, the surrounding computed color stayed unchanged, and the browser issued zero HTTP requests. The pagination PDF suite separately checks sandbox-only and CSP-only controls.
+- The asset fixture checks the intermediate references and document authorization arguments. Seven final-render cases cover count, downloaded bytes, encoded output, deduplication and deadline cancellation, including destruction of a storage stream that arrived after expiry. The arbitrary SVG data URI validation regression keeps that input outside the accepted AST policy.
+- Test harness corrections during verification addressed the pre-existing JSDOM style tag in the test environment, Chromium's serialization of undefined object fields and a timer race in the test fixture. The completed focused suites include those corrections. The standalone paginated case logged the expected Next cookie-scope warning and rendered with the default locale.
+- Prepare Human Review should open the authenticated client invoice with both stored SVG assets first. Then check the fallback paper wrapper and override isolation. The standalone harness used synthetic invoice, document and user fixtures. It did not exercise a deployed authenticated session. The existing Seattle reconciliation hold was engaged with `/run/user/1001/alga-render-repair-hold` to prevent publication from triggering an application rebuild. The application service was not operated during verification.
+
+### Verification commands
+
+| Command | Result |
+| --- | --- |
+| `npm -w @alga-psa/client-portal test -- --maxWorkers=2` | 890 passed in 134 files. |
+| `cd packages/client-portal && ../../node_modules/.bin/vitest run client-billing.invoicePreview ClientInvoicePreview --maxWorkers=2 --reporter=verbose` | 36 passed in four files, including 15 Chromium cases. |
+| `cd packages/billing && ../../node_modules/.bin/vitest run --maxWorkers=2 TemplateRenderer.paginated PreviewSheetFrame previewPagination.pdf templateActionValidation server-render.inlineImages templatePreviewImageInlining pdfDocumentImages inlineWorksheetImages schema.test server-render.test renderTemplateOnServer.ast.integration` | 48 passed in nine files selected by the package configuration. |
+| `npm -w @alga-psa/core test -- --maxWorkers=1 isolatedRendering safeFetch` | 109 passed in three files. |
+| `npm -w @alga-psa/documents test -- --maxWorkers=1 renderHtmlToPng` | 23 passed in two files. |
+| `cd server && ../node_modules/.bin/vitest run --project node generatedDocumentProvenance.db.test.ts` | 29 passed using a disposable database on workspace PostgreSQL. The suite used `DB_HOST=127.0.0.1 DB_PORT=5432 DB_USER_ADMIN=postgres` and the workspace password file. |
+| `NODE_OPTIONS=--max-old-space-size=12288 npm -w @alga-psa/billing run typecheck` | Exit 0, including tooling tests. |
+| `NODE_OPTIONS=--max-old-space-size=12288 npm -w @alga-psa/client-portal run typecheck` | Exit 0. |
+| `NODE_OPTIONS=--max-old-space-size=4096 node_modules/.bin/tsc --noEmit -p packages/core/tsconfig.json` | Exit 0. |
+| `NODE_OPTIONS=--max-old-space-size=16384 npm -w server run typecheck` | Exit 0. |
+| `NX_DAEMON=false npx nx build-deps server --parallel=3` | All 74 tasks completed, including 11 cache hits. |
+
+A Chromium fallback run with only the original `invoiceTemplates.ts` mounted also failed. It selected the 640px unframed document path when the paginator returned zero pages. The repaired run reached the paper wrapper and measured the full height.
+
+The full billing run included unrelated baseline failures. A private mount restored the starting revision's production modules. `cd packages/billing && ../../node_modules/.bin/vitest run --maxWorkers=1 quotePdfGenerationService.test pdfGenerationService.printSettings.test` reproduced four quote-PDF fixture assertions and one print-options assertion. The separate `pdfGenerationService.locale.test` selection reproduced the workspace `app_user` password error. The `previewPagination.bundle.test` fixture failed to locate the core renderer module from its temporary Webpack tree on the starting revision. Repeating the fixture with `TMPDIR` under the checkout's ignored `node_modules` moved the failure to the standalone Webpack bundle's runtime initialization. The production Turbopack build and Chromium pagination regressions use the normal package paths. The label suite rewrote the tracked paired-label PDF during verification. Its original bytes were restored.
+
+`npm -w @alga-psa/billing test -- --maxWorkers=2` exited 1 after 780.53 seconds. It passed 5,342 tests in 687 files, with six failed tests and two skipped tests across four failing files. The two skips were the cases blocked by setup in the Webpack fixture. Each of the four failing suites reproduced its failure against the starting revision. Full logs and the private baseline commands are under `/tmp/invoice-preview-repair`.
+
+### Offline application builds
+
+The executable revision is `e89f653fd3b7c7047fabd23976e12776afbd5d95`. Both builds use the prebuilt dependency graph and distinct private mount namespaces. The mounts mask the tenant secrets directory, provide separate ignored output directories, and turn off Next's build-cache persistence in the mounted config copy. The tracked config and secret permissions stay intact.
+
+```sh
+env USE_PREBUILT=true EDITION=community NEXT_PUBLIC_EDITION=community \
+  NEXT_DIST_DIR=.next/invoice-preview-repair-ce NEXT_BUILD_CPUS=1 RAYON_NUM_THREADS=3 TURBO_TASKS_WORKERS=3 \
+  NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS=--max-old-space-size=8192 npm -w server run build:turbo
+
+env USE_PREBUILT=true EDITION=ee NEXT_PUBLIC_EDITION=enterprise \
+  NEXT_DIST_DIR=.next/invoice-preview-repair-ee NEXT_BUILD_CPUS=1 RAYON_NUM_THREADS=3 TURBO_TASKS_WORKERS=3 \
+  NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS=--max-old-space-size=8192 npm -w server run build:enterprise:turbo
+```
+
+Next.js 16.4.6 Turbopack exited zero for both editions and generated 78 static pages each. Community compiled in 3.7 minutes and Enterprise in 4.7 minutes. The existing dynamic filesystem and tracing warnings matched the prior builds in count (19 for Community and 20 for Enterprise). The earlier Community build and interrupted Enterprise compile were superseded after the zero-page fallback was corrected. Final build logs are in `/tmp/invoice-preview-repair/final`.
+
+`node scripts/guard-ce-workflows-next-build.mjs --skip-build` passed with the Community output mounted privately at `server/.next`. `node scripts/guard-ee-workflows-next-build.mjs /tmp/invoice-preview-repair/final/ee-next/invoice-preview-repair-ee` passed. Both client bundles include the invoice preview frame. `git diff --check bcaf3a72b41ca08f439ae9a3230dbde928a6df98` passed after review of the scoped diff.

@@ -33,7 +33,7 @@
   },
   {
     "id": "T005",
-    "description": "DB-backed integration: renderTemplateAstHtmlDocument / quote PDF for a principal without access to a same-tenant document referencing /api/documents/view/<fileId> in an image node, and in a description text field, yields no base64 bytes for that file; an authorized principal still gets the inlined image; a cross-tenant file id is never resolved.",
+    "description": "DB-backed integration: renderTemplateAstHtmlDocument / quote PDF for a principal without access to a same-tenant document referencing /api/documents/view/<fileId> in an image node, and in a description text field, yields no base64 bytes for that file; an authorized principal still gets the inlined image; a cross-tenant file id is never resolved. The portal-to-render fixture preserves original references until final validation, passes the authenticated viewer to document authorization, and demonstrates both stored SVGs loading visibly in Chromium alongside raster and unavailable-asset cases.",
     "implemented": true,
     "featureIds": [
       "F003",
@@ -85,7 +85,7 @@
   },
   {
     "id": "T010",
-    "description": "Component test: PreviewSheetFrame renders its iframe with sandbox lacking allow-scripts and the preview HTML contains the CSP meta; injected script payload in a template does not execute in a JSDOM/Playwright preview; frame height measurement still works. The standalone Chromium pagination suite mounts the production component and checks a positive execution control, independent sandbox and CSP controls, page contents and measured frame height.",
+    "description": "Component test: PreviewSheetFrame renders its iframe with sandbox lacking allow-scripts and the preview HTML contains the CSP meta; injected script payload in a template does not execute in a JSDOM/Playwright preview; frame height measurement still works. The standalone Chromium pagination suite mounts the production component and checks a positive execution control, independent sandbox and CSP controls, page contents and measured frame height. TemplateRenderer and the portal Chromium harness also cover the continuous invoice, paginated success, unavailable pagination with its paper wrapper, and render override. Each keeps styles inside the frame and retains accessible content at narrow widths.",
     "implemented": true,
     "featureIds": [
       "F006",
@@ -104,7 +104,7 @@
   },
   {
     "id": "T012",
-    "description": "Unit: resolveRemoteAssets with N unique URLs enforces the count cap, aggregate byte cap (charged before base64) and total deadline with a stubbed slow/large fetchAsset; later assets become placeholders; peak retained bytes stay under budget; markdown/BlockNote document with hundreds of image URLs completes within the deadline. Same budgets are asserted on the PNG path in T018. The client invoice preview action also shares limits across the tenant logo and template image sources and charges repeated serialized output against the same budget.",
+    "description": "Unit: resolveRemoteAssets with N unique URLs enforces the count cap, aggregate byte cap (charged before base64) and total deadline with a stubbed slow/large fetchAsset; later assets become placeholders; peak retained bytes stay under budget; markdown/BlockNote document with hundreds of image URLs completes within the deadline. Same budgets are asserted on the PNG path in T018. The final invoice rendering action shares limits across the tenant logo and template image sources and charges repeated serialized output against the same budget.",
     "implemented": true,
     "featureIds": [
       "F011",
