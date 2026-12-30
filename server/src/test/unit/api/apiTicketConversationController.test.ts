@@ -51,7 +51,6 @@ const EXPECTED_HTTP_BY_CODE: Record<ConversationErrorCode, { status: number; api
   INVALID_CONVERSATION_MESSAGE: { status: 400, apiCode: 'VALIDATION_ERROR' },
   INVALID_CONVERSATION_DRAFT: { status: 400, apiCode: 'VALIDATION_ERROR' },
   CONVERSATION_DRAFT_CONFLICT: { status: 409, apiCode: 'CONFLICT' },
-  CONVERSATION_DRAFT_FILES_UNSUPPORTED: { status: 400, apiCode: 'VALIDATION_ERROR' },
   CONVERSATION_DRAFT_COMMENT_NOT_FOUND: { status: 404, apiCode: 'NOT_FOUND' },
 };
 

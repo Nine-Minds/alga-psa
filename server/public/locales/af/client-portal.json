@@ -1434,6 +1434,8 @@
       "invoiceData": "U het nie toegang tot die faktuurdata nie.",
       "billingData": "U het nie toegang tot die data vir rekeningadministrasie nie.",
       "settingsUpdate": "U het nie toestemming om hierdie instellings by te werk nie.",
+      "settingsRead": "U het nie toestemming om hierdie instellings te sien nie.",
+      "mspOnly": "Kliënteportaalkennisgewings kan slegs deur MSP-gebruikers bestuur word.",
       "billingSegment": "U het nie toegang tot daardie segment van die rekeningadministrasie nie.",
       "warrantyReport": "Toegang geweier: Die waarborgverslag is nie vir u rekening geaktiveer nie.",
       "auditReport": "Toegang geweier: Die vestigingsouditverslag is nie vir u rekening geaktiveer nie.",
