@@ -2959,6 +2959,7 @@
         "billing_layout": "gekozen indeling",
         "contract_template": "oorspronkelijk contractsjabloon",
         "refund_origin": "koppeling met de online terugbetaling",
+        "tax_provider": "gegevens van de externe dienst voor belastingberekening",
         "prepaid_origin": "koppeling met de aankoop van vooruitbetaalde uren",
         "pricing_snapshot": "opgeslagen prijsberekening",
         "adjustment_source": "koppeling met de aangepaste regel",
