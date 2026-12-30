@@ -14,6 +14,8 @@ export const SERVER_MAINTENANCE_JOBS = {
   // Expires resumable document uploads past their expiry and aborts their provider write sessions.
   expireDocumentUploadSessions: 'expire-document-upload-sessions',
   recoverCommentPublications: 'recover-comment-publications',
+  // Removes abandoned conversation uploads and unsent publication copies past their retention window.
+  conversationFileCleanup: 'conversation-file-cleanup',
   // Deletes the artifacts of tenant data exports past their 7-day expiry and marks the row expired.
   tenantExportRetention: 'tenant-export-retention',
   createNextTimePeriods: 'create-next-time-periods',
