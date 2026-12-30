@@ -20,6 +20,10 @@ import YAML from 'yaml';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const MIGRATION = '20261228120000_backfill_mcp_event_subscribe_permission.cjs';
+const EMAIL_CONVERSATION_MIGRATIONS = [
+  '20261230002000_create_email_conversation_outbound_routes.cjs',
+  '20261230002100_add_email_conversation_resend_correlation.cjs',
+];
 const CONTRIBUTED = [
   'mcp_event:subscribe',
   'service_principal:create',
@@ -160,22 +164,28 @@ describe('setup images', () => {
       assert.deepEqual(contributedIn(path.join(app, 'server/combined-migrations')), CONTRIBUTED);
       const migrations = path.join(app, 'server/combined-migrations');
       const community = path.join(app, 'server/migrations');
-      for (const filename of [
-        '20261230002000_create_email_conversation_outbound_routes.cjs',
-        '20261230002100_add_email_conversation_resend_correlation.cjs',
-      ]) {
+      for (const filename of EMAIL_CONVERSATION_MIGRATIONS) {
         const migration = require(path.join(migrations, filename));
         assert.equal(typeof migration.up, 'function');
         assert.equal(typeof migration.down, 'function');
         assert.equal(existsSync(path.join(community, filename)), false);
       }
-      assert.equal(existsSync(path.join(community, 'utils/ensureEmailConversationIndex.cjs')), false);
       assert.deepEqual(contributedIn(community), []);
     });
   }
 });
 
 describe('other Enterprise layouts', () => {
+  test('loads checkout migrations directly with helpers from the base migration tree', () => {
+    const enterprise = path.join(REPO_ROOT, 'ee/server/migrations');
+    assert.equal(existsSync(path.join(enterprise, 'utils')), false);
+    for (const filename of EMAIL_CONVERSATION_MIGRATIONS) {
+      const migration = require(path.join(enterprise, filename));
+      assert.equal(typeof migration.up, 'function');
+      assert.equal(typeof migration.down, 'function');
+    }
+  });
+
   test('scripts/merge-migrations.sh', () => {
     const app = newApp();
     const migrations = path.join(app, 'migrations');

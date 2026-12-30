@@ -3,7 +3,9 @@ const { ensureTenantDistribution, hasConstraint } = require(require.resolve('./u
   paths: [__dirname, resolve(__dirname, '../../../server/migrations')],
 }));
 
-const { ensureEmailConversationIndex } = require('./utils/ensureEmailConversationIndex.cjs');
+const { ensureDistributedConcurrentIndex } = require(require.resolve('./utils/ensureDistributedConcurrentIndex.cjs', {
+  paths: [__dirname, resolve(__dirname, '../../../server/migrations')],
+}));
 
 const ROUTES = 'email_conversation_outbound_routes';
 const OPERATIONS = 'email_conversation_send_operations';
@@ -22,20 +24,20 @@ exports.up = async function up(knex) {
   await knex.raw('ALTER TABLE ?? ADD COLUMN IF NOT EXISTS failure_code text', [OPERATIONS]);
 
   // PostgreSQL accepts these non-partial unique indexes as FK targets.
-  await ensureEmailConversationIndex(knex, CHANNELS, CHANNEL_KEY, `
+  await ensureDistributedConcurrentIndex(knex, CHANNELS, CHANNEL_KEY, `
     CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS ${CHANNEL_KEY}
       ON ${CHANNELS} (tenant, conversation_id, mailbox_id)
   `);
-  await ensureEmailConversationIndex(knex, OPERATIONS, OPERATION_KEY, `
+  await ensureDistributedConcurrentIndex(knex, OPERATIONS, OPERATION_KEY, `
     CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS ${OPERATION_KEY}
       ON ${OPERATIONS} (tenant, operation_id, conversation_id)
   `);
-  await ensureEmailConversationIndex(knex, OPERATIONS, PENDING_INDEX, `
+  await ensureDistributedConcurrentIndex(knex, OPERATIONS, PENDING_INDEX, `
     CREATE INDEX CONCURRENTLY IF NOT EXISTS ${PENDING_INDEX}
       ON ${OPERATIONS} (tenant, updated_at, operation_id)
       WHERE state = 'pending'
   `);
-  await ensureEmailConversationIndex(knex, OPERATIONS, SENDING_INDEX, `
+  await ensureDistributedConcurrentIndex(knex, OPERATIONS, SENDING_INDEX, `
     CREATE INDEX CONCURRENTLY IF NOT EXISTS ${SENDING_INDEX}
       ON ${OPERATIONS} (tenant, conversation_id, updated_at)
       WHERE state = 'sending'

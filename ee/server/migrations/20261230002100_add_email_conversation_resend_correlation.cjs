@@ -1,4 +1,7 @@
-const { ensureEmailConversationIndex } = require('./utils/ensureEmailConversationIndex.cjs');
+const { resolve } = require('node:path');
+const { ensureDistributedConcurrentIndex } = require(require.resolve('./utils/ensureDistributedConcurrentIndex.cjs', {
+  paths: [__dirname, resolve(__dirname, '../../../server/migrations')],
+}));
 
 const TABLE = 'email_conversation_send_operations';
 const RECEIPT_KEY = 'email_conversation_resend_receipt_key';
@@ -13,11 +16,11 @@ exports.up = async function up(knex) {
       ADD COLUMN IF NOT EXISTS resend_email_id text,
       ADD COLUMN IF NOT EXISTS resend_wire_check_at timestamptz
   `, [TABLE]);
-  await ensureEmailConversationIndex(knex, TABLE, RECEIPT_KEY, `
+  await ensureDistributedConcurrentIndex(knex, TABLE, RECEIPT_KEY, `
     CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS ${RECEIPT_KEY}
       ON ${TABLE} (tenant, resend_provider_id, resend_email_id)
   `);
-  await ensureEmailConversationIndex(knex, TABLE, DUE_INDEX, `
+  await ensureDistributedConcurrentIndex(knex, TABLE, DUE_INDEX, `
     CREATE INDEX CONCURRENTLY IF NOT EXISTS ${DUE_INDEX}
       ON ${TABLE} (tenant, resend_wire_check_at)
       WHERE resend_wire_check_at IS NOT NULL

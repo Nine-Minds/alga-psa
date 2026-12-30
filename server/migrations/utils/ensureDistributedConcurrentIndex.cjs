@@ -1,9 +1,7 @@
-const { resolve } = require('node:path');
-const migrationUtils = { paths: [__dirname, resolve(__dirname, '../../../../server/migrations/utils')] };
-const { ensureConcurrentIndex } = require(require.resolve('./ensureConcurrentIndex.cjs', migrationUtils));
-const { hasCitus, isDistributed } = require(require.resolve('./citusDistribution.cjs', migrationUtils));
+const { ensureConcurrentIndex } = require('./ensureConcurrentIndex.cjs');
+const { hasCitus, isDistributed } = require('./citusDistribution.cjs');
 
-async function ensureEmailConversationIndex(knex, table, index, createSql) {
+async function ensureDistributedConcurrentIndex(knex, table, index, createSql) {
   if (await hasCitus(knex) && await isDistributed(knex, table)) {
     const { rows: [local] } = await knex.raw(
       'SELECT indisvalid FROM pg_index WHERE indexrelid = to_regclass(?)', [index]
@@ -31,4 +29,4 @@ async function ensureEmailConversationIndex(knex, table, index, createSql) {
   await ensureConcurrentIndex(knex, index, createSql);
 }
 
-module.exports = { ensureEmailConversationIndex };
+module.exports = { ensureDistributedConcurrentIndex };
