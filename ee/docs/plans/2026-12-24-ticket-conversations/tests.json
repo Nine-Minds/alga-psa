@@ -187,7 +187,7 @@
   {
     "id": "T020",
     "description": "Migrated database: share into the main stream and into a conversation; only chosen files copy; source edits do not propagate; a reader without source access sees no origin; an existing draft is protected",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F046",
       "F047",

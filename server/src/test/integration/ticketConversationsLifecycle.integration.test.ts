@@ -48,7 +48,7 @@ const { deleteTenantData, removeTenantConversationFileObjects } = await import(
 /** One row of each conversation table, owned by the given conversation's tenant. */
 const CONVERSATION_TABLES = [
   'conversations', 'conversation_message_publications', 'conversation_message_events', 'conversation_participants',
-  'conversation_drafts', 'conversation_notification_deliveries', 'conversation_file_publications', 'conversation_files',
+  'conversation_drafts', 'conversation_lineage', 'conversation_notification_deliveries', 'conversation_file_publications', 'conversation_files',
 ] as const;
 
 const MIGRATIONS = [
@@ -62,6 +62,7 @@ const MIGRATIONS = [
   '20261228031800_create_conversation_drafts',
   '20261228040000_create_conversation_notification_deliveries',
   '20261228040100_index_conversation_notification_work',
+  '20261229194500_create_conversation_lineage',
 ];
 /** The file tables come from a migration of their own, outside MIGRATIONS. */
 const MIGRATED_TABLES = CONVERSATION_TABLES.filter((table) => !table.startsWith('conversation_file'));
@@ -175,6 +176,12 @@ async function seedTicket(tenant: string, clientId: string) {
     tenant, draft_id: randomUUID(), owner_type: 'ticket', owner_id: ticketId, conversation_id: conversationId,
     author_id: named.created_by, revision: 1, content: 'Private draft', created_at: now, updated_at: now,
   })));
+  const main = await db('comment_threads').where({ tenant, thread_id: mainThread }).first('root_comment_id');
+  await db('conversation_lineage').insert({
+    tenant, ticket_id: ticketId, destination_comment_id: root_comment_id, destination_conversation_id: named.conversation_id,
+    source_comment_id: main.root_comment_id, source_conversation_id: null, source_revision: now,
+    source_content_hash: 'e'.repeat(64), file_operation_id: operationId, created_at: now,
+  });
   return { tenant, ticketId, conversationId: named.conversation_id, mainThread, namedThread, operationId, commentId: root_comment_id, file };
 }
 
@@ -334,7 +341,7 @@ describe('conversation tables across tenant and ticket lifecycle', () => {
     const result = await deleteTenantData(mine.tenant, randomUUID());
 
     expect(result, JSON.stringify(result)).toMatchObject({ success: true });
-    for (const table of ['tenants', 'conversation_files', 'conversation_file_publications', 'file_upload_sessions']) {
+    for (const table of ['tenants', 'conversation_files', 'conversation_file_publications', 'conversation_lineage', 'file_upload_sessions']) {
       expect(await db(table).where({ tenant: mine.tenant }), table).toEqual([]);
     }
     expect(store.removed).not.toContain(neighbour.file.path);
@@ -397,6 +404,11 @@ describe('conversation tables across tenant and ticket lifecycle', () => {
     }
     expect(exported.tables.conversation_drafts.map((draft: { conversation_id: string | null }) => draft.conversation_id))
       .toEqual(expect.arrayContaining([null, seeded.conversationId]));
+    expect(exported.tables.conversation_lineage[0]).toMatchObject({
+      ticket_id: seeded.ticketId, destination_comment_id: seeded.commentId,
+      destination_conversation_id: seeded.conversationId, source_conversation_id: null,
+      source_content_hash: 'e'.repeat(64),
+    });
     expect(exported.tables.conversations[0].conversation_id).toBe(seeded.conversationId);
     expect(exported.tables.conversation_message_publications[0].operation_id).toBe(seeded.operationId);
     expect(exported.tables.conversation_file_publications[0].operation_id).toBe(seeded.operationId);
@@ -521,7 +533,7 @@ describe('conversation migrations', () => {
 
   it('re-run cleanly, refuse to discard rows, and reverse once the rows are gone', async () => {
     const migrations = load();
-    const [create, column, , , receipts, eventsTable, participantsTable, drafts, notificationDeliveries] = migrations;
+    const [create, column, , , receipts, eventsTable, participantsTable, drafts, notificationDeliveries, , lineage] = migrations;
     const up = async () => { for (const migration of migrations) await migration.up(db); };
     await up();
 
@@ -529,6 +541,7 @@ describe('conversation migrations', () => {
     await seedTicket(tenant, clientId);
     await expect(column.down(db)).rejects.toThrow('Cannot discard retained comment thread conversation membership');
     await expect(create.down(db)).rejects.toThrow('Cannot discard retained conversations rows');
+    await expect(lineage.down(db)).rejects.toThrow('Cannot discard retained conversation lineage');
     await expect(drafts.down(db)).rejects.toThrow('Cannot discard retained conversation_drafts rows');
     await expect(receipts.down(db)).rejects.toThrow('Cannot discard retained conversation_message_publications rows');
     await expect(eventsTable.down(db)).rejects.toThrow('Cannot discard retained conversation_message_events rows');
