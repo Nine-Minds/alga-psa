@@ -242,6 +242,7 @@ const Pagination = ({
 
                     <div
                         className="mr-3 inline-flex flex-wrap items-center gap-1.5 rounded-lg"
+                        data-page-buttons=""
                         aria-label={t('pagination.ariaLabel', 'Pagination')}
                     >
                         <button 

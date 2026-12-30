@@ -4,6 +4,7 @@ import React from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { AutomationProps } from '../ui-reflection/types';
 import { type LucideIcon, ChevronDown } from 'lucide-react';
+import { useCardOfTab } from './useTableCard';
 
 // LEVERAGE: pattern duplicate-tabs-components — Radix-based twin of Tabs.tsx (hand-rolled) with the same default underline look but a data-driven API; ~32 vs ~21 consumers split along package-extraction lines. Consolidate to a single tabs layer.
 
@@ -112,6 +113,8 @@ export const CustomTabs = ({
   // Use controlled value if provided, otherwise use internal state
   const value = isControlled ? controlledValue : internalValue;
   const setValue = isControlled ? undefined : setInternalValue;
+  const rootRef = React.useRef<HTMLDivElement>(null);
+  useCardOfTab(rootRef, value);
   const generatedId = React.useId();
   const prefix = React.useMemo(() => idPrefix || `tabs-${generatedId}`, [idPrefix, generatedId]);
 
@@ -192,6 +195,7 @@ export const CustomTabs = ({
 
   return (
     <Tabs.Root 
+      ref={rootRef}
       className={`${defaultRootClass} ${tabStyles?.root || ''}`} 
       value={value}
       orientation={orientation}

@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { Card } from '@alga-psa/ui/components/Card';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import type { ColumnDefinition } from '@alga-psa/types';
@@ -77,7 +78,7 @@ export default function ClientChecklistsTab({ clientId }: ClientChecklistsTabPro
   ];
 
   return (
-    <div className="bg-white p-6 rounded-lg shadow-sm space-y-3">
+    <Card className="p-6 space-y-3">
       <p className="text-sm text-gray-600">
         {t('clientDetails.checklists.description', {
           defaultValue: 'Checklist templates that are only offered on this client\'s tickets. Edit them in Settings > Ticketing > Checklist templates.',
@@ -90,6 +91,6 @@ export default function ClientChecklistsTab({ clientId }: ClientChecklistsTabPro
       ) : (
         <DataTable id="client-checklists-table" data={templates} columns={columns} pagination={false} />
       )}
-    </div>
+    </Card>
   );
 }

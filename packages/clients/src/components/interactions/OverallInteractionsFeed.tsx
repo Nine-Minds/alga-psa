@@ -17,6 +17,7 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import ClientAvatar from '@alga-psa/ui/components/ClientAvatar';
 import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { ListCard } from '@alga-psa/ui/components/ListToolbar';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import {
   clientFilter,
@@ -502,8 +503,8 @@ export default function OverallInteractionsFeed({
   );
 
   return (
-    <section className="overflow-hidden rounded-lg bg-[rgb(var(--color-card))] shadow" id="overall-interactions-feed" aria-label={t('interactions.overall.title', { defaultValue: 'Recent interactions' })}>
-      <div className="border-b border-[rgb(var(--color-border-200))] p-4">
+    <ListCard role="region" className="overflow-hidden" id="overall-interactions-feed" aria-label={t('interactions.overall.title', { defaultValue: 'Recent interactions' })}>
+      <div className="border-b border-[rgb(var(--color-border-200))] p-4" data-list-toolbar>
         <ListFilterToolbar
           controller={list}
           end={
@@ -567,6 +568,6 @@ export default function OverallInteractionsFeed({
           refreshInteractions();
         }}
       />
-    </section>
+    </ListCard>
   );
 }

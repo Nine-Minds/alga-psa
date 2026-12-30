@@ -240,18 +240,21 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
     {
       title: t('spendByProfile.columns.net', { defaultValue: 'Net' }),
       dataIndex: 'netAmount',
+      kind: 'number',
       keep: 4,
       render: (value) => money(Number(value)),
     },
     {
       title: t('spendByProfile.columns.tax', { defaultValue: 'Tax' }),
       dataIndex: 'taxAmount',
+      kind: 'number',
       keep: 5,
       render: (value) => money(Number(value)),
     },
     {
       title: t('spendByProfile.columns.total', { defaultValue: 'Total' }),
       dataIndex: 'total',
+      kind: 'number',
       keep: 1,
       render: (value, row) => (
         <div>
@@ -395,7 +398,7 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
           </p>
         </div>
         )}
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-wrap items-end gap-3" data-action-row>
           {hosted ? null : (
           <>
           <div>

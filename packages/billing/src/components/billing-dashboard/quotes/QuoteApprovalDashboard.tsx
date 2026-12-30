@@ -163,6 +163,7 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
     {
       title: t('common.columns.quoteNumber', { defaultValue: 'Quote #' }),
       dataIndex: 'display_quote_number' as const,
+      kind: 'identifier',
       render: (value: string | null | undefined) => value || '—',
     },
     {
@@ -180,24 +181,28 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
     {
       title: t('common.columns.amount', { defaultValue: 'Amount' }),
       dataIndex: 'total_amount',
+      kind: 'number',
       keep: 2,
       render: (value: number, record) => formatCurrency(Number(value ?? 0) / 100, record.currency_code || 'USD'),
     },
     {
       title: t('common.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
       keep: 4,
       render: (value: string | null | undefined) => <QuoteStatusBadge status={(value || 'draft') as QuoteStatus} />,
     },
     {
       title: t('common.columns.quoteDate', { defaultValue: 'Quote date' }),
       dataIndex: 'quote_date',
+      kind: 'date',
       keep: 6,
       render: (value: string | null | undefined) => value ? formatCalendarDate(value) : '—',
     },
     {
       title: t('common.columns.validUntil', { defaultValue: 'Valid until' }),
       dataIndex: 'valid_until',
+      kind: 'date',
       keep: 5,
       render: (value: string | null | undefined) => value ? formatCalendarDate(value) : '—',
     },

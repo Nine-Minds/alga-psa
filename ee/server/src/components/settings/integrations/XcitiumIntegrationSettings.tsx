@@ -129,7 +129,9 @@ export default function XcitiumIntegrationSettings({ onConnectionChange }: { onC
     },
     {
       title: t('integrations.rmm.xcitium.actionsColumn', { defaultValue: 'Actions' }),
-      dataIndex: 'mapping_id', keep: 'always', minWidth: '170px', sortable: false,
+      dataIndex: 'mapping_id', keep: 'always', sortable: false,
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '220px',
       render: (_value, mapping) => <Button id={`xcitium-sync-${mapping.mapping_id}`} type="button" variant="outline" size="sm"
         disabled={!canReadApi} onClick={() => {
           setError(null); setMessage(null); setImportMapping(mapping);

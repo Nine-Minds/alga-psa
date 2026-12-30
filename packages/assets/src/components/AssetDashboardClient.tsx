@@ -1099,7 +1099,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
       keep: 'always',
       title: t('assetDashboardClient.table.name', { defaultValue: 'Name' }),
       render: (_value: unknown, record: Asset) => (
-        <div className="max-w-[240px] truncate" title={record.name}>
+        <div className="truncate" title={record.name}>
           <button
             type="button"
             className="font-medium text-primary-600 hover:text-primary-700 hover:underline transition-colors block w-full truncate text-left"
@@ -1134,6 +1134,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
     },
     agent: {
       dataIndex: 'agent_status',
+      kind: 'status',
       keep: 2,
       title: t('assetDashboardClient.table.agent', { defaultValue: 'Agent' }),
       render: (_: unknown, record: Asset) => <AssetAgentCell asset={record} now={Date.now()} />
@@ -1156,6 +1157,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
     },
     asset_tag: {
       dataIndex: 'asset_tag',
+      kind: 'identifier',
       keep: 10,
       title: t('assetDashboardClient.table.tag', { defaultValue: 'Tag' }),
       render: (value: unknown) => (
@@ -1188,6 +1190,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
     },
     status: {
       dataIndex: 'status',
+      kind: 'status',
       keep: 3,
       title: t('assetDashboardClient.table.status', { defaultValue: 'Status' }),
       render: (value: unknown) => {
@@ -1207,6 +1210,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
     },
     agent_status: {
       dataIndex: 'agent_status',
+      kind: 'status',
       keep: 2,
       title: t('assetDashboardClient.table.agent', { defaultValue: 'Agent' }),
       render: (_: unknown, record: Asset) => {
@@ -1292,6 +1296,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
     },
     due: {
       dataIndex: 'due',
+      kind: 'date',
       keep: 5,
       title: t('assetDashboardClient.table.due', { defaultValue: 'Due' }),
       sortable: false,
@@ -1760,6 +1765,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
             id="asset-table"
             {...list.table}
             columns={columns}
+            cellsLoading={list.loading}
             pagination
             onRowClick={(asset) => openAssetRecordPage(asset.asset_id)}
             columnSizing={columnSizing}

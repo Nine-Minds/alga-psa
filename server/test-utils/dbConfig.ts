@@ -516,9 +516,9 @@ async function ensureAppRole(admin: Knex, appUser: string, appPassword: string):
 }
 
 /**
- * For suites that create and migrate their own database instead of using
- * createTestDbConnection. Roles belong to the whole server, so without this
- * such a suite passes only when an earlier one has already created the role.
+ * Ensure the app role (DB_USER_SERVER, default app_user) exists on the server behind `admin`. Suites that build
+ * their own database and run migrations directly, instead of through createTestDbConnection, must call this
+ * first: the first migration GRANTs to that role, and on a fresh CI Postgres nothing else may have created it yet.
  */
 export async function ensureTestAppRole(admin: Knex): Promise<void> {
   const appUser = process.env.DB_USER_SERVER || 'app_user';

@@ -228,6 +228,7 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
       {
         title: t('softwareInventoryTab.table.installDate', { defaultValue: 'Install date' }),
         dataIndex: 'install_date',
+        kind: 'date',
         keep: 3,
         sortable: false,
         // A DATE column has no time of day: format the calendar day itself, so
@@ -244,6 +245,8 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
       title: t('softwareInventoryTab.table.actions', { defaultValue: 'Actions' }),
       dataIndex: 'software_id',
       keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '200px',
       sortable: false,
       render: (_value: string, record: Row) => (
         <div className="flex items-center gap-2">
@@ -285,7 +288,7 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
         )}
       </CardHeader>
       <CardContent>
-        <ListFilterToolbar controller={list} className="mb-4" />
+        <ListFilterToolbar controller={list} className="mb-head" />
 
         {error && (
           <p id="asset-software-error" className="mb-4 text-sm text-red-600 dark:text-red-400">{error}</p>
