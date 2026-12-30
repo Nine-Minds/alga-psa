@@ -42,6 +42,14 @@ describe('preview polyfill lookup in a production bundle', () => {
     writeFileSync(entry, ts.transpileModule(source, {
       compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
     }).outputText);
+    const isolatedRendering = path.resolve(__dirname, '../../core/src/lib/rendering/isolatedRendering.ts');
+    const transpileLoader = path.join(buildRoot, 'typescript.cjs');
+    writeFileSync(transpileLoader, `
+      const ts = require(${JSON.stringify(nodeRequire.resolve('typescript'))});
+      module.exports = source => ts.transpileModule(source, {
+        compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+      }).outputText;
+    `);
     const unusedDependencies = path.join(buildRoot, 'unused.cjs');
     writeFileSync(unusedDependencies, 'module.exports = {};');
     const configuration: Configuration = {
@@ -49,16 +57,31 @@ describe('preview polyfill lookup in a production bundle', () => {
       target: 'node',
       context: buildRoot,
       entry,
+      resolve: {
+        alias: { '@alga-psa/core/rendering/isolatedRendering$': isolatedRendering },
+        extensions: ['.ts', '.js', '.json'],
+      },
       // Next compiles application modules as javascript/auto; native .mjs
       // parsing skips webpack's CommonJS/createRequire rewriting entirely.
-      module: { rules: [{ test: /preview\.mjs$/, type: 'javascript/auto' }] },
+      module: { rules: [
+        { test: /preview\.mjs$/, type: 'javascript/auto' },
+        { test: /\.ts$/, type: 'javascript/auto', use: transpileLoader },
+      ] },
       output: { path: buildRoot, filename: 'preview.cjs', library: { type: 'commonjs2' } },
       optimization: { minimize: false },
-      // Keep the browser/rendering dependencies outside this resolver test;
-      // pagedjs stays external exactly as it does in server/next.config.mjs.
-      externals: [({ request }, callback) => {
+      // Stub the preview's local collaborators. Include the core renderer's
+      // source and resolve its installed packages from the workspace.
+      externals: [({ context, request }, callback) => {
         if (request === 'pagedjs') return callback(null, 'commonjs pagedjs');
-        if (request === '@alga-psa/core/rendering/isolatedRendering' || request?.startsWith('.')) return callback(null, `commonjs ${unusedDependencies}`);
+        if (context === path.dirname(entry) && request?.startsWith('.')) return callback(null, `commonjs ${unusedDependencies}`);
+        if (request && !request.startsWith('.') && !request.startsWith('/') &&
+            !request.startsWith('node:') && request !== '@alga-psa/core/rendering/isolatedRendering') {
+          try {
+            return callback(null, `commonjs ${nodeRequire.resolve(request)}`);
+          } catch (error) {
+            return callback(error as Error);
+          }
+        }
         callback();
       }],
     };
