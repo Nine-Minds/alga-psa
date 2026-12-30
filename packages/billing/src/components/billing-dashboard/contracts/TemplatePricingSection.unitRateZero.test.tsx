@@ -1,6 +1,8 @@
 /**
  * @vitest-environment jsdom
  */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -12,7 +14,9 @@ const saveMock = vi.hoisted(() => vi.fn());
 // read from the wrong namespace falls back to English and fails the assertion.
 vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
   const resources: Record<string, any> = {
-    'msp/contract-lines': (await import('../../../../../../server/public/locales/de/msp/contract-lines.json')).default,
+    'msp/contract-lines': JSON.parse(
+      readFileSync(resolve(__dirname, '../../../../../../server/public/locales/de/msp/contract-lines.json'), 'utf8'),
+    ),
   };
   const translators = new Map<string, (key: string, options?: any) => string>();
   const translator = (namespace: string) => {
