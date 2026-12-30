@@ -158,7 +158,7 @@ function AdjustmentEntry({
           onClick={() => {
             if (!checkingDiscovery) void refreshDiscovery(onOpen ?? setOpenedDiscovery);
           }}>
-          {t('payments.adjustments.title', { defaultValue: 'Refund or Issue Credit' })}
+          {t('payments.adjustments.title', { defaultValue: 'Refund or issue credit' })}
         </Button>
       )}
       {!onOpen && <AlgaPayAdjustmentDialog

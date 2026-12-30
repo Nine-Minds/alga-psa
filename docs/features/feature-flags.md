@@ -343,7 +343,7 @@ Controls access to the AlgaPay payment connection and collection integration acr
 
 #### `alga-pay-adjustments`
 
-The MSP invoice payment timeline and Billing → Payments → Collections share a **Refund or Issue Credit** dialog. It previews and confirms ordinary refunds, non-expiring credit, split adjustments, and refunds that restore an amount due. The receipt shows reserved and fulfilled effects from the adjustment ledger.
+The MSP invoice payment timeline and Billing → Payments → Collections share a **Refund or issue credit** dialog. It previews and confirms ordinary refunds, non-expiring credit, split adjustments, and refunds that restore an amount due. The receipt shows reserved and fulfilled effects from the adjustment ledger.
 
 The dialog requires a resolved, enabled `alga-pay` flag and server admission under the existing `alga-pay-adjustments` decision. Admission defaults to closed. Missing or unavailable server evaluations and `DISABLE_FEATURE_FLAGS=true` close admission. When admission is closed, both surfaces retain the existing permission-gated refund dialog. If the eligibility check fails to load, retry it from the same screen. When `alga-pay` is off or unresolved, the surfaces expose no new adjustment controls. Discovery, quote, and submission enforce staff permissions and source scope. Cash requires `algapay:refund`, credit requires `credit:create`, and split requires both.
 

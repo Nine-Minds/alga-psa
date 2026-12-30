@@ -1,25 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import en from '../../../../../server/public/locales/en/msp/billing.json';
-import af from '../../../../../server/public/locales/af/msp/billing.json';
-import de from '../../../../../server/public/locales/de/msp/billing.json';
-import es from '../../../../../server/public/locales/es/msp/billing.json';
-import fr from '../../../../../server/public/locales/fr/msp/billing.json';
-import it from '../../../../../server/public/locales/it/msp/billing.json';
-import nl from '../../../../../server/public/locales/nl/msp/billing.json';
-import pl from '../../../../../server/public/locales/pl/msp/billing.json';
-import pt from '../../../../../server/public/locales/pt/msp/billing.json';
-import sv from '../../../../../server/public/locales/sv/msp/billing.json';
 import { AlgaPayInvoiceTimelinePanel } from '../../../src/components/billing-dashboard/invoicing/AlgaPayInvoiceTimelinePanel';
 import { AlgaPayCollectionsPanel } from '../../../src/components/billing-dashboard/payments/AlgaPayCollectionsPanel';
 import type { AlgaPayCollectionItem, AlgaPayOperationsOverview } from '../../../src/services/algapay/operationsReadModel';
 
 const params = new URLSearchParams(location.search);
-const resources = {
-  af: ['af-ZA', af], de: ['de-DE', de], en: ['en-US', en], es: ['es-ES', es], fr: ['fr-FR', fr],
-  it: ['it-IT', it], nl: ['nl-NL', nl], pl: ['pl-PL', pl], pt: ['pt-BR', pt], sv: ['sv-SE', sv],
-} as const;
-const [locale, dict] = resources[params.get('locale') as keyof typeof resources] ?? resources.en;
+declare const __S28_BILLING_LOCALES__: Record<string, readonly [string, Record<string, unknown>]>;
+const resources = __S28_BILLING_LOCALES__;
+const [locale, dict] = resources[params.get('locale') ?? 'en'] ?? resources.en;
 document.documentElement.lang = locale;
 const currency = params.get('currency') ?? 'USD';
 const invoiceId = '11111111-1111-4111-8111-111111111111';

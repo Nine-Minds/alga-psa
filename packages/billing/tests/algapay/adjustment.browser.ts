@@ -3,7 +3,7 @@ import { chromium, expect as browserExpect, type Browser, type Page } from '@pla
 import { build, type Plugin } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import billing from '../../vitest.config';
 import { calculateAdjustmentQuote, calculateSettlementCapacity, type AdjustmentQuoteState } from '../../src/services/algapay/adjustmentQuoteCalculation';
@@ -27,16 +27,48 @@ const fixtureSeams: Plugin = {
   },
 };
 
+const translatedLocales = [
+  ['af', 'af-ZA'], ['de', 'de-DE'], ['es', 'es-ES'], ['it', 'it-IT'],
+  ['nl', 'nl-NL'], ['pl', 'pl-PL'], ['pt', 'pt-BR'], ['sv', 'sv-SE'],
+] as const;
+
+type BillingLocale = {
+  payments: {
+    adjustments: Record<
+      'amountDue' | 'awaitingReceipt' | 'confirmRepayment' | 'eligibleAmount' | 'gross' | 'preview' | 'reason'
+      | 'receipt' | 'recoverDraft' | 'recoveryUsesOriginalKey' | 'refreshReceipt' | 'repaymentConfirmation'
+      | 'repaymentDue' | 'repaymentWarning' | 'retryRepayment' | 'retryRequest' | 'staleQuote' | 'title' | 'uncertain',
+      string
+    > & {
+      mode: Record<'credit' | 'refund' | 'repayment' | 'split', string>;
+      outcome: { pending: string };
+    };
+  };
+};
+
+const localeFiles = [['en', 'en-US'], ['fr', 'fr-FR'], ...translatedLocales] as const;
+let localeResources: Record<(typeof localeFiles)[number][0], readonly [string, BillingLocale]>;
+
 let browser: Browser;
 let javascript: string;
 beforeAll(async () => {
+  const entries = await Promise.all(localeFiles.map(async ([code, locale]) => {
+    const file = new URL(`../../../../server/public/locales/${code}/msp/billing.json`, import.meta.url);
+    const dictionary: BillingLocale = JSON.parse(await readFile(file, 'utf8'));
+    return [code, [locale, dictionary]] as const;
+  }));
+  localeResources = Object.fromEntries(entries) as typeof localeResources;
+
   const result = await build({
     configFile: false,
     logLevel: 'error',
     resolve: billing.resolve,
     plugins: [fixtureSeams],
     esbuild: { jsx: 'automatic', jsxDev: false },
-    define: { 'process.env.NODE_ENV': JSON.stringify('production') },
+    define: {
+      'process.env.NODE_ENV': JSON.stringify('production'),
+      __S28_BILLING_LOCALES__: JSON.stringify(localeResources),
+    },
     build: {
       write: false,
       minify: false,
@@ -388,7 +420,7 @@ async function mount(options: {
   };
 }
 
-async function open(page: Page, title = 'Refund or Issue Credit') {
+async function open(page: Page, title = 'Refund or issue credit') {
   await page.getByRole('button', { name: title === 'Adjustment receipt' ? /^Adjustment receipt/ : title, exact: true }).click();
   return page.getByRole('dialog', { name: title });
 }
@@ -494,7 +526,7 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
           surface, locale: german ? 'de' : 'en', failInitialDiscovery: phase === 'initial' ? 'typed' : undefined,
         });
         const { page, calls } = fixture;
-        const title = german ? 'Rückerstattung oder Kontoguthaben' : 'Refund or Issue Credit';
+        const title = german ? 'Rückerstattung oder Kontoguthaben' : 'Refund or issue credit';
         const action = page.getByRole('button', { name: title, exact: true });
         const legacy = page.getByRole('button', { name: surface === 'invoice' ? 'Issue refund' : 'Refund', exact: true });
         const retry = page.getByRole('button', { name: german ? 'Zahlung erneut prüfen' : 'Retry payment eligibility check' });
@@ -554,7 +586,7 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
         await browserExpect(page.getByRole('dialog', { name: 'Issue AlgaPay refund' })).toBeVisible();
         if (gate === 'closed') await capture(page, surface, 'legacy-refund');
       }
-      await browserExpect(page.getByRole('button', { name: 'Refund or Issue Credit' })).toHaveCount(0);
+      await browserExpect(page.getByRole('button', { name: 'Refund or issue credit' })).toHaveCount(0);
       expect(calls.map(call => call.action)).toEqual(gate === 'closed' ? [surface] : []);
     } finally { await page.close(); }
   });
@@ -567,7 +599,7 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
     });
     try {
       const legacy = page.getByRole('button', { name: surface === 'invoice' ? 'Issue refund' : 'Refund', exact: true });
-      const adjustment = page.getByRole('button', { name: 'Refund or Issue Credit', exact: true });
+      const adjustment = page.getByRole('button', { name: 'Refund or issue credit', exact: true });
       const retry = page.getByRole('button', { name: 'Retry payment eligibility check' });
       await browserExpect(page.getByRole('alert')).toContainText('Payment eligibility could not be checked');
       await browserExpect(legacy).toHaveCount(0);
@@ -697,7 +729,7 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
   });
 
   it.each(['reviewed', 'legacy', 'unreadable'] as const)('repair: handles %s repayment details in French', async storage => {
-    const { default: { payments: { adjustments: messages } } } = await import('../../../../server/public/locales/fr/msp/billing.json');
+    const messages = localeResources.fr[1].payments.adjustments;
     const { page, calls } = await mount({ surface, locale: 'fr', behavior: ['timeout'] });
     try {
       const dialog = await open(page, messages.title);
@@ -760,7 +792,7 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
       await browserExpect(row(second)).toContainText('$150.00');
       await browserExpect(row(first)).toContainText('Dec 20, 2026');
       await browserExpect(row(second)).toContainText('Dec 20, 2026');
-      await browserExpect(page.getByRole('button', { name: 'Refund or Issue Credit' })).toHaveCount(0);
+      await browserExpect(page.getByRole('button', { name: 'Refund or issue credit' })).toHaveCount(0);
       await capture(page, surface, 'legacy-identical-payment-rows');
 
       const legacy = surface === 'invoice'
@@ -812,7 +844,7 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
     const { page, calls } = await mount({ surface, admission: 'denied', legacy: 'denied' });
     try {
       await expect.poll(() => calls.length).toBe(1);
-      await browserExpect(page.getByRole('button', { name: 'Refund or Issue Credit' })).toHaveCount(0);
+      await browserExpect(page.getByRole('button', { name: 'Refund or issue credit' })).toHaveCount(0);
     } finally { await page.close(); }
   });
 
@@ -1079,8 +1111,8 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
       surface, paid: 50000, multiple: surface === 'invoice', behavior: ['stale'],
     });
     try {
-      await page.getByRole('button', { name: 'Refund or Issue Credit', exact: true }).first().click();
-      const dialog = page.getByRole('dialog', { name: 'Refund or Issue Credit' });
+      await page.getByRole('button', { name: 'Refund or issue credit', exact: true }).first().click();
+      const dialog = page.getByRole('dialog', { name: 'Refund or issue credit' });
       await fillCustom(page, 'refund', 100);
       await dialog.getByRole('button', { name: 'Preview adjustment' }).click();
       const confirm = dialog.getByRole('button', { name: 'Confirm adjustment', exact: true });
@@ -1308,10 +1340,10 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
   it('identifies same-date and same-amount settlements and quotes the selected allocation', async () => {
     const { page, calls, acceptedSubmissions } = await mount({ surface, multiple: true, behavior: ['conflict'] });
     try {
-      const dialog = page.getByRole('dialog', { name: 'Refund or Issue Credit' });
+      const dialog = page.getByRole('dialog', { name: 'Refund or issue credit' });
       const trigger = (reference: string) => (surface === 'collections'
         ? page.getByRole('row').filter({ has: page.getByText(reference, { exact: true }) })
-        : page).getByRole('button', { name: 'Refund or Issue Credit', exact: true });
+        : page).getByRole('button', { name: 'Refund or issue credit', exact: true });
       const picker = dialog.getByRole('combobox', { name: 'Invoice payment allocation' });
 
       await trigger('Payment reference A2B4-C6D8-EC92').click();
@@ -1391,7 +1423,7 @@ it('keeps the read-only invoice timeline free of adjustment controls', async () 
   const { page, calls } = await mount({ surface: 'invoice', readOnly: true });
   try {
     await browserExpect(page.getByRole('button', { name: /AlgaPay payment activity/ })).toBeVisible();
-    await browserExpect(page.getByRole('button', { name: 'Refund or Issue Credit' })).toHaveCount(0);
+    await browserExpect(page.getByRole('button', { name: 'Refund or issue credit' })).toHaveCount(0);
     expect(calls).toEqual([]);
   } finally { await page.close(); }
 });
@@ -1431,7 +1463,7 @@ describe.each(['invoice', 'collections'] as const)('T031 %s saved receipts', sur
     try {
       for (const [index, reference] of ['A2B4-C6D8-EC92', 'AC05-2346-E002'].entries()) {
         const mode = index === 0 ? 'credit' : 'refund';
-        await entry(reference).getByRole('button', { name: 'Refund or Issue Credit', exact: true }).click();
+        await entry(reference).getByRole('button', { name: 'Refund or issue credit', exact: true }).click();
         const dialog = page.getByRole('dialog');
         if (surface === 'invoice' && index === 1) {
           await dialog.getByRole('combobox', { name: 'Invoice payment allocation' }).click();
@@ -1465,7 +1497,7 @@ describe.each(['invoice', 'collections'] as const)('T031 %s saved receipts', sur
       if (admission === 'closed') {
         await browserExpect(page.getByRole('button', { name: surface === 'invoice' ? 'Issue refund' : 'Refund', exact: true }).first()).toBeVisible();
       } else {
-        await browserExpect(page.getByRole('button', { name: 'Refund or Issue Credit', exact: true })).toHaveCount(1);
+        await browserExpect(page.getByRole('button', { name: 'Refund or issue credit', exact: true })).toHaveCount(1);
       }
       await capture(page, surface, `saved-receipts-${admission.replace(' ', '-')}`);
       for (const [reference, mode, amount] of [
@@ -1503,16 +1535,11 @@ describe.each(['invoice', 'collections'] as const)('T031 %s saved receipts', sur
 });
 
 
-const translatedLocales = [
-  ['af', 'af-ZA'], ['de', 'de-DE'], ['es', 'es-ES'], ['it', 'it-IT'],
-  ['nl', 'nl-NL'], ['pl', 'pl-PL'], ['pt', 'pt-BR'], ['sv', 'sv-SE'],
-] as const;
-
 describe.each(['invoice', 'collections'] as const)('T031 %s read and eligibility repair', surface => {
   it.each(['admitted', 'closed', 'removed'] as const)('retries a failed initial saved receipt with discovery %s', async discovery => {
     const { page, calls, acceptedSubmissions, closeAdmission, offerOnlyFirstSettlement, failSavedRead } =
       await mount({ surface, multiple: true, matching: true });
-    const openers = page.getByRole('button', { name: 'Refund or Issue Credit', exact: true });
+    const openers = page.getByRole('button', { name: 'Refund or issue credit', exact: true });
     const saved = (reference: string) => page.getByRole('button', { name: new RegExp(`^Adjustment receipt.*${reference}`) });
     try {
       for (const [index, mode] of (['credit', 'split'] as const).entries()) {
@@ -1656,7 +1683,7 @@ describe.each(['invoice', 'collections'] as const)('T031 %s read and eligibility
       }
       if (failure === 'closed') {
         await page.keyboard.press('Escape');
-        await page.getByRole('button', { name: 'Refund or Issue Credit', exact: true }).click();
+        await page.getByRole('button', { name: 'Refund or issue credit', exact: true }).click();
         await browserExpect(page.getByRole('button', { name: surface === 'invoice' ? 'Issue refund' : 'Refund', exact: true })).toBeVisible();
         await browserExpect(dialog).toHaveCount(0);
       }
@@ -1668,7 +1695,7 @@ describe.each(['invoice', 'collections'] as const)('T031 %s read and eligibility
     ['en', 0, undefined], ['en', 1, undefined], ['de', 0, undefined], ['de', 1, undefined],
     ['en', 1, 'JPY'], ['de', 1, 'KWD'],
   ] as const)('explains split limits in %s at %i minor units (%s)', async (locale, minor, currency) => {
-    const messages = (await import(`../../../../server/public/locales/${locale}/msp/billing.json`)).default.payments.adjustments;
+    const messages = localeResources[locale][1].payments.adjustments;
     const { page, setRemaining } = await mount({
       surface, locale, currency, blockCash: minor === 1, modes: currency ? ['credit'] : undefined,
     });
@@ -1696,7 +1723,7 @@ describe.each(['invoice', 'collections'] as const)('T031 %s read and eligibility
 
 describe.each(['invoice', 'collections'] as const)('T031 %s translations', surface => {
   it.each(translatedLocales)('renders the repayment and recovery workflow in %s', async (locale, formattingLocale) => {
-    const messages = (await import(`../../../../server/public/locales/${locale}/msp/billing.json`)).default.payments.adjustments;
+    const messages = localeResources[locale][1].payments.adjustments;
     const { page, calls, acceptedSubmissions, closeAdmission } = await mount({ surface, locale, behavior: ['stale'] });
     const amount = (minor: number) => formatExactCurrencyFromMinorUnits(minor, 'USD', formattingLocale);
     const substitute = (template: string, values: Record<string, string>) =>
