@@ -3756,6 +3756,8 @@
       "mode": "Ask AI",
       "audience": "The question and answer will be visible to {{audience}}.",
       "sources": "Source conversations",
+      "sourceCreated": "Created {{date}}",
+      "sourceOccurrence": "Source {{number}}",
       "noSources": "No conversations are available as sources.",
       "question": "Question",
       "tooLong": "Shorten your question.",

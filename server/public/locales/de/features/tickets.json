@@ -3618,6 +3618,8 @@
       "mode": "KI fragen",
       "audience": "Frage und Antwort sind für {{audience}} sichtbar.",
       "sources": "Quellkonversationen",
+      "sourceCreated": "Erstellt am {{date}}",
+      "sourceOccurrence": "Quelle {{number}}",
       "noSources": "Es sind keine Konversationen als Quellen verfügbar.",
       "question": "Frage",
       "tooLong": "Kürzen Sie die Frage.",

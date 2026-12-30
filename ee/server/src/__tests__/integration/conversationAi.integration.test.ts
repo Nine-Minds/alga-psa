@@ -530,7 +530,7 @@ describe('T028 Ask AI', () => {
     await enableComposer();
     const { ticketId, sharedId, privateId, staff } = fixture;
     expect(await getAskAiComposerSources(ticketId, sharedId)).toEqual([
-      { conversationId: sharedId, name: `AI fixture ${SHARED}` },
+      { conversationId: sharedId, name: `AI fixture ${SHARED}`, audience: SHARED, createdAt: expect.any(String) },
     ]);
     expect(await getAskAiComposerSources(ticketId, privateId)).toHaveLength(2);
     const result = await submitAskAiComposerQuestion(ticketId, privateId, {
@@ -552,6 +552,46 @@ describe('T028 Ask AI', () => {
       expect.objectContaining({ commentId: result.answer.commentId, authorType: 'ai' }),
     ]));
     expect(publishEvent).not.toHaveBeenCalled();
+  });
+
+  it.each([SHARED, PRIVATE])('T028 sends only the selected same-named source with second audience %s', async (secondAudience) => {
+    await enableComposer();
+    const { tenant, ticketId, privateId, sharedId, staff } = fixture;
+    const destinationId = randomUUID();
+    await admin('conversations').insert({
+      tenant, owner_type: 'ticket', owner_id: ticketId, conversation_id: destinationId,
+      kind: 'internal', audience: PRIVATE, name: 'Ask AI destination',
+      created_by: staff.userId, creation_operation_id: randomUUID(),
+    });
+
+    const name = 'Escalation notes';
+    const pair = [
+      { conversationId: privateId, name, audience: PRIVATE, createdAt: '2026-12-26T12:00:00.000Z' },
+      { conversationId: sharedId, name, audience: secondAudience, createdAt: '2026-12-26T13:00:00.000Z' },
+    ];
+    for (const [index, source] of pair.entries()) {
+      await scoped('conversations').where({ conversation_id: source.conversationId }).update({
+        name, audience: source.audience, created_at: new Date(source.createdAt),
+      });
+      await scoped('comment_threads').where({ thread_id: fixture.sources[index].threadId })
+        .update({ collaboration_audience: source.audience });
+    }
+
+    const options = await getAskAiComposerSources(ticketId, destinationId);
+    expect(options).toHaveLength(3);
+    expect(options).toEqual(expect.arrayContaining(pair));
+    for (const [index, source] of pair.entries()) {
+      expect(await submitAskAiComposerQuestion(ticketId, destinationId, {
+        operationId: randomUUID(), question: REQUEST, sourceConversationIds: [source.conversationId],
+      })).toMatchObject({ status: 'succeeded' });
+      const { commentId, note } = fixture.sources[index];
+      // An exact list per HTTP request rules out the other eligible source and
+      // any messages from the destination, including the previous exchange.
+      expect(complete).toHaveBeenNthCalledWith(index + 1, expect.objectContaining({
+        sources: [{ commentId, text: note }],
+      }));
+    }
+    expect(complete).toHaveBeenCalledTimes(2);
   });
 
   it.each(['flag off', 'kill switch', 'below Pro', 'AI disabled', 'provider unavailable', 'resolver throws', 'email', 'main stream'])(
@@ -596,11 +636,11 @@ describe('T028 Ask AI', () => {
     const input = request();
     const privateDestination = { ...input, conversationId: fixture.privateId };
     expect(await listAskAiSources(app, input)).toEqual([
-      { conversationId: fixture.sharedId, name: `AI fixture ${SHARED}` },
+      { conversationId: fixture.sharedId, name: `AI fixture ${SHARED}`, audience: SHARED, createdAt: expect.any(String) },
     ]);
     expect(await listAskAiSources(app, privateDestination)).toEqual([
-      { conversationId: fixture.privateId, name: `AI fixture ${PRIVATE}` },
-      { conversationId: fixture.sharedId, name: `AI fixture ${SHARED}` },
+      { conversationId: fixture.privateId, name: `AI fixture ${PRIVATE}`, audience: PRIVATE, createdAt: expect.any(String) },
+      { conversationId: fixture.sharedId, name: `AI fixture ${SHARED}`, audience: SHARED, createdAt: expect.any(String) },
     ]);
     expect(await listAskAiSources(app, { ...privateDestination, actor: fixture.seat })).toBeNull();
     const [privateSource] = fixture.sources;

@@ -3758,6 +3758,8 @@
       "mode": "Interroger l’IA",
       "audience": "La question et la réponse seront visibles pour {{audience}}.",
       "sources": "Conversations sources",
+      "sourceCreated": "Créée le {{date}}",
+      "sourceOccurrence": "Source n° {{number}}",
       "noSources": "Aucune conversation ne peut servir de source.",
       "question": "Question",
       "tooLong": "Raccourcissez la question.",

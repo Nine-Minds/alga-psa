@@ -3756,6 +3756,8 @@
       "mode": "Vraag het AI",
       "audience": "De vraag en het antwoord zijn zichtbaar voor {{audience}}.",
       "sources": "Brongesprekken",
+      "sourceCreated": "Aangemaakt op {{date}}",
+      "sourceOccurrence": "Bron {{number}}",
       "noSources": "Er zijn geen gesprekken beschikbaar als bron.",
       "question": "Vraag",
       "tooLong": "Maak de vraag korter.",

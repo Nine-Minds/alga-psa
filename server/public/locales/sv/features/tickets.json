@@ -3618,6 +3618,8 @@
       "mode": "Fråga AI",
       "audience": "Frågan och svaret är synliga för {{audience}}.",
       "sources": "Källkonversationer",
+      "sourceCreated": "Skapad {{date}}",
+      "sourceOccurrence": "Källa {{number}}",
       "noSources": "Det finns inga konversationer som kan användas som källor.",
       "question": "Fråga",
       "tooLong": "Korta ned frågan.",

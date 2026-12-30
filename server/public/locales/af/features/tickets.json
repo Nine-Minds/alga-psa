@@ -3756,6 +3756,8 @@
       "mode": "Vra KI",
       "audience": "Die vraag en antwoord is sigbaar vir {{audience}}.",
       "sources": "Brongesprekke",
+      "sourceCreated": "Geskep op {{date}}",
+      "sourceOccurrence": "Bron {{number}}",
       "noSources": "Geen gesprekke is as bronne beskikbaar nie.",
       "question": "Vraag",
       "tooLong": "Verkort die vraag.",

@@ -5,15 +5,34 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ConversationComposerProps } from '@alga-psa/tickets/components/ticket/conversation/composerTypes';
 import { InternalConversationComposer } from '@alga-psa/tickets/components/ticket/conversation/InternalConversationComposer';
 import { getAskAiComposerSources, submitAskAiComposerQuestion } from '../../lib/conversationAi/actions';
+import type { AskAiSourceOption } from '../../lib/conversationAi/ask';
 
 vi.mock('@enterprise/components/tickets/conversationComposerModes', () => import('./conversationComposerModes'));
 vi.mock('../../lib/conversationAi/actions', () => ({
   getAskAiComposerSources: vi.fn(),
   submitAskAiComposerQuestion: vi.fn(),
 }));
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
-  useTranslation: () => ({ t: (key: string, params?: { audience?: string }) => params?.audience ?? key.split('.').at(-1) }),
-}));
+vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
+  const { navigator } = (await import('../../../../../server/public/locales/en/features/tickets.json')).default;
+  const labels: Record<string, string> = {
+    'navigator.privateAudience': navigator.privateAudience,
+    'navigator.sharedAudience': navigator.sharedAudience,
+    'navigator.askAi.sourceCreated': navigator.askAi.sourceCreated,
+    'navigator.askAi.sourceOccurrence': navigator.askAi.sourceOccurrence,
+  };
+  return {
+    useTranslation: () => ({
+      t: (key: string, params?: Record<string, string>) => labels[key]
+        ? labels[key].replace(/{{(\w+)}}/g, (_, field) => params?.[field] ?? '')
+        : params?.audience ?? key.split('.').at(-1),
+    }),
+    useFormatters: () => ({
+      formatDate: (date: string, options: Intl.DateTimeFormatOptions) =>
+        new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' }).format(new Date(date)),
+      formatNumber: (value: number) => new Intl.NumberFormat('en-US').format(value),
+    }),
+  };
+});
 vi.mock('@alga-psa/ui/editor', () => ({
   TextEditor: ({ initialContent }: { initialContent: string }) => (
     <textarea aria-label="Ordinary message" defaultValue={initialContent} />
@@ -22,9 +41,9 @@ vi.mock('@alga-psa/ui/editor', () => ({
 
 const sources = vi.mocked(getAskAiComposerSources);
 const submit = vi.mocked(submitAskAiComposerQuestion);
-const admitted = [
-  { conversationId: 'triage', name: 'Triage' },
-  { conversationId: 'investigation', name: 'Investigation' },
+const admitted: AskAiSourceOption[] = [
+  { conversationId: 'triage', name: 'Triage', audience: 'organization_private', createdAt: '2026-12-26T12:00:00.000Z' },
+  { conversationId: 'investigation', name: 'Investigation', audience: 'shared_it', createdAt: '2026-12-26T13:00:00.000Z' },
 ];
 const content = '[{"type":"paragraph","content":[{"type":"text","text":"Ordinary draft"}]}]';
 const api = {
@@ -72,8 +91,8 @@ it('shows only admitted sources, sends the narrowed selection once, and preserve
   submit.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
   const form = await openMode();
   expect(screen.getByText('Your organization')).toBeTruthy();
-  const first = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Triage' });
-  const second = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Investigation' });
+  const first = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Triage · Your organization' });
+  const second = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Investigation · Your organization and client IT' });
   expect(first.checked && second.checked).toBe(true);
   expect(screen.queryByRole('checkbox', { name: 'Private notes' })).toBeNull();
 
@@ -99,6 +118,63 @@ it('shows only admitted sources, sends the narrowed selection once, and preserve
   expect(api.publishTicketConversationDraft).toHaveBeenCalledExactlyOnceWith(
     'ticket', String(conversationId), { revision: 3, operationId: expect.any(String) },
   );
+});
+
+it.each([
+  {
+    scenario: 'different audiences',
+    audience: 'shared_it',
+    time: '2026-12-26T12:00:00.000Z',
+    labels: ['Escalation notes · Your organization', 'Escalation notes · Your organization and client IT'],
+  },
+  {
+    scenario: 'the same audience',
+    audience: 'organization_private',
+    time: '2026-12-26T13:00:00.000Z',
+    labels: [
+      'Escalation notes · Your organization · Created Dec 26, 2026, 12:00 PM',
+      'Escalation notes · Your organization · Created Dec 26, 2026, 1:00 PM',
+    ],
+  },
+  {
+    scenario: 'the same audience and formatted creation time',
+    audience: 'organization_private',
+    time: '2026-12-26T12:00:30.000Z',
+    labels: [
+      'Escalation notes · Your organization · Created Dec 26, 2026, 12:00 PM · Source 1',
+      'Escalation notes · Your organization · Created Dec 26, 2026, 12:00 PM · Source 2',
+    ],
+  },
+] as const)('independently excludes same-named sources with $scenario', async ({ audience, time, labels }) => {
+  const duplicates = [
+    { ...admitted[0], name: 'Escalation notes' },
+    { ...admitted[1], name: 'Escalation notes', audience, createdAt: time },
+  ];
+  sources.mockResolvedValue(duplicates);
+  const form = await openMode();
+  expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+  const checkboxes = labels.map((name) => {
+    const checkbox = screen.getByRole<HTMLInputElement>('checkbox', { name });
+    expect(checkbox.labels?.[0]?.textContent).toBe(name);
+    expect(checkbox.checked).toBe(true);
+    return checkbox;
+  });
+
+  for (const excluded of [0, 1]) {
+    const included = 1 - excluded;
+    fireEvent.click(checkboxes[excluded]);
+    expect(checkboxes[excluded].checked).toBe(false);
+    expect(checkboxes[included].checked).toBe(true);
+    fireEvent.change(screen.getByRole('textbox', { name: 'question' }), { target: { value: 'What changed?' } });
+    fireEvent.submit(form);
+    await screen.findByText('succeeded');
+    expect(submit).toHaveBeenNthCalledWith(excluded + 1, 'ticket', String(conversationId), {
+      operationId: expect.any(String), question: 'What changed?',
+      sourceConversationIds: [duplicates[included].conversationId],
+    });
+    fireEvent.click(checkboxes[excluded]);
+  }
+  expect(submit).toHaveBeenCalledTimes(2);
 });
 
 it('reuses the request for running and unconfirmed attempts, then allows a new attempt after discard', async () => {

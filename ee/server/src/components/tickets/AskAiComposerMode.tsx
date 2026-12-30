@@ -6,7 +6,7 @@ import type { ConversationComposerModeProps } from '@alga-psa/tickets/components
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getAskAiComposerSources, submitAskAiComposerQuestion } from '../../lib/conversationAi/actions';
 import type { AskAiSourceOption } from '../../lib/conversationAi/ask';
 
@@ -21,6 +21,7 @@ function DestinationMode({
   id, ticketId, conversationId, audienceLabel, active, setActive, onMessagesChanged,
 }: ConversationComposerModeProps) {
   const { t } = useTranslation(['features/tickets', 'common']);
+  const { formatDate, formatNumber } = useFormatters();
   const [sources, setSources] = useState<AskAiSourceOption[] | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [question, setQuestion] = useState('');
@@ -94,6 +95,27 @@ function DestinationMode({
       </Button>
     );
   }
+  const audienceLabels = {
+    organization_private: t('navigator.privateAudience'),
+    shared_it: t('navigator.sharedAudience'),
+  };
+  const baseLabels = sources.map(({ name, audience }) => `${name.replace(/\s+/g, ' ').trim()} · ${audienceLabels[audience]}`);
+  const counts = countLabels(baseLabels);
+  const labels = baseLabels.map((label, index) => {
+    if (counts.get(label) === 1) return label;
+    const date = formatDate(sources[index].createdAt, { dateStyle: 'medium', timeStyle: 'short' });
+    return `${label} · ${t('navigator.askAi.sourceCreated', { date })}`;
+  });
+  const datedCounts = countLabels(labels);
+  // Discovery orders equal names by conversation ID, so the fallback stays stable
+  // across renders and reloads even when two creation times are identical.
+  const occurrences = new Map<string, number>();
+  const displayLabels = labels.map((label) => {
+    if (datedCounts.get(label) === 1) return label;
+    const occurrence = (occurrences.get(label) ?? 0) + 1;
+    occurrences.set(label, occurrence);
+    return `${label} · ${t('navigator.askAi.sourceOccurrence', { number: formatNumber(occurrence) })}`;
+  });
   return (
     <form
       id={`${id}-ask-ai-form`}
@@ -112,11 +134,11 @@ function DestinationMode({
       <fieldset className="space-y-line" disabled={pending || retry}>
         <legend className="mb-label text-sm font-medium">{t('navigator.askAi.sources')}</legend>
         {sources.length === 0 && <p className="text-sm text-muted-foreground">{t('navigator.askAi.noSources')}</p>}
-        {sources.map(({ conversationId: sourceId, name }, index) => (
+        {sources.map(({ conversationId: sourceId }, index) => (
           <Checkbox
             key={sourceId}
             id={`${id}-ask-ai-source-${index}`}
-            label={<span className="break-words text-sm">{name}</span>}
+            label={<span className="break-words text-sm">{displayLabels[index]}</span>}
             checked={selected.includes(sourceId)}
             onChange={(event) => {
               const checked = event.currentTarget.checked;
@@ -144,4 +166,10 @@ function DestinationMode({
       </div>
     </form>
   );
+}
+
+function countLabels(labels: string[]) {
+  const counts = new Map<string, number>();
+  for (const label of labels) counts.set(label, (counts.get(label) ?? 0) + 1);
+  return counts;
 }
