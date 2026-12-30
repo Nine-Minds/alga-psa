@@ -1161,6 +1161,48 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(refundRequests).toEqual([]);
   }, 30_000);
 
+  it('T019 requires a failure snapshot newer than the latest deferred success', async () => {
+    const f = await adjustmentFixture(50000, 10000, 'refund', true);
+    const failure = await failCash(f);
+    const routeLess = { ...failure, request_id: null, external_reference: null };
+    const deliver = (occurredAt: string) => f.deliver(routeLess, 'succeeded', undefined, false, occurredAt);
+    const posting = () => db('algapay_transaction_identities').where({
+      tenant: f.tenant, connection_id: f.connectionId, transaction_id: failure.transaction_id,
+    }).first();
+
+    expect(await deliver(failure.created_at)).toMatchObject({ status: 'ignored' });
+    const first = (await posting()).metadata.deferred_refund_success;
+    const captured = failedRefundSnapshot(f, failure);
+    host.clock.advance(1_000);
+    const later = host.clock.now().toISOString();
+    expect(await deliver(later)).toMatchObject({ status: 'ignored' });
+    await captured.apply();
+    expect(await convert(f)).toMatchObject({ code: 'source_unavailable' });
+    const held = (await posting()).metadata.deferred_refund_success;
+    expect(held).toMatchObject({ occurredAt: later, earlierObservations: [first] });
+    await deliver(failure.created_at);
+    await deliver(later);
+    expect((await posting()).metadata.deferred_refund_success).toEqual(held);
+
+    const fresh = failedRefundSnapshot(f, failure);
+    await fresh.apply();
+    await fresh.apply();
+    await deliver(later);
+    expect((await posting()).metadata).not.toHaveProperty('deferred_refund_success');
+    expect(await f.ledger.attempts().findOne({ attempt_id: f.attempt.attempt_id })).toMatchObject({
+      state: 'failed', outcome_evidence: {
+        deferred_success_resolutions: [{ conflicting_success: held, snapshot_generated_at: fresh.snapshot.generated_at }],
+      },
+    });
+    const conversion = await convert(f);
+    expect(conversion).toMatchObject({ kind: 'conversion_accepted' });
+    expect(await convert(f)).toEqual(conversion);
+    await runAdjustmentCreditWorker(db, f.tenant);
+    expect((await f.credits()).map(row => Number(row.remaining_amount))).toEqual([10000]);
+    expect(await f.payments()).toEqual([f.source]);
+    expect(refundRequests).toEqual([]);
+  }, 30_000);
+
   async function expectOrdinaryLateRefund(f: AdjustmentFixture) {
     await expectBalances(f, 40000, 10000, 0);
     expect((await f.payments()).map(row => Number(row.amount)).sort((a, b) => a - b)).toEqual([-10000, 50000]);
@@ -1624,6 +1666,13 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       transaction_id: conflicting.transaction_id, original_transaction_id: refund.original_transaction_id,
       history: [{ metadata: { bound_to_failed_refund: false } }],
     }]);
+    const dispatch = await f.engine.dispatchOutbox(f.tenant, f.connectionId);
+    expect(refundRequests).toEqual([]);
+    expect(dispatch).toMatchObject({ succeeded: 0, deferred: 1 });
+    expect(await command().first()).toMatchObject({
+      status: 'pending', attempt_count: 0, last_error_code: 'refund_reconciliation_required',
+    });
+    expect(await f.ledger.attempts().latest(f.adjustment.adjustment_id, f.leg.leg_id)).toEqual(successor);
     expect(await f.payments()).toEqual([f.source]);
     expect(await f.effects()).toEqual([]);
     expect(await f.credits()).toEqual([]);

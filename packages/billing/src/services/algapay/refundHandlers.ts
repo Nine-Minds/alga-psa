@@ -202,6 +202,11 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
           const pinned = RefundCreateCommandPayloadSchema.safeParse(current?.payload);
           if (!pinned.success) return 'identity_conflict' as const;
           if (pinned.data.remote_transaction_id && pinned.data.remote_refund_id) return pinned.data;
+          // A partial remote identity cannot authorize transport. An ordinary
+          // lost acknowledgment leaves all remote fields unset and can still
+          // replay the original command under its idempotency key.
+          if (pinned.data.remote_refund_id || pinned.data.remote_transaction_id || pinned.data.remote_allocation_id ||
+              pinned.data.remote_request_id || pinned.data.remote_external_reference) return 'blocked' as const;
 
           const adjustment = await ledger.adjustments().findOne({
             adjustment_id: attempt.adjustment_id, connection_id: ctx.connectionId,

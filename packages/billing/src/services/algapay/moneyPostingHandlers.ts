@@ -2012,7 +2012,7 @@ async function applyRefundFailed(
 const DEFERRED_REFUND_KIND = 'refund_awaiting_identity';
 
 interface DeferredRefundResolution {
-  conflicting_success: DeferredRefundEvidence;
+  conflicting_success: DeferredRefundSuccessEvidence;
   snapshot_reversal_id: string;
   snapshot_generated_at: string;
   request_id: string;
@@ -2024,6 +2024,10 @@ interface DeferredRefundEvidence {
   occurredAt: string;
   eventId: string | null;
   opposite?: Omit<DeferredRefundEvidence, 'opposite'>;
+}
+
+interface DeferredRefundSuccessEvidence extends DeferredRefundEvidence {
+  earlierObservations?: DeferredRefundEvidence[];
 }
 
 const OPTIONAL_REFUND_IDENTITIES = ['requestId', 'externalReference', 'refundId', 'snapshotReversalId'] as const;
@@ -2153,7 +2157,7 @@ async function applyRefundEvidence(
   const { tenant, connectionId, trx } = ctx;
   const existing = await findTransactionIdentityInTx(trx, tenant, connectionId, incoming.transactionId);
   const pendingSuccess = existing?.transaction_kind === 'refund_failed'
-    ? existing.metadata?.[DEFERRED_REFUND_SUCCESS] as DeferredRefundEvidence | undefined : undefined;
+    ? existing.metadata?.[DEFERRED_REFUND_SUCCESS] as DeferredRefundSuccessEvidence | undefined : undefined;
   const deferred = existing?.transaction_kind === DEFERRED_REFUND_KIND
     ? existing.metadata?.deferred_refund as DeferredRefundEvidence | undefined : undefined;
   const conflict = async () => {
@@ -2266,9 +2270,17 @@ async function applyRefundEvidence(
         await tenantDb(trx, tenant).table('invoices')
           .where({ invoice_id: correlation.delegation.invoice_id }).forUpdate().first('invoice_id');
         const resolutions = prior.deferred_success_resolutions as DeferredRefundResolution[] | undefined;
-        if (!pendingSuccess && !resolutions?.some(resolution =>
-          ctx.occurredAt.getTime() <= Date.parse(resolution.snapshot_generated_at) &&
-          mergeRefundEvidence(resolution.conflicting_success.evidence, evidence))) {
+        const occurredAt = ctx.occurredAt.getTime();
+        const alreadyResolved = resolutions?.some(resolution =>
+          occurredAt <= Date.parse(resolution.snapshot_generated_at) &&
+          mergeRefundEvidence(resolution.conflicting_success.evidence, evidence));
+        // Keep the newest claim as the snapshot freshness boundary. Replays
+        // of the same or older evidence leave the hold and its audit intact.
+        if (!alreadyResolved && (!pendingSuccess || occurredAt > Date.parse(pendingSuccess.occurredAt))) {
+          const earlierObservations = pendingSuccess && [
+            ...(pendingSuccess.earlierObservations ?? []),
+            { evidence: pendingSuccess.evidence, eventId: pendingSuccess.eventId, occurredAt: pendingSuccess.occurredAt },
+          ];
           await algapayTables(trx, tenant).transactionIdentities()
             .where({ connection_id: connectionId, transaction_id: evidence.transactionId })
             .update({
@@ -2276,10 +2288,11 @@ async function applyRefundEvidence(
               metadata: JSON.stringify({
                 ...existing.metadata,
                 [DEFERRED_REFUND_SUCCESS]: {
-                  evidence: { ...evidence, reason: sanitizeSyncDetail(evidence.reason, 300), failureReason: null },
+                  evidence: { ...evidence, reason: sanitizeSyncDetail(incoming.reason, 300), failureReason: null },
                   eventId: ctx.eventId,
                   occurredAt: ctx.occurredAt.toISOString(),
-                } satisfies DeferredRefundEvidence,
+                  ...(earlierObservations ? { earlierObservations } : {}),
+                } satisfies DeferredRefundSuccessEvidence,
               }),
             } as never);
         }
