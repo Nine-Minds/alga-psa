@@ -656,6 +656,7 @@
         "profileUnavailable": "Die instellings vir betaalmetodes en outomatiese betaling is nie vir hierdie faktureringsprofiel beskikbaar nie.",
         "cardFallback": "Kaart",
         "enrolled": "Outomatiese betaling is geaktiveer.",
+        "notCollecting": "Outomatiese betaling vorder tans niks in nie: {{method}} benodig nuwe magtiging. Voeg hierdie betaalmetode weer by en kies dit dan vir outomatiese betaling.",
         "disable": "Deaktiveer outomatiese betaling",
         "consent": "Ek magtig herhalende betalings met hierdie kaart vir gefinaliseerde fakture.",
         "enable": "Aktiveer outomatiese betaling",

@@ -656,6 +656,7 @@
         "profileUnavailable": "Los métodos de pago y la configuración del pago automático no están disponibles para este perfil de facturación.",
         "cardFallback": "Tarjeta",
         "enrolled": "El pago automático está activado.",
+        "notCollecting": "El pago automático no está cobrando: {{method}} necesita una nueva autorización. Vuelva a añadir este método de pago y, a continuación, elíjalo para el pago automático.",
         "disable": "Desactivar el pago automático",
         "consent": "Autorizo cargos recurrentes a esta tarjeta por las facturas finalizadas.",
         "enable": "Activar el pago automático",

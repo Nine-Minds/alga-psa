@@ -2422,6 +2422,7 @@
     "changeCard": "Usa questa carta per il pagamento automatico",
     "title": "Pagamento automatico · {{profile}}",
     "active": "Attivo",
+    "notCollecting": "Il pagamento automatico non sta incassando: {{method}} richiede una nuova autorizzazione. Il cliente deve aggiungere di nuovo questo metodo di pagamento nel portale clienti e sceglierlo per il pagamento automatico.",
     "authorization": "Autorizzato da {{user}} il {{date}} ({{source}})",
     "attestation": "Il cliente ha autorizzato addebiti ricorrenti",
     "enable": "Attiva il pagamento automatico",

@@ -1555,6 +1555,7 @@
     "changeCard": "Diese Karte für die automatische Zahlung verwenden",
     "title": "Automatische Zahlung · {{profile}}",
     "active": "Aktiviert",
+    "notCollecting": "Die automatische Zahlung zieht derzeit nichts ein: {{method}} benötigt eine neue Autorisierung. Der Kunde muss diese Zahlungsmethode im Kundenportal erneut hinzufügen und für die automatische Zahlung auswählen.",
     "authorization": "Autorisiert von {{user}} am {{date}} ({{source}})",
     "attestation": "Der Kunde hat wiederkehrende Belastungen autorisiert",
     "enable": "Automatische Zahlung aktivieren",

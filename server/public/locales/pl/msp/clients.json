@@ -2484,6 +2484,7 @@
     "changeCard": "Użyj tej karty do płatności automatycznej",
     "title": "Płatność automatyczna · {{profile}}",
     "active": "Włączona",
+    "notCollecting": "Płatność automatyczna nie pobiera należności: {{method}} wymaga nowej autoryzacji. Klient musi ponownie dodać tę metodę płatności w portalu klienta i wybrać ją do płatności automatycznej.",
     "authorization": "Autoryzowane przez {{user}} dnia {{date}} ({{source}})",
     "attestation": "Klient autoryzował cykliczne obciążenia",
     "enable": "Włącz płatność automatyczną",

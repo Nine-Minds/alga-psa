@@ -1555,6 +1555,7 @@
     "changeCard": "Deze kaart gebruiken voor automatische betaling",
     "title": "Automatische betaling · {{profile}}",
     "active": "Ingeschakeld",
+    "notCollecting": "Automatische betaling int momenteel niets: {{method}} heeft een nieuwe machtiging nodig. De klant moet deze betaalmethode opnieuw toevoegen in het klantenportaal en kiezen voor automatische betaling.",
     "authorization": "Gemachtigd door {{user}} op {{date}} ({{source}})",
     "attestation": "De klant heeft terugkerende afschrijvingen gemachtigd",
     "enable": "Automatische betaling inschakelen",

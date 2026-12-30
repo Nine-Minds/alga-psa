@@ -2422,6 +2422,7 @@
     "changeCard": "Usar este cartão para o pagamento automático",
     "title": "Pagamento automático · {{profile}}",
     "active": "Ativado",
+    "notCollecting": "O pagamento automático não está cobrando: {{method}} precisa de uma nova autorização. O cliente precisa adicionar essa forma de pagamento novamente no portal do cliente e escolhê-la para o pagamento automático.",
     "authorization": "Autorizado por {{user}} em {{date}} ({{source}})",
     "attestation": "O cliente autorizou cobranças recorrentes",
     "enable": "Ativar o pagamento automático",

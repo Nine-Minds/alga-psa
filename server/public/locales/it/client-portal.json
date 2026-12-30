@@ -656,6 +656,7 @@
         "profileUnavailable": "I metodi di pagamento e le impostazioni del pagamento automatico non sono disponibili per questo profilo di fatturazione.",
         "cardFallback": "Carta",
         "enrolled": "Il pagamento automatico è attivo.",
+        "notCollecting": "Il pagamento automatico non sta incassando: {{method}} richiede una nuova autorizzazione. Aggiungi di nuovo questo metodo di pagamento, quindi sceglilo per il pagamento automatico.",
         "disable": "Disattiva il pagamento automatico",
         "consent": "Autorizzo addebiti ricorrenti su questa carta per le fatture finalizzate.",
         "enable": "Attiva il pagamento automatico",

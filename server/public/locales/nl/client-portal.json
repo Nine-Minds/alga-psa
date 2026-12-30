@@ -502,6 +502,7 @@
         "profileUnavailable": "Betaalmethoden en instellingen voor automatische betaling zijn niet beschikbaar voor dit factuurprofiel.",
         "cardFallback": "Kaart",
         "enrolled": "Automatische betaling is ingeschakeld.",
+        "notCollecting": "Automatische betaling int momenteel niets: {{method}} heeft een nieuwe machtiging nodig. Voeg deze betaalmethode opnieuw toe en kies deze daarna voor automatische betaling.",
         "disable": "Automatische betaling uitschakelen",
         "consent": "Ik machtig terugkerende afschrijvingen van deze kaart voor definitieve facturen.",
         "enable": "Automatische betaling inschakelen",

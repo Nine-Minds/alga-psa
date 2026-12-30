@@ -656,6 +656,7 @@
         "profileUnavailable": "Payment method and auto-pay settings are unavailable for this billing profile.",
         "cardFallback": "Card",
         "enrolled": "Auto-pay is enabled.",
+        "notCollecting": "Auto-pay is not collecting: {{method}} needs new authorization. Add it again, then choose it for auto-pay.",
         "disable": "Turn off auto-pay",
         "consent": "I authorize recurring charges to this card for finalized invoices.",
         "enable": "Enable auto-pay",

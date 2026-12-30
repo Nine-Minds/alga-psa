@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Card } from '@alga-psa/ui/components/Card';
@@ -159,11 +160,15 @@ export default function PaymentMethodsTab() {
       // Switching cards keeps auto-pay on; a pending retry charges the new card promptly.
       const canChangeCard = enrolled && info.chargeableMethods.some(method => method.payment_method_id !== enrolledMethodId);
       const bankLabel = (method: AutopayOverview['methods'][number]) => `${method.bank_name ?? text('bankAccount', 'US bank account')} •••• ${method.last4}`;
+      const enrolledMethod = info.methods.find(method => method.payment_method_id === enrolledMethodId);
+      const methodLabel = (method: AutopayOverview['methods'][number]) => method.type === 'bank_account'
+        ? bankLabel(method)
+        : `${method.brand ?? text('autopay.cardFallback', 'Card')} •••• ${method.last4}`;
       const selectedBank = info.chargeableMethods.some(method => method.type === 'bank_account' && method.payment_method_id === selected[profile.billingProfileId]);
       const cardAuthorization = <><CustomSelect id={`portal-autopay-card-${profile.billingProfileId}`} value={selected[profile.billingProfileId] ?? ''} onValueChange={v => {
         setSelected(s => ({ ...s, [profile.billingProfileId]: v }));
         setConsented(s => ({ ...s, [profile.billingProfileId]: false }));
-      }} options={info.chargeableMethods.map(m => ({ value: m.payment_method_id, label: m.type === 'bank_account' ? bankLabel(m) : `${m.brand ?? text('autopay.cardFallback', 'Card')} •••• ${m.last4} (${m.exp_month}/${m.exp_year})` }))} /><p className="text-sm">{info.consentText}</p><Checkbox id={`portal-autopay-consent-${profile.billingProfileId}`} checked={consented[profile.billingProfileId] ?? false} onChange={e => setConsented(s => ({...s, [profile.billingProfileId]: (e.target as HTMLInputElement).checked}))} label={selectedBank ? text('autopay.bankConsent', 'I authorize recurring bank debits for finalized invoices.') : text('autopay.consent', 'I authorize recurring charges to this card for finalized invoices.')} /></>;
+      }} options={info.chargeableMethods.map(m => ({ value: m.payment_method_id, label: m.type === 'bank_account' ? methodLabel(m) : `${methodLabel(m)} (${m.exp_month}/${m.exp_year})` }))} /><p className="text-sm">{info.consentText}</p><Checkbox id={`portal-autopay-consent-${profile.billingProfileId}`} checked={consented[profile.billingProfileId] ?? false} onChange={e => setConsented(s => ({...s, [profile.billingProfileId]: (e.target as HTMLInputElement).checked}))} label={selectedBank ? text('autopay.bankConsent', 'I authorize recurring bank debits for finalized invoices.') : text('autopay.consent', 'I authorize recurring charges to this card for finalized invoices.')} /></>;
       return <Card key={profile.billingProfileId} className="p-5 space-y-3">
         <h3 className="font-medium">{text('autopay.title', 'Payment methods & auto-pay')} · {profile.name}</h3>
         {methods.filter(m => m.billingProfileId === profile.billingProfileId).map(method => {
@@ -182,7 +187,9 @@ export default function PaymentMethodsTab() {
         })}
         <CreateButton id={`portal-add-card-${profile.billingProfileId}`} variant="outline" disabled={busy} onClick={() => void addCard(profile.billingProfileId)} label={text('actions.addPaymentMethod', 'Add payment method')} />
         {info.bankSetupAvailable && <CreateButton id={`portal-add-bank-${profile.billingProfileId}`} variant="outline" disabled={busy} onClick={() => void addCard(profile.billingProfileId, true)} label={text('actions.addBankAccount', 'Add US bank account')} />}
-        {enrolled ? <><p className="text-sm">{text('autopay.enrolled', 'Auto-pay is enabled.')}</p>{canChangeCard && <>{cardAuthorization}<Button id={`portal-change-autopay-card-${profile.billingProfileId}`} disabled={busy || !selectedChargeable || selected[profile.billingProfileId] === enrolledMethodId || !consented[profile.billingProfileId]} onClick={() => void toggle(profile.billingProfileId, true)}>{selectedBank ? text('autopay.changeBankAccount', 'Use this bank account for auto-pay') : text('autopay.changeCard', 'Use this card for auto-pay')}</Button></>}<Button id={`portal-disable-autopay-${profile.billingProfileId}`} variant="outline" disabled={busy} onClick={() => void toggle(profile.billingProfileId, false)}>{text('autopay.disable', 'Turn off auto-pay')}</Button></> : <>
+        {enrolled ? <>{enrolledMethod?.status === 'requires_update'
+          ? <Alert variant="warning"><AlertDescription>{t('account.billing.autopay.notCollecting', { method: methodLabel(enrolledMethod), defaultValue: 'Auto-pay is not collecting: {{method}} needs new authorization. Add it again, then choose it for auto-pay.' })}</AlertDescription></Alert>
+          : <p className="text-sm">{text('autopay.enrolled', 'Auto-pay is enabled.')}</p>}{canChangeCard && <>{cardAuthorization}<Button id={`portal-change-autopay-card-${profile.billingProfileId}`} disabled={busy || !selectedChargeable || selected[profile.billingProfileId] === enrolledMethodId || !consented[profile.billingProfileId]} onClick={() => void toggle(profile.billingProfileId, true)}>{selectedBank ? text('autopay.changeBankAccount', 'Use this bank account for auto-pay') : text('autopay.changeCard', 'Use this card for auto-pay')}</Button></>}<Button id={`portal-disable-autopay-${profile.billingProfileId}`} variant="outline" disabled={busy} onClick={() => void toggle(profile.billingProfileId, false)}>{text('autopay.disable', 'Turn off auto-pay')}</Button></> : <>
           {info.chargeableMethods.length > 0 && <>{cardAuthorization}<Button id={`portal-enable-autopay-${profile.billingProfileId}`} disabled={busy || !selectedChargeable || !consented[profile.billingProfileId]} onClick={() => void toggle(profile.billingProfileId, true)}>{text('autopay.enable', 'Enable auto-pay')}</Button></>}
           {info.chargeableMethods.length === 0 && <p className="text-sm">{info.bankSetupAvailable ? text('autopay.noPaymentMethods', 'Add an eligible payment method to enable auto-pay.') : text('autopay.noCards', 'Add a card to enable auto-pay.')}</p>}
         </>}
