@@ -1069,10 +1069,10 @@
         "pinLabel": "Vastzetten op het ticketscherm",
         "pinHelp": "Vastgezette borden krijgen een vast tabblad op het ticketscherm. Niet-vastgezette borden blijven bereikbaar via \"Alle tickets\" en het bordfilter.",
         "savedView": "Opgeslagen weergave",
-        "inheritsTenant": "Neemt de tenantstandaarden over",
+        "inheritsTenant": "Standaard voor iedereen",
         "openBoard": "Dit bord openen",
-        "resetToTenant": "Terugzetten naar de tenantstandaard",
-        "arrangeNote": "Stel de weergave van dit bord op het bord zelf in en sla deze op via het menu \"Weergave\".",
+        "resetToTenant": "Dit bord terugzetten naar de standaard voor iedereen",
+        "arrangeNote": "Stel de weergave van dit bord op het bord zelf in, open daar de weergaveknop en kies \"Opslaan als standaard van dit bord\".",
         "preview": "Voorbeeld",
         "summary": {
           "openOnly": "Alleen openstaand",

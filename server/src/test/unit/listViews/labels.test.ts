@@ -43,6 +43,15 @@ describe('labels of the list view control', () => {
     }
   });
 
+  it.each(languages)('has board settings name the defaults as the control does in %s', (language) => {
+    const bare = (text: unknown) => String(text).replace(/[⟦⟧〖〗·]/g, '').trim();
+    const inPanel = (key: string) => bare(label(language, 'common', `listViews.defaults.${key}`));
+    const inSettings = (key: string) => bare(label(language, 'msp/settings', `ticketing.boards.appearance.${key}`));
+    expect(inSettings('inheritsTenant')).toBe(inPanel('everyone'));
+    expect(inSettings('resetToTenant')).toBe(inPanel('resetBoard'));
+    expect(inSettings('arrangeNote')).toContain(inPanel('saveBoard'));
+  });
+
   it.each(catalogs)('names every listed column of %s in every language, no two alike', (_list, { namespace, columns }) => {
     const listed = columns.filter(({ fixed }) => !fixed);
     expect(listed.map(({ labelKey }) => label('en', namespace, labelKey))).toEqual(listed.map((column) => column.label));

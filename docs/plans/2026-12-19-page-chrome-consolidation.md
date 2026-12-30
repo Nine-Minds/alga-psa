@@ -1888,6 +1888,9 @@ counted.
   view applied. "Save changes" and "Discard changes" show only when there is something to save or
   discard.
 - **Wording:** "My default" is now "My start view". "Tenant default" is now "Default for everyone".
+- **Board settings, "Saved view" box:** the same words as in the panel. The help text names the view
+  button and "Save as this board's default" instead of the "View" menu, and the button says "Reset this
+  board to the default for everyone".
 - **Tickets:** columns also move by keyboard. Title is listed as always shown.
 - **Clients and contacts:** a handle replaces the up and down buttons.
 - **Assets:** columns can be moved. The checkbox, name and row menu always show. The panel uses the

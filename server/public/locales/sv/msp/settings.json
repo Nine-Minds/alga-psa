@@ -1069,10 +1069,10 @@
         "pinLabel": "Fäst i ärendevyn",
         "pinHelp": "Fästa tavlor får en permanent flik i ärendevyn. Tavlor som inte är fästa kan nås från Alla ärenden och tavelfiltret.",
         "savedView": "Sparad vy",
-        "inheritsTenant": "Ärver organisationens standardinställningar",
+        "inheritsTenant": "Standard för alla",
         "openBoard": "Öppna denna tavla",
-        "resetToTenant": "Återställ till organisationens standardinställning",
-        "arrangeNote": "Anpassa tavlans vy direkt på tavlan och spara den sedan från menyn Visa.",
+        "resetToTenant": "Återställ den här tavlan till standard för alla",
+        "arrangeNote": "Anpassa tavlans vy direkt på tavlan, öppna sedan vyknappen där och välj ”Spara som standard för den här tavlan”.",
         "preview": "Förhandsgranskning",
         "summary": {
           "openOnly": "Endast öppna",

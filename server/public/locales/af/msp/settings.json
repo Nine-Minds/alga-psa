@@ -1069,10 +1069,10 @@
         "pinLabel": "Speld op die skerm vir ondersteuningskaartjies vas",
         "pinHelp": "Vasgespelde borde kry ’n permanente oortjie op die skerm vir ondersteuningskaartjies. Ander borde bly beskikbaar via “Alle ondersteuningskaartjies” en die bordfilter.",
         "savedView": "Gestoorde aansig",
-        "inheritsTenant": "Erf huurderverstekke",
+        "inheritsTenant": "Verstek vir almal",
         "openBoard": "Maak hierdie bord oop",
-        "resetToTenant": "Stel terug na huurderverstek",
-        "arrangeNote": "Rangskik die aansig op die bord self en stoor dit dan via die kieslys “Aansig”.",
+        "resetToTenant": "Stel hierdie bord terug na die verstek vir almal",
+        "arrangeNote": "Rangskik die aansig op die bord self, maak dan die aansigknoppie daar oop en kies “Stoor as verstek vir hierdie bord”.",
         "preview": "Voorskou",
         "summary": {
           "openOnly": "Slegs oop",
