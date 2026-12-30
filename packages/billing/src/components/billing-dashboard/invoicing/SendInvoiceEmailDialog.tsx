@@ -210,7 +210,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
 
       const unpublishedInvoices = result.results.filter((sent) => sent.publicationError);
       if (unpublishedInvoices.length > 0) {
-        toast.warning(t('sendEmail.toasts.pdfPublicationFailed', {
+        toast(t('sendEmail.toasts.pdfPublicationFailed', {
           invoices: unpublishedInvoices.map(({ invoiceNumber }) => invoiceNumber).join(', '),
           defaultValue: 'Email sent. The client portal could not publish the PDF for {{invoices}}.',
         }));

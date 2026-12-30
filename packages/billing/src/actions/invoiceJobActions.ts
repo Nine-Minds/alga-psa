@@ -822,7 +822,7 @@ export const sendInvoiceEmailAction = withAuth(async (
             const priorAttachment = prepared.record.invoice_attachment;
             const publicationError = await (priorAttachment
               ? publishInvoicePdfAttachment(priorAttachment)
-              : publishGeneratedDocumentsToClient(tenant, 'invoice', invoiceId)).catch((error) => {
+              : publishGeneratedDocumentsToClient(tenant, 'invoice', invoiceId)).then(() => undefined).catch((error) => {
               logger.warn('[sendInvoiceEmailAction] Failed to publish invoice document to client', {
                 error,
                 invoiceId,

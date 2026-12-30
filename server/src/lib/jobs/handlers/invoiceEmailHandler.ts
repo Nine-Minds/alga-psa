@@ -442,7 +442,7 @@ export class InvoiceEmailHandler {
               const priorAttachment = prepared.record.invoice_attachment;
               const publicationError = await (priorAttachment
                 ? publishInvoicePdfAttachment(priorAttachment)
-                : publishGeneratedDocumentsToClient(tenantId, 'invoice', invoiceId)).catch((visibilityError) => {
+                : publishGeneratedDocumentsToClient(tenantId, 'invoice', invoiceId)).then(() => undefined).catch((visibilityError) => {
                 logger.warn('[InvoiceEmailHandler] Failed to publish invoice document to client', {
                   tenantId,
                   invoiceId,
