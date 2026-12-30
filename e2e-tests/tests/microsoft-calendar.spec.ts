@@ -75,12 +75,8 @@ if (process.env.E2E_EDITION !== 'enterprise') {
         await page.goto('/msp/schedule');
         const todayColumn = page.locator('.rbc-day-slot.rbc-today');
         const noonSlot = todayColumn.locator('.rbc-time-slot').nth(24);
-        await noonSlot.scrollIntoViewIfNeeded();
-        const slotBounds = await noonSlot.boundingBox();
-        if (!slotBounds) throw new Error('Today noon slot must be visible');
-        // Click the measured viewport point. locator.click on the entire day
-        // column scrolls that tall element again and invalidates slot coordinates.
-        await page.mouse.click(slotBounds.x + slotBounds.width / 2, slotBounds.y + slotBounds.height / 2);
+        // Wait for the slot to receive pointer events after the loading overlay clears.
+        await noonSlot.click();
         const newEntryDialog = page.getByRole('dialog', { name: 'New entry', exact: true });
         await newEntryDialog.locator('#title').fill(outboundTitle);
         await newEntryDialog.locator('#save-entry-btn').click();
