@@ -2617,6 +2617,7 @@
       "title": "Simulationshinweise",
       "scheduleWithoutFixedFee": "{{period}}: Der geplante Satz von {{rate}} hat bei {{line}} nichts verändert. Ein Preisplan ersetzt eine Pauschale, und diese Linie hat keine – ihre Services werden pro Einheit abgerechnet oder sind einzeln bepreiste Produkte.",
       "scheduleWithoutService": "{{period}}: Der geplante Satz von {{rate}} hat bei {{line}} nichts verändert. Die Linie hat keinen Service, auf dem die Pauschale abgerechnet werden kann, daher wird zu diesem Satz nichts in Rechnung gestellt.",
+      "missingPrice": "{{serviceName}} hat keinen Preis in {{currencyCode}} für den Zeitraum {{period}} und wird dort daher ausgelassen. Fügen Sie einen Katalog- oder Servicesatz hinzu, um die Position einzubeziehen.",
       "unnamedLine": "Vertragslinie"
     },
     "emptyScenario": {

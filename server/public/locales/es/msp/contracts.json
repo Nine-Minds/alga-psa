@@ -2617,6 +2617,7 @@
       "title": "Notas de la simulación",
       "scheduleWithoutFixedFee": "{{period}}: la tarifa programada de {{rate}} no cambió nada en {{line}}. Un plan de precios reemplaza una cuota fija, y esta línea no tiene ninguna: sus servicios se facturan por unidad o son productos con precio individual.",
       "scheduleWithoutService": "{{period}}: la tarifa programada de {{rate}} no cambió nada en {{line}}. La línea no tiene ningún servicio sobre el que facturar la cuota, por lo que no se factura nada a esa tarifa.",
+      "missingPrice": "{{serviceName}} no tiene precio en {{currencyCode}} para el periodo {{period}}, por lo que se omite en él. Agregue una tarifa de catálogo o de servicio para incluirlo.",
       "unnamedLine": "Línea de contrato"
     },
     "emptyScenario": {
