@@ -20,6 +20,7 @@ const resources = {
   it: ['it-IT', it], nl: ['nl-NL', nl], pl: ['pl-PL', pl], pt: ['pt-BR', pt], sv: ['sv-SE', sv],
 } as const;
 const [locale, dict] = resources[params.get('locale') as keyof typeof resources] ?? resources.en;
+document.documentElement.lang = locale;
 const currency = 'USD';
 const invoiceId = '11111111-1111-4111-8111-111111111111';
 const invoiceNumber = 'INV-500';

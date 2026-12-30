@@ -30,7 +30,7 @@ interface Props {
   settlement: AdjustmentSettlement;
   locale: string;
   restore?: ReviewedAdjustment;
-  onConfirm: (reviewed: ReviewedAdjustment) => void;
+  onConfirm: (reviewed: ReviewedAdjustment, projectedAmountDue: number) => void;
 }
 
 export function AlgaPayAdjustmentEditor({ id, settlement, locale, restore, onConfirm }: Props) {
@@ -294,7 +294,7 @@ export function AlgaPayAdjustmentEditor({ id, settlement, locale, restore, onCon
             offset: money(review.quote.amounts.immediateCorrection), due: money(review.quote.projected.amountDue),
           })}</p>
           <Button id={`adjustment-confirm-${id}`} type="button" aria-describedby={`adjustment-confirmation-${id}`}
-            onClick={() => onConfirm(review.reviewed)}>
+            onClick={() => onConfirm(review.reviewed, review.quote.projected.amountDue)}>
             {label(mode === 'repayment' ? 'confirmRepayment' : 'confirm')}
           </Button>
         </section>

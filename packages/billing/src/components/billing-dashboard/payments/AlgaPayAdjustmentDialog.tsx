@@ -13,6 +13,7 @@ import {
   discoverAlgaPayInvoiceAdjustmentsAction,
   discoverAlgaPayCollectionsAdjustmentsAction,
 } from '../../../actions/algapayAdjustmentActions';
+import { adjustmentSubmissionInput } from '../../../services/algapay/adjustmentActionInput';
 import { AlgaPayAdjustmentEditor, type ReviewedAdjustment } from './AlgaPayAdjustmentEditor';
 import { AlgaPayAdjustmentReceipt, type AdjustmentReceipt } from './AlgaPayAdjustmentReceipt';
 import { formatAlgaPayTimestamp, resolveAlgaPayActionError } from './algaPayFormatting';
@@ -22,6 +23,7 @@ export type AdjustmentDiscovery = Extract<
 >;
 export type AdjustmentSettlement = AdjustmentDiscovery['settlements'][number];
 type Submission = Parameters<typeof submitAlgaPayAdjustmentAction>[0];
+type StoredSubmission = { payload: Submission; currency: string; repaymentDue?: number };
 type Reservation = Extract<Awaited<ReturnType<typeof submitAlgaPayAdjustmentAction>>, { kind: 'reserved' }>;
 
 type DiscoveryFailure = 'disabled' | 'permissionDenied' | 'sourceUnavailable' | 'previewUnavailable';
@@ -64,7 +66,7 @@ function receiptKeys(prefix: string) {
   }
 }
 
-function storedKey(slot: string): string | null {
+function activeSubmissionKey(slot: string): string | null {
   return receiptKeys(`${slot}:`)[0] ?? null;
 }
 
@@ -72,10 +74,12 @@ export function savedAdjustmentKeys(invoiceId: string) {
   return [...new Set(receiptKeys(receiptPrefix(invoiceId)))];
 }
 
-function clearReceipt(slot: string, key: string) {
+function retainCompletedReceipt(invoiceId: string, slot: string, key: string) {
+  const prefix = receiptPrefix(invoiceId);
   const location = receiptLocation(slot, key);
+  // Keep the locator readable by invoice while retiring it from draft recovery.
+  localStorage.setItem(`${prefix}completed:${location.slice(prefix.length)}`, key);
   localStorage.removeItem(location);
-  sessionStorage.removeItem(location);
 }
 
 interface Props {
@@ -96,7 +100,7 @@ export function AlgaPayAdjustmentDialog({ isOpen, onClose, discovery: initialDis
   const settlements = discovery?.settlements ?? [];
   const keyFor = (settlement: AdjustmentSettlement) => storageKey(discovery?.actorId ?? '', settlement);
   const settlement = settlements.find(item => keyFor(item) === selected)
-    ?? settlements.find(item => storedKey(keyFor(item)))
+    ?? settlements.find(item => activeSubmissionKey(keyFor(item)))
     ?? settlements[0];
 
   return (
@@ -174,7 +178,7 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
   onReserved: () => void;
 }) {
   const { t } = useTranslation('msp/billing');
-  const [submissionKey, setSubmissionKey] = useState(() => storedKey(slot));
+  const [submissionKey, setSubmissionKey] = useState(() => activeSubmissionKey(slot));
   const [reservation, setReservation] = useState<Reservation>();
   const [receipt, setReceipt] = useState<AdjustmentReceipt>();
   const [recoveredEarlier, setRecoveredEarlier] = useState(false);
@@ -254,12 +258,19 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
     if (showReceipt) phaseHeading.current?.focus();
   }, [showReceipt, receipt?.adjustmentId]);
 
-  function getRetry(): Submission | undefined {
+  function getRetry(): StoredSubmission | undefined {
     try {
       const saved = submissionKey && sessionStorage.getItem(receiptLocation(slot, submissionKey));
       if (!saved) return;
-      const payload = JSON.parse(saved) as Submission;
-      if (payload.submissionKey === submissionKey) return payload;
+      const stored = JSON.parse(saved) as StoredSubmission | Submission;
+      const retry = 'payload' in stored ? stored : { payload: stored, currency: settlement.source.currency };
+      const { payload, currency } = retry;
+      const { source } = settlement;
+      if (!adjustmentSubmissionInput.safeParse(payload).success || payload.submissionKey !== submissionKey
+        || payload.source.invoiceId !== source.invoiceId || payload.source.paymentId !== source.paymentId
+        || payload.source.allocationId !== source.allocationId || payload.source.connectionId !== source.connectionId
+        || currency !== source.currency) return;
+      return retry;
     } catch {
       // The locator can still recover accepted work.
     }
@@ -273,7 +284,10 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
     setReceiptRefreshMissed(false);
     const key = payload.submissionKey;
     try {
-      if (retry && await checkReceipt(key, true)) return;
+      if (retry) {
+        const signal = lifetime.current?.signal;
+        if (await checkReceipt(key, true) || signal?.aborted) return;
+      }
       const result = await submitAlgaPayAdjustmentAction(payload);
       if ('kind' in result && result.kind === 'reserved') {
         sessionStorage.removeItem(receiptLocation(slot, key));
@@ -299,9 +313,9 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
     }
   }
 
-  function confirm(reviewed: ReviewedAdjustment) {
+  function confirm(reviewed: ReviewedAdjustment, projectedAmountDue: number) {
     if (inFlight.current || (recovery && recovery.phase !== 'ready')) return;
-    const previousKey = storedKey(slot);
+    const previousKey = activeSubmissionKey(slot);
     if (previousKey && (!recovery || previousKey !== submissionKey)) {
       setRecovery(undefined);
       setSubmissionKey(previousKey);
@@ -319,7 +333,12 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
       // Keep the reviewed payload in this tab only until a definitive response.
       // Other tabs and later sessions store only the opaque receipt locator.
       const location = receiptLocation(slot, key);
-      sessionStorage.setItem(location, JSON.stringify(payload));
+      const saved: StoredSubmission = {
+        payload,
+        currency: settlement.source.currency,
+        ...(payload.mode === 'repayment' && { repaymentDue: projectedAmountDue }),
+      };
+      sessionStorage.setItem(location, JSON.stringify(saved));
       localStorage.setItem(location, key);
     } catch {
       setMessage(t(`${namespace}.storageUnavailable`));
@@ -331,6 +350,10 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
   }
 
   const retry = submissionKey && !receipt && !reservation && !recovery ? getRetry() : undefined;
+  const repaymentRetry = retry?.payload.mode === 'repayment';
+  const retryHeading = `retry-request-${id}`;
+  const retryDetails = `retry-details-${id}`;
+  const retryWarning = `retry-warning-${id}`;
   const label = (key: string) => t(`${namespace}.${key}`);
   const money = (minor: number, currency = settlement.source.currency) => formatExactCurrencyFromMinorUnits(minor, currency, locale);
 
@@ -373,6 +396,28 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
               : !message && <p>{label('awaitingReceipt')}</p>
           )}
         </div>
+        {retry && !checkingReceipt && (
+          <section aria-labelledby={retryHeading} className="space-y-2 rounded border p-3">
+            <h4 id={retryHeading} className="font-semibold">{label('retryRequest')}</h4>
+            <div id={retryDetails}>
+              <p>{t(`${namespace}.paymentReference`, { reference: settlement.paymentDisplayReference })}</p>
+              <p className="font-medium">{label(`mode.${retry.payload.mode}`)}</p>
+              <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
+                <div><dt>{label('gross')}</dt><dd>{money(retry.payload.gross, retry.currency)}</dd></div>
+                {retry.payload.cash > 0 && <div><dt>{label('cash')}</dt><dd>{money(retry.payload.cash, retry.currency)}</dd></div>}
+                {retry.payload.futureCredit > 0 && <div><dt>{label('futureCredit')}</dt><dd>{money(retry.payload.futureCredit, retry.currency)}</dd></div>}
+              </dl>
+            </div>
+            {repaymentRetry && (
+              <div id={retryWarning} className="space-y-1 border-l-4 border-destructive pl-3 font-medium">
+                <p>{label('repaymentWarning')}</p>
+                {retry.repaymentDue !== undefined && Number.isSafeInteger(retry.repaymentDue) && retry.repaymentDue >= 0 && (
+                  <p>{t(`${namespace}.repaymentDue`, { due: money(retry.repaymentDue, retry.currency), currency: retry.currency })}</p>
+                )}
+              </div>
+            )}
+          </section>
+        )}
         {submissionKey && showReceipt && <div className="flex flex-wrap gap-2">
           <Button id={`refresh-adjustment-${id}`} variant="outline" disabled={actionsBusy} onClick={async () => {
             setReceiptRefreshMissed(!await checkReceipt(submissionKey));
@@ -385,7 +430,7 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
               inFlight.current = true;
               setMessage(undefined);
               try {
-                await refreshRecovery(recovery?.restore ?? retry);
+                await refreshRecovery(recovery?.restore ?? retry?.payload);
               } finally {
                 inFlight.current = false;
               }
@@ -393,8 +438,10 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
               {label('recoverDraft')}
             </Button>
           )}
-          {retry && <Button id={`retry-adjustment-${id}`} disabled={actionsBusy} onClick={() => void send(retry, true)}>
-            {label('retrySubmission')}
+          {retry && <Button id={`retry-adjustment-${id}`} disabled={actionsBusy}
+            aria-describedby={!checkingReceipt ? [retryHeading, retryDetails, ...(repaymentRetry ? [retryWarning] : [])].join(' ') : undefined}
+            onClick={() => void send(retry.payload, true)}>
+            {label(repaymentRetry ? 'retryRepayment' : 'retrySubmission')}
           </Button>}
           {receipt?.outcome === 'complete' && (
             <Button id={`new-adjustment-${id}`} variant="outline" disabled={actionsBusy} onClick={async () => {
@@ -411,13 +458,15 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
                   setMessage(label(failure));
                   return;
                 }
-                clearReceipt(slot, submissionKey);
-                setSubmissionKey(storedKey(slot));
+                retainCompletedReceipt(invoiceId, slot, submissionKey);
+                const activeKey = activeSubmissionKey(slot);
+                setSubmissionKey(activeKey);
                 setReceipt(undefined);
                 setReservation(undefined);
                 setRecoveredEarlier(false);
                 conflicted.current = false;
                 notified.current = false;
+                if (activeKey) void checkReceipt(activeKey);
               } catch {
                 setMessage(label('eligibilityRefreshFailed'));
               } finally {

@@ -43,8 +43,8 @@ export function AlgaPayAdjustmentEntry(props: Props) {
 function AdjustmentEntry({ invoiceId, transactionReference, legacy, locale, onReserved, onOpen, receiptRefresh }: Props) {
   const { t } = useTranslation('msp/billing');
   const id = useId();
-  const [discovery, setDiscovery] = useState<AdjustmentDiscovery>();
-  const [closed, setClosed] = useState(false);
+  const [discovery, setDiscovery] = useState<AdjustmentDiscovery | 'closed' | 'unavailable' | 'failed'>();
+  const [attempt, setAttempt] = useState(0);
   const [receipts, setReceipts] = useState<SavedReceipt[]>([]);
   const [open, setOpen] = useState(false);
   const [localRefresh, setLocalRefresh] = useState(0);
@@ -56,13 +56,15 @@ function AdjustmentEntry({ invoiceId, transactionReference, legacy, locale, onRe
       if ('kind' in result && result.kind === 'settlements' && result.settlements.length) {
         setDiscovery(result);
       } else if (getActionErrorMessageKey(result) === 'msp/billing:payments.adjustments.disabled') {
-        setClosed(true);
+        setDiscovery('closed');
+      } else {
+        setDiscovery('unavailable');
       }
     }).catch(() => {
-      // An unavailable action cannot establish admission.
+      if (active) setDiscovery('failed');
     });
     return () => { active = false; };
-  }, [invoiceId, transactionReference]);
+  }, [invoiceId, transactionReference, attempt]);
 
   useEffect(() => {
     let active = true;
@@ -92,8 +94,22 @@ function AdjustmentEntry({ invoiceId, transactionReference, legacy, locale, onRe
 
   return (
     <>
-      {closed && legacy}
-      {discovery && (
+      {discovery === 'closed' && legacy}
+      {(discovery === 'failed' || (!discovery && attempt > 0)) && (
+        <div className="space-y-1">
+          {discovery === 'failed'
+            ? <p role="alert" className="text-sm">{t('payments.adjustments.discoveryFailed')}</p>
+            : <p role="status" className="text-sm">{t('payments.adjustments.checkingEligibility')}</p>}
+          <Button id={`retry-adjustment-discovery-${id}`} variant="outline" size="sm" disabled={discovery !== 'failed'}
+            onClick={() => {
+              setDiscovery(undefined);
+              setAttempt(value => value + 1);
+            }}>
+            {t('payments.adjustments.retryDiscovery')}
+          </Button>
+        </div>
+      )}
+      {typeof discovery === 'object' && (
         <>
           <Button id={`algapay-adjustment-open-${id}`} variant="outline" size="sm"
             onClick={() => onOpen ? onOpen(discovery) : setOpen(true)}>
