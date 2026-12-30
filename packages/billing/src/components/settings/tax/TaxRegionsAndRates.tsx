@@ -432,6 +432,8 @@ export function TaxRegionsAndRates() {
       dataIndex: 'tax_percentage',
       kind: 'number',
       keep: 'always',
+      // Arrives as decimal text, which the table would order as text.
+      sortable: false,
       render: (_, rate) => <span className="font-medium tabular-nums">{formatTaxPercentage(rate.tax_percentage)}</span>,
     },
     {
@@ -597,6 +599,8 @@ export function TaxRegionsAndRates() {
           onRowClick={(rate) => openRateEditor(row, rate)}
           rowProps={(rate) => ({ id: `tax-rate-row-${rate.tax_rate_id}` })}
           pagination={false}
+          // Without a pager the table still cuts at its page size, so one page holds every rate.
+          pageSize={regionRates.length}
         />
         <SettingsRow>{addButton}</SettingsRow>
       </div>
