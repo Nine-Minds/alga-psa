@@ -152,7 +152,8 @@ async function fixture(plan = 'pro') {
   });
   return {
     tenant, clientId, ticketId, roleId, actor, owner, sender, transport, mailbox, input,
-    create: (request = input()) => createTicketEmailConversation(app, actor, ticketId, request),
+    create: (request: Parameters<typeof createTicketEmailConversation>[3] = input()) =>
+      createTicketEmailConversation(app, actor, ticketId, request),
   };
 }
 
@@ -1273,6 +1274,9 @@ describe('T022 S22 synchronous email review and confirmation', () => {
     expect(prepareRefusal).toBe('CONVERSATION_FORBIDDEN');
     expect(confirmRefusal).toBe('CONVERSATION_FORBIDDEN');
     expect(comments).toEqual([]);
+    expect(await f.getDraft()).toEqual({ revision: 1, payload: f.payload });
+    expect(await f.table(operations).where({ operation_id: operationId }).first())
+      .toMatchObject({ state: 'reviewed', comment_id: null });
     reviewEvidence('seat technician refused', { audience, canPost, prepareRefusal, confirmRefusal, comments });
   });
 
