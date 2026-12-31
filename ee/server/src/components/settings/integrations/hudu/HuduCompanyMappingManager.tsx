@@ -459,7 +459,7 @@ const HuduCompanyMappingManager: React.FC = () => {
                           <Button
                             id={`hudu-mapping-row-action-${row.hudu_company_id}`}
                             variant="ghost"
-                            size="sm"
+                            size="icon"
                             disabled={isSaving}
                             title={
                               hasPendingEntry

@@ -211,7 +211,7 @@ export function CampaignsList({ items }: { items: IMarketingCampaign[] }): React
                 <Button
                   id="marketing-campaigns-close-detail"
                   type="button"
-                  size="xs"
+                  size="icon-xs"
                   variant="ghost"
                   className="ml-auto"
                   onClick={() => setSelected(null)}

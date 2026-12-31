@@ -16,6 +16,7 @@ import { getReadyEntryCount } from '@alga-psa/billing/actions/projectBillingSche
 import { useTranslation } from 'react-i18next';
 import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { ListPage } from '@alga-psa/ui/components/ListToolbar';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 interface InvoicingHubProps {
   initialServices: IService[];
@@ -185,9 +186,9 @@ const InvoicingHub: React.FC<InvoicingHubProps> = ({ initialServices }) => {
               <span className="flex items-center gap-1.5">
                 {tabLabels['project-billing']}
                 {readyProjectBillingCount > 0 && (
-                  <span className="px-1.5 py-0.5 text-xs bg-primary-100 text-primary-700 rounded-full">
+                  <Badge className="bg-primary-100 text-primary-700 border-transparent">
                     {readyProjectBillingCount}
-                  </span>
+                  </Badge>
                 )}
               </span>
             ),

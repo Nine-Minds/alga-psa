@@ -436,7 +436,7 @@ export function ClientAddTicket({
               <div className="flex">
                 <Badge
                   variant="secondary"
-                  className="inline-flex items-center gap-1.5 rounded-full"
+                  className="inline-flex items-center rounded-full"
                   data-testid="client-add-ticket-asset-pill"
                 >
                   <Link2 className="h-3 w-3" />

@@ -41,6 +41,7 @@ import { useTaskTypeLabel } from '../lib/useTaskTypeLabel';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTaskSelection } from './TaskSelectionContext';
 import { useProjectDataSource } from '../context/ProjectDataSourceContext';
 
@@ -1388,15 +1389,15 @@ export default function TaskListView({
                             <div>
                               <div className="flex items-center gap-toolbar">
                                 <h4 className="font-semibold text-[rgb(var(--color-text-900))]">{phaseGroup.phase.phase_name}</h4>
-                                <span className="chip-primary inline-flex items-center px-2 py-0.5 rounded text-xs font-medium">
+                                <Badge className="chip-primary border-transparent">
                                   {phaseGroup.totalTasks} {t(phaseGroup.totalTasks === 1 ? 'task' : 'tasks.title', phaseGroup.totalTasks === 1 ? 'task' : 'Tasks')}
-                                </span>
+                                </Badge>
                                 {phaseBillingBadges?.[phaseGroup.phase.phase_id] && (
                                   <Tooltip content={money(
                                     phaseBillingBadges[phaseGroup.phase.phase_id].amountCents,
                                     phaseBillingBadges[phaseGroup.phase.phase_id].currency ?? undefined,
                                   )}>
-                                    <span className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold ${phaseBadgeClasses(phaseBillingBadges[phaseGroup.phase.phase_id].status)}`}>{symbol()}</span>
+                                    <Badge size="sm" className={`border-transparent ${phaseBadgeClasses(phaseBillingBadges[phaseGroup.phase.phase_id].status)}`}>{symbol()}</Badge>
                                   </Tooltip>
                                 )}
                                 {phaseGroup.phase.completed_at && (
@@ -1557,8 +1558,8 @@ export default function TaskListView({
                                     />
                                   </div>
                                 )}
-                                <span
-                                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium"
+                                <Badge
+                                  className="border-transparent"
                                   style={{
                                     backgroundColor: statusGroup.status.color ? `${statusGroup.status.color}20` : '#6B728020',
                                     color: statusGroup.status.color || '#6B7280',
@@ -1570,7 +1571,7 @@ export default function TaskListView({
                                     style={{ backgroundColor: statusGroup.status.color || '#6B7280' }}
                                   />
                                   {statusGroup.status.custom_name || statusGroup.status.name}
-                                </span>
+                                </Badge>
                                 <span className="text-xs text-[rgb(var(--color-text-500))]">
                                   ({statusGroup.tasks.length})
                                 </span>
@@ -1724,8 +1725,8 @@ export default function TaskListView({
                                       }
                                       return (
                                         <td key="status" className={`py-list-row px-3 align-middle ${tdBorder}`}>
-                                          <span
-                                            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium max-w-full"
+                                          <Badge
+                                            className="max-w-full border-transparent"
                                             style={{
                                               backgroundColor: `${statusColor}20`,
                                               color: statusColor,
@@ -1734,7 +1735,7 @@ export default function TaskListView({
                                           >
                                             <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: statusColor }} />
                                             <span className="truncate">{status.custom_name || status.name}</span>
-                                          </span>
+                                          </Badge>
                                         </td>
                                       );
                                     }
@@ -1880,15 +1881,15 @@ export default function TaskListView({
                                                   </div>
                                                 }
                                               >
-                                                <span
-                                                  className="text-xs font-medium cursor-help px-1.5 py-0.5 rounded"
+                                                <Badge
+                                                  className="cursor-help border-transparent"
                                                   style={{
                                                     color: 'rgb(var(--color-primary-500))',
                                                     backgroundColor: 'rgb(var(--color-primary-50))'
                                                   }}
                                                 >
                                                   +{additionalCount}
-                                                </span>
+                                                </Badge>
                                               </Tooltip>
                                             )}
                                           </div>

@@ -24,6 +24,7 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -249,7 +250,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
           />
           <span>{value}</span>
           {'is_from_itil_standard' in record && record.is_from_itil_standard && (
-            <span className="ml-1 px-1.5 py-0.5 text-xs font-medium bg-blue-500/15 text-blue-600 rounded">ITIL</span>
+            <Badge className="ml-1 bg-blue-500/15 text-blue-600 border-transparent">ITIL</Badge>
           )}
           {'tenant' in record ? null : (
             !('is_from_itil_standard' in record && record.is_from_itil_standard) && <span className="text-xs text-gray-500 italic">{t('ticketing.priorities.table.standardTag')}</span>

@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { X } from 'lucide-react';
 import type { TaggedEntityType, ITag, PendingTag } from '@alga-psa/types';
 import { generateEntityColor } from '@alga-psa/ui/lib/colorUtils';
@@ -193,9 +194,9 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
             : generateEntityColor(tag.tag_text);
 
           return (
-            <span
+            <Badge
               key={`${tag.tag_text}-${index}`}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold"
+              className="border-transparent"
               style={{
                 backgroundColor: colors.background,
                 color: colors.text
@@ -212,7 +213,7 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
                   <X size={12} />
                 </button>
               )}
-            </span>
+            </Badge>
           );
         })}
 
@@ -275,15 +276,15 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
                         handleAddTag(suggestion.tag_text);
                       }}
                     >
-                      <span
-                        className="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold"
+                      <Badge
+                        className="border-transparent"
                         style={{
                           backgroundColor: colors.background,
                           color: colors.text
                         }}
                       >
                         {suggestion.tag_text}
-                      </span>
+                      </Badge>
                     </button>
                   );
                 })}

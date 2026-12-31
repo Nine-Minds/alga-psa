@@ -1299,7 +1299,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                     id={`${id}-save-title-btn`}
                     type="button"
                     variant="default"
-                    size="sm"
+                    size="icon"
                     onClick={handleTitleSubmit}
                     className="flex-shrink-0"
                     title={t('info.saveTitle', 'Save title')}
@@ -1310,7 +1310,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                   <Button
                     id={`${id}-cancel-title-btn`}
                     type="button"
-                    size="sm"
+                    size="icon"
                     variant="outline"
                     onClick={handleTitleCancel}
                     className="flex-shrink-0"
@@ -1489,7 +1489,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                   const assignedTeam = teams.find(t => t.team_id === effectiveTeamId);
                   return assignedTeam ? (
                     <Tooltip content={assignedTeam.team_name}>
-                      <Badge variant="info" size="sm" className="gap-1 cursor-help">
+                      <Badge variant="info" size="sm" className="cursor-help">
                         <TeamAvatar
                           teamId={assignedTeam.team_id}
                           teamName={assignedTeam.team_name}
@@ -1952,10 +1952,10 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                       />
                     </div>
                     {isDueDatePaused && (
-                      <span className="inline-flex items-center gap-1 text-xs text-gray-500 bg-gray-100 dark:bg-gray-800 dark:text-gray-400 px-2 py-1 rounded-full">
+                      <Badge variant="default-muted">
                         <PauseCircle className="w-3 h-3" />
                         {t('info.paused', 'Paused')}
-                      </span>
+                      </Badge>
                     )}
                   </div>
                 );
@@ -1985,14 +1985,14 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                     showIcon={true}
                   />
                   {ticket.sla_response_met === false && (
-                    <span className="text-xs text-[rgb(var(--badge-error-text))] bg-[rgb(var(--badge-error-bg))] border border-[rgb(var(--badge-error-border))] px-2 py-1 rounded-full">
+                    <Badge className="text-[rgb(var(--badge-error-text))] bg-[rgb(var(--badge-error-bg))] border-[rgb(var(--badge-error-border))]">
                       {t('info.responseSlaBreached', 'Response SLA breached')}
-                    </span>
+                    </Badge>
                   )}
                   {ticket.sla_resolution_met === false && (
-                    <span className="text-xs text-[rgb(var(--badge-error-text))] bg-[rgb(var(--badge-error-bg))] border border-[rgb(var(--badge-error-border))] px-2 py-1 rounded-full">
+                    <Badge className="text-[rgb(var(--badge-error-text))] bg-[rgb(var(--badge-error-bg))] border-[rgb(var(--badge-error-border))]">
                       {t('info.resolutionSlaBreached', 'Resolution SLA breached')}
-                    </span>
+                    </Badge>
                   )}
                 </div>
               </div>

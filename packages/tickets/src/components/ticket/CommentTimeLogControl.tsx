@@ -122,7 +122,7 @@ export function CommentTimeLogControl({ idPrefix, ticketId, state, disabled, isS
         id={`${idPrefix}-log-time-remove`}
         type="button"
         variant="ghost"
-        size="sm"
+        size="icon"
         className="shrink-0"
         onClick={state.reset}
         disabled={disabled}

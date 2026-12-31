@@ -438,7 +438,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
                 <Button
                   id="save-team-name-btn"
                   variant="default"
-                  size="sm"
+                  size="icon"
                   onClick={() => void handleNameSubmit()}
                   className="flex-shrink-0"
                   title={t('teams.details.actions.saveName')}
@@ -448,7 +448,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
                 <Button
                   id="cancel-team-name-btn"
                   variant="outline"
-                  size="sm"
+                  size="icon"
                   onClick={handleNameCancel}
                   className="flex-shrink-0"
                   title={t('teams.details.actions.cancel')}
@@ -494,7 +494,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
                 <Button
                   id="save-team-description-btn"
                   variant="default"
-                  size="sm"
+                  size="icon"
                   onClick={() => void handleDescriptionSubmit()}
                   className="flex-shrink-0"
                   title={t('teams.details.actions.saveDescription')}
@@ -504,7 +504,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
                 <Button
                   id="cancel-team-description-btn"
                   variant="outline"
-                  size="sm"
+                  size="icon"
                   onClick={handleDescriptionCancel}
                   className="flex-shrink-0"
                   title={t('teams.details.actions.cancel')}

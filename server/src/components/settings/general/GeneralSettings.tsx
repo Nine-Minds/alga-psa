@@ -322,7 +322,7 @@ const GeneralSettings = () => {
                       <Button
                         id={`remove-client-button-${client.id}`}
                         variant="ghost"
-                        size="sm"
+                        size="icon"
                         onClick={() => handleRemoveClient(client.id)}
                       >
                         <Trash className="h-4 w-4" />

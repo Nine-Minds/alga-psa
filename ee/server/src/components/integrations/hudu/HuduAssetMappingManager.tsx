@@ -754,7 +754,7 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
                             <Button
                               id={`hudu-asset-row-action-${row.hudu_asset_id}`}
                               variant="ghost"
-                              size="sm"
+                              size="icon"
                               disabled={isBusy}
                               title={
                                 hasPendingEntry

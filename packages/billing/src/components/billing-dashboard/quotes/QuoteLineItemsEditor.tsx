@@ -710,10 +710,10 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
         <td className="px-3 py-list-row align-top">
           <div className="space-y-toolbar">
             {isDiscount && (
-              <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+              <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border-transparent">
                 {t('quoteLineItems.discounts.badge', { defaultValue: 'Discount' })}
                 {item.discount_type === 'percentage' ? ` (${item.discount_percentage}%)` : ''}
-              </span>
+              </Badge>
             )}
             <div className="space-y-help">
               <Input

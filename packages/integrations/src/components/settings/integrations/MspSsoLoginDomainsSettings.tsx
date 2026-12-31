@@ -455,7 +455,7 @@ export function MspSsoLoginDomainsSettings() {
                   <Button
                     id={`msp-sso-domain-remove-${index}`}
                     type="button"
-                    variant="ghost"
+                    variant="ghost" size="icon"
                     aria-label={t('integrations.sso.msp.removeDomainAria', { defaultValue: 'Remove domain {{number}}', number: index + 1 })}
                     onClick={() => handleRemoveDomain(index)}
                     disabled={saving}

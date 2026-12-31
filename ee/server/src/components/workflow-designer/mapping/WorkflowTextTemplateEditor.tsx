@@ -6,6 +6,7 @@ import { Maximize2 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import type { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { MappingValue } from '@alga-psa/workflows/runtime';
 
@@ -205,13 +206,13 @@ export const WorkflowTextTemplateEditor: React.FC<{
             {t('textTemplateEditor.fieldsUsed', { defaultValue: 'Fields:' })}
           </span>
           {usedFields.map((path) => (
-            <span
+            <Badge
               key={path}
               title={path}
-              className="inline-flex items-center rounded-full border border-primary-200 bg-primary-50 px-2 py-0.5 text-[11px] text-primary-700 dark:border-primary-500/40 dark:bg-primary-500/20 dark:text-primary-300"
+              className="border-primary-200 bg-primary-50 text-primary-700 dark:border-primary-500/40 dark:bg-primary-500/20 dark:text-primary-300"
             >
               {labelByPath.get(path) ?? path}
-            </span>
+            </Badge>
           ))}
         </div>
       )}

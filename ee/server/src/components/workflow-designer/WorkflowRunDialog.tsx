@@ -2458,7 +2458,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
               </div>
               <div className="flex flex-wrap gap-toolbar">
                 {presets.map((preset) => (
-                  <Badge key={preset.name} className="bg-gray-100 text-gray-700 flex items-center gap-toolbar">
+                  <Badge key={preset.name} className="bg-gray-100 text-gray-700 flex items-center">
                     <button type="button" onClick={() => handleLoadPreset(preset)}>{preset.name}</button>
                     <button type="button" onClick={() => handleDeletePreset(preset)}>×</button>
                   </Badge>

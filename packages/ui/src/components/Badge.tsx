@@ -10,18 +10,19 @@ const badgeSizeClasses: Record<BadgeSize, string> = {
   lg: 'text-sm px-3 py-1',
 };
 
-interface BadgeProps extends React.HTMLAttributes<HTMLDivElement> {
+interface BadgeProps extends React.HTMLAttributes<HTMLElement> {
   variant?: BadgeVariant;
   size?: BadgeSize;
-  ref?: React.Ref<HTMLDivElement>;
+  ref?: React.Ref<HTMLSpanElement>;
 }
 
+/** A chip. A `<span>`, because it stands in a line of text, a button or a table cell as well. */
 function Badge({ className, variant = 'default', size = 'md', ref, ...props }: BadgeProps) {
   return (
-    <div
+    <span
       ref={ref}
       className={cn(
-        'inline-flex items-center rounded-full border font-semibold transition-colors',
+        'inline-flex items-center gap-fact rounded-full border font-semibold transition-colors',
         badgeSizeClasses[size],
         {
           'border-transparent bg-primary text-primary-foreground': variant === 'primary',

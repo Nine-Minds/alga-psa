@@ -11,6 +11,7 @@ import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { SearchableSelect } from '@alga-psa/ui/components/SearchableSelect';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import {
   ProjectTaskStatusSettings,
   type ProjectTaskStatusSettingsHandle,
@@ -466,13 +467,13 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
                       )}</div>
                     </div>
                   ) : money(billingBadge.amountCents, billingBadge.currency ?? undefined)}>
-                    <span
-                      className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold ${phaseBadgeClasses(billingBadge.status)} ${billingBadge.overdue ? 'ring-2 ring-amber-500/70 dark:ring-amber-400/70' : ''}`}
+                    <Badge size="sm"
+                      className={` ${phaseBadgeClasses(billingBadge.status)} ${billingBadge.overdue ? 'ring-2 ring-amber-500/70 dark:ring-amber-400/70' : 'border-transparent'}`}
                       aria-label={t('billing.phaseBadge.label', 'Billing milestone')}
                     >
                       {symbol(billingBadge.currency ?? undefined)}
                       {billingBadge.overdue && <AlertTriangle className="h-3 w-3" />}
-                    </span>
+                    </Badge>
                   </Tooltip>
                 )}
                 {isCompleted && (
@@ -480,9 +481,9 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
                     <CheckCircle2 className="h-4 w-4 text-green-500" />
                   </Tooltip>
                 )}
-                <span className="chip-primary inline-flex items-center px-2 py-0.5 rounded text-xs font-medium">
+                <Badge className="chip-primary border-transparent">
                   {t('phases.taskCount', { count: taskCount ?? 0 })}
-                </span>
+                </Badge>
               </div>
             </div>
             {/* Own row: the 250px phase panel has no width to spare beside the name */}

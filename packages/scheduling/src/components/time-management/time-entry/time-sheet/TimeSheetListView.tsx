@@ -6,6 +6,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import TimeSheetListViewSkeleton from '@alga-psa/ui/components/skeletons/TimeSheetListViewSkeleton';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { ClipboardList, ArrowRight, ChevronDown, ChevronRight, Copy, ExternalLink } from 'lucide-react';
 import { ITimeEntryWithWorkItemString } from '@alga-psa/types';
 import { IExtendedWorkItem } from '@alga-psa/types';
@@ -523,17 +524,17 @@ export function TimeSheetListView({
                                                                                     : workItem.name
                                                                                 }
                                                                             </span>
-                                                                            <span className={`inline-flex shrink-0 items-center px-1.5 py-0.5 rounded text-xs font-medium ${
+                                                                            <Badge className={` shrink-0 ${
                                                                                 workItem.type === 'ticket'
                                                                                     ? 'chip-primary'
                                                                                     : workItem.type === 'project_task'
                                                                                         ? 'chip-secondary'
                                                                                         : workItem.type === 'interaction'
                                                                                             ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
-                                                                                            : 'bg-gray-100 dark:bg-gray-800/30 text-gray-700 dark:text-gray-300'
+                                                                                            : 'bg-gray-100 dark:bg-gray-800/30 text-gray-700 dark:text-gray-300 border-transparent'
                                                                             }`}>
                                                                                 {formatWorkItemType(workItem.type)}
-                                                                            </span>
+                                                                            </Badge>
                                                                         </div>
                                                                     </td>
 
@@ -559,8 +560,8 @@ export function TimeSheetListView({
 
                                                                     {/* Billable indicator */}
                                                                     <td className="py-list-row px-3">
-                                                                        <div
-                                                                            className="inline-flex items-center px-2 py-0.5 rounded text-sm font-medium"
+                                                                        <Badge
+                                                                            className="border-transparent"
                                                                             style={{
                                                                                 backgroundColor: colors.background,
                                                                                 color: colors.text
@@ -571,7 +572,7 @@ export function TimeSheetListView({
                                                                             })}
                                                                         >
                                                                             {formatDuration(entry.billable_duration)}
-                                                                        </div>
+                                                                        </Badge>
                                                                     </td>
 
                                                                     {/* Actions */}
@@ -582,7 +583,7 @@ export function TimeSheetListView({
                                                                                 <Button
                                                                                     id={`copy-entry-${entry.entry_id}`}
                                                                                     variant="ghost"
-                                                                                    size="sm"
+                                                                                    size="icon"
                                                                                     onClick={(e) => {
                                                                                         e.stopPropagation();
                                                                                         // Open dialog with prefilled data but empty entries (to create new)
@@ -606,7 +607,7 @@ export function TimeSheetListView({
                                                                                 <Button
                                                                                     id={`view-work-item-${entry.entry_id}`}
                                                                                     variant="ghost"
-                                                                                    size="sm"
+                                                                                    size="icon"
                                                                                     onClick={(e) => {
                                                                                         e.stopPropagation();
                                                                                         onWorkItemClick(workItem);

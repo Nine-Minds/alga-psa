@@ -934,7 +934,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
             <Button
               id="datto-rmm-toggle-api-key-visibility"
               type="button"
-              variant="outline"
+              variant="outline" size="icon"
               onClick={() => setShowApiKey((s) => !s)}
               disabled={busy}
             >
@@ -967,7 +967,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
             <Button
               id="datto-rmm-toggle-api-secret-visibility"
               type="button"
-              variant="outline"
+              variant="outline" size="icon"
               onClick={() => setShowApiSecret((s) => !s)}
               disabled={busy}
             >
@@ -1306,7 +1306,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
                   <Button
                     id="datto-rmm-toggle-webhook-secret"
                     type="button"
-                    variant="outline"
+                    variant="outline" size="icon"
                     onClick={() => setShowWebhookSecret((s) => !s)}
                   >
                     {showWebhookSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}

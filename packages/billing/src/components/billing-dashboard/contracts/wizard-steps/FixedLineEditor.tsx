@@ -332,7 +332,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
           id={`remove-fixed-line-${index}`}
           type="button"
           variant="ghost"
-          size="sm"
+          size="icon"
           onClick={onRemove}
           aria-label={t('wizard.fixedLines.removeLine', { defaultValue: 'Remove fixed line' })}
           className="text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
@@ -496,9 +496,9 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
               id={`${idPrefix}-remove-service-${serviceIndex}`}
               type="button"
               variant="ghost"
-              size="sm"
+              size="icon"
               onClick={() => handleRemoveService(serviceIndex)}
-              className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
+              className="text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
             >
               <X className="h-4 w-4" />
             </Button>

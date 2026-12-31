@@ -86,9 +86,9 @@ const TYPE_BADGE_CLASSES: Record<string, string> = {
 const TypeBadge: React.FC<{ type: string }> = ({ type }) => {
   const { t } = useTranslation("msp/contracts");
   return (
-    <span
+    <Badge size="sm"
       className={cn(
-        "rounded px-1.5 py-px text-[10px] font-semibold lowercase tracking-wide",
+        "lowercase tracking-wide border-transparent",
         TYPE_BADGE_CLASSES[type] ??
           "bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-600))]",
       )}
@@ -96,7 +96,7 @@ const TypeBadge: React.FC<{ type: string }> = ({ type }) => {
       {t(`contractSimulator.scenario.types.${type.toLowerCase()}`, {
         defaultValue: type,
       })}
-    </span>
+    </Badge>
   );
 };
 

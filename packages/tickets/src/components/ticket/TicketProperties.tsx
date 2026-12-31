@@ -54,6 +54,7 @@ import { FieldConflictBanner } from '@alga-psa/ui/presence/FieldConflictBanner';
 import type { TicketLiveConflictState } from './ticketLiveFields';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 const isReturnedActionError = (value: unknown): value is { readonly actionError: string } | { readonly permissionError: string } =>
   isActionMessageError(value) || isActionPermissionError(value);
@@ -1141,7 +1142,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                                     </div>
                                     <div>
                                       <span className="text-sm text-gray-500">{t('fields.status', 'Status')}</span>
-                                      <p><span className={`text-xs px-2 py-0.5 rounded ${statusColor}`}>{request.status}</span></p>
+                                      <p><Badge className={`border-transparent ${statusColor}`}>{request.status}</Badge></p>
                                     </div>
                                     <div>
                                       <span className="text-sm text-gray-500">{t('properties.requestedDateTime', 'Requested date & time')}</span>
@@ -1190,9 +1191,9 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                               <span className="text-xs font-medium text-gray-900 truncate">
                                 {request.service_name || t('properties.appointmentFallback', 'Appointment')}
                               </span>
-                              <span className={`text-xs px-1.5 py-0.5 rounded ${statusColor}`}>
+                              <Badge className={`border-transparent ${statusColor}`}>
                                 {request.status}
-                              </span>
+                              </Badge>
                             </div>
                             <div className="text-xs text-gray-500 flex items-center gap-toolbar">
                               <span className="flex items-center">

@@ -576,7 +576,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
             <Button
               id="close-invoice-details"
               variant="ghost"
-              size="sm"
+              size="icon"
               onClick={() => updateUrlParams({ invoiceId: null })}
             >
               <X className="h-4 w-4" />

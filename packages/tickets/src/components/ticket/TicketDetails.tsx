@@ -93,6 +93,7 @@ import { convertBlockNoteToMarkdown } from "@alga-psa/formatting/blocknoteUtils"
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { ResponseStateBadge, LabelPrintDialog } from '@alga-psa/ui/components';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import TicketNavigation from './TicketNavigation';
 import LayoutToggle from './bento/LayoutToggle';
 import TicketBentoLayout from './bento/TicketBentoLayout';
@@ -4078,17 +4079,17 @@ const handleClose = () => {
                                             mode: bundleModeLabel,
                                         })}
                                         {bundleHasMultipleClients ? (
-                                            <span className="ml-2 inline-flex items-center rounded bg-amber-100 dark:bg-amber-900/30 px-2 py-0.5 text-[11px] font-medium text-amber-900 dark:text-amber-200">
+                                            <Badge className="ml-2 bg-amber-100 dark:bg-amber-900/30 text-amber-900 dark:text-amber-200 border-transparent">
                                                 {t('details.bundle.multipleClients', 'Multiple clients')}
-                                            </span>
+                                            </Badge>
                                         ) : null}
                                         {ticket.is_closed && (bundle?.openChildrenCount ?? 0) > 0 ? (
-                                            <span
+                                            <Badge
                                                 id="ticket-bundle-master-open-children-badge"
-                                                className="ml-2 inline-flex items-center rounded bg-amber-100 dark:bg-amber-900/30 px-2 py-0.5 text-[11px] font-medium text-amber-900 dark:text-amber-200"
+                                                className="ml-2 bg-amber-100 dark:bg-amber-900/30 text-amber-900 dark:text-amber-200 border-transparent"
                                             >
                                                 {t('details.bundle.openChildrenBadge', '{{count}} open children', { count: bundle?.openChildrenCount ?? 0 })}
-                                            </span>
+                                            </Badge>
                                         ) : null}
                                     </div>
                                 ) : null}
@@ -4184,17 +4185,17 @@ const handleClose = () => {
                                                                 <a className="text-sm text-blue-600 hover:underline" href={`/msp/tickets/${child.ticket_id}`}>
                                                                     {child.ticket_number}
                                                                 </a>
-                                                                <span
-                                                                    className={`ml-2 inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                                                                <Badge size="sm"
+                                                                    className={`ml-2 ${
                                                                         child.closed_at || child.is_closed
                                                                             ? 'bg-gray-100 text-gray-600'
-                                                                            : 'bg-emerald-100 text-emerald-700'
+                                                                            : 'bg-emerald-100 text-emerald-700 border-transparent'
                                                                     }`}
                                                                 >
                                                                     {child.closed_at || child.is_closed
                                                                         ? t('details.bundle.childClosedStatus', 'Closed')
                                                                         : t('details.bundle.childOpenStatus', 'Open')}
-                                                                </span>
+                                                                </Badge>
                                                                 <div className="text-xs text-gray-500 truncate">
                                                                     {(child.client_name ? `${child.client_name} · ` : '')}{child.title}
                                                                 </div>
@@ -4274,7 +4275,7 @@ const handleClose = () => {
                 <Button
                     id={`${id}-more-actions-button`}
                     variant="outline"
-                    size="sm"
+                    size="icon"
                     aria-label={t('actions.moreActions', { defaultValue: 'More actions' })}
                 >
                     <MoreHorizontal className="h-4 w-4" />
@@ -4507,14 +4508,14 @@ const handleClose = () => {
                 </span>
             ) : null}
             {capabilities.live && !useGridLayout && ticketLive.enabled && connectionStatusLabel ? (
-                <span
-                    className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 whitespace-nowrap"
+                <Badge
+                    className="border-amber-300 bg-amber-50 text-amber-800 whitespace-nowrap"
                     data-testid="ticket-live-connection-status"
                     title={connectionStatusLabel}
                 >
                     <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
                     {t('liveUpdates.connection.offlineShort', 'Offline')}
-                </span>
+                </Badge>
             ) : null}
             {!isInDrawer ? (
                 <LayoutToggle value={layoutMode} onChange={handleLayoutModeChange} />

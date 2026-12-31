@@ -15,6 +15,7 @@ import {
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ListPage } from '@alga-psa/ui/components/ListToolbar';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 type ManagementViewResult = RecurringServicePeriodManagementView | ActionPermissionErrorShape;
 type RegenerationPreviewResult =
@@ -606,12 +607,11 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                         <td className="px-block py-head">
                           <div className="flex flex-wrap gap-label">
                             {allowedGovernanceActions(row).map((action) => (
-                              <span
+                              <Badge
                                 key={`${row.record.recordId}:${action}`}
-                                className="rounded-full border px-2 py-0.5 text-xs"
                               >
                                 {translateGovernanceAction(action, t)}
-                              </span>
+                              </Badge>
                             ))}
                           </div>
                         </td>

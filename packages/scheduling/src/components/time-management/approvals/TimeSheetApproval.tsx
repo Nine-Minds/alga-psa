@@ -102,7 +102,7 @@ const StatusIcon: React.FC<StatusIconProps> = ({ status, t }) => {
 
 const StatusBadge: React.FC<StatusIconProps> = ({ status, t }) => {
   const config = getStatusConfig(status, t);
-  return <Badge variant={config.badgeVariant} className="py-1">{config.label}</Badge>;
+  return <Badge variant={config.badgeVariant}>{config.label}</Badge>;
 };
 
 const formatDuration = (decimalHours: number, t: ReturnType<typeof useTranslation>['t']) => {
@@ -539,7 +539,7 @@ export function TimeSheetApproval({
                     <td>
                       <Button
                         id={`toggle-details-${entry.entry_id}`}
-                        variant="ghost"
+                        variant="ghost" size="icon"
                         onClick={(e) => {
                           e.stopPropagation();
                           toggleEntryDetails(entry.entry_id as string);
@@ -603,13 +603,13 @@ export function TimeSheetApproval({
                       }
                     </p>
                     {comment.is_approver ? (
-                      <span className="text-xs bg-orange-100 text-orange-800 px-2 py-1 rounded">
+                      <Badge className="bg-orange-100 text-orange-800 border-transparent">
                         {t('approval.labels.approver', { defaultValue: 'Approver' })}
-                      </span>
+                      </Badge>
                     ) : (
-                      <span className="text-xs bg-gray-100 dark:bg-gray-800/30 text-gray-800 dark:text-gray-300 px-2 py-1 rounded">
+                      <Badge variant="default-muted">
                         {t('approval.labels.employee', { defaultValue: 'Employee' })}
-                      </span>
+                      </Badge>
                     )}
                   </div>
                   <p className="text-sm text-gray-500">

@@ -174,7 +174,7 @@ export default function SecretsManagement() {
           <Button
             id={`edit-secret-${record.name}`}
             variant="ghost"
-            size="sm"
+            size="icon"
             onClick={() => handleEdit(record)}
             disabled={!storagePosture.writable || permissionDenied}
             title={t('secrets.list.tooltips.edit')}
@@ -184,7 +184,7 @@ export default function SecretsManagement() {
           <Button
             id={`delete-secret-${record.name}`}
             variant="ghost"
-            size="sm"
+            size="icon"
             onClick={() => handleDeleteClick(record)}
             disabled={!storagePosture.writable || permissionDenied}
             title={t('secrets.list.tooltips.delete')}

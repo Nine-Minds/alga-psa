@@ -440,7 +440,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
                 id={`marketplace-policy-archive-${row.policy.policyKey}`}
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon"
                 onClick={() => setArchiveTarget(row)}
               >
                 <Archive className="h-3.5 w-3.5" />

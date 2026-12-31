@@ -48,6 +48,7 @@ import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { selectFilter } from '@alga-psa/ui/components/ListFilters';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { CodeBlock } from '@alga-psa/ui/components/Code';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 interface TicketActivityTimelineProps {
   ticketId: string;
@@ -732,9 +733,9 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
               <div className="flex flex-wrap items-center gap-1.5 font-medium text-[rgb(var(--color-text-900))]">
                 <span>{record.title}</span>
                 {record.annotation ? (
-                  <span className="rounded-full bg-[rgb(var(--color-border-100))] px-1.5 py-0.5 text-[11px] font-normal text-[rgb(var(--color-text-500))]">
+                  <Badge variant="default-muted">
                     {record.annotation}
-                  </span>
+                  </Badge>
                 ) : null}
               </div>
               {record.subtitle ? (
@@ -752,11 +753,11 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
         render: (value: unknown) => {
           const badge = sourceBadge(String(value ?? ''), tTickets);
           return (
-            <span
-              className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${badge.className}`}
+            <Badge
+              className={`border-transparent ${badge.className}`}
             >
               {badge.label}
-            </span>
+            </Badge>
           );
         },
       },

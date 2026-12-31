@@ -6,6 +6,7 @@ import { Button } from "@alga-psa/ui/components/Button";
 import ColorPicker from "@alga-psa/ui/components/ColorPicker";
 import { Label } from "@alga-psa/ui/components/Label";
 import { SettingsField, SettingsRow, SettingsSection, SettingsSections, SettingsSwitchField } from "@alga-psa/ui/components/SettingsSection";
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useRegisterUnsavedChanges } from "@alga-psa/ui/context";
 import { useTranslation } from "@alga-psa/ui/lib/i18n/client";
 import { getErrorMessage } from "@alga-psa/ui/lib/errorHandling";
@@ -290,12 +291,12 @@ export function EmailBrandingPanel({
         title={t('notifications.emailBranding.title', 'Email branding')}
         description={t('notifications.emailBranding.description', 'Put your colors on every outbound email. Preview them here, then choose which templates to apply them to.')}
         actions={(
-          <span
+          <Badge
             id="email-branding-source-chip"
-            className="shrink-0 rounded-full bg-primary-100 px-2 py-1 text-xs text-primary-700"
+            className="shrink-0 bg-primary-100 text-primary-700 border-transparent"
           >
             {sourceLabel}
-          </span>
+          </Badge>
         )}
       >
         {error && (

@@ -84,6 +84,7 @@ import { UnitOfMeasureInput, type UnitSelection } from '@alga-psa/ui/components/
 import { listTenantUnitsOfMeasure, registerTenantUnitOfMeasure } from '@alga-psa/billing/actions/unitOfMeasureActions';
 import { BuiltinAssetSpecFields, useBuiltinAssetTypeOptions } from '@alga-psa/ui/components/BuiltinAssetSpecFields';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { BUILTIN_ASSET_SPEC_FIELDS, normalizeAssetSpecValues, type AssetSpecValues } from '@alga-psa/core/builtinAssetSpecs';
 
 const LICENSE_TERM_OPTION_VALUES = ['monthly', 'annual', 'perpetual'] as const;
@@ -1364,9 +1365,9 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                                   {o.unit_cost != null ? money(Number(o.unit_cost), o.cost_currency) : '—'}
                                 </span>
                                 {o.is_preferred && (
-                                  <span className="rounded px-1.5 py-0.5 text-xs border-[rgb(var(--badge-success-border))] bg-[rgb(var(--badge-success-bg))] text-[rgb(var(--badge-success-text))]">
+                                  <Badge className="border-[rgb(var(--badge-success-border))] bg-[rgb(var(--badge-success-bg))] text-[rgb(var(--badge-success-text))] border-transparent">
                                     {t('quickAddProduct.vendorOffers.preferred', { defaultValue: 'Preferred' })}
-                                  </span>
+                                  </Badge>
                                 )}
                               </div>
                             ))}

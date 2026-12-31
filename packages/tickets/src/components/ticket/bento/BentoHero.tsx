@@ -941,13 +941,13 @@ export function BentoHero({
 
           <div className="ml-auto flex flex-wrap items-center justify-end gap-toolbar">
             {ticket.escalated ? (
-              <span
+              <Badge
                 id={`${id}-escalated-chip`}
-                className="inline-flex items-center gap-1 rounded-full bg-red-100 dark:bg-red-500/20 px-2.5 py-0.5 text-xs font-semibold text-red-800 dark:text-red-300"
+                className="bg-red-100 dark:bg-red-500/20 text-red-800 dark:text-red-300 border-transparent"
               >
                 <Flame className="h-3 w-3" />
                 {t('bento.hero.escalated', 'Escalated')}{typeof ticket.escalation_level === 'number' && ticket.escalation_level > 0 ? ` · L${ticket.escalation_level}` : ''}
-              </span>
+              </Badge>
             ) : null}
             {!hideSlaStatus && slaClocks.policyApplied ? (
               <span
@@ -1110,7 +1110,7 @@ export function BentoHero({
               />
               {assignedTeam ? (
                 <Tooltip content={assignedTeam.team_name}>
-                  <Badge variant="info" size="sm" className="gap-1 cursor-help">
+                  <Badge variant="info" size="sm" className="cursor-help">
                     <TeamAvatar
                       teamId={assignedTeam.team_id}
                       teamName={assignedTeam.team_name}

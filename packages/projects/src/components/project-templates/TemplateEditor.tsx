@@ -1186,7 +1186,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
           back={<BackNav id="back-to-templates" href="/msp/projects/templates" backTo="projectTemplates" />}
           title={template.template_name}
           badges={
-            <Badge variant="secondary" className="flex items-center gap-1">
+            <Badge variant="secondary" className="flex items-center">
               <FileText className="h-3 w-3" />
               {t('templates.editor.templateBadge', 'Template')}
             </Badge>
@@ -1500,9 +1500,9 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                                 <div className="flex items-start justify-between gap-toolbar">
                                   <span className="text-lg font-bold text-gray-900 dark:text-gray-100">{phase.phase_name}</span>
                                   {phaseTaskCounts[phase.template_phase_id] !== undefined && (
-                                  <span className="chip-primary inline-flex items-center px-2 py-0.5 rounded text-xs font-medium shrink-0">
+                                  <Badge className="chip-primary shrink-0 border-transparent">
                                       {phaseTaskCounts[phase.template_phase_id]} {t(phaseTaskCounts[phase.template_phase_id] === 1 ? 'task' : 'tasks.title', phaseTaskCounts[phase.template_phase_id] === 1 ? 'task' : 'Tasks')}
-                                    </span>
+                                    </Badge>
                                   )}
                                 </div>
                                 {phase.description && (

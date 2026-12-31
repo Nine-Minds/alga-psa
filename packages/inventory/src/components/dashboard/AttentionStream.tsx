@@ -3,6 +3,7 @@
 import React from 'react';
 import { AlertTriangle, ArrowRight, FileText, ListChecks, Package, ReceiptText, RotateCcw, Truck } from 'lucide-react';
 import { BentoTile } from '@alga-psa/ui/components/bento/BentoTile';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { cn } from '@alga-psa/ui/lib/utils';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type {
@@ -367,10 +368,10 @@ function AttentionRow({ item }: { item: AttentionItem }) {
       </div>
       <div className="min-w-0">
         <div className="mb-1.5 flex min-w-0 items-center gap-toolbar">
-          <span className={cn('inline-flex flex-shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-semibold lowercase', chipTone[item.category])}>
+          <Badge size="sm" className={cn('flex-shrink-0 lowercase border-transparent', chipTone[item.category])}>
             <RowIcon item={item} />
             {kindLabel(item, t)}
-          </span>
+          </Badge>
         </div>
         <div className="min-w-0 text-sm font-medium text-[rgb(var(--color-text-800))]">
           {item.name ? (
@@ -435,9 +436,9 @@ export function AttentionStream({ items, urgentCount }: AttentionStreamProps) {
               {t('dashboard.attention.title', 'Needs attention')}
             </h2>
             {urgentCount > 0 ? (
-              <span className="flex-shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700 dark:bg-red-500/15 dark:text-red-300">
+              <Badge className="flex-shrink-0 bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300 border-transparent">
                 {t('dashboard.attention.urgent', '{{count}} urgent', { count: urgentCount })}
-              </span>
+              </Badge>
             ) : null}
           </div>
         </div>

@@ -530,7 +530,7 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
             id={`board-notification-rule-${index}-remove`}
             type="button"
             variant="ghost"
-            size="sm"
+            size="icon"
             aria-label={t('ticketing.boards.editor.sections.notificationsRemoveRule', 'Remove rule')}
             onClick={onRemove}
           >
@@ -1012,7 +1012,7 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
                         id={`board-notification-rule-${index}-chat-channel-remove-${channelIndex}`}
                         type="button"
                         variant="ghost"
-                        size="sm"
+                        size="icon"
                         aria-label={t(
                           'ticketing.boards.editor.sections.notificationsChatChannelRemove',
                           {

@@ -206,7 +206,6 @@ export default function ApplianceAiSection(): React.JSX.Element {
             <Badge
               id="appliance-ai-consent-status"
               variant={hasConsent ? "success" : status === "revoked" ? "error" : "default-muted"}
-              className="gap-fact"
             >
               {hasConsent ? (
                 <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -396,7 +395,7 @@ function BalanceCard({
       actions={(
         <Button
           id="appliance-ai-balance-refresh"
-          variant="ghost"
+          variant="ghost" size="icon"
           onClick={onRefresh}
           aria-label={t("aiBalance.refresh", { defaultValue: "Refresh" })}
           title={t("aiBalance.refresh", { defaultValue: "Refresh" })}

@@ -14,6 +14,7 @@ import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { isTileActionError } from '@alga-psa/ui/components/bento';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { getAssetSoftware } from '@alga-psa/assets/actions/softwareActions';
 import type { AssetSoftwareDisplayItem, AssetSoftwareListResponse } from '@alga-psa/types';
 import type { Asset } from '@/interfaces/asset.interfaces';
@@ -97,9 +98,9 @@ export function AssetSoftwareInventory({ asset, className = '' }: AssetSoftwareI
         <div className="flex items-center gap-toolbar">
           <Package className="h-5 w-5 text-[rgb(var(--color-primary-500))]" />
           <span className="font-medium">{t('assetSoftwareInventory.heading')}</span>
-          <span className="chip-primary inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full">
+          <Badge className="chip-primary border-transparent">
             {t('assetSoftwareInventory.appsCount', { count: inventory.total })}
-          </span>
+          </Badge>
         </div>
         {isExpanded ? (
           <ChevronUp className="h-4 w-4 text-gray-400" />
@@ -163,12 +164,11 @@ export function AssetSoftwareInventory({ asset, className = '' }: AssetSoftwareI
         <div className="border-t border-gray-200 p-tile">
           <div className="flex flex-wrap gap-1">
             {allSoftware.slice(0, 3).map((sw) => (
-              <span
+              <Badge variant="default-muted"
                 key={`preview-${sw.software_id}`}
-                className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded bg-gray-100 text-gray-700"
               >
                 {sw.name.length > 20 ? `${sw.name.substring(0, 20)}...` : sw.name}
-              </span>
+              </Badge>
             ))}
             {inventory.total > 3 && (
               <span className="inline-flex items-center px-2 py-0.5 text-xs text-gray-500">

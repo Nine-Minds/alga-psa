@@ -111,7 +111,7 @@ export const WorkflowStepSaveOutputSection: React.FC<{
             <Button
               id={`workflow-step-saveAs-copy-${stepId}`}
               variant="outline"
-              size="sm"
+              size="icon"
               onClick={() => onCopyPath(displayPath)}
               title={t('stepSaveOutput.copyPathTitle', { defaultValue: 'Copy full path' })}
               className="flex-shrink-0"

@@ -24,6 +24,7 @@ import { toast } from 'react-hot-toast';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 /**
@@ -262,11 +263,11 @@ function ExtensionsTable({
             <div className="text-sm text-muted-foreground truncate">{extension.description}</div>
           )}
           <div className="mt-label flex items-center gap-toolbar">
-            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-              extension.is_enabled ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground'
+            <Badge className={` ${
+              extension.is_enabled ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground border-transparent'
             }`}>
               {extension.is_enabled ? t('list.enabled') : t('list.disabled')}
-            </span>
+            </Badge>
             {(() => {
               const state = installInfo[extension.id]?.status?.state as string | undefined;
               if (!state) return null;
@@ -278,9 +279,9 @@ function ExtensionsTable({
                   : 'bg-warning/15 text-warning-foreground';
               const label = s.charAt(0).toUpperCase() + s.slice(1);
               return (
-                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${cls}`}>
+                <Badge className={`border-transparent ${cls}`}>
                   {label}
-                </span>
+                </Badge>
               );
             })()}
           </div>

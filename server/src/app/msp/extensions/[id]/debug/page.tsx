@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 type DebugEvent = {
@@ -492,13 +493,13 @@ export default function ExtensionDebugPage({
             onChange={(e) => setAutoScroll(e.target.checked)}
             label={t('debug.autoScroll', { defaultValue: 'auto-scroll' })}
           />
-          <span
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] ${
+          <Badge size="sm"
+            className={` ${
               connected
                 ? 'bg-success/10 text-success border-success/30'
                 : connecting
                 ? 'bg-warning/10 text-warning-foreground border-warning/30'
-                : 'bg-muted text-muted-foreground border-border'
+                : 'bg-muted text-muted-foreground border-border border-transparent'
             }`}
           >
             <span
@@ -517,7 +518,7 @@ export default function ExtensionDebugPage({
               : connecting
               ? t('debug.status.connecting', { defaultValue: 'connecting' })
               : t('debug.status.idle', { defaultValue: 'idle' })}
-          </span>
+          </Badge>
         </div>
       </div>
 
@@ -564,9 +565,9 @@ export default function ExtensionDebugPage({
                 >
                   <div className="flex items-center gap-toolbar text-[10px] text-slate-500">
                     {ts && <span className="tabular-nums">{ts}</span>}
-                    <span className="px-1 py-0.5 rounded bg-slate-900/5 text-slate-700 text-[9px] uppercase tracking-wide">
+                    <Badge size="sm" className="bg-slate-900/5 text-slate-700 uppercase tracking-wide border-transparent">
                       {label}
-                    </span>
+                    </Badge>
                     {reqId && (
                       <span className="truncate text-[9px] text-slate-500">
                         {t('debug.event.request', { defaultValue: 'req:' })}{' '}

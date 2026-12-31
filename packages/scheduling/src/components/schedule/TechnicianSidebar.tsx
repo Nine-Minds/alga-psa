@@ -112,7 +112,7 @@ const TechnicianSidebar: React.FC<TechnicianSidebarProps> = ({
             <Button
               id={`view-week-${userId}`}
               variant="ghost"
-              size="sm"
+              size="icon"
               onClick={() => onSetFocus(userId)}
               tooltipText={t('sidebar.actions.viewWeek', { defaultValue: 'View week' })}
               tooltip={true}
@@ -128,7 +128,7 @@ const TechnicianSidebar: React.FC<TechnicianSidebarProps> = ({
             <Button
               id={`compare-tech-${userId}`}
               variant={isComparing ? "default" : "ghost"}
-              size="sm"
+              size="icon"
               onClick={() => onComparisonChange(userId, !isComparing)}
               tooltipText={
                 isComparing
@@ -274,7 +274,7 @@ const TechnicianSidebar: React.FC<TechnicianSidebarProps> = ({
                   <Button
                     id={`manage-group-calendar-${calendarId}`}
                     variant="ghost"
-                    size="sm"
+                    size="icon"
                     onClick={() => onManageGroupCalendar(calendar)}
                     tooltipText={t('sidebar.actions.manageGroupCalendar', { defaultValue: 'Manage calendar' })}
                     tooltip={true}

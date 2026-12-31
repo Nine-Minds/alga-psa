@@ -343,11 +343,11 @@ export default function CostRatesSettings(): React.JSX.Element {
       sortable: false,
       render: (_value: string, row: CostRateRow) => (
         <div className="flex justify-end gap-toolbar">
-          <Button id={`edit-cost-rate-${row.rate_id}`} size="sm" variant="ghost" onClick={() => openEditDialog(row)}>
+          <Button id={`edit-cost-rate-${row.rate_id}`} size="icon" variant="ghost" onClick={() => openEditDialog(row)}>
             <Pencil className="h-4 w-4" />
             <span className="sr-only">{t('costRates.actions.edit', { defaultValue: 'Edit' })}</span>
           </Button>
-          <Button id={`delete-cost-rate-${row.rate_id}`} size="sm" variant="ghost" onClick={() => requestDelete(row)}>
+          <Button id={`delete-cost-rate-${row.rate_id}`} size="icon" variant="ghost" onClick={() => requestDelete(row)}>
             <Trash2 className="h-4 w-4" />
             <span className="sr-only">{t('costRates.actions.delete', { defaultValue: 'Delete' })}</span>
           </Button>

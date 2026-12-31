@@ -589,7 +589,7 @@ export function TemplateTasksStep({
                             <Button
                               id={`edit-task-${task.temp_id}`}
                               variant="ghost"
-                              size="sm"
+                              size="icon"
                               onClick={() => setEditingTaskId(task.temp_id)}
                             >
                               <Edit2 className="w-4 h-4" />
@@ -597,7 +597,7 @@ export function TemplateTasksStep({
                             <Button
                               id={`remove-task-${task.temp_id}`}
                               variant="ghost"
-                              size="sm"
+                              size="icon"
                               onClick={() => removeTask(task.temp_id)}
                             >
                               <Trash2 className="w-4 h-4 text-destructive" />

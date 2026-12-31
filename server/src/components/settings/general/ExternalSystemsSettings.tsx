@@ -19,6 +19,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from '@alga-psa/ui/components/DropdownMenu';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import {
   getErrorMessage,
   isActionMessageError,
@@ -250,12 +251,12 @@ const ExternalSystemsSettings: React.FC = () => {
       >
         <div className="flex flex-wrap gap-2">
           {builtInSystems.map((system) => (
-            <span
+            <Badge
               key={system.key}
-              className="rounded-md border border-[rgb(var(--color-border-200))] px-2 py-1 text-xs text-[rgb(var(--color-text-600))]"
+              className="border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))]"
             >
               {system.labelKey ? tTickets(system.labelKey, { defaultValue: system.label }) : system.label}
-            </span>
+            </Badge>
           ))}
         </div>
       </SettingsSection>

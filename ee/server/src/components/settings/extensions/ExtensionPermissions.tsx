@@ -8,6 +8,7 @@
 import React from 'react';
 import { ShieldIcon, CheckCircleIcon, XCircleIcon, AlertTriangleIcon, InfoIcon } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 export interface ExtensionPermissionsProps {
   permissions: string[];
@@ -187,10 +188,10 @@ export function ExtensionPermissions({ permissions, compact = false }: Extension
               const severity = getPermissionSeverity(permission);
               return (
                 <li key={permission} className="flex items-start">
-                  <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium ${getSeverityColor(severity)}`}>
+                  <Badge className={`border-transparent ${getSeverityColor(severity)}`}>
                     {getSeverityIcon(severity)}
                     {permission}
-                  </span>
+                  </Badge>
                   <span className="ml-2 text-xs text-muted-foreground">
                     {severity === 'low' &&
                       t('permissions.access.low', { defaultValue: 'Read-only access' })}
@@ -208,28 +209,28 @@ export function ExtensionPermissions({ permissions, compact = false }: Extension
       
       <div className="text-xs text-muted-foreground">
         <p>
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-xs font-medium bg-success/15 text-success mr-1">
-            <CheckCircleIcon className="h-3 w-3 mr-0.5" />{' '}
+          <Badge className="bg-success/15 text-success mr-1 border-transparent">
+            <CheckCircleIcon className="h-3 w-3" />{' '}
             {t('permissions.severity.low', { defaultValue: 'Low' })}
-          </span>{' '}
+          </Badge>{' '}
           {t('permissions.legend.low', {
             defaultValue: 'Read-only permissions allow the extension to view data but not modify it.',
           })}
         </p>
         <p className="mt-1">
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-xs font-medium bg-warning/15 text-warning-foreground mr-1">
-            <AlertTriangleIcon className="h-3 w-3 mr-0.5" />{' '}
+          <Badge className="bg-warning/15 text-warning-foreground mr-1 border-transparent">
+            <AlertTriangleIcon className="h-3 w-3" />{' '}
             {t('permissions.severity.medium', { defaultValue: 'Medium' })}
-          </span>{' '}
+          </Badge>{' '}
           {t('permissions.legend.medium', {
             defaultValue: 'Modification permissions allow the extension to update existing data.',
           })}
         </p>
         <p className="mt-1">
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-xs font-medium bg-destructive/15 text-destructive mr-1">
-            <XCircleIcon className="h-3 w-3 mr-0.5" />{' '}
+          <Badge className="bg-destructive/15 text-destructive mr-1 border-transparent">
+            <XCircleIcon className="h-3 w-3" />{' '}
             {t('permissions.severity.high', { defaultValue: 'High' })}
-          </span>{' '}
+          </Badge>{' '}
           {t('permissions.legend.high', {
             defaultValue:
               'Advanced permissions allow the extension to create, delete, or execute operations.',

@@ -1927,9 +1927,9 @@ export default function ServiceRequestDefinitionEditorPage() {
                     {t('editor.preview.title')}
                   </h2>
                 </div>
-                <span className="chip-primary rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider">
+                <Badge size="sm" className="chip-primary uppercase tracking-wider border-transparent">
                   {t('editor.preview.badge')}
-                </span>
+                </Badge>
               </div>
 
               <div className="space-y-block p-card" aria-hidden="true">

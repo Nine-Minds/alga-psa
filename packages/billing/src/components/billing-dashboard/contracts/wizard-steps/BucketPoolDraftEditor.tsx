@@ -188,7 +188,7 @@ function DraftPoolCard({
               : t('bucketPools.labels.scopeMembers', { defaultValue: 'Member services only' })}
           </p>
         </div>
-        <Button id="remove-wizard-bucket-pool-button" type="button" variant="ghost" size="sm" onClick={onRemove} className="text-[rgb(var(--color-destructive))]">
+        <Button id="remove-wizard-bucket-pool-button" type="button" variant="ghost" size="icon" onClick={onRemove} className="text-[rgb(var(--color-destructive))]">
           <Trash2 className="h-4 w-4" />
         </Button>
       </div>
@@ -363,7 +363,7 @@ function DraftPoolCard({
               id="add-wizard-pool-member-button"
               type="button"
               variant="outline"
-              size="sm"
+              size="icon"
               disabled={!selectedServiceId}
               onClick={() => {
                 const multiplier = parseFloat(newMultiplier);
@@ -529,7 +529,7 @@ function CreateDraftPoolForm({
               id="add-create-wizard-pool-member-button"
               type="button"
               variant="outline"
-              size="sm"
+              size="icon"
               disabled={!selectedServiceId}
               onClick={() => {
                 const parsed = parseFloat(multiplier);

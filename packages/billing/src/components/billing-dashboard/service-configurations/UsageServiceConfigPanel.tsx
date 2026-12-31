@@ -491,7 +491,7 @@ export function UsageServiceConfigPanel({
                           id={`${idPrefix}remove-tier-${tier.id}-button`}
                           type="button"
                           variant="ghost"
-                          size="sm"
+                          size="icon"
                           onClick={() => handleRemoveTier(tier.id)}
                           disabled={disabled || !onRateTiersChange}
                           className="text-destructive hover:text-destructive hover:bg-destructive/10"

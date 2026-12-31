@@ -5,6 +5,7 @@ import React from 'react';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { Info, CheckCircle, AlertTriangle, AlertCircle, ExternalLink, ArrowRight } from 'lucide-react';
 import type { InternalNotification } from '../types/internalNotification';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 interface NotificationItemProps {
   notification: InternalNotification;
@@ -262,9 +263,9 @@ export function NotificationItem({ notification, onClick }: NotificationItemProp
           <div className="flex items-center gap-toolbar text-xs text-[rgb(var(--color-text-500))] mt-2">
             {/* Category badge */}
             {notification.category && (
-              <span className={`px-2 py-0.5 rounded-full font-medium ${getCategoryColor()}`}>
+              <Badge className={`border-transparent ${getCategoryColor()}`}>
                 {t(`enums.notificationCategory.${notification.category}`, { defaultValue: notification.category })}
-              </span>
+              </Badge>
             )}
 
             {/* Timestamp */}

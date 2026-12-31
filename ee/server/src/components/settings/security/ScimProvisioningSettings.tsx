@@ -189,7 +189,7 @@ export default function ScimProvisioningSettings(): React.JSX.Element {
                 </Code>
                 <Button
                   id="copy-scim-endpoint-button"
-                  variant="outline"
+                  variant="outline" size="icon"
                   aria-label={t('security.scim.connection.copyUrl', { defaultValue: 'Copy tenant URL' })}
                   onClick={() => void navigator.clipboard.writeText(endpoint)}
                 >
@@ -215,7 +215,7 @@ export default function ScimProvisioningSettings(): React.JSX.Element {
                   </Code>
                   <Button
                     id="copy-scim-token-button"
-                    variant="outline"
+                    variant="outline" size="icon"
                     onClick={() => void navigator.clipboard.writeText(oneTimeToken)}
                   >
                     <Clipboard className="h-4 w-4" />

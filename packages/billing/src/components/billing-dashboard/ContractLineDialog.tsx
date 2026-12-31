@@ -700,9 +700,9 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                 id={`remove-fixed-service-${index}`}
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon"
                 onClick={() => handleRemoveFixedService(index)}
-                className="mt-6 text-destructive hover:text-destructive hover:bg-destructive/10"
+                className="text-destructive hover:text-destructive hover:bg-destructive/10"
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -929,9 +929,9 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                 id={`remove-hourly-service-${index}`}
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon"
                 onClick={() => handleRemoveHourlyService(index)}
-                className="mt-6 text-destructive hover:text-destructive hover:bg-destructive/10"
+                className="text-destructive hover:text-destructive hover:bg-destructive/10"
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -1152,9 +1152,9 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                 id={`remove-usage-service-${index}`}
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon"
                 onClick={() => handleRemoveUsageService(index)}
-                className="mt-6 text-destructive hover:text-destructive hover:bg-destructive/10"
+                className="text-destructive hover:text-destructive hover:bg-destructive/10"
               >
                 <X className="h-4 w-4" />
               </Button>

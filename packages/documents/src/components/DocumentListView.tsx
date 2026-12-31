@@ -6,6 +6,7 @@ import { formatBytes, formatDate } from '@alga-psa/core/formatters';
 import { FileIcon, Download, Trash2, Share2, Link2 } from 'lucide-react';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useRangeSelection } from '@alga-psa/ui/hooks';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import VisibilityToggle from './VisibilityToggle';
@@ -144,17 +145,17 @@ export default function DocumentListView({
               {showVisibilityControls && (
                 <TableCell onClick={(e) => e.stopPropagation()}>
                   <div className="flex items-center gap-toolbar">
-                    <span
-                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+                    <Badge
+                      className={` ${
                         doc.is_client_visible && doc.comment_attachment_is_public !== false
                           ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
-                          : 'bg-gray-100 text-gray-700 dark:bg-[rgb(var(--color-border-100))] dark:text-[rgb(var(--color-text-600))]'
+                          : 'bg-gray-100 text-gray-700 dark:bg-[rgb(var(--color-border-100))] dark:text-[rgb(var(--color-text-600))] border-transparent'
                       }`}
                     >
                       {doc.is_client_visible && doc.comment_attachment_is_public !== false
                         ? t('documents.visibility.clientVisible', 'Client visible')
                         : t('documents.visibility.internalOnly', 'Internal')}
-                    </span>
+                    </Badge>
                     {onToggleVisibility && (
                       <VisibilityToggle
                         id={`document-visibility-${doc.document_id}`}

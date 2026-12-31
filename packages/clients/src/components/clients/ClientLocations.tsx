@@ -181,7 +181,7 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
                     id={`set-default-location-${location.location_id}-button`}
                     data-automation-id={`set-default-location-${location.location_name ? sanitizeIdString(location.location_name) : location.location_id}-button`}
                     variant="ghost"
-                    size="sm"
+                    size="icon"
                     onClick={() => onSetDefault(location.location_id)}
                     title={t('clients.locations.card.setDefault', 'Set as default')}
                     aria-label={t('clients.locations.card.setDefault', 'Set as default')}
@@ -194,7 +194,7 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
                   id={`edit-location-${location.location_id}-button`}
                   data-automation-id={`edit-location-${location.location_name ? sanitizeIdString(location.location_name) : location.location_id}-button`}
                   variant="ghost"
-                  size="sm"
+                  size="icon"
                   onClick={() => onEdit(location)}
                   title={t('clients.locations.card.edit', 'Edit location')}
                   aria-label={t('clients.locations.card.edit', 'Edit location')}
@@ -206,7 +206,7 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
                   id={`delete-location-${location.location_id}-button`}
                   data-automation-id={`delete-location-${location.location_name ? sanitizeIdString(location.location_name) : location.location_id}-button`}
                   variant="ghost"
-                  size="sm"
+                  size="icon"
                   onClick={() => onDelete(location.location_id)}
                   className="text-red-600 hover:text-red-700"
                   title={t('clients.locations.card.delete', 'Delete location')}

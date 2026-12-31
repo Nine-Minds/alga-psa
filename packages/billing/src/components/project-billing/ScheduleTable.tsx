@@ -34,6 +34,7 @@ import {
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { getEntryDisplayPercentage } from './billingViewHelpers';
 import { recalculateProjectTotalFromSchedule } from '../../actions/projectBillingConfigActions';
 import { getCurrentDateInUserTimeZone, isPhaseBillingOverdue } from '@alga-psa/core';
@@ -413,9 +414,9 @@ export default function ScheduleTable({
                     <div className="flex items-center gap-toolbar">
                       <span className="font-semibold text-[rgb(var(--color-text-900))]">{entry.description}</span>
                       {isDeposit && (
-                        <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-blue-700 dark:bg-blue-500/10 dark:text-blue-300">
+                        <Badge size="sm" className="bg-blue-50 uppercase text-blue-700 dark:bg-blue-500/10 dark:text-blue-300 border-transparent">
                           {t('billing.schedule.deposit', 'Deposit')}
-                        </span>
+                        </Badge>
                       )}
                     </div>
                     <div className="mt-0.5 text-[11.5px] text-[rgb(var(--color-text-500))]">{renderSubLine(entry)}</div>

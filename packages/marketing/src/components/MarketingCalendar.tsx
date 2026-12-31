@@ -9,6 +9,7 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { CalendarDays } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { IMarketingChannel, ISocialPostQueueItem } from '@alga-psa/types';
@@ -386,7 +387,7 @@ export function MarketingCalendar({
                   <span className="text-sm font-semibold text-amber-900 dark:text-amber-200">
                     {t('marketing.calendar.needsPublishing', 'Needs publishing')}
                   </span>
-                  <span className="ml-auto rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                  <Badge size="sm" className="ml-auto bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200 border-transparent">
                     {overdueCount > 0
                       ? t('marketing.calendar.needsPublishingCount', '{{total}} waiting · {{overdue}} overdue', {
                           total: awaiting.length,
@@ -395,7 +396,7 @@ export function MarketingCalendar({
                       : t('marketing.calendar.needsPublishingCountSimple', '{{total}} waiting', {
                           total: awaiting.length,
                         })}
-                  </span>
+                  </Badge>
                 </div>
                 <p className="text-xs text-amber-800 dark:text-amber-300">
                   {t('marketing.calendar.needsPublishingHint', 'Copy the text, publish on the platform, then mark it published.')}

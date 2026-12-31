@@ -60,6 +60,7 @@ import { contactGroupNotifiedLabel } from '../../../lib/contactGroupNotifiedLabe
 import type { TicketReactionsBootstrap } from '../../../lib/ticketScreenBootstrap';
 import { filterHiddenNoiseComments } from '../../../lib/commentNoise';
 import { BentoTile, BentoTileEmpty, BentoTileEmptyScope } from '@alga-psa/ui/components/bento/BentoTile';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import TicketNotificationSuppressionControl, {
   type TicketNotificationSuppressionValue,
 } from '../TicketNotificationSuppressionControl';
@@ -1571,9 +1572,9 @@ export function BentoTimelineTile({
               <li key={node.key}>
                 {showBreak ? (
                   <div className="relative flex items-center gap-toolbar pl-9 pt-block pb-1 first:pt-0">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-500))] bg-[rgb(var(--color-border-100))] rounded-full px-2.5 py-0.5">
+                    <Badge variant="default-muted" size="sm" className="uppercase tracking-wider">
                       {day}
-                    </span>
+                    </Badge>
                     <div className="flex-1 h-px bg-[rgb(var(--color-border-100))]" />
                   </div>
                 ) : null}

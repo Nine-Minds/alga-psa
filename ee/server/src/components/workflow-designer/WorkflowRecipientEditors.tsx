@@ -5,6 +5,7 @@ import { X } from 'lucide-react';
 
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { parseEmailRecipients } from '@alga-psa/ui/lib/emailRecipients';
 import type { InputMapping, MappingValue } from '@alga-psa/workflows/runtime';
@@ -204,9 +205,8 @@ export const WorkflowEmailRecipientsEditor: React.FC<{
       {value.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {value.map((recipient) => (
-            <span
+            <Badge variant="default-muted"
               key={recipient.email}
-              className="inline-flex items-center gap-1 rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-2 py-0.5 text-xs text-[rgb(var(--color-text-700))]"
               title={recipient.email}
             >
               {recipient.name ? `${recipient.name} <${recipient.email}>` : recipient.email}
@@ -220,7 +220,7 @@ export const WorkflowEmailRecipientsEditor: React.FC<{
               >
                 <X className="h-3 w-3" aria-hidden="true" />
               </button>
-            </span>
+            </Badge>
           ))}
         </div>
       )}

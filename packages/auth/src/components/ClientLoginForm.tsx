@@ -207,7 +207,7 @@ export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequi
           <Button
             type="button"
             variant="ghost"
-            size="sm"
+            size="icon"
             className="absolute inset-y-0 right-0 pr-3 flex items-center hover:bg-transparent"
             onClick={() => setShowPassword(!showPassword)}
             id="msp-toggle-password-visibility"

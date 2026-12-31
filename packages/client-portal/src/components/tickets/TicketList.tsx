@@ -58,6 +58,7 @@ import {
 } from '@alga-psa/tickets/lib';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { selectFilter, toggleFilter } from '@alga-psa/ui/components/ListFilters';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { splitTicketCategories, ticketCategoryFilter } from '@alga-psa/tickets/components/ticketCategoryFilter';
 
@@ -597,15 +598,15 @@ export function TicketList() {
                   </div>
                 }
               >
-                <span
-                  className="px-1.5 py-0.5 text-xs font-medium rounded-full cursor-help"
+                <Badge
+                  className="cursor-help border-transparent"
                   style={{
                     color: 'rgb(var(--color-primary-500))',
                     backgroundColor: 'rgb(var(--color-primary-50))'
                   }}
                 >
                   +{additionalCount}
-                </span>
+                </Badge>
               </Tooltip>
             )}
           </div>

@@ -87,7 +87,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             <Button
               id="quickstart-dismiss"
               variant="ghost"
-              size="sm"
+              size="icon"
               onClick={onDismiss}
               className="text-muted-foreground"
               aria-label={t('quickStart.actions.dismiss', { defaultValue: 'Dismiss' })}

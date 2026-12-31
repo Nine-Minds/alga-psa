@@ -50,7 +50,7 @@ export default function KBStalenessBadge({
           date: formatDate(dueDate),
         })}
       >
-        <AlertCircle className={`${iconClass} mr-1`} />
+        <AlertCircle className={`${iconClass} `} />
         {showDate ? (
           <span>{t('staleness.badges.overdueBy', {
             defaultValue: 'Overdue by {{count}} days',
@@ -72,7 +72,7 @@ export default function KBStalenessBadge({
         date: formatDate(dueDate),
       })}
     >
-      <Clock className={`${iconClass} mr-1`} />
+      <Clock className={`${iconClass} `} />
       {showDate ? (
         <span>{t('staleness.badges.dueIn', {
           defaultValue: 'Due in {{count}} days',

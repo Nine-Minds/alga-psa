@@ -818,12 +818,12 @@ export function GroupedActivitiesView({
                 autoFocus
                 className="max-w-[240px]"
               />
-              <Button id="create-group" size="sm" onClick={handleCreateGroup}>
+              <Button id="create-group" size="icon" onClick={handleCreateGroup}>
                 <Check className="h-4 w-4" />
               </Button>
               <Button
                 id="cancel-create-group"
-                size="sm"
+                size="icon"
                 variant="ghost"
                 onClick={() => {
                   setShowNewGroupInput(false);
@@ -1036,12 +1036,12 @@ function GroupSection({
               autoFocus
               size="sm" className="max-w-[240px]"
             />
-            <Button id={`save-rename-${group.groupId}`} size="sm" onClick={onSaveRename}>
+            <Button id={`save-rename-${group.groupId}`} size="icon" onClick={onSaveRename}>
               <Check className="h-3.5 w-3.5" />
             </Button>
             <Button
               id={`cancel-rename-${group.groupId}`}
-              size="sm"
+              size="icon"
               variant="ghost"
               onClick={onCancelRename}
             >

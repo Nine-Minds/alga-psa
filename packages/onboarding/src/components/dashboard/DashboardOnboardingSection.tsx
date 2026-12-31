@@ -501,7 +501,7 @@ export default function DashboardOnboardingSection({
             </h2>
             {isOnboardingComplete ? (
               <Badge className="border-emerald-500/30 bg-emerald-500/10 text-emerald-600 uppercase">
-                <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
+                <CheckCircle2 className="h-3.5 w-3.5" />
                 {t('onboarding.badges.complete', { defaultValue: 'Complete' })}
               </Badge>
             ) : null}

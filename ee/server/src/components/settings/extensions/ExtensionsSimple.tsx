@@ -13,6 +13,7 @@ import ExtensionDetailsModal from './ExtensionDetailsModal';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 // Define local interface to match UI expectations
@@ -205,13 +206,13 @@ export default function Extensions() {
                     <div className="text-sm text-foreground">{extension.author || t('simple.unknownAuthor')}</div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
-                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                    <Badge className={` ${
                       extension.isEnabled
                         ? 'bg-success/15 text-success'
-                        : 'bg-muted text-muted-foreground'
+                        : 'bg-muted text-muted-foreground border-transparent'
                     }`}>
                       {extension.isEnabled ? t('simple.enabled') : t('simple.disabled')}
-                    </span>
+                    </Badge>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                     <div className="flex justify-end space-x-2">

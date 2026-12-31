@@ -5,6 +5,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { Trash, Check, X, ClipboardList, ArrowRight } from 'lucide-react';
 import { ITimeEntryWithWorkItemString } from '@alga-psa/types';
 import { IExtendedWorkItem } from '@alga-psa/types';
@@ -436,23 +437,23 @@ export function TimeSheetTable({
                                                 </div>
                                             )}
                                             <div className="flex flex-wrap items-center gap-1 mt-fact">
-                                                <span className={`inline-flex w-max items-center px-2 py-0.5 rounded-full text-xs font-medium ${
+                                                <Badge className={` w-max ${
                                                     workItem.type === 'ticket'
                                                         ? 'chip-primary'
                                                         : workItem.type === 'project_task'
                                                             ? 'chip-secondary'
                                                             : workItem.type === 'interaction'
                                                                 ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
-                                                                : 'bg-gray-100 dark:bg-gray-800/30 text-gray-700 dark:text-gray-300'
+                                                                : 'bg-gray-100 dark:bg-gray-800/30 text-gray-700 dark:text-gray-300 border-transparent'
                                                 }`}>
                                                     {formatWorkItemType(workItem.type)}
-                                                </span>
+                                                </Badge>
                                                 {workItem.type === 'ticket' && workItem.master_ticket_id && (
-                                                    <span className="chip-primary inline-flex w-max items-center px-2 py-0.5 rounded-full text-xs font-medium">
+                                                    <Badge className="chip-primary w-max border-transparent">
                                                         {workItem.master_ticket_number
                                                             ? t('timeSheetTable.bundledTo', { defaultValue: 'Bundled → {{ticketNumber}}', ticketNumber: workItem.master_ticket_number })
                                                             : t('timeSheetTable.bundled', { defaultValue: 'Bundled' })}
-                                                    </span>
+                                                    </Badge>
                                                 )}
                                             </div>
                                         </div>

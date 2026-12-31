@@ -2,6 +2,7 @@
 import React, { useMemo } from 'react';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { WorkItemWithStatus, WorkItemType } from '@alga-psa/types';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 interface MetaLinesProps {
   clientName?: string | null;
@@ -155,20 +156,20 @@ export function WorkItemList({
             workItemType={item.type}
           />
           <div className="flex items-center gap-toolbar mt-1">
-            <span className="chip-primary inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium">
+            <Badge className="chip-primary border-transparent">
               {t('common.types.ticket', { defaultValue: 'Ticket' })}
-            </span>
+            </Badge>
             {item.is_billable && (
-              <span className="chip-accent inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium">
+              <Badge className="chip-accent border-transparent">
                 {t('common.types.billable', { defaultValue: 'Billable' })}
-              </span>
+              </Badge>
             )}
             {isBundledTicket && (
-              <span className="chip-primary inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium">
+              <Badge className="chip-primary border-transparent">
                 {item.master_ticket_number
                   ? t('workItemList.bundledUnder', { defaultValue: 'Bundled → {{number}}', number: item.master_ticket_number })
                   : t('workItemList.bundled', { defaultValue: 'Bundled' })}
-              </span>
+              </Badge>
             )}
           </div>
         </>
@@ -191,13 +192,13 @@ export function WorkItemList({
             workItemType={item.type}
           />
           <div className="flex items-center gap-toolbar mt-1">
-            <span className="chip-secondary inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium">
+            <Badge className="chip-secondary border-transparent">
               {t('common.types.projectTask', { defaultValue: 'Project task' })}
-            </span>
+            </Badge>
             {item.is_billable && (
-              <span className="chip-accent inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium">
+              <Badge className="chip-accent border-transparent">
                 {t('common.types.billable', { defaultValue: 'Billable' })}
-              </span>
+              </Badge>
             )}
           </div>
         </>
@@ -227,13 +228,13 @@ export function WorkItemList({
             workItemType={item.type}
           />
           <div className="flex items-center gap-toolbar mt-1">
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-[rgb(var(--color-text-500)/0.14)] text-[rgb(var(--color-text-800))]">
+            <Badge className="bg-[rgb(var(--color-text-500)/0.14)] text-[rgb(var(--color-text-800))] border-transparent">
               {t('common.types.adHocEntry', { defaultValue: 'Ad-hoc entry' })}
-            </span>
+            </Badge>
             {item.is_billable && (
-              <span className="chip-accent inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium">
+              <Badge className="chip-accent border-transparent">
                 {t('common.types.billable', { defaultValue: 'Billable' })}
-              </span>
+              </Badge>
             )}
           </div>
         </>
@@ -266,13 +267,13 @@ export function WorkItemList({
             workItemType={item.type}
           />
           <div className="flex items-center gap-toolbar mt-1">
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 dark:bg-green-900/30 text-green-900 dark:text-green-300">
+            <Badge className="bg-green-100 dark:bg-green-900/30 text-green-900 dark:text-green-300 border-transparent">
               {t('common.types.interaction', { defaultValue: 'Interaction' })}
-            </span>
+            </Badge>
             {item.is_billable && (
-              <span className="chip-accent inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium">
+              <Badge className="chip-accent border-transparent">
                 {t('common.types.billable', { defaultValue: 'Billable' })}
-              </span>
+              </Badge>
             )}
           </div>
         </>

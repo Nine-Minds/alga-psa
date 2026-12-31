@@ -232,7 +232,7 @@ export function InvoiceCopyRecipientsField({
               <Button
                 id={`${id}-remove-${index}`}
                 variant="ghost"
-                size="sm"
+                size="icon"
                 aria-label={t('invoiceCopyRecipients.remove', {
                   name: row.name || row.email || '',
                   defaultValue: 'Remove {{name}}',

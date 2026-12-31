@@ -144,7 +144,7 @@ export function ContentEditorDialog({
                 <Button
                   id={`marketing-content-variant-remove-${platform}`}
                   type="button"
-                  size="xs"
+                  size="icon-xs"
                   variant="ghost"
                   className="absolute right-0 top-0"
                   onClick={() =>

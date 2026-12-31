@@ -258,7 +258,7 @@ const SchemaReferenceSection: React.FC<{
         )}
         {icon}
         <span className="text-xs font-semibold text-gray-700">{title}</span>
-        <Badge variant="default" className="ml-auto text-[10px] px-1.5 py-0">
+        <Badge variant="default" className="ml-auto text-[10px]">
           {fields.length}
         </Badge>
         {headerExtra}

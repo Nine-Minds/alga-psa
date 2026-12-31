@@ -28,6 +28,7 @@ import {
 } from '@alga-psa/ui/components/ListFilters';
 import InteractionIcon from '@alga-psa/ui/components/InteractionIcon';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -80,13 +81,13 @@ function InteractionStatusPill({ name, isClosed }: { name?: string; isClosed?: b
     : STATUS_PILL_HUES[hashStatus(name) % STATUS_PILL_HUES.length];
 
   return (
-    <span
-      className="inline-flex min-w-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium text-[rgb(var(--color-text-700))]"
+    <Badge
+      className="min-w-0 text-[rgb(var(--color-text-700))]"
       style={{ backgroundColor: `rgb(${hue} / 0.14)`, borderColor: `rgb(${hue} / 0.30)` }}
     >
       <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: `rgb(${hue})` }} />
       <span className="truncate">{name}</span>
-    </span>
+    </Badge>
   );
 }
 

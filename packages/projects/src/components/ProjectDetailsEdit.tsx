@@ -38,6 +38,7 @@ import {
 } from './settings/projects/ProjectTaskStatusSettings';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import ClientPortalConfigEditor from './ClientPortalConfigEditor';
 import { DEFAULT_CLIENT_PORTAL_CONFIG } from '@alga-psa/types';
 import { ChevronDown, ChevronRight, Settings } from 'lucide-react';
@@ -477,11 +478,11 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
           </div>
 
           {isVisible('is_inactive') && (<div className="flex items-center space-x-toolbar">
-            <span className={`px-2 py-1 rounded text-sm ${project.is_inactive ? 'text-gray-800' : 'text-gray-800'}`}>
+            <Badge size="lg" className={` ${project.is_inactive ? 'text-gray-800' : 'text-gray-800 border-transparent'}`}>
               {project.is_inactive
                 ? t('common:status.inactive', 'Inactive')
                 : t('common:status.active', 'Active')}
-            </span>
+            </Badge>
             <Switch
               id="is_inactive"
               checked={!project.is_inactive}

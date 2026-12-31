@@ -274,9 +274,9 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
               id={`remove-usage-service-${index}`}
               type="button"
               variant="ghost"
-              size="sm"
+              size="icon"
               onClick={() => handleRemoveService(index)}
-              className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
+              className="text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
             >
               <X className="h-4 w-4" />
             </Button>

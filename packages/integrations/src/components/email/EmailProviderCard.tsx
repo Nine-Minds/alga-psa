@@ -240,7 +240,7 @@ export function EmailProviderCard({
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button id={`provider-menu-${provider.id}`} variant="ghost" size="sm" disabled={interactionBusy}>
+              <Button id={`provider-menu-${provider.id}`} variant="ghost" size="icon" disabled={interactionBusy}>
                 <MoreVertical className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>

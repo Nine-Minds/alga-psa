@@ -163,7 +163,7 @@ export default function XcitiumIntegrationSettings({ onConnectionChange }: { onC
           <div className="flex items-center gap-2">
             <Input id="xcitium-token" type={showToken ? 'text' : 'password'} autoComplete="off" autoCapitalize="none" spellCheck={false}
               value={token} onChange={event => setToken(event.target.value)} disabled={busy || !settings} className="font-code" />
-            <Button id="xcitium-toggle-token-visibility" type="button" variant="outline" className="shrink-0"
+            <Button id="xcitium-toggle-token-visibility" type="button" variant="outline" size="icon" className="shrink-0"
               aria-label={showToken ? t('integrations.rmm.xcitium.hideToken', { defaultValue: 'Hide token' }) : t('integrations.rmm.xcitium.showToken', { defaultValue: 'Show token' })}
               aria-controls="xcitium-token" disabled={busy || !settings} onClick={() => setShowToken(visible => !visible)}>
               {showToken ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}

@@ -459,7 +459,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
           actions={(
             <Button
               id="ai-usage-refresh"
-              variant="ghost"
+              variant="ghost" size="icon"
               onClick={() => void loadSummary()}
               aria-label={t('aiUsage.refresh', { defaultValue: 'Refresh' })}
               title={t('aiUsage.refresh', { defaultValue: 'Refresh' })}

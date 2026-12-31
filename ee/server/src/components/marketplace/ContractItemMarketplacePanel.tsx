@@ -566,7 +566,7 @@ export default function ContractItemMarketplacePanel({
           id={`contract-marketplace-refresh-${idScope}`}
           type="button"
           variant="outline"
-          size="sm"
+          size="icon"
           onClick={() => void loadContext()}
           disabled={busy}
         >

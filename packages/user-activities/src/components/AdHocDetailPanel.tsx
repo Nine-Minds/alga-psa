@@ -19,6 +19,7 @@ import {
   deleteAdHocActivity,
 } from '@alga-psa/user-activities/actions';
 import { DrawerFooter, DrawerHeader } from '@alga-psa/ui/components/Drawer';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 interface AdHocDetailPanelProps {
   activityId: string;
@@ -138,11 +139,11 @@ export function AdHocDetailPanel({ activityId, onClose, onActionComplete }: AdHo
         <DrawerHeader
           title={t('drawer.adHoc.title', { defaultValue: 'Ad hoc item' })}
           badges={(
-            <span className="px-2 py-0.5 text-xs font-medium bg-gray-500/15 text-gray-600 rounded">
+            <Badge className="bg-gray-500/15 text-gray-600 border-transparent">
               {isDone
                 ? t('drawer.adHoc.statusDone', { defaultValue: 'Done' })
                 : t('drawer.adHoc.statusOpen', { defaultValue: 'Open' })}
-            </span>
+            </Badge>
           )}
         />
 

@@ -10,6 +10,7 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { Mail } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type {
@@ -324,9 +325,9 @@ export function SequencesView({
                               <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[rgb(var(--color-primary-500))] text-[10px] font-semibold text-white">
                                 {step.step_order}
                               </span>
-                              <span className="rounded-full bg-[rgb(var(--color-border-100))] px-1.5 py-0.5 text-[10px] font-semibold text-[rgb(var(--color-text-500))]">
+                              <Badge variant="default-muted" size="sm">
                                 {journeyDays[index]}
-                              </span>
+                              </Badge>
                             </div>
                             <div className="truncate text-sm font-semibold text-[rgb(var(--color-text-800))]">
                               {step.subject}
@@ -362,9 +363,9 @@ export function SequencesView({
                     <span className="text-sm font-semibold text-[rgb(var(--color-text-800))]">
                       {t('marketing.sequences.enrollments.title', 'Enrollments')}
                     </span>
-                    <span className="ml-auto flex-shrink-0 rounded-full bg-[rgb(var(--color-border-100))] px-2 py-0.5 text-[10px] font-semibold text-[rgb(var(--color-text-500))]">
+                    <Badge variant="default-muted" size="sm" className="ml-auto flex-shrink-0">
                       {detail.enrollments.length}
-                    </span>
+                    </Badge>
                   </div>
                   {detail.enrollments.length === 0 ? (
                     <p className="text-sm text-[rgb(var(--color-text-400))]">

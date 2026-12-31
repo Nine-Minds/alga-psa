@@ -687,7 +687,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
             <Button
               id={`delete-user-${user.user_id}`}
               variant="ghost"
-              size="sm"
+              size="icon"
               onClick={() => setUserToDelete(user)}
               aria-label={t('availabilitySettings.userHours.configuredUsers.actions.delete', { defaultValue: 'Delete booking hours for {{name}}', name: `${user.first_name} ${user.last_name}`.trim() })}
             >
@@ -753,7 +753,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
             <Button
               id={`delete-service-${service.service_id}`}
               variant="ghost"
-              size="sm"
+              size="icon"
               onClick={() => setServiceToDelete(service)}
               aria-label={t('availabilitySettings.common.actions.delete', { defaultValue: 'Delete' })}
             >
@@ -1449,7 +1449,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                           {canManageSystemSettings && <Button
                             id={`delete-exception-${exception.exception_id}`}
                             variant="ghost"
-                            size="sm"
+                            size="icon"
                             onClick={() => handleDeleteException(exception.exception_id)}
                           >
                             <Trash2 className="h-4 w-4" />

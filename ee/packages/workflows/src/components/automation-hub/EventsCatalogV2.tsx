@@ -946,7 +946,7 @@ const EventCard: React.FC<{
           <BarChart3 className="h-4 w-4" />
           {t('automation.eventsCatalog.card.actions.metrics', { defaultValue: 'Metrics' })}
         </Button>
-        <Button id={`workflow-event-card-${entry.event_id}-attach`} size="sm" className="ml-auto" onClick={onAttach} disabled={!canManage} title={t('automation.eventsCatalog.card.actions.attachTitle', { defaultValue: 'Attach (new workflow)' })}>
+        <Button id={`workflow-event-card-${entry.event_id}-attach`} size="icon" className="ml-auto" onClick={onAttach} disabled={!canManage} title={t('automation.eventsCatalog.card.actions.attachTitle', { defaultValue: 'Attach (new workflow)' })}>
           <Plus className="h-4 w-4" />
         </Button>
       </div>

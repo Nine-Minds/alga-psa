@@ -732,15 +732,15 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
                 onChange={(event) => patchChecklist(row.key, { is_required: event.target.checked })}
                 label={t('templates.checklist.required', 'Required')}
               />
-              <Button id={`${ID}-checklist-item-${index}-up`} type="button" variant="ghost" size="sm" disabled={readOnly || index === 0}
+              <Button id={`${ID}-checklist-item-${index}-up`} type="button" variant="ghost" size="icon" disabled={readOnly || index === 0}
                 aria-label={t('templates.checklist.moveUp', 'Move up')} onClick={() => moveChecklist(index, -1)}>
                 <ArrowUp className="h-4 w-4" />
               </Button>
-              <Button id={`${ID}-checklist-item-${index}-down`} type="button" variant="ghost" size="sm" disabled={readOnly || index === form.checklist.length - 1}
+              <Button id={`${ID}-checklist-item-${index}-down`} type="button" variant="ghost" size="icon" disabled={readOnly || index === form.checklist.length - 1}
                 aria-label={t('templates.checklist.moveDown', 'Move down')} onClick={() => moveChecklist(index, 1)}>
                 <ArrowDown className="h-4 w-4" />
               </Button>
-              <Button id={`${ID}-checklist-item-${index}-remove`} type="button" variant="ghost" size="sm" disabled={readOnly}
+              <Button id={`${ID}-checklist-item-${index}-remove`} type="button" variant="ghost" size="icon" disabled={readOnly}
                 aria-label={t('templates.checklist.remove', 'Remove item')}
                 onClick={() => patch({ checklist: form.checklist.filter((candidate) => candidate.key !== row.key) })}>
                 <Trash2 className="h-4 w-4" />
@@ -772,15 +772,15 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
                   {link.title ? `${systemLabel(link.system)} · ` : ''}{link.realm ? `${link.realm}/` : ''}{link.external_id}
                 </p>
               </div>
-              <Button id={`${ID}-link-${index}-up`} type="button" variant="ghost" size="sm" disabled={readOnly || index === 0}
+              <Button id={`${ID}-link-${index}-up`} type="button" variant="ghost" size="icon" disabled={readOnly || index === 0}
                 aria-label={t('templates.links.moveUp', 'Move up')} onClick={() => moveLink(index, -1)}>
                 <ArrowUp className="h-4 w-4" />
               </Button>
-              <Button id={`${ID}-link-${index}-down`} type="button" variant="ghost" size="sm" disabled={readOnly || index === form.links.length - 1}
+              <Button id={`${ID}-link-${index}-down`} type="button" variant="ghost" size="icon" disabled={readOnly || index === form.links.length - 1}
                 aria-label={t('templates.links.moveDown', 'Move down')} onClick={() => moveLink(index, 1)}>
                 <ArrowDown className="h-4 w-4" />
               </Button>
-              <Button id={`${ID}-link-${index}-remove`} type="button" variant="ghost" size="sm" disabled={readOnly}
+              <Button id={`${ID}-link-${index}-remove`} type="button" variant="ghost" size="icon" disabled={readOnly}
                 aria-label={t('templates.links.remove', 'Remove link')}
                 onClick={() => patch({ links: form.links.filter((candidate) => candidate.key !== link.key) })}>
                 <Trash2 className="h-4 w-4" />
@@ -866,7 +866,7 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
                 onChange={(event) => patchCustomField(row.key, { text: event.target.value })}
                 containerClassName="flex-1 mb-0"
               />
-              <Button id={`${ID}-custom-field-${index}-remove`} type="button" variant="ghost" size="sm" disabled={readOnly}
+              <Button id={`${ID}-custom-field-${index}-remove`} type="button" variant="ghost" size="icon" disabled={readOnly}
                 aria-label={t('templates.customFields.remove', 'Remove field')}
                 onClick={() => patch({ customFields: form.customFields.filter((candidate) => candidate.key !== row.key) })}>
                 <Trash2 className="h-4 w-4" />

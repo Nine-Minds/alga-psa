@@ -7,6 +7,7 @@ import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import type { SelectOption as SearchableSelectOption } from '@alga-psa/ui/components/SearchableSelect';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { ServicePicker } from './contracts/ServicePicker';
 import { DiscountType } from '@alga-psa/types';
 import { formatCurrency } from '@alga-psa/core';
@@ -445,9 +446,9 @@ export const LineItem: React.FC<LineItemProps> = ({
                   })}
           </h3>
           {editState.isRemoved && (
-            <span className="text-xs text-destructive bg-destructive/10 px-2 py-1 rounded">
+            <Badge className="text-destructive bg-destructive/10 border-transparent">
               {t('lineItem.expanded.markedForRemoval', { defaultValue: 'Marked for removal' })}
-            </span>
+            </Badge>
           )}
         </div>
         <div className="flex gap-toolbar">

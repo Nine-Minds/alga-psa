@@ -3,6 +3,7 @@
 import React from 'react';
 import { CalendarClock, Ghost, PackageOpen, Route } from 'lucide-react';
 import { BentoTile } from '@alga-psa/ui/components/bento/BentoTile';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { cn } from '@alga-psa/ui/lib/utils';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { InventoryDashboardData } from '../../actions/inventoryDashboardActions';
@@ -61,14 +62,14 @@ function DeploymentRow({ deployment }: { deployment: Deployment }) {
           {deployment.client_name ?? deployment.so_number}
         </a>
         <span className="tabular-nums text-[11px] text-[rgb(var(--color-text-500))]">{shortDate(deployment.ship_date)}</span>
-        <span className="rounded bg-[rgb(var(--color-border-100))] px-1.5 py-0.5 tabular-nums text-[10px] text-[rgb(var(--color-text-500))]">
+        <Badge variant="default-muted" size="sm" className="tabular-nums">
           {deployment.days_out >= 0
             ? t('dashboard.deployments.countdownBefore', 'T-{{days}}', { days: deployment.days_out })
             : t('dashboard.deployments.countdownAfter', 'T+{{days}}', { days: Math.abs(deployment.days_out) })}
-        </span>
-        <span className={cn('rounded-full border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide', statusClasses(deployment.status))}>
+        </Badge>
+        <Badge size="sm" className={cn('uppercase tracking-wide', statusClasses(deployment.status))}>
           {statusLabel(deployment.status, t)}
-        </span>
+        </Badge>
         <span
           className={cn(
             'ml-auto flex-shrink-0 text-base font-bold',
@@ -118,9 +119,9 @@ export function DeploymentsTile({ deployments }: { deployments: Deployment[] }) 
       subtitle={t('dashboard.deployments.subtitle', '{{count}} dated cutover(s)', { count: deployments.length })}
       icon={<CalendarClock className="h-4 w-4" />}
       action={
-        <span className="chip-primary rounded px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide">
+        <Badge size="sm" className="chip-primary uppercase tracking-wide border-transparent">
           {t('dashboard.deployments.eyebrow', 'This week')}
-        </span>
+        </Badge>
       }
     >
       <div className="space-y-0">
@@ -310,16 +311,15 @@ export function GhostUsageTile({ ghost }: { ghost: Ghost }) {
             <span className="text-sm text-[rgb(var(--color-text-400))]">{t('dashboard.ghostWeek.empty', 'No ghost usage candidates this week.')}</span>
           ) : (
             ghost.techs.map((tech) => (
-              <span
+              <Badge variant="default-muted"
                 key={tech.name}
-                className="rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-2 py-1 text-[11px] font-medium text-[rgb(var(--color-text-700))]"
               >
                 {t('dashboard.ghostWeek.techChip', '{{name}} · {{count}}{{amount}}', {
                   name: tech.name,
                   count: tech.count,
                   amount: tech.est == null ? '' : ` · ${money(tech.est)}`,
                 })}
-              </span>
+              </Badge>
             ))
           )}
         </div>

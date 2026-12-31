@@ -29,6 +29,7 @@ import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { ColumnDefinition } from '@alga-psa/types';
 import { contactLocationCell } from '../../lib/contactLocationDisplay';
 import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { isPlainLeftClick } from '@alga-psa/ui/lib/plainLeftClick';
 import { useContactQuickViewDrawer } from './bento/useContactQuickViewDrawer';
 import { useContactEditDrawer } from './bento/useContactEditDrawer';
@@ -462,7 +463,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
           >
             {record.full_name}
           </Link>
-          {record.contact_kind === 'shared_mailbox' && <span className="ml-2 rounded-full border px-2 py-0.5 text-xs">{t('contactsPage.sharedMailbox', { defaultValue: 'Shared mailbox' })}</span>}
+          {record.contact_kind === 'shared_mailbox' && <Badge className="ml-2">{t('contactsPage.sharedMailbox', { defaultValue: 'Shared mailbox' })}</Badge>}
         </div>
       ),
     },

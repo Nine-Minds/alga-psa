@@ -131,7 +131,7 @@ export function AddStatusColumnControls({
             />
             <Button
               id={`${idPrefix}-refresh-library`}
-              size="sm"
+              size="icon"
               variant="ghost"
               onClick={() => void onRefresh?.()}
               disabled={isBusy}

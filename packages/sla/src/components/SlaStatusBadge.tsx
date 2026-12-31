@@ -192,7 +192,7 @@ export function SlaStatusBadge({
     <Badge
       variant={config.variant}
       className={cn(
-        'gap-1.5 font-medium',
+        'font-medium',
         sizeClasses[size],
         className
       )}

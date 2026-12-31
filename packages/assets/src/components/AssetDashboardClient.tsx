@@ -1150,10 +1150,10 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
           ?? (status === 'active' ? 'deployable' : status === 'inactive' ? 'undeployable' : 'pending');
         const badge = STATUS_KIND_BADGE[kind] ?? STATUS_KIND_BADGE.undeployable;
         return (
-          <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${badge.pill}`}>
-            <span className={`w-1.5 h-1.5 rounded-full mr-1.5 ${badge.dot}`}></span>
+          <Badge className={`border-transparent ${badge.pill}`}>
+            <span className={`w-1.5 h-1.5 rounded-full ${badge.dot}`}></span>
             {getAssetStatusLabel(status)}
-          </span>
+          </Badge>
         );
       }
     },

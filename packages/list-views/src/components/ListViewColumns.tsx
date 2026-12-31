@@ -70,7 +70,7 @@ function ShownColumnRow({ id, column, label, canMove, onToggle, onStep }: Column
           id={`${id}-move`}
           type="button"
           variant="icon"
-          size="xs"
+          size="icon-xs"
           className="w-7 shrink-0 cursor-grab touch-none"
           title={moveLabel}
           aria-label={moveLabel}

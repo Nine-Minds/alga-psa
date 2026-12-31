@@ -236,14 +236,14 @@ const TreeNode: React.FC<{
 
         {/* §19.1 - Type compatibility badge */}
         {isLeaf && targetType && compatibility && (
-          <span
-            className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${compatClasses?.bg || ''} ${compatClasses?.text || ''}`}
+          <Badge size="sm"
+            className={` ${compatClasses?.bg || 'border-transparent'} ${compatClasses?.text || ''}`}
             title={getCompatibilityLabel(compatibility, t)}
           >
             {compatibility === TypeCompatibility.EXACT ? '✓' :
              compatibility === TypeCompatibility.COERCIBLE ? '~' :
              compatibility === TypeCompatibility.INCOMPATIBLE ? '✗' : '?'}
-          </span>
+          </Badge>
         )}
 
         {/* Required indicator */}
@@ -253,7 +253,7 @@ const TreeNode: React.FC<{
 
         {/* Nullable indicator */}
         {field.nullable && (
-          <Badge className="text-[10px] bg-gray-100 text-gray-500 px-1 py-0">?</Badge>
+          <Badge className="text-[10px] bg-gray-100 text-gray-500">?</Badge>
         )}
 
       </div>

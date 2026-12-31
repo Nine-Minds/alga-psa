@@ -12,6 +12,7 @@ import type { StepProps } from '@alga-psa/types';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { getOnboardingLicenseUsage, getAvailableRoles, addSingleTeamMember } from '@alga-psa/onboarding/actions/onboarding-actions/onboardingActions';
 import { sendUserInvitation } from '@alga-psa/users/actions/user-actions/userInvitationActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -392,18 +393,18 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
                 })}
               </h3>
               {isCreated && (
-                <span className="text-xs px-2 py-1 rounded-full bg-success/10 text-success">
+                <Badge className="bg-success/10 text-success border-transparent">
                   {t('teamMembersStep.member.createdBadge', {
                     defaultValue: 'Created'
                   })}
-                </span>
+                </Badge>
               )}
               {isInvited && (
-                <span className="text-xs px-2 py-1 rounded-full bg-success/10 text-success">
+                <Badge className="bg-success/10 text-success border-transparent">
                   {t('teamMembersStep.member.invitedBadge', {
                     defaultValue: 'Invited'
                   })}
-                </span>
+                </Badge>
               )}
             </div>
             <div className="flex items-center gap-toolbar">
@@ -430,7 +431,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
                   id={`remove-member-${index}`}
                   type="button"
                   variant="ghost"
-                  size="sm"
+                  size="icon"
                   onClick={() => removeTeamMember(index)}
                   disabled={isSaving}
                 >

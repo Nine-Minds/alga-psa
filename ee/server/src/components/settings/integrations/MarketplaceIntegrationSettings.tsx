@@ -1025,14 +1025,14 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   {src.isStale ? (
                                     <Badge variant="warning" size="sm">
-                                      <Clock className="mr-1 h-3 w-3" />
+                                      <Clock className="h-3 w-3" />
                                       {t('integrations.marketplace.badges.stale', {
                                         defaultValue: 'Stale',
                                       })}
                                     </Badge>
                                   ) : (
                                     <Badge variant="success" size="sm">
-                                      <CheckCircle2 className="mr-1 h-3 w-3" />
+                                      <CheckCircle2 className="h-3 w-3" />
                                       {t('integrations.marketplace.badges.fresh', {
                                         defaultValue: 'Fresh',
                                       })}
@@ -1040,7 +1040,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                                   )}
                                   {hasFailure && (
                                     <Badge variant="error" size="sm">
-                                      <XCircle className="mr-1 h-3 w-3" />
+                                      <XCircle className="h-3 w-3" />
                                       {src.latestRun?.failureCode ||
                                         t('integrations.marketplace.badges.failure', {
                                           defaultValue: 'Failure',

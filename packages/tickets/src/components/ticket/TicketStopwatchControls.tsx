@@ -241,7 +241,7 @@ export function TicketStopwatchControls({
             <Button
               {...withDataAutomationId({ id: `${id}-stopwatch-start` })}
               variant="ghost"
-              size="sm"
+              size="icon"
               className={CHIP_BUTTON}
               disabled={busy}
               onClick={handleStart}
@@ -254,7 +254,7 @@ export function TicketStopwatchControls({
             <Button
               {...withDataAutomationId({ id: `${id}-stopwatch-resume` })}
               variant="ghost"
-              size="sm"
+              size="icon"
               className={CHIP_BUTTON}
               disabled={busy}
               onClick={() => run(() => stopwatch.resume())}
@@ -267,7 +267,7 @@ export function TicketStopwatchControls({
             <Button
               {...withDataAutomationId({ id: `${id}-stopwatch-pause` })}
               variant="ghost"
-              size="sm"
+              size="icon"
               className={CHIP_BUTTON}
               disabled={busy}
               onClick={() => run(() => stopwatch.pause())}
@@ -282,7 +282,7 @@ export function TicketStopwatchControls({
               <Button
                 {...withDataAutomationId({ id: `${id}-stopwatch-stop` })}
                 variant="ghost"
-                size="sm"
+                size="icon"
                 className={CHIP_BUTTON}
                 disabled={busy}
                 onClick={handleStop}
@@ -294,7 +294,7 @@ export function TicketStopwatchControls({
               <Button
                 {...withDataAutomationId({ id: `${id}-stopwatch-discard` })}
                 variant="ghost"
-                size="sm"
+                size="icon"
                 className={CHIP_BUTTON}
                 disabled={busy}
                 onClick={() => run(() => stopwatch.requestDiscard())}
@@ -350,7 +350,7 @@ export function TicketStopwatchControls({
               <Button
                 {...withDataAutomationId({ id: `${id}-stopwatch-start` })}
                 variant="ghost"
-                size="sm"
+                size="icon"
                 disabled={busy}
                 onClick={handleStart}
                 aria-label={t('stopwatch.start', 'Start stopwatch')}
@@ -362,7 +362,7 @@ export function TicketStopwatchControls({
               <Button
                 {...withDataAutomationId({ id: `${id}-stopwatch-resume` })}
                 variant="ghost"
-                size="sm"
+                size="icon"
                 disabled={busy}
                 onClick={() => run(() => stopwatch.resume())}
                 aria-label={t('stopwatch.resume', 'Resume stopwatch')}
@@ -374,7 +374,7 @@ export function TicketStopwatchControls({
               <Button
                 {...withDataAutomationId({ id: `${id}-stopwatch-pause` })}
                 variant="ghost"
-                size="sm"
+                size="icon"
                 disabled={busy}
                 onClick={() => run(() => stopwatch.pause())}
                 aria-label={t('stopwatch.pause', 'Pause stopwatch')}
@@ -388,7 +388,7 @@ export function TicketStopwatchControls({
                 <Button
                   {...withDataAutomationId({ id: `${id}-stopwatch-stop` })}
                   variant="ghost"
-                  size="sm"
+                  size="icon"
                   disabled={busy}
                   onClick={handleStop}
                   aria-label={t('stopwatch.stop', 'Stop and log time')}
@@ -399,7 +399,7 @@ export function TicketStopwatchControls({
                 <Button
                   {...withDataAutomationId({ id: `${id}-stopwatch-discard` })}
                   variant="ghost"
-                  size="sm"
+                  size="icon"
                   disabled={busy}
                   onClick={() => run(() => stopwatch.requestDiscard())}
                   aria-label={t('stopwatch.discard', 'Discard stopwatch')}

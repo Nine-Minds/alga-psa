@@ -10,6 +10,7 @@
 import React, { useState } from 'react';
 import { Shield, AlertCircle, CheckCircle, Clock, ChevronDown, ChevronUp, RefreshCw } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { Asset, WorkstationAsset, ServerAsset } from '@/interfaces/asset.interfaces';
 
@@ -163,9 +164,9 @@ export function AssetPatchStatusSection({ asset, className = '' }: AssetPatchSta
             compliance.status === 'warning' ? 'text-amber-500' : 'text-red-500'
           }`} />
           <span className="font-medium">{t('assetPatchStatusSection.heading')}</span>
-          <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full ${compliance.color}`}>
+          <Badge className={`border-transparent ${compliance.color}`}>
             {compliance.label}
-          </span>
+          </Badge>
         </div>
         {isExpanded ? (
           <ChevronUp className="h-4 w-4 text-gray-400" />
@@ -254,13 +255,13 @@ export function AssetPatchStatusSection({ asset, className = '' }: AssetPatchSta
                   }`} />
                   <span className="text-sm font-medium text-[rgb(var(--color-text-700))]">{patchData.antivirusProduct}</span>
                 </div>
-                <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full ${
+                <Badge className={` ${
                   patchData.antivirusStatus === 'good' || patchData.antivirusStatus === 'active'
                     ? 'bg-emerald-500/15 text-emerald-600'
-                    : 'bg-amber-500/15 text-amber-600'
+                    : 'bg-amber-500/15 text-amber-600 border-transparent'
                 }`}>
                   {patchData.antivirusStatus || t('assetPatchStatusSection.compliance.unknown')}
-                </span>
+                </Badge>
               </div>
             </div>
           )}

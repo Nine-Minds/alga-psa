@@ -613,7 +613,7 @@ export default function ProductMarketplacePanel({
             id="product-marketplace-refresh"
             type="button"
             variant="outline"
-            size="sm"
+            size="icon"
             onClick={() => void loadOverview()}
             disabled={busy}
           >

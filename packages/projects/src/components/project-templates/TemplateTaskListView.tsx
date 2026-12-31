@@ -32,6 +32,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import TeamAvatar from '@alga-psa/ui/components/TeamAvatar';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useResponsiveColumns, ColumnConfig } from '@alga-psa/ui/hooks';
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
 import { useTranslation } from 'react-i18next';
@@ -566,13 +567,13 @@ export default function TemplateTaskListView({
                                 <h4 className="font-semibold text-gray-900">
                                   {phaseGroup.phase.phase_name || t('templates.editor.untitledPhase', 'Untitled phase')}
                                 </h4>
-                                <span className="chip-primary inline-flex items-center px-2 py-0.5 rounded text-xs font-medium">
+                                <Badge className="chip-primary border-transparent">
                                   {phaseGroup.totalTasks === 1
                                     ? t('templates.editor.taskCount_one', '1 task')
                                     : t('templates.editor.taskCount_other', '{{count}} tasks', {
                                         count: phaseGroup.totalTasks,
                                       })}
-                                </span>
+                                </Badge>
                               </div>
 
                               {/* Phase description */}
@@ -672,8 +673,8 @@ export default function TemplateTaskListView({
                                 ) : (
                                   <ChevronRight className="h-3.5 w-3.5 text-gray-400" />
                                 )}
-                                <span
-                                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium"
+                                <Badge
+                                  className="border-transparent"
                                   style={{
                                     backgroundColor: `${statusColor}20`,
                                     color: statusColor,
@@ -685,7 +686,7 @@ export default function TemplateTaskListView({
                                     style={{ backgroundColor: statusColor }}
                                   />
                                   {displayName}
-                                </span>
+                                </Badge>
                                 <span className="text-xs text-gray-500">
                                   ({statusGroup.tasks.length})
                                 </span>
@@ -892,15 +893,15 @@ export default function TemplateTaskListView({
                                                 </div>
                                               }
                                             >
-                                              <span
-                                                className="text-xs font-medium cursor-help px-1.5 py-0.5 rounded"
+                                              <Badge
+                                                className="cursor-help border-transparent"
                                                 style={{
                                                   color: 'rgb(var(--color-primary-500))',
                                                   backgroundColor: 'rgb(var(--color-primary-50))'
                                                 }}
                                               >
                                                 +{additionalAssigneesCount}
-                                              </span>
+                                              </Badge>
                                             </Tooltip>
                                           );
                                         })()}
@@ -937,7 +938,7 @@ export default function TemplateTaskListView({
                                       <Button
                                         id={`edit-task-${task.template_task_id}`}
                                         variant="ghost"
-                                        size="sm"
+                                        size="icon"
                                         onClick={() => onTaskClick(task)}
                                         title={t('templates.editor.editTask', 'Edit task')}
                                       >
@@ -946,7 +947,7 @@ export default function TemplateTaskListView({
                                       <Button
                                         id={`delete-task-${task.template_task_id}`}
                                         variant="ghost"
-                                        size="sm"
+                                        size="icon"
                                         onClick={() => onTaskDelete(task)}
                                         title={t('templates.editor.deleteTask', 'Delete task')}
                                       >

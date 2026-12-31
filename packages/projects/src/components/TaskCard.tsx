@@ -31,6 +31,7 @@ import { useTranslation } from 'react-i18next';
 import { useTaskTypeLabel } from '../lib/useTaskTypeLabel';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTaskSelection } from './TaskSelectionContext';
 import { useProjectDataSource } from '../context/ProjectDataSourceContext';
 
@@ -723,7 +724,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
       {/* Critical path indicator */}
       {hasCriticalPath && (
         <div className="absolute bottom-1 right-1">
-          <span className="text-xs text-orange-600 font-medium bg-orange-50 px-2 py-0.5 rounded">{t('projectDetail.criticalPath', 'Critical path')}</span>
+          <Badge className="text-orange-600 bg-orange-50 border-transparent">{t('projectDetail.criticalPath', 'Critical path')}</Badge>
         </div>
       )}
     </div>

@@ -8,6 +8,7 @@ import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@alga-psa/ui/components/Popover';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
 import {
   Ban,
@@ -1125,9 +1126,9 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
                       )}
                       {/* Same chip and completion figure as the task list's phase header. */}
                       {summary && (
-                        <span className="chip-primary inline-flex flex-shrink-0 items-center rounded px-2 py-0.5 text-xs font-medium">
+                        <Badge className="chip-primary flex-shrink-0 border-transparent">
                           {summary.total} {t(summary.total === 1 ? 'task' : 'tasks.title', summary.total === 1 ? 'task' : 'Tasks')}
-                        </span>
+                        </Badge>
                       )}
                       {summary && summary.total > 0 && (
                         <Tooltip
@@ -1187,8 +1188,8 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
                       const statusName = status.custom_name || status.name;
                       return (
                         <Tooltip content={statusName}>
-                          <span
-                            className="inline-flex max-w-[110px] flex-shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium"
+                          <Badge
+                            className="max-w-[110px] flex-shrink-0 border-transparent"
                             style={
                               statusColor
                                 ? {
@@ -1205,7 +1206,7 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
                           >
                             <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: statusColor ?? 'rgb(var(--color-text-500))' }} />
                             <span className="truncate">{statusName}</span>
-                          </span>
+                          </Badge>
                         </Tooltip>
                       );
                     })()}

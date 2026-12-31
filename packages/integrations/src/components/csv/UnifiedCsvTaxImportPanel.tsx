@@ -533,21 +533,21 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
 
             <div className="flex flex-wrap gap-toolbar">
               {qbValidationResult.structureValid && (
-                <Badge variant="success" className="gap-1">
+                <Badge variant="success">
                   <CheckCircle2 className="h-3 w-3" /> {t('integrations.csv.taxImport.preview.badges.structure', { defaultValue: 'Structure' })}
                 </Badge>
               )}
               {qbValidationResult.rowsValid && (
-                <Badge variant="success" className="gap-1">
+                <Badge variant="success">
                   <CheckCircle2 className="h-3 w-3" /> {t('integrations.csv.taxImport.preview.badges.rowData', { defaultValue: 'Row data' })}
                 </Badge>
               )}
               {qbValidationResult.databaseValid ? (
-                <Badge variant="success" className="gap-1">
+                <Badge variant="success">
                   <CheckCircle2 className="h-3 w-3" /> {t('integrations.csv.taxImport.preview.badges.databaseMatch', { defaultValue: 'Database match' })}
                 </Badge>
               ) : (
-                <Badge variant="error" className="gap-1">
+                <Badge variant="error">
                   <XCircle className="h-3 w-3" /> {t('integrations.csv.taxImport.preview.badges.databaseMatch', { defaultValue: 'Database match' })}
                 </Badge>
               )}

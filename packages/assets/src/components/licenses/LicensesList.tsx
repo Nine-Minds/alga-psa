@@ -149,7 +149,7 @@ export function LicensesList() {
               <Button
                 id={`license-edit-${row.license_id}`}
                 variant="ghost"
-                size="sm"
+                size="icon"
                 aria-label={t('licenses.actions.edit', { defaultValue: 'Edit' })}
                 onClick={() => openEdit(row)}
               >
@@ -160,7 +160,7 @@ export function LicensesList() {
               <Button
                 id={`license-delete-${row.license_id}`}
                 variant="ghost"
-                size="sm"
+                size="icon"
                 aria-label={t('licenses.actions.delete', { defaultValue: 'Delete' })}
                 onClick={() => setDeleting(row)}
               >

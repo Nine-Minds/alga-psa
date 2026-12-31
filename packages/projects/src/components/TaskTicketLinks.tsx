@@ -29,6 +29,7 @@ import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
 import { BoardPicker } from '@alga-psa/ui/components/settings/general/BoardPicker';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { IBoard } from '@alga-psa/types';
 import { getTicketStatuses } from '@alga-psa/reference-data/actions';
 import { getAllPriorities } from '@alga-psa/reference-data/actions';
@@ -705,14 +706,14 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
             </div>
             <div className="flex items-center space-x-toolbar">
               {link.bill_under_project === false && (
-                <span className="text-xs px-2 py-0.5 rounded bg-gray-200 text-gray-700">
+                <Badge className="bg-gray-200 text-gray-700 border-transparent">
                   {linkT('billingOffBadge', 'Billed at client level')}
-                </span>
+                </Badge>
               )}
               <Button
                 id={`toggle-link-billing-${link.link_id}-button`}
                 type="button"
-                variant="ghost"
+                variant="ghost" size="icon"
                 onClick={() => onToggleLinkBilling(link)}
                 // The badge above carries the state for sighted users; an
                 // icon-only button has to say the same thing out loud.
@@ -730,7 +731,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                 <Button
                   id={`view-ticket-${link.ticket_id}-button`}
                   type="button"
-                  variant="ghost"
+                  variant="ghost" size="icon"
                   onClick={() => onViewTicket(link.ticket_id)}
                   className="flex items-center text-sm"
                 >
@@ -740,7 +741,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
               <Button
                 id={`delete-link-${link.link_id}-button`}
                 type="button"
-                variant="ghost"
+                variant="ghost" size="icon"
                 onClick={() => onDeleteLink(link.link_id)}
                 className="flex items-center text-sm text-destructive hover:text-destructive"
               >
@@ -858,60 +859,60 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                         (selectedPriority && selectedPriority !== 'all')) && (
                         <div className="flex flex-wrap gap-toolbar mb-head">
                           {searchTerm && (
-                            <span className="inline-flex items-center gap-1 text-sm bg-gray-100 px-2 py-1 rounded">
+                            <Badge variant="default-muted" size="lg">
                               {linkT('searchFilterLabel', 'Search: {{value}}', { value: searchTerm })}
                               <button onClick={() => removeFilter('search')} className="text-gray-500 hover:text-gray-700">
                                 <X className="h-3 w-3" />
                               </button>
-                            </span>
+                            </Badge>
                           )}
                           {selectedCategories.length > 0 && (
-                            <span className="inline-flex items-center gap-1 text-sm bg-gray-100 px-2 py-1 rounded">
+                            <Badge variant="default-muted" size="lg">
                               {linkT('categoriesFilterLabel', 'Categories: {{count}}', { count: selectedCategories.length })}
                               <button onClick={() => removeFilter('category')} className="text-gray-500 hover:text-gray-700">
                                 <X className="h-3 w-3" />
                               </button>
-                            </span>
+                            </Badge>
                           )}
                           {selectedUser && (
-                            <span className="inline-flex items-center gap-1 text-sm bg-gray-100 px-2 py-1 rounded">
+                            <Badge variant="default-muted" size="lg">
                               {linkT('assignedFilterLabel', 'Assigned: {{name}}', {
                                 name: users.find(u => u.user_id === selectedUser)?.first_name || '',
                               })}
                               <button onClick={() => removeFilter('user')} className="text-gray-500 hover:text-gray-700">
                                 <X className="h-3 w-3" />
                               </button>
-                            </span>
+                            </Badge>
                           )}
                           {selectedBoard && (
-                            <span className="inline-flex items-center gap-1 text-sm bg-gray-100 px-2 py-1 rounded">
+                            <Badge variant="default-muted" size="lg">
                               {linkT('boardFilterLabel', 'Board: {{name}}', {
                                 name: boards.find(c => c.board_id === selectedBoard)?.board_name || '',
                               })}
                               <button onClick={() => removeFilter('board')} className="text-gray-500 hover:text-gray-700">
                                 <X className="h-3 w-3" />
                               </button>
-                            </span>
+                            </Badge>
                           )}
                           {selectedPriority && selectedPriority !== 'all' && (
-                            <span className="inline-flex items-center gap-1 text-sm bg-gray-100 px-2 py-1 rounded">
+                            <Badge variant="default-muted" size="lg">
                               {linkT('priorityFilterLabel', 'Priority: {{label}}', {
                                 label: priorityOptions.find(p => p.value === selectedPriority)?.label || '',
                               })}
                               <button onClick={() => removeFilter('priority')} className="text-gray-500 hover:text-gray-700">
                                 <X className="h-3 w-3" />
                               </button>
-                            </span>
+                            </Badge>
                           )}
                           {selectedTicketStatus !== 'all' && (
-                            <span className="inline-flex items-center gap-1 text-sm bg-gray-100 px-2 py-1 rounded">
+                            <Badge variant="default-muted" size="lg">
                               {linkT('statusFilterLabel', 'Status: {{label}}', {
                                 label: statusOptions.find(s => s.value === selectedTicketStatus)?.label || '',
                               })}
                               <button onClick={() => removeFilter('status')} className="text-gray-500 hover:text-gray-700">
                                 <X className="h-3 w-3" />
                               </button>
-                            </span>
+                            </Badge>
                           )}
                           <Button
                             id="clear-filters-button"

@@ -246,9 +246,9 @@ export function AssetCommandPalette({
                     </span>
                   </span>
                   <span className="flex items-center gap-toolbar text-xs text-gray-400">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-gray-600">
+                    <Badge variant="default-muted" size="sm" className="uppercase tracking-wide">
                       {getTypeLabel(asset.asset_type)}
-                    </span>
+                    </Badge>
                     <ArrowUpRight className="h-4 w-4" />
                   </span>
                 </Command.Item>

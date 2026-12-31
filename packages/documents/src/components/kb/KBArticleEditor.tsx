@@ -436,7 +436,7 @@ export default function KBArticleEditor({
             </Badge>
             {isStale && (
               <Badge className="bg-orange-100 text-orange-700">
-                <AlertCircle className="w-3 h-3 mr-1" />
+                <AlertCircle className="w-3 h-3" />
                 {t('editor.badges.reviewOverdue', { defaultValue: 'Review overdue' })}
               </Badge>
             )}

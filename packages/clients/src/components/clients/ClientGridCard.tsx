@@ -9,6 +9,7 @@ import ClientAvatar from '@alga-psa/ui/components/ClientAvatar';
 import { TagManager, type SharedTagChoices, type TagManagerPermissions } from '@alga-psa/tags/components';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 interface ClientGridCardProps {
@@ -127,20 +128,20 @@ const ClientGridCard = ({
                         for either would be noise on nearly every card. */}
                     <div className="flex flex-wrap items-center gap-1 mt-1 empty:hidden">
                         {isDefault && (
-                            <span className="chip-primary inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide">
+                            <Badge size="sm" className="chip-primary uppercase tracking-wide border-transparent">
                                 {t('clientGridCard.default', { defaultValue: 'Default' })}
-                            </span>
+                            </Badge>
                         )}
                         {lifecycle && lifecycle !== 'active' && (
-                            <span className="chip-neutral inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide">
+                            <Badge size="sm" className="chip-neutral uppercase tracking-wide border-transparent">
                                 {t(`clientGridCard.lifecycle.${lifecycle}`, { defaultValue: lifecycle })}
-                            </span>
+                            </Badge>
                         )}
                         {client.is_tax_exempt && (
                             <Tooltip content={t('clientGridCard.taxExemptTooltip', { defaultValue: 'This client is tax exempt - no taxes will be applied to their invoices' })}>
-                                <span className="chip-accent inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide">
+                                <Badge size="sm" className="chip-accent uppercase tracking-wide border-transparent">
                                     {t('clientGridCard.taxExempt', { defaultValue: 'Tax exempt' })}
-                                </span>
+                                </Badge>
                             </Tooltip>
                         )}
                     </div>
@@ -148,13 +149,13 @@ const ClientGridCard = ({
 
                 <div className="flex items-center gap-toolbar flex-shrink-0">
                     {openTicketCount ? (
-                        <span className="chip-primary inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold">
+                        <Badge className="chip-primary border-transparent">
                             <Ticket className="h-3 w-3" />
                             {t('clientGridCard.openTickets', {
                                 defaultValue: '{{count}} open',
                                 count: openTicketCount
                             })}
-                        </span>
+                        </Badge>
                     ) : null}
                     <div onClick={stopPropagation} className="flex">
                     <ReflectedDropdownMenu

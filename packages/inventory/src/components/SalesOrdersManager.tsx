@@ -756,7 +756,7 @@ export function SalesOrdersManager({
               <Button
                 id={`more-so-${rec.so_id}`}
                 variant="ghost"
-                size="sm"
+                size="icon"
                 aria-label={t('salesOrders.actions.moreActions', 'More actions')}
                 disabled={busy !== null}
               >
@@ -969,7 +969,7 @@ export function SalesOrdersManager({
                       <Button
                         id={`sales-order-line-remove-${idx}`}
                         variant="ghost"
-                        size="sm"
+                        size="icon"
                         aria-label={t('common.remove', 'Remove')}
                         onClick={() => removeLine(idx)}
                         disabled={form.lines.length <= 1}

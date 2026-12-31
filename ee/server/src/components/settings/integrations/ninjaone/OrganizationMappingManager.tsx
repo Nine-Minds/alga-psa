@@ -29,6 +29,7 @@ import { lookupClientsByIds, useClientNames } from '@alga-psa/ui/hooks/useClient
 import type { PickerClientOption } from '@alga-psa/ui/components/AsyncClientPicker';
 import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Switch } from '@alga-psa/ui/components/Switch';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { getAllContacts } from '@alga-psa/clients/actions';
 import { RmmOrganizationMapping } from '../../../../interfaces/rmm.interfaces';
 import type { IContact, ColumnDefinition } from '@alga-psa/types';
@@ -425,14 +426,14 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
       cellClassName: 'text-center',
       render: (_v, mapping) =>
         mapping.client_id ? (
-          <span className="inline-flex items-center rounded-full bg-success/15 px-2 py-0.5 text-xs font-medium text-success">
-            <Check className="mr-1 h-3 w-3" />
+          <Badge className="bg-success/15 text-success border-transparent">
+            <Check className="h-3 w-3" />
             {t('integrations.rmm.ninjaone.status.mapped', { defaultValue: 'Mapped' })}
-          </span>
+          </Badge>
         ) : (
-          <span className="inline-flex items-center rounded-full bg-warning/15 px-2 py-0.5 text-xs font-medium text-warning-foreground">
+          <Badge className="bg-warning/15 text-warning-foreground border-transparent">
             {t('integrations.rmm.ninjaone.status.unmapped', { defaultValue: 'Unmapped' })}
-          </span>
+          </Badge>
         ),
     },
   ];

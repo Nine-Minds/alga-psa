@@ -286,7 +286,7 @@ export function TemplatePhasesStep({
                             <Button
                               id={`edit-phase-${phase.temp_id}`}
                               variant="ghost"
-                              size="sm"
+                              size="icon"
                               onClick={() => setEditingPhaseId(phase.temp_id)}
                             >
                               <Edit2 className="w-4 h-4" />
@@ -294,7 +294,7 @@ export function TemplatePhasesStep({
                             <Button
                               id={`remove-phase-${phase.temp_id}`}
                               variant="ghost"
-                              size="sm"
+                              size="icon"
                               onClick={() => removePhase(phase.temp_id)}
                             >
                               <Trash2 className="w-4 h-4 text-destructive" />
@@ -358,7 +358,7 @@ export function TemplatePhasesStep({
             </Button>
             <Button
               id="dismiss-recalculate"
-              size="sm"
+              size="icon"
               variant="ghost"
               onClick={() => setShowRecalculateHint(false)}
             >

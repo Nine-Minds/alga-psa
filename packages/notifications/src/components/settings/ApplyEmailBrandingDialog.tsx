@@ -521,7 +521,7 @@ export function ApplyEmailBrandingDialog({
                             <Button
                               id={`preview-branding-template-${entry.name}`}
                               variant="ghost"
-                              size="sm"
+                              size="icon"
                               title={t('notifications.emailBranding.apply.preview.open', 'Preview the result')}
                               aria-label={t('notifications.emailBranding.apply.preview.open', 'Preview the result')}
                               onClick={() => openPreview(entry.name)}

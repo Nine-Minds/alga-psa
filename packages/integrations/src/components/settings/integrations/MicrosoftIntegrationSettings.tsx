@@ -777,7 +777,7 @@ export function MicrosoftIntegrationSettings({
                   <div className="text-sm font-semibold">{profile.displayName}</div>
                   {profile.isDefault && (
                     <Badge variant="info">
-                      <Star className="mr-1 h-3 w-3" />
+                      <Star className="h-3 w-3" />
                       {t('integrations.microsoft.settings.profileCard.defaultBadge', { defaultValue: 'Default' })}
                     </Badge>
                   )}

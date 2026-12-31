@@ -15,6 +15,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { BentoTile } from '@alga-psa/ui/components/bento';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import type { ClientAttentionFlag } from '../../../lib/commandCenterTypes';
 
 interface ConcernsCardProps {
@@ -142,9 +143,9 @@ export default function ConcernsCard({ id, flags, formatMoney, onFlagClick, clas
         id={id}
         title={t('clientCommandCenter.cards.concerns', { defaultValue: 'Concerns' })}
         action={
-          <span className="rounded-full bg-amber-200/70 dark:bg-amber-400/25 text-amber-900 dark:text-amber-200 px-2 py-0.5 text-[10px] font-semibold leading-4">
+          <Badge size="sm" className="bg-amber-200/70 dark:bg-amber-400/25 text-amber-900 dark:text-amber-200 border-transparent">
             {flags.length}
-          </span>
+          </Badge>
         }
         className="h-full"
         // Amber alert surface. The dark pair is explicit: the globals.css shim

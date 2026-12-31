@@ -1609,7 +1609,7 @@ export function QuickAddTicket({
                 <div className="flex">
                   <Badge
                     variant="secondary"
-                    className="inline-flex items-center gap-1.5 rounded-full"
+                    className="inline-flex items-center rounded-full"
                     data-testid="quick-add-ticket-duplicate-pill"
                   >
                     <Copy className="h-3 w-3" />
@@ -1631,7 +1631,7 @@ export function QuickAddTicket({
                 <div className="flex">
                   <Badge
                     variant="secondary"
-                    className="inline-flex items-center gap-1.5 rounded-full"
+                    className="inline-flex items-center rounded-full"
                     data-testid="quick-add-ticket-template-pill"
                   >
                     <LayoutTemplate className="h-3 w-3" />
@@ -1679,7 +1679,7 @@ export function QuickAddTicket({
                 <div className="flex">
                   <Badge
                     variant="secondary"
-                    className="inline-flex items-center gap-1.5 rounded-full"
+                    className="inline-flex items-center rounded-full"
                     data-testid="quick-add-ticket-asset-pill"
                   >
                     <Link2 className="h-3 w-3" />

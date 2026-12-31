@@ -1379,9 +1379,9 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                           })}
                         </span>
                         {agentInfo.isPrimaryAgent && (
-                          <span className="chip-primary ml-2 text-xs px-2 py-0.5 rounded">
+                          <Badge className="chip-primary ml-2 border-transparent">
                             {importT('primaryAgent', 'Primary agent')}
-                          </span>
+                          </Badge>
                         )}
                         <div className="mt-fact text-sm text-[rgb(var(--color-text-500))]">
                           {importT('tasksList', 'Tasks: {{tasks}}', { tasks: agentInfo.taskNames.join(', ') })}

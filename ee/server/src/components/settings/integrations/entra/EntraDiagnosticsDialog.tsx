@@ -683,7 +683,7 @@ export function EntraDiagnosticsDialog({
                               <Button
                                 id={`entra-diag-copy-${key}`}
                                 type="button"
-                                size="sm"
+                                size="icon"
                                 variant="ghost"
                                 onClick={() => void navigator.clipboard.writeText(String(value))}
                               >

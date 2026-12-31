@@ -20,6 +20,7 @@ import { listTicketFilterContactGroups } from '@alga-psa/tickets/actions/clientL
 import { getRoles } from '@alga-psa/auth/actions';
 import { listWorkflowAssetOptionsAction, listWorkflowContractOptionsAction } from './workflowPickerServerActions';
 import { AsyncSearchableSelect } from '@alga-psa/ui/components/AsyncSearchableSelect';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { formatWorkflowTicketLabel, searchWorkflowTickets } from './workflowTicketPickerSearch';
 import { getProjectsWithPhases } from '@alga-psa/projects/actions/projectActions';
 import { getProjectTaskData } from '@alga-psa/projects/actions/projectTaskActions';
@@ -1241,9 +1242,8 @@ export const WorkflowActionInputFixedMultiPicker: React.FC<{
         {values.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {values.map((value) => (
-              <span
+              <Badge variant="default-muted"
                 key={value}
-                className="inline-flex items-center gap-1 rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-2 py-0.5 text-xs text-[rgb(var(--color-text-700))]"
               >
                 {labelByValue.get(value) ?? value}
                 <button
@@ -1259,7 +1259,7 @@ export const WorkflowActionInputFixedMultiPicker: React.FC<{
                 >
                   ×
                 </button>
-              </span>
+              </Badge>
             ))}
           </div>
         )}
@@ -1481,13 +1481,13 @@ export const WorkflowActionInputFixedPicker: React.FC<{
       )}
       {clientScope && !isLoading && !disabledExplanation && !loadError && (
         <div id={`${idPrefix}-client-scope`} className="flex flex-wrap items-center gap-1.5 text-[11px] text-[rgb(var(--color-text-500))]">
-          <span className="inline-flex items-center rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-2 py-0.5 text-[rgb(var(--color-text-700))]">
+          <Badge variant="default-muted">
             {showAllClients
               ? t('actionInputFixedPicker.clientScope.showingAll', { defaultValue: 'Showing every client' })
               : clientScopeName
                 ? t('actionInputFixedPicker.clientScope.filteredTo', { defaultValue: 'Filtered to {{client}}', client: clientScopeName })
                 : t('actionInputFixedPicker.clientScope.filteredToChosen', { defaultValue: 'Filtered to the chosen client' })}
-          </span>
+          </Badge>
           <button
             id={`${idPrefix}-client-scope-toggle`}
             type="button"

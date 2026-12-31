@@ -186,7 +186,7 @@ export function SequenceDialog({
                   <Button
                     id={`marketing-sequence-step-${index}-remove`}
                     type="button"
-                    size="xs"
+                    size="icon-xs"
                     variant="ghost"
                     onClick={() => setStepDrafts((current) => current.filter((_, i) => i !== index))}
                   >

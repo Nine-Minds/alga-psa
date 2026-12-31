@@ -7,6 +7,7 @@ import { CSVMappingManager } from '@alga-psa/integrations/components/csv/CSVMapp
 import { Button } from '@alga-psa/ui/components/Button';
 import { ExternalLink } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useAccountingCapabilities } from './useAccountingCapabilities';
 
@@ -91,9 +92,9 @@ const CSVIntegrationSettings: React.FC = () => {
           <AlertTitle>{t('integrations.csv.settings.exports.managedTitle', { defaultValue: 'Managed from Billing' })}</AlertTitle>
           <AlertDescription>
             {t('integrations.csv.settings.qbo.exports.managedPrefix', { defaultValue: 'Go to' })}{' '}
-            <span className="inline-flex items-center rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">
+            <Badge variant="default-muted">
               {t('integrations.csv.settings.exports.path', { defaultValue: 'Billing → Accounting exports' })}
-            </span>{' '}
+            </Badge>{' '}
             {t('integrations.csv.settings.qbo.exports.managedSuffix', { defaultValue: 'to select invoices, generate QuickBooks CSV exports, import tax reports, and manage batches.' })}
           </AlertDescription>
         </Alert>

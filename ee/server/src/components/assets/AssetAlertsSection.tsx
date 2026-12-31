@@ -10,6 +10,7 @@
 import React, { useState, useEffect } from 'react';
 import { AlertTriangle, Check, ExternalLink, Ticket, ChevronDown, ChevronUp, RefreshCw } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import type { Asset } from '@/interfaces/asset.interfaces';
 import type { RmmAlert } from '../../interfaces/rmm.interfaces';
 import { getAssetAlerts, acknowledgeRmmAlert, createTicketFromRmmAlert } from '../../lib/actions/integrations/ninjaoneActions';
@@ -216,16 +217,16 @@ export function AssetAlertsSection({ asset, className = '' }: AssetAlertsSection
           <AlertTriangle className={`h-5 w-5 ${hasAlerts ? 'text-amber-500' : 'text-gray-400'}`} />
           <span className="font-medium">{t('alerts.activeAlerts')}</span>
           {hasAlerts && (
-            <span className="inline-flex items-center justify-center px-2 py-0.5 text-xs font-medium rounded-full bg-warning/15 text-warning-foreground">
+            <Badge className="bg-warning/15 text-warning-foreground border-transparent">
               {activeAlerts.length}
-            </span>
+            </Badge>
           )}
         </div>
         <div className="flex items-center gap-toolbar">
           <Button
             id="refresh-alerts-btn"
             variant="ghost"
-            size="sm"
+            size="icon"
             onClick={(e) => {
               e.stopPropagation();
               loadAlerts();
@@ -262,19 +263,19 @@ export function AssetAlertsSection({ asset, className = '' }: AssetAlertsSection
                   <div className="flex items-start justify-between gap-toolbar">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-toolbar mb-fact">
-                        <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded border ${getSeverityClasses(alert.severity)}`}>
+                        <Badge className={` ${getSeverityClasses(alert.severity)}`}>
                           {getSeverityLabel(alert.severity, t)}
-                        </span>
+                        </Badge>
                         {alert.status === 'acknowledged' && (
-                          <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded bg-gray-100 text-gray-600">
+                          <Badge variant="default-muted">
                             {t('alerts.acknowledged', { defaultValue: 'Acknowledged' })}
-                          </span>
+                          </Badge>
                         )}
                         {alert.ticket_id && (
-                          <span className="chip-primary inline-flex items-center px-2 py-0.5 text-xs font-medium rounded">
-                            <Ticket className="h-3 w-3 mr-1" />
+                          <Badge className="chip-primary border-transparent">
+                            <Ticket className="h-3 w-3" />
                             {t('alerts.ticketCreated', { defaultValue: 'Ticket created' })}
-                          </span>
+                          </Badge>
                         )}
                       </div>
                       <p className="text-sm font-medium text-gray-900 truncate">
@@ -294,7 +295,7 @@ export function AssetAlertsSection({ asset, className = '' }: AssetAlertsSection
                         <Button
                           id={`acknowledge-alert-${alert.alert_id}`}
                           variant="ghost"
-                          size="sm"
+                          size="icon"
                           onClick={() => handleAcknowledge(alert.alert_id)}
                           disabled={processingAlertId === alert.alert_id}
                           title={t('alerts.acknowledge')}
@@ -306,7 +307,7 @@ export function AssetAlertsSection({ asset, className = '' }: AssetAlertsSection
                         <Button
                           id={`create-ticket-from-alert-${alert.alert_id}`}
                           variant="ghost"
-                          size="sm"
+                          size="icon"
                           onClick={() => handleCreateTicket(alert.alert_id)}
                           disabled={processingAlertId === alert.alert_id}
                           title={t('alerts.createTicket')}

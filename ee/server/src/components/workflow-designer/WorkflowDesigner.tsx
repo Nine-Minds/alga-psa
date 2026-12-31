@@ -5877,8 +5877,8 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
             badges={
               <>
                 {activeWorkflowRecord && (
-                  <span
-                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-full border text-xs font-medium ${workflowValidationBadge.className}`}
+                  <Badge
+                    className={` ${workflowValidationBadge.className}`}
                     title={activeWorkflowRecord.validated_at
                       ? t('designer.toolbar.validation.lastValidated', {
                         defaultValue: 'Last validated: {{timestamp}}',
@@ -5888,12 +5888,12 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                   >
                     {workflowValidationBadge.label}
                     {currentValidationErrors.length > 0 && <span>({currentValidationErrors.length})</span>}
-                  </span>
+                  </Badge>
                 )}
                 {activeWorkflowRecord && (
-                  <span
+                  <Badge
                     id="workflow-designer-publish-status"
-                    className={`inline-flex items-center px-2 py-1 rounded-full border text-xs font-medium ${
+                    className={` ${
                       activeWorkflowRecord.published_version
                         ? 'border-[rgb(var(--badge-success-border))] bg-[rgb(var(--badge-success-bg))] text-[rgb(var(--badge-success-text))]'
                         : 'border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))]'
@@ -5906,7 +5906,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                           version: activeWorkflowRecord.published_version,
                         })
                       : t('designer.toolbar.notPublishedBadge', { defaultValue: 'Not published' })}
-                  </span>
+                  </Badge>
                 )}
                 {activeWorkflowRecord?.published_version ? (
                   canEditMetadata ? (
@@ -5937,16 +5937,16 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                         : t('designer.toolbar.activeBadge', { defaultValue: 'Active' })}
                     </button>
                   ) : (
-                    <span
+                    <Badge
                       id="workflow-designer-active-status"
                       role="status"
                       title={workflowIsPaused && autoPausedWording && savedIsPaused ? autoPausedWording.notice : undefined}
-                      className="inline-flex items-center px-2 py-1 rounded-full border border-[rgb(var(--color-border-200))] text-xs font-medium text-[rgb(var(--color-text-600))]"
+                      className="border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))]"
                     >
                       {workflowIsPaused
                         ? t('designer.toolbar.pausedBadge', { defaultValue: 'Paused' })
                         : t('designer.toolbar.activeBadge', { defaultValue: 'Active' })}
-                    </span>
+                    </Badge>
                   )
                 ) : null}
               </>
@@ -8861,7 +8861,7 @@ const SchemaReferenceSection: React.FC<{
         )}
         {icon}
         <span className="text-xs font-semibold text-gray-700">{title}</span>
-        <Badge variant="default" className="ml-auto text-[10px] px-1.5 py-0">
+        <Badge variant="default" className="ml-auto text-[10px]">
           {fields.length}
         </Badge>
         {headerExtra}

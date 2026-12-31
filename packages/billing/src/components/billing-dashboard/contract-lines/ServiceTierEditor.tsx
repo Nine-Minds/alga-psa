@@ -202,7 +202,7 @@ export function ServiceTierEditor({
                     id={`remove-tier-${serviceId}-${tier.id}-button`}
                     type="button"
                     variant="ghost"
-                    size="sm"
+                    size="icon"
                     onClick={() => handleRemoveTier(tier.id)}
                     disabled={disabled || tiers.length <= 1} // Cannot remove if only one tier exists
                     className="text-destructive hover:bg-destructive/10"

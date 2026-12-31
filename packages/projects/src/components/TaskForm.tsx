@@ -2116,7 +2116,7 @@ export default function TaskForm({
                     id="task-create-from-ticket"
                     type="button"
                     variant="ghost"
-                    size="sm"
+                    size="icon"
                     onClick={() => setShowPrefillDialog(true)}
                     title={taskFormT('createFromTicket', 'Create from ticket')}
                   >

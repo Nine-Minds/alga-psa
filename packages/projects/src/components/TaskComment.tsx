@@ -275,7 +275,7 @@ const TaskComment: React.FC<TaskCommentProps> = ({
                   <Button
                     id={`reply-comment-${comment.taskCommentId}-button`}
                     variant="ghost"
-                    size="sm"
+                    size="icon"
                     onClick={() => onReply(comment)}
                     aria-label={t('common.replyComment', 'Reply to comment')}
                   >
@@ -287,7 +287,7 @@ const TaskComment: React.FC<TaskCommentProps> = ({
                     <Button
                       id={`edit-comment-${comment.taskCommentId}-button`}
                       variant="ghost"
-                      size="sm"
+                      size="icon"
                       onClick={() => setIsEditing(true)}
                       aria-label={t('common.editComment', 'Edit comment')}
                     >
@@ -296,7 +296,7 @@ const TaskComment: React.FC<TaskCommentProps> = ({
                     <Button
                       id={`delete-comment-${comment.taskCommentId}-button`}
                       variant="ghost"
-                      size="sm"
+                      size="icon"
                       onClick={() => setIsDeleteDialogOpen(true)}
                       aria-label={t('common.deleteCommentAriaLabel', 'Delete comment')}
                     >

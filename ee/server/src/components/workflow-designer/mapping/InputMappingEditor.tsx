@@ -2419,7 +2419,7 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
                     <Button
                       id={`apply-suggestion-${stepId}-${field.name}`}
                       variant="ghost"
-                      size="sm"
+                      size="icon"
                       onClick={() => handleApplySuggestion(suggestion)}
                       disabled={disabled}
                       className="text-xs text-primary-600"

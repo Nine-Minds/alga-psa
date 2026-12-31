@@ -381,7 +381,7 @@ function PoolCard({
               : t('bucketPools.labels.scopeMembers', { defaultValue: 'Member services only' })}
           </p>
         </div>
-        <Button id="delete-bucket-pool-button" type="button" variant="ghost" size="sm" onClick={onDelete} className="text-[rgb(var(--color-destructive))]">
+        <Button id="delete-bucket-pool-button" type="button" variant="ghost" size="icon" onClick={onDelete} className="text-[rgb(var(--color-destructive))]">
           <Trash2 className="h-4 w-4" />
         </Button>
       </div>
@@ -527,7 +527,7 @@ function PoolCard({
               id="add-pool-member-button"
               type="button"
               variant="outline"
-              size="sm"
+              size="icon"
               disabled={!selectedServiceId}
               onClick={() => {
                 onAddMember(selectedServiceId, newMultiplier > 0 ? newMultiplier : 1);
@@ -691,7 +691,7 @@ function CreatePoolForm({
               id="create-pool-member-button"
               type="button"
               variant="outline"
-              size="sm"
+              size="icon"
               disabled={!selectedServiceId}
               onClick={() => {
                 setMembers([...members, { service_id: selectedServiceId, burn_multiplier: multiplier > 0 ? multiplier : 1 }]);

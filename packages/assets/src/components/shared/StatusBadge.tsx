@@ -69,9 +69,9 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
     <Badge
       variant={config.variant}
       className={cn(
-        'gap-1.5 py-1 px-3',
-        size === 'sm' && 'text-[10px] px-2 py-0.5',
-        size === 'lg' && 'text-sm px-4 py-1.5',
+        '',
+        size === 'sm' && 'text-[10px]',
+        size === 'lg' && 'text-sm',
         className
       )}
     >

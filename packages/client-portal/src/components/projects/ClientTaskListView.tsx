@@ -25,6 +25,7 @@ import { RequesterTaskConversation } from './RequesterTaskConversation';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import TeamAvatar from '@alga-psa/ui/components/TeamAvatar';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useResponsiveColumns, ColumnConfig } from '@alga-psa/ui/hooks';
 
 interface Phase {
@@ -416,13 +417,13 @@ export default function ClientTaskListView({
                           <div className="flex items-center gap-toolbar flex-wrap">
                             <span className="text-base font-semibold text-gray-900">{phase.phase_name}</span>
                             {showTasks && (
-                              <span className="chip-primary inline-flex items-center px-2 py-0.5 rounded text-xs font-medium">
+                              <Badge className="chip-primary border-transparent">
                                 {t('phases.taskCount', {
                                   count: totalTasks,
                                   defaultValue_one: '{{count}} task',
                                   defaultValue_other: '{{count}} tasks',
                                 })}
-                              </span>
+                              </Badge>
                             )}
                           </div>
 
@@ -491,8 +492,8 @@ export default function ClientTaskListView({
                             ) : (
                               <ChevronRight className="h-4 w-4 text-gray-400" />
                             )}
-                            <span
-                              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium"
+                            <Badge
+                              className="border-transparent"
                               style={{
                                 backgroundColor: `${statusColor}20`,
                                 color: statusColor,
@@ -504,7 +505,7 @@ export default function ClientTaskListView({
                                 style={{ backgroundColor: statusColor }}
                               />
                               {statusGroup.status_name}
-                            </span>
+                            </Badge>
                             <span className="text-xs text-gray-500">
                               ({statusGroup.tasks.length})
                             </span>
@@ -693,15 +694,15 @@ export default function ClientTaskListView({
                                               </div>
                                             }
                                           >
-                                            <span
-                                              className="text-xs font-medium cursor-help px-1.5 py-0.5 rounded shrink-0"
+                                            <Badge
+                                              className="cursor-help shrink-0 border-transparent"
                                               style={{
                                                 color: 'rgb(var(--color-primary-500))',
                                                 backgroundColor: 'rgb(var(--color-primary-50))'
                                               }}
                                             >
                                               +{task.additional_agents.length}
-                                            </span>
+                                            </Badge>
                                           </Tooltip>
                                         )}
                                       </div>

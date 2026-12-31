@@ -6,6 +6,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ChevronUp, ChevronDown, X, ChevronRight, Circle } from 'lucide-react';
 import { QuickAddStatus } from '@alga-psa/ui/components/QuickAddStatus';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { createTenantProjectStatus } from '../actions/projectTaskStatusActions';
 import {
   getErrorMessage,
@@ -264,9 +265,9 @@ export function ProjectTaskStatusSelector({
                   )}
                   {status.name}
                   {status.is_closed && (
-                    <span className="ml-2 text-xs px-2 py-0.5 bg-gray-200 rounded">
+                    <Badge className="ml-2 bg-gray-200 border-transparent">
                       {t('settings.statuses.closed', 'Closed')}
-                    </span>
+                    </Badge>
                   )}
                 </button>
               ))}
@@ -322,9 +323,9 @@ export function ProjectTaskStatusSelector({
                     <div className="flex-1 text-sm">
                       <span className="font-medium">{status.name}</span>
                       {status.is_closed && (
-                        <span className="ml-2 text-xs px-2 py-0.5 bg-gray-200 rounded">
+                        <Badge className="ml-2 bg-gray-200 border-transparent">
                           {t('settings.statuses.closed', 'Closed')}
-                        </span>
+                        </Badge>
                       )}
                     </div>
 

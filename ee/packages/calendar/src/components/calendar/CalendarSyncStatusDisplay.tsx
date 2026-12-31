@@ -53,7 +53,7 @@ export function CalendarSyncStatusDisplay({ entryId, compact = false }: Calendar
 
   if (loading) {
     return compact ? (
-      <Badge variant="secondary" className="flex items-center gap-1">
+      <Badge variant="secondary" className="flex items-center">
         <Clock className="h-3 w-3 animate-pulse" />
         {t('calendar.sync.compact.syncing', { defaultValue: 'Syncing...' })}
       </Badge>
@@ -135,7 +135,7 @@ export function CalendarSyncStatusDisplay({ entryId, compact = false }: Calendar
             <Badge
               id={`${componentId}-compact-provider-${index}-badge`}
               variant={getStatusVariant(status)}
-              className="flex items-center gap-1 cursor-help"
+              className="flex items-center cursor-help"
             >
               {getStatusIcon(status)}
               <span className="text-xs">

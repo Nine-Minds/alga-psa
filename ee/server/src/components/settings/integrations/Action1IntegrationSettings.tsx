@@ -227,7 +227,7 @@ export default function Action1IntegrationSettings({ onConnectionChange }: { onC
           <div className="flex items-center gap-2">
             <Input id="action1-client-secret" type={showSecret ? 'text' : 'password'} autoComplete="off" autoCapitalize="none" spellCheck={false}
               value={clientSecret} onChange={event => setClientSecret(event.target.value)} disabled={busy || !settings} className="font-code" />
-            <Button id="action1-toggle-secret-visibility" type="button" variant="outline" className="shrink-0"
+            <Button id="action1-toggle-secret-visibility" type="button" variant="outline" size="icon" className="shrink-0"
               aria-label={showSecret ? t('integrations.rmm.action1.hideSecret', { defaultValue: 'Hide client secret' }) : t('integrations.rmm.action1.showSecret', { defaultValue: 'Show client secret' })}
               aria-controls="action1-client-secret" disabled={busy || !settings} onClick={() => setShowSecret(visible => !visible)}>
               {showSecret ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}

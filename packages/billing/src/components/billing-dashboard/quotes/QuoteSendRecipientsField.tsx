@@ -7,6 +7,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { getAllUsersBasic } from '@alga-psa/user-composition/actions/userQueryActions';
@@ -346,11 +347,11 @@ export function QuoteSendRecipientsField({
                 <div className="truncate font-medium text-foreground">{row.name}</div>
                 <div className="truncate text-xs text-muted-foreground">{row.email}</div>
               </div>
-              <span className="shrink-0 rounded-full bg-[rgb(var(--color-border-100))] dark:bg-[rgb(var(--color-border-200))] px-2 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">
+              <Badge variant="default-muted" size="sm" className="shrink-0 uppercase tracking-wide">
                 {row.kind === 'internal'
                   ? t('quoteRecipients.kind.internal', { defaultValue: 'Internal' })
                   : t('quoteRecipients.kind.contact', { defaultValue: 'Contact' })}
-              </span>
+              </Badge>
             </button>
           ))
         )}

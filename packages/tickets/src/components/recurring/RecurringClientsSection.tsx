@@ -139,7 +139,7 @@ export function RecurringClientsSection({
               id={`recurring-client-menu-${client.definition_client_id}`}
               type="button"
               variant="ghost"
-              size="xs"
+              size="icon-xs"
               disabled={readOnly}
               aria-label={t('recurring.clients.actions', 'Client actions')}
               onClick={(event) => event.stopPropagation()}

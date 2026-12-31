@@ -224,7 +224,7 @@ export function CSVImportPreview({ validation, importResult }: CSVImportPreviewP
 
 function StatusBadge({ label, valid }: { label: string; valid: boolean }) {
   return (
-    <Badge variant={valid ? 'success' : 'error'} className="flex items-center gap-1.5 px-3 py-1.5">
+    <Badge variant={valid ? 'success' : 'error'} className="flex items-center">
       {valid ? (
         <CheckCircle2 className="h-4 w-4" />
       ) : (

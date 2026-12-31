@@ -9,6 +9,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { AsyncSearchableSelect } from '@alga-psa/ui/components/AsyncSearchableSelect';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { fetchInvoicesPaginated, getInvoiceForRendering } from '@alga-psa/billing/actions/invoiceQueries';
 import { runAuthoritativeInvoiceTemplatePreview } from '@alga-psa/billing/actions/invoiceTemplatePreview';
 import { getTenantBrandingForDocumentPreview } from '@alga-psa/billing/actions/tenantBrandingPreview';
@@ -478,19 +479,19 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
           <div className="flex flex-wrap items-center justify-between gap-toolbar">
             <div className="flex flex-wrap items-center gap-toolbar text-xs text-slate-600 dark:text-slate-400">
               <span className="font-semibold">{t('designer.workspace.preview.shape', { defaultValue: 'Shape' })}</span>
-              <span
-                className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] px-2 py-0.5 uppercase"
+              <Badge
+                className="border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] uppercase"
                 data-automation-id="invoice-designer-preview-shape-status"
               >
                 {statusLabels[displayStatuses.shapeStatus]}
-              </span>
+              </Badge>
               <span className="font-semibold">{t('designer.workspace.preview.render', { defaultValue: 'Render' })}</span>
-              <span
-                className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] px-2 py-0.5 uppercase"
+              <Badge
+                className="border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] uppercase"
                 data-automation-id="invoice-designer-preview-render-status"
               >
                 {statusLabels[displayStatuses.renderStatus]}
-              </span>
+              </Badge>
             </div>
             <div className="flex items-center gap-toolbar">
               <ViewSwitcher

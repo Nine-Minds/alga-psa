@@ -14,6 +14,7 @@ import TaskDocumentUpload from './TaskDocumentUpload';
 import { IClientPortalConfig, DEFAULT_CLIENT_PORTAL_CONFIG } from '@alga-psa/types';
 import { ChevronRight, ChevronDown, Calendar, Clock, User, CheckCircle2, Circle, AlertCircle } from 'lucide-react';
 import { taskDateText } from './taskDateText';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 interface Phase {
   phase_id: string;
@@ -80,10 +81,10 @@ function StatusBadge({ status }: { status: string }) {
   }
 
   return (
-    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${bgColor} ${textColor}`}>
+    <Badge className={`border-transparent ${bgColor} ${textColor}`}>
       <Icon className="w-3 h-3" />
       {status}
-    </span>
+    </Badge>
   );
 }
 

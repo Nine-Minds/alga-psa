@@ -8,6 +8,7 @@ import {
   getAssetInventoryProvenance,
   type AssetInventoryProvenance,
 } from '../actions/assetInventoryActions';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 interface AssetInventoryProvenanceSectionProps {
   assetId: string;
@@ -88,9 +89,9 @@ export const AssetInventoryProvenanceSection: React.FC<AssetInventoryProvenanceS
             {data.rma_history.map((rma) => (
               <li key={rma.rma_id} className="flex items-center gap-block text-sm text-[rgb(var(--color-text-700))]">
                 <span className="font-medium">{rma.rma_number || t('inventoryProvenance.rmaLabel')}</span>
-                <span className="rounded bg-[rgb(var(--color-border-100))] px-1.5 py-0.5 text-xs">
+                <Badge variant="default-muted">
                   {t(`enums.rmaStatus.${rma.status}`, { defaultValue: String(rma.status).replace(/_/g, ' ') })}
-                </span>
+                </Badge>
                 <span className="text-xs text-[rgb(var(--color-text-500))]">{shortDate(rma.created_at)}</span>
               </li>
             ))}

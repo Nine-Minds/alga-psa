@@ -53,11 +53,11 @@ export default function CoManagedPoolQuantity({ idPrefix = 'co-managed', purchas
       <Label htmlFor={inputId} className={owned ? 'sr-only' : 'text-base font-semibold'}>{label}</Label>
       <div className="flex flex-wrap items-center gap-x-toolbar gap-y-head">
         <div className="inline-flex items-center gap-1">
-          <Button id={`${idPrefix}-seat-decrease`} type="button" variant="outline" size="sm" aria-label={t('coManaged.decreaseSeats')}
+          <Button id={`${idPrefix}-seat-decrease`} type="button" variant="outline" size="icon" aria-label={t('coManaged.decreaseSeats')}
             disabled={busy || (entered && quantity <= min)} onClick={() => step(-1)}><Minus className="h-4 w-4" aria-hidden="true" /></Button>
           <NumericInput id={inputId} maxDecimals={0} min={owned ? 0 : min} max={max} className="w-20 text-center" containerClassName="mb-0"
             value={quantity} disabled={busy} onChange={onQuantityChange} />
-          <Button id={`${idPrefix}-seat-increase`} type="button" variant="outline" size="sm" aria-label={t('coManaged.increaseSeats')}
+          <Button id={`${idPrefix}-seat-increase`} type="button" variant="outline" size="icon" aria-label={t('coManaged.increaseSeats')}
             disabled={busy || (entered && quantity >= max)} onClick={() => step(1)}><Plus className="h-4 w-4" aria-hidden="true" /></Button>
         </div>
         {owned ? (

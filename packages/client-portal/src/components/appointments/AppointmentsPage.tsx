@@ -352,9 +352,9 @@ export default function AppointmentsPage() {
               >
                 {t(`filters.${status}`)}
                 {status !== 'all' && (
-                  <span className="ms-label px-2 py-0.5 rounded-full bg-gray-100 text-xs">
+                  <Badge variant="default-muted" className="ms-label">
                     {appointments.filter(apt => apt.status === status).length}
-                  </span>
+                  </Badge>
                 )}
               </button>
             ))}

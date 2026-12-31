@@ -87,6 +87,7 @@ import {
 } from '@alga-psa/ui/components/DropdownMenu';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Radio } from '@alga-psa/ui/components/RadioGroup';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { DEFAULT_BOARD_STOPWATCH_ENABLED, resolveBoardStopwatchEnabled } from '../../lib/boardLiveTicketTimer';
 import { filterPrioritiesForBoard, priorityFitsBoardKind } from '../../lib/boardDefaultPriority';
 import {
@@ -370,9 +371,9 @@ const EditorAccordionSection: React.FC<EditorSectionProps> = ({
               {required && <span className="ml-0.5 text-red-500" aria-hidden="true">*</span>}
             </h4>
             {required && (
-              <span className="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-600">
+              <Badge className="border-red-200 bg-red-50 text-red-600">
                 {requiredLabel}
-              </span>
+              </Badge>
             )}
             {dirty && (
               <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-600">
@@ -412,7 +413,7 @@ const BOARD_PILL_TONES = {
   indigo: 'bg-indigo-50 text-indigo-700 border-indigo-200',
 } as const;
 const ListPill: React.FC<{ tone?: keyof typeof BOARD_PILL_TONES; children: React.ReactNode }> = ({ tone = 'gray', children }) => (
-  <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${BOARD_PILL_TONES[tone]}`}>{children}</span>
+  <Badge className={` ${BOARD_PILL_TONES[tone]}`}>{children}</Badge>
 );
 const BoardLoadBar: React.FC<{ open: number; total: number }> = ({ open, total }) => {
   const pct = total === 0 ? 0 : Math.round((open / total) * 100);
@@ -2240,9 +2241,9 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
             {editingBoard ? editingBoard.board_name : t('ticketing.boards.dialog.addBoard')}
           </h3>
           {dirtyCount > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">
+            <Badge className="border-amber-200 bg-amber-50 text-amber-700">
               {dirtyCount} {t('ticketing.boards.editor.unsaved', 'Unsaved')}
-            </span>
+            </Badge>
           )}
         </div>
 

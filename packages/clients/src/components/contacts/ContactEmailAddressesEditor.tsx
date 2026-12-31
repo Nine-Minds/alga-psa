@@ -17,6 +17,7 @@ import { Label } from '@alga-psa/ui/components/Label';
 import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ArrowDown, ArrowUp, Check, Pencil, Trash2 } from 'lucide-react';
 import { englishPhoneFallback } from './ContactPhoneNumbersEditor';
@@ -492,9 +493,9 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
         <div className="flex flex-col gap-toolbar lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0 space-y-fact">
             <div className="flex flex-wrap items-center gap-toolbar">
-              <span className="chip-primary inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium uppercase tracking-[0.08em]">
+              <Badge className="chip-primary uppercase tracking-[0.08em] border-transparent">
                 {summaryLabel}
-              </span>
+              </Badge>
               <span className="text-xs text-[rgb(var(--color-text-500))]">
                 {t('contactEmailAddressesEditor.row.title', { number: index + 1, defaultValue: `Additional email ${index + 1}` })}
               </span>
@@ -539,7 +540,7 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
                   id={`${id}-move-up-${index}`}
                   type="button"
                   variant="ghost"
-                  size="sm"
+                  size="icon"
                   onClick={onMoveUp}
                   disabled={disabled || !canMoveUp}
                   aria-label={t('contactEmailAddressesEditor.row.moveUp', { number: index + 1, defaultValue: `Move additional email ${index + 1} up` })}
@@ -550,7 +551,7 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
                   id={`${id}-move-down-${index}`}
                   type="button"
                   variant="ghost"
-                  size="sm"
+                  size="icon"
                   onClick={onMoveDown}
                   disabled={disabled || !canMoveDown}
                   aria-label={t('contactEmailAddressesEditor.row.moveDown', { number: index + 1, defaultValue: `Move additional email ${index + 1} down` })}
@@ -563,7 +564,7 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
               id={`${id}-remove-${index}`}
               type="button"
               variant="ghost"
-              size="sm"
+              size="icon"
               onClick={onRemove}
               disabled={disabled}
               aria-label={t('contactEmailAddressesEditor.row.remove', { number: index + 1, defaultValue: `Remove additional email ${index + 1}` })}
@@ -624,7 +625,7 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
                 id={`${id}-move-up-${index}`}
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon"
                 onClick={onMoveUp}
                 disabled={disabled || !canMoveUp}
                 aria-label={t('contactEmailAddressesEditor.row.moveUp', { number: index + 1, defaultValue: `Move additional email ${index + 1} up` })}
@@ -635,7 +636,7 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
                 id={`${id}-move-down-${index}`}
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon"
                 onClick={onMoveDown}
                 disabled={disabled || !canMoveDown}
                 aria-label={t('contactEmailAddressesEditor.row.moveDown', { number: index + 1, defaultValue: `Move additional email ${index + 1} down` })}
@@ -648,7 +649,7 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
             id={`${id}-remove-${index}`}
             type="button"
             variant="ghost"
-            size="sm"
+            size="icon"
             onClick={onRemove}
             disabled={disabled}
             aria-label={t('contactEmailAddressesEditor.row.remove', { number: index + 1, defaultValue: `Remove additional email ${index + 1}` })}

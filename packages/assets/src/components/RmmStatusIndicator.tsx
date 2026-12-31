@@ -13,6 +13,7 @@ import type { Asset } from '@alga-psa/types';
 import { getRmmProviderDisplayName } from '../lib/rmmProviderDisplay';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFormatRmmAgentStatus } from '../hooks/useRmmAgentStatusOptions';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 interface RmmStatusIndicatorProps {
   asset: Asset;
@@ -124,24 +125,24 @@ export function RmmBadge({
 
   if (isUnknown) {
     return (
-      <span
-        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-gray-500/10 text-gray-600 ${className}`}
+      <Badge
+        className={`border-transparent bg-gray-500/10 text-gray-600 ${className}`}
       >
         <span className="w-1.5 h-1.5 rounded-full bg-gray-400" />
         {formatAgentStatus('unknown')}
-      </span>
+      </Badge>
     );
   }
 
   return (
     <div className={`inline-flex flex-col ${className}`}>
-      <span
-        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium ${
+      <Badge
+        className={` ${
           isOnline
             ? 'bg-emerald-500/10 text-emerald-600 ring-1 ring-emerald-500/20'
             : isOverdue
               ? 'bg-amber-500/10 text-amber-700 ring-1 ring-amber-500/20'
-              : 'bg-gray-500/10 text-gray-600 ring-1 ring-gray-500/20'
+              : 'bg-gray-500/10 text-gray-600 ring-1 ring-gray-500/20 border-transparent'
         }`}
       >
         <span
@@ -154,7 +155,7 @@ export function RmmBadge({
           : isOverdue
             ? formatAgentStatus('overdue')
             : formatAgentStatus('offline')}
-      </span>
+      </Badge>
       {showLastSeen && asset.last_seen_at && (
         <span className="text-[10px] text-gray-400 mt-0.5 text-center">
           {formatRelativeTime(asset.last_seen_at, t)}

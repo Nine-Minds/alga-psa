@@ -6,6 +6,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { TIER_FEATURES } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useTierFeature } from 'server/src/context/TierContext';
@@ -110,9 +111,9 @@ export default function UserClientPortfolioEditor({ userId }: { userId: string }
             <span className="text-xs text-muted-foreground">{t('policyManagement.portfolio.empty')}</span>
           ) : (
             draft.map((entry) => (
-              <div
+              <Badge
                 key={entry.clientId}
-                className="flex items-center gap-2 rounded-full border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-3 py-1 text-xs text-[rgb(var(--color-primary-700))] dark:bg-[rgb(var(--color-primary-400)/0.18)]"
+                className="border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] text-[rgb(var(--color-primary-700))] dark:bg-[rgb(var(--color-primary-400)/0.18)]"
               >
                 <span>{entry.clientName}</span>
                 <button
@@ -124,7 +125,7 @@ export default function UserClientPortfolioEditor({ userId }: { userId: string }
                 >
                   {t('policyManagement.editor.scopes.remove')}
                 </button>
-              </div>
+              </Badge>
             ))
           )}
         </div>

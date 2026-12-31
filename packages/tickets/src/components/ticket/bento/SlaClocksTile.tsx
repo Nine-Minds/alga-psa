@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Clock } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { BentoTile, BentoTileEmpty } from '@alga-psa/ui/components/bento/BentoTile';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import {
   isActionMessageError,
   isActionPermissionError,
@@ -152,13 +153,13 @@ export function SlaClocksTile({ id, ticket, initialPolicyName }: SlaClocksTilePr
       icon={<Clock className="h-4 w-4" />}
       action={
         policyName ? (
-          <span
+          <Badge variant="default-muted" size="sm"
             id={`${id}-policy-chip`}
-            className="text-[10px] font-semibold rounded-full bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-500))] px-2 py-0.5 truncate max-w-[10rem]"
+            className="truncate max-w-[10rem]"
             title={policyName}
           >
             {policyName}
-          </span>
+          </Badge>
         ) : undefined
       }
     >

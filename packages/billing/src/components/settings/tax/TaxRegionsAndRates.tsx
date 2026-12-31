@@ -454,7 +454,7 @@ export function TaxRegionsAndRates() {
             {rate.description || <span className="text-muted-foreground">&mdash;</span>}
           </span>
           {rate.is_composite && (
-            <Badge variant="outline" size="sm" className="shrink-0 gap-fact">
+            <Badge variant="outline" size="sm" className="shrink-0">
               <Layers className="h-3 w-3" />
               {t('tax.regions.rates.composite', { defaultValue: 'Composite' })}
             </Badge>

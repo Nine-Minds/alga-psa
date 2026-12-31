@@ -311,7 +311,7 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
           <Badge
             {...withDataAutomationId({ id: 'task-comments-internal-badge' })}
             variant="secondary"
-            className="flex items-center gap-1"
+            className="flex items-center"
           >
             <Lock className="h-3 w-3" />
             {t('comments.internalOnly', 'Internal only')}

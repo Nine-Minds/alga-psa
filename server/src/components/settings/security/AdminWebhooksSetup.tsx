@@ -793,15 +793,15 @@ function InboundWebhooksListView() {
       kind: 'status',
       keep: 1,
       render: (_value, webhook) => (
-        <span className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${
+        <Badge className={` ${
           webhook.isActive
             ? 'bg-green-50 text-green-700 ring-1 ring-green-600/20'
-            : 'bg-gray-100 text-gray-700 ring-1 ring-gray-500/20'
+            : 'bg-gray-100 text-gray-700 ring-1 ring-gray-500/20 border-transparent'
         }`}>
           {webhook.isActive
             ? t('security.webhooks.inbound.status.active')
             : t('security.webhooks.inbound.status.inactive')}
-        </span>
+        </Badge>
       ),
     },
     {
@@ -1759,20 +1759,20 @@ function InboundWebhooksListView() {
                                 <span aria-hidden="true" className="ml-1 text-red-600">*</span>
                               ) : null}
                             </label>
-                            <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">
+                            <Badge variant="default-muted">
                               {t(`security.webhooks.inbound.handler.fieldTypes.${field.type}`, {
                                 defaultValue: field.type,
                               })}
-                            </span>
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-xs ${
-                                field.required ? 'bg-red-50 text-red-700' : 'bg-gray-100 text-gray-600'
+                            </Badge>
+                            <Badge
+                              className={` ${
+                                field.required ? 'bg-red-50 text-red-700' : 'bg-gray-100 text-gray-600 border-transparent'
                               }`}
                             >
                               {field.required
                                 ? t('security.webhooks.inbound.handler.required')
                                 : t('security.webhooks.inbound.handler.optional')}
-                            </span>
+                            </Badge>
                           </div>
                           <p className="mb-head text-xs text-gray-500">{field.description}</p>
                           <InboundWebhookMappingFieldRow
@@ -2532,9 +2532,9 @@ function OutboundWebhooksSetup() {
       kind: 'status',
       keep: 1,
       render: (_value, webhook) => (
-        <span className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${getHealthBadgeClasses(webhook.healthStatus)}`}>
+        <Badge className={`border-transparent ${getHealthBadgeClasses(webhook.healthStatus)}`}>
           {t(`security.webhooks.health.${webhook.healthStatus}`, { defaultValue: webhook.healthStatus })}
-        </span>
+        </Badge>
       ),
     },
     {
@@ -3288,9 +3288,9 @@ function DeliveriesTabBody(props: {
                         ) : null}
                       </TableCell>
                       <TableCell className="align-top">
-                        <span className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${getDeliveryBadgeClasses(delivery.status)}`}>
+                        <Badge className={`border-transparent ${getDeliveryBadgeClasses(delivery.status)}`}>
                           {t(`security.webhooks.deliveryStatus.${delivery.status}`, { defaultValue: delivery.status })}
-                        </span>
+                        </Badge>
                         <div className="mt-1 text-xs text-gray-500">
                           {t('security.webhooks.deliveries.attempt', { number: delivery.attemptNumber })}
                         </div>

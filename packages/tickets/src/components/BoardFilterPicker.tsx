@@ -3,6 +3,7 @@
 import React, { useMemo } from 'react';
 import { IBoard } from '@alga-psa/types';
 import TreeSelect, { TreeSelectOption, TreeSelectPath, TreeSelectMode } from '@alga-psa/ui/components/TreeSelect';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useAutomationIdAndRegister } from '@alga-psa/ui/ui-reflection/useAutomationIdAndRegister';
 import { AutomationProps, FormFieldComponent } from '@alga-psa/ui/ui-reflection/types';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
@@ -121,9 +122,9 @@ export const BoardFilterPicker: React.FC<BoardFilterPickerProps & AutomationProp
       label: board.is_inactive ? (
         <span className="flex items-center gap-1">
           {board.board_name}
-          <span className="px-1.5 py-0.5 text-xs font-medium bg-gray-500/15 text-gray-600 dark:text-gray-400 rounded">
+          <Badge className="bg-gray-500/15 text-gray-600 dark:text-gray-400 border-transparent">
             {t('boardPicker.inactiveBadge', 'Inactive')}
-          </span>
+          </Badge>
         </span>
       ) : board.board_name,
       value: board.board_id!,

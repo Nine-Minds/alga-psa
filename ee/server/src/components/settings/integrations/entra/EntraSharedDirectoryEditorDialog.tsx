@@ -198,7 +198,7 @@ function ChipListInput({
       {values.length > 0 ? (
         <div className="flex flex-wrap gap-1.5 pt-1">
           {values.map((value, idx) => (
-            <Badge key={`${value}-${idx}`} variant="secondary" size="sm" className="gap-1">
+            <Badge key={`${value}-${idx}`} variant="secondary" size="sm">
               <span>{value}</span>
               <Button
                 id={`${idPrefix}-remove-${idx}`}
@@ -207,7 +207,7 @@ function ChipListInput({
                 size="icon-bare"
                 aria-label={removeLabel(value)}
                 onClick={() => onRemove(value)}
-                className="ml-0.5 opacity-75 hover:opacity-100"
+                className="opacity-75 hover:opacity-100"
               >
                 <X className="h-3 w-3" aria-hidden="true" />
               </Button>
@@ -950,7 +950,6 @@ export function EntraSharedDirectoryEditorDialog({
                                   key={`${groupId}-${groupIdx}`}
                                   variant="secondary"
                                   size="sm"
-                                  className="gap-1"
                                 >
                                   <span>{label}</span>
                                   {resolved?.kind ? (
@@ -973,7 +972,7 @@ export function EntraSharedDirectoryEditorDialog({
                                         groupIds: current.groupIds.filter((id) => id !== groupId),
                                       }))
                                     }
-                                    className="ml-0.5 opacity-75 hover:opacity-100"
+                                    className="opacity-75 hover:opacity-100"
                                   >
                                     <X className="h-3 w-3" aria-hidden="true" />
                                   </Button>

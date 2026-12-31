@@ -24,6 +24,7 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from 'react-i18next';
 import { InvoiceEmailCopies } from './InvoiceEmailCopies';
 
@@ -573,9 +574,9 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
                           <User className="h-4 w-4 text-muted-foreground" />
                           <span className="font-medium">{recipient.recipientName}</span>
                           <span className="text-muted-foreground">&lt;{recipient.recipientEmail}&gt;</span>
-                          <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
+                          <Badge variant="default-muted">
                             {getRecipientSourceLabel(recipient.recipientSource)}
-                          </span>
+                          </Badge>
                         </div>
                       ) : (
                         <div className="flex items-center gap-toolbar text-sm text-warning">

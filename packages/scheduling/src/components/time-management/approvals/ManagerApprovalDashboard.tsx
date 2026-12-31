@@ -304,7 +304,7 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
                 CHANGES_REQUESTED: { variant: 'warning', label: t('common.states.changesRequested', { defaultValue: 'Changes requested' }) },
               };
               const config = badgeMap[status] ?? { variant: 'outline' as const, label: t('common.states.unknown', { defaultValue: 'Unknown' }) };
-              return <Badge variant={config.variant} className="py-1">{config.label}</Badge>;
+              return <Badge variant={config.variant}>{config.label}</Badge>;
             }
           },
           {

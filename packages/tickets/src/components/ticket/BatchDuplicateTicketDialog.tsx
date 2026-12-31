@@ -565,7 +565,7 @@ export default function BatchDuplicateTicketDialog({
                           id={`${idPrefix}-row-${row.key}-remove`}
                           type="button"
                           variant="ghost"
-                          size="xs"
+                          size="icon-xs"
                           disabled={!interactive}
                           aria-label={t('batchDuplicate.removeRow', 'Remove copy')}
                           onClick={() => setRows((current) => current.filter((r) => r.key !== row.key))}

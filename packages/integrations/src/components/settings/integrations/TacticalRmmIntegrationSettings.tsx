@@ -651,7 +651,7 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
               <Button
                 id="tacticalrmm-toggle-api-key-visibility"
                 type="button"
-                variant="outline"
+                variant="outline" size="icon"
                 onClick={() => setShowApiKey((s) => !s)}
                 disabled={loading || saving || disconnecting}
               >
@@ -696,7 +696,7 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
                 <Button
                   id="tacticalrmm-toggle-password-visibility"
                   type="button"
-                  variant="outline"
+                  variant="outline" size="icon"
                   onClick={() => setShowPassword((s) => !s)}
                   disabled={loading || saving || disconnecting}
                 >
@@ -967,7 +967,7 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
                 <Button
                   id="tacticalrmm-toggle-webhook-secret"
                   type="button"
-                  variant="outline"
+                  variant="outline" size="icon"
                   onClick={() => setShowWebhookSecret((s) => !s)}
                 >
                   {showWebhookSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}

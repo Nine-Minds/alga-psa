@@ -242,7 +242,7 @@ export function ContractDiscounts({ contractId, clientContractId, currencyCode, 
                           id={`edit-contract-discount-${discount.discount_id}`}
                           type="button"
                           variant="ghost"
-                          size="sm"
+                          size="icon"
                           onClick={() => { setEditing(discount); setDialogOpen(true); }}
                         >
                           <Pencil className="h-4 w-4" />
@@ -251,7 +251,7 @@ export function ContractDiscounts({ contractId, clientContractId, currencyCode, 
                           id={`toggle-contract-discount-${discount.discount_id}`}
                           type="button"
                           variant="ghost"
-                          size="sm"
+                          size="icon"
                           disabled={busyId === (discount.assignment_id ?? discount.discount_id)}
                           aria-label={discount.assignment_id
                             ? t('contractDiscounts.actions.detach', { defaultValue: 'Detach from this contract' })

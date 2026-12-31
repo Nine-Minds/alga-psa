@@ -224,7 +224,7 @@ function StageSegment({
     <Badge
       variant={state === 'reached' ? 'primary' : isCurrentStage ? 'outline' : 'default-muted'}
       size="sm"
-      className={`grid h-7 w-7 place-items-center border-2 p-0 font-bold${
+      className={`grid w-7 place-items-center border-2 font-bold${
         state === 'skipped' ? ' border-dashed' : ''
       }${isCurrentStage ? ' text-[rgb(var(--color-primary-700))]' : ''}`}
       aria-hidden

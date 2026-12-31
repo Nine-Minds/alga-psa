@@ -143,7 +143,7 @@ export function ActivityGroupControl({ id, activityId, activityType, assignmentK
               <Button
                 id={`${id}-my-group-create`}
                 type="button"
-                size="sm"
+                size="icon"
                 onClick={() => void handleCreate()}
                 disabled={busy || newName.trim().length === 0}
                 aria-label={t('myGroup.create', { defaultValue: 'Create' })}
@@ -153,7 +153,7 @@ export function ActivityGroupControl({ id, activityId, activityType, assignmentK
               <Button
                 id={`${id}-my-group-cancel-create`}
                 type="button"
-                size="sm"
+                size="icon"
                 variant="ghost"
                 onClick={resetCreate}
                 disabled={busy}

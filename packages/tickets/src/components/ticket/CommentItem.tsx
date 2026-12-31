@@ -48,6 +48,7 @@ import { dateToWallTimeString, formatMinutesAsHoursAndMinutes, getUserTimeZone, 
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { TicketMessageSharing } from './conversation/TicketMessageSharing';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 interface CommentItemProps {
   id?: string;
@@ -702,14 +703,14 @@ const CommentItem: React.FC<CommentItemProps> = ({
                         : t('conversation.bundledUpdate')}
                     </a>
                   ) : (
-                    <span
+                    <Badge
                       {...withDataAutomationId({ id: `${commentId}-bundled-update-badge` })}
-                      className="inline-flex shrink-0 items-center rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-2 py-0.5 text-xs font-medium text-[rgb(var(--color-text-600))]"
+                      className="shrink-0 border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] text-[rgb(var(--color-text-600))]"
                     >
                       {conversation.bundle_mirror_source?.master_ticket_number
                         ? t('conversation.bundledUpdateFrom', { number: conversation.bundle_mirror_source.master_ticket_number })
                         : t('conversation.bundledUpdate')}
-                    </span>
+                    </Badge>
                   )
                 )}
                 {coManagedEnabled && conversation.audience && (
@@ -725,9 +726,9 @@ const CommentItem: React.FC<CommentItemProps> = ({
                   </Tooltip>
                 )}
                 {conversation.publish_state === 'scheduled' && conversation.scheduled_publish_at && (
-                  <span
+                  <Badge
                     {...withDataAutomationId({ id: `${commentId}-scheduled-badge` })}
-                    className="rounded border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] px-2 py-0.5 text-xs font-medium text-[rgb(var(--badge-warning-text))]"
+                    className="border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] text-[rgb(var(--badge-warning-text))]"
                     title={t('conversation.publishesTimeZone', 'Publishes {{timeZone}}', {
                       timeZone: conversation.scheduled_publish_tz || 'UTC',
                     })}
@@ -735,7 +736,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     {t('conversation.scheduled', 'Scheduled')} · {t('conversation.publishes', 'Publishes')}{' '}
                     {formatDate(new Date(conversation.scheduled_publish_at), { dateStyle: 'medium', timeStyle: 'short' })}{' '}
                     {conversation.scheduled_publish_tz || 'UTC'}
-                  </span>
+                  </Badge>
                 )}
                 {conversation.is_resolution && (
                   <Tooltip content={t('conversation.resolutionCommentTooltip')}>
@@ -812,10 +813,10 @@ const CommentItem: React.FC<CommentItemProps> = ({
                   <span className="opacity-0 transition-opacity group-hover/comment:opacity-100 focus-within:opacity-100">{emailView.switcher}</span>
                 ) : emailView.switcher}
                 {externalLinks.map((link) => (
-                  <span
+                  <Badge
                     key={link.link_id}
                     id={`${commentId}-external-link-${link.link_id}`}
-                    className="inline-flex items-center gap-1 rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-2 py-0.5 text-xs text-[rgb(var(--color-text-600))]"
+                    className="border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] text-[rgb(var(--color-text-600))]"
                     title={link.display.label}
                   >
                     {link.display.href ? (
@@ -832,7 +833,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                         {link.display.label} · {externalRecordReference(link)}
                       </span>
                     )}
-                  </span>
+                  </Badge>
                 ))}
                 {sharing}
                 {canViewCommentMetadataDebug && isNonEmptyCommentMetadata(conversation.metadata) && (
@@ -924,7 +925,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     <Button
                       id={`${commentId}-add-reaction-button`}
                       variant="ghost"
-                      size="sm"
+                      size="icon"
                       className={iconActionClass}
                       aria-label={tCommon('reactions.add', 'React')}
                     >
@@ -937,7 +938,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     <Button
                       id={`copy-comment-${conversation.comment_id}-button`}
                       variant="ghost"
-                      size="sm"
+                      size="icon"
                       className={iconActionClass}
                       onClick={() => void handleCopyComment()}
                       aria-label={copyCommentLabel}
@@ -954,7 +955,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                   <Button
                     id={`reply-comment-${conversation.comment_id}-button`}
                     variant="ghost"
-                    size="sm"
+                    size="icon"
                     className={iconActionClass}
                     onClick={() => onReply(conversation)}
                     aria-label={t('conversation.replyCommentAriaLabel', 'Reply to comment')}
@@ -978,7 +979,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     {canEdit && <Button
                       id={`edit-comment-${conversation.comment_id}-button`}
                       variant="ghost"
-                      size="sm"
+                      size="icon"
                       className={iconActionClass}
                       onClick={() => onEdit?.(conversation)}
                       aria-label={t('conversation.editCommentAriaLabel')}
@@ -988,7 +989,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     {canDelete && <Button
                       id={`delete-comment-${conversation.comment_id}-button`}
                       variant="ghost"
-                      size="sm"
+                      size="icon"
                       className={iconActionClass}
                       onClick={() => onDelete?.(conversation)}
                       aria-label={t('conversation.deleteCommentAriaLabel')}

@@ -6,6 +6,7 @@ import { MessageCircle } from 'lucide-react';
 import type { SurveyResponseListItem } from '@alga-psa/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 type ResponsesListProps = {
@@ -94,9 +95,9 @@ export function ResponsesTable({ responses }: ResponsesListProps) {
                   })}
               </TableCell>
               <TableCell>
-                <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-2 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-transparent">
                   {response.rating} ★
-                </span>
+                </Badge>
               </TableCell>
               <TableCell className="max-w-[240px]">
                 {response.comment ? (

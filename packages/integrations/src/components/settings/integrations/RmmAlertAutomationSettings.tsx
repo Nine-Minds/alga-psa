@@ -1603,7 +1603,7 @@ export function RmmAlertAutomationSettings({
                     id={`rule-edit-${rule.rule_id}`}
                     type="button"
                     variant="ghost"
-                    size="sm"
+                    size="icon"
                     onClick={() => openEditRule(rule)}
                     disabled={!formOptions}
                     aria-label={t(
@@ -1646,7 +1646,7 @@ export function RmmAlertAutomationSettings({
                       id={`rule-delete-${rule.rule_id}`}
                       type="button"
                       variant="ghost"
-                      size="sm"
+                      size="icon"
                       onClick={() => setDeleteConfirmRuleId(rule.rule_id)}
                       aria-label={t(
                         "integrations.rmm.alertAutomation.actions.deleteRule",
@@ -1713,7 +1713,7 @@ export function RmmAlertAutomationSettings({
                     id={`window-edit-${w.window_id}`}
                     type="button"
                     variant="ghost"
-                    size="sm"
+                    size="icon"
                     onClick={() => openEditWindow(w)}
                     aria-label={t(
                       "integrations.rmm.alertAutomation.actions.editWindow",
@@ -1755,7 +1755,7 @@ export function RmmAlertAutomationSettings({
                       id={`window-delete-${w.window_id}`}
                       type="button"
                       variant="ghost"
-                      size="sm"
+                      size="icon"
                       onClick={() => setDeleteConfirmWindowId(w.window_id)}
                       aria-label={t(
                         "integrations.rmm.alertAutomation.actions.deleteWindow",

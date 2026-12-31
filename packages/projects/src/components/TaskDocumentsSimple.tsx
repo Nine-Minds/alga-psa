@@ -629,7 +629,7 @@ export default function TaskDocumentsSimple({
                 <Button
                   id={`task-document-remove-${pd.document_id}`}
                   type="button"
-                  size="sm"
+                  size="icon"
                   variant="ghost"
                   onClick={() => {
                     const updatedPending = (pendingDocuments || []).filter(d => d.document_id !== pd.document_id);

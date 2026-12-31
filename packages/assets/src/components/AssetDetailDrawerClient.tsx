@@ -176,7 +176,7 @@ export function AssetDetailDrawerClient({
       <Badge
         id="asset-drawer-status"
         variant={statusVariant}
-        className="px-2 py-1 text-xs font-semibold"
+        className="text-xs font-semibold"
       >
         {translateStatus(asset.status)}
       </Badge>

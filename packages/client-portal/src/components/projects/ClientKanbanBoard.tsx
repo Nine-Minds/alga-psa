@@ -15,6 +15,7 @@ import { RequesterTaskConversation } from './RequesterTaskConversation';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import TeamAvatar from '@alga-psa/ui/components/TeamAvatar';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTheme } from 'next-themes';
 import { darkenColor } from '@alga-psa/ui/lib/colorUtils';
 import { taskDateText } from './taskDateText';
@@ -322,15 +323,15 @@ function TaskCard({
                   </div>
                 }
               >
-                <span
-                  className="text-xs font-medium cursor-help px-1.5 py-0.5 rounded"
+                <Badge
+                  className="cursor-help border-transparent"
                   style={{
                     color: 'rgb(var(--color-primary-500))',
                     backgroundColor: 'rgb(var(--color-primary-50))'
                   }}
                 >
                   +{task.additional_agents.length}
-                </span>
+                </Badge>
               </Tooltip>
             )}
           </div>
@@ -530,15 +531,15 @@ export default function ClientKanbanBoard({
                     />
                     <h3 className="font-medium text-gray-900 dark:text-gray-100 text-sm">{status.name}</h3>
                   </div>
-                  <span
-                    className="text-xs font-medium px-2 py-0.5 rounded-full"
+                  <Badge
+                    className="border-transparent"
                     style={{
                       backgroundColor: isDark ? darkenColor(statusColor, 0.60) : lightenColor(statusColor, 0.70),
                       color: isDark ? lightenColor(statusColor, 0.40) : statusColor
                     }}
                   >
                     {statusTasks.length}
-                  </span>
+                  </Badge>
                 </div>
               </div>
 

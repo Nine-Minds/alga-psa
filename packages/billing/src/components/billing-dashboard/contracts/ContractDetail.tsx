@@ -1608,7 +1608,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                           <Button
                             id="save-contract-name"
                             type="button"
-                            size="sm"
+                            size="icon"
                             onClick={() => setIsEditingName(false)}
                             aria-label={t('contractDetail.detailsCard.actions.saveName', {
                               defaultValue: 'Save contract name',
@@ -1622,7 +1622,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                           <Button
                             id="cancel-contract-name"
                             type="button"
-                            size="sm"
+                            size="icon"
                             variant="outline"
                             onClick={() => {
                               setEditContractName(contract.contract_name);
@@ -1683,7 +1683,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                             <Button
                               id="save-description"
                               type="button"
-                              size="sm"
+                              size="icon"
                               onClick={() => setIsEditingDescription(false)}
                               aria-label={t('contractDetail.detailsCard.actions.saveDescription', {
                                 defaultValue: 'Save description',
@@ -1697,7 +1697,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                             <Button
                               id="cancel-description"
                               type="button"
-                              size="sm"
+                              size="icon"
                               variant="outline"
                               onClick={() => {
                                 setEditDescription(contract.contract_description ?? '');

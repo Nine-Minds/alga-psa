@@ -632,7 +632,7 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
                   id="levelio-toggle-webhook-signing-secret"
                   type="button"
                   variant="outline"
-                  size="sm"
+                  size="icon"
                   aria-label={showSigningSecret
                     ? t('integrations.rmm.levelio.webhook.hideSecret', { defaultValue: 'Hide secret' })
                     : t('integrations.rmm.levelio.webhook.showSecret', { defaultValue: 'Show secret' })}
@@ -695,7 +695,7 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
                   id="levelio-toggle-webhook-secret"
                   type="button"
                   variant="outline"
-                  size="sm"
+                  size="icon"
                   aria-label={showWebhookSecret
                     ? t('integrations.rmm.levelio.webhook.hideSecret', { defaultValue: 'Hide secret' })
                     : t('integrations.rmm.levelio.webhook.showSecret', { defaultValue: 'Show secret' })}

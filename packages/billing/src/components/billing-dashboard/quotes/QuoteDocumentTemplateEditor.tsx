@@ -58,6 +58,7 @@ import { PreviewLocaleSelect } from '../../invoice-designer/preview/PreviewLocal
 import { PreviewSheetFrame } from '../../invoice-designer/preview/PreviewSheetFrame';
 import type { PreviewZoomMode } from '../../invoice-designer/preview/previewSheetScale';
 import { RecordHeading } from '@alga-psa/ui/components/RecordPage';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 interface QuoteDocumentTemplateEditorProps {
   templateId: string | null;
@@ -800,13 +801,13 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
                   <div className="flex flex-wrap items-center justify-between gap-toolbar">
                     <div className="flex flex-wrap items-center gap-toolbar text-xs text-slate-600 dark:text-slate-400">
                       <span className="font-semibold">{t('templateEditor.pipeline.shape', { defaultValue: 'Shape' })}</span>
-                      <span className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] px-2 py-0.5 uppercase">
+                      <Badge className="border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] uppercase">
                         {statusLabels[displayStatuses.shapeStatus]}
-                      </span>
+                      </Badge>
                       <span className="font-semibold">{t('templateEditor.pipeline.render', { defaultValue: 'Render' })}</span>
-                      <span className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] px-2 py-0.5 uppercase">
+                      <Badge className="border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] uppercase">
                         {statusLabels[displayStatuses.renderStatus]}
-                      </span>
+                      </Badge>
                     </div>
                     <div className="flex items-center gap-toolbar">
                       <ViewSwitcher

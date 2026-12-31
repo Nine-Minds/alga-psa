@@ -380,9 +380,9 @@ export const StepCardSummary: React.FC<{
       <div className="space-y-0.5">
         <div className="flex items-center gap-toolbar flex-wrap">
           {config?.actionId && (
-            <span className="text-xs text-gray-600 font-identifier bg-gray-100 px-1.5 py-0.5 rounded">
+            <Badge variant="default-muted" className="font-identifier">
               {config.actionId}
-            </span>
+            </Badge>
           )}
           {config?.saveAs && (
             <Badge variant="outline" className="text-xs">
@@ -483,9 +483,9 @@ export const BranchLabel: React.FC<{
   };
 
   return (
-    <div className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${colors[variant]}`}>
+    <Badge className={` ${colors[variant]}`}>
       {label}
-    </div>
+    </Badge>
   );
 };
 

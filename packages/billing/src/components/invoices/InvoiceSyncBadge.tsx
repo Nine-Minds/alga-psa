@@ -118,7 +118,7 @@ export function InvoiceSyncBadge({ status, environment }: InvoiceSyncBadgeProps)
       <Badge
         id={`invoice-sync-badge-${status.state}`}
         variant={config.variant}
-        className="inline-flex items-center gap-1 whitespace-nowrap"
+        className="inline-flex items-center whitespace-nowrap"
       >
         <span className="text-xs">{label}</span>
       </Badge>

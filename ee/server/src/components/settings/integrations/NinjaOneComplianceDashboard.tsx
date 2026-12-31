@@ -532,7 +532,7 @@ const NinjaOneComplianceDashboard: React.FC<NinjaOneComplianceDashboardProps> = 
         <Button
           id="ninjaone-compliance-refresh-btn"
           variant="ghost"
-          size="sm"
+          size="icon"
           onClick={() => fetchSummary()}
           disabled={isLoading}
         >

@@ -25,6 +25,7 @@ import { Input } from '@alga-psa/ui/components/Input';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Code, CodeBlock } from '@alga-psa/ui/components/Code';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { exportWorkspaceToTemplateAst } from '../ast/workspaceAst';
 import {
   DEFAULT_PREVIEW_SAMPLE_ID,
@@ -1270,9 +1271,9 @@ const TransformsWorkspace: React.FC<Props> = ({
             <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
               {t('invoiceDesigner.transforms.metadata.title', { defaultValue: 'Source metadata' })}
             </p>
-            <span className="rounded bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs text-slate-600 dark:text-slate-400">
+            <Badge className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-transparent">
               {t('invoiceDesigner.transforms.rowCount', { defaultValue: '{{count}} rows', count: sourceCollection.length })}
-            </span>
+            </Badge>
           </div>
           <div className="space-y-fact text-xs text-slate-600 dark:text-slate-400">
             <p>

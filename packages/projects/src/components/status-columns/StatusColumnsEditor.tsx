@@ -3,6 +3,7 @@
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronUp, Circle, GripVertical, Trash2 } from 'lucide-react';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 export interface StatusColumnItem {
   id: string;
@@ -54,9 +55,9 @@ export function StatusColumnName({
   return (
     <span className={className ?? 'text-sm font-medium'}>
       {name}{' '}
-      <span className="whitespace-nowrap rounded bg-gray-200 px-1.5 py-0.5 align-middle text-xs font-normal text-gray-700 dark:bg-gray-700 dark:text-gray-200">
+      <Badge className="whitespace-nowrap bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200 border-transparent">
         {t('settings.statuses.closed_badge', '(Closed)')}
-      </span>
+      </Badge>
     </span>
   );
 }

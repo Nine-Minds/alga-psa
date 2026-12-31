@@ -301,7 +301,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
           id={`profitability-toggle-lines-${idPart(record.clientContractId ?? record.rowType)}`}
           type="button"
           variant="ghost"
-          size="sm"
+          size="icon"
           onClick={(event) => {
             event.stopPropagation();
             const key = record.clientContractId ?? record.rowType;

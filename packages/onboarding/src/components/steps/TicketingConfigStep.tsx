@@ -1507,11 +1507,11 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
               })}
             </span>
             {!hasBoard() && (
-              <span className="text-xs bg-destructive/10 text-destructive px-2 py-1 rounded">
+              <Badge className="bg-destructive/10 text-destructive border-transparent">
                 {t('common.states.required', {
                   defaultValue: 'Required'
                 })}
-              </span>
+              </Badge>
             )}
           </div>
           {expandedSections.boards ? (
@@ -2006,11 +2006,11 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                           <td className="px-tile-x py-list-row text-center text-sm text-gray-600">{board.display_order || 0}</td>
                           <td className="px-tile-x py-list-row text-center">
                             {board.category_type === 'itil' && board.priority_type === 'itil' ? (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary">
+                              <Badge className="bg-primary/10 text-primary border-transparent">
                                 {t('ticketingConfigStep.boards.table.headers.itil', {
                                   defaultValue: 'ITIL'
                                 })}
-                              </span>
+                              </Badge>
                             ) : (
                               <span className="text-gray-500 text-xs">-</span>
                             )}
@@ -2040,11 +2040,11 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                           <td className="px-tile-x py-list-row text-center text-sm text-gray-600">1</td>
                           <td className="px-tile-x py-list-row text-center">
                             {data.is_itil_compliant ? (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary">
+                              <Badge className="bg-primary/10 text-primary border-transparent">
                                 {t('ticketingConfigStep.boards.table.headers.itil', {
                                   defaultValue: 'ITIL'
                                 })}
-                              </span>
+                              </Badge>
                             ) : (
                               <span className="text-gray-500 text-xs">-</span>
                             )}
@@ -2434,9 +2434,9 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                                   {isSubcategory ? (
                                     <div className="flex items-center pl-4">
                                       <CornerDownRight className="h-3 w-3 text-muted-foreground mr-1" />
-                                      <span className="text-gray-500 text-xs bg-gray-100 px-1.5 py-0.5 rounded">
+                                      <Badge variant="default-muted">
                                         {displayOrder}
-                                      </span>
+                                      </Badge>
                                     </div>
                                   ) : (
                                     <span className="text-gray-700 font-semibold">{displayOrder}</span>
@@ -2586,9 +2586,9 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                                 {isSubcategory ? (
                                   <div className="flex items-center justify-center">
                                     <CornerDownRight className="h-3 w-3 text-muted-foreground mr-1 ml-12" />
-                                    <span className="text-gray-500 text-xs bg-gray-100 px-1.5 py-0.5 rounded">
+                                    <Badge variant="default-muted">
                                       {displayOrder}
-                                    </span>
+                                    </Badge>
                                   </div>
                                 ) : (
                                   <div className="text-center">
@@ -2640,11 +2640,11 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
               })}
             </span>
             {effectiveStatusBoardId && !statusesForSelectedBoard.some(s => s.is_default && !s.is_closed) && (
-              <span className="text-xs bg-destructive/10 text-destructive px-2 py-1 rounded">
+              <Badge className="bg-destructive/10 text-destructive border-transparent">
                 {t('common.states.required', {
                   defaultValue: 'Required'
                 })}
-              </span>
+              </Badge>
             )}
           </div>
           {expandedSections.statuses ? (
@@ -3234,11 +3234,11 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
               })}
             </span>
             {data.priorities.length === 0 && (
-              <span className="text-xs bg-destructive/10 text-destructive px-2 py-1 rounded">
+              <Badge className="bg-destructive/10 text-destructive border-transparent">
                 {t('common.states.required', {
                   defaultValue: 'Required'
                 })}
-              </span>
+              </Badge>
             )}
           </div>
           {expandedSections.priorities ? (

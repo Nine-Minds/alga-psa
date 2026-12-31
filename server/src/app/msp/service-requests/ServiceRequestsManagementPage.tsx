@@ -177,7 +177,7 @@ export default function ServiceRequestsManagementPage() {
               <Button
                 id={`service-request-actions-${row.definition_id}`}
                 variant="ghost"
-                size="sm"
+                size="icon"
                 aria-label={t('management.actionsFor', { name: row.name })}
               >
                 <MoreVertical className="h-4 w-4" />

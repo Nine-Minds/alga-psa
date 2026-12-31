@@ -355,7 +355,7 @@ export function GoogleCalendarProviderForm({
                     <Badge
                       id="google-oauth-status-badge"
                       variant={getOAuthBadgeVariant()}
-                      className="flex items-center gap-1"
+                      className="flex items-center"
                     >
                       {oauthStatus === 'success' && <CheckCircle className="h-3 w-3" />}
                       {oauthStatus === 'authorizing' && <Clock className="h-3 w-3" />}

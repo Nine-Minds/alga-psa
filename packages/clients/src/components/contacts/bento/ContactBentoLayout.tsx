@@ -798,7 +798,7 @@ export function ContactBentoLayout({
                   {...(openTicketDetails
                     ? { onClick: () => void openTicketDetails(ticket.ticket_id) }
                     : { href: `/msp/tickets/${ticket.ticket_id}` })}
-                  leading={<span className={`max-w-[50%] shrink-0 truncate rounded-full px-2 py-0.5 text-[10px] font-semibold ${pill.className}`}>{pill.label}</span>}
+                  leading={<Badge size="sm" className={`border-transparent max-w-[50%] shrink-0 truncate ${pill.className}`}>{pill.label}</Badge>}
                   primary={ticket.title || t('contactBento.tickets.fallbackTitle', { defaultValue: 'Ticket {{number}}', number: ticket.ticket_number ?? '' })}
                   meta={`#${ticket.ticket_number ?? '—'} · ${formatDate(ticket.entered_at)}`}
                 />
@@ -873,9 +873,9 @@ export function ContactBentoLayout({
               <TileRow
                 key={document.document_id}
                 leading={
-                  <span className="shrink-0 rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-1 py-px text-[9px] font-semibold tracking-wide text-[rgb(var(--color-text-500))]">
+                  <Badge variant="default-muted" size="sm" className="shrink-0 tracking-wide">
                     {documentBadge(document)}
-                  </span>
+                  </Badge>
                 }
                 primary={document.document_name || (document as any).file_name || t('contactBento.documents.fallbackTitle', { defaultValue: 'Document' })}
                 meta={formatDate((document as any).updated_at || (document as any).created_at)}

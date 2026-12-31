@@ -483,12 +483,12 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                         <span>{kit.kit_pricing_mode === 'fixed' ? t('kits.pricing.fixed', { defaultValue: 'Fixed price' }) : t('kits.pricing.sum', { defaultValue: 'Sum of component prices' })}</span>
                       </div>
                       <div className="mt-head grid grid-cols-2 gap-toolbar text-xs">
-                        <span className="rounded-md bg-[rgb(var(--color-border-50))] px-2 py-1 text-[rgb(var(--color-text-600))]">
+                        <Badge variant="default-muted">
                           {t('kits.stock.canBuildLabel', { defaultValue: 'Can build' })}: <strong className="text-[rgb(var(--color-text-900))]">{renderBuildable(kit)}</strong>
-                        </span>
-                        <span className="rounded-md bg-[rgb(var(--color-border-50))] px-2 py-1 text-[rgb(var(--color-text-600))]">
+                        </Badge>
+                        <Badge variant="default-muted">
                           {t('kits.bom.componentCount', { defaultValue: '{{count}} components', count: kit.component_count })}
-                        </span>
+                        </Badge>
                       </div>
                     </div>
                   </div>

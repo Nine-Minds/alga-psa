@@ -56,9 +56,9 @@ const BucketUsageChart: React.FC<BucketUsageChartProps> = React.memo(({ bucketDa
           <h4 className="font-medium text-gray-900">{bucketData.service_name || bucketData.display_label || unnamedPoolLabel(bucketData, t)}</h4>
         </div>
         {hasPeriod && (
-          <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-600">
+          <Badge variant="default-muted">
             {formatPeriodChipDate(bucketData.period_start)} – {formatPeriodChipDate(bucketData.period_end)}
-          </span>
+          </Badge>
         )}
       </div>
 

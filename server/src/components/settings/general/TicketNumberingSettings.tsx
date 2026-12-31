@@ -188,7 +188,7 @@ const TicketNumberingSettings = () => {
               <Button
                 id="edit-ticket-settings-button"
                 variant="ghost"
-                size="sm"
+                size="icon"
                 onClick={() => setIsEditing(true)}
               >
                 <Edit2 className="h-4 w-4" />

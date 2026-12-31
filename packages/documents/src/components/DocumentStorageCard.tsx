@@ -693,17 +693,17 @@ function DocumentStorageCardComponent({
                             )}
                             {showVisibilityControls && (
                                 <div className="mt-2 flex items-center gap-toolbar">
-                                    <span
-                                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+                                    <Badge
+                                        className={` ${
                                             document.is_client_visible && document.comment_attachment_is_public !== false
                                                 ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
-                                                : 'bg-gray-100 text-gray-700 dark:bg-[rgb(var(--color-border-100))] dark:text-[rgb(var(--color-text-600))]'
+                                                : 'bg-gray-100 text-gray-700 dark:bg-[rgb(var(--color-border-100))] dark:text-[rgb(var(--color-text-600))] border-transparent'
                                         }`}
                                     >
                                         {document.is_client_visible && document.comment_attachment_is_public !== false
                                             ? t('documents.visibility.clientVisible', 'Client visible')
                                             : t('documents.visibility.internalOnly', 'Internal')}
-                                    </span>
+                                    </Badge>
                                     {onToggleVisibility && (
                                         <div onClick={(e) => e.stopPropagation()}>
                                             <VisibilityToggle

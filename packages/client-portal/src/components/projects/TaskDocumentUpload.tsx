@@ -28,6 +28,7 @@ import {
   X
 } from 'lucide-react';
 import Spinner from '@alga-psa/ui/components/Spinner';
+import { Badge } from '@alga-psa/ui/components/Badge';
 
 interface Document {
   document_id: string;
@@ -507,9 +508,9 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
             <Paperclip className="w-4 h-4" />
             {t('title', 'Documents')}
             {!loading && documents.length > 0 && (
-              <span className="text-xs bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">
+              <Badge variant="default-muted">
                 {documents.length}
-              </span>
+              </Badge>
             )}
           </h5>
           <div>

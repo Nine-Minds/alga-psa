@@ -5,6 +5,7 @@ import { AlertCircle, Building, CheckCircle, Loader2, Mail, User } from 'lucide-
 import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import {
   getErrorMessage,
   handleError,
@@ -196,9 +197,9 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
                     <User className="h-4 w-4 text-muted-foreground" />
                     <span className="font-medium">{recipient.recipientName}</span>
                     <span className="text-muted-foreground">&lt;{recipient.recipientEmail}&gt;</span>
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
+                    <Badge variant="default-muted">
                       {recipientSourceLabel(recipient.recipientSource)}
-                    </span>
+                    </Badge>
                   </div>
                 ) : (
                   <div className="flex items-center gap-toolbar text-sm text-warning">

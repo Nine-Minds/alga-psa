@@ -2,6 +2,7 @@
 
 import React, { useCallback, useRef, useState } from 'react';
 import AsyncSearchableSelect, { SelectOption } from '@alga-psa/ui/components/AsyncSearchableSelect';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { getServiceById, searchServiceCatalogForPicker } from '@alga-psa/billing/actions/serviceActions';
 import type { CatalogPickerItem } from '@alga-psa/billing/actions/serviceActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -261,9 +262,9 @@ export function ServiceCatalogPicker({
               close();
             }}
           >
-            <span className="inline-flex items-center rounded bg-[rgb(var(--color-border-100))] px-1.5 py-0.5 text-xs font-medium text-[rgb(var(--color-text-600))]">
+            <Badge variant="default-muted">
               {t('servicePicker.catalog.custom.badge', { defaultValue: 'Custom' })}
-            </span>
+            </Badge>
             {trimmed
               ? (
                 <span>

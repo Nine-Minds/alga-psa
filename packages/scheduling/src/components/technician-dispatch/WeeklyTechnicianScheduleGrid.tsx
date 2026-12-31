@@ -105,7 +105,7 @@ const TechnicianSidebar = ({
                 <Button
                   id={`view-week-${tech.user_id}`}
                   variant="ghost"
-                  size="sm"
+                  size="icon"
                   onClick={() => {
                     if (onSetFocus) {
                       onSetFocus(tech.user_id);
@@ -130,7 +130,7 @@ const TechnicianSidebar = ({
                 <Button
                   id={`compare-tech-${tech.user_id}`}
                   variant={isComparing ? "default" : "ghost"}
-                  size="sm"
+                  size="icon"
                   onClick={() => onComparisonChange(tech.user_id, !isComparing)}
                   tooltipText={isComparing
                     ? t('schedule.stopComparing', { defaultValue: 'Stop comparing' })

@@ -532,7 +532,7 @@ export default function DocumentUpload({
                                                             id={`${id}-cancel-upload-${index}`}
                                                             type="button"
                                                             variant="ghost"
-                                                            size="sm"
+                                                            size="icon"
                                                             onClick={() => cancelUpload(index)}
                                                             aria-label={t('documents.uploadSection.cancelUpload', 'Cancel upload')}
                                                         >

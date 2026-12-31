@@ -172,12 +172,12 @@ function DocumentCard({ document, onView, onDownload, isDownloading, labels }: D
             <div className="flex flex-shrink-0 items-center justify-end gap-1">
               <Button
                 id={`client-docs-view-document-${document.document_id}`}
-                variant="ghost" size="sm" onClick={() => onView(document)} aria-label={labels.view}
+                variant="ghost" size="icon" onClick={() => onView(document)} aria-label={labels.view}
                 className="flex-shrink-0"><Eye className="w-4 h-4" /></Button>
               {document.file_id ? <Button
                 id={`client-docs-download-document-${document.document_id}`}
                 variant="ghost"
-                size="sm"
+                size="icon"
                 onClick={() => onDownload(document)}
                 disabled={isDownloading}
                 className="flex-shrink-0"
@@ -185,7 +185,7 @@ function DocumentCard({ document, onView, onDownload, isDownloading, labels }: D
                 <Download className="w-4 h-4" />
               </Button> : <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button id={`client-docs-download-document-${document.document_id}`} variant="ghost" size="sm" disabled={isDownloading} aria-label={labels.download} className="flex-shrink-0">
+                  <Button id={`client-docs-download-document-${document.document_id}`} variant="ghost" size="icon" disabled={isDownloading} aria-label={labels.download} className="flex-shrink-0">
                     <Download className="w-4 h-4" />
                   </Button>
                 </DropdownMenuTrigger>

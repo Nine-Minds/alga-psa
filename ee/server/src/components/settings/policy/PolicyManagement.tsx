@@ -1416,9 +1416,9 @@ export default function PolicyManagement() {
                                         <div className="text-xs font-medium text-[rgb(var(--color-text-500))]">{t('policyManagement.editor.rule.selectedClientScopes')}</div>
                                         <div className="flex flex-wrap gap-2">
                                           {renderNamedIds(rule.selectedClientIds, 'client').map((clientName) => (
-                                            <span key={clientName} className="rounded-full border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-3 py-1 text-xs text-[rgb(var(--color-primary-700))] dark:bg-[rgb(var(--color-primary-400)/0.18)]">
+                                            <Badge key={clientName} className="border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] text-[rgb(var(--color-primary-700))] dark:bg-[rgb(var(--color-primary-400)/0.18)]">
                                               {clientName}
-                                            </span>
+                                            </Badge>
                                           ))}
                                         </div>
                                       </div>
@@ -1428,9 +1428,9 @@ export default function PolicyManagement() {
                                         <div className="text-xs font-medium text-[rgb(var(--color-text-500))]">{t('policyManagement.editor.rule.selectedBoardScopes')}</div>
                                         <div className="flex flex-wrap gap-2">
                                           {renderNamedIds(rule.selectedBoardIds, 'board').map((boardName) => (
-                                            <span key={boardName} className="rounded-full border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-3 py-1 text-xs text-[rgb(var(--color-primary-700))] dark:bg-[rgb(var(--color-primary-400)/0.18)]">
+                                            <Badge key={boardName} className="border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] text-[rgb(var(--color-primary-700))] dark:bg-[rgb(var(--color-primary-400)/0.18)]">
                                               {boardName}
-                                            </span>
+                                            </Badge>
                                           ))}
                                         </div>
                                       </div>
@@ -1440,9 +1440,9 @@ export default function PolicyManagement() {
                                         <div className="text-xs font-medium text-[rgb(var(--color-text-500))]">{t('policyManagement.editor.rule.redactedFields')}</div>
                                         <div className="flex flex-wrap gap-2">
                                           {rule.redactedFields.map((field) => (
-                                            <span key={field} className="rounded-full border border-[rgb(var(--color-accent-200))] bg-[rgb(var(--color-accent-50))] px-3 py-1 text-xs text-[rgb(var(--color-accent-900))] dark:text-[rgb(var(--color-accent-700))]">
+                                            <Badge key={field} className="border-[rgb(var(--color-accent-200))] bg-[rgb(var(--color-accent-50))] text-[rgb(var(--color-accent-900))] dark:text-[rgb(var(--color-accent-700))]">
                                               {field}
-                                            </span>
+                                            </Badge>
                                           ))}
                                         </div>
                                       </div>
@@ -1557,9 +1557,9 @@ export default function PolicyManagement() {
                                   <span className="text-xs text-muted-foreground">{t('policyManagement.editor.scopes.noClientScopes')}</span>
                                 ) : (
                                   draft.selectedClientIds.map((clientId) => (
-                                    <div
+                                    <Badge
                                       key={clientId}
-                                      className="flex items-center gap-2 rounded-full border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-3 py-1 text-xs text-[rgb(var(--color-primary-700))] dark:bg-[rgb(var(--color-primary-400)/0.18)]"
+                                      className="border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] text-[rgb(var(--color-primary-700))] dark:bg-[rgb(var(--color-primary-400)/0.18)]"
                                     >
                                       <span>{clientNameById.get(clientId) ?? clientId}</span>
                                       <button
@@ -1574,7 +1574,7 @@ export default function PolicyManagement() {
                                       >
                                         {t('policyManagement.editor.scopes.remove')}
                                       </button>
-                                    </div>
+                                    </Badge>
                                   ))
                                 )}
                               </div>
@@ -1612,9 +1612,9 @@ export default function PolicyManagement() {
                                   <span className="text-xs text-muted-foreground">{t('policyManagement.editor.scopes.noBoardScopes')}</span>
                                 ) : (
                                   draft.selectedBoardIds.map((boardId) => (
-                                    <div
+                                    <Badge
                                       key={boardId}
-                                      className="flex items-center gap-2 rounded-full border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-3 py-1 text-xs text-[rgb(var(--color-primary-700))] dark:bg-[rgb(var(--color-primary-400)/0.18)]"
+                                      className="border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] text-[rgb(var(--color-primary-700))] dark:bg-[rgb(var(--color-primary-400)/0.18)]"
                                     >
                                       <span>{boardNameById.get(boardId) ?? boardId}</span>
                                       <button
@@ -1629,7 +1629,7 @@ export default function PolicyManagement() {
                                       >
                                         {t('policyManagement.editor.scopes.remove')}
                                       </button>
-                                    </div>
+                                    </Badge>
                                   ))
                                 )}
                               </div>

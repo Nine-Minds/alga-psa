@@ -362,7 +362,7 @@ export const DrawerProvider: React.FC<{ children: ReactNode }> = ({ children }) 
                     <Button
                       id="drawer-back-button"
                       variant="ghost"
-                      size="sm"
+                      size="icon"
                       onClick={() => guardActiveDismiss(goBack)}
                       className="mr-2"
                       aria-label="Go back"
@@ -377,7 +377,7 @@ export const DrawerProvider: React.FC<{ children: ReactNode }> = ({ children }) 
                     <Button
                       id="drawer-forward-button"
                       variant="ghost"
-                      size="sm"
+                      size="icon"
                       onClick={() => guardActiveDismiss(goForward)}
                       className="mr-2"
                       aria-label="Go forward"
@@ -388,7 +388,7 @@ export const DrawerProvider: React.FC<{ children: ReactNode }> = ({ children }) 
                   <Button
                     id="drawer-close-button"
                     variant="ghost"
-                    size="sm"
+                    size="icon"
                     onClick={() => guardActiveDismiss(closeDrawer)}
                     aria-label="Close drawer"
                   >
@@ -402,7 +402,7 @@ export const DrawerProvider: React.FC<{ children: ReactNode }> = ({ children }) 
                 <Button
                   id="drawer-close-button"
                   variant="ghost"
-                  size="sm"
+                  size="icon"
                   onClick={() => guardActiveDismiss(closeDrawer)}
                   aria-label="Close drawer"
                   className="hover:bg-gray-100"
