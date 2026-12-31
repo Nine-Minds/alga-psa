@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { ConfirmationDialog } from './ConfirmationDialog';
@@ -71,6 +71,20 @@ describe('ConfirmationDialog message rendering', () => {
     );
 
     expect(screen.getAllByText(MESSAGE)).toHaveLength(1);
+  });
+
+  it('follows the records shown inside a component as the affected groups change', async () => {
+    const Impact = ({ names }: { names: string[] }) => (
+      <div>{names.length > 0 && <p data-record-list>{names.join(', ')}</p>}</div>
+    );
+    const prompt = (names: string[]) => (
+      <ConfirmationDialog isOpen onClose={vi.fn()} onConfirm={vi.fn()} title="Move contact"
+        message={<Impact names={names} />} id="move" />
+    );
+    const { rerender } = render(prompt(['Support', 'Operations']));
+    expect(screen.getByRole('dialog').className).toContain('max-w-3xl');
+    rerender(prompt([]));
+    await waitFor(() => expect(screen.getByRole('dialog').className).toContain('max-w-md'));
   });
 
   it('is small for a question and ordinary when it lists records', () => {

@@ -8,7 +8,7 @@ import type { DeletionDependency, DeletionValidationResult } from '@alga-psa/typ
 import { withDataAutomationId } from '../ui-reflection/withDataAutomationId';
 import type { AutomationProps } from '../ui-reflection/types';
 import { useTranslation } from '../lib/i18n/client';
-import { showsList } from './showsList';
+import { useRecordList } from './useRecordList';
 
 export interface DeleteEntityDialogProps extends AutomationProps {
   isOpen: boolean;
@@ -119,7 +119,8 @@ export const DeleteEntityDialog = ({
     : t('actions.delete', { defaultValue: 'Delete' });
 
   // A list of records, blocking or affected, gets the room of a form; a plain question does not.
-  const listsRecords = !isValidating && (canDelete ? showsList(confirmationMessage) : dependencies.length > 0);
+  const { listsRecords: affected, messageRef } = useRecordList();
+  const listsRecords = !isValidating && (canDelete ? affected : dependencies.length > 0);
 
   const dialogBody = useMemo(() => {
     if (isValidating) {
@@ -137,7 +138,7 @@ export const DeleteEntityDialog = ({
 
     if (canDelete) {
       return (
-        <div className="break-words text-[rgb(var(--color-text-700))] [&_li]:[overflow-wrap:anywhere] [&_li_.truncate]:whitespace-normal">
+        <div ref={messageRef} className="break-words text-[rgb(var(--color-text-700))] [&_li]:[overflow-wrap:anywhere] [&_li_.truncate]:whitespace-normal">
           {confirmationMessage ?? t('deleteEntity.confirmationMessage', {
             defaultValue: 'Are you sure you want to delete "{{entityName}}"? This action cannot be undone.',
             entityName,
@@ -156,7 +157,7 @@ export const DeleteEntityDialog = ({
         )}
       </div>
     );
-  }, [isValidating, canDelete, blockMessage, confirmationMessage, dependencies, entityName, t, viewLabel]);
+  }, [isValidating, canDelete, blockMessage, confirmationMessage, messageRef, dependencies, entityName, t, viewLabel]);
 
   return (
     <Dialog

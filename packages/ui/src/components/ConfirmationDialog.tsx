@@ -8,7 +8,7 @@ import { useRegisterUIComponent } from '../ui-reflection/useRegisterUIComponent'
 import { DialogComponent, ButtonComponent, AutomationProps } from '../ui-reflection/types';
 import { withDataAutomationId } from '../ui-reflection/withDataAutomationId';
 import { useTranslation } from '../lib/i18n/client';
-import { showsList } from './showsList';
+import { useRecordList } from './useRecordList';
 
 interface ConfirmationDialogProps {
   isOpen: boolean;
@@ -42,6 +42,7 @@ export const ConfirmationDialog = ({
   const { t } = useTranslation('common');
   const [isProcessing, setIsProcessing] = useState(false);
   const [selectedValue, setSelectedValue] = useState('');
+  const { listsRecords, messageRef } = useRecordList();
   const confirmButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -76,7 +77,7 @@ export const ConfirmationDialog = ({
       onClose={onClose}
       id={id}
       title={title}
-      width={showsList(message) ? 'ordinary' : 'small'}
+      width={typeof message !== 'string' && listsRecords ? 'ordinary' : 'small'}
       onOpenAutoFocus={(e) => {
         e.preventDefault();
         confirmButtonRef.current?.focus();
@@ -92,7 +93,7 @@ export const ConfirmationDialog = ({
         ) : (
           <>
             <DialogDescription className="sr-only">{title}</DialogDescription>
-            <div className="text-gray-600 [&_li]:[overflow-wrap:anywhere] [&_li_.truncate]:whitespace-normal">{message}</div>
+            <div ref={messageRef} className="text-gray-600 [&_li]:[overflow-wrap:anywhere] [&_li_.truncate]:whitespace-normal">{message}</div>
           </>
         )}
         {options && (

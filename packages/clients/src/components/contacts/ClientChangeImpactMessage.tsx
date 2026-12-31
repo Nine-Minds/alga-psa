@@ -16,7 +16,7 @@ export function ClientChangeImpactMessage({ locationCount, groupNames }: { locat
         </p>
       )}
       {groupNames.length > 0 && (
-        <p>
+        <p data-record-list className="[overflow-wrap:anywhere]">
           {t('contactLocations.clientChange.groupsMessage', {
             defaultValue: 'This removes the contact from its contact groups: {{groups}}. Contact groups belong to a client, so they cannot follow the contact.',
             groups: groupNames.join(', '),
