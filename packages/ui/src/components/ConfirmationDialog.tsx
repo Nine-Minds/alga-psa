@@ -92,7 +92,7 @@ export const ConfirmationDialog = ({
         ) : (
           <>
             <DialogDescription className="sr-only">{title}</DialogDescription>
-            <div className="text-gray-600">{message}</div>
+            <div className="text-gray-600 [&_li]:[overflow-wrap:anywhere] [&_li_.truncate]:whitespace-normal">{message}</div>
           </>
         )}
         {options && (

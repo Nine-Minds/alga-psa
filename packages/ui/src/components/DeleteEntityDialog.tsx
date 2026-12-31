@@ -25,15 +25,15 @@ export interface DeleteEntityDialogProps extends AutomationProps {
 
 function renderDependencyRow(dependency: DeletionDependency, viewLabel: string) {
   return (
-    <li key={dependency.type} className="text-sm text-[rgb(var(--color-text-700))]">
+    <li key={dependency.type} className="min-w-0 text-sm [overflow-wrap:anywhere] text-[rgb(var(--color-text-700))]">
       <div className="flex items-center justify-between gap-3">
-        <span>
+        <span className="min-w-0">
           {dependency.count} {dependency.label}
         </span>
         {dependency.viewUrl ? (
           <a
             href={dependency.viewUrl}
-            className="text-[rgb(var(--color-primary-600))] hover:text-[rgb(var(--color-primary-700))] underline"
+            className="shrink-0 text-[rgb(var(--color-primary-600))] hover:text-[rgb(var(--color-primary-700))] underline"
           >
             {viewLabel}
           </a>
@@ -137,12 +137,12 @@ export const DeleteEntityDialog = ({
 
     if (canDelete) {
       return (
-        <p className="text-[rgb(var(--color-text-700))]">
+        <div className="break-words text-[rgb(var(--color-text-700))] [&_li]:[overflow-wrap:anywhere] [&_li_.truncate]:whitespace-normal">
           {confirmationMessage ?? t('deleteEntity.confirmationMessage', {
             defaultValue: 'Are you sure you want to delete "{{entityName}}"? This action cannot be undone.',
             entityName,
           })}
-        </p>
+        </div>
       );
     }
 
@@ -150,7 +150,7 @@ export const DeleteEntityDialog = ({
       <div className="space-y-3">
         <p className="text-[rgb(var(--color-text-700))]">{blockMessage}</p>
         {dependencies.length > 0 && (
-          <ul className="space-y-2">
+          <ul className="max-h-[45vh] space-y-toolbar overflow-y-auto">
             {dependencies.map((dependency) => renderDependencyRow(dependency, viewLabel))}
           </ul>
         )}

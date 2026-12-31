@@ -268,6 +268,21 @@ describe('DeleteEntityDialog', () => {
     expect(onConfirmDelete).toHaveBeenCalled();
   });
 
+  it('keeps long blocking names readable in a scrolling list', () => {
+    const label = 'Northwind customer support / '.repeat(12).trim();
+    const { getByRole } = render(
+      <DeleteEntityDialog
+        {...baseProps}
+        isValidating={false}
+        validationResult={{ canDelete: false, dependencies: [{ type: 'board', count: 1, label }], alternatives: [] }}
+      />
+    );
+
+    expect(getByRole('list').className).toContain('overflow-y-auto');
+    expect(getByRole('listitem').textContent).toContain(label);
+    expect(getByRole('listitem').className).toContain('[overflow-wrap:anywhere]');
+  });
+
   it('takes the room its list needs, and is small when it only asks', () => {
     const width = (validationResult: React.ComponentProps<typeof DeleteEntityDialog>['validationResult'], confirmationMessage?: React.ReactNode) => {
       const { getByRole, unmount } = render(
