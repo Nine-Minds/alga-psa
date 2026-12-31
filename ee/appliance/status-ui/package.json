@@ -21,7 +21,7 @@
     "typescript": "^5.7.2"
   },
   "overrides": {
-    "next": "^16.3.3",
+    "next": "$next",
     "postcss": ">=8.5.23",
     "sharp": "^0.35.4",
     "baseline-browser-mapping": ">=2.11.0",

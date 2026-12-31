@@ -53,9 +53,7 @@
     "rename": {
       "dialogTitle": "Rinomina chat",
       "inputLabel": "Titolo chat",
-      "inputPlaceholder": "Inserisci il titolo della chat",
-      "cancel": "Annulla",
-      "save": "Salva"
+      "inputPlaceholder": "Inserisci il titolo della chat"
     }
   },
   "chat": {
@@ -106,7 +104,12 @@
       "autoApprovalEnabled": "Approvazione automatica abilitata per le richieste {{method}}.",
       "reviewAndApprove": "Rivedi e approva quando sei pronto.",
       "completedNoDetails": "L'azione è stata completata senza ulteriori dettagli.",
-      "emDash": "—"
+      "emDash": "—",
+      "bundleTitle_one": "Eseguita {{count}} chiamata di sola lettura",
+      "bundleTitle_other": "Eseguite {{count}} chiamate di sola lettura",
+      "bundleSummary_one": "{{count}} ricerca/chiamata API",
+      "bundleSummary_other": "{{count}} ricerche/chiamate API",
+      "bundlePreview": "Alga ha raccolto automaticamente contesto di sola lettura. Espandi per esaminare ogni chiamata."
     },
     "continuation": {
       "badge": "CONTINUA",
@@ -156,7 +159,24 @@
     "bundleMore": "+ altre {{remaining}}"
   },
   "mention": {
-    "noResultsFound": "Nessun risultato trovato"
+    "noResultsFound": "Nessun risultato trovato",
+    "categories": {
+      "ticket": "Ticket",
+      "client": "Clienti",
+      "contact": "Contatti",
+      "project": "Progetti",
+      "asset": "Asset",
+      "user": "Utenti"
+    },
+    "searching": "Ricerca...",
+    "types": {
+      "ticket": "Ticket",
+      "client": "Cliente",
+      "contact": "Contatto",
+      "project": "Progetto",
+      "asset": "Asset",
+      "user": "Utente"
+    }
   },
   "aiCredits": {
     "indicatorTooltip": "{{credits}} crediti IA rimanenti",

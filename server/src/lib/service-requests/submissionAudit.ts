@@ -6,9 +6,7 @@
  * detail surfaces can show a durable, actor-attributed history for every
  * destination mode (store-only and ticket-only alike). It mirrors the
  * accounting audit writer (packages/db/src/lib/accountingAudit.ts): the row is
- * written inside a transaction with the `app.current_tenant` GUC set (the
- * auditLog helper skips inserts when the GUC is unset; setting it here in the
- * same transaction makes that skip path unreachable).
+ * written inside a transaction with the owning tenant supplied explicitly.
  *
  * Audit writes are mandatory, not best-effort: callers pass the transaction
  * that carries the submission write itself, so a failed audit insert
@@ -29,6 +27,10 @@ export const SERVICE_REQUEST_SUBMISSION_AUDIT_CATALOG = {
   service_request_submission_created: { audience: 'client' },
   service_request_submission_execution_succeeded: { audience: 'client' },
   service_request_submission_execution_failed: { audience: 'client' },
+  // A request an MSP user retired: the requester sees it in their portal history.
+  service_request_submission_cancelled: { audience: 'client' },
+  // The row is gone, so this event only ever reads back through audit_logs itself.
+  service_request_submission_deleted: { audience: 'internal' },
   service_request_submission_mapping_applied: { audience: 'internal' },
   service_request_submission_mapping_field_applied: { audience: 'internal' },
   service_request_submission_mapping_field_failed: { audience: 'internal' },
@@ -71,8 +73,8 @@ export async function recordServiceRequestSubmissionAudit(
   params: ServiceRequestSubmissionAuditParams
 ): Promise<void> {
   await knex.transaction(async (trx) => {
-    await trx.raw('select set_config(?, ?, true)', ['app.current_tenant', tenant]);
     await auditLog(trx, {
+      tenant: tenant,
       userId: params.userId ?? undefined,
       operation,
       tableName: 'service_request_submissions',

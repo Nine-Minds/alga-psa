@@ -172,7 +172,7 @@ describe('TransformsWorkspace', () => {
   it('lists collection bindings and updates source metadata when the source selection changes', async () => {
     renderTransformsWorkspace();
 
-    await selectCustomOption('invoice-designer-transforms-source-binding', 'All Line Items (items)');
+    await selectCustomOption('invoice-designer-transforms-source-binding', 'All line items (items)');
     await waitFor(() => expect(screen.getAllByText('3 rows').length).toBeGreaterThan(0));
     expect(screen.getAllByText('description').length).toBeGreaterThan(0);
     expect(screen.getAllByText('quantity').length).toBeGreaterThan(0);
@@ -193,10 +193,10 @@ describe('TransformsWorkspace', () => {
 
     renderTransformsWorkspace();
 
-    fireEvent.click(screen.getAllByRole('button', { name: '+ Sort' })[0]!);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add sort' })[0]!);
     expect(screen.getAllByText('Sort key 1').length).toBeGreaterThan(0);
 
-    fireEvent.click(screen.getAllByRole('button', { name: '+ Sort key' })[0]!);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add sort key' })[0]!);
     const operationId = useInvoiceDesignerStore.getState().transforms.operations[0].id;
     await selectCustomOption(`transform-sort-field-${operationId}-0`, 'quantity');
     await selectCustomOption(`transform-sort-field-${operationId}-1`, 'total');
@@ -226,8 +226,8 @@ describe('TransformsWorkspace', () => {
     };
     const originalEntries = structuredClone(previewData.timeEntries);
     const view = renderTransformsWorkspace(previewData);
-    await selectCustomOption('invoice-designer-transforms-source-binding', 'Billed Time Entries');
-    fireEvent.click(screen.getAllByRole('button', { name: '+ Sort' })[0]!);
+    await selectCustomOption('invoice-designer-transforms-source-binding', 'Billed time entries');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add sort' })[0]!);
     const operationId = useInvoiceDesignerStore.getState().transforms.operations[0].id;
     await selectCustomOption(`transform-sort-field-${operationId}-0`, 'date');
     await selectCustomOption(`transform-sort-direction-${operationId}-0`, 'Descending');
@@ -428,7 +428,7 @@ describe('TransformsWorkspace', () => {
     fireEvent.blur(labelInput);
 
     fireEvent.click(screen.getAllByRole('button', { name: /aggregate sum total -> sumTotal/i })[0]!);
-    fireEvent.click(screen.getByRole('button', { name: '+ Aggregation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add aggregation' }));
     await waitFor(() =>
       expect(
         (useInvoiceDesignerStore.getState().transforms.operations[1] as any).aggregations.map((entry: any) => entry.id)

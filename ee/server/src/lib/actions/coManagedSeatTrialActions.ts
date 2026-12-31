@@ -18,10 +18,15 @@ import type { IUserWithRoles } from '@alga-psa/types';
 import { coManagedBrowserActor } from '../../../../../server/src/lib/co-managed/browserActor';
 import logger from '@alga-psa/core/logger';
 import { refused, type CoManagedRejection } from '../../../../../server/src/lib/co-managed/rejection';
+import { StripeOwnershipError } from '../stripe/stripeCustomerOwnership';
+import { BILLING_CUSTOMER_UNVERIFIED } from '../billingErrorCodes';
 import { readSeatTrialSponsorEligibility } from '../co-managed/seatTrialEligibility';
 import { prepareCoManagedSeatTrial, replaceCoManagedSeatTrialTechnician, resumeCoManagedSeatTrialInvitation, cancelCoManagedSeatTrial } from '../co-managed/seatTrial';
 
 const CAPABILITY = 'co-managed-seat' as const;
+
+/** The workspace's Stripe customer is unverified: retrying cannot help until support links it. */
+const customerUnverified = { rejected: true, errorCode: BILLING_CUSTOMER_UNVERIFIED } as const;
 
 /**
  * Runs a trial mutation so that a refusal the screen can name comes back as `{ rejected, errorCode }`
@@ -32,6 +37,7 @@ async function refusing<T>(action: string, work: () => Promise<T>): Promise<T | 
   try { return await work(); }
   catch (error) {
     logger.error(`co-managed seat trial: ${action} failed`, error);
+    if (error instanceof StripeOwnershipError) return customerUnverified;
     return refused(error);
   }
 }
@@ -72,7 +78,8 @@ async function deliver(user: { user_id: string; first_name?: string | null; last
     const result = await sendTeamInvitationEmail({ email: invitation.email, teamMemberName: `${invitation.firstName} ${invitation.lastName}`.trim(),
       tenantName: owner?.client_name ?? 'your team', roleName: 'Seat Technician',
       invitedByName: `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim() || user.username || '',
-      inviteLink: link.toString(), expirationTime: '24 hours', tenant });
+      // The seat invitation row still expires in 24 hours, so one day is what the email may promise.
+      inviteLink: link.toString(), validityDays: 1, tenant });
     return { delivered: result !== false };
   } catch (error) {
     logger.error('co-managed seat trial: invitation delivery failed', error);
@@ -175,7 +182,13 @@ export const reviewSeatTrialConversionAction = withAuth(async (user, { tenant },
   const pool = await getCoManagedEntitlementState(knex, tenant);
   if (pool.canGrow) return { kind: 'spare' } as const;
   const quantity = pool.capacity + 1;
-  return { kind: 'purchase', quantity, ...await getStripeService().previewCoManagedSeats(tenant, quantity) } as const;
+  try {
+    return { kind: 'purchase', quantity, ...await getStripeService().previewCoManagedSeats(tenant, quantity) } as const;
+  } catch (error) {
+    if (!(error instanceof StripeOwnershipError)) throw error;
+    logger.error('co-managed seat trial: review failed', error);
+    return customerUnverified;
+  }
 });
 
 export const applyPaidSeatToTrialAction = withAuth(async (user, { tenant }, trialId: string) => {
@@ -193,8 +206,14 @@ export const purchaseSeatForTrialAction = withAuth(async (user, { tenant }, inpu
   if (resume && !['paid','pending'].includes(bound.conversion_state)) throw new Error('Review the seat again');
   const quote = resume ? bound.conversion_quote : input.quote;
   const service = getStripeService();
-  const result = await service.purchaseCoManagedSeats(tenant, input.quantity, input.operationId, { trialId: input.trialId, allocationId, quote });
-  return { ...result, publishableKey: result.kind === 'checkout' ? await service.getPublishableKey() : null };
+  try {
+    const result = await service.purchaseCoManagedSeats(tenant, input.quantity, input.operationId, { trialId: input.trialId, allocationId, quote });
+    return { ...result, publishableKey: result.kind === 'checkout' ? await service.getPublishableKey() : null };
+  } catch (error) {
+    if (!(error instanceof StripeOwnershipError)) throw error;
+    logger.error('co-managed seat trial: purchase failed', error);
+    return { kind: 'blocked', reason: 'customer_unverified', publishableKey: null } as const;
+  }
 });
 
 export const cancelSeatTrialConversionAction = withAuth(async (user, { tenant }, trialId: string) => {

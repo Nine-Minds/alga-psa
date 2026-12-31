@@ -103,24 +103,52 @@ function requireGovernedStandIn(standIn: boolean, governed: boolean, action: Tas
   if (standIn && !governed) throw new Error(`Permission denied: Cannot ${COARSE_PERMISSION[action]} project_task`);
 }
 
+const COMMENT_IRRELEVANT_PROJECT_FIELDS = new Set(['budgeted_hours', 'billing_profile_id', 'service_id']);
+
+function redactionsBlockTaskComments(redactedFields: readonly string[]): boolean {
+  return redactedFields.some((raw) => {
+    if (raw.includes('*')) return true;
+    const field = raw.replace(/^(projects|project)\./, '');
+    return !COMMENT_IRRELEVANT_PROJECT_FIELDS.has(field);
+  });
+}
+
 /** Per-project record decisions, memoised for the request. */
 function projectDecider(
   trx: Knex.Transaction,
   tenant: string,
   user: IUserWithRoles,
-  recordAction: 'read' | 'update',
+  recordActions: readonly ('read' | 'update')[],
   apiKeyId?: string | null
 ) {
   const decisions = new Map<string, Promise<ProjectReadDecision>>();
-  let decider: ReturnType<typeof createProjectActionDecider> | null = null;
+  const deciders = new Map<'read' | 'update', ReturnType<typeof createProjectActionDecider>>();
   return (projectId: string): Promise<ProjectReadDecision> => {
     let decision = decisions.get(projectId);
     if (!decision) {
       decision = (async () => {
         const project = await ProjectModel.getById(trx, tenant, projectId);
         if (!project) return { allowed: false, redactedFields: [], governed: false };
-        decider ??= createProjectActionDecider(trx, tenant, user, recordAction, apiKeyId);
-        return (await decider)(project);
+        let governed = false;
+        for (const recordAction of recordActions) {
+          let decider = deciders.get(recordAction);
+          if (!decider) {
+            decider = createProjectActionDecider(trx, tenant, user, recordAction, apiKeyId);
+            deciders.set(recordAction, decider);
+          }
+          const actionDecision = await (await decider)(project);
+          governed = governed || Boolean(actionDecision.governed);
+          // Parent-project redactions may hide the source fields behind comment bodies,
+          // author identities, or other child details. Fail closed for this child surface.
+          if (!actionDecision.allowed || redactionsBlockTaskComments(actionDecision.redactedFields ?? [])) {
+            return {
+              allowed: false,
+              redactedFields: actionDecision.redactedFields ?? [],
+              governed: Boolean(actionDecision.governed),
+            };
+          }
+        }
+        return { allowed: true, redactedFields: [], governed };
       })();
       decisions.set(projectId, decision);
     }
@@ -157,7 +185,7 @@ export async function withTaskCommentAccess<T>(
     const [task] = await resolveTasks(trx, tenant, [taskId]);
     if (!task) throw new Error(notFound);
 
-    const decide = projectDecider(trx, tenant, user, writes ? 'update' : 'read', apiKeyId);
+    const decide = projectDecider(trx, tenant, user, writes ? ['read', 'update'] : ['read'], apiKeyId);
     const decision = await decide(task.project_id);
     if (!decision.allowed) throw new Error(notFound);
     requireGovernedStandIn(standIn, decision.governed, action);
@@ -196,7 +224,7 @@ export async function withTaskCommentBatchReadAccess<T>(
 ): Promise<T> {
   return withTransaction(db, async (trx: Knex.Transaction) => {
     await assertCoarse(trx, user, action);
-    const decideRead = projectDecider(trx, tenant, user, 'read', apiKeyId);
+    const decideRead = projectDecider(trx, tenant, user, ['read'], apiKeyId);
     const decide = async (projectId: string): Promise<boolean> => (await decideRead(projectId)).allowed;
 
     let allowed: string[];

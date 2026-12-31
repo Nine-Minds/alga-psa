@@ -102,4 +102,11 @@ export interface TenantTemplateClassification {
    * and plain text included.
    */
   copyOfSplitSource?: boolean;
+  /**
+   * True when the row is `branded` because it equals a stock row this template has since
+   * replaced (see `supersededSystemRows`). Like a split-source copy, an apply rebuilds it from
+   * the current standard, subject and plain text included — the superseded subject and text
+   * belong to the design that was retired.
+   */
+  copyOfSupersededStock?: boolean;
 }

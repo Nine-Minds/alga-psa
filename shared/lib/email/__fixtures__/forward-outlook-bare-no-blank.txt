@@ -1,0 +1,17 @@
+________________________________
+From: Jane Doe <jane@client.example>
+Sent: Monday, November 3, 2026 9:00 AM
+To: Help Desk <help@msp.example>
+Subject: Printer down
+The printer on floor 2 is down again.
+Please help.
+
+It started after the update last night.
+
+________________________________
+From: Earlier Person <earlier@client.example>
+Sent: Sunday, November 2, 2026 8:00 AM
+To: Jane Doe <jane@client.example>
+Subject: RE: Printer down
+
+Did you try restarting it?

@@ -1,19 +1,22 @@
 'use client';
 
+import { ContractLineFrequencyResolution } from '../ContractLineFrequencyResolution';
 import React, { useMemo } from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { primeProductCatalogRates, useProductCatalogRates } from '../../../../hooks/useProductCatalogRates';
+import { isProductMissingPrice } from '../../../../lib/productPricingStatus';
 import { productUnitMarginCents } from '../../../../lib/productUnitMargin';
 import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../ServiceCatalogPicker';
 import type { ContractWizardData } from '../ContractWizard';
 import { BillingTimingField } from '../BillingTimingField';
-import { Plus, X, Package } from 'lucide-react';
+import { X, Package } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 interface ProductsStepProps {
@@ -124,9 +127,7 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
             // undefined = not known yet (lookup in flight): claim nothing about the price meanwhile.
             const currencyRate: number | null | undefined = lookup?.currency_rate;
             const legacyDefaultRate = lookup?.default_rate ?? null;
-            const isMissingPrice = Boolean(
-              line.service_id && currencyRate === null && line.custom_rate == null,
-            );
+            const isMissingPrice = isProductMissingPrice(line, lookup);
             const effectiveUnitPrice =
               line.custom_rate ?? (currencyRate != null && currencyRate > 0 ? currencyRate : null);
             const showCost = canViewCost && lookup?.cost != null;
@@ -149,6 +150,16 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
                       index: index + 1,
                     })}
                   </Label>
+                {line.cadence_owner && (
+                  <ContractLineFrequencyResolution
+                    lineId={`draft-product_services-${index}`}
+                    cadenceOwner={line.cadence_owner}
+                    storedBillingFrequency={line.billing_frequency}
+                    draftBillingFrequency={line.billing_frequency}
+                    clientBillingCycle={data.client_billing_cycle}
+                    onChange={(patch) => updateData({ product_services: (data.product_services ?? []).map((entry, i) => i === index ? { ...entry, ...patch } : entry) })}
+                  />
+                )}
                   <ServiceCatalogPicker
                       id={`product-select-${index}`}
                       value={line.service_id}
@@ -167,15 +178,13 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
                       <Label htmlFor={`product-quantity-${index}`} className="text-sm">
                         {t('wizardProducts.labels.quantity', { defaultValue: 'Quantity' })}
                       </Label>
-                      <Input
+                      <NumericInput
                         id={`product-quantity-${index}`}
-                        type="number"
-                        value={line.quantity}
-                        onChange={(event) =>
-                          handleQuantityChange(index, Math.max(1, Number(event.target.value) || 1))
-                        }
-                        min="1"
                         className="w-24"
+                        maxDecimals={0}
+                        min={1}
+                        value={line.quantity}
+                        onChange={(quantity) => handleQuantityChange(index, quantity || 1)}
                       />
                     </div>
 
@@ -201,7 +210,7 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
                           })}{' '}
                           {money(currencyRate, data.currency_code)}
                         </div>
-                      ) : currencyRate === null && line.service_id ? (
+                      ) : isMissingPrice ? (
                         <div className="text-xs text-amber-700">
                           {legacyDefaultRate !== null && legacyDefaultRate > 0
                             ? t('wizardProducts.validation.noCurrencyPriceWithLegacyHint', {
@@ -268,21 +277,18 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
             );
           })}
 
-          <Button
+          <CreateButton
             id="add-product"
             type="button"
             variant="outline"
             onClick={handleAddProduct}
-            className="flex items-center gap-2"
-          >
-            <Plus className="h-4 w-4" />
-            {t('wizardProducts.actions.addProduct', { defaultValue: 'Add Product' })}
-          </Button>
+            label={t('wizardProducts.actions.addProduct', { defaultValue: 'Add product' })}
+          />
 
           {data.product_services.length > 0 ? (
             <div className="space-y-2">
               <Label htmlFor="products-billing-timing" className="text-sm">
-                {t('wizardProducts.billingTimingLabel', { defaultValue: 'Billing Timing' })}
+                {t('wizardProducts.billingTimingLabel', { defaultValue: 'Billing timing' })}
               </Label>
               <BillingTimingField
                 id="products-billing-timing"

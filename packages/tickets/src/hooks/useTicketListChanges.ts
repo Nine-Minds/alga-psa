@@ -33,8 +33,7 @@ export function useTicketListChanges(tenantId: string | undefined, onChange: (ev
     let authorized = false;
     let authRetryTimer: ReturnType<typeof setTimeout> | undefined;
     let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
-    let document: ReturnType<typeof createYjsProvider>['ydoc'] | null = null;
-    let websocket: HocuspocusProvider['configuration']['websocketProvider'] | null = null;
+    let destroyConnection: (() => void) | null = null;
     let outageStartedAt: number | null = Date.now();
 
     const clearAuthRetry = () => {
@@ -105,9 +104,8 @@ export function useTicketListChanges(tenantId: string | undefined, onChange: (ev
           jitter: true,
         },
       });
-      document = connection.ydoc;
       provider = connection.provider;
-      websocket = provider.configuration.websocketProvider;
+      destroyConnection = connection.destroy;
       startOutagePolling();
       provider.on('stateless', ({ payload }: { payload: string }) => {
         try {
@@ -151,9 +149,7 @@ export function useTicketListChanges(tenantId: string | undefined, onChange: (ev
       clearAuthRetry();
       if (fallbackTimer) clearTimeout(fallbackTimer);
       provider?.removeAllListeners();
-      provider?.destroy();
-      websocket?.destroy();
-      document?.destroy();
+      destroyConnection?.();
     };
   }, [tenantId]);
 }

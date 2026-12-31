@@ -8,6 +8,7 @@ vi.mock('@alga-psa/workflow-streams', async (importOriginal) => ({
   buildClientAnniversaryUpcomingPayload: vi.fn(),
   buildContractRenewalUpcomingPayload: vi.fn(),
   buildAssetWarrantyExpiringPayload: vi.fn(),
+  buildAssetCheckinDuePayload: vi.fn(),
 }));
 
 import { dateTriggerSources } from './registry';

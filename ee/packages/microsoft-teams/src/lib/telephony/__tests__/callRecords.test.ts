@@ -101,6 +101,16 @@ describe('mapTeamsCallRecordToCanonical', () => {
     expect(mapped?.callerNumber?.e164).toBe('+15551234567');
   });
 
+  it('a missed call that rang for a while still journals no talk time', () => {
+    // The CDR window covers the ringing; none of it is conversation.
+    const fixture = callRecordFixture({ answered: false });
+    fixture.endDateTime = new Date(new Date(fixture.startDateTime!).getTime() + 45_000).toISOString();
+
+    const mapped = mapTeamsCallRecordToCanonical(fixture);
+
+    expect(mapped).toMatchObject({ direction: 'missed', durationSeconds: 0 });
+  });
+
   it('T040: an outbound call that never connected stays outbound', () => {
     const mapped = mapTeamsCallRecordToCanonical(
       callRecordFixture({ direction: 'outbound', answered: false }),

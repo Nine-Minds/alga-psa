@@ -24,11 +24,12 @@ import type {
   ScenarioPoolRef,
   ScenarioPrepaidBlockConfig,
 } from "@alga-psa/types";
+import { loadScenarioUnitPricing } from "./loadScenarioUnitPricing";
 import { toCalendarDateString, toISODate, toPlainDate } from "@alga-psa/core";
 import { tenantDb } from "@alga-psa/db";
 import { resolveCadenceOwner } from "@alga-psa/shared/billingClients/recurringTiming";
 import { resolveEffectiveBillingTiming } from "@alga-psa/shared/billingClients/contractLineTimingRule";
-import { loadClientInvoiceSchedule } from "./clientInvoiceSchedule";
+import { loadClientInvoiceSchedule, loadLineInvoiceSchedules } from "./clientInvoiceSchedule";
 import { simulationRefusal } from "./simulationRefusal";
 import { normalizeAnchorSettingsForCycle } from "@alga-psa/shared/billingClients/billingCycleAnchors";
 import {
@@ -36,6 +37,11 @@ import {
   type ClientContractServiceConfigDetails,
 } from "@alga-psa/billing/services/clientContractServiceConfigurationService";
 import { loadContractBillingTrace } from "@alga-psa/shared/billingClients/contractBillingTrace";
+import { hourlyMinutesOrNull } from "@alga-psa/billing/lib/billing/compute/hourlyTerms";
+import { storedDiscountValueToPolicyValue } from "@alga-psa/billing/lib/billing/compute/contractInvoiceAdjustments";
+import {
+  resolveRecurringDiscountScope,
+} from "@alga-psa/shared/billingClients/contractMonthlyValue";
 import { assumptionKey } from "./syntheticActivity";
 
 const DEFAULT_HORIZON_PERIOD_COUNT = 6;
@@ -70,6 +76,9 @@ interface ContractLineRow {
   enable_overtime: boolean | null;
   overtime_threshold: number | string | null;
   overtime_rate: number | string | null;
+  /** The line's own hourly terms; null = the per-service copy applies. */
+  minimum_billable_time: number | string | null;
+  round_up_to_nearest: number | string | null;
 }
 
 interface CatalogRateRow {
@@ -80,6 +89,8 @@ interface CatalogRateRow {
   currency_rate: number | string | null;
   item_kind: string | null;
   is_license: boolean | null;
+  unit_code: string | null;
+  unit_of_measure: string | null;
 }
 
 interface ContractLineServiceRow {
@@ -96,6 +107,12 @@ interface TemplateServiceConfigRow {
   configuration_type: "Fixed" | "Hourly" | "Usage" | "Bucket";
   quantity: number | string | null;
   custom_rate: number | string | null;
+}
+
+interface TemplateFixedConfigRow {
+  config_id: string;
+  base_rate: number | string | null;
+  pricing_basis: string | null;
 }
 
 interface TemplateHourlyConfigRow {
@@ -142,6 +159,21 @@ function toCents(value: number | string | null | undefined): number | null {
   }
   const parsed = typeof value === "string" ? parseFloat(value) : Number(value);
   return Number.isFinite(parsed) ? Math.round(parsed) : null;
+}
+
+/**
+ * The line's own minimum/rounding, carried onto the scenario line unchanged so
+ * the simulator bills them under the engine's precedence (line wins, an
+ * explicit 0 included; per-service only when the line carries none). Never
+ * coerced to 0: that would silence the per-service copy.
+ */
+function lineHourlyTerms(
+  lineRow: Pick<ContractLineRow, "minimum_billable_time" | "round_up_to_nearest">,
+): Pick<ScenarioLine, "minimum_billable_time" | "round_up_to_nearest"> {
+  return {
+    minimum_billable_time: hourlyMinutesOrNull(lineRow.minimum_billable_time),
+    round_up_to_nearest: hourlyMinutesOrNull(lineRow.round_up_to_nearest),
+  };
 }
 
 interface PrepaidBlockRow {
@@ -275,6 +307,8 @@ export async function snapshotContractToScenario(
         "lines.enable_overtime",
         "lines.overtime_threshold",
         "lines.overtime_rate",
+        "lines.minimum_billable_time",
+        "lines.round_up_to_nearest",
       );
     lineRows = rows.map((row) => ({
       contract_line_id: row.template_line_id,
@@ -290,6 +324,8 @@ export async function snapshotContractToScenario(
       enable_overtime: row.enable_overtime,
       overtime_threshold: row.overtime_threshold,
       overtime_rate: row.overtime_rate,
+      minimum_billable_time: row.minimum_billable_time ?? null,
+      round_up_to_nearest: row.round_up_to_nearest ?? null,
     }));
   } else {
     lineRows = (await db
@@ -311,6 +347,8 @@ export async function snapshotContractToScenario(
         "enable_overtime",
         "overtime_threshold",
         "overtime_rate",
+        "minimum_billable_time",
+        "round_up_to_nearest",
       )) as ContractLineRow[];
   }
 
@@ -432,9 +470,13 @@ export async function snapshotContractToScenario(
         )) as TemplateServiceConfigRow[])
     : [];
   const templateConfigIds = templateConfigs.map((config) => config.config_id);
-  const [templateHourlyConfigs, templateUsageConfigs, templateBucketConfigs] =
+  const [templateFixedConfigs, templateHourlyConfigs, templateUsageConfigs, templateBucketConfigs] =
     templateConfigIds.length > 0
       ? await Promise.all([
+          db
+            .table("contract_template_line_service_fixed_config")
+            .whereIn("config_id", templateConfigIds)
+            .select("config_id", "base_rate", "pricing_basis") as Promise<TemplateFixedConfigRow[]>,
           db
             .table("contract_template_line_service_hourly_config")
             .whereIn("config_id", templateConfigIds)
@@ -465,7 +507,7 @@ export async function snapshotContractToScenario(
               "allow_rollover",
             ) as Promise<TemplateBucketConfigRow[]>,
         ])
-      : [[], [], []];
+      : [[], [], [], []];
 
   // Catalog names/rates for every referenced service, with the contract
   // currency's service_prices row preferred over the currency-untagged legacy
@@ -493,6 +535,8 @@ export async function snapshotContractToScenario(
     "sp.rate as currency_rate",
     "sc.item_kind",
     "sc.is_license",
+    "sc.unit_code",
+    "sc.unit_of_measure",
   )) as CatalogRateRow[];
   for (const row of catalogRows) {
     catalogByServiceId.set(row.service_id, row);
@@ -509,6 +553,7 @@ export async function snapshotContractToScenario(
             ),
             catalogByServiceId,
             contractLineServiceByKey,
+            new Map(templateFixedConfigs.map((row) => [row.config_id, row])),
             new Map(templateHourlyConfigs.map((row) => [row.config_id, row])),
             new Map(templateUsageConfigs.map((row) => [row.config_id, row])),
             new Map(templateBucketConfigs.map((row) => [row.config_id, row])),
@@ -538,11 +583,18 @@ export async function snapshotContractToScenario(
     params.contractId,
     isTemplate,
   );
+  // Recurring discounts hang off a client-contract assignment, so the snapshot
+  // reads the assignment it is priced for. A template has no assignment and no
+  // discount rows of its own.
   const discounts = isTemplate
     ? []
-    : await loadScenarioDiscounts(db, params.contractId);
+    : await loadScenarioDiscounts(
+        db,
+        params.contractId,
+        params.clientContractId,
+      );
 
-  const { clientBinding, contractStartDate, contractEndDate, invoiceSchedule, billingIdentitySource } =
+  const { clientBinding, contractStartDate, contractEndDate, invoiceSchedule, lineSchedules, billingIdentitySource } =
     await resolveClientBinding(
       knex,
       db,
@@ -551,6 +603,19 @@ export async function snapshotContractToScenario(
       contract,
       currencyCode,
     );
+
+  for (const line of lines) {
+    const lineSchedule = line.origin_contract_line_id && lineSchedules?.get(line.origin_contract_line_id);
+    if (lineSchedule) line.billing_schedule = lineSchedule;
+  }
+
+  if (!isTemplate) {
+    await loadScenarioUnitPricing(knex, tenant, {
+      lines,
+      clientContractId: params.clientContractId,
+      contractStartDate,
+    });
+  }
 
   const assumptions: Record<string, ScenarioAssumption> = {};
   for (const line of lines) {
@@ -595,6 +660,8 @@ export async function snapshotContractToScenario(
       tax_rate_id: catalog.tax_rate_id ?? null,
       item_kind: catalog.item_kind ?? null,
       is_license: Boolean(catalog.is_license),
+      unit_code: catalog.unit_code ?? null,
+      unit_of_measure: catalog.unit_of_measure ?? null,
     })),
     lines,
     pricing_schedules: pricingSchedules,
@@ -681,6 +748,8 @@ async function buildScenarioLine(
         tax_rate_id: catalog.tax_rate_id ?? null,
         item_kind: catalog.item_kind ?? null,
         is_license: Boolean(catalog.is_license),
+        unit_code: catalog.unit_code ?? null,
+        unit_of_measure: catalog.unit_of_measure ?? null,
         configuration: await buildScenarioServiceConfig(configDetails, {
           db,
           tenant,
@@ -697,7 +766,8 @@ async function buildScenarioLine(
   return {
     key: lineRow.contract_line_id,
     origin_contract_line_id: lineRow.contract_line_id,
-    is_active: lineRow.is_active,
+    // Nullable column; billing requires true.
+    is_active: Boolean(lineRow.is_active),
     contract_line_name: lineRow.contract_line_name,
     contract_line_type: contractLineType,
     billing_frequency: lineRow.billing_frequency || contract.billing_frequency,
@@ -714,6 +784,7 @@ async function buildScenarioLine(
         ? Number(lineRow.overtime_threshold)
         : null,
     overtime_rate: toCents(lineRow.overtime_rate),
+    ...lineHourlyTerms(lineRow),
     ...(prepaidBlock ? { prepaid_block: prepaidBlock } : {}),
     services,
     ...withPools(
@@ -732,6 +803,7 @@ function buildTemplateScenarioLine(
   configs: TemplateServiceConfigRow[],
   catalogByServiceId: Map<string, CatalogRateRow>,
   serviceByKey: Map<string, ContractLineServiceRow>,
+  fixedByConfigId: Map<string, TemplateFixedConfigRow>,
   hourlyByConfigId: Map<string, TemplateHourlyConfigRow>,
   usageByConfigId: Map<string, TemplateUsageConfigRow>,
   bucketByConfigId: Map<string, TemplateBucketConfigRow>,
@@ -845,9 +917,20 @@ function buildTemplateScenarioLine(
           : 1,
       };
     } else {
+      const fixed = config ? fixedByConfigId.get(config.config_id) : undefined;
+      // Template rows exist for per-unit services. A stored rate is per unit,
+      // in the template's currency; null follows the catalog price.
+      const unitRate =
+        fixed?.pricing_basis === "unit" ? toCents(fixed.base_rate) : null;
       configuration = {
         configuration_type: "Fixed",
-        base_rate: null,
+        base_rate: unitRate,
+        ...(fixed?.pricing_basis === "unit"
+          ? {
+              base_rate_basis: unitRate === null ? null : ("per_unit" as const),
+              pricing_basis: "unit" as const,
+            }
+          : {}),
       };
     }
 
@@ -869,6 +952,8 @@ function buildTemplateScenarioLine(
       tax_rate_id: catalog.tax_rate_id ?? null,
       item_kind: catalog.item_kind ?? null,
       is_license: Boolean(catalog.is_license),
+      unit_code: catalog.unit_code ?? null,
+      unit_of_measure: catalog.unit_of_measure ?? null,
       configuration,
     };
 
@@ -910,6 +995,7 @@ function buildTemplateScenarioLine(
         ? Number(lineRow.overtime_threshold)
         : null,
     overtime_rate: toCents(lineRow.overtime_rate),
+    ...lineHourlyTerms(lineRow),
     ...(prepaidBlock ? { prepaid_block: prepaidBlock } : {}),
     services,
     ...withPools(toScenarioPools(templatePoolRows, poolMembersByBucket), services),
@@ -1193,10 +1279,51 @@ export async function loadPricingSchedules(
   );
 }
 
+const DISCOUNT_DEFINITION_COLUMNS: string[] = [
+  "d.discount_id",
+  "d.discount_name",
+  "d.discount_type",
+  "d.value",
+  "d.start_date",
+  "d.end_date",
+  "d.scope",
+  "d.scope_service_id",
+  "d.priority",
+];
+
+/** A `discounts` definition row, however it is attached to the contract. */
+interface DiscountDefinitionRow {
+  discount_id: string;
+  discount_name: string;
+  discount_type: "percentage" | "fixed";
+  value: number | string;
+  start_date: ISO8601String;
+  end_date: ISO8601String | null;
+  /** Null for a legacy unversioned row, which keeps its invoice-wide base. */
+  scope: string | null;
+  scope_service_id: string | null;
+  priority: number | null;
+  source_identity?: string;
+}
+
+/** Carry policy identity, scope and priority through to shared settlement. */
 async function loadScenarioDiscounts(
   db: ReturnType<typeof tenantDb>,
   contractId: string,
+  clientContractId: string | null,
 ): Promise<ScenarioDiscount[]> {
+  const assignmentQuery = db
+    .table("client_contracts")
+    .where({ contract_id: contractId });
+  if (clientContractId) {
+    assignmentQuery.where({ client_contract_id: clientContractId });
+  }
+  const assignmentIds = (
+    (await assignmentQuery.select("client_contract_id")) as Array<{
+      client_contract_id: string;
+    }>
+  ).map((row) => row.client_contract_id);
+
   const query = db.table("discounts as d");
   db.tenantJoin(
     query,
@@ -1210,27 +1337,49 @@ async function loadScenarioDiscounts(
     "cl.contract_line_id",
     "cld.contract_line_id",
   );
+  if (assignmentIds.length > 0) {
+    query.andWhere(function (this: Knex.QueryBuilder) {
+      this.whereIn("cld.client_contract_id", assignmentIds).orWhereNull(
+        "cld.client_contract_id",
+      );
+    });
+  }
   const rows = (await query
     .where({ "cl.contract_id": contractId, "d.is_active": true })
-    .select(
-      "d.discount_id",
-      "d.discount_name",
-      "d.discount_type",
-      "d.value",
-      "d.start_date",
-      "d.end_date",
-      "cl.contract_line_id",
-    )) as Array<{
-    discount_id: string;
-    discount_name: string;
-    discount_type: "percentage" | "fixed";
-    value: number | string;
-    start_date: ISO8601String;
-    end_date: ISO8601String | null;
-    contract_line_id: string;
-  }>;
+    .select(...DISCOUNT_DEFINITION_COLUMNS, "cl.contract_line_id")) as Array<
+    DiscountDefinitionRow & { contract_line_id: string }
+  >;
+
+  let attachedRows: DiscountDefinitionRow[] = [];
+  if (assignmentIds.length > 0) {
+    const attachedQuery = db.table("contract_discount_assignments as a");
+    db.tenantJoin(attachedQuery, "discounts as d", "d.discount_id", "a.discount_id");
+    attachedRows = (await attachedQuery
+      .whereIn("a.client_contract_id", assignmentIds)
+      .where("d.is_active", true)
+      .select(...DISCOUNT_DEFINITION_COLUMNS, "a.assignment_id as source_identity")) as DiscountDefinitionRow[];
+  }
 
   const grouped = new Map<string, ScenarioDiscount>();
+  const toScenarioDiscount = (
+    row: DiscountDefinitionRow,
+    contractLineKeys: string[],
+  ): ScenarioDiscount => ({
+    discount_id: row.discount_id,
+    discount_name: row.discount_name,
+    discount_type: row.discount_type,
+    value: storedDiscountValueToPolicyValue(row.discount_type, row.value),
+    start_date: toMidnightIso(row.start_date),
+    end_date: row.end_date ? toMidnightIso(row.end_date) : null,
+    contract_line_keys: contractLineKeys,
+    // Preserve legacy scope: settlement admits it by invoice window and does
+    // not narrow its base to individual charge coverage.
+    scope: row.scope == null ? null : resolveRecurringDiscountScope(row.scope),
+    scope_service_id: row.scope_service_id ?? null,
+    priority: row.priority == null ? null : Number(row.priority),
+    source_identity: row.source_identity ?? row.discount_id,
+  });
+
   for (const row of rows) {
     const existing = grouped.get(row.discount_id);
     if (existing) {
@@ -1239,15 +1388,12 @@ async function loadScenarioDiscounts(
       }
       continue;
     }
-    grouped.set(row.discount_id, {
-      discount_id: row.discount_id,
-      discount_name: row.discount_name,
-      discount_type: row.discount_type,
-      value: Number(row.value),
-      start_date: toMidnightIso(row.start_date),
-      end_date: row.end_date ? toMidnightIso(row.end_date) : null,
-      contract_line_keys: [row.contract_line_id],
-    });
+    grouped.set(row.discount_id, toScenarioDiscount(row, [row.contract_line_id]));
+  }
+  for (const row of attachedRows) {
+    const identity = row.source_identity ?? row.discount_id;
+    if (grouped.has(identity)) continue;
+    grouped.set(identity, toScenarioDiscount(row, []));
   }
   return Array.from(grouped.values());
 }
@@ -1266,6 +1412,7 @@ async function resolveClientBinding(
   invoiceSchedule: ScenarioBillingSchedule;
   /** Which live binding the billing trace describes; null when no live assignment was resolved. */
   billingIdentitySource: { clientContractId?: string } | null;
+  lineSchedules?: Map<string, ScenarioBillingSchedule>;
 }> {
   if (params.clientContractId) {
     const clientContract = await db
@@ -1277,6 +1424,7 @@ async function resolveClientBinding(
         "contract_id",
         "start_date",
         "end_date",
+        "billing_profile_id",
       );
     if (!clientContract) {
       throw simulationRefusal(
@@ -1302,6 +1450,10 @@ async function resolveClientBinding(
       );
     }
 
+    const contractProfileId = clientContract.billing_profile_id ?? null;
+    const invoiceSchedule = await loadClientInvoiceSchedule(
+      knex, tenant, client.client_id, { contractProfileId },
+    );
     return {
       clientBinding: {
         kind: "client",
@@ -1314,10 +1466,9 @@ async function resolveClientBinding(
       contractEndDate: clientContract.end_date
         ? toMidnightIso(clientContract.end_date)
         : null,
-      invoiceSchedule: await loadClientInvoiceSchedule(
-        knex,
-        tenant,
-        client.client_id,
+      invoiceSchedule,
+      lineSchedules: await loadLineInvoiceSchedules(
+        knex, tenant, client.client_id, params.contractId, contractProfileId, invoiceSchedule,
       ),
       billingIdentitySource: { clientContractId: params.clientContractId },
     };
@@ -1377,6 +1528,16 @@ async function resolveClientBinding(
       );
     }
 
+    const assignment = await db
+      .table("client_contracts")
+      .where({ contract_id: params.contractId, client_id: client.client_id })
+      // An ended assignment of the same contract must not outvote the active one.
+      .orderBy("is_active", "desc")
+      .first("billing_profile_id");
+    const contractProfileId = assignment?.billing_profile_id ?? null;
+    const invoiceSchedule = await loadClientInvoiceSchedule(
+      knex, tenant, client.client_id, { contractProfileId },
+    );
     return {
       clientBinding: {
         kind: "client",
@@ -1385,10 +1546,9 @@ async function resolveClientBinding(
       },
       contractStartDate: null,
       contractEndDate: null,
-      invoiceSchedule: await loadClientInvoiceSchedule(
-        knex,
-        tenant,
-        client.client_id,
+      invoiceSchedule,
+      lineSchedules: await loadLineInvoiceSchedules(
+        knex, tenant, client.client_id, params.contractId, contractProfileId, invoiceSchedule,
       ),
       billingIdentitySource: {},
     };

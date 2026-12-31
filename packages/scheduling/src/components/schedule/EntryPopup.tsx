@@ -8,7 +8,9 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -47,6 +49,7 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { Label } from '@alga-psa/ui/components/Label';
+import { useScheduleWorkItemLabel } from './useScheduleWorkItemLabel';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 const EntryPopupContext = React.createContext<EntryPopupProps | null>(null);
@@ -237,6 +240,8 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
   // the stale virtual occurrence id it was opened with.
   const [materializedEntryId, setMaterializedEntryId] = useState<string | null>(null);
   const { t } = useTranslation('msp/schedule');
+  const { t: tTimeEntry } = useTranslation('msp/time-entry');
+  const getWorkItemLabel = useScheduleWorkItemLabel();
   const { formatDate } = useFormatters();
 
   const endsBeforeStart = useMemo(() => {
@@ -523,7 +528,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
 
   const endTypeOptions = [
     { value: 'never', label: t('entryPopup.recurrence.endOptions.never', { defaultValue: 'Never' }) },
-    { value: 'date', label: t('entryPopup.recurrence.endOptions.date', { defaultValue: 'On Date' }) },
+    { value: 'date', label: t('entryPopup.recurrence.endOptions.date', { defaultValue: 'On date' }) },
     { value: 'count', label: t('entryPopup.recurrence.endOptions.count', { defaultValue: 'After' }) }
   ];
 
@@ -558,6 +563,12 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
       ...prev,
       [name]: name === 'scheduled_start' || name === 'scheduled_end' ? new Date(value) : value,
     }));
+  };
+
+  const handleEditWorkItem = (event?: React.MouseEvent) => {
+    event?.preventDefault();
+    event?.stopPropagation();
+    setIsEditingWorkItem(true);
   };
 
   const handleWorkItemSelect = (workItem: IWorkItem | null) => {
@@ -757,14 +768,14 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
 
     setIsProcessing(true);
     try {
-      const startDate = new Date(event.scheduled_start);
-      const endDate = new Date(event.scheduled_end);
+      // Explicit approval date and time are both interpreted as UTC.
+      const startIso = new Date(event.scheduled_start).toISOString();
 
       const result = await approveRequest({
         appointment_request_id: event.work_item_id,
         assigned_user_id: assignedTechnicianId,
-        final_date: startDate.toISOString().split('T')[0],
-        final_time: startDate.toTimeString().slice(0, 5),
+        final_date: startIso.slice(0, 10),
+        final_time: startIso.slice(11, 16),
         generate_teams_meeting: Boolean(teamsMeetingCapability?.available && generateTeamsMeeting),
       });
 
@@ -1016,14 +1027,14 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
   // what is being scheduled rather than the generic "New Entry".
   const popupTitle =
     isAppointmentRequest && appointmentRequestData && appointmentRequestData.status === 'pending'
-      ? t('entryPopup.title.appointmentRequest', { defaultValue: 'Appointment Request' })
+      ? t('entryPopup.title.appointmentRequest', { defaultValue: 'Appointment request' })
       : viewOnly || (isEditing && !canEditFields)
-        ? t('entryPopup.title.view', { defaultValue: 'View Entry' })
+        ? t('entryPopup.title.view', { defaultValue: 'View entry' })
         : event
-          ? t('entryPopup.title.edit', { defaultValue: 'Edit Entry' })
+          ? t('entryPopup.title.edit', { defaultValue: 'Edit entry' })
           : selectedWorkItem?.name
             ? t('entryPopup.title.newForWorkItem', { defaultValue: 'Schedule {{name}}', name: selectedWorkItem.name })
-            : t('entryPopup.title.new', { defaultValue: 'New Entry' });
+            : t('entryPopup.title.new', { defaultValue: 'New entry' });
 
   // The host dialog and drawer both move focus on open (to their container or
   // first control); the field a user came to edit is the title, so take focus
@@ -1130,7 +1141,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
             <AlertDescription>
               <p className="font-medium">
                 {t('entryPopup.appointmentRequest.approved.title', {
-                  defaultValue: 'Approved Appointment',
+                  defaultValue: 'Approved appointment',
                 })}
               </p>
               <p className="text-sm mt-1">
@@ -1153,7 +1164,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                   >
                     <ExternalLink className="h-4 w-4 mr-2" />
                     {t('entryPopup.appointmentRequest.approved.joinTeamsMeeting', {
-                      defaultValue: 'Join Teams Meeting',
+                      defaultValue: 'Join Teams meeting',
                     })}
                   </Button>
                   {renderOnlineMeetingArtifacts()}
@@ -1174,7 +1185,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
           return (
             <div className="mb-4 rounded border border-gray-200 bg-gray-50 p-3">
               <p className="text-sm font-semibold text-gray-700 mb-2">
-                {t('entryPopup.appointmentRequest.requesterInfo.title', { defaultValue: 'Requester Info' })}
+                {t('entryPopup.appointmentRequest.requesterInfo.title', { defaultValue: 'Requester info' })}
               </p>
               <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
                 {companyLabel && (
@@ -1230,10 +1241,10 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                 <p className="font-medium">
                   {appointmentRequestData.status === 'declined'
                     ? t('entryPopup.appointmentRequest.declined.title', {
-                        defaultValue: 'Declined Appointment Request',
+                        defaultValue: 'Declined appointment request',
                       })
                     : t('entryPopup.appointmentRequest.cancelled.title', {
-                        defaultValue: 'Cancelled Appointment Request',
+                        defaultValue: 'Cancelled appointment request',
                       })}
                 </p>
                 <p className="text-sm mt-1">
@@ -1258,7 +1269,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
             <div>
               <Label>
                 {t('entryPopup.appointmentRequest.requestedDateTimeLabel', {
-                  defaultValue: 'Requested Date & Time',
+                  defaultValue: 'Requested date & time',
                 })}
               </Label>
               <div className="text-sm bg-gray-50 p-3 rounded border">
@@ -1284,7 +1295,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                   <AlertDescription>
                     <p className="font-medium text-rose-900">
                       {t('entryPopup.appointmentRequest.pending.title', {
-                        defaultValue: 'Pending Appointment Request',
+                        defaultValue: 'Pending appointment request',
                       })}
                     </p>
                     <p className="text-sm text-rose-700 mt-1">
@@ -1299,7 +1310,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                   <UserPicker
                     id="assign-technician-request"
                     label={t('entryPopup.appointmentRequest.assignTechnicianLabel', {
-                      defaultValue: 'Assign Technician *',
+                      defaultValue: 'Assign technician *',
                     })}
                     users={users}
                     value={assignedTechnicianId}
@@ -1329,7 +1340,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                 <div>
                   <Label>
                     {t('entryPopup.appointmentRequest.scheduledDateTimeLabel', {
-                      defaultValue: 'Scheduled Date & Time',
+                      defaultValue: 'Scheduled date & time',
                     })}
                   </Label>
                   <div className="text-sm bg-gray-50 p-3 rounded border">
@@ -1375,7 +1386,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                     <div>
                       <Label htmlFor="decline-reason">
                         {t('entryPopup.appointmentRequest.declineReasonLabel', {
-                          defaultValue: 'Reason for Declining *',
+                          defaultValue: 'Reason for declining *',
                         })}
                       </Label>
                       <TextArea
@@ -1400,7 +1411,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                       >
                         <X className="h-4 w-4 mr-2" />
                         {t('entryPopup.appointmentRequest.actions.confirmDecline', {
-                          defaultValue: 'Confirm Decline',
+                          defaultValue: 'Confirm decline',
                         })}
                       </Button>
                       <Button
@@ -1433,7 +1444,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                     {!hideWorkItemRow && (
                     <div className="flex items-center justify-between gap-3">
                       <div className="min-w-0 truncate">
-                        <span className="capitalize">{selectedWorkItem.type.replace('_', ' ')}</span>
+                        <span>{getWorkItemLabel(selectedWorkItem.type)}</span>
                         <span aria-hidden="true"> · </span>
                         <span className="text-[rgb(var(--color-text-800))]">{selectedWorkItem.name}</span>
                       </div>
@@ -1455,9 +1466,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                   <div>
                     <div className="font-medium">{entryData.title}</div>
                     <div className="text-sm text-gray-500">
-                      {t('calendar.legend.types.opportunityStep', {
-                        defaultValue: 'Deal step',
-                      })}
+                      {getWorkItemLabel(entryData.work_item_type)}
                     </div>
                   </div>
                 ) : entryData.work_item_id && !ENTRY_OWNED_WORK_ITEM_TYPES.has(entryData.work_item_type) ? (
@@ -1492,16 +1501,21 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
             ) : (
               <div className="flex items-start gap-3">
                 <div className="min-w-0 flex-1">
-                  <SelectedWorkItem
-                    workItem={selectedWorkItem}
-                    onEdit={(e?: React.MouseEvent) => {
-                      if (e) {
-                        e.preventDefault();
-                        e.stopPropagation();
-                      }
-                      setIsEditingWorkItem(true);
-                    }}
-                  />
+                  {selectedWorkItem ? (
+                    <div className="flex justify-between items-center p-2">
+                      <div>
+                        <div className="font-medium">{selectedWorkItem.name}</div>
+                        <div className="text-sm text-[rgb(var(--color-text-500))]">
+                          {getWorkItemLabel(selectedWorkItem.type)}
+                        </div>
+                      </div>
+                      <Button onClick={handleEditWorkItem} variant="outline" size="sm" id="edit-work-item-button">
+                        {tTimeEntry('common.actions.change', { defaultValue: 'Change' })}
+                      </Button>
+                    </div>
+                  ) : (
+                    <SelectedWorkItem workItem={null} onEdit={handleEditWorkItem} />
+                  )}
                 </div>
                 {showDetailsButton && event && <OpenDrawerButton event={event} />}
               </div>
@@ -1561,8 +1575,8 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
               <div className="flex-1">
                 <label htmlFor="assigned_users" className="block text-sm font-medium text-gray-700 mb-1">
                   {isGroupCalendarEntry
-                    ? t('entryPopup.fields.assignedUsersOptional', { defaultValue: 'Assigned Users' })
-                    : t('entryPopup.fields.assignedUsers', { defaultValue: 'Assigned Users *' })}
+                    ? t('entryPopup.fields.assignedUsersOptional', { defaultValue: 'Assigned users' })
+                    : t('entryPopup.fields.assignedUsers', { defaultValue: 'Assigned users *' })}
                 </label>
                 <UserPicker
                   value={entryData.assigned_user_ids?.[0] || (isGroupCalendarEntry ? '' : currentUserId)}
@@ -1682,7 +1696,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                   onClick={() => window.open(entryTeamsMeeting.join_url, '_blank', 'noopener,noreferrer')}
                 >
                   <ExternalLink className="h-4 w-4 mr-2" />
-                  {t('entryPopup.teamsMeeting.join', { defaultValue: 'Join Teams Meeting' })}
+                  {t('entryPopup.teamsMeeting.join', { defaultValue: 'Join Teams meeting' })}
                 </Button>
               </div>
             ) : teamsMeetingCapability?.available && event?.is_recurring && !event.entry_id.includes('_') ? (
@@ -1742,16 +1756,13 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                 <label htmlFor="interval" className="block text-sm font-medium text-gray-700">
                   {t('entryPopup.recurrence.intervalLabel', { defaultValue: 'Interval' })}
                 </label>
-                <Input
+                <NumericInput
                   id="interval"
-                  type="number"
+                  maxDecimals={0}
                   value={recurrencePattern.interval}
-                  onChange={(e) => {
-                    const value = parseInt(e.target.value);
-                    if (value < 1 || value > 100) {
-                      // Don't update if out of range
-                      return;
-                    }
+                  onChange={(value) => {
+                    // An emptied field keeps the last number
+                    if (!value) return;
                     setRecurrencePattern(prev => {
                       if (prev === null) return null;
                       return { ...prev, interval: value };
@@ -1776,7 +1787,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
             {recurrencePattern.endDate && (
               <div>
                 <label htmlFor="endDate" className="block text-sm font-medium text-gray-700">
-                  {t('entryPopup.recurrence.endDateLabel', { defaultValue: 'End Date' })}
+                  {t('entryPopup.recurrence.endDateLabel', { defaultValue: 'End date' })}
                 </label>
                 <DatePicker
                   id="endDate"
@@ -1794,16 +1805,13 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                 <label htmlFor="count" className="block text-sm font-medium text-gray-700">
                   {t('entryPopup.recurrence.occurrencesLabel', { defaultValue: 'Occurrences' })}
                 </label>
-                <Input
+                <NumericInput
                   id="count"
-                  type="number"
+                  maxDecimals={0}
                   value={recurrencePattern.count}
-                  onChange={(e) => {
-                    const value = parseInt(e.target.value);
-                    if (value < 1 || value > 100) {
-                      // Don't update if out of range
-                      return;
-                    }
+                  onChange={(value) => {
+                    // An emptied field keeps the last number
+                    if (!value) return;
                     setRecurrencePattern(prev => {
                       if (prev === null) return null;
                       return { ...prev, count: value };
@@ -1854,7 +1862,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
             onClick={startDelete}
           >
             <Trash2 className="w-4 h-4" />
-            {t('entryPopup.actions.delete', { defaultValue: 'Delete Entry' })}
+            {t('entryPopup.actions.delete', { defaultValue: 'Delete entry' })}
           </Button>
         )}
         {/* Only show Cancel/Close button if not in a drawer, since the drawer will have its own close button */}
@@ -1873,21 +1881,12 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
             {t('entryPopup.actions.close', { defaultValue: 'Close' })}
           </Button>
         ) : (
-          <Button
-            id="save-entry-btn"
-            type="submit"
-            className={`${
-              (entryData.work_item_type === 'ad_hoc' && !entryData.title?.trim()) ||
-              !entryData.scheduled_start ||
-              !entryData.scheduled_end ||
-              (!entryData.calendar_id && entryData.assigned_user_ids.length === 0)
-                ? 'opacity-50' : ''
-            }`}
-            // Disable save only if editing AND user lacks permission to edit these fields
-            disabled={isEditing && !canEditFields}
-          >
-            {t('entryPopup.actions.save', { defaultValue: 'Save' })}
-          </Button>
+          <FormActions
+            id="schedule-entry"
+            saveId="save-entry-btn"
+            mode={isEditing ? 'edit' : 'create'}
+            saveDisabled={isEditing && !canEditFields}
+          />
         )}
       </DrawerFooter>
     </form>
@@ -1941,7 +1940,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
         isOpen={showDeleteDialog}
         onConfirm={handleDeleteConfirm}
         onClose={() => setShowDeleteDialog(false)}
-        title={t('entryPopup.delete.scopeDialog.title', { defaultValue: 'Delete Schedule Entry' })}
+        title={t('entryPopup.delete.scopeDialog.title', { defaultValue: 'Delete schedule entry' })}
         message={t('entryPopup.delete.scopeDialog.message', { defaultValue: 'Select which events to delete:' })}
         options={[
           { value: IEditScope.SINGLE, label: t('entryPopup.scopeOptions.single', { defaultValue: 'Only this event' }) },
@@ -1973,7 +1972,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
             setShowRecurrenceDialog(false);
           }
         }}
-        title={t('entryPopup.recurrence.applyDialog.title', { defaultValue: 'Apply Changes To' })}
+        title={t('entryPopup.recurrence.applyDialog.title', { defaultValue: 'Apply changes to' })}
         message={t('entryPopup.recurrence.applyDialog.message', { defaultValue: 'Select which events to update:' })}
         options={[
           { value: IEditScope.SINGLE, label: t('entryPopup.scopeOptions.single', { defaultValue: 'Only this event' }) },

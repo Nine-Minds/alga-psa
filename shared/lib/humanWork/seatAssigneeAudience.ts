@@ -46,6 +46,25 @@ export async function resolveSeatAssigneeAudience(
   return seatTechniciansOfClient(db, tenant, mine);
 }
 
+/**
+ * The client a live seat technician works for: their active assignment's active arrangement. `null` for anyone
+ * else, including a seat technician whose seat or arrangement is no longer live. Same short-circuit as
+ * `resolveSeatAssigneeAudience`: a loaded row whose `seat_reader` marker is `false` costs no statement.
+ */
+export async function liveSeatClientId(
+  db: Db,
+  tenant: string,
+  actor: InternalReaderIdentity | null | undefined
+): Promise<string | null> {
+  if (!actor) return null;
+  if (typeof actor !== 'string' && actor.seat_reader === false) return null;
+  const actorUserId = typeof actor === 'string' ? actor : actor.user_id;
+  if (!actorUserId) return null;
+  const own = await tenantDb(db, tenant).table('co_managed_seat_assignments')
+    .where({ user_id: actorUserId, state: 'active' }).first('arrangement_id');
+  return liveClientId(db, tenant, own?.arrangement_id ?? null);
+}
+
 /** The live seat technicians of one client: active assignments under that client's active arrangement. */
 export async function seatTechniciansOfClient(db: Db, tenant: string, clientId: string): Promise<string[]> {
   const scoped = tenantDb(db, tenant);

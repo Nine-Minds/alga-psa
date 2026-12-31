@@ -315,6 +315,29 @@ describe('permission catalog synchronization', () => {
     expect(statements.filter((statement) => statement.startsWith('insert') || statement.startsWith('update'))).toEqual([]);
   });
 
+  // The client-portal report permissions are the feature's visibility
+  // switch: they are provisioned so an MSP can grant them from the Client
+  // Portal permissions matrix, and granted to nobody until one does — not even
+  // the client-portal Admin, which no tenant can be without.
+  it('provisions the portal report permissions without granting them to any role', async () => {
+    const { knex, tables } = makeKnex(tenantFixture('psa'));
+    await syncPermissionCatalog(knex, TENANT, 'psa');
+
+    const reportPermissions = tables.permissions.filter((row) =>
+      ['warranty_report', 'audit_report', 'service_summary_report'].includes(row.resource as string));
+    expect(reportPermissions.map((row) => `${row.resource}:${row.action}`).sort())
+      .toEqual(['audit_report:read', 'service_summary_report:read', 'warranty_report:read']);
+    expect(reportPermissions.every((row) => row.msp === false && row.client === true)).toBe(true);
+
+    const reportPermissionIds = new Set(reportPermissions.map((row) => row.permission_id));
+    expect(tables.role_permissions.filter((grant) => reportPermissionIds.has(grant.permission_id))).toEqual([]);
+    // Re-running on an existing tenant adds no grant either.
+    const before = tables.role_permissions.length;
+    await syncPermissionCatalog(knex, TENANT, 'psa');
+    expect(tables.role_permissions).toHaveLength(before);
+    expect(tables.role_permissions.filter((grant) => reportPermissionIds.has(grant.permission_id))).toEqual([]);
+  });
+
   it('never issues a DELETE', async () => {
     const { knex, statements } = makeKnex(tenantFixture('psa'));
     await syncPermissionCatalog(knex, TENANT, 'psa');

@@ -3,7 +3,8 @@
 import { useState, useEffect } from 'react';
 import type { IStatus } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
-import { ChevronUp, ChevronDown, Plus, X, ChevronRight, Circle } from 'lucide-react';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { ChevronUp, ChevronDown, X, ChevronRight, Circle } from 'lucide-react';
 import { QuickAddStatus } from '@alga-psa/ui/components/QuickAddStatus';
 import { createTenantProjectStatus } from '../actions/projectTaskStatusActions';
 import {
@@ -161,7 +162,7 @@ export function ProjectTaskStatusSelector({
     <div className="space-y-2">
       <div className="flex justify-between items-center">
         <label className="block text-sm font-medium text-gray-700">
-          {t('settings.statuses.task_statuses_label', 'Task Statuses')} *
+          {t('settings.statuses.task_statuses_label', 'Task statuses')} *
         </label>
         {!isExpanded && (
           <Button
@@ -215,27 +216,23 @@ export function ProjectTaskStatusSelector({
             </span>
             <div className="flex gap-2">
               {unselectedStatuses.length > 0 && (
-                <Button
+                <CreateButton
                   type="button"
                   variant="ghost"
                   size="sm"
                   onClick={() => setShowAvailableList(!showAvailableList)}
                   id="toggle-available-statuses"
-                >
-                  <Plus className="w-4 h-4 mr-1" />
-                  {t('settings.statuses.add_existing', 'Add Existing')}
-                </Button>
+                  label={t('settings.statuses.add_existing', 'Add existing')}
+                />
               )}
-              <Button
+              <CreateButton
                 type="button"
                 variant="ghost"
                 size="sm"
                 onClick={() => setShowQuickAddStatus(true)}
                 id="create-new-status-button"
-              >
-                <Plus className="w-4 h-4 mr-1" />
-                {t('settings.statuses.create_new', 'Create New')}
-              </Button>
+                label={t('settings.statuses.create_new', 'New status')}
+              />
             </div>
           </div>
 
@@ -243,7 +240,7 @@ export function ProjectTaskStatusSelector({
           {showAvailableList && unselectedStatuses.length > 0 && (
             <div className="border rounded-lg p-3 bg-gray-50 space-y-2">
               <div className="text-xs font-medium text-gray-600 mb-2">
-                {t('settings.statuses.available_statuses_click_add', 'Available Statuses (click to add):')}
+                {t('settings.statuses.available_statuses_click_add', 'Available statuses (click to add):')}
               </div>
               {unselectedStatuses.map((status) => (
                 <button
@@ -356,7 +353,7 @@ export function ProjectTaskStatusSelector({
                 {t('settings.statuses.none_selected', 'No statuses selected')}
               </p>
               <p className="text-xs">
-                {t('settings.statuses.selector_none_selected_hint', 'Click "Add Existing" to select from available statuses, or "Create New" to add a new status.')}
+                {t('settings.statuses.selector_none_selected_hint', 'Click "Add existing" to select from available statuses, or "New status" to add a new status.')}
               </p>
             </div>
           )}

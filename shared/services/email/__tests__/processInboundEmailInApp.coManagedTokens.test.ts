@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { stampSenderAuth } from '../../../lib/email/__tests__/senderAuthFixtures';
 import { coManagedDeliverySeam, coManagedInboundCommentSeam, coManagedInboundOperationId } from '../../../lib/coManagedDelivery';
 
 /**
@@ -30,7 +31,10 @@ vi.mock('@alga-psa/db', () => ({
     if (['comments', 'tickets as t', 'comments as c', 'email_sending_logs', 'tickets', 'statuses', 'boards'].includes(table)) return qb(undefined);
     throw new Error(`Unexpected table in unit test: ${table}`);
   })),
-  tenantDb: (conn: any, tenant: string) => ({ table: (table: string) => conn(table).where({ tenant }) }),
+  tenantDb: (conn: any, tenant: string) => ({
+    table: (table: string) => conn(table).where({ tenant }),
+    tenantJoin: (builder: any) => builder,
+  }),
 }));
 vi.mock('../../../workflow/actions/emailWorkflowActions', () => ({
   parseEmailReplyBody: async () => ({ sanitizedText: 'the reply', sanitizedHtml: undefined, confidence: 1, strategy: 'plain', appliedHeuristics: [], warnings: [], tokens: parsed.tokens }),
@@ -38,11 +42,11 @@ vi.mock('../../../workflow/actions/emailWorkflowActions', () => ({
   findTicketByEmailThread: (...a: unknown[]) => findTicketByEmailThreadMock(...a),
   resolveInboundTicketDefaults: async () => null, resolveEffectiveInboundTicketDefaults: async () => null,
   findContactByEmail: (...a: unknown[]) => findContactByEmailMock(...a), findInboundEmailDomainMapping: async () => null, createContactForInboundSender: async () => null,
-  findValidClientPrimaryContactId: async () => null, findEmailProviderMailboxAddress: async () => 'support@example.com',
+  findValidClientPrimaryContactId: async () => null, findInboundEmailProviderMailbox: async () => ({ address: 'support@example.com', conversationReplyAcceptedAt: null }),
   upsertTicketWatchListRecipients: (...a: unknown[]) => upsertTicketWatchListRecipientsMock(...a), createTicketFromEmail: async () => ({ ticket_id: 'new', ticket_number: 'T' }),
   createCommentFromEmail: (...a: unknown[]) => createCommentFromEmailMock(...a), processEmailAttachment: async () => ({ success: true }),
 }));
-vi.mock('../processInboundEmailArtifacts', () => ({ processInboundEmailArtifactsBestEffort: async () => undefined }));
+vi.mock('../processInboundEmailArtifacts', () => ({ canArchiveOriginalEmail: async () => false, processInboundEmailArtifactsBestEffort: async () => undefined }));
 // Every co-managed refusal must reach the single quarantine surfacing call (alga-2026-0003119).
 const surfaceQuarantineMock = vi.fn(async (..._args: unknown[]) => undefined);
 vi.mock('../inboundQuarantine', async (importOriginal) => ({
@@ -62,11 +66,11 @@ let admission: any;
 const admitSpy = vi.fn(async () => admission);
 
 function email(overrides: Record<string, unknown> = {}) {
-  return {
+  return stampSenderAuth({
     id: 'msg-1', provider: 'google', providerId: 'p1', tenant: 'tenant-1', receivedAt: '2026-10-30T00:00:00.000Z',
     from: { email: 'Agent@MSP.test', name: 'Agent' }, to: [{ email: 'support@example.com' }], subject: 'Re: ticket', body: { text: 'the reply' },
     attachments: [], headers: { 'authentication-results': 'mx; spf=pass smtp.mailfrom=msp.test' }, inReplyTo: '<thread@x>', ...overrides,
-  } as any;
+  } as any);
 }
 async function inbound(token: string, overrides: Record<string, unknown> = {}, options: Record<string, unknown> = {}) {
   parsed.tokens = { conversationToken: token };

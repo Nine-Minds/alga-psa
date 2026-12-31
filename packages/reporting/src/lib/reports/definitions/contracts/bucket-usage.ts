@@ -5,7 +5,7 @@ import { ReportDefinition } from '../../core/types';
 
 export const contractBucketUsageReport: ReportDefinition = {
   id: 'contracts.bucket_usage',
-  name: 'Contract Bucket Hours Utilization Report',
+  name: 'Contract bucket hours utilization report',
   description: 'Monitor bucket hours usage and identify overage situations',
   category: 'billing',
   version: '1.0.0',
@@ -18,7 +18,7 @@ export const contractBucketUsageReport: ReportDefinition = {
   metrics: [
     {
       id: 'bucket_contracts_count',
-      name: 'Bucket-Type Contracts',
+      name: 'Bucket-type contracts',
       description: 'Count of active bucket/time-based contracts',
       type: 'count',
       query: {
@@ -38,7 +38,7 @@ export const contractBucketUsageReport: ReportDefinition = {
 
     {
       id: 'total_allocated_minutes',
-      name: 'Total Allocated Minutes',
+      name: 'Total allocated minutes',
       description: 'Sum of all allocated bucket minutes across active bucket pools',
       type: 'sum',
       query: {
@@ -69,7 +69,7 @@ export const contractBucketUsageReport: ReportDefinition = {
 
     {
       id: 'total_used_minutes',
-      name: 'Total Used Minutes',
+      name: 'Total used minutes',
       description: 'Sum of weighted bucket minutes used across active pools',
       type: 'sum',
       query: {
@@ -108,7 +108,7 @@ export const contractBucketUsageReport: ReportDefinition = {
 
     {
       id: 'overage_minutes',
-      name: 'Total Overage Minutes',
+      name: 'Total overage minutes',
       description: 'Sum of weighted minutes exceeding allocated buckets',
       type: 'sum',
       query: {
@@ -147,7 +147,7 @@ export const contractBucketUsageReport: ReportDefinition = {
 
     {
       id: 'contracts_in_overage',
-      name: 'Contracts in Overage',
+      name: 'Contracts in overage',
       description: 'Count of bucket pools currently in overage status',
       type: 'count',
       query: {

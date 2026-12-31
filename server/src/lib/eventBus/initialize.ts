@@ -3,6 +3,8 @@ import logger from '@alga-psa/core/logger';
 import { getEventBus } from './index';
 import { registerInternalNotificationHook } from '@alga-psa/notifications/actions';
 import { triggerPushForNotification } from '../pushNotifications/pushNotificationDispatcher';
+import { isEnterpriseEdition } from '../features';
+import { startOutlookWeekStartRecovery, stopOutlookWeekStartRecovery } from '../jobs/outlookWeekStartRecovery';
 
 export async function initializeEventBus(): Promise<void> {
   try {
@@ -20,6 +22,7 @@ export async function initializeEventBus(): Promise<void> {
 
     // Ensure event bus is initialized so subscriber handlers are registered
     await getEventBus().initialize();
+    if (isEnterpriseEdition()) startOutlookWeekStartRecovery();
 
     // Register SIGTERM handler for graceful shutdown
     process.on('SIGTERM', () => cleanupEventBus());
@@ -34,7 +37,7 @@ export async function initializeEventBus(): Promise<void> {
 export async function cleanupEventBus(): Promise<void> {
   try {
     logger.info('Shutting down event bus subscribers');
-    // Currently no long-lived subscriber resources to dispose.
+    stopOutlookWeekStartRecovery();
     logger.info('Event bus cleanup completed successfully');
   } catch (error) {
     logger.error('Failed to cleanup event bus:', error);

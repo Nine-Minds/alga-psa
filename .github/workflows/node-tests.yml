@@ -163,7 +163,7 @@ jobs:
 
   node-workflow-complete:
     name: Node workflow execution gate
-    if: always()
+    if: ${{ !cancelled() }}
     needs: [browser-discovery, node-tooling, appliance]
     runs-on: ubuntu-latest
     timeout-minutes: 10

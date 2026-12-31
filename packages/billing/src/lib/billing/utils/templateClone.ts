@@ -6,6 +6,9 @@ import { tenantDb } from '@alga-psa/db';
 import type { IContractTemplateLine } from '@alga-psa/types';
 import { cloneTemplateLinePools, cloneTemplateLinePrepaidBlock, cloneTemplateServiceFixedConfig } from '@alga-psa/shared/billingClients/templateClone';
 import { legacyCloneAmountReader, type ResolvedTemplateAmounts } from '@alga-psa/shared/billingClients/templateAmounts';
+import { assertBundledServiceRatesAreBilled } from '@alga-psa/shared/billingClients/bundledServiceRateRule';
+import { clearClonedBundleCatalogSnapshots } from '@alga-psa/shared/billingClients/clonedBundleCatalogSnapshots';
+import { DEFAULT_HOURLY_MINUTES } from '../../../constants/billing';
 
 // LEVERAGE: pattern template-clone-substrate — older, divergent template->contract clone. The faithful one is cloneTemplateLineToContract in packages/billing/src/repositories/contractLineRepository.ts (alga-2026-0002371).
 interface CloneTemplateOptions {
@@ -99,6 +102,10 @@ export async function cloneTemplateContractLine(
         updated_at: trx.fn.now()
       });
   }
+
+  await clearClonedBundleCatalogSnapshots(trx, tenant, contractLineId);
+  // Judged against the line rate just written.
+  await assertBundledServiceRatesAreBilled(trx, tenant, contractLineId);
 
   return { appliedCustomRate };
 }
@@ -391,8 +398,8 @@ async function cloneHourlyConfig(
     .insert({
       tenant,
       config_id: targetConfigId,
-      minimum_billable_time: hourlyConfig?.minimum_billable_time ?? 15,
-      round_up_to_nearest: hourlyConfig?.round_up_to_nearest ?? 15,
+      minimum_billable_time: hourlyConfig?.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
+      round_up_to_nearest: hourlyConfig?.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
       enable_overtime: Boolean(hourlyConfig?.enable_overtime),
       overtime_rate: memberOvertimeRate,
       overtime_threshold: hourlyConfig?.overtime_threshold ?? null,
@@ -403,8 +410,8 @@ async function cloneHourlyConfig(
     })
     .onConflict(['tenant', 'config_id'])
     .merge({
-      minimum_billable_time: hourlyConfig?.minimum_billable_time ?? 15,
-      round_up_to_nearest: hourlyConfig?.round_up_to_nearest ?? 15,
+      minimum_billable_time: hourlyConfig?.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
+      round_up_to_nearest: hourlyConfig?.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
       enable_overtime: Boolean(hourlyConfig?.enable_overtime),
       overtime_rate: memberOvertimeRate,
       overtime_threshold: hourlyConfig?.overtime_threshold ?? null,
@@ -418,8 +425,8 @@ async function cloneHourlyConfig(
       tenant,
       config_id: targetConfigId,
       hourly_rate: memberRate ?? 0,
-      minimum_billable_time: hourlyConfig?.minimum_billable_time ?? 15,
-      round_up_to_nearest: hourlyConfig?.round_up_to_nearest ?? 15,
+      minimum_billable_time: hourlyConfig?.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
+      round_up_to_nearest: hourlyConfig?.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
       created_at: trx.fn.now(),
       updated_at: trx.fn.now(),
     })

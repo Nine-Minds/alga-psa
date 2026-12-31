@@ -1,9 +1,16 @@
 import type { Knex } from 'knex';
+import type { IUser } from '@alga-psa/types';
 import { tenantDb, getConnection, registerAfterCommit } from '@alga-psa/db';
+import { withCurrentWriteOrigin } from '@alga-psa/db/writeOrigin';
+import { hasPermission } from '@alga-psa/authorization/rbac';
+import { createProjectActionDecider } from '@alga-psa/authorization/projectRecordAuthorization';
 import { randomUUID } from 'node:crypto';
 import { resolveTicketEventActor, scrubLegacyTicketIdActor, ticketEventActorFields } from '@alga-psa/event-schemas';
 import { canReadTicket, canWriteTicket } from '@alga-psa/authorization/portal/ticketAccess.server';
-import { COMMENT_UPLOAD_URL_PATTERN, admitInternalReaderAudienceSql, isKnownStaffReader } from './commentAudience';
+import { COMMENT_UPLOAD_URL_PATTERN, admitCommentAudienceReader, resolveCommentAudienceForRead, admitInternalReaderAudienceSql, isKnownStaffReader, mainStreamCommentSql, mainStreamThreadSql } from './commentAudience';
+import { retainedCommentAuthorLabel } from './tickets/retainedCommentAuthor';
+import { isContentAudienceVisible } from './contentAudience';
+import { resolveContactBoardRestriction } from '../models/contactGroupMembership';
 
 type Connection = Knex | Knex.Transaction;
 
@@ -13,6 +20,8 @@ type CommentPublisher = (event: any, options?: { eventId: string; strict: boolea
 export interface CommentAuthorSource {
   contact_id?: string | null;
   user_id?: string | null;
+  actor_display_name?: string | null;
+  actor_organization_name?: string | null;
   metadata?: unknown;
 }
 
@@ -37,6 +46,10 @@ export async function resolveCommentAuthorDisplay(conn: Connection, tenant: stri
     const name = user ? `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim() : '';
     if (name) return name;
   }
+  // A retained writer (an imported comment's original author) has neither a
+  // user nor a contact; the attribution carried on the row names them.
+  const retained = retainedCommentAuthorLabel(comment);
+  if (retained) return retained;
   const email = commentEmailMetadata(comment.metadata);
   for (const key of ['fromName', 'fromAddress', 'matchedAddress'] as const) {
     const value = email?.[key];
@@ -55,16 +68,27 @@ export async function persistCommentPublication(trx: Knex.Transaction, event: an
   const eventId = comment.scheduled_publish_event_id || randomUUID();
   await db.table('comments').where({ comment_id: commentId }).update({
     scheduled_publish_event_id: eventId,
-    comment_publication_payload: comment.comment_publication_payload || JSON.stringify({ ...event.payload, commentId }),
+    comment_publication_payload: comment.comment_publication_payload || JSON.stringify(withCurrentWriteOrigin({ ...event.payload, commentId })),
   });
   if (publish) registerAfterCommit(trx, async () => {
     await dispatchCommentPublication(await getConnection(tenantId), tenantId, commentId, publish);
   }, `comment-publication:${commentId}`);
 }
 
+/**
+ * What a scheduled comment stores for the job that publishes it: the whole event where the thread
+ * is labelled, otherwise only the origin of this write. The rest is then built at publish time.
+ */
+export function scheduledCommentPublicationColumns(payload: object = {}): { comment_publication_payload?: string } {
+  const stored = withCurrentWriteOrigin(payload);
+  return Object.keys(stored).length > 0 ? { comment_publication_payload: JSON.stringify(stored) } : {};
+}
+
 export async function dispatchCommentPublication(conn: Connection, tenant: string, commentId: string, publish: CommentPublisher): Promise<void> {
   const db = tenantDb(conn, tenant);
+  // A named conversation never publishes a ticket comment event.
   const comment = await db.table('comments').where({ comment_id: commentId, publish_state: 'published' })
+    .whereRaw('?', [mainStreamCommentSql(conn as Knex, 'comments')])
     .whereNull('deleted_at').whereNull('scheduled_publish_dispatched_at').first();
   if (!comment?.scheduled_publish_event_id || !comment.comment_publication_payload) return;
   // Intents persisted before ticket events stopped using the ticket id as the actor
@@ -91,25 +115,36 @@ export async function dispatchCommentPublication(conn: Connection, tenant: strin
     .whereNull('scheduled_publish_dispatched_at').update({ scheduled_publish_dispatched_at: conn.fn.now() });
 }
 
-/** Apply before DISTINCT, pagination and counts; other document associations cannot bypass this gate. */
-export function applyPublicCommentAttachmentFilter(query: Knex.QueryBuilder, conn: Connection, tenant: string, userId: string, alias = 'd') {
+/** The boards a portal user's contact groups limit them to; null = not limited, empty = no board. */
+export async function resolvePortalUserBoardRestriction(conn: Connection, tenant: string, userId: string): Promise<string[] | null> {
+  const db = tenantDb(conn, tenant);
+  const query = db.table('users as u');
+  db.tenantJoin(query, 'contacts as c', 'c.contact_name_id', 'u.contact_id');
+  const contact = await query.where('u.user_id', userId).first('c.contact_name_id', 'c.client_id') as
+    { contact_name_id: string; client_id: string | null } | undefined;
+  return contact ? resolveContactBoardRestriction(conn, tenant, contact) : [];
+}
+
+/**
+ * Apply before DISTINCT, pagination and counts; other document associations cannot bypass this gate.
+ * `boardIds` comes from `resolvePortalUserBoardRestriction`: resolved up front so the filter carries a
+ * literal list instead of one more correlated subquery for Citus to push down.
+ */
+export function applyPublicCommentAttachmentFilter(query: Knex.QueryBuilder, conn: Connection, tenant: string, userId: string, boardIds: string[] | null, alias = 'd') {
   const db = tenantDb(conn, tenant);
   const managed = db.table('ticket_comment_attachments as ca').select('ca.attachment_id')
     .whereRaw('?? = ??', ['ca.document_id', `${alias}.document_id`]);
   const publicRows = managed.clone().where('ca.state', 'attached');
   db.tenantJoin(publicRows, 'comments as cc', 'cc.comment_id', 'ca.comment_id');
   db.tenantJoin(publicRows, 'comment_threads as ct', 'ct.thread_id', 'cc.thread_id');
+  publicRows.whereRaw('?', [mainStreamThreadSql(conn as Knex, 'ct')]);
   db.tenantJoin(publicRows, 'tickets as tk', 'tk.ticket_id', 'ca.ticket_id');
   db.tenantJoin(publicRows, 'contacts as cp', 'cp.client_id', 'tk.client_id');
   db.tenantJoin(publicRows, 'users as cu', 'cu.contact_id', 'cp.contact_name_id');
   publicRows.whereRaw('?? = ??', ['cc.ticket_id', 'ca.ticket_id']).whereRaw('?? = ??', ['ct.ticket_id', 'ca.ticket_id'])
     .where({ 'cc.publish_state': 'published', 'cc.is_internal': false, 'ct.is_internal': false,
       'cu.user_id': userId, 'cu.user_type': 'client', 'cu.is_inactive': false }).whereNull('cc.deleted_at');
-  const boards = db.table('client_portal_visibility_groups as vg').select('vg.group_id')
-    .whereRaw('?? = ??', ['vg.group_id', 'cp.portal_visibility_group_id']).whereRaw('?? = ??', ['vg.client_id', 'cp.client_id']);
-  db.tenantJoin(boards, 'client_portal_visibility_group_boards as vb', 'vb.group_id', 'vg.group_id');
-  boards.whereRaw('?? = ??', ['vb.board_id', 'tk.board_id']);
-  publicRows.where(builder => builder.whereNull('cp.portal_visibility_group_id').orWhereExists(boards));
+  if (boardIds !== null) publicRows.whereIn('tk.board_id', boardIds);
   return query.where(builder => builder.whereNotExists(managed).orWhereExists(publicRows));
 }
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
@@ -133,7 +168,8 @@ export async function isPublicAttachmentComment(conn: Connection, tenant: string
   const db = tenantDb(conn, tenant);
   const comment = await db.table('comments').where({ comment_id: commentId, ticket_id: ticketId }).first();
   if (!comment || comment.deleted_at || comment.is_internal || comment.publish_state !== 'published') return false;
-  const thread = await db.table('comment_threads').where({ thread_id: comment.thread_id, ticket_id: ticketId }).first();
+  const thread = await db.table('comment_threads').where({ thread_id: comment.thread_id, ticket_id: ticketId })
+    .whereRaw('?', [mainStreamThreadSql(conn as Knex, 'comment_threads')]).first();
   return Boolean(thread && !thread.is_internal);
 }
 
@@ -162,8 +198,12 @@ export async function reconcileCommentAttachments(trx: Connection, tenant: strin
         throw new Error('Attachment draft is expired or belongs to another user');
       }
       await db.table('ticket_comment_attachments').where({ attachment_id: row.attachment_id }).update({ comment_id: commentId, state: 'attached' });
+      await db.table('comment_attachment_drafts').where({ entity_type: 'ticket', entity_id: row.ticket_id, document_id: row.document_id })
+        .update({ comment_id: commentId, state: 'attached' });
     } else if (row.comment_id === commentId) {
       await db.table('ticket_comment_attachments').where({ attachment_id: row.attachment_id }).update({ state: 'removed' });
+      await db.table('comment_attachment_drafts').where({ entity_type: 'ticket', entity_id: row.ticket_id, document_id: row.document_id })
+        .update({ state: 'removed' });
     }
   }
 }
@@ -179,6 +219,44 @@ export type AttachmentReader = string | { user_id: string; user_type?: string; s
 export async function canReadCommentAttachment(conn: Connection, tenant: string, reader: AttachmentReader, documentId: string, ticketAccess?: Map<string, Promise<boolean>>): Promise<boolean> {
   const userId = typeof reader === 'string' ? reader : reader.user_id;
   const db = tenantDb(conn, tenant);
+  const scopedDraft = await db.table('comment_attachment_drafts').where({ document_id: documentId }).first();
+  if (scopedDraft?.entity_type === 'project_task') {
+    if (scopedDraft.state === 'draft') {
+      return scopedDraft.created_by === userId && new Date(scopedDraft.expires_at).getTime() > Date.now();
+    }
+    if (scopedDraft.state !== 'attached' || !scopedDraft.comment_id) return false;
+    const comment = await db.table('project_task_comments as c')
+      .where({ 'c.task_comment_id': scopedDraft.comment_id, 'c.task_id': scopedDraft.entity_id })
+      .whereNull('c.deleted_at')
+      .first('c.task_comment_id', 'c.thread_id');
+    if (!comment) return false;
+    const thread = await db.table('comment_threads').where({ thread_id: comment.thread_id, project_task_id: scopedDraft.entity_id })
+      .whereNull('ticket_id').first('collaboration_audience', 'is_internal');
+    if (!thread) return false;
+    const user = await db.table('users').where({ user_id: userId }).first();
+    if (!user) return false;
+    const readerAudience = await admitCommentAudienceReader(conn, tenant, {
+      userId,
+      userType: user.user_type,
+      seatReader: user.seat_reader,
+    });
+    if (!readerAudience) return false;
+    const task = await db.table('project_tasks as pt')
+      .where({ 'pt.task_id': scopedDraft.entity_id })
+      .modify(query => db.tenantJoin(query, 'project_phases as pp', 'pt.phase_id', 'pp.phase_id'))
+      .modify(query => db.tenantJoin(query, 'projects as p', 'pp.project_id', 'p.project_id'))
+      .first('p.project_id', 'p.client_id', 'p.assigned_to');
+    if (!task) return false;
+    const authorizationUser = typeof reader === 'string'
+      ? null
+      : { ...user, ...reader, tenant, user_id: userId, user_type: user.user_type } as IUser;
+    if (!authorizationUser || !await hasPermission(authorizationUser, 'project_task', 'read', conn)) return false;
+    // LEVERAGE: pattern project-record-read — Project task comment reads and document retrieval must make the same parent-project decision.
+    const decideProject = await createProjectActionDecider(conn, tenant, authorizationUser, 'read');
+    if (!(await decideProject(task)).allowed) return false;
+    const audience = resolveCommentAudienceForRead(thread);
+    return isContentAudienceVisible(audience, { tenant, clientId: task.client_id }, readerAudience);
+  }
   const row = await db.table('ticket_comment_attachments').where({ document_id: documentId }).first();
   if (!row) {
     // No attachment row: an ordinary Documents upload keeps its original policy, except that an
@@ -207,6 +285,7 @@ export async function canReadCommentAttachment(conn: Connection, tenant: string,
   // `null` for an internal user means the row just read says no seat assignment binds them: staff.
   const audience = user?.user_type === 'internal' ? admitInternalReaderAudienceSql(conn, tenant, user) : null;
   const comment = await db.table('comments').where({ comment_id: row.comment_id, ticket_id: row.ticket_id })
+    .whereRaw('?', [mainStreamCommentSql(conn as Knex, 'comments')])
     .first('comments.*', ...(audience ? [
       conn.raw('(?) as audience_visible', [audience.commentVisible('comments.comment_id')]),
       // Every owner, not only this row's comment: the same rule the activity list applies.
@@ -217,18 +296,42 @@ export async function canReadCommentAttachment(conn: Connection, tenant: string,
   return user?.user_type === 'internal' || await isPublicAttachmentComment(conn, tenant, row.comment_id, row.ticket_id);
 }
 
-export async function listPublishedCommentAttachments(conn: Connection, tenant: string, ticketId: string, commentId: string) {
-  if (!await isPublicAttachmentComment(conn, tenant, commentId, ticketId)) return [];
+function commentAttachmentRows(conn: Connection, tenant: string, ticketId: string, commentId: string) {
   const db = tenantDb(conn, tenant);
   const query = db.table('ticket_comment_attachments as a').where({ 'a.ticket_id': ticketId, 'a.comment_id': commentId, 'a.state': 'attached' });
   db.tenantJoin(query, 'documents as d', 'a.document_id', 'd.document_id');
   return query.select('d.document_id', 'd.file_id', 'd.document_name', 'd.mime_type', 'd.file_size').orderBy('a.attachment_id');
 }
 
+export async function listPublishedCommentAttachments(conn: Connection, tenant: string, ticketId: string, commentId: string) {
+  if (!await isPublicAttachmentComment(conn, tenant, commentId, ticketId)) return [];
+  return commentAttachmentRows(conn, tenant, ticketId, commentId);
+}
+
+/**
+ * The attached files of one comment for a mail recipient the caller has already admitted to that
+ * comment's audience. A public comment lists exactly what `listPublishedCommentAttachments` does;
+ * an internal note lists its files only for an internal reader, because staff who are sent the
+ * note are sent its files. Drafts and removed rows are never listed either way.
+ */
+export async function listAudienceCommentAttachments(
+  conn: Connection, tenant: string, ticketId: string, commentId: string, options: { internalReader?: boolean } = {},
+) {
+  if (!options.internalReader) return listPublishedCommentAttachments(conn, tenant, ticketId, commentId);
+  const comment = await tenantDb(conn, tenant).table('comments').where({ comment_id: commentId, ticket_id: ticketId })
+    .whereRaw('?', [mainStreamCommentSql(conn as Knex, 'comments')]).first();
+  if (!comment || comment.deleted_at || comment.publish_state !== 'published') return [];
+  return commentAttachmentRows(conn, tenant, ticketId, commentId);
+}
+
 /** Tombstone abandoned uploads; leave documents, associations and shared storage intact. */
 export async function expireCommentAttachmentDrafts(conn: Connection, tenant: string): Promise<number> {
-  return tenantDb(conn, tenant).table('ticket_comment_attachments')
+  const legacyCount = await tenantDb(conn, tenant).table('ticket_comment_attachments')
     .where({ state: 'draft' }).where('expires_at', '<=', new Date()).update({ state: 'removed' });
+  await tenantDb(conn, tenant).table('comment_attachment_drafts')
+    .whereIn('entity_type', ['ticket', 'project_task']).where({ state: 'draft' })
+    .where('expires_at', '<=', new Date()).update({ state: 'removed' });
+  return legacyCount;
 }
 
 export async function filterReadableCommentAttachments<T extends { document_id: string }>(conn: Connection, tenant: string, reader: AttachmentReader, documents: T[]): Promise<T[]> {
@@ -239,5 +342,11 @@ export async function filterReadableCommentAttachments<T extends { document_id: 
 
 export async function withdrawCommentAttachments(conn: Connection, tenant: string, commentId: string) {
   if (!conn.isTransaction) throw new Error('Attachment withdrawal requires the comment transaction');
-  await tenantDb(conn, tenant).table('ticket_comment_attachments').where({ comment_id: commentId }).update({ state: 'removed' });
+  const db = tenantDb(conn, tenant);
+  const withdrawn = await db.table('ticket_comment_attachments').where({ comment_id: commentId })
+    .update({ state: 'removed' }).returning('document_id');
+  if (!withdrawn.length) return;
+
+  await db.table('comment_attachment_drafts').where({ entity_type: 'ticket' })
+    .whereIn('document_id', withdrawn.map(row => row.document_id)).update({ state: 'removed' });
 }

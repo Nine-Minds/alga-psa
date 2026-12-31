@@ -9,7 +9,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('msp.test.collab.title', { defaultValue: 'Collaboration Test' }),
+    title: t('msp.test.collab.title', { defaultValue: 'Collaboration test' }),
   };
 }
 

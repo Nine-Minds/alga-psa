@@ -242,6 +242,19 @@ describe('uploadDocument', () => {
     expect(documentAssociationCreateMock).not.toHaveBeenCalled();
   });
 
+  it('rejects a comment attachment before upload when the user cannot write to project tasks', async () => {
+    hasPermissionMock.mockImplementation(async (_user, resource) => resource !== 'project_task');
+    const formData = new FormData();
+    formData.set('file', new File(['image'], 'example.png', { type: 'image/png' }));
+    formData.set('commentAttachmentDraft', 'true');
+
+    const result = await documentActions.uploadDocument(formData, { userId: 'user-1', projectTaskId: 'task-42' });
+
+    expect(result).toMatchObject({ success: false });
+    expect(uploadFileMock).not.toHaveBeenCalled();
+    expect(knexStub.inserts).toHaveLength(0);
+  });
+
   it('keeps the existing thumbnail reference when updateDocument receives a client supplied reference', async () => {
     const existingDocument = {
       tenant: 'tenant-123',

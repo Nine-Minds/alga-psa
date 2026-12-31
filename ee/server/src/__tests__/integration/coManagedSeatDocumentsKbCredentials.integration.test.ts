@@ -46,6 +46,9 @@ vi.mock('@alga-psa/auth', async (importOriginal) => ({
   getSession: async () => null,
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+// Parent-document checks use the dependency-free RBAC entry point. Keep coarse
+// grants stubbed here too, while exercising the real ticket and document kernel.
+vi.mock('@alga-psa/authorization/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
 vi.mock('@alga-psa/auth/lib/knowledgeBasePermissions', () => ({
   canReadKnowledgeBase: vi.fn(async () => true),
   canReadPublishedKnowledgeBase: vi.fn(async () => true),

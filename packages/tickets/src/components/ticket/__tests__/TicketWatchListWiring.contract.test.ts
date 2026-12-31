@@ -18,7 +18,7 @@ describe('ticket watch-list picker wiring contract', () => {
       'allContactsForWatchListLoading={allContactsForWatchListLoading}'
     );
     expect(ticketDetailsSource).toContain(
-      'onLoadAllContactsForWatchList={handleLoadAllContactsForWatchList}'
+      'onLoadAllContactsForWatchList={capabilities.watchListAllContacts ? handleLoadAllContactsForWatchList : undefined}'
     );
 
     expect(ticketPropertiesSource).toContain('internalUsers={availableAgents}');

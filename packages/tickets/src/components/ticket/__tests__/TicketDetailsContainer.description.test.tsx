@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { TFunction } from 'i18next';
 import { persistTicketDescriptionUpdate } from '../ticketDescriptionUpdate';
 
 describe('persistTicketDescriptionUpdate', () => {
@@ -9,6 +10,7 @@ describe('persistTicketDescriptionUpdate', () => {
     success: vi.fn(),
   };
   const handleError = vi.fn();
+  const t = ((key: string, english: string) => `${key}: ${english}`) as unknown as TFunction;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -24,10 +26,11 @@ describe('persistTicketDescriptionUpdate', () => {
       updateTicket,
       toastApi,
       handleError,
+      t,
     });
 
     expect(result).toBe(false);
-    expect(toastApi.error).toHaveBeenCalledWith('You must be logged in to update the description');
+    expect(toastApi.error).toHaveBeenCalledWith('messages.updateDescriptionAuthRequired: You must be logged in to update the description');
     expect(updateTicket).not.toHaveBeenCalled();
   });
 
@@ -44,6 +47,7 @@ describe('persistTicketDescriptionUpdate', () => {
       updateTicket,
       toastApi,
       handleError,
+      t,
     });
 
     expect(result).toBe(true);
@@ -61,7 +65,7 @@ describe('persistTicketDescriptionUpdate', () => {
     expect(updateTicket.mock.calls[0][1]).not.toHaveProperty('updated_by');
     expect(setSubmitting).toHaveBeenNthCalledWith(1, true);
     expect(setSubmitting).toHaveBeenLastCalledWith(false);
-    expect(toastApi.success).toHaveBeenCalledWith('Description updated successfully');
+    expect(toastApi.success).toHaveBeenCalledWith('messages.descriptionUpdated: Description updated successfully');
   });
 
   it('routes description update failures through shared error handling', async () => {
@@ -77,10 +81,11 @@ describe('persistTicketDescriptionUpdate', () => {
       updateTicket,
       toastApi,
       handleError,
+      t,
     });
 
     expect(result).toBe(false);
-    expect(handleError).toHaveBeenCalledWith(error, 'Failed to update description');
+    expect(handleError).toHaveBeenCalledWith(error, 'messages.updateDescriptionFailed: Failed to update description');
     expect(setSubmitting).toHaveBeenNthCalledWith(1, true);
     expect(setSubmitting).toHaveBeenLastCalledWith(false);
   });

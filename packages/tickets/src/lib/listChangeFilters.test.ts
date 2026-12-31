@@ -44,7 +44,7 @@ describe('ticket list live change classification', () => {
     expect(matchesTicketListChange({ ...base, boardId: null, categoryIds: [] }, { boardId: 'no-board' })).toBe(true);
     expect(matchesTicketListChange(base, { boardId: 'no-board' })).toBe(false);
     expect(matchesTicketListChange({ ...base, categoryIds: [] }, { categoryId: 'all' })).toBe(true);
-    expect(matchesTicketListChange({ ...base, categoryIds: [] }, { categoryIds: ['no-category', 'category-a'] })).toBe(true);
+    expect(matchesTicketListChange({ ...base, categoryIds: [] }, { categoryIds: ['no-category', 'category-a'] })).toBe(null);
     expect(matchesTicketListChange({ ...base, categoryIds: ['category-a'] }, { excludeCategoryIds: ['no-category'] })).toBe(true);
   });
 

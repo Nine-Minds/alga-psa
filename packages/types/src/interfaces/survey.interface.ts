@@ -2,6 +2,7 @@
 // These should remain frontend-friendly to avoid leaking database column naming conventions.
 
 export interface SurveyDashboardFilters {
+  timeZone?: string;
   startDate?: string;
   endDate?: string;
   clientId?: string;
@@ -43,6 +44,17 @@ export interface SurveyIssueSummary {
   assignedAgentName: string | null;
 }
 
+/**
+ * One answer of a designed response form, already rendered as text against the
+ * version that was answered. A response from before the designer carries none,
+ * and its rating and comment columns say everything it said.
+ */
+export interface SurveyAnswerSummary {
+  key: string;
+  label: string;
+  value: string;
+}
+
 export interface SurveyResponseListItem {
   responseId: string;
   ticketId: string | null;
@@ -55,6 +67,8 @@ export interface SurveyResponseListItem {
   comment: string | null;
   submittedAt: string;
   technicianName: string | null;
+  /** Every answer the designed form collected, beyond the score and comment. */
+  answers?: SurveyAnswerSummary[];
 }
 
 export interface SurveyResponsePage {
@@ -63,6 +77,22 @@ export interface SurveyResponsePage {
   page: number;
   pageSize: number;
   hasMore: boolean;
+}
+
+export interface SurveyQuestionDistributionOption {
+  value: string;
+  label: string;
+  count: number;
+  percentage: number;
+}
+
+/** How a choice question was answered across a template's published versions. */
+export interface SurveyQuestionDistribution {
+  key: string;
+  label: string;
+  type: string;
+  totalAnswers: number;
+  options: SurveyQuestionDistributionOption[];
 }
 
 export interface SurveyDashboardData {
@@ -81,6 +111,23 @@ export interface SurveyClientSatisfactionSummary {
   lastResponseAt: string | null;
   responseRate: number | null;
   trend: SurveyTrendPoint[];
+}
+
+/**
+ * One client's satisfaction inside a reporting window, with the all-time
+ * average alongside it for context. Period-bounded counterpart of
+ * {@link SurveyClientSatisfactionSummary}.
+ */
+/** Period and all-time ratings are normalized to five points using each response’s stored scale. */
+export interface SurveyClientPeriodSummary {
+  clientId: string;
+  periodAverageRating: number | null;
+  periodResponseCount: number;
+  periodInvitationCount: number;
+  /** Invitations sent in the period that were answered by its end, as a percentage. */
+  periodResponseRate: number | null;
+  allTimeAverageRating: number | null;
+  allTimeResponseCount: number;
 }
 
 export interface SurveyTicketSatisfactionSummary {

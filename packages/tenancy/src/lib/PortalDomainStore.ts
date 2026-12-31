@@ -2,6 +2,7 @@
  * Worker-safe portal-domain persistence: no dependency on `@alga-psa/auth`.
  * The auth-wrapped current-tenant helpers live in `./PortalDomainModel`.
  */
+import { computeCanonicalHost } from '@alga-psa/core/deploymentUrls';
 import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 
@@ -109,24 +110,7 @@ export function normalizeHostname(hostname: string): string {
   return hostname.trim().toLowerCase();
 }
 
-export function computeCanonicalHost(tenantId: string): string {
-  const safeTenantId = tenantId.trim();
-  const prefix = safeTenantId.slice(0, 7) || safeTenantId;
-
-  const nextAuthUrl = process.env.NEXTAUTH_URL;
-  if (!nextAuthUrl) {
-    return `${prefix}.portal.algapsa.com`;
-  }
-
-  try {
-    const url = new URL(nextAuthUrl);
-    const baseDomain = url.hostname;
-    return `${prefix}.portal.${baseDomain}`;
-  } catch (error) {
-    console.warn('Failed to parse NEXTAUTH_URL for portal domain:', error);
-    return `${prefix}.portal.algapsa.com`;
-  }
-}
+export { computeCanonicalHost };
 
 function coerceLastCheckedAt(_knex: Knex, value: Date | string | null): Date | Knex.Raw | null {
   if (value === null) {

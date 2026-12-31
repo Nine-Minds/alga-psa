@@ -1,6 +1,6 @@
 /* @vitest-environment jsdom */
 /**
- * Notification filters are inline in the card (category, priority, date range, clear), in
+ * Notification filters are inline in the card (category, priority, date range, Reset), in
  * preview AND full mode, and there is no filter dialog or header Filter/Reset button.
  */
 import React from 'react';
@@ -13,10 +13,15 @@ const mocks = vi.hoisted(() => ({
   fetchNotificationActivitiesPaged: vi.fn(),
 }));
 
-vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams('') }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('next-auth/react', () => ({ useSession: () => ({ data: { user: { tenant: 't', id: 'u' } } }) }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({ t: (_k: string, o: any) => o?.defaultValue ?? _k }),
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10) }),
+  useOptionalI18n: () => null,
 }));
 vi.mock('@alga-psa/user-activities/actions', () => ({
   fetchNotificationActivities: mocks.fetchNotificationActivities,
@@ -43,14 +48,14 @@ vi.mock('@alga-psa/ui/components/CustomTabs', () => ({
 }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   default: ({ id, value, onValueChange, options }: any) => (
-    <select id={id} value={value} onChange={(e) => onValueChange(e.target.value)}>
+    <select id={id} value={value ?? 'all'} onChange={(e) => onValueChange(e.target.value)}>
       {options.map((o: any) => <option key={o.value} value={o.value}>{o.label}</option>)}
     </select>
   ),
 }));
-vi.mock('@alga-psa/ui/components/DateRangePicker', () => ({
-  StringDateRangePicker: ({ id, onChange }: any) => (
-    <button id={id} onClick={() => onChange({ from: '2026-01-02', to: '2026-01-05' })} />
+vi.mock('@alga-psa/ui/components/DatePicker', () => ({
+  DatePicker: ({ id, onChange }: any) => (
+    <input id={id} onChange={(e) => onChange(new Date(`${e.target.value}T00:00:00`))} />
   ),
 }));
 
@@ -59,6 +64,7 @@ import { NotificationsSection } from './NotificationsSection';
 const lastFilters = (fn: any) => fn.mock.calls.at(-1)![0];
 
 beforeEach(() => {
+  window.history.replaceState(null, '', '/msp/user-activities');
   mocks.fetchNotificationActivities.mockReset().mockResolvedValue([]);
   mocks.fetchNotificationActivitiesPaged.mockReset().mockResolvedValue({ activities: [], total: 0 });
 });
@@ -73,28 +79,32 @@ describe('NotificationsSection inline filters', () => {
     expect(container.querySelector('#reset-notification-filters-button')).toBeNull();
   });
 
-  it('shows the priority chips in preview mode and writes priority', async () => {
+  it('shows the priority filter in preview mode and writes priority', async () => {
     const { container } = render(<NotificationsSection />);
     await waitFor(() => expect(mocks.fetchNotificationActivities).toHaveBeenCalled());
-    fireEvent.click(container.querySelector('#notification-priority-filter-high')!);
+    fireEvent.change(container.querySelector('#notification-activities-filter-priority')!, { target: { value: 'high' } });
     await waitFor(() => expect(lastFilters(mocks.fetchNotificationActivities)).toMatchObject({ priority: [ActivityPriority.HIGH], isClosed: false }));
-    fireEvent.click(container.querySelector('#notification-priority-filter-all')!);
+    fireEvent.change(container.querySelector('#notification-activities-filter-priority')!, { target: { value: 'all' } });
     await waitFor(() => expect(lastFilters(mocks.fetchNotificationActivities).priority).toBeUndefined());
   });
 
   it('writes the category into search', async () => {
     const { container } = render(<NotificationsSection />);
     await waitFor(() => expect(mocks.fetchNotificationActivities).toHaveBeenCalled());
-    fireEvent.change(container.querySelector('#notification-category-select')!, { target: { value: 'invoices' } });
+    fireEvent.change(container.querySelector('#notification-activities-filter-category')!, { target: { value: 'invoices' } });
     await waitFor(() => expect(lastFilters(mocks.fetchNotificationActivities)).toMatchObject({ search: 'invoices' }));
+    expect(window.location.search).toBe('?notifications.category=invoices');
   });
 
-  it('writes the date range, and the clear control removes every inline filter but keeps the tab state', async () => {
+  it('writes the date range, and Reset removes every inline filter but keeps the tab state', async () => {
     const { container } = render(<NotificationsSection fullMode />);
     await waitFor(() => expect(mocks.fetchNotificationActivitiesPaged).toHaveBeenCalled());
-    expect(container.querySelector('#clear-notification-filters-button')).toBeNull();
+    const reset = () => container.querySelector('#notification-activities-reset') as HTMLButtonElement;
+    expect(reset().disabled).toBe(true);
 
-    fireEvent.click(container.querySelector('#notification-date-range')!);
+    fireEvent.click(container.querySelector('#notification-activities-filter-period')!);
+    fireEvent.change(document.getElementById('notification-activities-filter-period-from')!, { target: { value: '2026-01-02' } });
+    fireEvent.change(document.getElementById('notification-activities-filter-period-to')!, { target: { value: '2026-01-05' } });
     await waitFor(() =>
       expect(lastFilters(mocks.fetchNotificationActivitiesPaged)).toMatchObject({
         dateRangeStart: '2026-01-02T00:00:00.000Z',
@@ -102,7 +112,7 @@ describe('NotificationsSection inline filters', () => {
       })
     );
 
-    await act(async () => { fireEvent.click(container.querySelector('#clear-notification-filters-button')!); });
+    await act(async () => { fireEvent.click(reset()); });
     await waitFor(() => {
       const f = lastFilters(mocks.fetchNotificationActivitiesPaged);
       expect(f.dateRangeStart).toBeUndefined();

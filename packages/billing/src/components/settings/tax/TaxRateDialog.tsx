@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
@@ -131,8 +132,8 @@ export function TaxRateDialog({ isOpen, region, rate, onClose, onSaved }: TaxRat
       onClose={onClose}
       id="tax-rate-dialog"
       title={isEditing
-        ? t('taxRates.dialog.editTitle', { defaultValue: 'Edit Tax Rate' })
-        : t('taxRates.dialog.addTitle', { defaultValue: 'Add New Tax Rate' })}
+        ? t('taxRates.dialog.editTitle', { defaultValue: 'Edit tax rate' })
+        : t('taxRates.dialog.addTitle', { defaultValue: 'Add new tax rate' })}
       footer={(
         <div className="flex justify-end space-x-2">
           <Button id="cancel-tax-rate-button" type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
@@ -145,8 +146,8 @@ export function TaxRateDialog({ isOpen, region, rate, onClose, onSaved }: TaxRat
             onClick={() => (document.getElementById('tax-rate-form') as HTMLFormElement | null)?.requestSubmit()}
           >
             {isEditing
-              ? t('taxRates.actions.update', { defaultValue: 'Update Tax Rate' })
-              : t('taxRates.actions.add', { defaultValue: 'Add Tax Rate' })}
+              ? t('taxRates.actions.update', { defaultValue: 'Update tax rate' })
+              : t('taxRates.actions.add', { defaultValue: 'Add tax rate' })}
           </Button>
         </div>
       )}
@@ -185,15 +186,14 @@ export function TaxRateDialog({ isOpen, region, rate, onClose, onSaved }: TaxRat
             )}
             <div>
               <Label htmlFor="tax-rate-percentage-field">
-                {t('taxRates.dialog.fields.percentage', { defaultValue: 'Tax Percentage *' })}
+                {t('taxRates.dialog.fields.percentage', { defaultValue: 'Tax percentage *' })}
               </Label>
-              <Input
+              <NumericInput
                 id="tax-rate-percentage-field"
-                type="number"
-                value={draft.tax_percentage ?? ''}
-                onChange={(e) => update({ tax_percentage: e.target.value === '' ? undefined : parseFloat(e.target.value) })}
-                placeholder={t('taxRates.dialog.placeholders.percentage', { defaultValue: 'Enter percentage' })}
                 className={hasAttemptedSubmit && missing.percentage ? 'border-red-500' : ''}
+                maxDecimals={4}
+                value={draft.tax_percentage}
+                onChange={(percentage) => update({ tax_percentage: percentage })}
               />
             </div>
             <div>
@@ -208,12 +208,12 @@ export function TaxRateDialog({ isOpen, region, rate, onClose, onSaved }: TaxRat
             </div>
             <div>
               <Label htmlFor="tax-rate-start-date-field">
-                {t('taxRates.dialog.fields.startDate', { defaultValue: 'Start Date *' })}
+                {t('taxRates.dialog.fields.startDate', { defaultValue: 'Start date *' })}
               </Label>
               <DatePicker
                 id="tax-rate-start-date-field"
-                label={t('taxRates.dialog.fields.startDate', { defaultValue: 'Start Date *' })}
-                placeholder={t('taxRates.dialog.fields.startDate', { defaultValue: 'Start Date *' })}
+                label={t('taxRates.dialog.fields.startDate', { defaultValue: 'Start date *' })}
+                placeholder={t('taxRates.dialog.fields.startDate', { defaultValue: 'Start date *' })}
                 clearable
                 value={dateFromString(draft.start_date || '')}
                 onChange={(date) => update({ start_date: dateToString(date) })}
@@ -222,12 +222,12 @@ export function TaxRateDialog({ isOpen, region, rate, onClose, onSaved }: TaxRat
             </div>
             <div>
               <Label htmlFor="tax-rate-end-date-field">
-                {t('taxRates.dialog.fields.endDate', { defaultValue: 'End Date (Optional)' })}
+                {t('taxRates.dialog.fields.endDate', { defaultValue: 'End date (optional)' })}
               </Label>
               <DatePicker
                 id="tax-rate-end-date-field"
-                label={t('taxRates.dialog.fields.endDate', { defaultValue: 'End Date (Optional)' })}
-                placeholder={t('taxRates.dialog.fields.endDate', { defaultValue: 'End Date (Optional)' })}
+                label={t('taxRates.dialog.fields.endDate', { defaultValue: 'End date (optional)' })}
+                placeholder={t('taxRates.dialog.fields.endDate', { defaultValue: 'End date (optional)' })}
                 clearable
                 className="w-full"
                 value={dateFromString(draft.end_date || '')}

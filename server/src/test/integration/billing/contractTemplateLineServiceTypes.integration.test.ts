@@ -195,7 +195,7 @@ describe('contract template lines: hourly, usage and bucket service management',
       id: serviceTypeId,
       tenant: tenantId,
       name: `Template Service Types ${serviceTypeId.slice(0, 6)}`,
-      order_number: Math.floor(Math.random() * 1_000_000),
+      order_number: Math.floor(Math.random() * 2_000_000_000),
       created_at: db.fn.now(),
       updated_at: db.fn.now(),
     });
@@ -327,7 +327,7 @@ describe('contract template lines: hourly, usage and bucket service management',
     expect(await typeConfigRow('contract_template_line_service_hourly_config', configId)).toBeUndefined();
   }, 60_000);
 
-  it('keeps a Fixed template add writing only the base rows', async () => {
+  it('records a Fixed template add as a bundle service by default', async () => {
     const templateLineId = await insertTemplateLine('Fixed');
     const serviceId = await insertService({
       name: 'Managed Bundle',
@@ -342,8 +342,12 @@ describe('contract template lines: hourly, usage and bucket service management',
     expect(config.configuration_type).toBe('Fixed');
     // Fixed members are quantity-based, unlike hourly and usage ones.
     expect(Number(config.quantity)).toBe(2);
-    // This path stores no per-type fixed row; the member rate carries the price.
-    expect(await typeConfigRow('contract_template_line_service_fixed_config', configId)).toBeUndefined();
+    // The fixed row states the basis; a bundle member's rate stays on the configuration.
+    expect(await typeConfigRow('contract_template_line_service_fixed_config', configId)).toMatchObject({
+      pricing_basis: 'bundle',
+      base_rate: null,
+    });
+    expect(Number(config.custom_rate)).toBe(50000);
     expect(await typeConfigRow('contract_template_line_service_hourly_config', configId)).toBeUndefined();
     expect(await typeConfigRow('contract_template_line_service_usage_config', configId)).toBeUndefined();
   }, 60_000);

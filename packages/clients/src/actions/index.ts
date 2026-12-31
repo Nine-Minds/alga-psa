@@ -9,13 +9,18 @@
 // Re-export all client actions as legacy aliases
 // These will be gradually migrated to client-specific implementations
 export * from './clientActions';
+export { loadClientsPage, loadClientListPage } from './clientListPageActions';
+export { loadContactsPage, exportContactsList } from './contactListPageActions';
 export * from './clientLifecycleActions';
 export * from './clientLocationActions';
 export * from './clientLocaleActions';
 export * from './clientTaxRateActions';
 export * from './clientBillingProfileActions';
+export * from './algapayBillingProfileActions';
+export * from './clientBillingSetupBundleActions';
 export * from './portalBillingProfileAccessActions';
 export * from './billingProfileContactActions';
+export * from './invoiceCopyRecipientActions';
 export * from './clientMergeActions';
 export * from './clientContractLineActions';
 export * from './clientContractActions';
@@ -25,6 +30,7 @@ export * from './clientNameAliasActions';
 export * from './inboundTicketDestinationActions';
 export * from './countryActions';
 export * from './contact-actions';
+export * from './contactGroupActions';
 export * from './interactionActions';
 export * from './interactionTypeActions';
 export * from './onlineMeetingActions';
@@ -36,6 +42,8 @@ export {
   getContactsByClient,
   searchContactListIds,
   getAllContacts,
+  getContactsListPage,
+  getContactListOutput,
   findContactByEmailAddress,
   createOrFindContactByEmail,
 } from './queryActions';
@@ -53,3 +61,4 @@ export * from './clientTicketStatsActions';
 // - clientTaxRateActions.ts (replaces clientTaxRateActions.ts)
 // - clientContractLineActions.ts (replaces clientContractLineActions.ts)
 // - clientContractActions.ts (replaces clientContractActions.ts)
+export { getQuickAddContactBootstrap } from './contactBootstrapActions';

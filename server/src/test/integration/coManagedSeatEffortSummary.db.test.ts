@@ -14,7 +14,6 @@ import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 
-const flag = vi.hoisted(() => ({ on: true }));
 const conn = vi.hoisted(() => ({ db: null as any }));
 // Capability resolvers read through the admin connection: point it at this suite's database.
 vi.mock('@alga-psa/db', async (importOriginal) => ({ ...(await importOriginal<any>()), getAdminConnection: async () => conn.db }));
@@ -26,7 +25,6 @@ import { resolveTicketSeatContext } from '@alga-psa/shared/lib/humanWork/ticketS
 import { resolveSeatAssigneeAudience } from '@alga-psa/shared/lib/humanWork/seatAssigneeAudience';
 import { resolveSeatEffortSummary, SEAT_MSP_EFFORT_VISIBLE_SETTING } from '@alga-psa/shared/lib/humanWork/seatEffortSummary';
 import '@alga-psa/co-managed/seatCapability';
-import { registerFeatureFlagChecker } from '../../../../packages/core/src/lib/features';
 import { clearCapabilityCache } from '../../../../packages/core/src/capability/testing';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
@@ -84,9 +82,8 @@ describeDb('seat effort summary is projected to the viewer on the server (T037)'
 
   beforeAll(async () => {
     process.env.CAPABILITY_CACHE_TTL_MS = '0';
-    // The release flag provider is the stand-in; the capability gate and the seat resolvers are real.
-    registerFeatureFlagChecker(async () => flag.on);
-    flag.on = true;
+    // Nothing stands in for the gate: the capability engine, its entitlement resolver and the seat
+    // resolvers are all real, and the kill switch is the only seam.
     db = await createTestDbConnection({ databaseName: 's28_effort_summary_test' });
     conn.db = db;
   }, 600_000);
@@ -130,7 +127,7 @@ describeDb('seat effort summary is projected to the viewer on the server (T037)'
     }
   });
 
-  it('has no summary without an arrangement or while the release flag is off', async () => {
+  it('has no summary without an arrangement or while the kill switch is closed', async () => {
     const w = await world();
     const otherClient = await createClient(db, w.tenant, `No seats ${randomUUID().slice(0, 8)}`);
     const loadedUsers = await db('users').where({ tenant: w.tenant, user_type: 'internal' }).select('user_id', 'user_type', 'seat_reader');
@@ -138,12 +135,14 @@ describeDb('seat effort summary is projected to the viewer on the server (T037)'
     const noArrangement = await resolveTicketSeatContext(db, w.tenant, readerRow, otherClient, null, loadedUsers);
     expect(await resolveSeatEffortSummary(db, w.tenant, { seatTicket: noArrangement, userId: w.msp, ticketId: w.ticketId, clientId: otherClient })).toBeNull();
 
-    flag.on = false;
+    process.env.FORCE_CAPABILITIES = 'co-managed-seat:off';
     clearCapabilityCache();
     try {
-      // Release flag off: the tenant still participates (history survives), but nothing user-visible is projected to anyone.
+      // Kill switch closed: the arrangement and the entries survive, but nothing is projected to anyone.
+      // (A tenant that participates while the gate no longer admits it is covered, statement-free, in
+      // shared/lib/humanWork/__tests__/seatEffortSummary.test.ts.)
       expect(await load(w, w.msp)).toBeNull();
       expect(await load(w, w.techA)).toBeNull();
-    } finally { flag.on = true; clearCapabilityCache(); }
+    } finally { delete process.env.FORCE_CAPABILITIES; clearCapabilityCache(); }
   });
 });

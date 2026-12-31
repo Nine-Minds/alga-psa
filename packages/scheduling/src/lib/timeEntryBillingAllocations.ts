@@ -35,6 +35,8 @@ export interface ReconcileTimeEntryBillingAllocationsInput {
   resultingEntry: ITimeEntry | null;
   oldEntrySpan: OldEntrySpan | null | undefined;
   oldDuration: number;
+  /** Pre-resolved client ID for `resultingEntry`'s work item when already loaded in the same transaction. */
+  preloadedNewClientId?: string | null;
 }
 
 export interface TimeEntryBillingAllocationsResult {
@@ -97,7 +99,9 @@ export async function reconcileTimeEntryBillingAllocations(
 
   // New side: apply the saved entry's burn when it resolves to a pool.
   let newClientId: string | null = null;
-  if (resultingEntry?.work_item_id && resultingEntry.work_item_type) {
+  if (input.preloadedNewClientId !== undefined) {
+    newClientId = input.preloadedNewClientId;
+  } else if (resultingEntry?.work_item_id && resultingEntry.work_item_type) {
     newClientId = await getClientIdForWorkItem(trx, tenant, resultingEntry.work_item_id as string, resultingEntry.work_item_type as string);
   }
   if (newClientId) {

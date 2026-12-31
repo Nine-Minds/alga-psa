@@ -24,6 +24,8 @@ const { getTemplate: authNoAccountFound } = require('../../migrations/utils/temp
 const { getTemplate: ticketCreated } = require('../../migrations/utils/templates/email/tickets/ticketCreated.cjs');
 const { getTemplate: ticketBoardCreated } = require('../../migrations/utils/templates/email/tickets/ticketBoardCreated.cjs');
 const { getTemplate: ticketBoardStatusEntered } = require('../../migrations/utils/templates/email/tickets/ticketBoardStatusEntered.cjs');
+const { getTemplate: ticketBoardCustomerReply } = require('../../migrations/utils/templates/email/tickets/ticketBoardCustomerReply.cjs');
+const { getTemplate: ticketBoardUnassignedEscalation } = require('../../migrations/utils/templates/email/tickets/ticketBoardUnassignedEscalation.cjs');
 const { getTemplate: ticketCreatedClient } = require('../../migrations/utils/templates/email/tickets/ticketCreatedClient.cjs');
 const { getTemplate: ticketAssigned } = require('../../migrations/utils/templates/email/tickets/ticketAssigned.cjs');
 const { getTemplate: ticketUpdated } = require('../../migrations/utils/templates/email/tickets/ticketUpdated.cjs');
@@ -77,6 +79,9 @@ const { getTemplate: slaWarning } = require('../../migrations/utils/templates/em
 const { getTemplate: slaBreach } = require('../../migrations/utils/templates/email/sla/slaBreach.cjs');
 const { getTemplate: slaEscalation } = require('../../migrations/utils/templates/email/sla/slaEscalation.cjs');
 
+// System
+const { getTemplate: userMentioned } = require('../../migrations/utils/templates/email/system/userMentioned.cjs');
+
 // ── Collect all template getters ──────────────────────────────────
 const TEMPLATE_GETTERS = [
   authPasswordReset,
@@ -88,6 +93,8 @@ const TEMPLATE_GETTERS = [
   ticketCreatedClient,
   ticketBoardCreated,
   ticketBoardStatusEntered,
+  ticketBoardCustomerReply,
+  ticketBoardUnassignedEscalation,
   ticketAssigned,
   ticketUpdated,
   ticketUpdatedClient,
@@ -125,6 +132,7 @@ const TEMPLATE_GETTERS = [
   slaWarning,
   slaBreach,
   slaEscalation,
+  userMentioned,
 ];
 
 exports.TEMPLATE_GETTERS = TEMPLATE_GETTERS;

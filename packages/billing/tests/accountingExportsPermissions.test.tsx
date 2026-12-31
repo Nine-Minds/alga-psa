@@ -26,6 +26,14 @@ const actions = vi.hoisted(() => ({
   connections: vi.fn(),
 }));
 
+// Without an i18next instance `t` is a new function on every render, and the tab reloads whenever `t` changes.
+const translate = vi.hoisted(() => (key: string, options?: Record<string, unknown>) =>
+  String(options?.defaultValue ?? key).replace(/\{\{(\w+)\}\}/g, (match, name: string) => String(options?.[name] ?? match)));
+vi.mock('@alga-psa/ui/lib/i18n/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/ui/lib/i18n/client')>()),
+  useTranslation: () => ({ t: translate }),
+}));
+
 vi.mock('@alga-psa/auth/hooks/useAccountingCapabilities', () => ({
   useAccountingCapabilities: () => capabilitiesState.current,
 }));
@@ -130,9 +138,9 @@ describe('Accounting Exports permission presentation', () => {
 
     expect(await screen.findByText('batch-1')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Execute' })).toBeEnabled();
-    const newExport = screen.getByRole('button', { name: 'New Export' });
+    const newExport = screen.getByRole('button', { name: 'New export' });
     expect(newExport).toBeEnabled();
     fireEvent.click(newExport);
-    expect(await screen.findByRole('button', { name: 'Create Batch' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Create batch' })).toBeEnabled();
   });
 });

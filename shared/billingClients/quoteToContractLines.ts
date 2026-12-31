@@ -33,6 +33,7 @@ import { resolveEffectiveTimeZone, tenantDb } from '@alga-psa/db';
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import type { IQuoteItem } from '@alga-psa/types';
 import { resolveFixedMemberRatePair } from './fixedMemberRate';
+import { resolveConvertedRecurringLineCadence } from './convertedRecurringLineCadence';
 
 export type ContractLineType = 'Fixed' | 'Hourly' | 'Usage';
 
@@ -257,10 +258,18 @@ export async function insertQuoteContractLines(
     recurringItems: IQuoteItem[];
     contractId: string;
     billingFrequency: string;
+    clientBillingCycle: string | null;
     nowIso: string;
   }
 ): Promise<QuoteContractLinesResult> {
-  const { recurringItems, contractId, billingFrequency, nowIso } = params;
+  const { recurringItems, contractId, billingFrequency, clientBillingCycle, nowIso } = params;
+  // Resolve all items before writing any rows. Matching siblings keep the client's
+  // windows; divergent supported frequencies keep their quoted contract schedule.
+  const convertedCadences = recurringItems.map((item) => resolveConvertedRecurringLineCadence({
+    quotedBillingFrequency: item.billing_frequency || billingFrequency,
+    quoteItemName: item.description || item.quote_item_id,
+    clientBillingCycle,
+  }));
   const productServiceIds = await resolveProductServiceIds(knexOrTrx, tenant, recurringItems);
   const categoryByServiceId = await resolveServiceCategoryIds(knexOrTrx, tenant, recurringItems);
   const mappings: ContractLineMapping[] = recurringItems.map((item) => {
@@ -281,7 +290,7 @@ export async function insertQuoteContractLines(
       contract_id: contractId,
       contract_line_name: item.service_name || item.description,
       description: item.description,
-      billing_frequency: item.billing_frequency || billingFrequency,
+      ...convertedCadences[index],
       is_custom: true,
       contract_line_type: contractLineType,
       billing_timing: getContractLineBillingTiming(item),

@@ -1,5 +1,6 @@
 import type { ZodTypeAny } from 'zod';
 import { ApiOpenApiRegistry, zOpenApi } from '../registry';
+import { LINE_BILLING_PROFILE_DESCRIPTION } from '../../schemas/contractLineSchemas';
 
 /**
  * Real metadata for assorted single-endpoint public resources that were
@@ -170,7 +171,7 @@ export function registerPublicResourcesV1Routes(
   registry.registerRoute({
     method: 'get', path: '/api/v1/company-contract-lines',
     summary: 'List company contract lines (deprecated)',
-    description: `Lists client contract lines (contract_lines joined to client contracts), with filters and pagination. ${ccLineDeprecation}`,
+    description: `Lists client contract lines (contract_lines joined to client contracts), with filters and pagination. Requires billing:read. ${ccLineDeprecation}`,
     tags: ['Contract Lines'], security: [{ ApiKeyAuth: [] }],
     request: { query: registry.registerSchema('CompanyContractLineListQuery', zOpenApi.object({
       page: zOpenApi.number().int().min(1).optional(),
@@ -185,13 +186,15 @@ export function registerPublicResourcesV1Routes(
   registry.registerRoute({
     method: 'post', path: '/api/v1/company-contract-lines',
     summary: 'Assign contract line to client (deprecated)',
-    description: `Assigns a contract line to a client by cloning a template line into the client contract. ${ccLineDeprecation}`,
+    description: `Assigns a contract line to a client by cloning a template line into the client contract. A template line that invoices on the client billing schedule at a frequency other than the billing cycle it would bill on requires divergent_frequency_resolution; without it the request is refused (400). Requires billing:create. ${ccLineDeprecation}`,
     tags: ['Contract Lines'], security: [{ ApiKeyAuth: [] }],
     request: { body: { schema: registry.registerSchema('CompanyContractLineBody', zOpenApi.object({
       client_id: zOpenApi.string().guid(),
       contract_line_id: zOpenApi.string().guid(),
       client_contract_id: zOpenApi.string().guid().optional(),
       custom_rate: zOpenApi.number().optional(),
+      divergent_frequency_resolution: zOpenApi.enum(['contract-cadence', 'client-period']).optional(),
+      billing_profile_id: zOpenApi.string().guid().nullable().optional().describe(LINE_BILLING_PROFILE_DESCRIPTION),
     })) } },
     responses: { 201: { description: 'Assignment created.', schema: Success }, ...stdErrs() },
     extensions: { 'x-tenant-scoped': true, 'x-deprecated': true, 'x-replaced-by': '/api/v1/client-contract-lines' },
@@ -200,10 +203,19 @@ export function registerPublicResourcesV1Routes(
   registry.registerRoute({
     method: 'delete', path: '/api/v1/company-contract-lines/{id}',
     summary: 'Unassign contract line (deprecated)',
-    description: `Deactivates a client-owned contract line by id. ${ccLineDeprecation}`,
+    description: `A contract line can be removed on and after the date it is invoiced through, once every service period with a fee that has ended is invoiced; an invoice of any status counts, so delete a draft first to remove a line it bills ahead. To remove a line without invoicing its finished periods, send discard_unbilled_periods=true: their fees are given up for good. The line is deactivated, not deleted, and later invoices leave it out, including approved time and usage already assigned to the line and not yet invoiced: Billing > Automatic Invoices lists that work as not billed until the line is active again. Prepaid hours already paid for on the line stay usable: they cover work on its services that no active contract line covers, until they are used up or expire. Removing a line that is already inactive answers 204 and changes nothing. Requires billing:delete. ${ccLineDeprecation}`,
     tags: ['Contract Lines'], security: [{ ApiKeyAuth: [] }],
-    request: { params: registry.registerSchema('CompanyContractLineIdParam', zOpenApi.object({ id: zOpenApi.string().guid() })) },
-    responses: { 204: { description: 'Unassigned.', emptyBody: true }, ...stdErrs({ 404: 'Not found.' }) },
+    request: {
+      params: registry.registerSchema('CompanyContractLineIdParam', zOpenApi.object({ id: zOpenApi.string().guid() })),
+      query: registry.registerSchema('CompanyContractLineRemoveQuery', zOpenApi.object({
+        discard_unbilled_periods: zOpenApi.enum(['true', 'false']).optional()
+          .describe('true removes the line without invoicing its finished service periods. Their fees are given up for good.'),
+      })),
+    },
+    responses: {
+      204: { description: 'Unassigned.', emptyBody: true },
+      ...stdErrs({ 404: 'Not found.', 409: 'Nothing was changed. error.details.reason is INVOICED_THROUGH (the line is invoiced through error.details.date), UNBILLED_PERIODS (service periods with a fee that ended by error.details.date are not invoiced), ACTIVE_BUCKET_USAGE (its bucket of hours has usage in a period that ends on error.details.date) or SHARED_BY_ASSIGNMENTS (its contract has more than one active assignment for this client).' }),
+    },
     extensions: { 'x-tenant-scoped': true, 'x-deprecated': true, 'x-replaced-by': '/api/v1/client-contract-lines' },
     edition: 'both',
   });

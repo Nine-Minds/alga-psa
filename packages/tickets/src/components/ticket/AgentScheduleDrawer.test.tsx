@@ -11,6 +11,7 @@ describe('AgentScheduleDrawer', () => {
       renderAgentSchedule: (agentId: string) => <div data-testid={`calendar-${agentId}`} />,
       launchTimeEntry: vi.fn(),
       launchScheduleEntry: vi.fn(),
+      renderCommentTimeLog: () => null,
       fetchTimeEntriesForTicket: vi.fn(),
       deleteTimeEntry: vi.fn(),
     };
@@ -30,6 +31,7 @@ describe('AgentScheduleDrawer', () => {
       renderAgentSchedule,
       launchTimeEntry: vi.fn(),
       launchScheduleEntry: vi.fn(),
+      renderCommentTimeLog: () => null,
       fetchTimeEntriesForTicket: vi.fn(),
       deleteTimeEntry: vi.fn(),
     };

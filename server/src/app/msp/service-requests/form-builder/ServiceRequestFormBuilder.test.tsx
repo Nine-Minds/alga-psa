@@ -13,6 +13,12 @@ const actions = vi.hoisted(() => ({
   updateFormBehaviorConfig: vi.fn().mockResolvedValue({}),
 }));
 
+// S41: the builder and the mapping editor read `asset-checkout`; these specs run with it off (the default).
+const mockAssetCheckoutFlag = vi.hoisted(() => ({ enabled: false }));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: mockAssetCheckoutFlag.enabled, loading: false, error: null, resolved: true }),
+}));
+
 vi.mock('../actions', () => ({
   replaceServiceRequestFormSchemaAction: actions.replaceSchema,
   validateServiceRequestDefinitionForPublishAction: actions.validateForPublish,
@@ -278,6 +284,40 @@ describe('Form Studio adding and saving', () => {
       'needs_laptop',
       'laptop_model',
     ]);
+  });
+});
+
+describe('Form Studio Equipment field (S41, asset-checkout)', () => {
+  afterEach(() => {
+    mockAssetCheckoutFlag.enabled = false;
+  });
+
+  it('does not offer the Equipment element while asset-checkout is off', () => {
+    renderBuilder();
+    expect(document.getElementById('service-request-form-builder-add-email')).not.toBeNull();
+    expect(document.getElementById('service-request-form-builder-add-equipment')).toBeNull();
+  });
+
+  it('offers it, and adds it, while asset-checkout is on', async () => {
+    mockAssetCheckoutFlag.enabled = true;
+    const user = userEvent.setup();
+    renderBuilder();
+    await user.click(canvasElement('full_name'));
+    await user.click(document.getElementById('service-request-form-builder-add-equipment')!);
+
+    await waitFor(() => expect(actions.replaceSchema).toHaveBeenCalled(), { timeout: 3000 });
+    const [, fields] = actions.replaceSchema.mock.calls.at(-1)!;
+    expect((fields as Array<{ key: string; type: string }>).find((field) => field.type === 'equipment')).toMatchObject({
+      key: 'equipment',
+      type: 'equipment',
+    });
+  });
+
+  it('keeps editing a form that already holds an Equipment field with the flag off', () => {
+    renderBuilder({
+      initialSchema: { fields: [{ key: 'laptop', type: 'equipment', label: 'Laptop', required: true }] },
+    });
+    expect(canvasElement('laptop')).not.toBeNull();
   });
 });
 

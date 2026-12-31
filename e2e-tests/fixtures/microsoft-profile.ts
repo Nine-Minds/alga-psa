@@ -26,4 +26,7 @@ export async function createMicrosoftProfile(page: Page, input: {
   }
   await dialog.locator('#microsoft-profile-save').click();
   await expect(dialog).toBeHidden();
+  // The dialog closes before the list reloads; the reload moves the controls
+  // below it, which would strand an already-open select outside the viewport.
+  await expect(page.getByText(input.name, { exact: true }).first()).toBeVisible();
 }

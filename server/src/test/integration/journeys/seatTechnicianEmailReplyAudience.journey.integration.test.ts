@@ -10,6 +10,7 @@ import smtpSink, { type CapturedEmail } from '@alga-psa/emulator-smtp-sink';
 import { TenantEmailService } from '@alga-psa/email';
 import { changeThreadAudience, commentAudienceSql } from '@alga-psa/shared/lib/commentAudience';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
+import { stampSenderAuth } from '@alga-psa/shared/lib/email/__tests__/senderAuthFixtures';
 
 // S33 (T043): a seat technician answers a ticket notification by email.
 //
@@ -309,7 +310,7 @@ describe('journey: a seat technician replies by email to a ticket notification',
     return processInboundEmailInApp({
       tenantId,
       providerId,
-      emailData: {
+      emailData: stampSenderAuth({
         id: `<seat-reply-${uuidv4().slice(0, 8)}@${domain}>`,
         provider: 'google', providerId, tenant: tenantId, receivedAt: new Date().toISOString(),
         from: { email: from, name: 'Seat Technician' },
@@ -321,7 +322,7 @@ describe('journey: a seat technician replies by email to a ticket notification',
         subject: `Re: [Ticket #${ticket.ticketNumber}] ${ticket.title}`,
         // Their mail client quotes the notification under the reply, token footer and all.
         body: { text: `${text}\n\n${notification.message.text.split('\n').map((line) => `> ${line}`).join('\n')}` },
-      } as any,
+      } as any),
     });
   }
 
