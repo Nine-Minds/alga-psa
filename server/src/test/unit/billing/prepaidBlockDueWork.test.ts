@@ -40,6 +40,7 @@ function queryBuilder() {
     whereIn: vi.fn().mockReturnThis(),
     whereNotIn: vi.fn().mockReturnThis(),
     whereNull: vi.fn().mockReturnThis(),
+    whereNotNull: vi.fn().mockReturnThis(),
     orderBy: vi.fn().mockReturnThis(),
     select: vi.fn().mockResolvedValue([issuance]),
     first: vi.fn(),
@@ -70,6 +71,7 @@ function arrangePeriod(billingCycle: 'monthly' | 'annually') {
   mocks.table.mockImplementation((table: string) => {
     if (table === 'contract_line_block_issuances as iss') return issuances;
     if (table === 'recurring_service_periods as rsp') return periods;
+    if (table === 'client_billing_profiles') { const profiles = queryBuilder(); profiles.select.mockResolvedValue([]); return profiles; }
     throw new Error(`Unexpected table: ${table}`);
   });
   return { period, periods, issuances };
