@@ -1,8 +1,9 @@
 import { isClientUserType, isMspPrincipalUserType } from '@alga-psa/types';
 import type { IUser, IRole, IPermission, IRoleWithPermissions } from '@alga-psa/types';
 import User from '@alga-psa/db/models/user';
-import { createTenantKnex, runWithTenant } from '@alga-psa/db';
+import { createTenantKnex, runWithTenant, requireTenantId } from '@alga-psa/db';
 import type { Knex } from 'knex';
+import { billingAreaFenceAllows, type BillingAreaPermissionOptions } from './bundles/billingAreaFence';
 
 export class Role implements IRole {
   role_id: string;
@@ -66,25 +67,19 @@ export async function hasPermission(
   user: Pick<IUser, 'user_id' | 'user_type'> & { tenant?: string },
   resource: string,
   action: string,
-  knexConnection?: Knex | Knex.Transaction
+  knexConnection?: Knex | Knex.Transaction,
+  options?: BillingAreaPermissionOptions
 ): Promise<boolean> {
-  let rolesWithPermissions: IRoleWithPermissions[];
-
-  if (knexConnection) {
-    rolesWithPermissions = user.tenant
-      ? await runWithTenant(user.tenant, () => User.getUserRolesWithPermissions(knexConnection, user.user_id))
-      : await User.getUserRolesWithPermissions(knexConnection, user.user_id);
-  } else {
-    const { knex } = await createTenantKnex();
-    rolesWithPermissions = user.tenant
-      ? await runWithTenant(user.tenant, () => User.getUserRolesWithPermissions(knex, user.user_id))
-      : await User.getUserRolesWithPermissions(knex, user.user_id);
-  }
+  const knex = knexConnection ?? (await createTenantKnex()).knex;
+  const rolesWithPermissions: IRoleWithPermissions[] = user.tenant
+    ? await runWithTenant(user.tenant, () => User.getUserRolesWithPermissions(knex, user.user_id))
+    : await User.getUserRolesWithPermissions(knex, user.user_id);
 
   const isClientPortal = isClientUserType(user.user_type);
 
   const isMspPrincipal = isMspPrincipalUserType(user.user_type);
 
+  let granted = false;
   for (const role of rolesWithPermissions) {
     if (isClientPortal && !role.client) continue;
     if (!isClientPortal && !(isMspPrincipal && role.msp)) continue;
@@ -94,9 +89,16 @@ export async function hasPermission(
       if (!isClientPortal && !(isMspPrincipal && permission.msp)) continue;
 
       if (permission.resource === resource && permission.action === action) {
-        return true;
+        granted = true;
+        break;
       }
     }
+    if (granted) break;
   }
-  return false;
+
+  if (!granted) return false;
+  if (resource !== 'billing') return true;
+  // A granted billing permission may be narrowed to named billing areas by a published bundle rule.
+  const tenant = user.tenant ?? await requireTenantId(knex);
+  return billingAreaFenceAllows(knex, { tenant, userId: user.user_id }, action, options?.billingAreas);
 }
