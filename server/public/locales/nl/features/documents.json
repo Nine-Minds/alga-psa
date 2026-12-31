@@ -380,6 +380,11 @@
       "noSession": "Meld u opnieuw aan om afbeeldingen te uploaden"
     }
   },
+  "viewer": {
+    "empty": "Dit document is leeg.",
+    "degraded": "Sommige delen van dit document kunnen niet worden weergegeven. De leesbare tekst wordt getoond.",
+    "unreadable": "Dit document kan niet worden weergegeven. Leesbare tekst staat hieronder."
+  },
   "form": {
     "errorsHeading": "Corrigeer de volgende fouten:",
     "submit": "Document maken",

@@ -8,6 +8,7 @@
  */
 import React from 'react';
 import { act, render } from '@testing-library/react';
+import { getSchema } from '@tiptap/core';
 import { DocumentEditor, type DocumentEditorController } from './DocumentEditor';
 
 const editorOptionsRef = vi.hoisted(() => ({ current: null as any }));
@@ -33,8 +34,6 @@ vi.mock('@tiptap/react', () => ({
   EditorContent: () => null,
 }));
 
-vi.mock('@tiptap/extension-link', () => ({ default: { configure: vi.fn(() => ({})) } }));
-vi.mock('@alga-psa/ui/editor', () => ({ Emoticon: {} }));
 vi.mock('./EditorToolbar', () => ({ EditorToolbar: () => null }));
 
 vi.mock('@alga-psa/ui/context', () => ({
@@ -165,5 +164,32 @@ describe('DocumentEditorController.save', () => {
     );
     await act(async () => undefined);
     expect(controllerRef.current!.loadedCleanly()).toBe(false);
+  });
+
+  it('does not offer a blank body for stored data it cannot read, so Save cannot overwrite it', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const controllerRef = { current: null as DocumentEditorController | null };
+    const { container } = render(
+      <DocumentEditor
+        documentId="doc-3"
+        userId="user-1"
+        initialContent={{ version: 9, blob: 'not a document' }}
+        controllerRef={controllerRef}
+        hideSaveButton
+      />
+    );
+    await act(async () => undefined);
+    expect(controllerRef.current!.loadedCleanly()).toBe(false);
+    expect(container.querySelector('.text-red-500')).not.toBeNull();
+  });
+});
+
+describe('DocumentEditor content', () => {
+  it('can hold what the collaborative editor writes', () => {
+    render(<DocumentEditor documentId="doc-4" userId="user-1" initialContent={null} />);
+    const schema = getSchema(editorOptionsRef.current.extensions);
+    expect(schema.nodes).toHaveProperty('mention');
+    expect(schema.nodes).toHaveProperty('aiResponseBlock');
+    expect(schema.nodes).toHaveProperty('table');
   });
 });

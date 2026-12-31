@@ -380,6 +380,11 @@
       "noSession": "Melden Sie sich erneut an, um Bilder hochzuladen"
     }
   },
+  "viewer": {
+    "empty": "Dieses Dokument ist leer.",
+    "degraded": "Einige Teile dieses Dokuments können nicht angezeigt werden. Der lesbare Text wird angezeigt.",
+    "unreadable": "Dieses Dokument kann nicht angezeigt werden. Lesbarer Text wird unten angezeigt."
+  },
   "form": {
     "errorsHeading": "Beheben Sie die folgenden Fehler:",
     "submit": "Dokument erstellen",

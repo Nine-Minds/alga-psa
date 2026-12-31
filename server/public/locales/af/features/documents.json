@@ -380,6 +380,11 @@
       "noSession": "Meld weer aan om afbeeldings op te laai."
     }
   },
+  "viewer": {
+    "empty": "Hierdie dokument is leeg.",
+    "degraded": "Sommige dele van hierdie dokument kan nie vertoon word nie. Die teks wat gelees kon word, word gewys.",
+    "unreadable": "Hierdie dokument kan nie vertoon word nie. Teks wat gelees kon word, word hieronder gewys."
+  },
   "form": {
     "errorsHeading": "Stel die volgende foute reg:",
     "submit": "Skep dokument",

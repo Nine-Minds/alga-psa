@@ -380,6 +380,11 @@
       "noSession": "Sign in again to upload images"
     }
   },
+  "viewer": {
+    "empty": "This document is empty.",
+    "degraded": "Some parts of this document cannot be displayed. The text that could be read is shown.",
+    "unreadable": "This document cannot be displayed. Any text that could be read is shown below."
+  },
   "form": {
     "errorsHeading": "Please fix the following errors:",
     "submit": "Create document",

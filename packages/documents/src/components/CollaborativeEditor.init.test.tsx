@@ -58,10 +58,6 @@ const mockCollaborationCaret = vi.hoisted(() => ({
   }),
 }));
 
-const mockLink = vi.hoisted(() => ({
-  configure: vi.fn(() => ({})),
-}));
-
 const insertContentMock = vi.hoisted(() => vi.fn());
 const insertUploadedImagesMock = vi.hoisted(() => vi.fn(async () => undefined));
 const toastErrorMock = vi.hoisted(() => vi.fn());
@@ -93,10 +89,6 @@ vi.mock('@tiptap/react', () => ({
   EditorContent: () => null,
 }));
 
-vi.mock('@tiptap/extension-link', () => ({
-  default: mockLink,
-}));
-
 vi.mock('@tiptap/extension-collaboration', () => ({
   default: mockCollaboration,
 }));
@@ -113,13 +105,12 @@ vi.mock('./EditorToolbar', () => ({
   EditorToolbar: () => <div data-testid="editor-toolbar" />,
 }));
 
-vi.mock('@alga-psa/ui/editor', () => ({
-  Emoticon: {},
-  AiResponseBlock: {},
+// The real nodes: stored content is checked against the schema they build.
+vi.mock('@alga-psa/ui/editor', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/ui/editor')>()),
   createYjsProvider: (...args: any[]) => createYjsProvider(...args),
   EmojiSuggestionExtension: { configure: vi.fn(() => ({})) },
   EmojiSuggestionPopup: () => null,
-  MentionNode: {},
   MentionSuggestionExtension: { configure: vi.fn(() => ({})) },
   MentionSuggestionPopup: () => null,
 }));
@@ -363,10 +354,8 @@ describe('CollaborativeEditor initialization', () => {
       />
     );
 
-    expect(mockLink.configure).toHaveBeenCalledWith(expect.objectContaining({
-      autolink: true,
-      linkOnPaste: true,
-    }));
+    const link = editorOptionsRef.current?.extensions.find((extension: any) => extension.name === 'link');
+    expect(link?.options).toMatchObject({ openOnClick: false, autolink: true, linkOnPaste: true });
   });
 
   it('configures Yjs collaboration for real-time sync', () => {

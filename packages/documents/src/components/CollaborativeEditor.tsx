@@ -3,10 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { EditorContent, useEditor } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
-import Link from '@tiptap/extension-link';
-import Underline from '@tiptap/extension-underline';
-import { TableKit } from '@tiptap/extension-table';
 import Collaboration from '@tiptap/extension-collaboration';
 import CollaborationCaret from '@tiptap/extension-collaboration-caret';
 import { prosemirrorJSONToYXmlFragment } from 'y-prosemirror';
@@ -15,10 +11,8 @@ import {
   createYjsProvider,
   EmojiSuggestionExtension,
   EmojiSuggestionPopup,
-  MentionNode,
   MentionSuggestionExtension,
   MentionSuggestionPopup,
-  AiResponseBlock,
 } from '@alga-psa/ui/editor';
 import type { EmojiSuggestionState, MentionSuggestionState, MentionSuggestionUser } from '@alga-psa/ui/editor';
 import { Card } from '@alga-psa/ui/components/Card';
@@ -37,7 +31,7 @@ import styles from './CollaborativeEditor.module.css';
 import { getBlockContent, updateBlockContent } from '../actions/documentBlockContentActions';
 import { getDocumentRoomToken } from '../actions/collaborativeEditingActions';
 import { DOCUMENT_ROOM_RECONNECT_GRACE_MS, DocumentRoomCredentialDeniedError, startDocumentRoomConnection } from '../lib/documentRoomConnection';
-import { EditorImage } from '../lib/editorImageExtension';
+import { createDocumentContentExtensions } from '../lib/documentContentExtensions';
 import {
   editorImageUploadMessage,
   extractImageFiles,
@@ -45,14 +39,8 @@ import {
   isEditorImageFile,
   uploadEditorImage,
 } from '../lib/editorImageUpload';
-import {
-  blockNoteJsonToProsemirrorJson,
-  detectBlockContentFormat,
-  parseBlockContent,
-  normalizeProsemirrorJson,
-  isRawMarkdownInProsemirror,
-  convertRawMarkdownProsemirror,
-} from '../lib/blockContentFormat';
+import { isRawMarkdownInProsemirror, convertRawMarkdownProsemirror } from '../lib/blockContentFormat';
+import { resolveStoredDocumentContent } from '../lib/resolveStoredDocumentContent';
 
 const isDocumentActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
   isActionPermissionError(value) || isActionMessageError(value);
@@ -250,24 +238,8 @@ export function CollaborativeEditor({
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
-      StarterKit.configure({
-        undoRedo: false,
-      }),
-      TableKit.configure({ table: { resizable: true } }),
-      Link.configure({
-        openOnClick: false,
-        autolink: true,
-        linkOnPaste: true,
-        HTMLAttributes: {
-          target: '_blank',
-          rel: 'noopener noreferrer',
-        },
-      }),
-      Underline,
-      EditorImage,
+      ...createDocumentContentExtensions({ linkOpenOnClick: false, undoRedo: false, tableResizable: true }),
       Emoticon,
-      MentionNode,
-      AiResponseBlock,
       EmojiSuggestionExtension.configure({
         onStateChange: handleEmojiStateChange,
       }),
@@ -563,14 +535,14 @@ export function CollaborativeEditor({
           }
         }
 
-        if (resolvedBlockData) {
-          const format = detectBlockContentFormat(resolvedBlockData);
-          if (format === 'blocknote') {
-            const converted = blockNoteJsonToProsemirrorJson(resolvedBlockData);
-            prosemirrorJSONToYXmlFragment(editor.schema, converted, fragment);
+        const { doc, status, converted } = resolveStoredDocumentContent(resolvedBlockData);
+        if (doc) {
+          prosemirrorJSONToYXmlFragment(editor.schema, doc, fragment);
+          // Never store a document that lost something on the way just because it was opened.
+          if (converted && status !== 'degraded') {
             try {
               const persistResult = await updateBlockContent(documentId, {
-                block_data: JSON.stringify(converted),
+                block_data: JSON.stringify(doc),
                 user_id: userId,
               });
               if (isDocumentActionError(persistResult)) {
@@ -579,23 +551,6 @@ export function CollaborativeEditor({
             } catch (persistError) {
               console.error('[CollaborativeEditor] Failed to persist converted block content:', persistError);
             }
-          } else if (format === 'prosemirror') {
-            let parsed = normalizeProsemirrorJson(parseBlockContent(resolvedBlockData));
-            if (isRawMarkdownInProsemirror(parsed)) {
-              parsed = convertRawMarkdownProsemirror(parsed);
-              try {
-                const persistResult = await updateBlockContent(documentId, {
-                  block_data: JSON.stringify(parsed),
-                  user_id: userId,
-                });
-                if (isDocumentActionError(persistResult)) {
-                  throw new Error(getErrorMessage(persistResult));
-                }
-              } catch (persistError) {
-                console.error('[CollaborativeEditor] Failed to persist markdown conversion:', persistError);
-              }
-            }
-            prosemirrorJSONToYXmlFragment(editor.schema, parsed as any, fragment);
           }
         }
       } catch (error) {

@@ -380,6 +380,11 @@
       "noSession": "Reconnectez-vous pour téléverser des images"
     }
   },
+  "viewer": {
+    "empty": "Ce document est vide.",
+    "degraded": "Certaines parties de ce document ne peuvent pas être affichées. Le texte lisible est affiché.",
+    "unreadable": "Ce document ne peut pas être affiché. Le texte lisible apparaît ci-dessous."
+  },
   "form": {
     "errorsHeading": "Corrigez les erreurs suivantes :",
     "submit": "Créer le document",

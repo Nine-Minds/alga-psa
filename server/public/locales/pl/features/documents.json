@@ -394,6 +394,11 @@
       "noSession": "Zaloguj się ponownie, aby przesyłać obrazy"
     }
   },
+  "viewer": {
+    "empty": "Ten dokument jest pusty.",
+    "degraded": "Niektórych części tego dokumentu nie można wyświetlić. Pokazano tekst, który udało się odczytać.",
+    "unreadable": "Nie można wyświetlić tego dokumentu. Tekst, który udało się odczytać, znajduje się poniżej."
+  },
   "form": {
     "errorsHeading": "Popraw następujące błędy:",
     "submit": "Utwórz dokument",

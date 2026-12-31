@@ -380,6 +380,11 @@
       "noSession": "Logga in igen för att ladda upp bilder"
     }
   },
+  "viewer": {
+    "empty": "Det här dokumentet är tomt.",
+    "degraded": "Vissa delar av dokumentet kan inte visas. Den text som gick att läsa visas.",
+    "unreadable": "Det här dokumentet kan inte visas. Text som gick att läsa visas nedan."
+  },
   "form": {
     "errorsHeading": "Rätta följande fel:",
     "submit": "Skapa dokument",

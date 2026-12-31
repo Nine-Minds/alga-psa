@@ -380,6 +380,11 @@
       "noSession": "Vuelva a iniciar sesión para subir imágenes"
     }
   },
+  "viewer": {
+    "empty": "Este documento está vacío.",
+    "degraded": "Algunas partes de este documento no se pueden mostrar. Se muestra el texto que se pudo leer.",
+    "unreadable": "Este documento no se puede mostrar. El texto que se pudo leer aparece a continuación."
+  },
   "form": {
     "errorsHeading": "Corrija los siguientes errores:",
     "submit": "Crear documento",

@@ -3,14 +3,10 @@
 import { useCallback, useEffect, useState, useRef } from 'react';
 import { toast } from 'react-hot-toast';
 import { useEditor, EditorContent, type Editor } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
-import Link from '@tiptap/extension-link';
-import Underline from '@tiptap/extension-underline';
-import { TableKit } from '@tiptap/extension-table';
 import { Emoticon } from '@alga-psa/ui/editor';
 import { marked } from 'marked';
 import { getBlockContent, updateBlockContent } from '../actions/documentBlockContentActions';
-import { EditorImage } from '../lib/editorImageExtension';
+import { createDocumentContentExtensions } from '../lib/documentContentExtensions';
 import {
   editorImageUploadMessage,
   extractImageFiles,
@@ -18,14 +14,7 @@ import {
   isEditorImageFile,
   uploadEditorImage,
 } from '../lib/editorImageUpload';
-import {
-  detectBlockContentFormat,
-  blockNoteJsonToProsemirrorJson,
-  parseBlockContent,
-  normalizeProsemirrorJson,
-  isRawMarkdownInProsemirror,
-  convertRawMarkdownProsemirror,
-} from '../lib/blockContentFormat';
+import { resolveStoredDocumentContent } from '../lib/resolveStoredDocumentContent';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Card } from '@alga-psa/ui/components/Card';
 import { useRegisterUnsavedChanges } from '@alga-psa/ui/context';
@@ -135,19 +124,7 @@ export function DocumentEditor({
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
-      StarterKit,
-      TableKit.configure({ table: { resizable: true } }),
-      Link.configure({
-        openOnClick: false,
-        autolink: true,
-        linkOnPaste: true,
-        HTMLAttributes: {
-          target: '_blank',
-          rel: 'noopener noreferrer',
-        },
-      }),
-      Underline,
-      EditorImage,
+      ...createDocumentContentExtensions({ linkOpenOnClick: false, tableResizable: true }),
       Emoticon,
     ],
     content: '<p></p>',
@@ -250,18 +227,11 @@ export function DocumentEditor({
 
         if (blockData) {
           try {
-            const format = detectBlockContentFormat(blockData);
-            let parsedContent: unknown;
-            if (format === 'blocknote') {
-              parsedContent = blockNoteJsonToProsemirrorJson(blockData);
-            } else {
-              parsedContent = normalizeProsemirrorJson(parseBlockContent(blockData));
-              if (isRawMarkdownInProsemirror(parsedContent)) {
-                parsedContent = convertRawMarkdownProsemirror(parsedContent);
-              }
-            }
-            if (editor && !editor.isDestroyed) {
-              editor.commands.setContent(parsedContent as Parameters<typeof editor.commands.setContent>[0]);
+            const { doc, status } = resolveStoredDocumentContent(blockData);
+            // Showing a blank body here would let Save write it over the stored one.
+            if (status === 'unreadable') throw new Error('Stored document content is unreadable');
+            if (doc && editor && !editor.isDestroyed) {
+              editor.commands.setContent(doc);
             }
           } catch (parseError) {
             console.error('Error parsing content:', parseError);

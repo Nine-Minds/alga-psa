@@ -380,6 +380,11 @@
       "noSession": "Accedi di nuovo per caricare le immagini"
     }
   },
+  "viewer": {
+    "empty": "Questo documento è vuoto.",
+    "degraded": "Alcune parti di questo documento non possono essere visualizzate. Viene mostrato il testo leggibile.",
+    "unreadable": "Questo documento non può essere visualizzato. Il testo leggibile è riportato di seguito."
+  },
   "form": {
     "errorsHeading": "Correggi i seguenti errori:",
     "submit": "Crea documento",
