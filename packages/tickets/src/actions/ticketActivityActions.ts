@@ -13,8 +13,8 @@ import {
   type TicketTimelineEntry,
 } from '@alga-psa/shared/lib/ticketActivity';
 import { resolveSeatViewerOperationalOnly } from '@alga-psa/shared/lib/humanWork/seatTimeScope';
-import { resolveSeatAssigneeAudience } from '@alga-psa/shared/lib/humanWork/seatAssigneeAudience';
 import { authorizeTicketRecordAccessConcealed } from '../lib/ticketRecordAuthorization';
+import { canReadTicketSlaRecord } from '../lib/slaRecordVisibility';
 import { ticketActionErrorFrom, type TicketActionError } from './ticketActionErrors';
 
 /**
@@ -65,7 +65,7 @@ export const getTicketTimelineEntries = withAuth(
       // correction carries a service manager's reason: MSP staff read them, a seat technician does not.
       // Asked only when SLA events are requested; staff whose loaded row says so cost no statement.
       const includeSlaEvents = (opts?.includeSlaEvents ?? false)
-        && (await resolveSeatAssigneeAudience(trx, tenant, user)) === null;
+        && await canReadTicketSlaRecord(trx, tenant, user);
       return buildUnifiedTicketTimeline(trx, tenant, ticket.ticket_id, {
         order: opts?.order ?? 'desc',
         includeInternalNotes: true,

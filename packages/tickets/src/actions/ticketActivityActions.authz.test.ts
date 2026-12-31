@@ -158,4 +158,44 @@ describe('getTicketTimelineEntries SLA events', () => {
     expect(seatAudienceMock).not.toHaveBeenCalled();
     expect(builderOptions().includeSlaEvents).toBeUndefined();
   });
+
+  describe('correction reason and author', () => {
+    const REASON = 'Customer confirmed the fix on the phone before the deadline';
+    const AUTHOR = 'Morgan Manager';
+    const comment = { entryType: 'comment', id: 'c1' };
+    const correction = {
+      entryType: 'sla',
+      id: 's1',
+      slaEvent: {
+        kind: 'correction',
+        correction: { reason: REASON, actorUserId: 'manager-1', actorName: AUTHOR },
+      },
+    };
+
+    beforeEach(() => {
+      // The reader returns SLA entries only when the action asks for them.
+      buildTimelineMock.mockImplementation(async (_trx: unknown, _tenant: unknown, _ticketId: unknown, options: any) =>
+        options.includeSlaEvents ? [comment, correction] : [comment]);
+    });
+
+    it('reach MSP staff who may read the ticket', async () => {
+      const entries = await (getTicketTimelineEntries as any)('t1', { includeSlaEvents: true });
+      expect(entries).toEqual([comment, correction]);
+      expect(JSON.stringify(entries)).toContain(REASON);
+      expect(JSON.stringify(entries)).toContain(AUTHOR);
+    });
+
+    it.each([
+      ['a co-managed technician', ['u1']],
+      ['a co-managed technician whose seat is not live', []],
+    ])('do not reach %s', async (_label, audience) => {
+      seatAudienceMock.mockResolvedValue(audience);
+      const entries = await (getTicketTimelineEntries as any)('t1', { includeSlaEvents: true });
+      expect(entries).toEqual([comment]);
+      const payload = JSON.stringify(entries);
+      expect(payload).not.toContain(REASON);
+      expect(payload).not.toContain(AUTHOR);
+      expect(payload).not.toContain('manager-1');
+    });
+  });
 });
