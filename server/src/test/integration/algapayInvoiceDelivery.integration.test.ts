@@ -3,7 +3,6 @@ import { DelayedEmailQueue, type BaseEmailParams, type PdfProviderResult } from 
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { PDFDocument } from 'pdf-lib';
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
@@ -63,6 +62,7 @@ vi.mock('@alga-psa/email', async (original) => ({
   },
 }));
 
+const { PDFDocument } = createRequire(import.meta.url)('pdf-lib') as typeof import('pdf-lib');
 const fixtureDocument = await PDFDocument.create();
 fixtureDocument.addPage().drawText('Local AlgaPay invoice delivery');
 const fixturePdf = Buffer.from(await fixtureDocument.save());
@@ -121,6 +121,7 @@ vi.mock('@alga-psa/billing/services/pdfGenerationService', async (importOriginal
           tenant,
           document_id: docId,
           document_name: name,
+          storage_path: name,
           file_id: fileId, mime_type: 'application/pdf', generation_key, generation_sha256: fixtureHash,
           user_id: actorUserId,
           created_by: actorUserId,
