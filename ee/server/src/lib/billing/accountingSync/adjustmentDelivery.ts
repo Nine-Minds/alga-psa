@@ -385,6 +385,7 @@ export interface InboundAdjustmentReview {
     mapped: AccountingSyncOperation[];
     reference: AccountingSyncOperation;
   };
+  standaloneReason?: string;
   organisation?: string;
   previousVersion?: string | null;
   ambiguous?: boolean;
@@ -474,10 +475,9 @@ export async function filterEchoes(
       await review(change, {
         organisation, conflictingOwners: { mapped: mappedOwners, reference: referenceOwner },
         reason: 'inbound_adjustment_identity_conflict',
+        standaloneReason: matches.some(match => !bindingForEffect(match.alga_entity_id.toLowerCase()))
+          ? 'inbound_adjustment_orphaned_mapping' : undefined,
       });
-      if (matches.some(match => !bindingForEffect(match.alga_entity_id.toLowerCase()))) {
-        await review(change, { organisation, reason: 'inbound_adjustment_orphaned_mapping' });
-      }
       continue;
     }
     for (const match of matches) {

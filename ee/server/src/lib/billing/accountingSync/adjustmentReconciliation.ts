@@ -49,6 +49,7 @@ const STEPS = 'algapay_accounting_steps';
 const JOURNAL = 'algapay_accounting_evidence';
 const EXCEPTION = 'accounting_sync_drift';
 const ENTITY = 'algapay_adjustment_accounting';
+const INBOUND_ENTITY = 'algapay_adjustment_inbound';
 
 const mappingTypes = {
   correction: 'algapay_adjustment_effect',
@@ -109,6 +110,75 @@ async function publish(
   }
 }
 
+type StandaloneObservation = { remote: InboundIssue; reason: string };
+
+function standaloneObservations(contextData: Record<string, unknown>): StandaloneObservation[] {
+  const stored = contextData.unresolved_observations as StandaloneObservation[] | undefined;
+  // Tasks filed by older workers retain the last observed record at the top level.
+  return stored ?? (contextData.remote ? [{ remote: contextData.remote as InboundIssue, reason: String(contextData.reason) }] : []);
+}
+
+function sameProviderChange(a: InboundIssue, b: InboundIssue) {
+  return a.id === b.id && a.type === b.type && a.version === b.version && a.deleted === b.deleted &&
+    a.reference === b.reference && isDeepStrictEqual(a.destination, b.destination);
+}
+
+async function inboundTaskKey(trx: Knex.Transaction, scope: AdjustmentSyncScope, issue: InboundIssue) {
+  // Standalone tasks have no operation row to serialize updates. Use the
+  // incoming destination and record for both filing and resolution.
+  const key = createHash('sha256').update(JSON.stringify([
+    scope.tenantId, scope.adapterType, scope.targetRealm, issue.destination?.organisationId ?? null, issue.type, issue.id,
+  ])).digest('hex');
+  await trx.raw('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [`algapay_inbound:${key}`]);
+  return key;
+}
+
+async function fileStandaloneObservation(
+  trx: Knex.Transaction, scope: AdjustmentSyncScope, remote: InboundIssue, reason: string,
+) {
+  const key = await inboundTaskKey(trx, scope, remote);
+  const observation = { remote, reason };
+  await new WorkflowTaskSyncExceptionService(trx, scope.tenantId).createOrUpdate({
+    type: EXCEPTION, entityType: INBOUND_ENTITY, entityId: key,
+    title: 'Unmatched AlgaPay accounting observation requires review',
+    context: {
+      realm: scope.targetRealm, adapter_type: scope.adapterType, reason, ownerAction: 'verify_provider_effect',
+      remote, adjustmentReference: remote.reference ?? null, observedOrganisation: remote.destination?.organisationId ?? null,
+      unresolved_observations: [observation],
+    },
+  }, (previous, incoming) => ({
+    ...previous,
+    ...incoming,
+    unresolved_observations: [
+      ...standaloneObservations(previous).filter(item => !sameProviderChange(item.remote, remote)),
+      observation,
+    ],
+  }));
+}
+
+async function resolveStandaloneObservation(
+  trx: Knex.Transaction, scope: AdjustmentSyncScope, issue: InboundIssue, evidence: object,
+) {
+  const key = await inboundTaskKey(trx, scope, issue);
+  await new WorkflowTaskSyncExceptionService(trx, scope.tenantId).resolve(EXCEPTION, INBOUND_ENTITY, key, current => {
+    const observations = standaloneObservations(current);
+    const resolved = observations.filter(({ remote }) => sameProviderChange(remote, issue));
+    if (!resolved.length) return;
+    const unresolved = observations.filter(observation => !resolved.includes(observation));
+    const previousEvidence = current.resolution_evidence as object[] | undefined;
+    return {
+      complete: !unresolved.length,
+      context: {
+        ...current,
+        unresolved_observations: unresolved,
+        resolution_evidence: [...(previousEvidence ?? []), {
+          ...evidence, observations: resolved, resolvedAt: new Date().toISOString(),
+        }],
+      },
+    };
+  });
+}
+
 export async function reviewAdjustmentObservation(
   scope: AdjustmentSyncScope, change: AccountingExternalChange, review: InboundAdjustmentReview,
 ) {
@@ -132,23 +202,6 @@ export async function reviewAdjustmentObservation(
   };
   const detail = { remote, adjustmentReference: change.adjustmentReference ?? null, observedOrganisation: organisation ?? null };
   await scope.knex.transaction(async trx => {
-    if (!operations.length) {
-      // No operation row exists to serialize this exception. Scope the lock and
-      // dedupe key to the incoming destination and provider record.
-      const key = createHash('sha256').update(JSON.stringify([
-        scope.tenantId, scope.adapterType, scope.targetRealm, organisation ?? null, remote.type, remote.id,
-      ])).digest('hex');
-      await trx.raw('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [`algapay_inbound:${key}`]);
-      await new WorkflowTaskSyncExceptionService(trx, scope.tenantId).createOrUpdate({
-        type: EXCEPTION, entityType: 'algapay_adjustment_inbound', entityId: key,
-        title: 'Unmatched AlgaPay accounting observation requires review',
-        context: {
-          realm: scope.targetRealm, adapter_type: scope.adapterType, reason,
-          ownerAction: 'verify_provider_effect', ...detail,
-        },
-      });
-      return;
-    }
     for (const owner of operations) {
       const row = await lockedRow(trx, owner);
       const ctx = context(trx, owner);
@@ -167,6 +220,14 @@ export async function reviewAdjustmentObservation(
           ...detail, remote: conflict, ownershipConflict: conflict.ownershipConflict,
           ownerAction: 'resolve_provider_identity_conflict',
         } : detail);
+    }
+    if (review.standaloneReason) {
+      // File the orphan task in the same transaction as quarantine so a
+      // repair cannot settle the owners before the task becomes visible.
+      await fileStandaloneObservation(trx, scope, { ...remote, identityConflict: false, ownershipConflict: undefined },
+        review.standaloneReason);
+    } else if (!operations.length) {
+      await fileStandaloneObservation(trx, scope, remote, reason);
     }
   });
 }
@@ -614,11 +675,16 @@ async function verifyUpdatedCreditNoteEcho(
     issue.version && issue.previouslyVerifiedVersion !== issue.version && inboundIdentityMatches(issue, saved));
   if (!candidates.length) return;
   const completed = work.filter(step => records.some(record => record.step === step.step && record.reference === step.reference));
-  if (!completed.some(step => step.step === 'credit_application' && step.remoteIds?.creditNote === saved.remoteId)) return;
+  const hasApplication = completed.some(step => step.step === 'credit_application' && step.remoteIds?.creditNote === saved.remoteId);
+  if (next.step === 'credit_restoration' && !hasApplication) return;
 
   const outstanding = work.filter(step => !completed.includes(step));
-  const expected = next.step === 'credit_restoration' ? await readExpectedEconomics(knex, op, work, outstanding) : undefined;
-  if (next.step === 'credit_restoration' && !expected) return;
+  // With no prior draw, prove the issuance against the local economics with
+  // the outstanding applications backed out. The pre-write check must also
+  // agree with this read-back on the note's current version and balance.
+  const verifyEconomics = !hasApplication || next.step === 'credit_restoration';
+  const expected = verifyEconomics ? await readExpectedEconomics(knex, op, work, outstanding) : undefined;
+  if (verifyEconomics && !expected) return;
   const invoiceIds = expected ? Object.keys(expected.economics.openReceivablesMinor)
     : [...new Set(completed.flatMap(step => step.remoteIds?.invoice ?? []))];
   // The read-back must verify amounts and prerequisite links for every completed
@@ -773,15 +839,23 @@ async function revalidateOwnershipConflicts(
       if (!mappedOwner) continue;
       const sameOwner = mappedOwner.op_id === referenceOwner.op_id;
       if (sameOwner && (!orphaned || issue.deleted)) continue;
-      // Keep the corrected observation available for two-sided verification.
-      // A mapped owner discovered from the durable step has no conflict row of its own yet.
-      if (orphaned && !sameOwner) orphanHolds.set(issue, mappedOwner.op_id);
+      // Replays may fill in the mapped owner of the same observation.
+      // Every other part of its identity must still match.
+      const sameDispute = (pending: InboundIssue) => {
+        const ownership = pending.ownershipConflict;
+        return ownership?.referenceOperationId === conflict.referenceOperationId &&
+          (ownership.mappedOperationIds.length === 0 || isDeepStrictEqual(ownership.mappedOperationIds, mappedIds)) &&
+          isDeepStrictEqual({ ...pending, ownershipConflict: conflict }, issue);
+      };
       const owners = sameOwner ? [referenceOwner] :
         [referenceOwner, mappedOwner].sort((a, b) => a.op_id.localeCompare(b.op_id));
       const rows: (ReconciliationRow | undefined)[] = await Promise.all(owners.map(owner =>
         context(scope.knex, owner).row().first()));
       if (owners.some((owner, index) => (!orphaned || owner.op_id === referenceOwner.op_id) &&
-        !rows[index]?.pending_inbound.some(pending => isDeepStrictEqual(pending, issue)))) continue;
+        !rows[index]?.pending_inbound.some(sameDispute))) continue;
+      // The mapped owner may only have the corrected observation. Hold it
+      // until the reference owner's dispute can also be verified.
+      if (orphaned && !sameOwner) orphanHolds.set(issue, mappedOwner.op_id);
       const connections = await reader(scope.tenantId);
       const localReader = async () => connections;
       const [mapped, reference] = await Promise.all([
@@ -802,32 +876,33 @@ async function revalidateOwnershipConflicts(
       const verified = await scope.knex.transaction(async trx => {
         const current: ReconciliationRow[] = [];
         for (const owner of owners) current.push(await lockedRow(trx, owner));
-        if (current.some((row, index) => row.leased || row.revision !== rows[index]?.revision) ||
-          !await mapped.unchanged(trx, sameOwner) || (reference && !await reference.unchanged(trx))) return;
+        if (current.some((row, index) => row.leased || row.revision !== rows[index]?.revision)) return;
+        for (const owner of owners) {
+          const proof = owner.op_id === mappedOwner.op_id ? mapped : reference;
+          if (!await proof?.unchanged(trx, true)) return;
+        }
         await updateEchoVersions(trx, [corrected]);
+        const proof = { mapped: mapped.result, ...(reference ? { reference: reference.result } : { sameOwner: true }) };
         for (const [index, owner] of owners.entries()) {
           const ctx = context(trx, owner);
           const explained = current[index].pending_inbound.filter(pending =>
-            isDeepStrictEqual(pending, issue) ||
-            // A replay after the orphaned mapping is repaired can identify
-            // both owners. Only the same observation is superseded by proof.
-            (!sameOwner && owner.op_id === referenceOwner.op_id && pending.ownershipConflict &&
-              (pending.ownershipConflict.mappedOperationIds.length === 0 ||
-                (orphaned && isDeepStrictEqual(pending.ownershipConflict.mappedOperationIds, mappedIds))) &&
-              isDeepStrictEqual({ ...pending, ownershipConflict: conflict }, issue)) ||
+            sameDispute(pending) ||
             (owner.op_id === mappedOwner.op_id &&
               !pending.deleted && pending.version === corrected.version && inboundIdentityMatches(pending, corrected)));
-          await ctx.journal('inbound_ownership_verified', {
-            inbound: explained, mapped: mapped.result, ...(reference ? { reference: reference.result } : { sameOwner: true }),
-          });
+          await ctx.journal('inbound_ownership_verified', { inbound: explained, ...proof });
           await ctx.row().update({
             pending_inbound: JSON.stringify(current[index].pending_inbound.filter(pending => !explained.includes(pending))),
             revision: randomUUID(),
           });
         }
+        await resolveStandaloneObservation(trx, scope, issue, proof);
         return true;
       });
-      if (verified) orphanHolds.delete(issue);
+      if (verified) {
+        for (const hold of orphanHolds.keys()) {
+          if (sameDispute(hold)) orphanHolds.delete(hold);
+        }
+      }
     }
   }
   return new Set(orphanHolds.values());

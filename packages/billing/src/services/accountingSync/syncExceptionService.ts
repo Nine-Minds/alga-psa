@@ -11,6 +11,8 @@ import type { SyncExceptionInput, SyncExceptionService, SyncExceptionType } from
  * of spamming the inbox every cycle.
  */
 
+type TaskContext = Record<string, unknown>;
+
 const OPEN_STATUSES = ['pending', 'in_progress'];
 
 function dedupeKey(entityType: string, entityId: string): string {
@@ -54,7 +56,10 @@ export class WorkflowTaskSyncExceptionService implements SyncExceptionService {
       .whereRaw("context_data->>'dedupe_key' = ?", [dedupeKey(entityType, entityId)]);
   }
 
-  async createOrUpdate(input: SyncExceptionInput): Promise<{ created: boolean }> {
+  async createOrUpdate(
+    input: SyncExceptionInput,
+    mergeContext?: (previous: TaskContext, incoming: TaskContext) => TaskContext,
+  ): Promise<{ created: boolean }> {
     const contextData = {
       dedupe_key: dedupeKey(input.entityType, input.entityId),
       entity_type: input.entityType,
@@ -71,7 +76,7 @@ export class WorkflowTaskSyncExceptionService implements SyncExceptionService {
       await this.scopedDb().table('workflow_tasks')
         .where({ task_id: existing.task_id })
         .update({
-          context_data: JSON.stringify(contextData),
+          context_data: JSON.stringify(mergeContext ? mergeContext(existing.context_data, contextData) : contextData),
           updated_at: new Date().toISOString()
         });
       return { created: false };
@@ -105,11 +110,28 @@ export class WorkflowTaskSyncExceptionService implements SyncExceptionService {
     return { created: true };
   }
 
-  async resolve(type: SyncExceptionType, entityType: string, entityId: string): Promise<void> {
-    await this.openTaskQuery(type, entityType, entityId).update({
-      status: 'completed',
-      updated_at: new Date().toISOString()
-    });
+  async resolve(
+    type: SyncExceptionType, entityType: string, entityId: string,
+    resolveContext?: (current: TaskContext) => { context: TaskContext; complete: boolean } | undefined,
+  ): Promise<void> {
+    const query = this.openTaskQuery(type, entityType, entityId);
+    if (!resolveContext) {
+      await query.update({ status: 'completed', updated_at: new Date().toISOString() });
+      return;
+    }
+
+    // Callers that merge or resolve observation-specific context serialize
+    // both operations on the same entity in their enclosing transaction.
+    const tasks = await query.clone().select('task_id', 'context_data');
+    for (const task of tasks) {
+      const result = resolveContext(task.context_data);
+      if (!result) continue;
+      await query.clone().where({ task_id: task.task_id }).update({
+        ...(result.complete ? { status: 'completed' } : {}),
+        context_data: JSON.stringify(result.context),
+        updated_at: new Date().toISOString(),
+      });
+    }
   }
 
   /** Open exception count for the health panel. */

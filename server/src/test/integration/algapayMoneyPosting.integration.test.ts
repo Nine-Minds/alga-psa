@@ -65,6 +65,7 @@ import { SyncMappingLedger } from '@alga-psa/billing/services/accountingSync/syn
 import { filterAdjustmentEchoes, planAdjustmentSync, prepareAdjustmentAccounting, queueAdjustmentAccounting } from '@alga-psa/billing/services/accountingSync/algapayAccounting';
 import { findAdjustmentCreditNotes } from '@alga-psa/billing/services/accountingSync/adjustmentDocumentExportGuard';
 import { enqueueCreditApplication, enqueueExternalPaymentPush, enqueueInvoiceAutoExport } from '@alga-psa/billing/services/accountingSync/syncProducers';
+import { WorkflowTaskSyncExceptionService } from '@alga-psa/billing/services/accountingSync/syncExceptionService';
 import { runAccountingSyncCycle } from '@alga-psa/billing/services/accountingSync/accountingSyncCycleService';
 import { updateAccountingSyncSettings } from '@alga-psa/billing/services/accountingSync/accountingSyncSettings';
 import { SyncOperationsRepository } from '@alga-psa/billing/services/accountingSync/syncOperationsRepository';
@@ -2379,6 +2380,9 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       evidence: { differences: [{ field: 'openReceivablesMinor.next-invoice', deltaMinor: '1' }] } });
     captureReconciliationEvidence({
       scenario: 'worked split and post-draw mismatch', cashRetainedMinor: 40000, grossReductionMinor: 15000,
+      taxReductionMinor: 1501, revenueReductionMinor: 13499,
+      localRowsBeforeAndAfterSourceRepair: { payments: before.payments.length, credits: before.credits.length,
+        refunds: before.commands.length, allocations: before.allocations.length },
       originalDueMinor: 0, issuedCreditMinor: 5000, nextDueMinor: 45000, creditAfterUseMinor: 0,
       sourceWritesAfterCrash: 1, sourceWritesAfterRepair: 2, actualDrawWrites: f.writes.length - 2,
       mismatch: { remoteNextDueMinor: 45001, state: (await f.state(credit))?.state },
@@ -2445,11 +2449,71 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
 
     f.setUnavailable(false);
     economics.remainingCreditMinor = 5000;
-    await f.run(db, provider);
+    const originalNote = f.remote.get(credit.algapay_effect_id!)!;
+    const corrected = { ...originalNote, version: '2' };
+    f.remote.set(corrected.reference, corrected);
+    await updateAccountingSyncSettings(db, f.tenant, { autoSyncEnabled: true });
+    const adapter = {
+      type: f.scope.adapterType, capabilities: () => ({ supportsChangePolling: true }),
+      fetchChanges: async () => ({
+        changes: [{ entityType: corrected.entityType, externalId: corrected.remoteId, deleted: false,
+          syncToken: corrected.version, adjustmentReference: corrected.reference }],
+        fetchedAt: host.clock.now().toISOString(), truncated: false,
+      }),
+    } as unknown as AccountingExportAdapter;
+    expect(await runAccountingSyncCycle({ ...f.scope, adapter, force: true }))
+      .toMatchObject({ status: 'succeeded', stats: { paymentsApplied: 0, paymentsReversed: 0 } });
+    const row = () => f.rows().where({ op_id: credit.op_id }).first();
+    const pending = [{ id: corrected.remoteId, version: '2', previouslyVerifiedVersion: '1' }];
+    expect(await row()).toMatchObject({ state: 'blocked', pending_inbound: pending });
+    const snapshot = async () => ({
+      payments: await f.payments(), credits: await f.credits(), commands: await f.cashCommands(),
+      allocations: await db('credit_allocations').where({ tenant: f.tenant }).orderBy('allocation_id'),
+    });
+    const before = await snapshot();
+    const writesBefore = f.writes.length;
+    const service = new WorkflowTaskSyncExceptionService(db, f.tenant);
+    const openBefore = await service.countOpen(f.scope.targetRealm);
+    for (const proof of ['unavailable', 'stale', 'wrong-destination', 'wrong-source', 'wrong-tax'] as const) {
+      await f.run(db, {
+        ...provider,
+        observe: async request => {
+          const observed = await provider.observe(request);
+          if (!observed || request.binding.operationId !== credit.op_id || proof === 'unavailable') return;
+          if (proof === 'stale') return { ...observed, records: [originalNote] };
+          if (proof === 'wrong-destination') return { ...observed, binding: { ...observed.binding, organisationId: 'other-company' } };
+          if (proof === 'wrong-source') return { ...observed, economics: { ...observed.economics, sourcePaymentMinor: 49999 } };
+          return { ...observed, economics: { ...observed.economics, taxReductionMinor: 0 } };
+        },
+      });
+      expect(write).not.toHaveBeenCalled();
+      expect(await row()).toMatchObject({ state: 'review', pending_inbound: pending });
+    }
+
+    const observe = provider.observe;
+    const repair = { ...provider, observe: async (request: Parameters<typeof observe>[0]) =>
+      f.writes.length === writesBefore ? observe(request) : undefined };
+    await Promise.all([f.run(db, repair), f.run(db, repair)]);
     expect(write).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ step: 'credit_application', reference: application.effect_id }),
-      expect.objectContaining({ availableCreditMinor: 5000, invoiceOpenMinor: 50000, compatible: true }),
+      expect.objectContaining({ creditNoteVersion: '2', availableCreditMinor: 5000, invoiceOpenMinor: 50000, compatible: true }),
     );
+    const unverified = await row();
+    expect(unverified).toMatchObject({
+      state: 'review', reason: 'provider_evidence_unavailable_or_conflicting', pending_inbound: [],
+    });
+    expect(await f.ledger.findByAlgaId('algapay_adjustment_effect', corrected.effectId, f.scope.targetRealm))
+      .toMatchObject({ external_entity_id: corrected.remoteId, metadata: { syncToken: '2' } });
+    await f.run(db, provider);
+    expect(await snapshot()).toEqual(before);
+    captureReconciliationEvidence({
+      scenario: 'first draw after polled correction', providerWritesBefore: writesBefore, providerWritesAfter: f.writes.length,
+      availableBeforeWriteMinor: 5000, providerEconomics: economics, pendingBefore: pending.length,
+      pendingAfter: unverified.pending_inbound.length, stateBeforeReadback: unverified.state,
+      stateAfterReadback: (await row()).state, openBefore, openAfter: await service.countOpen(f.scope.targetRealm),
+      localRowsBeforeAndAfter: { payments: before.payments.length, credits: before.credits.length,
+        refunds: before.commands.length, allocations: before.allocations.length },
+    });
     expect(await f.state(credit)).toMatchObject({
       state: 'synced', evidence: { differences: [], observed: { economics: {
         remainingCreditMinor: 0, openReceivablesMinor: { 'next-invoice': 45000 },
@@ -2731,7 +2795,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     });
   }, 60_000);
 
-  it.each(['available', 'outage', 'orphan', 'orphan-without-organisation'] as const)('T025 quarantines disputed attested owners (%s)', async identity => {
+  it.each(['available', 'outage', 'orphan', 'orphan-without-organisation', 'orphan-replay'] as const)('T025 quarantines disputed attested owners (%s)', async identity => {
     const f = await reconciliationFixture('split');
     const [a, b] = f.operations;
     await f.run();
@@ -2741,7 +2805,8 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(outside).toMatchObject({ state: 'synced' });
     for (const operation of [a, b]) expect(await f.state(operation)).toMatchObject({ state: 'synced' });
 
-    const orphan = identity === 'orphan' || identity === 'orphan-without-organisation';
+    const orphan = identity.startsWith('orphan');
+    const replay = identity === 'orphan-replay';
     const [mapped, attested] = orphan ? [a, b] : [b, a];
     const note = f.remote.get(mapped.algapay_effect_id!)!;
     const change = {
@@ -2827,25 +2892,55 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         .toMatchObject([{ context_data: { remote: { id: note.remoteId } } }]);
       expect(f.writes).toEqual(writes);
       expect(await unrelated.rows().first()).toEqual(outside);
-      // Restore the orphaned local mapping from its original durable step.
-      // The disputed observation remains in quarantine without another poll of it.
       await mapping().update({ alga_entity_id: mapped.algapay_effect_id, metadata: originalMapping.metadata });
+      if (replay) {
+        fetchedAt = '2026-12-30T00:20:00.000Z';
+        expect(await cycle()).toMatchObject({ status: 'succeeded', stats: { paymentsApplied: 0, paymentsReversed: 0 } });
+        await assertConflict(false);
+        expect((await ownerRow(attested)).pending_inbound).toHaveLength(2);
+      }
     }
-    await assertConflict(orphan);
+    await assertConflict(orphan && !replay);
     expect(await unrelated.rows().first()).toEqual(outside);
     expect(f.writes).toEqual(writes);
     expect(await snapshot()).toEqual(before);
     const corrected = { ...note, version: '2' };
     f.remote.set(note.reference, corrected);
-    expect(await filterAdjustmentEchoes(f.scope, [{
-      ...change, syncToken: corrected.version, adjustmentReference: corrected.reference,
-    }])).toEqual([]);
-    await f.run(db, {
+    const correctedChange = { ...change, syncToken: corrected.version, adjustmentReference: corrected.reference };
+    if (replay) {
+      changes = [correctedChange];
+      fetchedAt = '2026-12-30T00:30:00.000Z';
+      providerEnabled = false;
+      expect(await cycle()).toMatchObject({ status: 'succeeded', stats: { paymentsApplied: 0, paymentsReversed: 0 } });
+    } else {
+      expect(await filterAdjustmentEchoes(f.scope, [correctedChange])).toEqual([]);
+    }
+    const oneSided = {
       ...f.provider,
-      lookup: async request => request.binding.operationId === attested.op_id
-        ? { kind: 'unavailable' } : f.provider.lookup(request),
-    });
-    await assertConflict(orphan);
+      lookup: async (request: AdjustmentAccountingStepRequest) => request.binding.operationId === attested.op_id
+        ? { kind: 'unavailable' as const } : f.provider.lookup(request),
+    };
+    await f.run(db, oneSided);
+    if (replay) {
+      for (const proof of ['stale', 'wrong-organisation', 'contradictory'] as const) {
+        await Promise.all([f.run(db, {
+          ...f.provider,
+          lookup: async request => {
+            if (proof === 'stale' && request.reference === note.reference) return { kind: 'found', record: note };
+            if (request.binding.operationId !== attested.op_id) return f.provider.lookup(request);
+            const record = f.remote.get(request.reference)!;
+            if (proof === 'wrong-organisation') return { kind: 'found', record: {
+              ...record, binding: { ...record.binding, organisationId: 'other-company' },
+            } };
+            if (proof === 'contradictory') return { kind: 'found', record: { ...record, remoteId: note.remoteId } };
+            return f.provider.lookup(request);
+          },
+        }), f.run(db, oneSided)]);
+        await assertConflict(false);
+        expect(f.writes).toEqual(writes);
+      }
+    }
+    await assertConflict(orphan && !replay);
     expect(f.writes).toEqual(writes);
     expect(await snapshot()).toEqual(before);
 
@@ -2866,6 +2961,12 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     const journal = (op: AccountingSyncOperation) => db('algapay_accounting_evidence').where({
       tenant: f.tenant, op_id: op.op_id, kind: 'inbound_ownership_verified',
     });
+    const service = new WorkflowTaskSyncExceptionService(db, f.tenant);
+    const inboundTask = () => db('workflow_tasks').where({ tenant: f.tenant })
+      .whereRaw("context_data->>'entity_type' = ?", ['algapay_adjustment_inbound']).first();
+    const standalone = await inboundTask();
+    const openBefore = await service.countOpen(f.scope.targetRealm);
+    expect(openBefore).toBe(orphan ? 3 : 2);
     const repairedProvider = {
       ...f.provider,
       write: async (...args: Parameters<AdjustmentAccountingProvider['write']>) => {
@@ -2890,13 +2991,28 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(f.writes).toEqual([...writes, application.effect_id]);
     expect(await snapshot()).toEqual(before);
     expect(await unrelated.rows().first()).toEqual(outside);
+    const pendingAfter = await Promise.all([a, b].map(async owner => (await ownerRow(owner)).pending_inbound));
+    expect(pendingAfter).toEqual([[], []]);
+    await Promise.all([f.run(db, repairedProvider), f.run(db, repairedProvider)]);
+    expect(f.writes).toEqual([...writes, application.effect_id]);
+    const openAfter = await service.countOpen(f.scope.targetRealm);
+    expect(openAfter).toBe(0);
+    if (orphan) expect(await inboundTask()).toMatchObject({
+      task_id: standalone.task_id, status: 'completed', context_data: {
+        remote: standalone.context_data.remote,
+        resolution_evidence: [expect.objectContaining({ mapped: { kind: 'found', record: corrected } })],
+      },
+    });
     captureReconciliationEvidence({
       scenario: 'corrected operation owners', identity, recovered: ['A', 'B'], providerWrites: f.writes.length,
-      localPostingUnchanged: true,
+      openBefore, openAfter, standaloneStatus: orphan ? (await inboundTask()).status : null,
+      pendingAfter: pendingAfter.map(issues => issues.length), localPostingUnchanged: true,
+      localRowsBeforeAndAfter: { payments: before.payments.length, credits: before.credits.length,
+        refunds: before.commands.length, allocations: before.allocations.length },
     });
   }, 60_000);
 
-  it.each(['verified', 'unavailable', 'conflicting', 'deleted-observation'] as const)(
+  it.each(['verified', 'unavailable', 'conflicting', 'deleted-observation', 'separate-standalone'] as const)(
     'T025 revalidates a repaired same-owner mapping (%s)', async proof => {
       const f = await reconciliationFixture('split');
       const [, credit] = f.operations;
@@ -2924,6 +3040,34 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         reference: note.reference, version: note.version,
         ownershipConflict: { mappedOperationIds: [], referenceOperationId: credit.op_id },
       });
+
+      const service = new WorkflowTaskSyncExceptionService(db, f.tenant);
+      const inboundTask = () => db('workflow_tasks').where({ tenant: f.tenant })
+        .whereRaw("context_data->>'entity_type' = ? AND context_data->>'realm' = ?",
+          ['algapay_adjustment_inbound', f.scope.targetRealm]).first();
+      const standalone = await inboundTask();
+      expect(standalone.status).toBe('pending');
+      if (proof === 'verified') {
+        await db('workflow_tasks').where({ tenant: f.tenant, task_id: standalone.task_id })
+          .update({ context_data: db.raw("context_data - 'unresolved_observations'") });
+      }
+      if (proof === 'separate-standalone') {
+        // The same record appears with a different reference that has no local owner.
+        await filterAdjustmentEchoes(f.scope, [{ ...change, adjustmentReference: randomUUID(), syncToken: 'unrelated' }]);
+        expect((await inboundTask()).task_id).toBe(standalone.task_id);
+      }
+      const otherRealm = { ...f.scope, targetRealm: 'company-b' };
+      if (proof === 'separate-standalone') {
+        accountingQbo.set(f.tenant, otherRealm.targetRealm);
+        try {
+          await filterAdjustmentEchoes(otherRealm, [change]);
+          expect(await service.countOpen(otherRealm.targetRealm)).toBe(1);
+        } finally {
+          accountingQbo.set(f.tenant, f.scope.targetRealm);
+        }
+      }
+      const openBefore = await service.countOpen(f.scope.targetRealm);
+      expect(openBefore).toBe(2);
 
       const corrected = { ...note, version: '2' };
       f.remote.set(note.reference, corrected);
@@ -2966,12 +3110,12 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
           mapped: { kind: 'found', record: corrected },
         } }]);
         expect((await mapping().first('metadata')).metadata.syncToken).toBe(corrected.version);
-        if (proof === 'verified') {
-          expect(after).toMatchObject({
+        if (proof === 'verified' || proof === 'separate-standalone') {
+          if (proof === 'verified') expect(after).toMatchObject({
             state: 'review', reason: 'accounting_economics_mismatch', pending_inbound: [],
             evidence: { differences: [expect.objectContaining({ field: 'remainingCreditMinor' })] },
           });
-          economics.remainingCreditMinor += 1;
+          if (proof === 'verified') economics.remainingCreditMinor += 1;
           await f.run();
           expect(await f.state(credit)).toMatchObject({ state: 'synced', evidence: { differences: [] } });
         } else {
@@ -2982,10 +3126,22 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         }
       }
       expect(f.writes).toEqual(writes);
+      const settled = proof !== 'unavailable' && proof !== 'conflicting';
+      const openAfter = await service.countOpen(f.scope.targetRealm);
+      const standaloneAfter = await inboundTask();
+      expect(standaloneAfter.task_id).toBe(standalone.task_id);
+      expect(standaloneAfter.status).toBe(settled && proof !== 'separate-standalone' ? 'completed' : 'pending');
+      if (settled) expect(standaloneAfter.context_data).toMatchObject({
+        resolution_evidence: [expect.objectContaining({ sameOwner: true, mapped: { kind: 'found', record: corrected } })],
+        unresolved_observations: proof === 'separate-standalone' ?
+          [expect.objectContaining({ remote: expect.objectContaining({ version: 'unrelated' }) })] : [],
+      });
+      expect(openAfter).toBe(proof === 'verified' ? 0 : settled ? 1 : 2);
+      if (proof === 'separate-standalone') expect(await service.countOpen(otherRealm.targetRealm)).toBe(1);
       captureReconciliationEvidence({
         scenario: 'repaired same owner', proof, writesBefore: writes.length, writesAfter: f.writes.length,
         pendingBefore: before.pending_inbound.length, pendingAfter: after.pending_inbound.length,
-        afterProof: after.reason, state: (await row()).state,
+        afterProof: after.reason, state: (await row()).state, openBefore, openAfter, standaloneStatus: standaloneAfter.status,
       });
     }, 60_000,
   );
