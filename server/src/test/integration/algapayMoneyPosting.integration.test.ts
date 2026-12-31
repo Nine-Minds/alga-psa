@@ -4437,8 +4437,10 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(await reconciliationPostingSnapshot(f.tenant)).toEqual(after);
   }, 60_000);
 
-  it.each(['absent', 'unavailable', 'ambiguous', 'contradictory', 'previous refund intent', 'refund mapping'] as const)(
-    'T025 settles a dispute with an unissued cash sequence (%s)', async proof => {
+  it.each((['correction', 'cash_note_refund'] as const).flatMap(disputedStep =>
+    (['absent', 'unavailable', 'ambiguous', 'contradictory', 'previous refund intent', 'refund mapping'] as const)
+      .map(proof => ({ disputedStep, proof }))))(
+    'T025 settles a dispute with an unissued cash sequence ($disputedStep, $proof)', async ({ disputedStep, proof }) => {
       const f = await reconciliationFixture('split', 'xero');
       const cash = f.operations.find(op => op.operation === 'algapay_cash_correction')!;
       const credit = f.operations.find(op => op.operation === 'algapay_spendable_credit')!;
@@ -4450,7 +4452,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       expect(f.writes).toEqual([creditRef]);
       const note = f.remote.get(creditRef)!;
       const change = { externalId: note.remoteId, entityType: note.entityType, syncToken: '1', deleted: false };
-      await filterAdjustmentEchoes(f.scope, [{ ...change, adjustmentReference: cashRef }]);
+      await filterAdjustmentEchoes(f.scope, [{ ...change, adjustmentReference: disputedStep === 'correction' ? cashRef : refundRef }]);
       const corrected = { ...note, version: 'corrected' };
       f.remote.set(creditRef, corrected);
       await filterAdjustmentEchoes(f.scope, [{ ...change, syncToken: corrected.version, adjustmentReference: creditRef }]);
@@ -4502,6 +4504,141 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       expect(await new WorkflowTaskSyncExceptionService(db, f.tenant).countOpen(f.scope.targetRealm))
         .toBe(proof === 'absent' ? 0 : 2);
       expect(await reconciliationPostingSnapshot(f.tenant)).toEqual(before);
+    }, 60_000);
+
+  it.each(['restored', 'legacy token', 'missing proof', 'deleted version'] as const)(
+    'T025 recovers an unmapped cash note after an unreferenced deletion (%s)', async proof => {
+      const f = await reconciliationFixture('split', 'xero');
+      const cash = f.operations.find(op => op.operation === 'algapay_cash_correction')!;
+      const cashRef = cash.algapay_effect_id!;
+      const refundRef = `cash-note-refund:${cashRef}`;
+      await db('accounting_sync_operations').where({ tenant: f.tenant, op_id: cash.op_id })
+        .update({ created_at: db.raw("clock_timestamp() - interval '1 minute'") });
+      const before = await reconciliationPostingSnapshot(f.tenant);
+      const worker = await createTestDbConnection({ databaseName, recreate: false, runSeeds: false });
+      await expect(f.run(worker, {
+        ...f.provider, write: async request => {
+          await f.provider.write(request);
+          await worker.destroy();
+        },
+      })).rejects.toThrow();
+      expect(f.writes).toEqual([cashRef]);
+      const note = f.remote.get(cashRef)!;
+      const mapping = () => f.ledger.findByAlgaId('algapay_adjustment_effect', cashRef, f.scope.targetRealm);
+      expect(await mapping()).toBeUndefined();
+      f.remote.set(cashRef, { ...note, version: '3' });
+      const deletion = { entityType: note.entityType, externalId: note.remoteId, deleted: true, syncToken: '2' };
+      const provider: AdjustmentAccountingProvider = {
+        ...f.provider,
+        observe: async request => {
+          const observed = await f.provider.observe(request);
+          if (!observed || request.binding.operationId !== cash.op_id || request.steps.length !== 1) return observed;
+          return { ...observed, economics: { ...observed.economics, cashMovementMinor: 0, remainingCreditMinor: 10000 } };
+        },
+        write: async (request, evidence) => {
+          if (request.step === 'cash_note_refund') expect(request.prerequisiteIds.cashNote).toBe(note.remoteId);
+          await f.provider.write(request, evidence);
+        },
+      };
+      await updateAccountingSyncSettings(db, f.tenant, { autoSyncEnabled: true });
+      expect(await pollReconciliation(f, [deletion], provider)).toMatchObject({
+        status: 'succeeded', stats: { paymentsApplied: 0, refundReceiptsSeen: 0 },
+      });
+      const row = () => f.rows().where({ op_id: cash.op_id }).first();
+      expect(await row()).toMatchObject({ state: 'review', pending_inbound: [{ deleted: true, version: '2' }] });
+      if (proof === 'legacy token') {
+        const { pending_inbound: [observedDeletion] } = await row();
+        await f.rows().where({ op_id: cash.op_id }).update({
+          pending_inbound: JSON.stringify([{ ...observedDeletion, previouslyVerifiedVersion: '3' }]),
+        });
+      }
+      await f.rows().update({ lease_until: db.raw("clock_timestamp() - interval '1 second'") });
+      if (proof === 'missing proof') f.setUnavailable(true);
+      if (proof === 'deleted version') f.remote.set(cashRef, { ...note, version: '2' });
+      await concurrentlyRepair(f, provider);
+      expect(f.writes.filter(ref => ref === cashRef)).toHaveLength(1);
+      expect(await reconciliationPostingSnapshot(f.tenant)).toEqual(before);
+      if (proof === 'missing proof' || proof === 'deleted version') {
+        expect(f.writes).not.toContain(refundRef);
+        expect(await row()).toMatchObject({ state: 'review', pending_inbound: [{ deleted: true, version: '2' }] });
+        return;
+      }
+      expect(await row()).toMatchObject({ state: 'synced', pending_inbound: [], evidence: { differences: [] } });
+      expect(f.writes.filter(ref => ref === refundRef)).toHaveLength(1);
+      expect(await mapping()).toMatchObject({ external_entity_id: note.remoteId, metadata: { syncToken: '3' } });
+      expect(await db('algapay_accounting_evidence').where({ tenant: f.tenant, op_id: cash.op_id,
+        kind: 'inbound_identity_verified' })).toMatchObject([{ evidence: {
+        inbound: [{ deleted: true, version: '2', previouslyVerifiedVersion: proof === 'legacy token' ? '3' : null }],
+      } }]);
+      expect(await new WorkflowTaskSyncExceptionService(db, f.tenant).countOpen(f.scope.targetRealm)).toBe(0);
+    }, 60_000);
+
+  it.each(['complete', 'still conflicting', 'unavailable', 'independent claim'] as const)(
+    'T025 recovers conflicting durable and external mapping owners (%s)', async proof => {
+      const f = await reconciliationFixture('split', 'xero');
+      const cash = f.operations.find(op => op.operation === 'algapay_cash_correction')!;
+      const credit = f.operations.find(op => op.operation === 'algapay_spendable_credit')!;
+      const cashRef = cash.algapay_effect_id!;
+      const creditRef = credit.algapay_effect_id!;
+      const refundRef = `cash-note-refund:${cashRef}`;
+      const provider: AdjustmentAccountingProvider = {
+        ...f.provider, observe: async request => {
+          const observed = await f.provider.observe(request);
+          if (!observed || request.binding.operationId !== cash.op_id || request.steps.length !== 1) return observed;
+          return { ...observed, economics: { ...observed.economics, cashMovementMinor: 0, remainingCreditMinor: 10000 } };
+        },
+      };
+      await f.run(db, { ...provider, supportsStep: step => step !== 'cash_note_refund' });
+      const note = f.remote.get(cashRef)!;
+      const mapping = (ref: string) => db('tenant_external_entity_mappings').where({
+        tenant: f.tenant, alga_entity_type: 'algapay_adjustment_effect', alga_entity_id: ref,
+      });
+      const original = await mapping(cashRef).first();
+      const peer = await mapping(creditRef).first();
+      await mapping(creditRef).delete();
+      expect(await mapping(cashRef).update({ alga_entity_id: creditRef,
+        metadata: { ...original.metadata, adjustmentReference: creditRef } })).toBe(1);
+      f.remote.set(cashRef, { ...note, version: 'edited' });
+      const before = await reconciliationPostingSnapshot(f.tenant);
+      const change = { entityType: note.entityType, externalId: note.remoteId, deleted: false, syncToken: 'edited' };
+      await updateAccountingSyncSettings(db, f.tenant, { autoSyncEnabled: true });
+      expect(await pollReconciliation(f, [change], provider)).toMatchObject({
+        status: 'succeeded', stats: { paymentsApplied: 0, refundReceiptsSeen: 0 },
+      });
+      const row = (op: AccountingSyncOperation) => f.rows().where({ op_id: op.op_id }).first();
+      for (const op of [cash, credit]) expect(await row(op)).toMatchObject({
+        state: 'review', pending_inbound: [{ id: note.remoteId, version: 'edited', identityConflict: true }],
+      });
+      const exceptions = new WorkflowTaskSyncExceptionService(db, f.tenant);
+      expect(await exceptions.countOpen(f.scope.targetRealm)).toBe(2);
+      expect(f.writes).not.toContain(refundRef);
+      if (proof !== 'still conflicting') {
+        await mapping(creditRef).update({ alga_entity_id: cashRef, metadata: original.metadata });
+        await db('tenant_external_entity_mappings').insert(peer);
+      }
+      if (proof === 'unavailable') f.setUnavailable(true);
+      if (proof === 'independent claim') await filterAdjustmentEchoes(f.scope, [{
+        ...change, externalId: 'unconfirmed-credit-note', adjustmentReference: creditRef,
+      }]);
+      await concurrentlyRepair(f, provider);
+      expect(await reconciliationPostingSnapshot(f.tenant)).toEqual(before);
+      if (proof === 'still conflicting' || proof === 'unavailable') {
+        for (const op of [cash, credit]) expect(await row(op)).toMatchObject({
+          state: 'review', pending_inbound: [{ id: note.remoteId, version: 'edited' }],
+        });
+        expect(await exceptions.countOpen(f.scope.targetRealm)).toBe(2);
+        expect(f.writes).not.toContain(refundRef);
+        return;
+      }
+      expect(await row(cash)).toMatchObject({ state: 'synced', pending_inbound: [], evidence: { differences: [] } });
+      expect(await row(credit)).toMatchObject(proof === 'independent claim'
+        ? { state: 'review', pending_inbound: [{ id: 'unconfirmed-credit-note' }] }
+        : { state: 'synced', pending_inbound: [], evidence: { differences: [] } });
+      expect(await exceptions.countOpen(f.scope.targetRealm)).toBe(proof === 'independent claim' ? 1 : 0);
+      expect(f.writes.filter(ref => ref === refundRef)).toHaveLength(1);
+      for (const op of [cash, credit]) expect(await db('algapay_accounting_evidence')
+        .where({ tenant: f.tenant, op_id: op.op_id, kind: 'inbound_ownership_verified' }))
+        .toMatchObject([{ evidence: { inbound: [{ id: note.remoteId, version: 'edited' }] } }]);
     }, 60_000);
 
   it.each(['overlap', 'ambiguous acceptance', 'unexplained balance'] as const)(
@@ -5159,6 +5296,52 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(await snapshot()).toEqual(original);
     expect(f.writes).toEqual(writes);
     expect(await f.rows().where({ op_id: operation.op_id }).first()).toMatchObject({ state: 'synced', pending_inbound: [] });
+  }, 60_000);
+
+  it.each([false, true])('T025 manually settles an orphan inbox observation (unrelated=%s)', async retainUnrelated => {
+    const f = await reconciliationFixture('repayment');
+    const [op] = f.operations;
+    await f.run();
+    const remote = f.remote.get(op.algapay_effect_id!)!;
+    const mapping = (id: string) => db('tenant_external_entity_mappings')
+      .where({ tenant: f.tenant, alga_entity_type: 'algapay_adjustment_effect', alga_entity_id: id });
+    const orphanId = randomUUID();
+    expect(await mapping(remote.effectId).update({ alga_entity_id: orphanId })).toBe(1);
+    f.remote.set(remote.reference, { ...remote, version: 'edited' });
+    const change = { entityType: remote.entityType, externalId: remote.remoteId, deleted: false, syncToken: 'edited' };
+    expect(await filterAdjustmentEchoes(f.scope, [change])).toEqual([]);
+    const unrelated = { reference: randomUUID(), version: 'unrelated' };
+    if (retainUnrelated) expect(await filterAdjustmentEchoes(f.scope, [
+      { ...change, adjustmentReference: unrelated.reference, syncToken: unrelated.version },
+    ])).toEqual([]);
+    const exceptions = new WorkflowTaskSyncExceptionService(db, f.tenant);
+    expect(await exceptions.countOpen(f.scope.targetRealm)).toBe(2);
+    expect(await mapping(orphanId).update({ alga_entity_id: remote.effectId })).toBe(1);
+    await f.grantRecovery();
+    const [permission] = await db('permissions').insert({
+      tenant: f.tenant, resource: 'accounting_integrations', action: 'remote_mutate', msp: true,
+    }).returning('permission_id');
+    await db('role_permissions').insert({ tenant: f.tenant, role_id: f.roleId, permission_id: permission.permission_id });
+    const { revision } = await f.rows().first();
+    const input = { operationId: op.op_id, revision, reason: 'Verified restored mapping', reference: remote.remoteId };
+    const registry = vi.spyOn(AccountingAdapterRegistry, 'createDefault').mockResolvedValue({
+      get: () => ({ adjustmentAccounting: async () => f.provider }),
+    } as unknown as AccountingAdapterRegistry);
+    try {
+      expect(await runWithApiKeyUser(f.user, () => manuallyReconcileAlgaPayAccountingAction(input)))
+        .toMatchObject({ status: 'manually_reconciled' });
+    } finally {
+      registry.mockRestore();
+    }
+    expect(await f.rows().first()).toMatchObject({ state: 'manually_reconciled', pending_inbound: [],
+      manual_resolution: { reason: input.reason, operator: f.user.user_id, reference: input.reference } });
+    expect(await exceptions.countOpen(f.scope.targetRealm)).toBe(retainUnrelated ? 1 : 0);
+    expect(await db('workflow_tasks').where({ tenant: f.tenant })
+      .whereRaw("context_data->>'entity_type' = ?", ['algapay_adjustment_inbound'])).toMatchObject([{
+      status: retainUnrelated ? 'pending' : 'completed',
+      context_data: { unresolved_observations: retainUnrelated ? [{ remote: unrelated }] : [],
+        resolution_evidence: [{ observations: [{ remote: { id: remote.remoteId, version: 'edited' } }] }] },
+    }]);
   }, 60_000);
 
   it('T025 verifies repayment without changing revenue or tax and reopens an evidence-based resolution', async () => {

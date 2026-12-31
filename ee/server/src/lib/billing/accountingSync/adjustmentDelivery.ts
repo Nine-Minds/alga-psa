@@ -30,6 +30,26 @@ const STEP_MAPPING_TYPES: string[] = Object.values(adjustmentStepMappings);
 
 export type AdjustmentOwnershipClaim = { operationId: string; step: AdjustmentAccountingStep; reference: string };
 
+export type AdjustmentOwnershipDispute = {
+  mappedOperationIds: string[];
+  referenceOperationId: string;
+  // Older observations contain only the operation IDs.
+  mappedClaims?: AdjustmentOwnershipClaim[];
+  referenceClaim?: AdjustmentOwnershipClaim;
+  source?: 'external_mapping';
+};
+
+export function ownershipDispute(
+  mappedClaims: AdjustmentOwnershipClaim[], referenceClaim: AdjustmentOwnershipClaim,
+  source?: AdjustmentOwnershipDispute['source'],
+): AdjustmentOwnershipDispute {
+  return {
+    mappedOperationIds: [...new Set(mappedClaims.map(claim => claim.operationId))].sort(),
+    referenceOperationId: referenceClaim.operationId,
+    mappedClaims, referenceClaim, ...(source ? { source } : {}),
+  };
+}
+
 export function referenceStep(reference: string, application: boolean): AdjustmentAccountingStep {
   if (reference.startsWith('cash-note-refund:')) return 'cash_note_refund';
   if (application) return reference.includes(':') ? 'credit_restoration' : 'credit_application';
@@ -55,7 +75,7 @@ function destinationOrganisation(
   return matches.length === 1 ? matches[0].organisationId : undefined;
 }
 
-function destinationRealms(scope: AdjustmentSyncScope, organisation: string, connections: AdjustmentAccountingConnections) {
+export function destinationRealms(scope: AdjustmentSyncScope, organisation: string, connections: AdjustmentAccountingConnections) {
   if (scope.adapterType !== 'xero') return [scope.targetRealm];
   const candidates = connections.candidates.filter(candidate => candidate.adapterType === 'xero');
   const identities = Object.fromEntries(candidates.flatMap(candidate => candidate.organisationId ? [
@@ -398,10 +418,11 @@ export interface InboundAdjustmentReview {
     reference: AccountingSyncOperation;
     mappedClaims: AdjustmentOwnershipClaim[];
     referenceClaim: AdjustmentOwnershipClaim;
+    source?: 'external_mapping';
   };
   standaloneReason?: string;
   organisation?: string;
-  previousVersion?: string | null;
+  previouslyVerifiedVersion?: string | null;
   ambiguous?: boolean;
   reason: string;
 }
@@ -410,7 +431,7 @@ const ADJUSTMENT_ENTITIES = ['Payment', 'CreditMemo', 'RefundReceipt', 'Invoice'
 
 export type InboundWriteLookup = (
   changes: AccountingExternalChange[], organisation: string, realms: string[],
-) => Promise<Map<AccountingExternalChange, { operation: AccountingSyncOperation; record: AdjustmentAccountingRemoteRecord }>>;
+) => Promise<Map<AccountingExternalChange, AccountingSyncOperation>>;
 
 export async function filterEchoes(
   scope: AdjustmentSyncScope, changes: AccountingExternalChange[], readConnections: ConnectionReader,
@@ -518,7 +539,7 @@ export async function filterEchoes(
             referenceClaim: { operationId: referenceOwner.op_id, step: referenceStep(reference, Boolean(effect && applications.has(effect))), reference },
           } : undefined;
         await review(change, {
-          organisation, operation: savedOwner, conflictingOwners, previousVersion: saved.version,
+          organisation, operation: savedOwner, conflictingOwners, previouslyVerifiedVersion: saved.version,
           reason: conflictingOwners ? 'inbound_adjustment_identity_conflict'
             : change.deleted ? 'provider_record_deleted' : 'inbound_adjustment_durable_step_unmapped',
         });
@@ -556,7 +577,7 @@ export async function filterEchoes(
       if (mappedOwners.length !== matches.length || mappedOwners.some(({ claim }) =>
         claim.operationId !== referenceClaim.operationId || claim.step !== step || claim.reference !== reference)) {
         await review(change, {
-          organisation, previousVersion: matches.length === 1 ? matches[0].metadata?.syncToken : null, conflictingOwners: {
+          organisation, previouslyVerifiedVersion: matches.length === 1 ? matches[0].metadata?.syncToken : null, conflictingOwners: {
             mapped: mappedOwners.map(({ owner }) => owner), reference: referenceOwner,
             mappedClaims: mappedOwners.map(({ claim }) => claim), referenceClaim,
           },
@@ -566,17 +587,35 @@ export async function filterEchoes(
         continue;
       }
     }
-    const conflictingDurable = step && savedOwner && mappedOwners.some(({ claim }) =>
-      claim.operationId !== savedOwner.op_id || claim.step !== step.step || claim.reference !== step.reference);
+    const durableClaim = step && savedOwner && {
+      operationId: savedOwner.op_id, step: step.step, reference: step.reference,
+    };
+    const conflictingMappings = durableClaim ? mappedOwners.filter(({ claim }) =>
+      claim.operationId !== durableClaim.operationId || claim.step !== durableClaim.step ||
+      claim.reference !== durableClaim.reference) : [];
+    if (change.adjustmentReference === undefined && savedOwner && durableClaim && conflictingMappings.length) {
+      for (const { owner, claim } of conflictingMappings) {
+        await review(change, {
+          organisation, previouslyVerifiedVersion: step?.remote_record.version,
+          conflictingOwners: {
+            mapped: [savedOwner], reference: owner, mappedClaims: [durableClaim],
+            referenceClaim: claim, source: 'external_mapping',
+          },
+          reason: 'inbound_adjustment_identity_conflict',
+        });
+      }
+      continue;
+    }
+    const conflictingDurable = conflictingMappings.length > 0;
     // An unrelated attested reference remains a standalone observation.
     const routeOrphanToOwner = Boolean(savedOwner && hasOrphan && change.adjustmentReference === undefined);
     if (step && savedOwner && (routeOrphanToOwner || conflictingDurable)) {
       const orphan = matches.length === 1 ? matches[0] : undefined;
       const metadata = orphan?.metadata;
-      const previousVersion = metadata?.organisationId === organisation && metadata.entityType === step.entity_type &&
+      const previouslyVerifiedVersion = metadata?.organisationId === organisation && metadata.entityType === step.entity_type &&
         metadata.adjustmentReference === step.reference ? metadata.syncToken : undefined;
       await review(change, {
-        organisation, operation: savedOwner, previousVersion: previousVersion ?? step.remote_record.version,
+        organisation, operation: savedOwner, previouslyVerifiedVersion: previouslyVerifiedVersion ?? step.remote_record.version,
         ambiguous: Boolean(conflictingDurable),
         reason: conflictingDurable ? 'inbound_adjustment_identity_conflict'
           : change.deleted ? 'provider_record_deleted' : 'inbound_adjustment_orphaned_mapping',
@@ -594,7 +633,7 @@ export async function filterEchoes(
         match.metadata?.syncToken === change.syncToken &&
         (change.adjustmentReference === undefined || change.adjustmentReference === match.metadata?.adjustmentReference);
       if (!verified) await review(change, {
-        organisation, operation, previousVersion: match.metadata?.syncToken ?? null, ambiguous: matches.length > 1 || Boolean(conflictingDurable),
+        organisation, operation, previouslyVerifiedVersion: match.metadata?.syncToken ?? null, ambiguous: matches.length > 1 || Boolean(conflictingDurable),
         reason: scopeConflict ? 'inbound_adjustment_destination_conflict'
           : change.deleted ? 'provider_record_deleted' : 'provider_record_changed_or_unverified',
       });
@@ -602,9 +641,11 @@ export async function filterEchoes(
   }
   if (lookupWrites) {
     const unresolved = candidates.filter(change => !handled.has(change) && isAdjustmentEntity(change));
-    for (const [change, { operation, record }] of await lookupWrites(unresolved, organisation, realms)) {
+    for (const [change, operation] of await lookupWrites(unresolved, organisation, realms)) {
       await review(change, {
-        organisation, operation, previousVersion: record.version,
+        // Stable-reference discovery identifies the owner of this poll event.
+        // Its live token supplies no evidence of a historical verification.
+        organisation, operation,
         reason: change.deleted ? 'provider_record_deleted' : 'inbound_adjustment_write_pending_persistence',
       });
       handled.add(change);
