@@ -11,6 +11,7 @@ import type { GetUserAvatarUrlsBatch } from './UserPicker';
 import { Input } from './Input';
 import { Checkbox } from './Checkbox';
 import { Button } from './Button';
+import { FormFieldBoundary, useFormFieldButton } from './FormFieldContext';
 import { useTranslation } from '../lib/i18n/client';
 
 interface MultiUserPickerProps {
@@ -63,6 +64,8 @@ const MultiUserPicker = ({
   'data-automation-id': dataAutomationId
 }: MultiUserPickerProps & AutomationProps) => {
   const { t } = useTranslation('common');
+  const triggerId = id || 'multi-user-picker';
+  const field = useFormFieldButton(triggerId);
   const placeholder = placeholderProp ?? t('pickers.selectUsers', { defaultValue: 'Select users...' });
   const unnamedUser = t('pickers.unnamedUser', { defaultValue: 'Unnamed user' });
   const [isOpen, setIsOpen] = useState(false);
@@ -569,11 +572,12 @@ const MultiUserPicker = ({
 
   return (
     <div className="relative" ref={containerRef}>
-      {label && <h5 className="font-bold mb-1">{label}</h5>}
+      {label && !field.inField && <h5 className="font-bold mb-1">{label}</h5>}
 
       <Button
         ref={buttonRef}
-        id={id || 'multi-user-picker'}
+        id={triggerId}
+        {...field.aria}
         data-automation-id={dataAutomationId}
         type="button"
         variant="outline"
@@ -585,9 +589,8 @@ const MultiUserPicker = ({
         <ChevronDown className="w-4 h-4 text-gray-500 ml-2 flex-shrink-0" />
       </Button>
 
-      {isOpen && typeof document !== 'undefined' && createPortal(
-        dropdownContent,
-        document.body
+      {isOpen && typeof document !== 'undefined' && (
+        <FormFieldBoundary>{createPortal(dropdownContent, document.body)}</FormFieldBoundary>
       )}
     </div>
   );
