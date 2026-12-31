@@ -4,7 +4,7 @@ import logger from '@alga-psa/core/logger';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
 import { getInvoiceForRendering } from './invoiceQueries';
-import { createPDFGenerationService, prepareInvoicePdfAttachment, publishGeneratedDocumentsToClient, publishInvoicePdfAttachment, publishInvoicePdfAttachmentForRetry, sendPreparedInvoicePdf } from '../services/pdfGenerationService';
+import { createPDFGenerationService, isDefinitivelyUnsent, prepareInvoicePdfAttachment, publishGeneratedDocumentsToClient, publishInvoicePdfAttachment, publishInvoicePdfAttachmentForRetry, sendPreparedInvoicePdf } from '../services/pdfGenerationService';
 import { StaticTemplateProcessor, TenantEmailService } from '@alga-psa/email';
 import { formatCurrency, formatLocalizedCalendarDate, isValidEmail, enqueueImmediateJob } from '@alga-psa/core';
 import { resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
@@ -33,6 +33,7 @@ import {
   finalizeLocalInvoiceDeliveryOutcome,
   isAlgaPayFlagEnabled,
   isAlreadyAcknowledgedDeliveryRetry,
+  isQueuedLocalInvoiceDelivery,
   prepareAlgaPayDeliveryRecord,
   resolveInvoiceDeliveryPlan,
   type AlgaPayDeliveryIncompatibilityCode,
@@ -443,6 +444,9 @@ export type SendInvoiceEmailRefusalReason =
 
 export interface SendInvoiceEmailResult {
   success: boolean;
+  /** Accepted by the delayed queue. This invoice must not be retried manually while pending. */
+  pending?: true;
+  uncertain?: true;
   invoiceNumber: string;
   recipientEmail: string;
   /** Addresses that got a copy of the same message; absent when nobody did. */
@@ -467,6 +471,8 @@ const INVOICE_CANCELLED_REFUSAL = 'This invoice has been voided, so it cannot be
 export interface SendInvoiceEmailsResult {
   results: SendInvoiceEmailResult[];
   successCount: number;
+  pendingCount: number;
+  uncertainCount: number;
   failureCount: number;
 }
 
@@ -817,6 +823,19 @@ export const sendInvoiceEmailAction = withAuth(async (
           });
           localDeliveryRecord = prepared.record;
 
+          if (isQueuedLocalInvoiceDelivery(prepared.record)) {
+            results.push({
+              success: false,
+              pending: true,
+              invoiceNumber: invoice.invoice_number,
+              recipientEmail,
+              deliveryOwner: 'psa',
+              sendReference: prepared.record.send_reference,
+              deliveryStatus: 'delayed',
+            });
+            continue;
+          }
+
           // Idempotent retry of an already-acknowledged local send: do not send a duplicate email.
           if (isAlreadyAcknowledgedDeliveryRetry(prepared)) {
             const priorAttachment = prepared.record.invoice_attachment;
@@ -981,6 +1000,12 @@ export const sendInvoiceEmailAction = withAuth(async (
         to: recipientEmail,
       });
 
+      if (!result.success && !result.queued && !isDefinitivelyUnsent(result.metadata)) {
+        logger.warn('[sendInvoiceEmailAction] Invoice email delivery is uncertain', { invoiceId, attemptId: attachment.attemptId });
+        results.push({ success: false, uncertain: true, invoiceNumber: invoice.invoice_number, recipientEmail });
+        continue;
+      }
+
       if (!result.success || result.queued) {
         if (localDeliveryRecord && activeDeliveryPlan && activeDeliveryPlan.delegation) {
           await finalizeLocalInvoiceDeliveryOutcome({
@@ -1001,6 +1026,20 @@ export const sendInvoiceEmailAction = withAuth(async (
               error: recordErr instanceof Error ? recordErr.message : String(recordErr),
             });
           });
+        }
+        if (result.queued) {
+          results.push({
+            success: false,
+            pending: true,
+            invoiceNumber: invoice.invoice_number,
+            recipientEmail,
+            ...(localDeliveryRecord ? {
+              deliveryOwner: 'psa',
+              sendReference: localDeliveryRecord.send_reference,
+              deliveryStatus: 'delayed',
+            } : {}),
+          });
+          continue;
         }
         throw new Error(result.error || 'Invoice email could not be sent.');
       }
@@ -1062,7 +1101,9 @@ export const sendInvoiceEmailAction = withAuth(async (
   }
 
   const successCount = results.filter((r) => r.success).length;
-  const failureCount = results.length - successCount;
+  const pendingCount = results.filter((r) => r.pending).length;
+  const uncertainCount = results.filter((r) => r.uncertain).length;
+  const failureCount = results.length - successCount - pendingCount - uncertainCount;
 
-  return { results, successCount, failureCount };
+  return { results, successCount, pendingCount, uncertainCount, failureCount };
 });

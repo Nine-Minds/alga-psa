@@ -311,18 +311,34 @@ export async function readGeneratedPdfForDelivery(stored: StoredPdfResult): Prom
   return buffer;
 }
 
+type PdfAttachmentProvenance = Omit<InvoiceDeliveryAttachmentIdentity, 'invoiceId'>;
+type SalesOrderPdfSource = { salesOrderId: string; variant: 'sales-order' };
+type PdfAttachmentSource = { invoiceId: string } | SalesOrderPdfSource;
+type PdfAttachmentIdentity = PdfAttachmentProvenance & PdfAttachmentSource;
+
+function attachmentSource(source: PdfAttachmentSource) {
+  return 'invoiceId' in source
+    ? { sourceType: 'invoice', entityId: source.invoiceId, variant: 'invoice' } as const
+    : { sourceType: 'sales_order', entityId: source.salesOrderId, variant: source.variant } as const;
+}
+
+function attachmentGenerationKey(tenant: string, source: PdfAttachmentSource): string {
+  const { sourceType, entityId, variant } = attachmentSource(source);
+  return generationKey(tenant, sourceType, entityId, variant, null);
+}
+
 /** Pin verified bytes before crossing the mail transport boundary. */
-export async function prepareInvoicePdfAttachment(
+async function preparePdfAttachment<Source extends PdfAttachmentSource>(
   tenant: string,
-  invoiceId: string,
+  source: Source,
   stored: StoredPdfResult,
-): Promise<{ identity: InvoiceDeliveryAttachmentIdentity; attemptId: string; buffer: Buffer; release: () => Promise<void> }> {
-  const key = generationKey(tenant, 'invoice', invoiceId, 'invoice', null);
+) {
+  const key = attachmentGenerationKey(tenant, source);
   if (stored.tenant !== tenant || stored.generation_key !== key || !stored.document_id || !stored.generation_sha256) {
     throw new GeneratedPdfIntegrityError();
   }
-  const identity = {
-    tenant, invoiceId, documentId: stored.document_id, fileId: stored.file_id,
+  const identity: PdfAttachmentProvenance & Source = {
+    ...source, tenant, documentId: stored.document_id, fileId: stored.file_id,
     generationKey: key, sha256: stored.generation_sha256,
   };
   const buffer = await readGeneratedPdfForDelivery(stored);
@@ -331,24 +347,40 @@ export async function prepareInvoicePdfAttachment(
     const { knex } = await createTenantKnex();
     await withTransaction(knex, async (trx) => {
       await lockGeneratedDocumentFiling(trx, key);
-      const query = invoiceAttachmentDocument(trx, identity);
-      const reserved = await query.where({ generation_key: key }).update({
+      const reserved = await attachmentDocument(trx, identity).where({ generation_key: key }).update({
         invoice_delivery_attempts: trx.raw("array_append(coalesce(invoice_delivery_attempts, '{}'::uuid[]), ?::uuid)", [attemptId]),
       });
       if (reserved !== 1) {
-        throw new GeneratedPdfIntegrityError(undefined, 'The filed invoice PDF changed before delivery. Try again.');
+        throw new GeneratedPdfIntegrityError(undefined, 'The filed PDF changed before delivery. Try again.');
       }
     });
   });
-  return { identity, attemptId, buffer, release: () => releaseInvoicePdfAttempt(identity, attemptId) };
+  return { identity, attemptId, buffer, release: () => releasePdfAttempt(identity, attemptId) };
 }
 
-export async function releaseInvoicePdfAttempt(identity: InvoiceDeliveryAttachmentIdentity, attemptId: string): Promise<void> {
+export function prepareInvoicePdfAttachment(tenant: string, invoiceId: string, stored: StoredPdfResult) {
+  return preparePdfAttachment(tenant, { invoiceId }, stored);
+}
+
+export function prepareSalesOrderConfirmationAttachment(tenant: string, salesOrderId: string, stored: StoredPdfResult) {
+  return preparePdfAttachment(tenant, { salesOrderId, variant: 'sales-order' }, stored);
+}
+
+export function releaseInvoicePdfAttempt(identity: InvoiceDeliveryAttachmentIdentity, attemptId: string): Promise<void> {
+  return releasePdfAttempt(identity, attemptId);
+}
+
+async function releasePdfAttempt(identity: PdfAttachmentIdentity, attemptId: string): Promise<void> {
+  if (identity.generationKey !== attachmentGenerationKey(identity.tenant, identity)) {
+    throw new GeneratedPdfIntegrityError();
+  }
   await runWithTenant(identity.tenant, async () => {
     const { knex } = await createTenantKnex();
     await withTransaction(knex, async (trx) => {
       await lockGeneratedDocumentFiling(trx, identity.generationKey);
-      await invoiceAttachmentDocument(trx, identity)
+      await attachmentDocument(trx, identity)
+        .where((document) => document.where({ generation_key: identity.generationKey })
+          .orWhere({ generation_key: null, is_client_visible: true }))
         .whereRaw('?::uuid = ANY(invoice_delivery_attempts)', [attemptId])
         .update({ invoice_delivery_attempts: trx.raw('array_remove(invoice_delivery_attempts, ?::uuid)', [attemptId]) });
     });
@@ -356,10 +388,12 @@ export async function releaseInvoicePdfAttempt(identity: InvoiceDeliveryAttachme
 }
 
 export async function isInvoicePdfAttemptPending(identity: InvoiceDeliveryAttachmentIdentity, attemptId: string): Promise<boolean> {
-  if (identity.generationKey !== generationKey(identity.tenant, 'invoice', identity.invoiceId, 'invoice', null)) return false;
+  if (identity.generationKey !== attachmentGenerationKey(identity.tenant, identity)) return false;
   return runWithTenant(identity.tenant, async () => {
     const { knex } = await createTenantKnex();
-    return Boolean(await invoiceAttachmentDocument(knex, identity)
+    return Boolean(await attachmentDocument(knex, identity)
+      .where((document) => document.where({ generation_key: identity.generationKey })
+        .orWhere({ generation_key: null, is_client_visible: true }))
       .whereRaw('?::uuid = ANY(invoice_delivery_attempts)', [attemptId])
       .first('document_id'));
   });
@@ -370,13 +404,14 @@ export function isDefinitivelyUnsent(metadata?: Record<string, unknown>): boolea
 }
 
 /** Keep the pin unless the transport confirms the message never went out. */
-export async function sendPreparedInvoicePdf(
-  attachment: Awaited<ReturnType<typeof prepareInvoicePdfAttachment>>,
+export async function sendPreparedPdfAttachment(
+  attachment: { identity: PdfAttachmentIdentity; attemptId: string; buffer: Buffer; release: () => Promise<void> },
   send: (buffer: Buffer) => Promise<EmailSendResult>,
 ): Promise<EmailSendResult> {
   const release = () => attachment.release().catch((error: unknown) => {
-    logger.warn('Failed to release an unsent invoice PDF reservation', {
-      invoiceId: attachment.identity.invoiceId,
+    logger.warn('Failed to release an unsent PDF reservation', {
+      ...attachmentSource(attachment.identity),
+      attemptId: attachment.attemptId,
       error,
     });
   });
@@ -394,10 +429,22 @@ export async function sendPreparedInvoicePdf(
   return result;
 }
 
-function invoiceAttachmentDocument(conn: Knex | Knex.Transaction, identity: InvoiceDeliveryAttachmentIdentity) {
+export async function sendPreparedInvoicePdf(
+  ...args: Parameters<typeof sendPreparedPdfAttachment>
+): Promise<EmailSendResult> {
+  try {
+    return await sendPreparedPdfAttachment(...args);
+  } catch (error) {
+    const metadata = (error as { metadata?: Record<string, unknown> } | null)?.metadata;
+    return { success: false, metadata, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+function attachmentDocument(conn: Knex | Knex.Transaction, identity: PdfAttachmentIdentity) {
   const db = tenantDb(conn, identity.tenant);
+  const { sourceType, entityId } = attachmentSource(identity);
   const association = db.table('document_associations').where({
-    entity_type: 'invoice', entity_id: identity.invoiceId, document_id: identity.documentId,
+    entity_type: sourceType, entity_id: entityId, document_id: identity.documentId,
   }).select('document_id');
   return db.table('documents').where({
     document_id: identity.documentId, file_id: identity.fileId, generation_sha256: identity.sha256,
@@ -406,16 +453,18 @@ function invoiceAttachmentDocument(conn: Knex | Knex.Transaction, identity: Invo
 }
 
 /** Acknowledge the exact attachment, including replay after a later re-render. */
-export async function publishInvoicePdfAttachment(identity: InvoiceDeliveryAttachmentIdentity, attemptId?: string): Promise<void> {
+export async function publishPdfAttachment(identity: PdfAttachmentIdentity, attemptId?: string): Promise<void> {
   await runWithTenant(identity.tenant, async () => {
     const { knex } = await createTenantKnex();
-    const key = generationKey(identity.tenant, 'invoice', identity.invoiceId, 'invoice', null);
+    const key = attachmentGenerationKey(identity.tenant, identity);
     await withTransaction(knex, async (trx) => {
       await lockGeneratedDocumentFiling(trx, key);
-      await publishReservedInvoicePdf(trx, identity, key, attemptId);
+      await publishReservedPdf(trx, identity, key, attemptId);
     });
   });
 }
+
+export const publishInvoicePdfAttachment = publishPdfAttachment;
 
 /** A historical local delivery without attachment provenance cannot publish anew. */
 export async function publishInvoicePdfAttachmentForRetry(
@@ -429,17 +478,22 @@ export async function publishInvoicePdfAttachmentForRetry(
   await publishGeneratedDocumentsToClient(tenant, 'invoice', invoiceId, attachment);
 }
 
-async function publishReservedInvoicePdf(
+async function publishReservedPdf(
   trx: Knex.Transaction,
-  identity: InvoiceDeliveryAttachmentIdentity,
+  identity: PdfAttachmentIdentity,
   key: string,
   attemptId?: string,
 ): Promise<number> {
   if (identity.generationKey !== key || !PDF_DIGEST.test(identity.sha256)) {
     throw new GeneratedPdfIntegrityError();
   }
-  const published = await invoiceAttachmentDocument(trx, identity)
-    .whereRaw('(invoice_delivery_reserved IS TRUE OR cardinality(invoice_delivery_attempts) > 0)')
+  const document = attachmentDocument(trx, identity);
+  if (attemptId) {
+    document.whereRaw('?::uuid = ANY(invoice_delivery_attempts)', [attemptId]);
+  } else {
+    document.whereRaw('(invoice_delivery_reserved IS TRUE OR cardinality(invoice_delivery_attempts) > 0)');
+  }
+  const published = await document
     .where((document) => document.where({ generation_key: key })
       .orWhere({ generation_key: null, is_client_visible: true }))
     .update({
@@ -448,7 +502,7 @@ async function publishReservedInvoicePdf(
       ...(attemptId ? { invoice_delivery_attempts: trx.raw('array_remove(invoice_delivery_attempts, ?::uuid)', [attemptId]) } : {}),
     });
   if (published !== 1) {
-    throw new GeneratedPdfIntegrityError(undefined, 'The emailed invoice PDF could not be matched for publication.');
+    throw new GeneratedPdfIntegrityError(undefined, 'The emailed PDF could not be matched for publication.');
   }
   return published;
 }
@@ -995,7 +1049,7 @@ export class PDFGenerationService {
         // both file the same artifact.
         await lockGeneratedDocumentFiling(trx, target.generationKey);
 
-        if (target.sourceType === 'invoice') {
+        if (target.sourceType === 'invoice' || target.sourceType === 'sales_order') {
           // A send may still be pending or have an ambiguous transport outcome.
           // Keep its sealed bytes available until acknowledgement publishes them.
           const reserved = await this.findStoredPdf(trx, target, false, true);
@@ -1982,12 +2036,11 @@ export function createPDFGenerationService(tenant: string): PDFGenerationService
 export async function publishGeneratedDocumentsToClientWithDb(
   conn: Knex | Knex.Transaction,
   tenant: string,
-  sourceType: 'invoice' | 'sales_order',
+  sourceType: 'invoice',
   entityId: string,
   attachment?: InvoiceDeliveryAttachmentIdentity | null,
 ): Promise<number> {
-  const variants = sourceType === 'invoice' ? ['invoice'] : Object.keys(SALES_ORDER_DOCUMENT_PREFIX);
-  const keys = variants.map((variant) => generationKey(tenant, sourceType, entityId, variant, null));
+  const key = generationKey(tenant, sourceType, entityId, 'invoice', null);
 
   const publish = async (dbConn: Knex | Knex.Transaction) => {
     const db = tenantDb(dbConn, tenant);
@@ -1997,24 +2050,23 @@ export async function publishGeneratedDocumentsToClientWithDb(
     if (associations.length === 0) return 0;
     return db.table('documents')
       .whereIn('document_id', associations)
-      .whereIn('generation_key', keys)
+      .where({ generation_key: key })
       .update({ is_client_visible: true });
   };
 
-  if (attachment && (sourceType !== 'invoice' || attachment.tenant !== tenant || attachment.invoiceId !== entityId)) {
+  if (attachment && (attachment.tenant !== tenant || attachment.invoiceId !== entityId)) {
     throw new GeneratedPdfIntegrityError();
   }
-  if (sourceType === 'sales_order') return publish(conn);
   return withTransaction(conn, async (trx) => {
-    await lockGeneratedDocumentFiling(trx, keys[0]);
-    return attachment ? publishReservedInvoicePdf(trx, attachment, keys[0]) : publish(trx);
+    await lockGeneratedDocumentFiling(trx, key);
+    return attachment ? publishReservedPdf(trx, attachment, key) : publish(trx);
   });
 }
 
 /** Publish the filed document at acknowledgement time. */
 export async function publishGeneratedDocumentsToClient(
   tenant: string,
-  sourceType: 'invoice' | 'sales_order',
+  sourceType: 'invoice',
   entityId: string,
   attachment?: InvoiceDeliveryAttachmentIdentity | null,
 ): Promise<number> {

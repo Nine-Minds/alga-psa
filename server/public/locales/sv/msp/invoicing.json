@@ -1347,6 +1347,8 @@
       "sentSuccess_other": "{{count}} fakturor har skickats",
       "sentFailure_one": "Det gick inte att skicka {{count}} faktura",
       "sentFailure_other": "Det gick inte att skicka {{count}} fakturor",
+      "deliveryUnconfirmed": "Leveransen av {{count}} fakturor är obekräftad. Kontrollera leveransen innan du skickar igen.",
+      "deliverySummary": "{{successCount}} skickade, {{pendingCount}} väntar på leverans, {{failureCount}} misslyckade",
       "sentPartial": "{{successCount}} skickade, {{failureCount}} misslyckades",
       "scheduled": "Fakturamejl schemalagt"
     },

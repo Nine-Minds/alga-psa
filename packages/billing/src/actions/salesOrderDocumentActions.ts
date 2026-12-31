@@ -6,7 +6,14 @@ import { createTenantKnex } from '@alga-psa/db';
 import { TenantEmailService } from '@alga-psa/email';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 
-import { createPDFGenerationService, publishGeneratedDocumentsToClient, readGeneratedPdfForDelivery } from '../services/pdfGenerationService';
+import {
+  createPDFGenerationService,
+  isDefinitivelyUnsent,
+  prepareSalesOrderConfirmationAttachment,
+  publishPdfAttachment,
+  readGeneratedPdfForDelivery,
+  sendPreparedPdfAttachment,
+} from '../services/pdfGenerationService';
 import { resolveInvoiceBillingRecipient } from '../services/invoiceBillingRecipientService';
 import {
   buildSalesOrderConfirmationEmailContent,
@@ -130,7 +137,7 @@ export const emailSalesOrderConfirmation = withAuth(
     { tenant },
     soId: string,
     opts?: { recipients?: string[]; message?: string },
-  ): Promise<{ success: boolean; recipients: string[]; messageId?: string; error?: string }> => {
+  ): Promise<{ success: boolean; recipients: string[]; messageId?: string; error?: string; retryable?: boolean; publicationError?: string }> => {
     const { t } = await getServerTranslation(undefined, 'features/inventory');
 
     if (!(await hasPermission(user, 'sales_order', 'update'))) {
@@ -171,9 +178,21 @@ export const emailSalesOrderConfirmation = withAuth(
       };
     }
 
-    let pdfBuffer: Buffer;
+    const soNumber = so.so_number ?? soId;
+    const tenantRow = await knex('tenants').select('client_name').where({ tenant }).first();
+    const content = buildSalesOrderConfirmationEmailContent({
+      soNumber,
+      clientName,
+      companyName: tenantRow?.client_name ?? null,
+      message: opts?.message ?? null,
+    });
+
+    let attachment: Awaited<ReturnType<typeof prepareSalesOrderConfirmationAttachment>>;
     try {
-      pdfBuffer = await fileSalesOrderPdf(tenant, soId, 'sales-order', user.user_id);
+      const stored = await createPDFGenerationService(tenant).generateAndStore({
+        salesOrderId: soId, salesOrderDocumentType: 'sales-order', userId: user.user_id,
+      });
+      attachment = await prepareSalesOrderConfirmationAttachment(tenant, soId, stored);
     } catch (error) {
       console.error('[salesOrderDocument] Could not prepare the filed confirmation for email:', error);
       return {
@@ -186,42 +205,57 @@ export const emailSalesOrderConfirmation = withAuth(
       };
     }
 
-    const soNumber = so.so_number ?? soId;
-    const tenantRow = await knex('tenants').select('client_name').where({ tenant }).first();
-    const content = buildSalesOrderConfirmationEmailContent({
-      soNumber,
-      clientName,
-      companyName: tenantRow?.client_name ?? null,
-      message: opts?.message ?? null,
-    });
-
-    const result = await TenantEmailService.getInstance(tenant).sendEmail({
-      mailClass: 'sales',
-      tenantId: tenant,
-      to: recipients,
-      subject: content.subject,
-      html: content.html,
-      text: content.text,
-      attachments: [
-        { filename: content.attachmentFilename, content: pdfBuffer, contentType: 'application/pdf' },
-      ],
-      entityType: 'sales_order',
-      entityId: soId,
-      userId: user.user_id,
-    });
-
-    if (result.success) {
-      // Sent, so the filed confirmation may now be shown in the client portal.
-      await publishGeneratedDocumentsToClient(tenant, 'sales_order', soId).catch(() => undefined);
+    let result: Awaited<ReturnType<TenantEmailService['sendEmail']>>;
+    try {
+      result = await sendPreparedPdfAttachment(attachment, (pdfBuffer) =>
+        TenantEmailService.getInstance(tenant).sendEmail({
+          mailClass: 'sales',
+          rateLimitBehavior: 'fail',
+          tenantId: tenant,
+          to: recipients,
+          subject: content.subject,
+          html: content.html,
+          text: content.text,
+          attachments: [
+            { filename: content.attachmentFilename, content: pdfBuffer, contentType: 'application/pdf' },
+          ],
+          entityType: 'sales_order',
+          entityId: soId,
+          userId: user.user_id,
+        }),
+      );
+    } catch (error) {
+      const metadata = (error as { metadata?: Record<string, unknown> } | null)?.metadata;
+      console.error('[salesOrderDocument] Confirmation email failed:', error);
+      result = { success: false, metadata };
     }
 
-    return {
-      success: result.success,
-      recipients,
-      messageId: result.messageId,
-      error: result.success
-        ? undefined
-        : result.error ?? t('salesOrders.errors.emailSendFailed', 'Email failed to send.'),
-    };
+    if (!result.success || result.queued) {
+      if (result.queued || !isDefinitivelyUnsent(result.metadata)) {
+        return {
+          success: false, recipients, retryable: false,
+          error: t('salesOrders.errors.emailDeliveryUnconfirmed',
+            'Confirmation delivery could not be verified. Check delivery before sending again.'),
+        };
+      }
+      if (result.metadata?.errorCode === 'RATE_LIMITED') {
+        return {
+          success: false, recipients, retryable: true,
+          error: t('salesOrders.errors.emailRateLimited',
+            'Email sending is temporarily rate limited. Try again in a few minutes.'),
+        };
+      }
+      return {
+        success: false, recipients, retryable: result.metadata?.retryable !== false,
+        error: result.error ?? t('salesOrders.errors.emailSendFailed', 'Email failed to send.'),
+      };
+    }
+
+    const publicationError = await publishPdfAttachment(attachment.identity, attachment.attemptId).catch((error) => {
+      console.error('[salesOrderDocument] Confirmation sent but PDF publication failed:', error);
+      return t('salesOrders.errors.emailPdfPublicationFailed',
+        'The confirmation was emailed, but its PDF could not be published to the client portal.');
+    });
+    return { success: true, recipients, messageId: result.messageId, publicationError: publicationError ?? undefined };
   },
 );

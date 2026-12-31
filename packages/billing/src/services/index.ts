@@ -37,6 +37,7 @@ export {
   publishGeneratedDocumentsToClient,
   prepareInvoicePdfAttachment,
   sendPreparedInvoicePdf,
+  isDefinitivelyUnsent,
   publishInvoicePdfAttachment,
   publishInvoicePdfAttachmentForRetry,
   publishGeneratedDocumentsToClientWithDb,

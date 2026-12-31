@@ -736,7 +736,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       error: 'Rate limit exceeded',
     });
     const queuedRes: any = await sendInvoiceEmailAction([queuedInv.invoiceId]);
-    expect(queuedRes.failureCount).toBe(1);
+    expect(queuedRes).toMatchObject({ successCount: 0, pendingCount: 1, failureCount: 0 });
     expect(await isInvoiceDocumentClientVisible(tenant, queuedInv.invoiceId)).toBe(false);
     const queuedRow = await db('algapay_delivery_records')
       .where({ tenant, delegation_id: queuedDel.delegation_id, communication_key: 'original' })
@@ -755,6 +755,9 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       attemptId: expect.any(String),
       localDelivery: { sendReference: queuedRow.send_reference, reportToAlgaPay: true },
     });
+    const initialSends = testRuntime.sentEmails.length;
+    expect(await sendInvoiceEmailAction([queuedInv.invoiceId])).toMatchObject({ pendingCount: 1, failureCount: 0 });
+    expect(testRuntime.sentEmails).toHaveLength(initialSends);
     const { sendDelayedEmail } = await import('@alga-psa/billing/services');
     testRuntime.sendEmailBehavior.mockResolvedValueOnce({
       success: true, queued: false, providerMessageId: 're_local_delayed_ack',

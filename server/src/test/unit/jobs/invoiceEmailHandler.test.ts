@@ -54,6 +54,8 @@ vi.mock('@alga-psa/billing/services', async () => ({
     attemptId: 'fixture-invoice-attempt',
     release: async () => {},
   }),
+  isDefinitivelyUnsent: (metadata?: Record<string, unknown>) =>
+    metadata?.definitelyNotSent === true && metadata.requiresReconciliation !== true,
   sendPreparedInvoicePdf: (...args: Parameters<typeof import('@alga-psa/billing/services').sendPreparedInvoicePdf>) =>
     import('../../../../../packages/billing/src/services/pdfGenerationService').then((service) => service.sendPreparedInvoicePdf(...args)),
   publishInvoicePdfAttachment: mocks.publishGeneratedDocumentsToClient,
@@ -441,7 +443,7 @@ describe('InvoiceEmailHandler', () => {
     );
 
     it('should leave the generated document MSP-only when the send fails', async () => {
-      mocks.sendInvoiceEmail.mockResolvedValue({ success: false });
+      mocks.sendInvoiceEmail.mockResolvedValue({ success: false, metadata: { definitelyNotSent: true } });
 
       await expect(InvoiceEmailHandler.handle('pg-1', buildJobData())).rejects.toThrow(
         'Failed to send invoice email',
@@ -592,8 +594,8 @@ describe('InvoiceEmailHandler', () => {
       }));
     });
 
-    it('should record failure on both step details and fail the job when the email transport reports failure', async () => {
-      mocks.sendInvoiceEmail.mockResolvedValue({ success: false });
+    it('keeps the PDF step complete when the email transport reports failure', async () => {
+      mocks.sendInvoiceEmail.mockResolvedValue({ success: false, metadata: { definitelyNotSent: true } });
 
       await expect(
         InvoiceEmailHandler.handle('pg-1', buildJobData()),
@@ -603,7 +605,7 @@ describe('InvoiceEmailHandler', () => {
       expect(mocks.sendInvoiceEmail).toHaveBeenCalledTimes(1);
 
       const contextualError = 'Failed to process Invoice #INV-100 for Acme Corp: Failed to send invoice email';
-      expect(mocks.updateJobDetailRecord).toHaveBeenCalledWith('pdf-detail-1', 'failed', expect.objectContaining({ error: contextualError }));
+      expect(mocks.updateJobDetailRecord).not.toHaveBeenCalledWith('pdf-detail-1', 'failed', expect.anything());
       expect(mocks.updateJobDetailRecord).toHaveBeenCalledWith('email-detail-1', 'failed', expect.objectContaining({ error: contextualError }));
       expect(mocks.updateJobStatus).toHaveBeenCalledWith('job-service-1', JobStatus.Failed, expect.objectContaining({
         error: contextualError,
@@ -628,11 +630,6 @@ describe('InvoiceEmailHandler', () => {
       expect(mocks.updateJobStatus).toHaveBeenCalledWith('job-service-1', JobStatus.Failed, expect.anything());
     });
 
-    // BUG (reported): pdfDetailId/emailDetailId are declared once outside the per-invoice loop in
-    // server/src/lib/jobs/handlers/invoiceEmailHandler.ts. When a later invoice fails before its own
-    // createJobDetail calls run (e.g. the invoice row lookup returns null), the catch block updates
-    // the PREVIOUS invoice's detail records to 'failed' even though that invoice was already
-    // processed and marked 'completed'. Skipped until the product bug is fixed.
     it('should not overwrite a completed invoice\'s step details when a later invoice fails early', async () => {
       mocks.dbRows.invoiceQueue = [
         buildInvoice(), // invoice-1 succeeds
@@ -654,7 +651,9 @@ describe('InvoiceEmailHandler', () => {
         ],
       });
 
-      await expect(InvoiceEmailHandler.handle('pg-1', data)).rejects.toThrow();
+      await expect(InvoiceEmailHandler.handle('pg-1', data)).resolves.toMatchObject({
+        successCount: 1, pendingCount: 0, failureCount: 1,
+      });
 
       // Invoice 1 completed; its detail records must not be flipped back to 'failed'.
       expect(mocks.updateJobDetailRecord).not.toHaveBeenCalledWith('pdf-detail-1', 'failed', expect.anything());

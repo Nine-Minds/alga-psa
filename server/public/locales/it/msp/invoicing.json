@@ -1347,6 +1347,8 @@
       "sentSuccess_other": "Fatture {{count}} inviate con successo",
       "sentFailure_one": "Impossibile inviare la fattura {{count}}",
       "sentFailure_other": "Impossibile inviare fatture {{count}}",
+      "deliveryUnconfirmed": "Consegna non confermata per {{count}} fattura/e. Verifica la consegna prima di ripetere l’invio.",
+      "deliverySummary": "{{successCount}} inviate, {{pendingCount}} in attesa di consegna, {{failureCount}} non riuscite",
       "sentPartial": "{{successCount}} inviato, {{failureCount}} non riuscito",
       "scheduled": "E-mail della fattura programmata"
     },

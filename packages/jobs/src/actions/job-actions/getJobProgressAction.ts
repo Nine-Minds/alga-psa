@@ -9,13 +9,14 @@ import { actionError, type ActionMessageError } from '@alga-psa/ui/lib/errorHand
 // barrel's `export * from './actions'`, so importing the JobStatus runtime enum
 // back through the barrel risks an undefined value under a load-order cycle.
 import { JobStatus } from '../../types/job';
-import type { JobHeader, JobDetail } from '@alga-psa/jobs';
+import type { InvoiceEmailDeliverySummary, JobHeader, JobDetail } from '@alga-psa/jobs';
 import type { JobMetrics } from '../job-actions';
 
 export interface JobProgressData {
   header: JobHeader;
   details: JobDetail[];
   metrics: JobMetrics;
+  deliverySummary?: InvoiceEmailDeliverySummary;
 }
 
 export type JobProgressActionResult = JobProgressData | ActionMessageError;
@@ -25,6 +26,7 @@ type JobHeaderRow = {
   name: string;
   status: JobStatus | string;
   createdOn?: Date | string | null;
+  deliverySummary?: InvoiceEmailDeliverySummary | null;
 };
 
 export const getJobProgressAction = withAuth(async (_user, { tenant }, jobId: string): Promise<JobProgressActionResult> => {
@@ -34,7 +36,8 @@ export const getJobProgressAction = withAuth(async (_user, { tenant }, jobId: st
         'j.job_id as id',
         'j.type as name',
         'j.status',
-        'j.created_at as createdOn'
+        'j.created_at as createdOn',
+        trx.raw("j.metadata::jsonb -> 'deliverySummary' as \"deliverySummary\"")
       )
       .where('j.job_id', jobId) as unknown as JobHeaderRow[];
 
@@ -65,6 +68,7 @@ export const getJobProgressAction = withAuth(async (_user, { tenant }, jobId: st
       status: header.status as JobStatus,
       createdAt: header.createdOn ? new Date(header.createdOn) : new Date()
     },
+    ...(header.deliverySummary ? { deliverySummary: header.deliverySummary } : {}),
     details: details.map(detail => ({
       ...detail,
       processedAt: detail.processedAt ? new Date(detail.processedAt) : undefined

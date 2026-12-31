@@ -107,6 +107,8 @@ describe('SendInvoiceEmailDialog i18n wiring contract', () => {
       'sendEmail.toasts.sentSuccess',
       'sendEmail.toasts.sentFailure',
       'sendEmail.toasts.sentPartial',
+      'sendEmail.toasts.deliverySummary',
+      'sendEmail.toasts.deliveryUnconfirmed',
       'sendEmail.errors.loadRecipients',
       'sendEmail.errors.sendFailed',
     ];
@@ -136,6 +138,8 @@ describe('SendInvoiceEmailDialog i18n wiring contract', () => {
       'sendEmail.values.defaultCompanyName',
       'sendEmail.toasts.noValidRecipients',
       'sendEmail.toasts.sentPartial',
+      'sendEmail.toasts.deliverySummary',
+      'sendEmail.toasts.deliveryUnconfirmed',
       'sendEmail.errors.loadRecipients',
       'sendEmail.errors.sendFailed',
     ]) {

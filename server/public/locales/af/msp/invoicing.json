@@ -1347,6 +1347,8 @@
       "sentSuccess_other": "{{count}} fakture is suksesvol gestuur.",
       "sentFailure_one": "{{count}} faktuur kon nie gestuur word nie.",
       "sentFailure_other": "{{count}} fakture kon nie gestuur word nie.",
+      "deliveryUnconfirmed": "Aflewering van {{count}} faktuurboodskap(ppe) is onbevestig. Kontroleer aflewering voordat jy weer stuur.",
+      "deliverySummary": "{{successCount}} gestuur, {{pendingCount}} wag op aflewering, {{failureCount}} het misluk",
       "sentPartial": "{{successCount}} gestuur, {{failureCount}} misluk",
       "scheduled": "Versending van faktuur per e-pos geskeduleer"
     },

@@ -61,6 +61,15 @@ export interface ScheduleOptions {
   runAt?: Date;
 }
 
+export interface InvoiceEmailDeliverySummary {
+  results: Array<{ invoiceId: string; status: 'sent' | 'pending' | 'uncertain' | 'failed' | 'suppressed'; invoiceNumber?: string; error?: string }>;
+  successCount: number;
+  pendingCount: number;
+  uncertainCount: number;
+  failureCount: number;
+  suppressedCount: number;
+}
+
 export interface JobStatusUpdate {
   error?: any;
   tenantId: string;

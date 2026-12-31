@@ -1347,6 +1347,8 @@
       "sentSuccess_other": "{{count}} facturen succesvol verzonden",
       "sentFailure_one": "Kan {{count}}-factuur niet verzenden",
       "sentFailure_other": "Kan {{count}}-facturen niet verzenden",
+      "deliveryUnconfirmed": "Bezorging van {{count}} factu(u)r(en) is onbevestigd. Controleer de bezorging voordat je opnieuw verzendt.",
+      "deliverySummary": "{{successCount}} verzonden, {{pendingCount}} wachten op bezorging, {{failureCount}} mislukt",
       "sentPartial": "{{successCount}} verzonden, {{failureCount}} mislukt",
       "scheduled": "Factuure-mail ingepland"
     },

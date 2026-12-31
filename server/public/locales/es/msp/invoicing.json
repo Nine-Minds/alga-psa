@@ -1384,6 +1384,8 @@
       "sentSuccess_other": "Facturas {{count}} enviadas exitosamente",
       "sentFailure_one": "No se pudo enviar la factura {{count}}",
       "sentFailure_other": "No se pudieron enviar facturas {{count}}",
+      "deliveryUnconfirmed": "Entrega sin confirmar para {{count}} factura(s). Comprueba la entrega antes de volver a enviar.",
+      "deliverySummary": "{{successCount}} enviados, {{pendingCount}} pendientes de entrega, {{failureCount}} fallidos",
       "sentPartial": "{{successCount}} enviado, {{failureCount}} falló",
       "scheduled": "Correo de factura programado"
     },

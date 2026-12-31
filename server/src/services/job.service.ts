@@ -1,4 +1,5 @@
 import { Knex } from 'knex';
+import type { InvoiceEmailDeliverySummary } from '@alga-psa/jobs';
 import { JobScheduler } from '../lib/jobs/jobScheduler';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { JobStatus } from '../types/job';
@@ -19,6 +20,7 @@ export interface JobStep {
 export interface JobStepResult {
   step: string;
   status: 'started' | 'completed' | 'failed';
+  deliveryOutcome?: 'sent' | 'pending' | 'uncertain';
   invoiceId?: string;
   file_id?: string;
   document_id?: string;
@@ -72,6 +74,7 @@ export interface JobStatusUpdate {
   tenantId: string;
   pgBossJobId?: string;
   stepResult?: JobStepResult;
+  deliverySummary?: InvoiceEmailDeliverySummary;
   details?: string;
   /** Set by the server subscriber for a Temporal-forwarded handler. The
    * workflow owns jobs.status for these executions; handlers may still append
@@ -166,7 +169,8 @@ export class JobService {
   ): Promise<void> {
     const updateData: Partial<JobData> = {
       status,
-      scheduledJobId: updates.pgBossJobId
+      scheduledJobId: updates.pgBossJobId,
+      deliverySummary: updates.deliverySummary,
     };
     updateData.forwardedExecutionId = updates.forwardedExecutionId;
 
@@ -430,6 +434,7 @@ export class JobService {
       const updatedMetadata = {
         ...currentMetadata,
         scheduledJobId: updates.scheduledJobId ?? currentMetadata.scheduledJobId,
+        ...(updates.deliverySummary ? { deliverySummary: updates.deliverySummary } : {}),
         stepResults: [...(currentMetadata.stepResults || []), ...(updates.stepResults || [])],
       };
       const updateData: Record<string, any> = {

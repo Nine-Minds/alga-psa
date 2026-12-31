@@ -548,6 +548,11 @@ export async function prepareAlgaPayDeliveryRecordInTx(
   return { record: inserted, created: true, resent: false };
 }
 
+export function isQueuedLocalInvoiceDelivery(record: AlgapayDeliveryRecordRow): boolean {
+  return record.owner === 'psa' && record.status === 'delayed' &&
+    record.delay_reason === 'local_rate_limited_queued' && !record.acknowledged_at;
+}
+
 /**
  * Returns true when `prepareAlgaPayDeliveryRecord` returned an existing, already-acknowledged
  * delivery record for a non-resend retry (`!created && !resent`, status `sent` or `delivered`

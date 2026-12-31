@@ -362,6 +362,8 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
       const result = await sendInvoiceEmailAction([invoiceId], '');
       expect(result, JSON.stringify(result)).toEqual({
         successCount: 1,
+        pendingCount: 0,
+        uncertainCount: 0,
         failureCount: 0,
         results: [{ success: true, invoiceNumber: expect.stringContaining('INV-'), recipientEmail: contactEmail }],
       });

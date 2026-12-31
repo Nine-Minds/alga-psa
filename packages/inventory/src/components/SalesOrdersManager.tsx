@@ -558,6 +558,7 @@ export function SalesOrdersManager({
             recipients: (body.recipients || []).join(', '),
           }),
         );
+        if (body.publicationError) toast.error(body.publicationError);
       } else {
         toast.error(body?.error || t('salesOrders.emailFailed', "Couldn't email the confirmation."));
       }

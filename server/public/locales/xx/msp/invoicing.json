@@ -1347,6 +1347,8 @@
       "sentSuccess_other": "⟦{{count}} īƞṽȯīƈḗş şḗƞŧ şŭƈƈḗşşƒŭŀŀẏ⟧",
       "sentFailure_one": "⟦Ƒȧīŀḗḓ ŧȯ şḗƞḓ {{count}} īƞṽȯīƈḗ⟧",
       "sentFailure_other": "⟦Ƒȧīŀḗḓ ŧȯ şḗƞḓ {{count}} īƞṽȯīƈḗş⟧",
+      "deliveryUnconfirmed": "⟦Ḓḗŀīṽḗřẏ ŭƞƈȯƞƒīřḿḗḓ ƒȯř {{count}} īƞṽȯīƈḗ(ş). Ƈħḗƈķ ḓḗŀīṽḗřẏ ƀḗƒȯřḗ şḗƞḓīƞɠ ȧɠȧīƞ.⟧",
+      "deliverySummary": "⟦{{successCount}} şḗƞŧ, {{pendingCount}} ƥḗƞḓīƞɠ ḓḗŀīṽḗřẏ, {{failureCount}} ƒȧīŀḗḓ⟧",
       "sentPartial": "⟦{{successCount}} şḗƞŧ, {{failureCount}} ƒȧīŀḗḓ⟧",
       "scheduled": "⟦Īƞṽȯīƈḗ ḗḿȧīŀ şƈħḗḓŭŀḗḓ⟧"
     },

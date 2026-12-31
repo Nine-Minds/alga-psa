@@ -63,12 +63,12 @@ const recipient = (overrides: Record<string, unknown> = {}) => ({
 const el = (id: string) => document.getElementById(id)!;
 const addressInput = (invoiceId = 'invoice-1') => el(`invoice-email-copy-address-${invoiceId}`) as HTMLInputElement;
 
-const open = async (recipients: unknown[]) => {
+const open = async (recipients: unknown[], onClose = vi.fn()) => {
   mocks.recipients.mockResolvedValue({ recipients, errors: [] });
   render(
     <SendInvoiceEmailDialog
       isOpen
-      onClose={vi.fn()}
+      onClose={onClose}
       invoiceIds={recipients.map((entry: any) => entry.invoiceId)}
     />,
   );
@@ -107,6 +107,33 @@ describe('SendInvoiceEmailDialog copies', () => {
     await open([recipient()]);
     fireEvent.click(el('send-invoice-email-send'));
     await waitFor(() => expect(mocks.send.mock.calls).toEqual([[['invoice-1'], undefined, undefined]]));
+  });
+
+  it('reports pending delivery separately in a mixed batch and closes the send dialog', async () => {
+    const onClose = vi.fn();
+    const recipients = [
+      recipient(),
+      recipient({ invoiceId: 'invoice-2', invoiceNumber: 'INV-2' }),
+      recipient({ invoiceId: 'invoice-3', invoiceNumber: 'INV-3' }),
+    ];
+    mocks.send.mockResolvedValue({
+      successCount: 1,
+      pendingCount: 1,
+      failureCount: 1,
+      results: [
+        { success: true, invoiceNumber: 'INV-1' },
+        { success: false, pending: true, invoiceNumber: 'INV-2' },
+        { success: false, invoiceNumber: 'INV-3' },
+      ],
+    });
+    await open(recipients, onClose);
+
+    fireEvent.click(el('send-invoice-email-send'));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(mocks.toast).toHaveBeenCalledWith('1 sent, 1 pending delivery, 1 failed', { id: 'toast-1' });
+    expect(mocks.toast.success).not.toHaveBeenCalled();
+    expect(mocks.toast.error).not.toHaveBeenCalled();
+    expect(mocks.send).toHaveBeenCalledOnce();
   });
 
   it('sends dropped copies and added addresses for their own invoice only', async () => {

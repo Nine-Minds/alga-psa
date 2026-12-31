@@ -1347,6 +1347,8 @@
       "sentSuccess_other": "Factures {{count}} envoyées avec succès",
       "sentFailure_one": "Échec de l'envoi de la facture {{count}}",
       "sentFailure_other": "Échec de l'envoi des factures {{count}}",
+      "deliveryUnconfirmed": "Remise non confirmée pour {{count}} facture(s). Vérifiez la remise avant tout nouvel envoi.",
+      "deliverySummary": "{{successCount}} envoyées, {{pendingCount}} en attente de remise, {{failureCount}} en échec",
       "sentPartial": "{{successCount}} envoyé, {{failureCount}} a échoué",
       "scheduled": "E-mail de facture programmé"
     },

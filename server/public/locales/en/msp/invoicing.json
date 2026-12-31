@@ -1347,6 +1347,8 @@
       "sentSuccess_other": "{{count}} invoices sent successfully",
       "sentFailure_one": "Failed to send {{count}} invoice",
       "sentFailure_other": "Failed to send {{count}} invoices",
+      "deliveryUnconfirmed": "Delivery unconfirmed for {{count}} invoice(s). Check delivery before sending again.",
+      "deliverySummary": "{{successCount}} sent, {{pendingCount}} pending delivery, {{failureCount}} failed",
       "sentPartial": "{{successCount}} sent, {{failureCount}} failed",
       "scheduled": "Invoice email scheduled"
     },

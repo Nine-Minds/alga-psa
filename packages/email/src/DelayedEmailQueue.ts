@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import logger from '@alga-psa/core/logger';
 import { BaseEmailParams } from './BaseEmailService';
 import { reviveQueuedAttachmentParams } from './queuedAttachments';
@@ -13,6 +14,8 @@ export interface DelayedEmailEntry {
   retryCount: number;
   originalTimestamp: number;
   queuedAt: number;
+  leaseId?: string;
+  preflightExhausted?: boolean;
 }
 
 /**
@@ -74,6 +77,10 @@ export interface RedisClientLike {
   zCard(key: string): Promise<number>;
 }
 
+interface DelayedEmailRedisClient extends RedisClientLike {
+  eval?(script: string, options: { keys: string[]; arguments: string[] }): Promise<unknown>;
+}
+
 /**
  * Function type for getting the Redis client
  */
@@ -82,7 +89,35 @@ export type RedisClientGetter = () => Promise<RedisClientLike>;
 /**
  * Function type for sending an email (used in retry callback)
  */
-export type EmailSendCallback = (tenantId: string, params: BaseEmailParams) => Promise<void>;
+export interface DelayedEmailDispatch {
+  preflightExhausted: boolean;
+  /** The callback must acquire the dispatch claim before handing mail to the transport. */
+  beginDispatch(): Promise<boolean>;
+}
+
+export type EmailSendCallback = (tenantId: string, params: BaseEmailParams, dispatch?: DelayedEmailDispatch) => Promise<void>;
+
+const ENQUEUE_RESERVED_EMAIL = `
+  if redis.call('EXISTS', KEYS[2]) == 1 then return 0 end
+  redis.call('SET', KEYS[2], ARGV[3])
+  redis.call('ZADD', KEYS[1], ARGV[2], ARGV[1])
+  return 1
+`;
+
+// Compare the serialized entry, including its lease, on every transition.
+const UPDATE_RESERVED_EMAIL = `
+  if redis.call('GET', KEYS[2]) ~= ARGV[2] then return 0 end
+  local score = redis.call('ZSCORE', KEYS[1], ARGV[1])
+  if not score or (ARGV[3] ~= '' and tonumber(score) > tonumber(ARGV[3])) then return 0 end
+  if ARGV[4] == '' then
+    redis.call('ZREM', KEYS[1], ARGV[1])
+    redis.call('SET', KEYS[2], 'settled', 'EX', 3600)
+  else
+    redis.call('SET', KEYS[2], ARGV[5])
+    redis.call('ZADD', KEYS[1], ARGV[4], ARGV[1])
+  end
+  return 1
+`;
 
 /**
  * DelayedEmailQueue - Redis-based delayed email queue for rate-limited emails
@@ -100,7 +135,7 @@ export type EmailSendCallback = (tenantId: string, params: BaseEmailParams) => P
  */
 export class DelayedEmailQueue {
   private static instance: DelayedEmailQueue | null = null;
-  private redis: RedisClientLike | null = null;
+  private redis: DelayedEmailRedisClient | null = null;
   private redisGetter: RedisClientGetter | null = null;
   private config: DelayedEmailQueueConfig;
   private processingInterval: NodeJS.Timeout | null = null;
@@ -235,10 +270,12 @@ export class DelayedEmailQueue {
         tenantId,
         to: params.to
       });
+      if (params.invoicePdfReservation) throw new Error('Delayed email queue unavailable');
       return;
     }
 
-    const id = this.generateId();
+    const reservation = params.invoicePdfReservation;
+    const id = reservation ? `${tenantId}:${reservation.attemptId}:${retryCount}` : this.generateId();
     const now = Date.now();
     const delay = this.calculateDelayInternal(retryCount);
     const readyAt = now + delay;
@@ -258,11 +295,13 @@ export class DelayedEmailQueue {
     };
 
     try {
-      // Store the email data with 1 hour TTL (safety net for orphaned entries)
-      await this.redis.set(this.getDataKey(id), JSON.stringify(entry), { EX: 3600 });
-
-      // Add to sorted set with ready timestamp as score
-      await this.redis.zAdd(this.getQueueKey(), { score: readyAt, value: id });
+      if (reservation) {
+        // Keep the payload while its PDF remains reserved, including during a database outage.
+        await this.evalReservedEmail(ENQUEUE_RESERVED_EMAIL, id, [String(readyAt), JSON.stringify(entry)]);
+      } else {
+        await this.redis.set(this.getDataKey(id), JSON.stringify(entry), { EX: 3600 });
+        await this.redis.zAdd(this.getQueueKey(), { score: readyAt, value: id });
+      }
 
       logger.info('[DelayedEmailQueue] Email enqueued for retry', {
         id,
@@ -432,6 +471,62 @@ export class DelayedEmailQueue {
     }
   }
 
+  private evalReservedEmail(script: string, id: string, args: string[]) {
+    if (!this.redis?.eval) throw new Error('Redis scripting is unavailable for reserved emails');
+    return withTimeout(this.redis.eval(script, {
+      keys: [this.getQueueKey(), this.getDataKey(id)],
+      arguments: [id, ...args],
+    }), this.config.redisTimeoutMs, 'reserved email transition');
+  }
+
+  private async processReservedEmail(entry: DelayedEmailEntry, serialized: string): Promise<boolean> {
+    if (!this.sendCallback) return false;
+    const now = Date.now();
+    const leased = { ...entry, leaseId: randomUUID() };
+    const lease = JSON.stringify(leased);
+    const claimed = await this.evalReservedEmail(UPDATE_RESERVED_EMAIL, entry.id, [
+      serialized, String(now), String(now + 2 * this.config.sendTimeoutMs), lease,
+    ]);
+    if (claimed !== 1) return false;
+
+    let dispatchStarted = false;
+    const finish = async () =>
+      await this.evalReservedEmail(UPDATE_RESERVED_EMAIL, entry.id, [lease, '', '', '']) === 1;
+    try {
+      await withTimeout(this.sendCallback(entry.tenantId, {
+        ...entry.params,
+        _retryCount: entry.retryCount + 1,
+        _originalTimestamp: entry.originalTimestamp,
+      }, {
+        preflightExhausted: entry.preflightExhausted === true,
+        beginDispatch: async () => {
+          if (dispatchStarted) return false;
+          dispatchStarted = await finish();
+          return dispatchStarted;
+        },
+      }), this.config.sendTimeoutMs, 'reserved email callback');
+      return dispatchStarted || await finish();
+    } catch (error) {
+      if (dispatchStarted) throw error;
+
+      // The lease is still current only if no dispatch was authorized. This
+      // comparison also fences off callbacks that finish late after timing out.
+      const retryCount = Math.min(entry.retryCount + 1, this.config.maxRetries);
+      const next = {
+        ...leased, retryCount,
+        preflightExhausted: retryCount >= this.config.maxRetries,
+      };
+      await this.evalReservedEmail(UPDATE_RESERVED_EMAIL, entry.id, [
+        lease, '', String(Date.now() + this.calculateDelayInternal(retryCount)), JSON.stringify(next),
+      ]);
+      logger.warn('[DelayedEmailQueue] Reserved email could not complete preflight', {
+        id: entry.id, tenantId: entry.tenantId, retryCount,
+        preflightExhausted: next.preflightExhausted, error,
+      });
+      return false;
+    }
+  }
+
   /**
    * Process all ready emails with fair processing across tenants
    *
@@ -460,7 +555,7 @@ export class DelayedEmailQueue {
       logger.debug('[DelayedEmailQueue] Found ready emails', { count: readyIds.length });
 
       // Fetch all entries and group by tenant for fair processing
-      const byTenant = new Map<string, DelayedEmailEntry[]>();
+      const byTenant = new Map<string, Array<{ entry: DelayedEmailEntry; serialized: string }>>();
 
       for (const id of readyIds) {
         const data = await withTimeout(
@@ -477,7 +572,7 @@ export class DelayedEmailQueue {
             if (!byTenant.has(entry.tenantId)) {
               byTenant.set(entry.tenantId, []);
             }
-            byTenant.get(entry.tenantId)!.push(entry);
+            byTenant.get(entry.tenantId)!.push({ entry, serialized: data });
           } catch (parseError) {
             logger.error('[DelayedEmailQueue] Failed to parse entry:', { id, error: parseError });
           }
@@ -487,7 +582,15 @@ export class DelayedEmailQueue {
       // Process one email per tenant (round-robin style)
       // This ensures no single tenant can starve others
       for (const [tenantId, entries] of byTenant) {
-        const entry = entries[0]; // Take first entry for this tenant
+        const { entry, serialized } = entries[0];
+        if (entry.params.invoicePdfReservation) {
+          try {
+            if (await this.processReservedEmail(entry, serialized)) processedCount++;
+          } catch (error) {
+            logger.error('[DelayedEmailQueue] Reserved email processing failed', { id: entry.id, tenantId, error });
+          }
+          continue;
+        }
 
         // Atomic claim: try to remove from sorted set
         const removed = await withTimeout(

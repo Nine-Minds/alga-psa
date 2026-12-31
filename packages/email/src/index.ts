@@ -17,6 +17,7 @@ export { DelayedEmailQueue } from './DelayedEmailQueue';
 export type {
   DelayedEmailEntry,
   DelayedEmailQueueConfig,
+  DelayedEmailDispatch,
   RedisClientLike,
   RedisClientGetter,
   EmailSendCallback

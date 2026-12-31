@@ -1347,6 +1347,8 @@
       "sentSuccess_other": "Faturas {{count}} enviadas com sucesso",
       "sentFailure_one": "Falha ao enviar fatura {{count}}",
       "sentFailure_other": "Falha ao enviar faturas {{count}}",
+      "deliveryUnconfirmed": "Entrega não confirmada para {{count}} fatura(s). Verifique a entrega antes de reenviar.",
+      "deliverySummary": "{{successCount}} enviadas, {{pendingCount}} aguardando entrega, {{failureCount}} com falha",
       "sentPartial": "{{successCount}} enviado, {{failureCount}} falhou",
       "scheduled": "E-mail da fatura agendado"
     },

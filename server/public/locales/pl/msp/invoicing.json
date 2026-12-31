@@ -1397,6 +1397,8 @@
       "sentSuccess_other": "Faktury {{count}} zostały wysłane pomyślnie",
       "sentFailure_one": "Nie udało się wysłać faktury {{count}}",
       "sentFailure_other": "Nie udało się wysłać faktur {{count}}",
+      "deliveryUnconfirmed": "Nie potwierdzono dostarczenia ({{count}}). Sprawdź dostarczenie przed ponowną wysyłką.",
+      "deliverySummary": "{{successCount}} wysłano, {{pendingCount}} czeka na dostarczenie, {{failureCount}} nie wysłano",
       "sentPartial": "{{successCount}} wysłany, {{failureCount}} nie powiódł się",
       "sentFailure_few": "Nie udało się wysłać {{count}} faktur",
       "sentFailure_many": "Nie udało się wysłać {{count}} faktur",

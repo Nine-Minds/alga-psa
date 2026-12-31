@@ -1347,6 +1347,8 @@
       "sentSuccess_other": "{{count}}-Rechnungen erfolgreich gesendet",
       "sentFailure_one": "{{count}}-Rechnung konnte nicht gesendet werden",
       "sentFailure_other": "{{count}}-Rechnungen konnten nicht gesendet werden",
+      "deliveryUnconfirmed": "Zustellung für {{count}} Rechnung(en) unbestätigt. Prüfen Sie die Zustellung, bevor Sie erneut senden.",
+      "deliverySummary": "{{successCount}} gesendet, {{pendingCount}} warten auf Zustellung, {{failureCount}} fehlgeschlagen",
       "sentPartial": "{{successCount}} gesendet, {{failureCount}} fehlgeschlagen",
       "scheduled": "Rechnungs-E-Mail geplant"
     },

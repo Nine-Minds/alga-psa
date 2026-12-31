@@ -33,7 +33,8 @@ import { InvoiceEmailHandler } from '../../../server/src/lib/jobs/handlers/invoi
 import { DelayedEmailQueue, type BaseEmailParams } from '@alga-psa/email';
 import { BaseEmailService } from '../../email/src/BaseEmailService';
 import { sendDelayedEmail } from '../src/services/sendDelayedInvoiceEmail';
-import { emailSalesOrderConfirmation } from '../src/actions/salesOrderDocumentActions';
+import { downloadSalesOrderPDF, emailSalesOrderConfirmation } from '../src/actions/salesOrderDocumentActions';
+import * as pdfGeneration from '../src/services/pdfGenerationService';
 import { createPDFGenerationService, PDFGenerationService, prepareInvoicePdfAttachment, publishGeneratedDocumentsToClient, publishInvoicePdfAttachment, readGeneratedPdfForDelivery } from '../src/services/pdfGenerationService';
 
 const { renderTemplateAstHtmlDocument } = templateRenderer;
@@ -878,7 +879,14 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     mockInvoiceDeliveryRender((actorType) => actorType === 'client' ? 'Fresh client render' : marker);
     if (outcome === 'queued') sendEmail.mockResolvedValueOnce({ success: true, queued: true });
     else sendEmail.mockRejectedValueOnce(new Error('Connection lost during delivery'));
-    await expectFailedInvoiceDelivery(fixture, path, 'Connection lost during delivery');
+    if (outcome === 'queued') {
+      await expect(fixture.deliver(path)).resolves.toMatchObject({ pendingCount: 1, failureCount: 0 });
+    } else {
+      await expect(fixture.deliver(path)).resolves.toMatchObject({
+        results: [expect.objectContaining({ status: 'uncertain' })],
+        uncertainCount: 1, failureCount: 0,
+      });
+    }
     const original = await doc();
     expect(original.invoice_delivery_attempts).toHaveLength(1);
 
@@ -916,33 +924,28 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     expect(await doc()).toMatchObject({ is_client_visible: true, generation_sha256: sha256(active.buffer) });
   }, 45_000);
 
-  it.each(['success', 'refusal', 'requeued', 'uncertain'] as const)(
+  it.runIf(Boolean(process.env.RENDER_PROVENANCE_REDIS_URL)).each(
+    ['success', 'refusal', 'requeued', 'uncertain', 'transient', 'exhausted'] as const,
+  )(
     'settles only the correct invoice attachment after a delayed queue round trip (%s)',
     async (outcome) => {
       const { options, doc, deliver } = await invoiceDeliveryFixture(`QUEUE-${outcome}`);
       mockInvoiceDeliveryRender(() => 'Queued invoice attachment');
-      const queue = DelayedEmailQueue.getInstance({ baseDelayMs: 0, checkIntervalMs: 60_000 });
-      const redisUrl = process.env.RENDER_PROVENANCE_REDIS_URL;
-      const redis = redisUrl ? (require('redis') as typeof import('redis')).createClient({ url: redisUrl }) : null;
-      if (redis) await redis.connect();
-      const entries = new Map<string, string>();
-      const ready = new Set<string>();
-      await queue.initialize(async () => redis ?? {
-        get: async (key) => entries.get(key) ?? null,
-        set: async (key, value) => entries.set(key, value),
-        del: async (key) => Number(entries.delete(String(key))),
-        zAdd: async (_key, item) => Number(ready.add(item.value).size > 0),
-        zRem: async (_key, id) => Number(ready.delete(id)),
-        zRangeByScore: async () => [...ready],
-        zCard: async () => ready.size,
-      }, sendDelayedEmail);
+      const queue = DelayedEmailQueue.getInstance({
+        baseDelayMs: 0, checkIntervalMs: 60_000, ...(outcome === 'exhausted' ? { maxRetries: 1 } : {}),
+      });
+      const redis = (require('redis') as typeof import('redis')).createClient({
+        url: process.env.RENDER_PROVENANCE_REDIS_URL!,
+      });
+      await redis.connect();
+      await queue.initialize(async () => redis, sendDelayedEmail);
       onTestFinished(async () => {
         await queue.shutdown();
-        if (redis) await redis.quit();
+        await redis.quit();
       });
 
       const providerSend = vi.fn(async (_message: unknown) => ({
-        success: outcome === 'success' || outcome === 'requeued',
+        success: ['success', 'requeued', 'transient'].includes(outcome),
         metadata: { definitelyNotSent: outcome === 'refusal', requiresReconciliation: outcome === 'uncertain' },
         providerId: 'fixture', providerType: 'smtp', sentAt: new Date(),
       }));
@@ -966,9 +969,11 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       }).mockImplementationOnce((params: BaseEmailParams) =>
         outcome === 'requeued' ? requeue(params) : email.sendEmail(params),
       );
-      await expectFailedInvoiceDelivery(
-        { options, doc, deliver }, outcome === 'success' ? 'immediate' : 'background', 'Failed to send invoice email',
-      );
+      if (outcome === 'success') {
+        await expect(deliver('immediate')).resolves.toMatchObject({ pendingCount: 1, failureCount: 0 });
+      } else {
+        await expect(deliver('background')).resolves.toMatchObject({ pendingCount: 1, failureCount: 0 });
+      }
       const before = await doc();
       const attemptId = queuedParams?.invoicePdfReservation?.attemptId;
       const bytes = queuedParams?.attachments?.[0].content as Buffer;
@@ -976,12 +981,24 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       const service = createPDFGenerationService(TENANT);
       const filed = await service.generateAndStore(options);
       const overlapping = await prepareInvoicePdfAttachment(TENANT, options.invoiceId, filed);
-      const result = await queue.processReady();
-      expect(result).toBe(1);
+      if (outcome === 'transient' || outcome === 'exhausted') {
+        const lookup = vi.spyOn(pdfGeneration, 'isInvoicePdfAttemptPending')
+          .mockRejectedValueOnce(new Error('Transient database lookup failure'));
+        onTestFinished(() => { lookup.mockRestore(); });
+        await queue.processReady();
+        expect(providerSend).not.toHaveBeenCalled();
+        expect(await queue.getStats()).toMatchObject({ pendingCount: 1 });
+        expect(await doc()).toMatchObject({ invoice_delivery_attempts: [attemptId, overlapping.attemptId] });
+      }
+      const results = await Promise.all([queue.processReady(), queue.processReady()]);
+      expect(results.reduce((sum, count) => sum + count, 0)).toBe(1);
       if (outcome === 'requeued') {
         expect(providerSend).not.toHaveBeenCalled();
         expect(await queue.getStats()).toMatchObject({ pendingCount: 1 });
         expect(sendEmail.mock.calls[1][0].invoicePdfReservation).toEqual(queuedParams?.invoicePdfReservation);
+      } else if (outcome === 'exhausted') {
+        expect(providerSend).not.toHaveBeenCalled();
+        expect(await queue.getStats()).toMatchObject({ pendingCount: 0 });
       } else {
         expect(providerSend).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
           subject: expect.stringContaining(options.invoiceNumber),
@@ -994,14 +1011,23 @@ describe.skipIf(!url)('generated document DB provenance', () => {
         document_id: before.document_id,
         file_id: before.file_id,
         generation_sha256: sha256(bytes),
-        is_client_visible: outcome === 'success',
-        invoice_delivery_attempts: outcome === 'success' || outcome === 'refusal'
+        is_client_visible: ['success', 'transient'].includes(outcome),
+        invoice_delivery_attempts: ['success', 'refusal', 'transient', 'exhausted'].includes(outcome)
           ? [overlapping.attemptId]
           : [attemptId, overlapping.attemptId],
       });
-      if (outcome === 'success') {
+      if (outcome === 'transient' || outcome === 'success') {
+        expect(await storage.download(before.storage_path)).toEqual(bytes);
+        expect(sendEmail.mock.calls[1][0]).toMatchObject({
+          invoicePdfReservation: queuedParams?.invoicePdfReservation,
+          _retryCount: outcome === 'transient' ? 2 : 1,
+        });
         clientViewer = true;
         expect(await downloadClientInvoicePdf(options.invoiceId)).toMatchObject({ pdfData: Array.from(bytes) });
+      }
+      if (outcome === 'uncertain') {
+        expect(await queue.processReady()).toBe(0);
+        expect(providerSend).toHaveBeenCalledOnce();
       }
       if (outcome === 'requeued') {
         sendEmail.mockResolvedValueOnce({ success: false, metadata: { definitelyNotSent: true } });
@@ -1010,6 +1036,50 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       }
     }, 45_000,
   );
+
+  it.each(['immediate', 'background'] as const)('reports a mixed %s invoice batch', async (path) => {
+    const { options, doc } = await invoiceDeliveryFixture('MIXED-SENT');
+    const invoiceIds = [options.invoiceId, randomUUID(), randomUUID()];
+    await db('invoices').insert(invoiceIds.slice(1).map((invoice_id, index) => ({
+      tenant: TENANT, invoice_id, invoice_number: ['MIXED-PENDING', 'MIXED-FAILED'][index],
+      client_id: CLIENT, status: 'sent', currency_code: 'USD', total_amount: 10000,
+    })));
+    mockInvoiceDeliveryRender(() => 'Mixed invoice batch');
+    sendEmail.mockResolvedValueOnce({ success: true })
+      .mockResolvedValueOnce({ success: true, queued: true })
+      .mockResolvedValueOnce({ success: false, metadata: { definitelyNotSent: true } });
+    if (path === 'immediate') {
+      await expect(sendInvoiceEmailAction(invoiceIds)).resolves.toMatchObject({
+        successCount: 1, pendingCount: 1, failureCount: 1,
+        results: [{ success: true }, { success: false, pending: true }, { success: false }],
+      });
+    } else {
+      await expect(InvoiceEmailHandler.handle('worker-job', {
+        jobServiceId: 'job', tenantId: TENANT, invoiceIds, includeCopies: false,
+        metadata: { tenantId: TENANT, user_id: USER },
+        steps: invoiceIds.flatMap((invoiceId) => ['pdf', 'email'].map((type) => ({
+          stepName: type, type, metadata: { invoiceId },
+        }))),
+      })).resolves.toBeDefined();
+      expect(updateJobStatus).toHaveBeenCalledWith('job', 'completed', expect.objectContaining({
+        deliverySummary: expect.objectContaining({
+          successCount: 1, pendingCount: 1, failureCount: 1,
+          results: [
+            expect.objectContaining({ invoiceId: invoiceIds[0], status: 'sent', invoiceNumber: 'MIXED-SENT' }),
+            expect.objectContaining({ invoiceId: invoiceIds[1], status: 'pending', invoiceNumber: 'MIXED-PENDING' }),
+            expect.objectContaining({ invoiceId: invoiceIds[2], status: 'failed' }),
+          ],
+        }),
+      }));
+    }
+    expect(sendEmail).toHaveBeenCalledTimes(3);
+    expect(await doc()).toMatchObject({ is_client_visible: true, invoice_delivery_attempts: [] });
+    for (const [number, count] of [['MIXED-PENDING', 1], ['MIXED-FAILED', 0]] as const) {
+      const row = await db('documents').where({ tenant: TENANT, document_name: `Invoice_${number}.pdf` }).first();
+      expect(row.is_client_visible).toBe(false);
+      expect(row.invoice_delivery_attempts).toHaveLength(count);
+    }
+  }, 45_000);
 
   it.each(['immediate', 'background'] as const)('retains the exact %s invoice attachment during refresh', async (path) => {
     const { options, doc, deliver } = await invoiceDeliveryFixture(path === 'immediate' ? 'RACE-101' : 'RACE-102');
@@ -1246,6 +1316,105 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       entityType: 'sales_order', entityId: soId,
       attachments: [expect.objectContaining({ content: attached, contentType: 'application/pdf' })],
     }));
+  }, 45_000);
+
+  async function salesConfirmationFixture(caseName: string) {
+    const soId = randomUUID();
+    const soNumber = `SO-DELIVERY-${caseName}`;
+    await db('sales_orders').insert({ tenant: TENANT, so_id: soId, so_number: soNumber, client_id: CLIENT });
+    await db('tenants').insert({ tenant: TENANT, client_name: fixtureBrand });
+    let marker = 'Confirmation PDF A';
+    const render = vi.spyOn(PDFGenerationService.prototype as unknown as Record<
+      'getSalesOrderHtml', () => Promise<unknown>
+    >, 'getSalesOrderHtml').mockImplementation(async () => {
+      const ast = template({ id: 'marker', type: 'text', content: { type: 'literal', value: marker } });
+      return { htmlContent: await renderTemplateAstHtmlDocument(ast, evaluateTemplateAst(ast, {})),
+        templateAst: ast, templateId: null, templateVersion: null };
+    });
+    onTestFinished(() => { render.mockRestore(); });
+    return {
+      soId, soNumber, setMarker: (value: string) => { marker = value; },
+      document: () => db('documents').where({ tenant: TENANT, document_name: `SalesOrder_${soNumber}.pdf` }).first(),
+      send: () => emailSalesOrderConfirmation(soId),
+    };
+  }
+
+  it('retains the sales confirmation attachment during staff download regeneration', async () => {
+    const fixture = await salesConfirmationFixture('RACE');
+    const prepared = Promise.withResolvers<Buffer>();
+    const acknowledgement = Promise.withResolvers<{ success: boolean }>();
+    sendEmail.mockImplementationOnce(async (params: BaseEmailParams) => {
+      prepared.resolve(params.attachments![0].content as Buffer);
+      return acknowledgement.promise;
+    });
+    const sending = fixture.send();
+    const attached = await Promise.race([prepared.promise, sending.then(() => {
+      throw new Error('Sales confirmation never reached dispatch');
+    })]);
+    const original = await fixture.document();
+    try {
+      expect(await pdfText(attached)).toContain('Confirmation PDF A');
+      expect(original.is_client_visible).toBe(false);
+      fixture.setMarker('Concurrent confirmation PDF B');
+      const upload = storage.upload.bind(storage);
+      const generated = vi.spyOn(storage, 'upload').mockImplementationOnce(async (bytes, ...args) => {
+        expect(Buffer.isBuffer(bytes)).toBe(true);
+        expect(await pdfText(bytes as Buffer)).toContain('Concurrent confirmation PDF B');
+        return upload(bytes, ...args);
+      });
+      try {
+        await expect(downloadSalesOrderPDF(fixture.soId)).resolves.toMatchObject({
+          soNumber: fixture.soNumber, pdfData: Array.from(attached),
+        });
+        expect(generated).toHaveBeenCalledOnce();
+      } finally {
+        generated.mockRestore();
+      }
+    } finally {
+      acknowledgement.resolve({ success: true });
+      await sending;
+    }
+    expect(await sending).toMatchObject({ success: true });
+    const issued = await fixture.document();
+    expect(issued).toMatchObject({
+      document_id: original.document_id, file_id: original.file_id, generation_key: original.generation_key,
+      is_client_visible: true, generation_sha256: sha256(attached), invoice_delivery_attempts: [],
+    });
+    expect(await storage.download(issued.storage_path)).toEqual(attached);
+    expect(sendEmail.mock.calls[0][0].attachments).toHaveLength(1);
+  }, 45_000);
+
+  it('publishes only the attached sales confirmation among sales-order variants', async () => {
+    const fixture = await salesConfirmationFixture('VARIANTS');
+    await downloadSalesOrderPDF(fixture.soId, 'packing-slip');
+    await downloadSalesOrderPDF(fixture.soId, 'pick-list');
+    sendEmail.mockResolvedValueOnce({ success: true });
+    await expect(fixture.send()).resolves.toMatchObject({ success: true });
+    const documentIds = db('document_associations').where({
+      tenant: TENANT, entity_type: 'sales_order', entity_id: fixture.soId,
+    }).select('document_id');
+    const documents = await db('documents').where({ tenant: TENANT }).whereIn('document_id', documentIds);
+    expect(documents).toHaveLength(3);
+    expect(documents.filter((doc) => doc.is_client_visible).map((doc) => doc.document_id))
+      .toEqual([(await fixture.document()).document_id]);
+  }, 45_000);
+
+  it('declines rate-limited sales confirmation and releases it for a fresh retry', async () => {
+    const fixture = await salesConfirmationFixture('RATE');
+    sendEmail.mockImplementationOnce(async (params: BaseEmailParams) => params.rateLimitBehavior === 'fail'
+      ? { success: false, metadata: { definitelyNotSent: true, retryable: false, errorCode: 'RATE_LIMITED' } }
+      : { success: true, queued: true });
+    await expect(fixture.send()).resolves.toMatchObject({ success: false, retryable: true });
+    const refused = await fixture.document();
+    expect(refused).toMatchObject({ is_client_visible: false, invoice_delivery_attempts: [] });
+    fixture.setMarker('Confirmation PDF B after refusal');
+    sendEmail.mockResolvedValueOnce({ success: true });
+    await expect(fixture.send()).resolves.toMatchObject({ success: true });
+    const sent = await fixture.document();
+    const attached = sendEmail.mock.calls[1][0].attachments[0].content;
+    expect(sent.file_id).not.toBe(refused.file_id);
+    expect(sent).toMatchObject({ is_client_visible: true, generation_sha256: sha256(attached), invoice_delivery_attempts: [] });
+    expect(await storage.download(sent.storage_path)).toEqual(attached);
   }, 45_000);
 
   it('delivers the selected generated PDF and verifies the bytes again at delivery', async () => {

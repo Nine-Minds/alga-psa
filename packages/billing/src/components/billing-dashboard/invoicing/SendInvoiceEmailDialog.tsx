@@ -216,7 +216,22 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
         }));
       }
 
-      if (result.failureCount === 0) {
+      if (result.uncertainCount > 0) {
+        toast(t('sendEmail.toasts.deliveryUnconfirmed', {
+          count: result.uncertainCount,
+          defaultValue: 'Delivery unconfirmed for {{count}} invoice(s). Check delivery before sending again.',
+        }));
+      }
+      if (result.pendingCount > 0 || result.uncertainCount > 0) {
+        toast(t('sendEmail.toasts.deliverySummary', {
+          successCount: result.successCount,
+          pendingCount: result.pendingCount,
+          failureCount: result.failureCount,
+          defaultValue: '{{successCount}} sent, {{pendingCount}} pending delivery, {{failureCount}} failed',
+        }), { id: toastId });
+        onSuccess?.();
+        onClose();
+      } else if (result.failureCount === 0) {
         toast.success(t('sendEmail.toasts.sentSuccess', {
           count: result.successCount,
           defaultValue:

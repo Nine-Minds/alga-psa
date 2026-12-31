@@ -1,19 +1,23 @@
 import { createHash } from 'node:crypto';
 import logger from '@alga-psa/core/logger';
 import { algapayTables, createTenantKnex, runWithTenant } from '@alga-psa/db';
-import { TenantEmailService, type BaseEmailParams, type EmailSendResult } from '@alga-psa/email';
+import { TenantEmailService, type BaseEmailParams, type DelayedEmailDispatch, type EmailSendResult } from '@alga-psa/email';
 import {
   GeneratedPdfIntegrityError,
   isDefinitivelyUnsent,
   isInvoicePdfAttemptPending,
   publishInvoicePdfAttachment,
   releaseInvoicePdfAttempt,
-  sendPreparedInvoicePdf,
+  sendPreparedPdfAttachment,
 } from './pdfGenerationService';
 import { settleDelayedLocalInvoiceDelivery } from './algapay/invoiceDeliveryService';
 
 /** The startup callback for delayed mail. Invoice settlement is scoped to the original queued send. */
-export async function sendDelayedEmail(tenant: string, params: BaseEmailParams): Promise<void> {
+export async function sendDelayedEmail(
+  tenant: string,
+  params: BaseEmailParams,
+  dispatch?: DelayedEmailDispatch,
+): Promise<void> {
   const send = () => TenantEmailService.getInstance(tenant).sendEmail({ ...params, tenantId: tenant });
   const reservation = params.invoicePdfReservation;
   if (!reservation) {
@@ -29,12 +33,6 @@ export async function sendDelayedEmail(tenant: string, params: BaseEmailParams):
 
   const release = () => releaseInvoicePdfAttempt(identity, attemptId);
   const buffer: unknown = params.attachments?.[0]?.content;
-  if (params.attachments?.length !== 1 || !Buffer.isBuffer(buffer) ||
-      params.attachments[0].contentType !== 'application/pdf' ||
-      createHash('sha256').update(buffer).digest('hex') !== identity.sha256) {
-    await release();
-    throw new GeneratedPdfIntegrityError();
-  }
 
   await runWithTenant(tenant, async () => {
     const { knex } = await createTenantKnex();
@@ -47,9 +45,26 @@ export async function sendDelayedEmail(tenant: string, params: BaseEmailParams):
       return;
     }
 
+    const invalidAttachment = params.attachments?.length !== 1 || !Buffer.isBuffer(buffer) ||
+      params.attachments[0].contentType !== 'application/pdf' ||
+      createHash('sha256').update(buffer).digest('hex') !== identity.sha256;
+    if (dispatch?.preflightExhausted || invalidAttachment) {
+      if (record && localDelivery) {
+        await settleDelayedLocalInvoiceDelivery(knex, identity, record, localDelivery.reportToAlgaPay, 'failed');
+      }
+      await release();
+      logger.error('Delayed invoice email failed before dispatch', {
+        tenant, invoiceId: identity.invoiceId, attemptId,
+        reason: invalidAttachment ? 'invalid attachment' : 'preflight retries exhausted',
+      });
+      return;
+    }
+
+    if (dispatch && !await dispatch.beginDispatch()) return;
+
     let result: EmailSendResult;
     try {
-      result = await sendPreparedInvoicePdf({ identity, attemptId, buffer, release }, send);
+      result = await sendPreparedPdfAttachment({ identity, attemptId, buffer, release }, send);
     } catch (error) {
       const metadata = (error as { metadata?: Record<string, unknown> } | null)?.metadata;
       if (record && localDelivery && isDefinitivelyUnsent(metadata)) {
