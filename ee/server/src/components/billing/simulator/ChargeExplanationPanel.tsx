@@ -17,7 +17,8 @@ interface ChargeExplanationPanelProps {
 /**
  * Right slide-in panel showing a simulated line's ChargeExplanation: the
  * inputs the arithmetic consumed and the step-by-step math down to the amount.
- * One instance per workspace; clicking another amount repopulates it.
+ * One instance per workspace; clicking another amount repopulates it, so it is not a `Drawer`: a
+ * drawer's backdrop would cover the amounts. It takes the drawer's padding.
  */
 const ChargeExplanationPanel: React.FC<ChargeExplanationPanelProps> = ({
   line,
@@ -47,7 +48,7 @@ const ChargeExplanationPanel: React.FC<ChargeExplanationPanelProps> = ({
         open ? 'translate-x-0' : 'translate-x-full'
       )}
     >
-      <div className="flex items-start gap-toolbar border-b border-[rgb(var(--color-border-200))] px-tile-x py-tile-y">
+      <div className="flex items-start gap-toolbar border-b border-[rgb(var(--color-border-200))] px-dialog-x py-dialog-y">
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-sm font-semibold text-[rgb(var(--color-text-900))]">
             {displayLine?.service_name ??
@@ -71,7 +72,7 @@ const ChargeExplanationPanel: React.FC<ChargeExplanationPanelProps> = ({
         </Button>
       </div>
 
-      <div className="flex-1 overflow-auto px-card-x py-card-y">
+      <div className="flex-1 overflow-auto px-dialog-x py-dialog-y">
         {!explanation ? (
           <div className="py-empty text-center text-xs text-[rgb(var(--color-text-400))]">
             {t('contractSimulator.explanation.noBreakdown', {

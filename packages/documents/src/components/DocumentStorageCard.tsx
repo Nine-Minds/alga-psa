@@ -10,6 +10,7 @@ import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { getDocumentDownloadUrl, downloadDocument } from '@alga-psa/documents/lib/documentUtils';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
     Download,
@@ -25,7 +26,6 @@ import {
     EyeOff,
     Video,
     Eye,
-    X,
     Play,
     FolderInput,
     Share2
@@ -1007,75 +1007,60 @@ function DocumentStorageCardComponent({
             )
         }
 
-        {/* Full Size View Modal */}
+        {/* Full-size view. It fills the window also when the card stands in a drawer. */}
         {showFullSizeModal && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-75" onClick={() => setShowFullSizeModal(false)}>
-                <div className={`relative bg-white dark:bg-[rgb(var(--color-card))] rounded-lg shadow-xl overflow-hidden ${
-                    document.mime_type === 'application/pdf' 
-                        ? 'w-[95vw] max-w-6xl h-[90vh]' 
-                        : 'max-w-[90vw] max-h-[90vh]'
-                }`}>
-                    <div className="absolute top-4 right-4 z-10">
-                        <Button
-                            id={`${id}-close-modal-button`}
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setShowFullSizeModal(false)}
-                            className="bg-black bg-opacity-50 text-white hover:bg-opacity-75 rounded-full p-2"
-                        >
-                            <X className="w-4 h-4" />
-                        </Button>
-                    </div>
-                    <div className="p-card">
-                        <h3 className="text-lg font-semibold mb-head text-[rgb(var(--color-text-900))]">
-                            {document.document_name}
-                        </h3>
-                        <div className="flex justify-center items-center" onClick={(e) => e.stopPropagation()}>
-                            {document.mime_type?.startsWith('image/') ? (
-                                <img
-                                    src={`/api/documents/view/${document.document_id}`}
-                                    alt={document.document_name}
-                                    className="max-w-full max-h-[70vh] object-contain"
-                                />
-                            ) : document.mime_type?.startsWith('video/') ? (
-                                <VideoModalComponent 
-                                    fileId={document.file_id || ''}
-                                    documentId={document.document_id}
-                                    mimeType={document.mime_type || ''}
-                                    fileName={document.document_name}
-                                />
-                            ) : document.mime_type === 'application/pdf' ? (
-                                <iframe
-                                    src={`/api/documents/view/${document.document_id}`}
-                                    className="w-full border-0"
-                                    style={{ height: 'calc(90vh - 120px)', width: '100%' }}
-                                    title={document.document_name}
-                                />
-                            ) : (
-                                <div className="text-center p-empty">
-                                    <p className="text-[rgb(var(--color-text-500))]">{t('documents.previewUnavailable', 'Preview unavailable')}</p>
-                                    <Button
-                                        id={`${id}-download-modal-button`}
-                                        onClick={async () => {
-                                            const downloadUrl = getDocumentDownloadUrl(document.document_id);
-                                            const filename = document.document_name || 'download';
-                                            try {
-                                                await downloadDocument(downloadUrl, filename, true);
-                                            } catch (error) {
-                                                console.error('Download failed:', error);
-                                            }
-                                        }}
-                                        className="mt-block"
-                                    >
-                                        <Download className="w-4 h-4 mr-toolbar" />
-                                        {t('documents.downloadFile', 'Download file')}
-                                    </Button>
-                                </div>
-                            )}
+            <Dialog
+                id={`${id}-full-size`}
+                isOpen
+                onClose={() => setShowFullSizeModal(false)}
+                title={document.document_name}
+                className="max-w-6xl"
+                forceModal
+            >
+                <div className="flex justify-center items-center">
+                    {document.mime_type?.startsWith('image/') ? (
+                        <img
+                            src={`/api/documents/view/${document.document_id}`}
+                            alt={document.document_name}
+                            className="max-w-full max-h-[70vh] object-contain"
+                        />
+                    ) : document.mime_type?.startsWith('video/') ? (
+                        <VideoModalComponent 
+                            fileId={document.file_id || ''}
+                            documentId={document.document_id}
+                            mimeType={document.mime_type || ''}
+                            fileName={document.document_name}
+                        />
+                    ) : document.mime_type === 'application/pdf' ? (
+                        <iframe
+                            src={`/api/documents/view/${document.document_id}`}
+                            className="w-full border-0"
+                            style={{ height: 'calc(90vh - 120px)', width: '100%' }}
+                            title={document.document_name}
+                        />
+                    ) : (
+                        <div className="text-center p-empty">
+                            <p className="text-[rgb(var(--color-text-500))]">{t('documents.previewUnavailable', 'Preview unavailable')}</p>
+                            <Button
+                                id={`${id}-download-modal-button`}
+                                onClick={async () => {
+                                    const downloadUrl = getDocumentDownloadUrl(document.document_id);
+                                    const filename = document.document_name || 'download';
+                                    try {
+                                        await downloadDocument(downloadUrl, filename, true);
+                                    } catch (error) {
+                                        console.error('Download failed:', error);
+                                    }
+                                }}
+                                className="mt-block"
+                            >
+                                <Download className="w-4 h-4 mr-toolbar" />
+                                {t('documents.downloadFile', 'Download file')}
+                            </Button>
                         </div>
-                    </div>
+                    )}
                 </div>
-            </div>
+            </Dialog>
         )}
         </>
     );

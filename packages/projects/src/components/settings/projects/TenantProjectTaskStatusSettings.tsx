@@ -20,7 +20,7 @@ import { importReferenceData, getAvailableReferenceData, checkImportConflicts, t
 import type { DeletionValidationResult, IStatus, IStandardStatus } from '@alga-psa/types';
 import { ChevronUp, ChevronDown, Trash2, Edit2, Palette, Info, AlertTriangle } from 'lucide-react';
 import { getProjectStatusIconComponent } from '../../../lib/projectStatusIcons';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import ColorPicker from '@alga-psa/ui/components/ColorPicker';
 import { StatusImportDialog } from '@alga-psa/ui/components/settings/dialogs/StatusImportDialog';
 import { ConflictResolutionDialog } from '@alga-psa/reference-data/components/dialogs/ConflictResolutionDialog';
@@ -679,63 +679,50 @@ export function TenantProjectTaskStatusSettings() {
                   <ChevronDown className="w-4 h-4 text-gray-400" />
                 </Button>
 
-                {/* Icon Picker Modal */}
-                {showIconPicker && (
-                  <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" onClick={() => setShowIconPicker(false)}>
-                    <div className="bg-white rounded-lg shadow-xl max-w-md w-full max-h-[65vh] overflow-hidden" onClick={(e) => e.stopPropagation()}>
-                      <div className="px-tile-x py-list-row border-b border-gray-200 flex items-center justify-between">
-                        <h3 className="text-sm font-semibold">
-                          {t('settings.statuses.choose_icon', 'Choose icon')}
-                        </h3>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setShowIconPicker(false)}
-                          id="close-icon-picker"
-                        >
-                          ✕
-                        </Button>
+                {/* Icon picker */}
+                <Dialog
+                  id="status-icon-picker"
+                  isOpen={showIconPicker}
+                  onClose={() => setShowIconPicker(false)}
+                  title={t('settings.statuses.choose_icon', 'Choose icon')}
+                  className="max-w-md"
+                >
+                  <div className="space-y-block">
+                    {Object.entries(iconCategories).map(([category, icons]) => (
+                      <div key={category}>
+                        <h4 className="text-xs font-semibold text-gray-600 mb-head">{t(`settings.statuses.icon_categories.${category}`, category)}</h4>
+                        <div className="grid grid-cols-9 gap-1">
+                          {icons.map((iconName) => {
+                            const IconComponent = getProjectStatusIconComponent(iconName);
+                            if (!IconComponent) return null;
+                            const isSelected = formData.icon === iconName;
+                            return (
+                              <Button
+                                key={iconName}
+                                type="button"
+                                onClick={() => {
+                                  setFormData({ ...formData, icon: iconName });
+                                  setShowIconPicker(false);
+                                }}
+                                variant="ghost"
+                                size="icon"
+                                className={`
+                                  w-control h-control rounded border
+                                  hover:border-primary-500 hover:bg-primary-50
+                                  ${isSelected ? 'border-primary-500 bg-primary-50' : 'border-gray-200 bg-white'}
+                                `}
+                                title={iconName}
+                                id={`icon-option-${iconName}`}
+                              >
+                                <IconComponent className={`w-4 h-4 ${isSelected ? 'text-primary-600' : 'text-gray-600'}`} />
+                              </Button>
+                            );
+                          })}
+                        </div>
                       </div>
-                      <div className="p-tile overflow-y-auto max-h-[calc(65vh-50px)]">
-                        {Object.entries(iconCategories).map(([category, icons]) => (
-                          <div key={category} className="mb-block">
-                            <h4 className="text-xs font-semibold text-gray-600 mb-1.5">{t(`settings.statuses.icon_categories.${category}`, category)}</h4>
-                            <div className="grid grid-cols-9 gap-1">
-                              {icons.map((iconName) => {
-                                const IconComponent = getProjectStatusIconComponent(iconName);
-                                if (!IconComponent) return null;
-
-                                const isSelected = formData.icon === iconName;
-
-                                return (
-                                  <Button
-                                    key={iconName}
-                                    type="button"
-                                    onClick={() => {
-                                      setFormData({ ...formData, icon: iconName });
-                                      setShowIconPicker(false);
-                                    }}
-                                    variant="ghost"
-                                    size="icon"
-                                    className={`
-                                      w-control h-control rounded border
-                                      hover:border-primary-500 hover:bg-primary-50
-                                      ${isSelected ? 'border-primary-500 bg-primary-50' : 'border-gray-200 bg-white'}
-                                    `}
-                                    title={iconName}
-                                    id={`icon-option-${iconName}`}
-                                  >
-                                    <IconComponent className={`w-4 h-4 ${isSelected ? 'text-primary-600' : 'text-gray-600'}`} />
-                                  </Button>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
+                    ))}
                   </div>
-                )}
+                </Dialog>
               </div>
             </div>
 
@@ -760,7 +747,7 @@ export function TenantProjectTaskStatusSettings() {
             </div>
 
             {/* Action Buttons */}
-            <div className="flex justify-end gap-toolbar pt-field border-t">
+            <DialogFooter>
               <Button variant="outline" onClick={() => setShowDialog(false)} id="cancel-button">
                 {t('common:actions.cancel', 'Cancel')}
               </Button>
@@ -776,7 +763,7 @@ export function TenantProjectTaskStatusSettings() {
                     ? t('settings.statuses.update_status', 'Update status')
                     : t('settings.statuses.create_status_title', 'Create status')}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         </Dialog>
       )}

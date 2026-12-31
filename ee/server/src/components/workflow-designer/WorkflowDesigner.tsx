@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { DragDropContext, Draggable, Droppable, DropResult, type DraggableProvided } from '@hello-pangea/dnd';
 import { v4 as uuidv4 } from 'uuid';
 import { toast } from 'react-hot-toast';
-import { createPortal } from 'react-dom';
 import {
   ChevronRight, ChevronDown, AlertTriangle, Copy, Info, HelpCircle,
   Check, Play, Trash2,
@@ -5508,169 +5507,100 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                   </div>
                 </Card>
 
-                {showSchemaModal && effectivePayloadSchemaRef && createPortal(
-                  <div
-                    className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 p-page-edge"
-                    role="dialog"
-                    aria-modal="true"
-                    onMouseDown={(e) => {
-                      if (e.target === e.currentTarget) setShowSchemaModal(false);
-                    }}
-                  >
-                    <div className="w-full max-w-3xl rounded-lg bg-white dark:bg-[rgb(var(--color-card))] shadow-xl border border-gray-200 dark:border-[rgb(var(--color-border-200))] overflow-hidden">
-                      <div className="flex items-center justify-between px-tile-x py-list-row border-b border-gray-200">
-                        <div className="text-sm font-semibold text-gray-900 dark:text-gray-100">{t('designer.schemaSettings.payloadContract')}</div>
-                        <Button
-                          id="workflow-designer-schema-modal-close"
-                          variant="ghost"
-                          size="sm"
-                          type="button"
-                          onClick={() => setShowSchemaModal(false)}
-                        >
-                          {t('designer.schemaSettings.close', { defaultValue: 'Close' })}
-                        </Button>
-                      </div>
-                      <div className="px-tile-x py-2 border-b border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-gray-50 dark:bg-[rgb(var(--color-background))]">
-                        <div className="text-[11px] text-gray-600">
-                          <span className="text-gray-500">{t('designer.schemaSettings.ref')}</span>{' '}
-                          <span className="font-mono break-all">{effectivePayloadSchemaRef}</span>
-                          <span className="text-gray-400"> · </span>
-                          <span className="text-gray-500">{t('designer.schemaSettings.modeLabel', { defaultValue: 'Mode:' })}</span>{' '}
-                          <span className="font-semibold">{payloadSchemaModeDraft === 'pinned' ? t('designer.schemaSettings.modePinned', { defaultValue: 'Pinned' }) : t('designer.schemaSettings.modeInferred', { defaultValue: 'Inferred' })}</span>
-                        </div>
-                      </div>
-                      <div className="max-h-[70vh] overflow-auto p-card">
-                        {payloadSchemaStatus === 'loading' && (
-                          <div className="text-xs text-gray-500">{t('designer.schemaSettings.loadingSchema', { defaultValue: 'Loading schema…' })}</div>
-                        )}
-                        {payloadSchemaStatus === 'error' && (
-                          <div className="text-xs text-destructive">{t('designer.schemaSettings.loadFailed')}</div>
-                        )}
-                        {payloadSchemaStatus === 'loaded' && payloadSchema && (
-                          <pre
-                            className="text-[11px] leading-relaxed font-mono whitespace-pre break-words rounded border border-gray-200 bg-gray-50 p-tile"
-                            dangerouslySetInnerHTML={{
-                              __html: syntaxHighlightJson(JSON.stringify(payloadSchema, null, 2))
-                            }}
-                          />
-                        )}
-                        {payloadSchemaStatus === 'idle' && (
-                          <div className="text-xs text-gray-500">{t('designer.schemaSettings.notLoaded')}</div>
-                        )}
-                      </div>
-                    </div>
-                  </div>,
-                  document.body
-                )}
+                <Dialog
+                  id="workflow-designer-schema"
+                  isOpen={showSchemaModal && Boolean(effectivePayloadSchemaRef)}
+                  onClose={() => setShowSchemaModal(false)}
+                  title={t('designer.schemaSettings.payloadContract')}
+                >
+                  <div className="mb-block text-[11px] text-gray-600">
+                    <span className="text-gray-500">{t('designer.schemaSettings.ref')}</span>{' '}
+                    <span className="font-mono break-all">{effectivePayloadSchemaRef}</span>
+                    <span className="text-gray-400"> · </span>
+                    <span className="text-gray-500">{t('designer.schemaSettings.modeLabel', { defaultValue: 'Mode:' })}</span>{' '}
+                    <span className="font-semibold">{payloadSchemaModeDraft === 'pinned' ? t('designer.schemaSettings.modePinned', { defaultValue: 'Pinned' }) : t('designer.schemaSettings.modeInferred', { defaultValue: 'Inferred' })}</span>
+                  </div>
+                  {payloadSchemaStatus === 'loading' && (
+                    <div className="text-xs text-gray-500">{t('designer.schemaSettings.loadingSchema', { defaultValue: 'Loading schema…' })}</div>
+                  )}
+                  {payloadSchemaStatus === 'error' && (
+                    <div className="text-xs text-destructive">{t('designer.schemaSettings.loadFailed')}</div>
+                  )}
+                  {payloadSchemaStatus === 'loaded' && payloadSchema && (
+                    <pre
+                      className="text-[11px] leading-relaxed font-mono whitespace-pre break-words rounded border border-gray-200 bg-gray-50 p-tile"
+                      dangerouslySetInnerHTML={{
+                        __html: syntaxHighlightJson(JSON.stringify(payloadSchema, null, 2))
+                      }}
+                    />
+                  )}
+                  {payloadSchemaStatus === 'idle' && (
+                    <div className="text-xs text-gray-500">{t('designer.schemaSettings.notLoaded')}</div>
+                  )}
+                </Dialog>
 
-                {showTriggerSchemaModal && triggerSchemaModalRef && createPortal(
-                  <div
-                    className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 p-page-edge"
-                    role="dialog"
-                    aria-modal="true"
-                    onMouseDown={(e) => {
-                      if (e.target === e.currentTarget) setShowTriggerSchemaModal(false);
-                    }}
-                  >
-                    <div className="w-full max-w-3xl rounded-lg bg-white dark:bg-[rgb(var(--color-card))] shadow-xl border border-gray-200 dark:border-[rgb(var(--color-border-200))] overflow-hidden">
-                      <div className="flex items-center justify-between px-tile-x py-list-row border-b border-gray-200">
-                        <div className="text-sm font-semibold text-gray-900 dark:text-gray-100">{triggerSchemaModalTitle}</div>
-                        <Button
-                          id="workflow-designer-trigger-schema-modal-close"
-                          variant="ghost"
-                          size="sm"
-                          type="button"
-                          onClick={() => setShowTriggerSchemaModal(false)}
-                        >
-                          {t('designer.schemaSettings.close', { defaultValue: 'Close' })}
-                        </Button>
-                      </div>
-                      <div className="px-tile-x py-2 border-b border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-gray-50 dark:bg-[rgb(var(--color-background))]">
-                        <div className="text-[11px] text-gray-600">
-                          <span className="text-gray-500">{t('designer.schemaSettings.ref')}</span>{' '}
-                          <span className="font-mono break-all">{triggerSchemaModalRef}</span>
-                        </div>
-                      </div>
-                      <div className="max-h-[70vh] overflow-auto p-card">
-                        {triggerSchemaModalStatus === 'loading' && (
-                          <div className="text-xs text-gray-500">{t('designer.schemaSettings.loadingSchema', { defaultValue: 'Loading schema…' })}</div>
-                        )}
-                        {triggerSchemaModalStatus === 'error' && (
-                          <div className="text-xs text-destructive">{t('designer.schemaSettings.loadFailed')}</div>
-                        )}
-                        {triggerSchemaModalStatus === 'loaded' && triggerSchemaModalSchema && (
-                          <pre
-                            className="text-[11px] leading-relaxed font-mono whitespace-pre break-words rounded border border-gray-200 bg-gray-50 p-tile"
-                            dangerouslySetInnerHTML={{
-                              __html: syntaxHighlightJson(JSON.stringify(triggerSchemaModalSchema, null, 2))
-                            }}
-                          />
-                        )}
-                        {triggerSchemaModalStatus === 'idle' && (
-                          <div className="text-xs text-gray-500">{t('designer.schemaSettings.notLoaded')}</div>
-                        )}
-                      </div>
-                    </div>
-                  </div>,
-                  document.body
-                )}
+                <Dialog
+                  id="workflow-designer-trigger-schema"
+                  isOpen={showTriggerSchemaModal && Boolean(triggerSchemaModalRef)}
+                  onClose={() => setShowTriggerSchemaModal(false)}
+                  title={triggerSchemaModalTitle}
+                >
+                  <div className="mb-block text-[11px] text-gray-600">
+                    <span className="text-gray-500">{t('designer.schemaSettings.ref')}</span>{' '}
+                    <span className="font-mono break-all">{triggerSchemaModalRef}</span>
+                  </div>
+                  {triggerSchemaModalStatus === 'loading' && (
+                    <div className="text-xs text-gray-500">{t('designer.schemaSettings.loadingSchema', { defaultValue: 'Loading schema…' })}</div>
+                  )}
+                  {triggerSchemaModalStatus === 'error' && (
+                    <div className="text-xs text-destructive">{t('designer.schemaSettings.loadFailed')}</div>
+                  )}
+                  {triggerSchemaModalStatus === 'loaded' && triggerSchemaModalSchema && (
+                    <pre
+                      className="text-[11px] leading-relaxed font-mono whitespace-pre break-words rounded border border-gray-200 bg-gray-50 p-tile"
+                      dangerouslySetInnerHTML={{
+                        __html: syntaxHighlightJson(JSON.stringify(triggerSchemaModalSchema, null, 2))
+                      }}
+                    />
+                  )}
+                  {triggerSchemaModalStatus === 'idle' && (
+                    <div className="text-xs text-gray-500">{t('designer.schemaSettings.notLoaded')}</div>
+                  )}
+                </Dialog>
 
-                {showPublishedContractModal && createPortal(
-                  <div
-                    className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 p-page-edge"
-                    role="dialog"
-                    aria-modal="true"
-                    onMouseDown={(e) => {
-                      if (e.target === e.currentTarget) setShowPublishedContractModal(false);
-                    }}
-                  >
-                    <div className="w-full max-w-3xl rounded-lg bg-white dark:bg-[rgb(var(--color-card))] shadow-xl border border-gray-200 dark:border-[rgb(var(--color-border-200))] overflow-hidden">
-                      <div className="flex items-center justify-between px-tile-x py-list-row border-b border-gray-200">
-                        <div className="text-sm font-semibold text-gray-900 dark:text-gray-100">
-                          {t('designer.schemaSettings.publishedContractSchema', { defaultValue: 'Published contract schema' })}{publishedContractModalVersion ? ` (v${publishedContractModalVersion})` : ''}
-                        </div>
-                        <Button
-                          id="workflow-designer-published-contract-modal-close"
-                          variant="ghost"
-                          size="sm"
-                          type="button"
-                          onClick={() => setShowPublishedContractModal(false)}
-                        >
-                          {t('designer.schemaSettings.close', { defaultValue: 'Close' })}
-                        </Button>
-                      </div>
-                      <div className="max-h-[70vh] overflow-auto p-card">
-                        {publishedContractModalStatus === 'loading' && (
-                          <div className="text-xs text-gray-500">{t('designer.schemaSettings.loadingSchema', { defaultValue: 'Loading schema…' })}</div>
-                        )}
-                        {publishedContractModalStatus === 'error' && (
-                          <div className="text-xs text-destructive">
-                            {publishedContractModalError ?? t('designer.schemaSettings.publishedLoadFailed', { defaultValue: 'Failed to load published schema.' })}
-                          </div>
-                        )}
-                        {publishedContractModalStatus === 'loaded' && publishedContractModalSchema && (
-                          <>
-                            <div className="mb-block text-[11px] text-gray-500">
-                              {publishedContractModalSource === 'registry'
-                                ? t('designer.schemaSettings.publishedSnapshotMissing', { defaultValue: 'Published schema snapshot missing; showing current schema registry output.' })
-                                : t('designer.schemaSettings.publishedSnapshot', { defaultValue: 'Published schema snapshot.' })}
-                            </div>
-                            <pre
-                              className="text-[11px] leading-relaxed font-mono whitespace-pre break-words rounded border border-gray-200 bg-gray-50 p-tile"
-                              dangerouslySetInnerHTML={{
-                                __html: syntaxHighlightJson(JSON.stringify(publishedContractModalSchema, null, 2))
-                              }}
-                            />
-                          </>
-                        )}
-                        {publishedContractModalStatus === 'idle' && (
-                          <div className="text-xs text-gray-500">{t('designer.schemaSettings.notLoaded')}</div>
-                        )}
-                      </div>
+                <Dialog
+                  id="workflow-designer-published-contract"
+                  isOpen={showPublishedContractModal}
+                  onClose={() => setShowPublishedContractModal(false)}
+                  title={`${t('designer.schemaSettings.publishedContractSchema', { defaultValue: 'Published contract schema' })}${publishedContractModalVersion ? ` (v${publishedContractModalVersion})` : ''}`}
+                >
+                  {publishedContractModalStatus === 'loading' && (
+                    <div className="text-xs text-gray-500">{t('designer.schemaSettings.loadingSchema', { defaultValue: 'Loading schema…' })}</div>
+                  )}
+                  {publishedContractModalStatus === 'error' && (
+                    <div className="text-xs text-destructive">
+                      {publishedContractModalError ?? t('designer.schemaSettings.publishedLoadFailed', { defaultValue: 'Failed to load published schema.' })}
                     </div>
-                  </div>,
-                  document.body
-                )}
+                  )}
+                  {publishedContractModalStatus === 'loaded' && publishedContractModalSchema && (
+                    <>
+                      <div className="mb-block text-[11px] text-gray-500">
+                        {publishedContractModalSource === 'registry'
+                          ? t('designer.schemaSettings.publishedSnapshotMissing', { defaultValue: 'Published schema snapshot missing; showing current schema registry output.' })
+                          : t('designer.schemaSettings.publishedSnapshot', { defaultValue: 'Published schema snapshot.' })}
+                      </div>
+                      <pre
+                        className="text-[11px] leading-relaxed font-mono whitespace-pre break-words rounded border border-gray-200 bg-gray-50 p-tile"
+                        dangerouslySetInnerHTML={{
+                          __html: syntaxHighlightJson(JSON.stringify(publishedContractModalSchema, null, 2))
+                        }}
+                      />
+                    </>
+                  )}
+                  {publishedContractModalStatus === 'idle' && (
+                    <div className="text-xs text-gray-500">{t('designer.schemaSettings.notLoaded')}</div>
+                  )}
+                </Dialog>
 
                 <div>
                   <div className="flex items-center justify-between mb-head">
