@@ -149,6 +149,11 @@ export default defineConfig({
     'billingClients/serviceTaxTreatment': 'billingClients/serviceTaxTreatment.ts',
     'billingClients/invoiceDisplayStatus': 'billingClients/invoiceDisplayStatus.ts',
     'billingClients/billingSettingsDefaults': 'billingClients/billingSettingsDefaults.ts',
+    'billingClients/taxProvider/featureFlag': 'billingClients/taxProvider/featureFlag.ts',
+    'billingClients/taxProvider/resolveEffectiveTaxProvider': 'billingClients/taxProvider/resolveEffectiveTaxProvider.ts',
+    'billingClients/taxProvider/documentRepository': 'billingClients/taxProvider/documentRepository.ts',
+    'billingClients/taxProvider/operationRepository': 'billingClients/taxProvider/operationRepository.ts',
+    'billingClients/taxProvider/invoiceTaxPending': 'billingClients/taxProvider/invoiceTaxPending.ts',
     'billingClients/index': 'billingClients/index.ts',
     // packages/jobs runs vitest from its own root, so this resolves through the
     // exports map into dist/ rather than being transpiled from source the way
