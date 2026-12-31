@@ -124,7 +124,7 @@ describe('AdminWebhooksSetup inbound UI contract', () => {
     expect(adminWebhooksSource).toContain('isOpen={revealedInboundSecret !== null}');
     expect(adminWebhooksSource).toContain("onClose={() => setRevealedInboundSecret(null)}");
     expect(adminWebhooksSource).toContain("{revealedInboundSecret?.secret ?? ''}");
-    expect(adminWebhooksSource).toContain('id="inbound-webhook-secret-close"');
+    expect(adminWebhooksSource).not.toContain('id="inbound-webhook-secret-close"');
   });
 
   it('T138: rotate secret flow displays the new inbound secret once', () => {
@@ -183,8 +183,13 @@ describe('AdminWebhooksSetup inbound UI contract', () => {
   it('T142: selected action renders target fields with expression mapping rows', () => {
     expect(adminWebhooksSource).toContain('const selectedInboundAction = useMemo');
     expect(adminWebhooksSource).toContain('inboundActions.find((action) => action.name === identityForm.directActionName)');
-    expect(adminWebhooksSource).toContain('selectedInboundAction.targetFields.map((field) => {');
-    expect(adminWebhooksSource).toContain('htmlFor={`inbound-webhook-mapping-${field.name}`}');
+    expect(adminWebhooksSource).toContain('selectedInboundAction.targetFields.map((field) => (');
+    const row = readFileSync(path.resolve(process.cwd(), 'src/components/settings/security/inbound/InboundWebhookMappingFieldRow.tsx'), 'utf8');
+    expect(row).toContain('<FormField');
+    expect(row).toContain('label={field.name}');
+    expect(row).toContain('required={field.required}');
+    expect(row).toContain('error={validationError ??');
+    expect(row).toContain('id={`inbound-webhook-mapping-${field.name}`}');
     expect(adminWebhooksSource).toContain('<InboundWebhookMappingFieldRow');
     expect(adminWebhooksSource).toContain('samplePayload={identityForm.samplePayload}');
     expect(adminWebhooksSource).toContain('[field.name]: value');
@@ -313,7 +318,7 @@ describe('AdminWebhooksSetup inbound UI contract', () => {
     expect(adminWebhooksSource).toContain('sendInboundWebhookTest(identityForm.inboundWebhookId, { body, headers })');
     expect(adminWebhooksSource).toContain('id="inbound-webhook-test-body"');
     expect(adminWebhooksSource).toContain('id="inbound-webhook-test-headers"');
-    expect(adminWebhooksSource).toContain('id="inbound-webhook-test-send"');
+    expect(adminWebhooksSource).toContain('saveId="inbound-webhook-test-send"');
   });
 
   it('T170: inbound UI avoids hardcoded English copy outside translation calls', () => {

@@ -2,8 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { IUser, ITeam } from '@alga-psa/types';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormFieldBoundary } from '@alga-psa/ui/components/FormFieldContext';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
+import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
@@ -70,6 +73,7 @@ export function InboundWebhookMappingFieldRow({
   const { t } = useTranslation('msp/profile');
   const parsed = useMemo(() => parseFieldMappingValue(value, field.type), [value, field.type]);
   const [mode, setMode] = useState<FieldMappingMode>(parsed.mode);
+  const [invalidDraft, setInvalidDraft] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   // Keep mode in sync when a non-empty stored value changes from outside (e.g. switching
@@ -78,6 +82,8 @@ export function InboundWebhookMappingFieldRow({
   useEffect(() => {
     if (value.trim()) {
       setMode(parsed.mode);
+      setInvalidDraft(null);
+      setValidationError(null);
     }
   }, [parsed.mode, value]);
 
@@ -85,9 +91,11 @@ export function InboundWebhookMappingFieldRow({
     (nextMode: FieldMappingMode, nextRaw: string) => {
       try {
         const serialized = serializeFieldMappingValue(nextMode, nextRaw, field.type);
+        setInvalidDraft(null);
         setValidationError(null);
         onChange(serialized);
       } catch (error) {
+        setInvalidDraft(nextRaw);
         if (error instanceof FieldMappingValidationError) {
           setValidationError(
             t(`security.webhooks.inbound.mapping.errors.${error.code}`, { value: error.value }),
@@ -112,45 +120,50 @@ export function InboundWebhookMappingFieldRow({
     [parsed.expression, parsed.staticValue, updateValue],
   );
 
+  const modeLabel = mode === 'expression'
+    ? t('security.webhooks.inbound.mapping.modeExpression')
+    : t('security.webhooks.inbound.mapping.modeStatic');
+
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Switch
-            id={`inbound-webhook-mapping-mode-${field.name}`}
-            checked={mode === 'expression'}
-            onCheckedChange={(checked) => onModeChange(checked ? 'expression' : 'static')}
+    <FormField
+      label={field.name}
+      required={field.required}
+      help={<>{field.description} ({t(`security.webhooks.inbound.handler.fieldTypes.${field.type}`, { defaultValue: field.type })})</>}
+      error={validationError ?? (field.required && !value.trim()
+        ? t('security.webhooks.inbound.messages.missingRequiredFields', { fields: field.name })
+        : null)}
+    >
+      <div className="space-y-head">
+        <FormFieldBoundary>
+          <div className="flex items-center gap-toolbar">
+            <Switch
+              id={`inbound-webhook-mapping-mode-${field.name}`}
+              aria-label={modeLabel}
+              checked={mode === 'expression'}
+              onCheckedChange={(checked) => onModeChange(checked ? 'expression' : 'static')}
+            />
+            <span className="text-xs text-muted-foreground">{modeLabel}</span>
+          </div>
+        </FormFieldBoundary>
+        {mode === 'static' ? (
+          <StaticInput
+            field={field}
+            value={invalidDraft ?? parsed.staticValue}
+            onChange={(next) => updateValue('static', next)}
+            scope={scope}
           />
-          <span className="text-xs text-gray-600">
-            {mode === 'expression'
-              ? t('security.webhooks.inbound.mapping.modeExpression')
-              : t('security.webhooks.inbound.mapping.modeStatic')}
-          </span>
-        </div>
+        ) : (
+          <InboundWebhookMappingField
+            id={`inbound-webhook-mapping-${field.name}`}
+            value={parsed.expression}
+            samplePayload={samplePayload}
+            placeholder={t('security.webhooks.inbound.handler.mappingPlaceholder')}
+            onFocus={() => onFocusExpression?.(field.name)}
+            onChange={(next) => updateValue('expression', next)}
+          />
+        )}
       </div>
-
-      {mode === 'static' ? (
-        <StaticInput
-          field={field}
-          value={parsed.staticValue}
-          onChange={(next) => updateValue('static', next)}
-          scope={scope}
-        />
-      ) : (
-        <InboundWebhookMappingField
-          id={`inbound-webhook-mapping-${field.name}`}
-          value={parsed.expression}
-          samplePayload={samplePayload}
-          placeholder={t('security.webhooks.inbound.handler.mappingPlaceholder')}
-          onFocus={() => onFocusExpression?.(field.name)}
-          onChange={(next) => updateValue('expression', next)}
-        />
-      )}
-
-      {validationError ? (
-        <p className="text-xs text-red-600">{validationError}</p>
-      ) : null}
-    </div>
+    </FormField>
   );
 }
 
@@ -215,9 +228,9 @@ function StaticInput({ field, value, onChange, scope }: StaticInputProps) {
 
   if (field.type === 'json') {
     return (
-      <textarea
+      <TextArea
         id={inputId}
-        className="w-full rounded-md border border-gray-300 px-3 py-2 font-mono text-xs"
+        className="font-mono"
         rows={3}
         value={value}
         placeholder="{}"

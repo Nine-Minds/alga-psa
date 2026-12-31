@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import React from 'react';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../../public/locales/en/msp/profile.json';
@@ -37,6 +37,8 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async (importOriginal) => {
   return { ...(await importOriginal<any>()), useTranslation: () => ({ t }) };
 });
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { InboundWebhookMappingFieldRow } from './inbound/InboundWebhookMappingFieldRow';
 import AdminWebhooksSetup from './AdminWebhooksSetup';
 
 const base = {
@@ -85,6 +87,57 @@ describe('MCP subscriptions on the Webhooks screen', () => {
     actions.listWebhookDeliveries.mockResolvedValue({
       data: [{ ...delivery, status: 'skipped_access', errorMessage: 'ticket_refused' }], page: 1, limit: 10, total: 1,
     });
+  });
+
+  it('keeps incomplete JSON editable and links the required inbound mapping', async () => {
+    const save = vi.fn();
+    function MappingForm() {
+      const [value, setValue] = React.useState('');
+      return (
+        <Form onSubmit={save}>
+          <InboundWebhookMappingFieldRow
+            field={{ name: 'payload', type: 'json', description: 'Payload', required: true }}
+            value={value} onChange={setValue} samplePayload={null}
+          />
+        </Form>
+      );
+    }
+    const { container } = render(<MappingForm />);
+    const field = byId('inbound-webhook-static-payload')!;
+    const form = container.querySelector('form')!;
+    fireEvent.submit(form);
+    expect(container.querySelector('[data-field-link]')).toHaveTextContent('payload');
+    fireEvent.change(field, { target: { value: '{' } });
+    expect(field).toHaveValue('{');
+    fireEvent.submit(form);
+    expect(screen.getByText('Value must be valid JSON.')).toBeInTheDocument();
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.change(field, { target: { value: '{}' } });
+    fireEvent.submit(form);
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it('links outbound validation and shows a refused save inside the dialog', async () => {
+    const user = userEvent.setup();
+    actions.upsertWebhook.mockResolvedValueOnce({ actionError: 'Webhook refused' });
+    render(<AdminWebhooksSetup />);
+    await screen.findByText('Ticket feed');
+    await user.click(byId('admin-webhooks-new')!);
+    const form = byId('admin-webhooks-setup-5-form')!;
+    fireEvent.change(byId('webhook-custom-headers')!, { target: { value: 'bad header' } });
+    fireEvent.change(byId('webhook-retry-config')!, { target: { value: '[]' } });
+    fireEvent.submit(form);
+    expect(actions.upsertWebhook).not.toHaveBeenCalled();
+    expect(Array.from(document.querySelectorAll('[data-field-link]'), link => link.textContent))
+      .toEqual(['Name', 'URL', 'Events', 'Custom headers', 'Retry config JSON']);
+    fireEvent.change(byId('webhook-name')!, { target: { value: 'Service' } });
+    fireEvent.change(byId('webhook-url')!, { target: { value: 'https://service.example.org' } });
+    fireEvent.change(byId('webhook-custom-headers')!, { target: { value: '' } });
+    fireEvent.change(byId('webhook-retry-config')!, { target: { value: '{}' } });
+    await user.click(byId('webhook-event-ticket.created')!);
+    fireEvent.submit(form);
+    await screen.findByText('Webhook refused');
+    expect(form.closest('[role="dialog"]')?.querySelector('[data-form-error-summary]')).toHaveTextContent('Webhook refused');
   });
 
   it('switches between the two lists, reloading rows and totals together', async () => {

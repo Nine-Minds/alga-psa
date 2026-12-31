@@ -1,5 +1,6 @@
 'use client';
 
+import { z } from 'zod';
 import { FormSection } from '@alga-psa/ui/components/FormSection';
 import { Form } from '@alga-psa/ui/components/Form';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
@@ -93,7 +94,6 @@ import type {
   InboundWebhookDispatchStatus,
 } from '@/lib/inboundWebhooks/types';
 import { McpSubscriptionExpiry, McpSubscriptionOwner, McpSubscriptionSummary } from './McpSubscriptionSummary';
-import { InboundWebhookMappingField } from './inbound/InboundWebhookMappingField';
 import { InboundWebhookMappingFieldRow } from './inbound/InboundWebhookMappingFieldRow';
 import { parseFieldMappingValue } from '@/lib/inboundWebhooks/fieldMappingMode';
 
@@ -474,42 +474,13 @@ function buildInboundWebhookUpsertPayload(form: InboundWebhookIdentityFormState)
   };
 }
 
-function validateInboundWebhookForm(
-  form: InboundWebhookIdentityFormState,
-  selectedAction: InboundActionDefinitionView | null,
-  t: ReturnType<typeof useTranslation>['t'],
-): string | null {
-  if (!form.name.trim()) {
-    return t('security.webhooks.inbound.messages.nameRequired');
-  }
-  if (!form.slug.trim()) {
-    return t('security.webhooks.inbound.messages.slugRequired');
-  }
-  if (form.handlerType === 'workflow') {
-    if (!form.workflowId.trim()) {
-      return t('security.webhooks.inbound.messages.workflowRequired');
-    }
+function parseError(parse: () => unknown): string | null {
+  try {
+    parse();
     return null;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
   }
-  if (form.handlerType === 'direct_action') {
-    if (!form.directActionName.trim()) {
-      return t('security.webhooks.inbound.messages.actionRequired');
-    }
-    if (selectedAction) {
-      const missingRequired = selectedAction.targetFields
-        .filter((field) => field.required)
-        .filter((field) => {
-          const raw = form.fieldMapping[field.name];
-          return !raw || (typeof raw === 'string' && raw.trim() === '');
-        });
-      if (missingRequired.length > 0) {
-        return t('security.webhooks.inbound.messages.missingRequiredFields', {
-          fields: missingRequired.map((field) => field.name).join(', '),
-        });
-      }
-    }
-  }
-  return null;
 }
 
 function formatInboundUpsertError(
@@ -574,6 +545,9 @@ function InboundWebhooksListView() {
   const [error, setError] = useState<string | null>(null);
   // Held here because the table is unmounted while a delivery log is open.
   const [tableCurrentPage, setTableCurrentPage] = useState(1);
+  const [identityError, setIdentityError] = useState<string | null>(null);
+  const [savingIdentity, setSavingIdentity] = useState(false);
+  const [testError, setTestError] = useState<string | null>(null);
   const [identityDialogOpen, setIdentityDialogOpen] = useState(false);
   const [identityForm, setIdentityForm] = useState<InboundWebhookIdentityFormState>({
     name: '',
@@ -871,6 +845,7 @@ function InboundWebhooksListView() {
                   autoDisabledAt: webhook.autoDisabledAt,
                 });
                 setSlugManuallyEdited(true);
+                setIdentityError(null);
                 setIdentityDialogOpen(true);
               }}
             >
@@ -906,6 +881,7 @@ function InboundWebhooksListView() {
       isActive: true,
       autoDisabledAt: null,
     });
+    setIdentityError(null);
     setIdentityDialogOpen(true);
   }, []);
 
@@ -1153,30 +1129,27 @@ function InboundWebhooksListView() {
       );
       const delivery = await sendInboundWebhookTest(identityForm.inboundWebhookId, { body, headers });
       if (isServerActionError(delivery)) {
-        setError(getErrorMessage(delivery));
+        setTestError(getErrorMessage(delivery));
         return;
       }
       setSelectedInboundDelivery(delivery);
       setTestDialogOpen(false);
       await loadInboundDialogDeliveries(identityForm.inboundWebhookId, inboundDeliveryPageNumber, inboundDeliveryStatus);
-      setError(null);
+      setTestError(null);
     } catch (testError) {
       console.error('Failed to send inbound webhook test:', testError);
-      setError(testError instanceof Error ? testError.message : t('security.webhooks.inbound.test.sendFailed'));
+      setTestError(testError instanceof Error ? testError.message : t('security.webhooks.inbound.test.sendFailed'));
     }
   }, [identityForm.inboundWebhookId, inboundDeliveryPageNumber, inboundDeliveryStatus, loadInboundDialogDeliveries, t, testBodyText, testHeadersText]);
 
   const handleSaveInboundWebhook = useCallback(async () => {
-    // Pre-submit validation surfaces friendly errors instead of raw Zod issue arrays.
-    const validationError = validateInboundWebhookForm(identityForm, selectedInboundAction, t);
-    if (validationError) {
-      setError(validationError);
-      return;
-    }
+    if (savingIdentity) return;
+    setSavingIdentity(true);
+    setIdentityError(null);
     try {
       const result = await upsertInboundWebhook(buildInboundWebhookUpsertPayload(identityForm));
       if (isServerActionError(result)) {
-        setError(getErrorMessage(result));
+        setIdentityError(getErrorMessage(result));
         return;
       }
       setIdentityForm((current) => ({
@@ -1205,9 +1178,11 @@ function InboundWebhooksListView() {
       setError(null);
     } catch (saveError) {
       console.error('Failed to save inbound webhook:', saveError);
-      setError(formatInboundUpsertError(saveError, t));
+      setIdentityError(formatInboundUpsertError(saveError, t));
+    } finally {
+      setSavingIdentity(false);
     }
-  }, [identityForm, selectedInboundAction, t]);
+  }, [identityForm, savingIdentity, t]);
 
   const handleRotateInboundSecret = useCallback(async () => {
     if (!identityForm.inboundWebhookId || identityForm.authType === 'ip_allowlist') {
@@ -1394,15 +1369,14 @@ function InboundWebhooksListView() {
             mode={identityForm.inboundWebhookId ? 'edit' : 'create'}
             cancelId="inbound-webhook-identity-cancel"
             saveId="inbound-webhook-identity-save"
+            isSaving={savingIdentity}
             onCancel={() => setIdentityDialogOpen(false)}
           />
         }
       >
-        <Form id="admin-webhooks-setup-2-form" onSubmit={() => void handleSaveInboundWebhook()}>
-        <DialogContent>
-          <div className="space-y-field">
-            <FormSection title={t('security.webhooks.inbound.identity.title')} description={t('security.webhooks.inbound.identity.help')}>
-            <FormField label={t('security.webhooks.inbound.identity.name')} required error={String((identityForm.name) ?? '').trim() ? null : t('common:form.missing.enterName')}>
+        <Form id="admin-webhooks-setup-2-form" onSubmit={handleSaveInboundWebhook} error={identityError}>
+          <FormSection title={t('security.webhooks.inbound.identity.title')} description={t('security.webhooks.inbound.identity.help')}>
+            <FormField label={t('security.webhooks.inbound.identity.name')} required error={identityForm.name.trim() ? null : t('security.webhooks.inbound.messages.nameRequired')}>
               <Input
               id="inbound-webhook-name"
               value={identityForm.name}
@@ -1417,7 +1391,7 @@ function InboundWebhooksListView() {
               }}
             />
             </FormField>
-            <FormField label={t('security.webhooks.inbound.identity.slug')} required error={String((identityForm.slug) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+            <FormField label={t('security.webhooks.inbound.identity.slug')} required error={identityForm.slug.trim() ? null : t('security.webhooks.inbound.messages.slugRequired')}>
               <Input
               id="inbound-webhook-slug"
               value={identityForm.slug}
@@ -1444,8 +1418,8 @@ function InboundWebhooksListView() {
               }}
             />
             </FormField>
-            </FormSection>
-            <FormSection title={t('security.webhooks.inbound.auth.title')} description={t('security.webhooks.inbound.auth.help')}>
+          </FormSection>
+          <FormSection title={t('security.webhooks.inbound.auth.title')} description={t('security.webhooks.inbound.auth.help')}>
             <FormField label={t('security.webhooks.inbound.auth.method')}>
               <CustomSelect
               id="inbound-webhook-auth-type"
@@ -1549,8 +1523,8 @@ function InboundWebhooksListView() {
                 {t('security.webhooks.detail.rotateSecret')}
               </Button>
             ) : null}
-            </FormSection>
-            <FormSection title={t('security.webhooks.inbound.idempotency.title')} description={t('security.webhooks.inbound.idempotency.help')}>
+          </FormSection>
+          <FormSection title={t('security.webhooks.inbound.idempotency.title')} description={t('security.webhooks.inbound.idempotency.help')}>
             <div className="grid gap-field md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
               <FormField label={t('security.webhooks.inbound.idempotency.source')}>
                 <CustomSelect
@@ -1598,9 +1572,9 @@ function InboundWebhooksListView() {
             <div className="border-t border-gray-200 pt-field">
               <div className="flex flex-col gap-field md:flex-row md:items-start md:justify-between">
                 <div>
-                  <h3 className="text-sm font-semibold text-gray-900">
+                  <p className="text-sm font-semibold text-gray-900">
                     {t('security.webhooks.inbound.active.title')}
-                  </h3>
+                  </p>
                   <p className="mt-title text-sm text-gray-500">
                     {t('security.webhooks.inbound.active.help')}
                   </p>
@@ -1621,8 +1595,8 @@ function InboundWebhooksListView() {
                 </div>
               ) : null}
             </div>
-            </FormSection>
-            <FormSection title={t('security.webhooks.inbound.handler.title')} description={t('security.webhooks.inbound.handler.help')}>
+          </FormSection>
+          <FormSection title={t('security.webhooks.inbound.handler.title')} description={t('security.webhooks.inbound.handler.help')}>
             <FormField label={t('security.webhooks.inbound.handler.type')}>
               <CustomSelect
               id="inbound-webhook-handler-type"
@@ -1651,9 +1625,9 @@ function InboundWebhooksListView() {
             <div className="rounded-md border border-gray-200 bg-white p-tile">
               <div className="flex flex-col gap-toolbar md:flex-row md:items-start md:justify-between">
                 <div>
-                  <h4 className="text-sm font-medium text-gray-900">
+                  <p className="text-sm font-medium text-gray-900">
                     {t('security.webhooks.inbound.sample.title')}
-                  </h4>
+                  </p>
                   <p className="mt-title text-sm text-gray-500">
                     {identityForm.inboundWebhookId
                       ? t('security.webhooks.inbound.sample.help')
@@ -1681,7 +1655,7 @@ function InboundWebhooksListView() {
                   id="inbound-webhook-open-test"
                   variant="outline"
                   disabled={!identityForm.inboundWebhookId}
-                  onClick={() => setTestDialogOpen(true)}
+                  onClick={() => { setTestError(null); setTestDialogOpen(true); }}
                 >
                   {t('security.webhooks.inbound.test.openButton')}
                 </Button>
@@ -1689,14 +1663,18 @@ function InboundWebhooksListView() {
             </div>
             {identityForm.handlerType === 'direct_action' || !inboundWebhookWorkflowHandlersEnabled ? (
               <div className="rounded-md border border-gray-200 bg-gray-50 p-tile">
-                <h4 className="text-sm font-medium text-gray-900">
+                <p className="text-sm font-medium text-gray-900">
                   {t('security.webhooks.inbound.handler.directActionTitle')}
-                </h4>
+                </p>
                 <p className="mt-title text-sm text-gray-500">
                   {t('security.webhooks.inbound.handler.directActionHelp')}
                 </p>
                 <div className="mt-field">
-                  <FormField label={t('security.webhooks.inbound.handler.action')}>
+                  <FormField
+                    label={t('security.webhooks.inbound.handler.action')}
+                    required
+                    error={identityForm.directActionName.trim() ? null : t('security.webhooks.inbound.messages.actionRequired')}
+                  >
                     <CustomSelect
                     id="inbound-webhook-direct-action"
                     value={identityForm.directActionName}
@@ -1721,80 +1699,44 @@ function InboundWebhooksListView() {
                   ) : null}
                 </div>
                 {selectedInboundAction ? (
-                  <div className="mt-field grid gap-block lg:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]">
+                  <div className="mt-field grid gap-field @2xl:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]">
                     <div className="space-y-block">
                       <div>
-                        <h5 className="text-sm font-medium text-gray-900">
+                        <p className="text-sm font-medium text-gray-900">
                           {t('security.webhooks.inbound.handler.targetFields')}
-                        </h5>
+                        </p>
                         <p className="mt-title text-xs text-gray-500">
                           {selectedInboundAction.description}
                         </p>
                       </div>
-                      {selectedInboundAction.targetFields.map((field) => {
-                        const isMissingRequired =
-                          field.required && !(identityForm.fieldMapping[field.name] ?? '').trim();
-                        return (
-                        <div
-                          key={field.name}
-                          className={`rounded-md border bg-white p-tile ${
-                            isMissingRequired ? 'border-red-300' : 'border-gray-200'
-                          }`}
-                        >
-                          <div className="mb-head flex flex-wrap items-center gap-toolbar">
-                            <label
-                              htmlFor={`inbound-webhook-mapping-${field.name}`}
-                              className="text-sm font-medium text-gray-900"
-                            >
-                              {field.name}
-                              {field.required ? (
-                                <span aria-hidden="true" className="ml-1 text-red-600">*</span>
-                              ) : null}
-                            </label>
-                            <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">
-                              {t(`security.webhooks.inbound.handler.fieldTypes.${field.type}`, {
-                                defaultValue: field.type,
-                              })}
-                            </span>
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-xs ${
-                                field.required ? 'bg-red-50 text-red-700' : 'bg-gray-100 text-gray-600'
-                              }`}
-                            >
-                              {field.required
-                                ? t('security.webhooks.inbound.handler.required')
-                                : t('security.webhooks.inbound.handler.optional')}
-                            </span>
-                          </div>
-                          <p className="mb-head text-xs text-gray-500">{field.description}</p>
-                          <InboundWebhookMappingFieldRow
-                            field={field}
-                            value={identityForm.fieldMapping[field.name] ?? ''}
-                            samplePayload={identityForm.samplePayload}
-                            onFocusExpression={(fieldName) => setFocusedMappingField(fieldName)}
-                            scope={{
-                              board_id: resolveStaticFieldValue('board_id'),
-                              client_id: resolveStaticFieldValue('client_id'),
-                              parent_category_id: resolveStaticFieldValue('category_id'),
-                            }}
-                            onChange={(value) => {
-                              setIdentityForm((current) => ({
-                                ...current,
-                                fieldMapping: {
-                                  ...current.fieldMapping,
-                                  [field.name]: value,
-                                },
-                              }));
-                            }}
-                          />
-                        </div>
-                        );
-                      })}
+                      {selectedInboundAction.targetFields.map((field) => (
+                        <InboundWebhookMappingFieldRow
+                          key={`${identityForm.directActionName}:${field.name}`}
+                          field={field}
+                          value={identityForm.fieldMapping[field.name] ?? ''}
+                          samplePayload={identityForm.samplePayload}
+                          onFocusExpression={(fieldName) => setFocusedMappingField(fieldName)}
+                          scope={{
+                            board_id: resolveStaticFieldValue('board_id'),
+                            client_id: resolveStaticFieldValue('client_id'),
+                            parent_category_id: resolveStaticFieldValue('category_id'),
+                          }}
+                          onChange={(value) => {
+                            setIdentityForm((current) => ({
+                              ...current,
+                              fieldMapping: {
+                                ...current.fieldMapping,
+                                [field.name]: value,
+                              },
+                            }));
+                          }}
+                        />
+                      ))}
                     </div>
                     <div className="rounded-md border border-gray-200 bg-white p-tile">
-                      <h5 className="text-sm font-medium text-gray-900">
+                      <p className="text-sm font-medium text-gray-900">
                         {t('security.webhooks.inbound.sampleTree.title')}
-                      </h5>
+                      </p>
                       <p className="mt-title text-xs text-gray-500">
                         {focusedMappingField
                           ? t('security.webhooks.inbound.sampleTree.help', { field: focusedMappingField })
@@ -1827,14 +1769,18 @@ function InboundWebhooksListView() {
               </div>
             ) : (
               <div className="rounded-md border border-gray-200 bg-gray-50 p-tile">
-                <h4 className="text-sm font-medium text-gray-900">
+                <p className="text-sm font-medium text-gray-900">
                   {t('security.webhooks.inbound.handler.workflowTitle')}
-                </h4>
+                </p>
                 <p className="mt-title text-sm text-gray-500">
                   {t('security.webhooks.inbound.handler.workflowHelp')}
                 </p>
                 <div className="mt-field">
-                  <FormField label={t('security.webhooks.inbound.handler.workflow')}>
+                  <FormField
+                    label={t('security.webhooks.inbound.handler.workflow')}
+                    required
+                    error={identityForm.workflowId.trim() ? null : t('security.webhooks.inbound.messages.workflowRequired')}
+                  >
                     <CustomSelect
                     id="inbound-webhook-workflow"
                     value={identityForm.workflowId}
@@ -1858,9 +1804,9 @@ function InboundWebhooksListView() {
                   ) : null}
                 </div>
                 <div className="mt-block rounded-md border border-blue-200 bg-blue-50 p-tile">
-                  <h5 className="text-sm font-medium text-blue-950">
+                  <p className="text-sm font-medium text-blue-950">
                     {t('security.webhooks.inbound.handler.envelopeTitle')}
-                  </h5>
+                  </p>
                   <pre className="mt-head overflow-x-auto rounded bg-white p-tile text-xs text-blue-950">
 {`{
   "source": "<webhook_slug>",
@@ -1880,9 +1826,9 @@ function InboundWebhooksListView() {
                 <SettingsList>
                   <div className="flex items-center justify-between">
                     <div>
-                      <h3 className="text-sm font-semibold text-gray-900">
+                      <p className="text-sm font-semibold text-gray-900">
                         {t('security.webhooks.inbound.deliveryLog.title')}
-                      </h3>
+                      </p>
                       <p className="mt-title text-sm text-gray-500">
                         {t('security.webhooks.inbound.deliveryLog.help')}
                       </p>
@@ -1915,9 +1861,7 @@ function InboundWebhooksListView() {
                 </SettingsList>
               </div>
             ) : null}
-            </FormSection>
-          </div>
-        </DialogContent>
+          </FormSection>
         </Form>
       </Dialog>
 
@@ -2017,10 +1961,11 @@ function InboundWebhooksListView() {
           />
         }
       >
-        <Form id="admin-webhooks-setup-3-form" onSubmit={() => void handleSendInboundTest()}>
+        <Form id="admin-webhooks-setup-3-form" onSubmit={handleSendInboundTest} error={testError}>
         <DialogContent>
           <div className="space-y-field">
-            <FormField label={t('security.webhooks.inbound.test.body')}>
+            <FormField label={t('security.webhooks.inbound.test.body')}
+              error={testBodyText.trim() ? parseError(() => JSON.parse(testBodyText)) : null}>
               <TextArea
               id="inbound-webhook-test-body"
               value={testBodyText}
@@ -2028,7 +1973,8 @@ function InboundWebhooksListView() {
               className="font-mono"
             />
             </FormField>
-            <FormField label={t('security.webhooks.inbound.test.headers')}>
+            <FormField label={t('security.webhooks.inbound.test.headers')}
+              error={parseError(() => parseCustomHeaders(testHeadersText, line => t('security.webhooks.messages.invalidHeaderLine', { line })))}>
               <TextArea
               id="inbound-webhook-test-headers"
               value={testHeadersText}
@@ -2081,6 +2027,7 @@ function OutboundWebhooksSetup() {
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [revealedSecret, setRevealedSecret] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [isFormDialogOpen, setIsFormDialogOpen] = useState(false);
   const [viewMode, setViewMode] = useState<'list' | 'deliveries'>('list');
   const isMcpView = ownerScope === 'mcp';
@@ -2216,6 +2163,7 @@ function OutboundWebhooksSetup() {
     resetForm();
     setStatusMessage(null);
     setError(null);
+    setSaveError(null);
     setIsFormDialogOpen(true);
   }, [resetForm]);
 
@@ -2240,6 +2188,7 @@ function OutboundWebhooksSetup() {
     setFormState(buildFormState(webhook));
     setRevealedSecret(null);
     setStatusMessage(null);
+    setSaveError(null);
     setIsFormDialogOpen(true);
   }, []);
 
@@ -2285,6 +2234,8 @@ function OutboundWebhooksSetup() {
   }, []);
 
   const handleSubmit = useCallback(async () => {
+    if (saving) return;
+    setSaveError(null);
     try {
       setSaving(true);
       setStatusMessage(null);
@@ -2313,7 +2264,7 @@ function OutboundWebhooksSetup() {
         isActive: formState.isActive,
       });
       if (isServerActionError(result)) {
-        setError(getErrorMessage(result));
+        setSaveError(getErrorMessage(result));
         return;
       }
 
@@ -2329,11 +2280,11 @@ function OutboundWebhooksSetup() {
       setError(null);
     } catch (saveError) {
       console.error('Failed to save webhook:', saveError);
-      setError(saveError instanceof Error ? saveError.message : t('security.webhooks.messages.saveFailed'));
+      setSaveError(saveError instanceof Error ? saveError.message : t('security.webhooks.messages.saveFailed'));
     } finally {
       setSaving(false);
     }
-  }, [formState, loadData, t]);
+  }, [formState, loadData, saving, t]);
 
   const handleSendTest = useCallback(async () => {
     if (!selectedWebhook) {
@@ -2813,8 +2764,7 @@ function OutboundWebhooksSetup() {
           />
         }
       >
-        <Form id="admin-webhooks-setup-5-form" onSubmit={() => void handleSubmit()}>
-        <DialogContent>
+        <Form id="admin-webhooks-setup-5-form" onSubmit={handleSubmit} error={saveError}>
           <ConfigurationTabBody
             formState={formState}
             eventOptions={eventOptions}
@@ -2822,7 +2772,6 @@ function OutboundWebhooksSetup() {
             handleEventToggle={handleEventToggle}
             t={t}
           />
-        </DialogContent>
         </Form>
       </Dialog>
     </SettingsSections>
@@ -2874,17 +2823,12 @@ export function PayloadFieldSelector(props: {
   }
 
   return (
-    <div className="rounded-md border border-gray-200 p-3">
-      <div className="mb-2 text-sm font-medium text-gray-700">
-        {t('security.webhooks.form.payloadFields', { defaultValue: 'Delivered fields' })}
-      </div>
-      <div className="mb-3 text-xs text-gray-500">
-        {t('security.webhooks.form.payloadFieldsHelp', {
-          defaultValue:
-            'All fields are sent by default. Uncheck to exclude a field from delivery. The entity correlation key (e.g. ticket_id) is always included.',
-        })}
-      </div>
-
+    <FormSection
+      title={t('security.webhooks.form.payloadFields', { defaultValue: 'Delivered fields' })}
+      description={t('security.webhooks.form.payloadFieldsHelp', {
+        defaultValue: 'All fields are sent by default. Uncheck to exclude a field from delivery. The entity correlation key (e.g. ticket_id) is always included.',
+      })}
+    >
       {relevantEntities.map((entity) => {
         const all = fieldsForEntity(entity);
         const defaults = defaultSelectablePayloadFieldsForEntity(entity);
@@ -2893,53 +2837,59 @@ export function PayloadFieldSelector(props: {
         const localized = LOCALIZED_PAYLOAD_ENTITY_KEYS[entity];
 
         return (
-          <div key={entity} className="mb-4 last:mb-0">
-            <div className="mb-2 flex items-center justify-between">
+          <div key={entity} className="space-y-head">
+            <div className="flex flex-wrap items-center justify-between">
               <div className="text-xs font-semibold uppercase tracking-wide text-gray-600">
                 {localized
                   ? t(`security.webhooks.${localized.nsKey}.entity`, { defaultValue: localized.defaultEntity })
                   : entity}
               </div>
-              <div className="flex gap-3 text-xs">
-                <button
+              <div className="flex gap-toolbar text-xs">
+                <Button
                   id={`webhook-fields-${entity}-select-all`}
                   type="button"
-                  className="text-primary-600 hover:underline"
+                  variant="link"
+                  size="sm"
                   onClick={() => setEntitySelection(entity, [...all])}
                   disabled={everySelected}
                 >
                   {t('security.webhooks.form.payloadFieldsSelectAll', { defaultValue: 'Select all' })}
-                </button>
-                <button
+                </Button>
+                <Button
                   id={`webhook-fields-${entity}-clear`}
                   type="button"
-                  className="text-gray-600 hover:underline"
+                  variant="link"
+                  size="sm"
                   onClick={() => setEntitySelection(entity, [])}
                   disabled={selected.size === 0}
                 >
                   {t('security.webhooks.form.payloadFieldsClear', { defaultValue: 'Clear' })}
-                </button>
+                </Button>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-1 md:grid-cols-3">
+            <div className="grid gap-fact sm:grid-cols-2">
               {all.map((field) => (
-                <Checkbox
+                <FormField
                   key={`${entity}-${field}`}
-                  id={`webhook-field-${entity}-${field}`}
+                  layout="inline"
                   label={
                     localized
                       ? t(`security.webhooks.${localized.nsKey}.fields.${field}`, { defaultValue: field })
                       : field
                   }
-                  checked={selected.has(field)}
-                  onChange={(event) => toggleField(entity, field, event.target.checked)}
-                />
+                >
+                  <Checkbox
+                    id={`webhook-field-${entity}-${field}`}
+                    checked={selected.has(field)}
+                    onChange={(event) => toggleField(entity, field, event.target.checked)}
+                  />
+                </FormField>
               ))}
             </div>
           </div>
         );
       })}
-    </div>
+    </FormSection>
   );
 }
 
@@ -2958,134 +2908,141 @@ function ConfigurationTabBody(props: {
     () => formState.eventTypes.filter((eventType) => !eventOptions.includes(eventType)),
     [formState.eventTypes, eventOptions],
   );
+  const urlLabel = t('security.webhooks.form.url');
+  const nameLabel = t('security.webhooks.form.name');
+  const filterLabel = t('security.webhooks.form.ticketFilter');
+
+  const eventCheckbox = (eventType: string, legacy: boolean) => (
+    <FormField
+      key={eventType}
+      layout="inline"
+      label={legacy
+        ? `${eventType} (${t('security.webhooks.form.legacyEventLabel', { defaultValue: 'unsupported' })})`
+        : eventType}
+    >
+      <Checkbox
+        id={legacy ? `webhook-event-legacy-${eventType}` : `webhook-event-${eventType}`}
+        checked={formState.eventTypes.includes(eventType)}
+        onChange={(event) => handleEventToggle(eventType, event.target.checked)}
+      />
+    </FormField>
+  );
+
   return (
     <>
-      <p className="text-sm text-gray-600 mb-4">
-        {t('security.webhooks.form.helper')}
-      </p>
-
-      <div className="space-y-4">
-        <div>
-          <label htmlFor="webhook-name" className="mb-1 block text-sm font-medium text-gray-700">
-            {t('security.webhooks.form.name')}
-          </label>
+      <FormSection title={t('common:form.sections.details')} description={t('common:form.sections.detailsHelp')}>
+        <FormField
+          label={nameLabel}
+          required
+          error={!formState.name.trim()
+            ? t('common:form.missing.enterName')
+            : formState.name.trim().length > 255 ? t('common:errors.validation.tooLarge', { field: nameLabel }) : null}
+        >
           <Input
             id="webhook-name"
             value={formState.name}
             onChange={(event) => handleFieldChange('name', event.target.value)}
             placeholder={t('security.webhooks.form.namePlaceholder')}
           />
-        </div>
-
-        <div>
-          <label htmlFor="webhook-url" className="mb-1 block text-sm font-medium text-gray-700">
-            {t('security.webhooks.form.url')}
-          </label>
+        </FormField>
+        <FormField
+          label={urlLabel}
+          required
+          error={z.string().url().safeParse(formState.url.trim()).success
+            ? null : t('common:errors.validation.invalidFormat', { field: urlLabel })}
+        >
           <Input
             id="webhook-url"
             value={formState.url}
             onChange={(event) => handleFieldChange('url', event.target.value)}
             placeholder={t('security.webhooks.form.urlPlaceholder')}
           />
-        </div>
-
-        <div>
-          <div className="mb-2 text-sm font-medium text-gray-700">{t('security.webhooks.form.events')}</div>
-          <div className="grid gap-1 md:grid-cols-2">
-            {eventOptions.map((eventType) => (
-              <Checkbox
-                key={eventType}
-                id={`webhook-event-${eventType}`}
-                label={eventType}
-                checked={formState.eventTypes.includes(eventType)}
-                onChange={(event) => handleEventToggle(eventType, event.target.checked)}
-              />
-            ))}
+        </FormField>
+        <FormField
+          label={t('security.webhooks.form.events')}
+          required
+          error={formState.eventTypes.length ? null : t('common:form.missing.selectItem')}
+        >
+          <div className="grid gap-fact sm:grid-cols-2">
+            {eventOptions.map(eventType => eventCheckbox(eventType, false))}
           </div>
           {legacyEventTypes.length > 0 && (
-            <div className="mt-3 rounded-md border border-amber-200 bg-amber-50 p-3" data-testid="webhook-legacy-events">
+            <div className="space-y-head rounded-md border border-amber-200 bg-amber-50 p-tile" data-testid="webhook-legacy-events">
               <div className="text-xs text-amber-800">
                 {t('security.webhooks.form.legacyEventsHelp', {
                   defaultValue:
                     'These event types are no longer supported. They are kept on this webhook but never deliver. Uncheck one to remove it.',
                 })}
               </div>
-              <div className="mt-2 grid gap-1 md:grid-cols-2">
-                {legacyEventTypes.map((eventType) => (
-                  <Checkbox
-                    key={eventType}
-                    id={`webhook-event-legacy-${eventType}`}
-                    label={`${eventType} (${t('security.webhooks.form.legacyEventLabel', { defaultValue: 'unsupported' })})`}
-                    checked={formState.eventTypes.includes(eventType)}
-                    onChange={(event) => handleEventToggle(eventType, event.target.checked)}
-                  />
-                ))}
+              <div className="grid gap-fact sm:grid-cols-2">
+                {legacyEventTypes.map(eventType => eventCheckbox(eventType, true))}
               </div>
             </div>
           )}
-        </div>
-
-        <div>
-          <label htmlFor="webhook-custom-headers" className="mb-1 block text-sm font-medium text-gray-700">
-            {t('security.webhooks.form.customHeaders')}
-          </label>
-          <textarea
-            id="webhook-custom-headers"
-            className="min-h-[96px] w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
-            value={formState.customHeadersText}
-            onChange={(event) => handleFieldChange('customHeadersText', event.target.value)}
-            placeholder={t('security.webhooks.form.customHeadersPlaceholder')}
-          />
-        </div>
-
-        <div>
-          <label htmlFor="webhook-entity-ids" className="mb-1 block text-sm font-medium text-gray-700">
-            {t('security.webhooks.form.ticketFilter')}
-          </label>
-          <textarea
+        </FormField>
+        <FormField
+          label={filterLabel}
+          error={parseEntityIds(formState.entityIdsText).some(id => !z.string().guid().safeParse(id).success)
+            ? t('common:errors.validation.invalidFormat', { field: filterLabel }) : null}
+        >
+          <TextArea
             id="webhook-entity-ids"
-            className="min-h-[96px] w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+            rows={3}
             value={formState.entityIdsText}
             onChange={(event) => handleFieldChange('entityIdsText', event.target.value)}
             placeholder={t('security.webhooks.form.ticketFilterPlaceholder')}
           />
-        </div>
+        </FormField>
+      </FormSection>
 
-        <div>
-          <label htmlFor="webhook-retry-config" className="mb-1 block text-sm font-medium text-gray-700">
-            {t('security.webhooks.form.retryConfig')}
-          </label>
-          <textarea
+      <FormSection title={t('security.webhooks.tabs.configuration')} description={t('security.webhooks.form.helper')}>
+        <FormField
+          label={t('security.webhooks.form.customHeaders')}
+          error={parseError(() => parseCustomHeaders(formState.customHeadersText,
+            line => t('security.webhooks.messages.invalidHeaderLine', { line })))}
+        >
+          <TextArea
+            id="webhook-custom-headers"
+            rows={3}
+            value={formState.customHeadersText}
+            onChange={(event) => handleFieldChange('customHeadersText', event.target.value)}
+            placeholder={t('security.webhooks.form.customHeadersPlaceholder')}
+          />
+        </FormField>
+        <FormField
+          label={t('security.webhooks.form.retryConfig')}
+          error={parseError(() => parseRetryConfig(formState.retryConfigText, t('security.webhooks.messages.invalidRetryConfig')))}
+        >
+          <TextArea
             id="webhook-retry-config"
-            className="min-h-[96px] w-full rounded-md border border-gray-300 px-3 py-2 font-mono text-sm outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+            rows={4}
+            className="font-mono"
             value={formState.retryConfigText}
             onChange={(event) => handleFieldChange('retryConfigText', event.target.value)}
             placeholder={`{\n  "max_attempts": 5,\n  "timeout": 10000\n}`}
           />
-        </div>
-
-        <PayloadFieldSelector
-          selectedEventTypes={formState.eventTypes}
-          selection={formState.payloadFieldSelection}
-          onChange={(next) => handleFieldChange('payloadFieldSelection', next)}
-          translate={t}
-        />
-
-        <div className="flex flex-col gap-2">
+        </FormField>
+        <FormField layout="inline" label={t('security.webhooks.form.verifySsl')}>
           <Checkbox
             id="webhook-verify-ssl"
-            label={t('security.webhooks.form.verifySsl')}
             checked={formState.verifySsl}
             onChange={(event) => handleFieldChange('verifySsl', event.target.checked)}
           />
+        </FormField>
+        <FormField layout="inline" label={t('security.webhooks.form.webhookActive')}>
           <Checkbox
             id="webhook-is-active"
-            label={t('security.webhooks.form.webhookActive')}
             checked={formState.isActive}
             onChange={(event) => handleFieldChange('isActive', event.target.checked)}
           />
-        </div>
-      </div>
+        </FormField>
+      </FormSection>
+      <PayloadFieldSelector
+        selectedEventTypes={formState.eventTypes}
+        selection={formState.payloadFieldSelection}
+        onChange={(next) => handleFieldChange('payloadFieldSelection', next)}
+        translate={t}
+      />
     </>
   );
 }
