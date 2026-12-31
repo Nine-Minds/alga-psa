@@ -917,8 +917,10 @@ describe('API quote contract gaps (alga-2026-0002902)', () => {
           buildRequest(url, 'POST', { description: 'Extra', quantity: 1, unit_price: 500 }, { id }),
         );
         expect(added.status).toBe(expected === 200 ? 201 : expected);
+        // A reorder must name every line, including the one just added on a draft.
+        const itemIds = (await stored()).items.map((item: { quote_item_id: string }) => item.quote_item_id);
         const reordered = await controller.reorderItems()(
-          buildRequest(`${url}/reorder`, 'PUT', { item_ids: [second, first] }, { id }),
+          buildRequest(`${url}/reorder`, 'PUT', { item_ids: itemIds.reverse() }, { id }),
         );
         expect(reordered.status).toBe(expected);
         const removed = await controller.deleteItem()(
@@ -930,8 +932,9 @@ describe('API quote contract gaps (alga-2026-0002902)', () => {
         if (expected === 409) {
           expect(after).toEqual(before);
         } else {
-          expect(after.items[0]).toMatchObject({ description: 'Rewritten' });
-          expect(Number(after.items[0].unit_price)).toBe(9900);
+          const edited = after.items.find((item: { quote_item_id: string }) => item.quote_item_id === first);
+          expect(edited).toMatchObject({ description: 'Rewritten' });
+          expect(Number(edited.unit_price)).toBe(9900);
           expect(Number(after.quote.subtotal)).not.toBe(Number(before.quote.subtotal));
         }
       });

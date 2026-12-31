@@ -968,7 +968,8 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
         .select('unit_price', 'total_price', 'net_amount', 'tax_amount', 'tax_rate', 'updated_at'),
     });
     const acceptedAmounts = await amounts();
-    expect(Number(acceptedAmounts.quote?.tax)).toBe(1500);
+    // Both lines at 10%: the regionless one takes the tenant default rate (the only rate here).
+    expect(Number(acceptedAmounts.quote?.tax)).toBe(2000);
 
     await tt(tenantId, 'tax_rates').where({ tax_rate_id: rateId }).update({ tax_percentage: 23 });
     await expect(updateQuote(quoteId, {})).resolves.toHaveProperty('actionError');

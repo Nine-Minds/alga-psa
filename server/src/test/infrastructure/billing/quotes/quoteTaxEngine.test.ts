@@ -687,7 +687,11 @@ describe('One tax engine: quotes and invoices', () => {
         await db()('quote_items').where({ tenant: tenant(), quote_id: quoteId })
           .update({ tax_amount: 0, net_amount: 0, tax_unresolved: false });
         await db()('quotes').where({ tenant: tenant(), quote_id: quoteId }).update({ tax: 0, total_amount: 0 });
+        // Content is only writable in draft; the quote goes back to accepted for conversion.
+        const setStatus = (status: string) => db()('quotes').where({ tenant: tenant(), quote_id: quoteId }).update({ status });
+        await setStatus('draft');
         await WorkerQuote.update(db(), tenant(), quoteId, { title: 'Renamed by workflow' } as any);
+        await setStatus('accepted');
         const workerRow = await readItem(itemId);
         const workerQuote = await db()('quotes').where({ tenant: tenant(), quote_id: quoteId }).first();
         expect({
