@@ -9,7 +9,6 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import ColorPicker from '@alga-psa/ui/components/ColorPicker';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ICalendarShareView, ITeam, IUser, IVisibleCalendar } from '@alga-psa/types';
@@ -52,11 +51,14 @@ const GroupCalendarDialog: React.FC<GroupCalendarDialogProps> = ({
   const [members, setMembers] = useState<ICalendarShareView[]>([]);
   const [users, setUsers] = useState<IUser[]>([]);
   const [teams, setTeams] = useState<ITeam[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadedCalendarId, setLoadedCalendarId] = useState<string | null>();
+  const saving = React.useRef(false);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    setLoadedCalendarId(undefined);
     if (!isOpen) return;
     let active = true;
     setError(null);
@@ -77,9 +79,13 @@ const GroupCalendarDialog: React.FC<GroupCalendarDialogProps> = ({
       if (usersResult.success === false) setError(usersResult.error);
       else setUsers(usersResult.data);
       if (membersResult) {
-        if (membersResult.success === false) setError(membersResult.error);
-        else setMembers(membersResult.data);
+        if (membersResult.success === false) {
+          setError(membersResult.error);
+          return;
+        }
+        setMembers(membersResult.data);
       }
+      setLoadedCalendarId(calendar?.calendar_id ?? null);
     };
     load()
       .catch(() => {
@@ -96,11 +102,12 @@ const GroupCalendarDialog: React.FC<GroupCalendarDialogProps> = ({
   const toInputs = (shares: ICalendarShareView[]) =>
     shares.map(({ grantee_type, grantee_id, access_level }) => ({ grantee_type, grantee_id, access_level }));
 
+  const canManage = !isEditing || calendar?.access_level === 'manage';
+  const canSave = isOpen && canManage && !isLoading && loadedCalendarId === (calendar?.calendar_id ?? null);
+
   const handleSave = async () => {
-    if (!name.trim()) {
-      setError(t('groupCalendars.errors.nameRequired', { defaultValue: 'Calendar name is required.' }));
-      return;
-    }
+    if (!canSave || saving.current) return;
+    saving.current = true;
     setIsSaving(true);
     setError(null);
     try {
@@ -127,12 +134,14 @@ const GroupCalendarDialog: React.FC<GroupCalendarDialogProps> = ({
     } catch {
       setError(t('groupCalendars.errors.save', { defaultValue: 'Failed to save calendar.' }));
     } finally {
+      saving.current = false;
       setIsSaving(false);
     }
   };
 
   const handleArchiveToggle = async () => {
-    if (!calendar?.calendar_id) return;
+    if (!calendar?.calendar_id || !canManage || saving.current) return;
+    saving.current = true;
     setIsSaving(true);
     setError(null);
     try {
@@ -146,11 +155,10 @@ const GroupCalendarDialog: React.FC<GroupCalendarDialogProps> = ({
       onSaved?.();
       onClose();
     } finally {
+      saving.current = false;
       setIsSaving(false);
     }
   };
-
-  const canManage = !isEditing || calendar?.access_level === 'manage';
 
   return (
     <Dialog width="small"
@@ -168,9 +176,9 @@ const GroupCalendarDialog: React.FC<GroupCalendarDialogProps> = ({
           mode={isEditing ? 'edit' : 'create'}
           onCancel={onClose}
           isSaving={isSaving}
-          saveDisabled={isLoading || !canManage}
+          saveDisabled={!canSave}
           extra={
-isEditing && canManage && (
+            isEditing && canManage && (
               <Button
                 id="group-calendar-archive"
                 variant="outline"
@@ -190,7 +198,7 @@ isEditing && canManage && (
         <Form id="group-calendar-form" onSubmit={handleSave} error={error}>
           <div className="flex items-end gap-field">
             <div className="flex-1">
-              <FormField required error={!name.trim() ? t('groupCalendars.errors.nameRequired') : null} label={t('groupCalendars.fields.name', { defaultValue: 'Name' })}>
+              <FormField required error={!name.trim() ? t('groupCalendars.errors.nameRequired', { defaultValue: 'Calendar name is required.' }) : null} label={t('groupCalendars.fields.name', { defaultValue: 'Name' })}>
                 <Input
                 id="group-calendar-name"
                 value={name}

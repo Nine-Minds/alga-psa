@@ -9,15 +9,21 @@
  */
 import React from 'react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 
 const {
+  getGroupCalendarShares,
+  updateGroupCalendar,
+  setGroupCalendarShares,
   getMyCalendarShares,
   getShareableTeams,
   getShareableUsers,
   setMyCalendarShares,
   getUserAvatarUrlsBatchAction,
 } = vi.hoisted(() => ({
+  getGroupCalendarShares: vi.fn(),
+  updateGroupCalendar: vi.fn(),
+  setGroupCalendarShares: vi.fn(),
   getMyCalendarShares: vi.fn(),
   getShareableTeams: vi.fn(),
   getShareableUsers: vi.fn(),
@@ -26,6 +32,9 @@ const {
 }));
 
 vi.mock('@alga-psa/scheduling/actions', () => ({
+  getGroupCalendarShares,
+  updateGroupCalendar,
+  setGroupCalendarShares,
   getMyCalendarShares,
   getShareableTeams,
   getShareableUsers,
@@ -49,6 +58,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   return { useTranslation: () => translation };
 });
 
+import GroupCalendarDialog from '../src/components/schedule/sharing/GroupCalendarDialog';
 import ShareCalendarDialog from '../src/components/schedule/sharing/ShareCalendarDialog';
 
 const sharedUser = {
@@ -67,6 +77,37 @@ describe('Calendar share picker', () => {
     getShareableTeams.mockResolvedValue({ success: true, data: [] });
     getShareableUsers.mockResolvedValue({ success: true, data: [sharedUser] });
     getUserAvatarUrlsBatchAction.mockResolvedValue(new Map());
+  });
+
+  const manage = (access = 'manage') => {
+    const calendar = { calendar_id: 'team', name: 'Team', access_level: access, is_archived: true };
+    render(<GroupCalendarDialog isOpen onClose={vi.fn()} currentUserId="owner"
+      calendar={calendar as React.ComponentProps<typeof GroupCalendarDialog>['calendar']} />);
+    return () => fireEvent.submit(document.getElementById('group-calendar-form')!);
+  };
+
+  it('waits for loaded shares and submits only once while the update runs', async () => {
+    let finish!: (value: unknown) => void;
+    getGroupCalendarShares.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    updateGroupCalendar.mockReturnValueOnce(new Promise(() => {}));
+    const submit = manage();
+    submit();
+    expect(updateGroupCalendar).not.toHaveBeenCalled();
+    await act(async () => finish({ success: true, data: [] }));
+    submit();
+    submit();
+    expect(updateGroupCalendar).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['failed', 'read'])('prevents calendar writes when the lookup or access is %s', async (scenario) => {
+    getGroupCalendarShares.mockResolvedValueOnce(scenario === 'failed'
+      ? { success: false, error: 'Could not load shares' }
+      : { success: true, data: [] });
+    const submit = manage(scenario === 'failed' ? 'manage' : 'read');
+    await act(async () => {});
+    submit();
+    expect(updateGroupCalendar).not.toHaveBeenCalled();
+    expect(setGroupCalendarShares).not.toHaveBeenCalled();
   });
 
   it('lists users from getShareableUsers and hides the Not assigned option', async () => {
