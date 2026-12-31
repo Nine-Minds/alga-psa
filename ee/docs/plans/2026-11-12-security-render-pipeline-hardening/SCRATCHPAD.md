@@ -494,7 +494,9 @@ Both emitted server bundles contain the stored image-source compatibility and re
 
 At `dc01c9ec0f9c`, both T023 Chromium cases failed at `layout.children.3.style.tokenIds.1` after the invoice total node was given both `total` and `bad.class`. A private bind mount kept that schema in the baseline run. Stored validation now treats string class identifier diagnostics as omittable, and the existing renderer filters the invalid reference and rule. Non-string entries and malformed arrays still block the action. Designer Save, submitted overrides and authoritative Preview report the invalid reference by its field path.
 
-The repaired portal and staff cases showed `INV-1`, `$123.45`, bold styling and both authorized images. The invalid class was absent from the node and its rule was absent from the stylesheet. The standalone browser observed zero unexpected HTTP requests. The focused runs passed 45 portal tests, 31 billing tests and four authoritative designer preview tests. Logs are under `/tmp/pr5143-class-reference`. The edition build results above cover the previous executable repair. This follow-up used offline regression tests and passed the billing typecheck, including tooling tests.
+The repaired portal and staff cases showed `INV-1`, `$123.45`, bold styling and both authorized images. The invalid class was absent from the node and its rule was absent from the stylesheet. The standalone browser observed zero unexpected HTTP requests. The focused runs passed 45 portal tests, 31 billing tests and four authoritative designer preview tests. The first Community build was killed under memory pressure while two server typechecks ran. The final edition builds ran sequentially with a private Next output mount and tenant secrets masked. They completed before the final server typecheck.
+
+Logs are under `/tmp/pr5143-class-reference`. The edition build results above cover the previous executable repair. This follow-up used offline regression tests and passed the billing typecheck, including tooling tests.
 
 ## HTTP and HTTPS document images and named component prices
 
@@ -691,3 +693,42 @@ From `server/`, the database lane ran `../node_modules/.bin/vitest run --project
 The focused server command was `../node_modules/.bin/vitest run --project node generatedDocumentFiling.test.ts invoiceJobActions invoiceCalendarDate.test.ts invoiceEmailHandler.test.ts invoiceEmailBrandLogo.contract.test.ts algapayDeliveryHandlers.test.ts client-billing.invoicePdf.test.ts --maxWorkers=1`. It passed 93 tests across nine files. The full email package command, `../../node_modules/.bin/vitest run --maxWorkers=2 --reporter=dot`, passed 656 tests across 62 files. The billing and email workspace typechecks passed with `NODE_OPTIONS=--max-old-space-size=8192`. The server passed `NODE_OPTIONS=--max-old-space-size=16384 npm -w server run typecheck`.
 
 The migrated PostgreSQL journey command `../node_modules/.bin/vitest run --project node invoiceEmailPaymentLinks.journey.integration.test.ts algapayInvoiceDelivery.integration.test.ts algapaySyncEngine.integration.test.ts invoiceRenderToDelivery.journey.integration.test.ts --maxWorkers=1` passed 37 tests. The AlgaPay journey confirmed delayed acknowledgement, exact-file publication, a terminal remote status, and no duplicate on acknowledged retry.
+
+## Delivery repair for sales-order confirmations and queued invoices
+
+Sales confirmations use the invoice filing lock and per-attempt PDF reservations. Preparation verifies the stored bytes and binds the tenant, sales order, confirmation variant, document, file and digest before transport dispatch. A concurrent staff download can render fresh bytes while the reservation protects the attachment and its filing. Acknowledgement publishes that exact document and clears its attempt. Other confirmations, packing slips and pick lists keep their existing visibility. Filing failure stops the email. Publication failure appears as a separate warning after acknowledged delivery.
+
+Confirmation email declines queueing when the tenant reaches its mail quota. That definitive refusal releases the current reservation and asks staff to retry later. An uncertain result retains the reservation and tells staff to check delivery before sending again.
+
+Immediate invoice results and background job summaries distinguish sent, pending delivery, definitive failure and uncertain delivery. Uncertain delivery prompts staff to verify the outcome. Background jobs finish mixed and uncertain batches without automatically dispatching the same messages again. The completed email step records pending delivery when queueing succeeds. AlgaPay keeps the original local send reference pending for a non-resend retry and settles it on delayed acknowledgement. The safe retry and intentional resend paths retain their existing behavior.
+
+Redis keeps reserved invoice email content through preflight under an atomic lease. The production callback checks the attempt and the saved attachment before acquiring the dispatch claim. A database error before that claim retains the payload and schedules a retry with capped backoff. When preflight retries run out, later passes can settle the failure and clear the affected attempt after database recovery. Definitive exhaustion is logged with invoice and attempt identifiers and updates the original AlgaPay record when applicable. The dispatch claim is consumed before transport runs. Any uncertain provider or acknowledgement outcome keeps the PDF reserved for reconciliation. Static template content is serialized before processing and carried forward with the same attachment.
+
+No schema change was needed. The existing document reservation fields retain the original deployment and rollback rules. Human Review Approval still owns the **Wait-and-retry** filing-policy decision. Start review with the confirmation regeneration race, variant visibility, mixed invoice results and delayed reservation recovery.
+
+### Regression and verification evidence
+
+Executable revision `e86d04002c6613faec3386076900cf36110ee4c0`. The six database controls failed against `acdfdb56b73794299450530ecd606abbca4dd6db`. The confirmation refresh replaced the filing, variant publication exposed unrelated documents, a rate-limited confirmation appeared sent, both invoice paths treated queue acceptance as failure, and the Redis worker dropped the entry after the injected database error. The staff dialog control also failed against the original dialog. The original background handler rejected the uncertain-delivery case, which would allow a job retry. Both controls used private bind mounts for the original modules.
+
+| Check | Result |
+| --- | --- |
+| Full provenance on PostgreSQL with real Redis | 67 passed, including the previous 60 cases |
+| Full provenance on distributed Citus with real Redis | 67 passed, including the previous 60 cases |
+| Focused server filing, background handler, invoice actions, Redis recovery and portal downloads | 94 passed across ten suites |
+| Billing sender and staff dialog suites | 40 passed across seven suites |
+| Sales-order manager suites | 10 passed across three suites |
+| Email package | 656 passed across 62 suites |
+| Client portal package | 909 passed across 134 suites |
+| Invoice and AlgaPay journeys | 37 passed across four migrated PostgreSQL suites |
+| Community Turbopack | Compiled in 4.5 minutes, generated 78 static pages, emitted 19 warnings and passed the Community workflows guard |
+| Enterprise Turbopack | Compiled in 4.7 minutes, generated 78 static pages, emitted 20 warnings and passed the Enterprise workflows guard |
+| Package typechecks | Billing including tooling, email, inventory, jobs and client portal passed |
+| Server typecheck | `NODE_OPTIONS=--max-old-space-size=16384 npm -w server run typecheck` passed |
+| Translation validation | All 11 locale variants passed with zero errors or warnings |
+| Migration lint | Three existing provenance and reservation migrations scanned with zero violations. Both provenance lanes exercise the existing migration and rollback controls. |
+
+Run `../node_modules/.bin/vitest run --project node generatedDocumentProvenance.db.test.ts --maxWorkers=1` from `server/` with a disposable database and `RENDER_PROVENANCE_REDIS_URL` for the isolated Redis instance. Add `TEST_DB_BACKEND=citus` for Citus. The Redis cases drain production queue entries and exercise lease recovery, terminal exhaustion, overlapping attempts, refusal, requeue and uncertainty. The recovered message dispatches once and publishes the originally verified PDF.
+
+The first Community build was killed under memory pressure while two server typechecks ran. The final edition builds ran sequentially with a private Next output mount and tenant secrets masked. They completed before the final server typecheck.
+
+Logs are under `/tmp/delivery-5143` and `/tmp/delivery-5143/final`. The source reconciler briefly restarted the workspace app before an offline hold was installed. Verification used standalone fixtures throughout. The app is stopped, the source timer is inactive, and a runtime condition guards reconciliation. Prepare Human Review can clear the runtime `alga-delivery-repair-5143.hold` marker and restore the timer before live review.

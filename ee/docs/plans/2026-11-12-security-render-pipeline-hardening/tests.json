@@ -245,5 +245,45 @@
     "featureIds": [
       "F002"
     ]
+  },
+  {
+    "id": "T027",
+    "description": "Pause a confirmation at dispatch with attachment A. Render distinct PDF B through the staff sales-order download action. Acknowledgement retains A’s document, file and digest, publishes that filing and clears its attempt. Compare the single attachment, stored bytes and visible document byte-for-byte.",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
+  },
+  {
+    "id": "T028",
+    "description": "File private packing slips and pick lists for the same sales order. Acknowledging the confirmation publishes only the verified confirmation.",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
+  },
+  {
+    "id": "T029",
+    "description": "Rate-limit a sales-order confirmation. Its per-message policy refuses queueing and returns a retryable instruction. The definitive refusal clears the affected attempt and leaves the document private. A fresh retry acknowledges and publishes its own PDF.",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
+  },
+  {
+    "id": "T030",
+    "description": "Send a mixed invoice batch through the immediate action and the real background handler. Each reports one sent, one pending delivery and one definitive failure. The staff summary keeps queued mail out of the failure count and closes the send dialog. AlgaPay retains the pending send reference on a non-resend retry and settles the same reference after delayed acknowledgement.",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
+  },
+  {
+    "id": "T031",
+    "description": "Run the production delayed invoice callback against disposable Redis and PostgreSQL or distributed Citus. Cover success, refusal, rate-limit requeue, database lookup recovery and exhaustion, uncertain delivery and overlapping reservations. Verify retry accounting, original serialized body and attachment, one provider dispatch after recovery, exact publication on acknowledgement and scoped release on a definitive failure.",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
   }
 ]
