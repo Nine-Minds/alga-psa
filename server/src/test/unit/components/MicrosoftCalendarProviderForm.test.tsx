@@ -194,6 +194,27 @@ describe('MicrosoftCalendarProviderForm', () => {
     expect(open).toHaveBeenCalledWith('https://login.microsoftonline.com/x/adminconsent', expect.any(String), expect.any(String));
   });
 
+  it('T010: shows the link error and opens nothing when the approval link cannot be created', async () => {
+    setStatus({ ready: true, state: 'ready', source: 'platform', profileId: 'p1', canManageProviderSettings: true });
+    getMicrosoftEmailAdminConsentUrl.mockResolvedValue({ success: false } as any);
+    const open = vi.fn();
+    Object.defineProperty(window, 'open', { configurable: true, value: open });
+    renderWithProviders(<MicrosoftCalendarProviderForm tenant="t1" getAdminConsentUrl={getMicrosoftEmailAdminConsentUrl} />);
+    await waitFor(() => expect(document.getElementById('microsoft-authorize-button')).toBeEnabled());
+    consentFailure();
+
+    await waitFor(() => expect(screen.getByText(/administrator for your organization must approve calendar access/)).toBeInTheDocument());
+    await userEvent.click(document.getElementById('microsoft-calendar-admin-consent-approve')!);
+    expect(getMicrosoftEmailAdminConsentUrl).toHaveBeenCalledWith({ profileId: 'p1' });
+    await waitFor(() => {
+      const alert = document.getElementById('microsoft-calendar-admin-consent-link-error');
+      expect(alert).not.toBeNull();
+      expect(alert!.textContent).toContain('Could not create the Microsoft approval link.');
+    });
+    expect(open).not.toHaveBeenCalled();
+    expect(assign).not.toHaveBeenCalled();
+  });
+
   it('T010: a user without provider settings permission sees the message but no consent link', async () => {
     setStatus({ ready: true, state: 'ready', source: 'platform', profileId: 'p1', canManageProviderSettings: false });
     renderWithProviders(<MicrosoftCalendarProviderForm tenant="t1" getAdminConsentUrl={getMicrosoftEmailAdminConsentUrl} />);
