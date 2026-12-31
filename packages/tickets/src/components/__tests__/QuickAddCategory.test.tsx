@@ -10,35 +10,6 @@ const createCategoryMock = vi.fn();
 const getAllBoardsMock = vi.fn();
 const toastSuccessMock = vi.fn();
 
-vi.mock('@alga-psa/ui/components/Button', () => ({
-  Button: ({ children, ...props }: any) => <button {...props}>{children}</button>,
-}));
-
-vi.mock('@alga-psa/ui/components/Dialog', () => ({
-  Dialog: ({ isOpen, children, footer }: any) =>
-    isOpen ? (
-      <div data-testid="dialog-root">
-        {children}
-        {footer}
-      </div>
-    ) : null,
-  DialogContent: ({ children }: any) => <div>{children}</div>,
-  DialogFooter: ({ children }: any) => <div>{children}</div>,
-}));
-
-vi.mock('@alga-psa/ui/components/Input', () => ({
-  Input: (props: any) => <input {...props} />,
-}));
-
-vi.mock('@alga-psa/ui/components/Label', () => ({
-  Label: ({ children, ...props }: any) => <label {...props}>{children}</label>,
-}));
-
-vi.mock('@alga-psa/ui/components/Alert', () => ({
-  Alert: ({ children }: any) => <div role="alert">{children}</div>,
-  AlertDescription: ({ children }: any) => <div>{children}</div>,
-}));
-
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   __esModule: true,
   default: ({ value, onValueChange, options, placeholder }: any) => (
@@ -167,7 +138,7 @@ describe('QuickAddCategory', () => {
 
     fireEvent.change(screen.getByLabelText(/category name/i), { target: { value: 'Networking' } });
     fireEvent.change(screen.getByRole('combobox', { name: /select a board/i }), { target: { value: 'board-1' } });
-    fireEvent.click(screen.getByRole('button', { name: /^create$/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(createCategoryMock).toHaveBeenCalledWith({
       category_name: 'Networking',
@@ -178,24 +149,40 @@ describe('QuickAddCategory', () => {
     expect(onCategoryCreated).toHaveBeenCalledWith(createdCategory);
   });
 
-  it('T032: shows validation error when category name is empty', async () => {
+  it('T032: says what is missing when Save is pressed, and leads to it', async () => {
     renderDialog();
 
-    fireEvent.change(screen.getByRole('combobox', { name: /select a board/i }), { target: { value: 'board-1' } });
-    fireEvent.click(screen.getByRole('button', { name: /^create$/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Category name is required'));
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+    expect(screen.getByText('Enter a category name.')).toBeInTheDocument();
+    expect(screen.getByText('Select a board, or a parent category.')).toBeInTheDocument();
     expect(createCategoryMock).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Category name' }));
+    expect(screen.getByRole('textbox', { name: /category name/i })).toHaveFocus();
   });
 
-  it('T033: shows validation error when board is required but not selected', async () => {
+  it('T033: asks for no board once a parent category brings one', async () => {
     renderDialog();
 
-    fireEvent.change(screen.getByLabelText(/category name/i), { target: { value: 'Networking' } });
-    fireEvent.click(screen.getByRole('button', { name: /^create$/i }));
+    fireEvent.change(screen.getByLabelText(/category name/i), { target: { value: 'Laptops' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.getByText('Select a board, or a parent category.')).toBeInTheDocument());
 
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Board is required for top-level categories'));
-    expect(createCategoryMock).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByRole('combobox', { name: /select parent category/i }), { target: { value: 'cat-1' } });
+    expect(screen.queryByText('Select a board, or a parent category.')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('shows why the server refused the category', async () => {
+    createCategoryMock.mockResolvedValue({ permissionError: 'You cannot add categories.' });
+    renderDialog({ preselectedBoardId: 'board-1' });
+
+    fireEvent.change(screen.getByLabelText(/category name/i), { target: { value: 'Networking' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('You cannot add categories.'));
   });
 
   it('T034: fetches boards internally when boards prop is not provided', async () => {
