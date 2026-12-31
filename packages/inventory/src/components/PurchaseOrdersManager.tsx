@@ -308,6 +308,7 @@ export function PurchaseOrdersManager({
     setForm((f) => ({ ...f, lines: f.lines.filter((_, i) => i !== idx) }));
 
   const save = async () => {
+    if (saving) return;
     if (!form.vendor_id) {
       toast.error(t('purchaseOrders.vendorRequired', 'Vendor is required'));
       return;
@@ -351,7 +352,7 @@ export function PurchaseOrdersManager({
     }
   };
   useDialogSubmitShortcut(
-    () => { void save(); },
+    () => document.querySelector<HTMLFormElement>('#purchase-orders-manager-form')?.requestSubmit(),
     { active: dialogOpen, enabled: dialogOpen && !saving },
   );
 
@@ -733,7 +734,7 @@ export function PurchaseOrdersManager({
           />
         }
       >
-        <Form id="purchase-orders-manager-form" onSubmit={() => void (save)()}>
+        <Form id="purchase-orders-manager-form" onSubmit={save}>
           <FormField label={t('purchaseOrders.fields.vendor', 'Vendor')} required error={form.vendor_id ? null : t('purchaseOrders.vendorRequired')}>
             <CustomSelect
             id="purchase-order-vendor"

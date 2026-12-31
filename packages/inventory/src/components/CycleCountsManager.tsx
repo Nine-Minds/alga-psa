@@ -120,6 +120,7 @@ export function CycleCountsManager({
   usePageCreateShortcut(openStart);
 
   const start = async () => {
+    if (busy !== null) return;
     if (!startLocation) {
       toast.error(t('counts.pickLocation', 'Pick a location to count.'));
       return;
@@ -143,7 +144,7 @@ export function CycleCountsManager({
     }
   };
   useDialogSubmitShortcut(
-    () => { void start(); },
+    () => document.querySelector<HTMLFormElement>('#cycle-counts-manager-form')?.requestSubmit(),
     { active: startOpen, enabled: startOpen && busy === null },
   );
 
@@ -324,8 +325,9 @@ export function CycleCountsManager({
           />
         }
       >
-        <Form id="cycle-counts-manager-form" onSubmit={() => void (start)()}>
-          <FormField label={t('counts.fields.location', 'Location')}>
+        <Form id="cycle-counts-manager-form" onSubmit={start}>
+          <FormField label={t('counts.fields.location', 'Location')} required
+            error={startLocation ? null : t('counts.pickLocation', 'Pick a location to count.')}>
             <CustomSelect
             id="start-count-location"
             placeholder={t('counts.fields.locationPlaceholder', 'Select a location…')}
@@ -379,7 +381,7 @@ export function CycleCountsManager({
               <div className="space-y-field">
                 {detail.lines.map((line) => {
                   const unexpected = unexpectedSerials(line);
-                  const quantity = Number(entries[line.service_id] ?? '');
+                  const quantity = Number(entries[line.service_id]?.trim() || NaN);
                   return (
                     <div key={line.service_id} className="border rounded p-tile space-y-field" id={`count-line-${line.service_id}`}>
                       <div className="flex items-center gap-toolbar">
@@ -424,6 +426,7 @@ export function CycleCountsManager({
                         ) : (
                           <FormField
                             label={t('counts.fields.countedQty', 'Counted quantity')}
+                            required={editable}
                             error={Number.isInteger(quantity) && quantity >= 0
                               ? null : t('counts.qtyInvalid', 'Count must be a non-negative whole number.')}
                           >

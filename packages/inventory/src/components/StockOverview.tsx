@@ -224,34 +224,11 @@ export function StockOverview({
     .map((s) => s.trim())
     .filter(Boolean);
 
+  const quantity = selectedProduct?.is_serialized ? serialNumbers.length : Number(receiveForm.quantity);
+  const unitDollars = Number(receiveForm.unit_cost);
+
   const saveReceive = async () => {
-    if (!receiveForm.service_id) {
-      toast.error(t('stock.receive.pickProduct', 'Pick a product.'));
-      return;
-    }
-    if (!receiveForm.location_id) {
-      toast.error(t('stock.receive.pickLocation', 'Pick a location.'));
-      return;
-    }
-    let quantity: number;
-    if (selectedProduct?.is_serialized) {
-      if (serialNumbers.length === 0) {
-        toast.error(t('stock.receive.serialsRequired', 'Enter at least one serial number.'));
-        return;
-      }
-      quantity = serialNumbers.length;
-    } else {
-      quantity = Number(receiveForm.quantity);
-      if (!Number.isInteger(quantity) || quantity <= 0) {
-        toast.error(t('stock.receive.qtyPositive', 'Quantity must be a positive whole number.'));
-        return;
-      }
-    }
-    const unitDollars = Number(receiveForm.unit_cost);
-    if (!Number.isFinite(unitDollars) || unitDollars < 0) {
-      toast.error(t('stock.receive.costNonNegative', "Unit cost can't be negative."));
-      return;
-    }
+    if (saving) return;
     setSaving(true);
     try {
       const result = await receiveStockManual({
@@ -280,7 +257,7 @@ export function StockOverview({
     }
   };
   useDialogSubmitShortcut(
-    () => { void saveReceive(); },
+    () => document.querySelector<HTMLFormElement>('#stock-overview-form')?.requestSubmit(),
     { active: receiveOpen, enabled: receiveOpen && !saving },
   );
 
@@ -671,8 +648,8 @@ export function StockOverview({
           />
         }
       >
-        <Form id="stock-overview-form" onSubmit={() => void (saveReceive)()}>
-          <FormField label={t('stock.fields.product', 'Product')} required error={String((receiveForm.service_id) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+        <Form id="stock-overview-form" onSubmit={saveReceive}>
+          <FormField label={t('stock.fields.product', 'Product')} required error={receiveForm.service_id ? null : t('stock.receive.pickProduct', 'Pick a product.')}>
             <SearchableSelect
             id="receive-stock-product"
             value={receiveForm.service_id}
@@ -684,7 +661,7 @@ export function StockOverview({
             onChange={(v: string) => setReceiveForm({ ...receiveForm, service_id: v })}
           />
           </FormField>
-          <FormField label={t('stock.fields.location', 'Location')} required error={String((receiveForm.location_id) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+          <FormField label={t('stock.fields.location', 'Location')} required error={receiveForm.location_id ? null : t('stock.receive.pickLocation', 'Pick a location.')}>
             <SearchableSelect
             id="receive-stock-location"
             value={receiveForm.location_id}
@@ -698,7 +675,7 @@ export function StockOverview({
           </FormField>
           {selectedProduct?.is_serialized ? (
             <div>
-              <FormField label={t('stock.receive.serialNumbers', 'Serial numbers (one per line)')} required error={String((receiveForm.serials) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+              <FormField label={t('stock.receive.serialNumbers', 'Serial numbers (one per line)')} required error={serialNumbers.length ? null : t('stock.receive.serialsRequired', 'Enter at least one serial number.')}>
                 <TextArea
                 id="receive-stock-serials"
                 rows={4}
@@ -713,7 +690,8 @@ export function StockOverview({
               </p>
             </div>
           ) : (
-            <FormField label={t('common.quantity', 'Quantity')} required>
+            <FormField label={t('common.quantity', 'Quantity')} required
+              error={Number.isInteger(quantity) && quantity > 0 ? null : t('stock.receive.qtyPositive', 'Quantity must be a positive whole number.')}>
               <NumericInput
               id="receive-stock-quantity"
               maxDecimals={0}
@@ -723,7 +701,8 @@ export function StockOverview({
             />
             </FormField>
           )}
-          <FormField label={t('stock.fields.unitCost', 'Unit cost')}>
+          <FormField label={t('stock.fields.unitCost', 'Unit cost')}
+            error={Number.isFinite(unitDollars) && unitDollars >= 0 ? null : t('stock.receive.costNonNegative', "Unit cost can't be negative.")}>
             <CurrencyInput
             id="receive-stock-unit-cost"
             currencyCode={selectedProduct?.cost_currency ?? defaultCurrencyCode}

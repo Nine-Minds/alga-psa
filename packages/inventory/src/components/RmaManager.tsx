@@ -319,6 +319,7 @@ export function RmaManager({
   usePageCreateShortcut(openCreate);
 
   const save = async () => {
+    if (saving) return;
     if (!form.returned_unit_id.trim()) {
       toast.error(t('rma.returnedUnitRequired', 'Returned unit ID is required.'));
       return;
@@ -343,11 +344,12 @@ export function RmaManager({
     }
   };
   useDialogSubmitShortcut(
-    () => { void save(); },
+    () => document.querySelector<HTMLFormElement>('#rma-manager-form')?.requestSubmit(),
     { active: dialogOpen, enabled: dialogOpen && !saving },
   );
 
   const saveReceiveReturn = async () => {
+    if (actioning) return;
     if (!receiveCase || !receiveLocation) {
       toast.error(t('rma.pickLocation', 'Pick a location.'));
       return;
@@ -369,11 +371,12 @@ export function RmaManager({
     }
   };
   useDialogSubmitShortcut(
-    () => { void saveReceiveReturn(); },
+    () => document.querySelector<HTMLFormElement>('#rma-manager-2-form')?.requestSubmit(),
     { active: receiveCase !== null, enabled: receiveCase !== null && !actioning },
   );
 
   const saveSendToVendor = async () => {
+    if (actioning) return;
     if (!vendorCase || !vendorId) {
       toast.error(t('rma.pickVendor', 'Pick a vendor.'));
       return;
@@ -395,7 +398,7 @@ export function RmaManager({
     }
   };
   useDialogSubmitShortcut(
-    () => { void saveSendToVendor(); },
+    () => document.querySelector<HTMLFormElement>('#rma-manager-3-form')?.requestSubmit(),
     { active: vendorCase !== null, enabled: vendorCase !== null && !actioning },
   );
 
@@ -646,7 +649,7 @@ export function RmaManager({
           />
         }
       >
-        <Form id="rma-manager-form" onSubmit={() => void (save)()}>
+        <Form id="rma-manager-form" onSubmit={save}>
           <FormField label={t('rma.fields.rmaType', 'RMA type')}>
             <CustomSelect
             id="rma-type"
@@ -690,7 +693,7 @@ export function RmaManager({
           />
         }
       >
-        <Form id="rma-manager-2-form" onSubmit={() => void (saveReceiveReturn)()}>
+        <Form id="rma-manager-2-form" onSubmit={saveReceiveReturn}>
           <FormField label={t('rma.fields.location', 'Location')} required error={String((receiveLocation) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
             <CustomSelect
             id="rma-receive-location"
@@ -721,7 +724,7 @@ export function RmaManager({
           />
         }
       >
-        <Form id="rma-manager-3-form" onSubmit={() => void (saveSendToVendor)()}>
+        <Form id="rma-manager-3-form" onSubmit={saveSendToVendor}>
           <FormField label={t('rma.fields.vendor', 'Vendor')} required error={String((vendorId) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
             <CustomSelect
             id="rma-vendor"

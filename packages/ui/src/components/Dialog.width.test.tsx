@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { Dialog } from './Dialog';
 import { FormField } from './FormField';
@@ -50,5 +50,31 @@ describe('Dialog focus on opening', () => {
       children: <FormField label="Name" help="As on the invoice."><Input value="" onChange={vi.fn()} /></FormField>,
     });
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus());
+  });
+});
+
+describe('Dialog submit shortcut', () => {
+  it('only submits the active row and ignores ambiguous focus', () => {
+    const submit = vi.fn((e: React.FormEvent<HTMLFormElement>) => e.preventDefault());
+    const dialog = open({ children: <>
+      <form onSubmit={submit}><input /></form>
+      <form onSubmit={submit}><input /></form>
+    </> });
+    fireEvent.keyDown(dialog, { key: 'Enter', ctrlKey: true });
+    expect(submit).not.toHaveBeenCalled();
+    const second = screen.getAllByRole('textbox')[1];
+    fireEvent.keyDown(second, { key: 'Enter', metaKey: true });
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(submit.mock.calls[0][0].target).toBe(second.closest('form'));
+  });
+
+  it('respects a save shortcut handled during capture', () => {
+    const submit = vi.fn((e: React.FormEvent<HTMLFormElement>) => e.preventDefault());
+    open({ children: <form onSubmit={submit} onKeyDownCapture={e => {
+      e.preventDefault();
+      e.currentTarget.requestSubmit();
+    }}><input /></form> });
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter', ctrlKey: true });
+    expect(submit).toHaveBeenCalledTimes(1);
   });
 });

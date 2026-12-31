@@ -98,6 +98,7 @@ export function VendorsManager({
   };
 
   const save = async () => {
+    if (saving) return;
     if (!form.vendor_name.trim()) {
       toast.error(t('vendors.nameRequired', 'Vendor name is required'));
       return;
@@ -136,7 +137,7 @@ export function VendorsManager({
     }
   };
   useDialogSubmitShortcut(
-    () => { void save(); },
+    () => document.querySelector<HTMLFormElement>('#vendor-form')?.requestSubmit(),
     { active: dialogOpen, enabled: dialogOpen && !saving },
   );
 

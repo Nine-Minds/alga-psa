@@ -198,6 +198,7 @@ export function VendorBillsManager({
   };
 
   const create = async () => {
+    if (busy !== null) return;
     if (!form.bill_number.trim()) {
       toast.error(t('vendorBills.billNumberRequired', 'Enter the vendor’s bill number.'));
       return;
@@ -227,7 +228,7 @@ export function VendorBillsManager({
     }
   };
   useDialogSubmitShortcut(
-    () => { void create(); },
+    () => document.querySelector<HTMLFormElement>('#vendor-bills-manager-form')?.requestSubmit(),
     { active: createOpen, enabled: createOpen && busy === null },
   );
 
@@ -453,7 +454,7 @@ export function VendorBillsManager({
           />
         }
       >
-        <Form id="vendor-bills-manager-form" onSubmit={() => void (create)()}>
+        <Form id="vendor-bills-manager-form" onSubmit={create}>
           <FormField label={t('vendorBills.fields.billNumber', "Vendor's bill number")} required error={String((form.bill_number) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
             <Input
             id="vendor-bill-number"

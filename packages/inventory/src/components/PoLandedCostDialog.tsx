@@ -178,6 +178,7 @@ export function PoLandedCostDialog({
   };
 
   const apply = async () => {
+    if (busy !== null || !unapplied.length || !lines.length) return;
     if (!po) return;
     setBusy('apply');
     try {
@@ -205,7 +206,7 @@ export function PoLandedCostDialog({
     }
   };
   useDialogSubmitShortcut(
-    () => { void apply(); },
+    () => document.querySelector<HTMLFormElement>('#po-landed-cost-dialog-form')?.requestSubmit(),
     { active: po !== null, enabled: po !== null && busy === null && unapplied.length > 0 && lines.length > 0 },
   );
 
@@ -229,7 +230,7 @@ export function PoLandedCostDialog({
         />
       }
     >
-      <Form id="po-landed-cost-dialog-form" onSubmit={() => void (apply)()}>
+      <Form id="po-landed-cost-dialog-form" onSubmit={apply}>
         {entries.length > 0 && (
           <table className="w-full text-sm" id="po-landed-cost-entries">
             <thead>

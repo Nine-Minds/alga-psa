@@ -285,6 +285,7 @@ export function TransfersManager({
   };
 
   const save = async () => {
+    if (saving) return;
     if (!form.from_location_id || !form.to_location_id) {
       toast.error(t('transfers.locationsRequired', 'Source and destination locations are required'));
       return;
@@ -321,7 +322,7 @@ export function TransfersManager({
     }
   };
   useDialogSubmitShortcut(
-    () => { void save(); },
+    () => document.querySelector<HTMLFormElement>('#transfers-manager-form')?.requestSubmit(),
     { active: dialogOpen, enabled: dialogOpen && !saving },
   );
 
@@ -502,7 +503,7 @@ export function TransfersManager({
           />
         }
       >
-        <Form id="transfers-manager-form" onSubmit={() => void (save)()}>
+        <Form id="transfers-manager-form" onSubmit={save}>
           <FormField label={t('transfers.fromLocation', 'From location')} required error={String((form.from_location_id) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
             <CustomSelect
             id="transfer-from-location"

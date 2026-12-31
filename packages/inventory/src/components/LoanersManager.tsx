@@ -263,6 +263,7 @@ export function LoanersManager({
   usePageCreateShortcut(openLoan);
 
   const submitLoan = async () => {
+    if (loanSaving) return;
     if (!loanUnitId) {
       toast.error(t('loaners.chooseUnit', 'Choose a unit.'));
       return;
@@ -293,7 +294,7 @@ export function LoanersManager({
     }
   };
   useDialogSubmitShortcut(
-    () => { void submitLoan(); },
+    () => document.querySelector<HTMLFormElement>('#loaners-manager-form')?.requestSubmit(),
     { active: loanOpen, enabled: loanOpen && !loanSaving },
   );
 
@@ -305,6 +306,7 @@ export function LoanersManager({
   };
 
   const submitReturn = async () => {
+    if (returnSaving) return;
     if (!returnUnit) return;
     if (!returnLocationId) {
       toast.error(t('loaners.returnLocationRequired', 'Choose a return location.'));
@@ -327,7 +329,7 @@ export function LoanersManager({
     }
   };
   useDialogSubmitShortcut(
-    () => { void submitReturn(); },
+    () => document.querySelector<HTMLFormElement>('#loaners-manager-2-form')?.requestSubmit(),
     { active: returnDialogOpen, enabled: returnDialogOpen && !returnSaving },
   );
 
@@ -340,6 +342,7 @@ export function LoanersManager({
   };
 
   const submitExtend = async () => {
+    if (extendSaving) return;
     if (!extendUnit) return;
     setExtendSaving(true);
     try {
@@ -358,7 +361,7 @@ export function LoanersManager({
     }
   };
   useDialogSubmitShortcut(
-    () => { void submitExtend(); },
+    () => document.querySelector<HTMLFormElement>('#loaners-manager-3-form')?.requestSubmit(),
     { active: extendDialogOpen, enabled: extendDialogOpen && !extendSaving },
   );
 
@@ -590,7 +593,7 @@ export function LoanersManager({
           />
         }
       >
-        <Form id="loaners-manager-form" onSubmit={() => void (submitLoan)()}>
+        <Form id="loaners-manager-form" onSubmit={submitLoan}>
           <FormField label={t('loaners.fields.unit', 'Unit')} required error={String((loanUnitId) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
             <AsyncSearchableSelect
             id="loaner-loan-unit"
@@ -680,7 +683,7 @@ export function LoanersManager({
           />
         }
       >
-        <Form id="loaners-manager-2-form" onSubmit={() => void (submitReturn)()}>
+        <Form id="loaners-manager-2-form" onSubmit={submitReturn}>
           <p className="text-sm text-gray-600">
             {t('loaners.returningTo', 'Returning {{serial}} to stock.', { serial: returnUnit?.serial_number ?? '' })}
           </p>
@@ -709,7 +712,7 @@ export function LoanersManager({
           />
         }
       >
-        <Form id="loaners-manager-3-form" onSubmit={() => void (submitExtend)()}>
+        <Form id="loaners-manager-3-form" onSubmit={submitExtend}>
           <p className="text-sm text-gray-600">
             {t('loaners.currentlyDue', 'Currently due: {{due}}', {
               due: fmtDueDate(extendUnit?.loan_due_at) ?? t('loaners.noDueDate', 'No due date'),

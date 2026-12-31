@@ -261,9 +261,18 @@ export function Dialog({
     }
   }, [isInsideDialog, isOpen]);
 
-  const submitFirstForm = () => {
-    const form = dialogRef.current?.querySelector('form') as HTMLFormElement | null;
-    if (!form) return false;
+  const submitDialogForm = (target: EventTarget) => {
+    const dialog = dialogRef.current;
+    if (!dialog || !(target instanceof HTMLElement) || target.closest('[role="dialog"]') !== dialog) return false;
+
+    // Receipt and count rows are independent forms. Never guess a row.
+    const forms = Array.from(dialog.querySelectorAll('form')).filter(
+      (candidate) => candidate.closest('[role="dialog"]') === dialog,
+    );
+    const owner = target.closest('button, input, select, textarea');
+    const form = (owner instanceof HTMLButtonElement || owner instanceof HTMLInputElement
+      ? owner.form : target.closest('form')) ?? (forms.length === 1 ? forms[0] : null);
+    if (!form || !forms.includes(form)) return false;
 
     if (typeof form.requestSubmit === 'function') {
       form.requestSubmit();
@@ -274,7 +283,9 @@ export function Dialog({
   };
 
   const handleDialogKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && submitFirstForm()) {
+    // A registered dialog shortcut may already have submitted during capture.
+    if (e.defaultPrevented) return;
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && submitDialogForm(e.target)) {
       e.preventDefault();
       e.stopPropagation();
       return;

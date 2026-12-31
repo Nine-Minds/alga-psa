@@ -473,9 +473,10 @@ export function SalesOrdersManager({
     l.unit_price.trim() !== '' &&
     Number.isFinite(Number(l.unit_price)) &&
     Number(l.unit_price) >= 0;
-  const canSave = Boolean(form.client_id) && form.lines.some(lineIsValid) && !saving;
+
 
   const save = async () => {
+    if (saving) return;
     if (!form.client_id.trim()) {
       toast.error(t('salesOrders.clientRequired', 'Client is required'));
       return;
@@ -530,8 +531,8 @@ export function SalesOrdersManager({
     }
   };
   useDialogSubmitShortcut(
-    () => { void save(); },
-    { active: dialogOpen, enabled: dialogOpen && canSave },
+    () => document.querySelector<HTMLFormElement>('#sales-order-form')?.requestSubmit(),
+    { active: dialogOpen, enabled: dialogOpen && !saving },
   );
 
   const confirm = async (so: ISalesOrder) => {
