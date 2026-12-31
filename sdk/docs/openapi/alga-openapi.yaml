@@ -29320,6 +29320,61 @@ components:
                 - "null"
       required:
         - data
+    UpdateQuoteResultV1:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            tax_area_changes:
+              type: object
+              properties:
+                changed:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      quote_item_id:
+                        type: string
+                        format: uuid
+                      from:
+                        type:
+                          - string
+                          - "null"
+                      to:
+                        type:
+                          - string
+                          - "null"
+                    required:
+                      - quote_item_id
+                      - from
+                      - to
+                kept:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      quote_item_id:
+                        type: string
+                        format: uuid
+                      tax_region:
+                        type:
+                          - string
+                          - "null"
+                    required:
+                      - quote_item_id
+                      - tax_region
+              required:
+                - changed
+                - kept
+              description: "Present only when client_id changed on a draft quote. changed:
+                lines whose tax area was one of the old client's and was
+                replaced. kept: lines whose own tax area was left as it was. To
+                override either, update the line's tax_region; null means
+                automatic. Values the caller may not see are null."
+          additionalProperties: {}
+      required:
+        - data
     ImportOrderedQuoteBodyV1:
       type: object
       properties:
@@ -93745,7 +93800,11 @@ paths:
                 $ref: "#/components/schemas/QuotesContractsApiErrorV1"
     put:
       summary: Update quote
-      description: Updates quote UUID via ApiQuoteController.update().
+      description: Updates quote UUID via ApiQuoteController.update(). Changing
+        client_id is allowed only while the quote is a draft (409 otherwise). It
+        re-resolves the tax areas that belonged to the old client, clears line
+        locations the new client does not own, and reports the outcome in
+        tax_area_changes.
       tags:
         - Quotes & Contracts v1
       security:
@@ -93776,11 +93835,11 @@ paths:
               $ref: "#/components/schemas/UpdateQuoteBodyV1"
       responses:
         "200":
-          description: Operation succeeded.
+          description: Quote updated.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/QuotesContractsApiSuccessV1"
+                $ref: "#/components/schemas/UpdateQuoteResultV1"
         "400":
           description: Validation or request parsing failure.
           content:
@@ -93801,6 +93860,13 @@ paths:
                 $ref: "#/components/schemas/QuotesContractsApiErrorV1"
         "404":
           description: Target record not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiErrorV1"
+        "409":
+          description: client_id differs from that of a quote that is no longer a draft.
+            Nothing is written.
           content:
             application/json:
               schema:
