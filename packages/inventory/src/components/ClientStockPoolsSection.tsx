@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import type { CheckoutHolderKind, ColumnDefinition } from '@alga-psa/types';
@@ -521,7 +522,6 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
           submitLabel={roleActionLabel(activeItem.asset_role)}
           submittingLabel={roleSubmittingLabel(activeItem.asset_role)}
           showExpectedCheckin={activeItem.asset_role !== 'consumable'}
-          isSubmitDisabled={!isQuantityValid}
           itemSummary={t(
             'stockPools.dialog.itemSummary',
             '{{product}} — {{location}} ({{available}} available)',
@@ -532,30 +532,24 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
             },
           )}
           extraFields={
-            <div className="space-y-fact">
+            <FormField
+              label={t('common.quantity', 'Quantity')}
+              required
+              error={isQuantityValid ? null : t(
+                'stockPools.dialog.quantityInvalid',
+                'Enter a whole number between 1 and {{max}}.',
+                { max: activeItem.available },
+              )}
+            >
               <NumericInput
                 id="client-stock-pool-quantity"
-                label={t('common.quantity', 'Quantity')}
-                required
                 maxDecimals={0}
                 min={1}
                 max={activeItem.available}
                 value={textToNumber(quantityInput)}
                 onChange={(value) => setQuantityInput(numberToText(value))}
               />
-              {!isQuantityValid ? (
-                <p
-                  id="client-stock-pool-quantity-error"
-                  className="text-xs text-[rgb(var(--badge-error-text))]"
-                >
-                  {t(
-                    'stockPools.dialog.quantityInvalid',
-                    'Enter a whole number between 1 and {{max}}.',
-                    { max: activeItem.available },
-                  )}
-                </p>
-              ) : null}
-            </div>
+            </FormField>
           }
           onConfirm={handleConfirm}
         />

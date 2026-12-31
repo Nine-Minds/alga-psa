@@ -673,6 +673,7 @@ export function RmaWarrantyPanel({ rma, vendors, locations, onChanged, onMirrorT
             mode="create"
             cancelId="rma-warranty-action-dialog-cancel"
             saveId="rma-warranty-action-submit"
+            saveLabel={action ? ACTION_LABELS[action] : undefined}
             onCancel={() => setAction(null)}
             isSaving={busy}
           />

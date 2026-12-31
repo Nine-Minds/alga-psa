@@ -640,6 +640,7 @@ export function RmaManager({
             mode="create"
             cancelId="rma-cancel"
             saveId="rma-save"
+            saveLabel={t('rma.openRma', 'Open RMA')}
             onCancel={() => setDialogOpen(false)}
             isSaving={saving}
           />

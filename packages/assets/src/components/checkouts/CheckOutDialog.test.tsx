@@ -3,6 +3,7 @@
 import '@testing-library/jest-dom/vitest';
 
 import React from 'react';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -288,9 +289,8 @@ describe('CheckOutDialog (F019)', () => {
     expect(document.getElementById('asset-checkout-dialog-kind-asset')).not.toBeNull();
     expect(document.getElementById('asset-checkout-dialog-kind-client')).not.toBeNull();
     // Visible label for Expected check-in date (DatePicker does not render a visible <label>)
-    expect(screen.getByLabelText('Expected check-in date')).toHaveAttribute(
-      'id',
-      'asset-checkout-dialog-expected-checkin'
+    expect(screen.getByRole('group', { name: 'Expected check-in date' })).toContainElement(
+      document.getElementById('asset-checkout-dialog-expected-checkin')
     );
     // Out-of-scope controls must not exist in S22
     expect(screen.queryByText(/requires acceptance/i)).not.toBeInTheDocument();
@@ -761,7 +761,7 @@ describe('CheckOutDialog (F019)', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('falls back to "This client" when clientName is omitted and honors isSubmitDisabled', () => {
+  it('falls back to "This client" when clientName is omitted and checks injected fields on submit', () => {
     render(
       <CheckOutDialog
         isOpen={true}
@@ -769,14 +769,17 @@ describe('CheckOutDialog (F019)', () => {
         clientId={CLIENT_ID}
         allowedHolderKinds={['client']}
         defaultHolderKind="client"
-        isSubmitDisabled={true}
+        extraFields={<FormField label="Quantity" error="Enter a quantity."><input /></FormField>}
       />
     );
 
     const summary = document.getElementById('asset-checkout-dialog-locked-client');
     expect(summary).toHaveTextContent('This client');
     expect(summary).not.toHaveTextContent(CLIENT_ID);
-    expect(document.getElementById('asset-checkout-dialog-submit')).toBeDisabled();
+    const submit = document.getElementById('asset-checkout-dialog-submit')!;
+    expect(submit).toBeEnabled();
+    fireEvent.click(submit);
+    expect(screen.getByText('Enter a quantity.')).toBeInTheDocument();
   });
   describe('Email the holder (F039)', () => {
     const settingsWith = (patch: Record<string, unknown>) =>

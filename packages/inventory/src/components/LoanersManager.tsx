@@ -585,6 +585,7 @@ export function LoanersManager({
             mode="create"
             cancelId="loaner-loan-cancel"
             saveId="loaner-loan-save"
+            saveLabel={t('loaners.loanOut', 'Loan out')}
             onCancel={() => setLoanOpen(false)}
             isSaving={loanSaving}
           />

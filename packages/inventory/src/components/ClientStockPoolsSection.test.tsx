@@ -3,6 +3,7 @@
 import '@testing-library/jest-dom/vitest';
 
 import React from 'react';
+import { Form } from '@alga-psa/ui/components/Form';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClientStockPoolsResult } from '../actions/clientStockPoolActions';
@@ -115,27 +116,22 @@ vi.mock('@alga-psa/assets/components/checkouts/CheckOutDialog', () => ({
         <div data-testid="dialog-holders">{props.allowedHolderKinds.join(',')}</div>
         <div data-testid="dialog-show-due">{String(props.showExpectedCheckin)}</div>
         {err ? <div role="alert">{err}</div> : null}
-        {props.extraFields}
-        <button
-          id={`${props.id}-submit`}
-          type="button"
-          disabled={props.isSubmitDisabled}
-          onClick={async () => {
-            try {
-              setErr(null);
-              await props.onConfirm({
-                holder,
-                expectedCheckinAt: props.showExpectedCheckin ? '2026-12-31' : null,
-                note: 'Issued via pool',
-              });
-              props.onClose();
-            } catch (e: any) {
-              setErr(e?.message || 'error');
-            }
-          }}
-        >
-          {props.submitLabel}
-        </button>
+        <Form id="stock-test-form" onSubmit={async () => {
+          try {
+            setErr(null);
+            await props.onConfirm({
+              holder,
+              expectedCheckinAt: props.showExpectedCheckin ? '2026-12-31' : null,
+              note: 'Issued via pool',
+            });
+            props.onClose();
+          } catch (e: any) {
+            setErr(e?.message || 'error');
+          }
+        }}>
+          {props.extraFields}
+          <button id={`${props.id}-submit`} type="submit">{props.submitLabel}</button>
+        </Form>
       </div>
     );
   },
@@ -266,11 +262,15 @@ describe('ClientStockPoolsSection (F059)', () => {
 
     const qtyInput = document.getElementById('client-stock-pool-quantity') as HTMLInputElement;
     fireEvent.change(qtyInput, { target: { value: '9' } });
-    expect(document.getElementById('client-stock-pool-quantity-error')).not.toBeNull();
-    expect(document.getElementById('client-stock-pool-checkout-dialog-submit')).toBeDisabled();
+    const submit = document.getElementById('client-stock-pool-checkout-dialog-submit')!;
+    expect(submit).toBeEnabled();
+    expect(screen.queryByText(/Enter a whole number/)).not.toBeInTheDocument();
+    fireEvent.click(submit);
+    expect(screen.getByText(/Enter a whole number between 1 and 5/)).toBeInTheDocument();
+    expect(mocks.checkOutClientStockProduct).not.toHaveBeenCalled();
 
     fireEvent.change(qtyInput, { target: { value: '2' } });
-    expect(document.getElementById('client-stock-pool-quantity-error')).toBeNull();
+    expect(screen.queryByText(/Enter a whole number/)).not.toBeInTheDocument();
     fireEvent.click(document.getElementById('client-stock-pool-checkout-dialog-submit')!);
 
     await waitFor(() => {

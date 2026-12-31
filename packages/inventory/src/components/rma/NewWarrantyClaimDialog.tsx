@@ -120,6 +120,7 @@ export function NewWarrantyClaimDialog({ isOpen, onClose, vendors, initialAssetI
           mode="create"
           cancelId="rma-new-claim-cancel"
           saveId="rma-new-claim-save"
+          saveLabel={t('rma.warranty.claim.submit', 'Open claim')}
           onCancel={onClose}
           isSaving={saving}
         />

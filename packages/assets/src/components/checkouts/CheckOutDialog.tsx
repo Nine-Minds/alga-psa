@@ -58,8 +58,6 @@ export interface CheckOutDialogProps {
   submittingLabel?: string;
   /** Whether to render the expected check-in date picker (default true; false for non-returnable consumables). */
   showExpectedCheckin?: boolean;
-  /** Additional submit disable flag (e.g. when injected `extraFields` has invalid input). */
-  isSubmitDisabled?: boolean;
   /** Pass true to atomically transfer an already-checked-out asset. */
   transfer?: boolean;
   /** Extension point for later slices (email toggles, etc.). */
@@ -98,7 +96,6 @@ export function CheckOutDialog({
   submitLabel,
   submittingLabel,
   showExpectedCheckin = true,
-  isSubmitDisabled = false,
   transfer = false,
   extraFields,
   onConfirm,
@@ -312,7 +309,6 @@ export function CheckOutDialog({
             : (submitLabel ?? t('assetCheckouts.checkOut.submit', { defaultValue: 'Check out' }))}
       onCancel={handleClose}
       isSaving={saving}
-      saveDisabled={isSubmitDisabled}
     />
   );
 
