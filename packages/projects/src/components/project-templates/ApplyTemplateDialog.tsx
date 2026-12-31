@@ -8,10 +8,8 @@ import { Dialog } from '@alga-psa/ui/components/Dialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
-import { Label } from '@alga-psa/ui/components/Label';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { IProjectTemplate, IStatus } from '@alga-psa/types';
 import { useToast } from '@alga-psa/ui';
 import { useRouter } from 'next/navigation';
@@ -52,8 +50,6 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
   const [loading, setLoading] = useState(false);
   const [showQuickAddStatus, setShowQuickAddStatus] = useState(false);
   const [isQuickAddClientOpen, setIsQuickAddClientOpen] = useState(false);
-  const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
-  const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const pendingStatusSelectRef = React.useRef<string | null>(null);
 
@@ -100,8 +96,6 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
         status_id: ''
       });
       setStartDate(undefined);
-      setHasAttemptedSubmit(false);
-      setValidationErrors([]);
       setSubmitError(null);
       setOptions({
         copyPhases: true,
@@ -145,24 +139,9 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
     }
   }
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-
-    setHasAttemptedSubmit(true);
-
-    const errors: string[] = [];
-    if (!formData.template_id) errors.push(t('templates.apply.templateRequired', 'Template is required'));
-    if (!formData.project_name.trim()) errors.push(t('templates.apply.projectRequired', 'Project name is required'));
-    if (!formData.client_id) errors.push(t('templates.apply.clientRequired', 'Client is required'));
-    if (!formData.status_id) errors.push(t('templates.apply.statusRequired', 'Status is required'));
-
-    if (errors.length > 0) {
-      setValidationErrors(errors);
-      return;
-    }
-
-    setValidationErrors([]);
-
+  async function handleSubmit() {
+    if (loading) return;
+    setSubmitError(null);
     try {
       setLoading(true);
 
@@ -225,9 +204,6 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
       mode="create"
       cancelId="apply-template-cancel"
       saveId="apply-template-submit"
-      saveLabel={loading
-          ? t('templates.apply.creating', 'Creating...')
-          : t('templates.apply.create', 'Create project')}
       onCancel={onClose}
       isSaving={loading}
     />
@@ -242,193 +218,157 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
       disableFocusTrap
       footer={footer}
     >
-      <Form id="apply-template-dialog-form" onSubmit={handleSubmit}>
-          {submitError && (
-            <Alert variant="destructive">
-              <AlertDescription>
-                <p className="text-sm">{submitError}</p>
-                {submitError === TEMPLATE_STATUS_MAPPINGS_UNRESOLVED_MESSAGE && (
-                  <a
-                    href={`/msp/projects/templates/${formData.template_id}`}
-                    className="mt-fact inline-block text-sm font-medium underline"
-                  >
-                    {t('templates.statuses.repair_status_columns')}
-                  </a>
-                )}
-              </AlertDescription>
-            </Alert>
-          )}
-          {hasAttemptedSubmit && validationErrors.length > 0 && (
-            <Alert variant="destructive">
-              <AlertDescription>
-                {t('templates.apply.fixErrors', 'Please fix the following errors:')}
-                <ul className="list-disc pl-5 mt-1 text-sm">
-                  {validationErrors.map((err, index) => (
-                    <li key={index}>{err}</li>
-                  ))}
-                </ul>
-              </AlertDescription>
-            </Alert>
-          )}
-          <FormField label={t('templates.apply.templateLabel', 'Template')} required error={String((formData.template_id) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
-            <CustomSelect
-              id="apply-template-select"
-              value={formData.template_id}
-              onValueChange={(value) => setFormData({ ...formData, template_id: value })}
-              options={templates.map(t => ({
-                value: t.template_id,
-                label: t.template_name
-              }))}
-              placeholder={t('templates.apply.templatePlaceholder', 'Select a template')}
-              className={hasAttemptedSubmit && !formData.template_id ? 'ring-1 ring-red-500' : ''}
+      <Form
+        id="apply-template-dialog-form"
+        onSubmit={handleSubmit}
+        error={submitError && (
+          <>
+            {submitError}
+            {submitError === TEMPLATE_STATUS_MAPPINGS_UNRESOLVED_MESSAGE && (
+              <a href={`/msp/projects/templates/${formData.template_id}`} className="block font-medium underline">
+                {t('templates.statuses.repair_status_columns')}
+              </a>
+            )}
+          </>
+        )}
+      >
+        <FormField label={t('templates.apply.templateLabel', 'Template')} required
+          error={formData.template_id ? null : t('templates.apply.templateRequired', 'Template is required')}>
+          <CustomSelect
+            id="apply-template-select"
+            value={formData.template_id}
+            onValueChange={(value) => setFormData({ ...formData, template_id: value })}
+            options={templates.map(t => ({
+              value: t.template_id,
+              label: t.template_name
+            }))}
+            placeholder={t('templates.apply.templatePlaceholder', 'Select a template')}
+          />
+        </FormField>
+
+        <FormField label={t('templates.apply.projectNameLabel', 'Project name')} required
+          error={formData.project_name.trim() ? null : t('templates.apply.projectRequired', 'Project name is required')}>
+          <Input
+            id="apply-template-project-name"
+            value={formData.project_name}
+            onChange={(e) => setFormData({ ...formData, project_name: e.target.value })}
+            placeholder={t('templates.apply.projectNamePlaceholder', 'Enter project name')}
+          />
+        </FormField>
+
+        <FormField label={t('templates.apply.clientLabel', 'Client')} required
+          error={formData.client_id ? null : t('templates.apply.clientRequired', 'Client is required')}>
+          <ClientPicker
+            id="apply-template-client"
+            selectedClientId={formData.client_id || null}
+            onSelect={(clientId) => setFormData({ ...formData, client_id: clientId || '' })}
+            filterState={clientFilterState}
+            onFilterStateChange={setClientFilterState}
+            clientTypeFilter={clientTypeFilter}
+            onClientTypeFilterChange={setClientTypeFilter}
+            placeholder={t('templates.apply.clientPlaceholder', 'Select a client')}
+            onAddNew={() => setIsQuickAddClientOpen(true)}
+          />
+        </FormField>
+
+        <FormField label={t('templates.apply.statusLabel', 'Status')} required
+          error={formData.status_id ? null : t('templates.apply.statusRequired', 'Status is required')}>
+          <CustomSelect
+            id="apply-template-status"
+            value={formData.status_id}
+            onValueChange={(value) => setFormData({ ...formData, status_id: value })}
+            options={statuses.map(s => ({
+              value: s.status_id,
+              label: s.name
+            }))}
+            placeholder={t('templates.apply.statusPlaceholder', 'Select status')}
+            onAddNew={() => setShowQuickAddStatus(true)}
+            addNewLabel={t('settings.statuses.create_new', 'New status')}
+          />
+        </FormField>
+
+        <FormField label={t('templates.apply.startDateLabel', 'Start date (optional)')}>
+          <DatePicker
+            id="apply-template-start-date"
+            value={startDate}
+            onChange={setStartDate}
+            placeholder={t('templates.apply.startDatePlaceholder', 'Select start date')}
+            clearable
+          />
+        </FormField>
+
+        <fieldset className="space-y-field">
+          <legend className="text-sm font-medium">{t('templates.apply.elementsToCopy', 'Template elements to copy')}</legend>
+          <FormField layout="inline" label={t('templates.apply.copyPhases', 'Copy phases')}>
+            <Checkbox
+              id="copy-phases-checkbox"
+              checked={options.copyPhases}
+              onChange={(e) => setOptions({ ...options, copyPhases: e.target.checked })}
             />
           </FormField>
-
-          <FormField label={t('templates.apply.projectNameLabel', 'Project name')} required error={String((formData.project_name) ?? '').trim() ? null : t('common:form.missing.enterName')}>
-            <Input
-              id="apply-template-project-name"
-              value={formData.project_name}
-              onChange={(e) => setFormData({ ...formData, project_name: e.target.value })}
-              placeholder={t('templates.apply.projectNamePlaceholder', 'Enter project name')}
-              className={hasAttemptedSubmit && !formData.project_name.trim() ? 'ring-1 ring-red-500' : ''}
+          <FormField layout="inline" label={t('templates.apply.copyStatuses', 'Copy statuses')}>
+            <Checkbox
+              id="copy-statuses-checkbox"
+              checked={options.copyStatuses}
+              onChange={(e) => setOptions({ ...options, copyStatuses: e.target.checked })}
             />
           </FormField>
-
-          <FormField label={t('templates.apply.clientLabel', 'Client')} required>
-            <ClientPicker
-              id="apply-template-client"
-              selectedClientId={formData.client_id || null}
-              onSelect={(clientId) => setFormData({ ...formData, client_id: clientId || '' })}
-              filterState={clientFilterState}
-              onFilterStateChange={setClientFilterState}
-              clientTypeFilter={clientTypeFilter}
-              onClientTypeFilterChange={setClientTypeFilter}
-              placeholder={t('templates.apply.clientPlaceholder', 'Select a client')}
-              className={hasAttemptedSubmit && !formData.client_id ? 'ring-1 ring-red-500' : ''}
-              onAddNew={() => setIsQuickAddClientOpen(true)}
+          <FormField layout="inline" label={t('templates.apply.copyTasks', 'Copy tasks')}>
+            <Checkbox
+              id="copy-tasks-checkbox"
+              checked={options.copyTasks}
+              onChange={(e) => {
+                setOptions({
+                  ...options,
+                  copyTasks: e.target.checked,
+                  // Disable dependencies, checklists, and services if tasks are disabled
+                  copyDependencies: e.target.checked ? options.copyDependencies : false,
+                  copyChecklists: e.target.checked ? options.copyChecklists : false,
+                  copyServices: e.target.checked ? options.copyServices : false
+                });
+              }}
             />
           </FormField>
-
-          <FormField label={t('templates.apply.statusLabel', 'Status')} required error={String((formData.status_id) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
-            <CustomSelect
-              id="apply-template-status"
-              value={formData.status_id}
-              onValueChange={(value) => setFormData({ ...formData, status_id: value })}
-              options={statuses.map(s => ({
-                value: s.status_id,
-                label: s.name
-              }))}
-              placeholder={t('templates.apply.statusPlaceholder', 'Select status')}
-              onAddNew={() => setShowQuickAddStatus(true)}
-              addNewLabel={t('settings.statuses.create_new', 'New status')}
-              className={hasAttemptedSubmit && !formData.status_id ? 'ring-1 ring-red-500' : ''}
+          <FormField layout="inline" label={t('templates.apply.copyDependencies', 'Copy dependencies')}>
+            <Checkbox
+              id="copy-dependencies-checkbox"
+              checked={options.copyDependencies}
+              disabled={!options.copyTasks}
+              onChange={(e) => setOptions({ ...options, copyDependencies: e.target.checked })}
             />
           </FormField>
-
-          <FormField label={t('templates.apply.startDateLabel', 'Start date (optional)')}>
-            <DatePicker
-              id="apply-template-start-date"
-              value={startDate}
-              onChange={setStartDate}
-              placeholder={t('templates.apply.startDatePlaceholder', 'Select start date')}
-              clearable
+          <FormField layout="inline" label={t('templates.apply.copyChecklists', 'Copy checklists')}>
+            <Checkbox
+              id="copy-checklists-checkbox"
+              checked={options.copyChecklists}
+              disabled={!options.copyTasks}
+              onChange={(e) => setOptions({ ...options, copyChecklists: e.target.checked })}
             />
           </FormField>
+          <FormField layout="inline" label={t('templates.apply.copyTaskServices', 'Copy task services')}>
+            <Checkbox
+              id="copy-services-checkbox"
+              checked={options.copyServices}
+              disabled={!options.copyTasks}
+              onChange={(e) => setOptions({ ...options, copyServices: e.target.checked })}
+            />
+          </FormField>
+        </fieldset>
 
-          {/* Customization Options Section */}
-          <div className="border-t pt-field">
-            <h3 className="text-lg font-semibold mb-head">
-              {t('templates.apply.customizationOptions', 'Customization options')}
-            </h3>
-
-            <div className="space-y-field">
-              {/* Copy Options */}
-              <div>
-                <Label className="block text-sm font-medium mb-label">
-                  {t('templates.apply.elementsToCopy', 'Template elements to copy')}
-                </Label>
-                <div className="space-y-field ml-2">
-                  <FormField layout="inline" label={t('templates.apply.copyPhases', 'Copy phases')}>
-                    <Checkbox
-                    id="copy-phases-checkbox"
-                    checked={options.copyPhases}
-                    onChange={(e) => setOptions({ ...options, copyPhases: e.target.checked })}
-                    containerClassName="mb-2"
-                  />
-                  </FormField>
-                  <FormField layout="inline" label={t('templates.apply.copyStatuses', 'Copy statuses')}>
-                    <Checkbox
-                    id="copy-statuses-checkbox"
-                    checked={options.copyStatuses}
-                    onChange={(e) => setOptions({ ...options, copyStatuses: e.target.checked })}
-                    containerClassName="mb-2"
-                  />
-                  </FormField>
-                  <FormField layout="inline" label={t('templates.apply.copyTasks', 'Copy tasks')}>
-                    <Checkbox
-                    id="copy-tasks-checkbox"
-                    checked={options.copyTasks}
-                    onChange={(e) => {
-                      setOptions({
-                        ...options,
-                        copyTasks: e.target.checked,
-                        // Disable dependencies, checklists, and services if tasks are disabled
-                        copyDependencies: e.target.checked ? options.copyDependencies : false,
-                        copyChecklists: e.target.checked ? options.copyChecklists : false,
-                        copyServices: e.target.checked ? options.copyServices : false
-                      });
-                    }}
-                    containerClassName="mb-2"
-                  />
-                  </FormField>
-                  <FormField layout="inline" label={t('templates.apply.copyDependencies', 'Copy dependencies')}>
-                    <Checkbox
-                    id="copy-dependencies-checkbox"
-                    checked={options.copyDependencies}
-                    disabled={!options.copyTasks}
-                    onChange={(e) => setOptions({ ...options, copyDependencies: e.target.checked })}
-                    containerClassName="mb-2"
-                  />
-                  </FormField>
-                  <FormField layout="inline" label={t('templates.apply.copyChecklists', 'Copy checklists')}>
-                    <Checkbox
-                    id="copy-checklists-checkbox"
-                    checked={options.copyChecklists}
-                    disabled={!options.copyTasks}
-                    onChange={(e) => setOptions({ ...options, copyChecklists: e.target.checked })}
-                    containerClassName="mb-2"
-                  />
-                  </FormField>
-                  <FormField layout="inline" label={t('templates.apply.copyTaskServices', 'Copy task services')}>
-                    <Checkbox
-                    id="copy-services-checkbox"
-                    checked={options.copyServices}
-                    disabled={!options.copyTasks}
-                    onChange={(e) => setOptions({ ...options, copyServices: e.target.checked })}
-                    containerClassName="mb-2"
-                  />
-                  </FormField>
-                </div>
-              </div>
-
-              {/* Assignment Options */}
-              <FormField label={t('templates.apply.taskAssignments', 'Task assignments')}>
-                <RadioGroup
-                  id="task-assignment-option"
-                  name="task-assignment-option"
-                  value={options.assignmentOption}
-                  onChange={(value) => setOptions({ ...options, assignmentOption: value as AssignmentOption })}
-                  options={[
-                    { value: 'none', label: t('templates.apply.assignmentOptions.none', "Don't copy assignments") },
-                    { value: 'primary', label: t('templates.apply.assignmentOptions.primary', 'Copy primary agent only') },
-                    { value: 'all', label: t('templates.apply.assignmentOptions.all', 'Copy all agents (primary + additional)') },
-                  ]}
-                />
-              </FormField>
-            </div>
-          </div>
-
-        </Form>
+        <FormField label={t('templates.apply.taskAssignments', 'Task assignments')}>
+          <RadioGroup
+            id="task-assignment-option"
+            name="task-assignment-option"
+            value={options.assignmentOption}
+            onChange={(value) => setOptions({ ...options, assignmentOption: value as AssignmentOption })}
+            options={[
+              { value: 'none', label: t('templates.apply.assignmentOptions.none', "Don't copy assignments") },
+              { value: 'primary', label: t('templates.apply.assignmentOptions.primary', 'Copy primary agent only') },
+              { value: 'all', label: t('templates.apply.assignmentOptions.all', 'Copy all agents (primary + additional)') },
+            ]}
+          />
+        </FormField>
+      </Form>
     </Dialog>
     {renderQuickAddClient({
       open: isQuickAddClientOpen,
