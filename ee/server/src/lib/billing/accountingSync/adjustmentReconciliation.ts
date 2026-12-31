@@ -123,6 +123,11 @@ function sameProviderChange(a: InboundIssue, b: InboundIssue) {
     a.reference === b.reference && isDeepStrictEqual(a.destination, b.destination);
 }
 
+async function lockInboundRecord(trx: Knex.Transaction, scope: AdjustmentSyncScope, issue: InboundIssue) {
+  const key = JSON.stringify([scope.tenantId, scope.adapterType, issue.destination?.organisationId, issue.type, issue.id]);
+  await trx.raw('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [`algapay_ownership:${key}`]);
+}
+
 async function inboundTaskKey(trx: Knex.Transaction, scope: AdjustmentSyncScope, issue: InboundIssue) {
   // Standalone tasks have no operation row to serialize updates. Use the
   // incoming destination and record for both filing and resolution.
@@ -202,15 +207,13 @@ export async function reviewAdjustmentObservation(
   };
   const detail = { remote, adjustmentReference: change.adjustmentReference ?? null, observedOrganisation: organisation ?? null };
   await scope.knex.transaction(async trx => {
+    await lockInboundRecord(trx, scope, remote);
     for (const owner of operations) {
       const row = await lockedRow(trx, owner);
       const ctx = context(trx, owner);
-      const pending = row.pending_inbound.filter(issue => issue.id !== remote.id || issue.type !== remote.type ||
-        issue.reference !== remote.reference || issue.identityConflict !== remote.identityConflict ||
-        (issue.deleted && !remote.deleted) || !isDeepStrictEqual(issue.ownershipConflict, ownershipConflict) ||
-        !isDeepStrictEqual(issue.destination, remote.destination) ||
-        // Before a mapping exists, distinct versions are independent evidence.
-        ((issue.previouslyVerifiedVersion === null || remote.previouslyVerifiedVersion === null) && issue.version !== remote.version));
+      const pending = row.pending_inbound.filter(issue =>
+        !sameProviderChange(issue, remote) || issue.identityConflict !== remote.identityConflict ||
+        !isDeepStrictEqual(issue.ownershipConflict, ownershipConflict));
       pending.push(remote);
       await ctx.row().update({ pending_inbound: JSON.stringify(pending) });
       await ctx.journal('inbound_review', { ...detail, ownershipConflict, reason });
@@ -239,16 +242,20 @@ function inboundIdentityMatches(issue: InboundIssue, record: AdjustmentAccountin
     isDeepStrictEqual(issue.destination, { tenantId, adapterType, targetRealm, organisationId });
 }
 
+function explainsLiveObservation(issue: InboundIssue, records: AdjustmentAccountingRemoteRecord[]) {
+  // Provider versions are opaque. Current read-back of the same live entity
+  // can supersede an earlier version once its committed economics are proven.
+  return !issue.deleted && Boolean(issue.version) &&
+    records.filter(record => inboundIdentityMatches(issue, record)).length === 1;
+}
+
 function confirmsInboundObservations(pending: InboundIssue[], evidence: Verification) {
   return pending.every(issue => {
+    if (explainsLiveObservation(issue, evidence.observed.records)) return true;
+    if (!issue.deleted && !issue.previouslyVerifiedVersion) return false;
     const matches = evidence.observed.records.filter(record => inboundIdentityMatches(issue, record));
-    if (matches.length !== 1) return false;
-    const [{ version }] = matches;
-    if (issue.version && !issue.deleted && issue.version !== issue.previouslyVerifiedVersion) {
-      return version === issue.version;
-    }
-    return Boolean(issue.version || issue.previouslyVerifiedVersion) &&
-      version !== issue.previouslyVerifiedVersion && version !== issue.version;
+    return matches.length === 1 && Boolean(issue.version || issue.previouslyVerifiedVersion) &&
+      matches[0].version !== issue.previouslyVerifiedVersion && matches[0].version !== issue.version;
   });
 }
 
@@ -461,13 +468,13 @@ async function checkCreditApplication(
 }
 
 type PrepareRecheck = () => Promise<(conn: Knex) => Promise<boolean>>;
-type ConfirmUpdatedEcho = (trx: Knex.Transaction, row: ReconciliationRow) => Promise<InboundIssue[]>;
+type ConfirmPreWriteEvidence = (trx: Knex.Transaction, row: ReconciliationRow) => Promise<InboundIssue[]>;
 
 async function deliverStep(
   knex: Knex, op: AccountingSyncOperation, token: string, provider: AdjustmentAccountingProvider,
   request: AdjustmentAccountingStepRequest, prepareRecheck: PrepareRecheck,
   linkedCreditNoteId?: string, expectedCreditMinor?: number,
-  verifyUpdatedEcho?: (credit?: AdjustmentAccountingCreditApplicationEvidence) => Promise<ConfirmUpdatedEcho | undefined>,
+  verifyCompletedSteps?: (credit?: AdjustmentAccountingCreditApplicationEvidence) => Promise<ConfirmPreWriteEvidence | undefined>,
 ): Promise<Outcome | 'delivered' | undefined> {
   const previous = await tenantDb(knex, op.tenant).table(JOURNAL).where({ op_id: op.op_id, kind: 'write_started' })
     .whereRaw("evidence ->> 'step' = ? AND evidence ->> 'reference' = ?", [request.step, request.reference])
@@ -504,14 +511,14 @@ async function deliverStep(
       if ('review' in check) return check.review;
       creditEvidence = check.evidence;
     }
-    const confirmEcho = await verifyUpdatedEcho?.(creditEvidence);
+    const confirmEvidence = await verifyCompletedSteps?.(creditEvidence);
     const recheck = await prepareRecheck();
     const attemptId = randomUUID();
     // Commit intent before the provider call. Every recovery (including a legacy
     // operation with no intent) starts with the scoped lookup above.
     const started = await owned(knex, op, token, async (trx, row) => {
       if (!await recheck(trx)) return 'accounting_scope_changed_before_write';
-      const pending = confirmEcho ? await confirmEcho(trx, row) : row.pending_inbound;
+      const pending = confirmEvidence ? await confirmEvidence(trx, row) : row.pending_inbound;
       if (pending.length) return 'unverified_inbound_blocks_accounting_write';
       if (await stepMappings(trx, request).first()) return 'mapped_remote_record_missing';
       await context(trx, op).journal('write_started', {
@@ -551,16 +558,17 @@ async function deliverStep(
 }
 
 async function recordsFor(
-  conn: Knex, op: AccountingSyncOperation, binding: AdjustmentAccountingBinding, work: DeliveryWork[],
+  conn: Knex, op: AccountingSyncOperation, binding: AdjustmentAccountingBinding, work: DeliveryWork[], lockMappings = false,
 ) {
-  const saved = await context(conn, op).steps().select('remote_record', 'prerequisite_ids');
+  const saved = await context(conn, op).steps().select('remote_record', 'prerequisite_ids').orderBy(['step', 'reference']);
   const records: AdjustmentAccountingRemoteRecord[] = [];
   for (const row of saved) {
     const record = row.remote_record as AdjustmentAccountingRemoteRecord;
     const step = work.find(item => item.reference === record.reference && item.step === record.step);
     if (!step) return;
     const request = requestFor(op, binding, step);
-    const mappings = await stepMappings(conn, request);
+    const query = stepMappings(conn, request);
+    const mappings = await (lockMappings ? query.forUpdate() : query);
     if (!recordMatches(record, request) || !matchesLinkedCreditNote(record, step.linkedCreditNoteId) ||
       mappings.length !== 1 || !usableMapping(mappings[0], record) ||
       !isDeepStrictEqual(row.prerequisite_ids, request.prerequisiteIds)) return;
@@ -627,103 +635,41 @@ function unavailableWork(work: DeliveryWork[]): Outcome | undefined {
   if (!work.length) return { state: 'blocked', reason: 'accounting_destination_unavailable' };
 }
 
-async function verifyEarlyEchoes(
-  knex: Knex, op: AccountingSyncOperation, token: string, provider: AdjustmentAccountingProvider,
-  binding: AdjustmentAccountingBinding, work: DeliveryWork[], records: AdjustmentAccountingRemoteRecord[],
-  prepareRecheck: PrepareRecheck,
-) {
-  if (!records.length) return;
-  const row: Pick<ReconciliationRow, 'pending_inbound'> = await context(knex, op).row().first('pending_inbound');
-  const matches = (issue: InboundIssue, record: AdjustmentAccountingRemoteRecord) =>
-    issue.reference === record.reference && !issue.deleted && issue.previouslyVerifiedVersion === null &&
-    issue.version === record.version && inboundIdentityMatches(issue, record);
-  const verified: AdjustmentAccountingRemoteRecord[] = [];
-  for (const saved of records) {
-    if (!row.pending_inbound.some(issue => matches(issue, saved))) continue;
-    const step = work.find(item => item.step === saved.step && item.reference === saved.reference);
-    if (!step) continue;
-    const request = requestFor(op, binding, step);
-    const result = await safelyLookup(provider, request);
-    if (result.kind === 'found' && recordMatches(result.record, request) && sameRemote(result.record, saved) &&
-      result.record.version === saved.version) verified.push(result.record);
-  }
-  if (!verified.length) return;
-  const recheck = await prepareRecheck();
-  await owned(knex, op, token, async (trx, current) => {
-    // The lookup ran without locks. Check the current evidence and mappings
-    // under the same ownership guard used for durable write intent.
-    if (!await recheck(trx)) return;
-    const confirmed = current.pending_inbound.filter(issue => verified.filter(record => matches(issue, record)).length === 1);
-    if (!confirmed.length) return;
-    const ctx = context(trx, op);
-    await ctx.journal('inbound_identity_verified', { inbound: confirmed, records: verified });
-    await ctx.row().update({ pending_inbound: JSON.stringify(current.pending_inbound.filter(issue => !confirmed.includes(issue))) });
-  });
-}
-
-async function verifyUpdatedCreditNoteEcho(
+async function verifyCompletedObservations(
   knex: Knex, op: AccountingSyncOperation, provider: AdjustmentAccountingProvider, binding: AdjustmentAccountingBinding,
-  work: DeliveryWork[], records: AdjustmentAccountingRemoteRecord[], next: DeliveryWork,
+  work: DeliveryWork[], records: AdjustmentAccountingRemoteRecord[], outstanding: DeliveryWork[],
   credit?: AdjustmentAccountingCreditApplicationEvidence,
-): Promise<ConfirmUpdatedEcho | undefined> {
-  const cashRefund = next.step === 'cash_note_refund';
-  const creditNoteId = cashRefund ? next.remoteIds?.cashNote : next.remoteIds?.creditNote;
-  const saved = records.find(record => record.step === 'correction' &&
-    record.entityType === 'CreditMemo' && record.remoteId === creditNoteId);
-  if (!saved) return;
+): Promise<ConfirmPreWriteEvidence | undefined> {
   const row: Pick<ReconciliationRow, 'pending_inbound'> = await context(knex, op).row().first('pending_inbound');
-  const candidates = row.pending_inbound.filter(issue => !issue.deleted && Boolean(issue.previouslyVerifiedVersion) &&
-    issue.version && issue.previouslyVerifiedVersion !== issue.version && inboundIdentityMatches(issue, saved));
-  if (!candidates.length) return;
-  const completed = work.filter(step => records.some(record => record.step === step.step && record.reference === step.reference));
-  const hasApplication = completed.some(step => step.step === 'credit_application' && step.remoteIds?.creditNote === saved.remoteId);
-  if (next.step === 'credit_restoration' && !hasApplication) return;
+  if (!row.pending_inbound.some(issue => explainsLiveObservation(issue, records))) return;
 
-  const outstanding = cashRefund ? [] : work.filter(step => !completed.includes(step));
-  // With no prior draw, prove the issuance against the local economics with
-  // the outstanding applications backed out. The pre-write check must also
-  // agree with this read-back on the note's current version and balance.
-  const verifyEconomics = cashRefund || !hasApplication || next.step === 'credit_restoration';
-  const expected = verifyEconomics ? await readExpectedEconomics(knex, op, work, outstanding) : undefined;
-  if (verifyEconomics && !expected) return;
-  const invoiceIds = expected ? Object.keys(expected.economics.openReceivablesMinor)
-    : [...new Set(completed.flatMap(step => step.remoteIds?.invoice ?? []))];
-  // The read-back must verify amounts and prerequisite links for every completed
-  // effect. The local balance may already include an unexported restoration.
-  const observed = await observeSteps(op, provider, binding, completed, records, invoiceIds);
-  if (!observed) return;
-  const note = observed.records.find(record => record.step === 'correction');
-  const economics = observed.economics;
-  // An ordinary cash note is fully unconsumed until the refund is recorded.
-  // The source sale, settlement and receivable already have their final values.
-  const available = cashRefund ? expected?.economics.effectMinor : completedCreditBalance(op, work, records);
-  const expectedEconomics = cashRefund && expected
+  const completed = work.filter(step => !outstanding.includes(step));
+  const pendingCredit = outstanding.filter(step =>
+    step.step === 'credit_application' || step.step === 'credit_restoration');
+  const expected = await readExpectedEconomics(knex, op, work, pendingCredit);
+  if (!expected) return;
+  const cashNoteAwaitingRefund = outstanding.some(step => step.step === 'cash_note_refund');
+  const economics = cashNoteAwaitingRefund
     ? { ...expected.economics, cashMovementMinor: 0, remainingCreditMinor: expected.economics.effectMinor }
-    : expected?.economics;
-  if (!note || available === undefined || economics.remainingCreditMinor !== available ||
-    (credit && (note.version !== credit.creditNoteVersion || available !== credit.availableCreditMinor)) ||
-    economics.currency !== op.payload?.currency || economics.effectMinor !== op.payload?.confirmedAmountMinor ||
-    economics.cashMovementMinor !== 0 || economics.taxReductionMinor !== op.payload?.taxReductionMinor ||
-    economics.revenueReductionMinor !== economics.effectMinor - economics.taxReductionMinor ||
-    (expectedEconomics && compareEconomics(expectedEconomics, economics).length)) return;
+    : expected.economics;
+  const observed = await observeSteps(op, provider, binding, completed, records, Object.keys(economics.openReceivablesMinor));
+  if (!observed || compareEconomics(economics, observed.economics).length) return;
+  if (credit && (credit.availableCreditMinor !== economics.remainingCreditMinor ||
+    !observed.records.some(record => record.entityType === 'CreditMemo' && record.remoteId === credit.creditNoteId &&
+      record.version === credit.creditNoteVersion))) return;
 
   return async (trx, current) => {
-    if (expected && !isDeepStrictEqual(expected, await readExpectedEconomics(trx, op, work, outstanding))) {
-      return current.pending_inbound;
-    }
-    const mappings = await stepMappings(trx, { ...saved, source: {}, prerequisiteIds: {} }).forUpdate();
-    if (mappings.length !== 1 || !usableMapping(mappings[0], saved)) return current.pending_inbound;
-    const previousVersion = mappings[0].metadata?.syncToken;
+    if (!isDeepStrictEqual(expected, await readExpectedEconomics(trx, op, work, pendingCredit))) return current.pending_inbound;
     const confirmed = current.pending_inbound.filter(issue =>
-      issue.previouslyVerifiedVersion === previousVersion && issue.version === note.version &&
-      candidates.some(candidate => isDeepStrictEqual(candidate, issue)));
+      row.pending_inbound.some(candidate => isDeepStrictEqual(candidate, issue)) &&
+      explainsLiveObservation(issue, observed.records));
     if (!confirmed.length) return current.pending_inbound;
     const pending = current.pending_inbound.filter(issue => !confirmed.includes(issue));
     const ctx = context(trx, op);
-    await updateEchoVersions(trx, [note]);
+    await updateEchoVersions(trx, observed.records.filter(record => confirmed.some(issue => inboundIdentityMatches(issue, record))));
     await ctx.journal('inbound_identity_verified', {
-      inbound: confirmed, records: observed.records, remainingCreditMinor: available,
-      ...(cashRefund ? { economics } : {}),
+      inbound: confirmed, records: observed.records, economics: observed.economics,
+      remainingCreditMinor: observed.economics.remainingCreditMinor,
     });
     await ctx.row().update({ pending_inbound: JSON.stringify(pending) });
     return pending;
@@ -752,15 +698,12 @@ async function processOperation(
       const connections = await reader(scope.tenantId);
       return async (conn: Knex) =>
         isDeepStrictEqual(work, await workFor({ ...scope, knex: conn }, op, async () => connections, provider.cashNoteRefund)) &&
-        isDeepStrictEqual(records, await recordsFor(conn, op, binding, work)) &&
+        isDeepStrictEqual(records, await recordsFor(conn, op, binding, work, true)) &&
         Boolean(await context(conn, op).row().whereRaw('lease_until > clock_timestamp()').first('op_id'));
     };
-    await verifyEarlyEchoes(scope.knex, op, token, provider, binding, work, records, prepareRecheck);
     const result = await deliverStep(scope.knex, op, token, provider, requestFor(op, binding, next), prepareRecheck,
       next.linkedCreditNoteId, next.step === 'credit_application' ? completedCreditBalance(op, work, records) : undefined,
-      next.step === 'cash_note_refund' || next.step === 'credit_application' || next.step === 'credit_restoration'
-        ? credit => verifyUpdatedCreditNoteEcho(scope.knex, op, provider, binding, work, records, next, credit)
-        : undefined);
+      credit => verifyCompletedObservations(scope.knex, op, provider, binding, work, records, waiting, credit));
     if (!result) return;
     if (result !== 'delivered') return { outcome: result };
     return { outcome: { state: 'queued', reason: 'awaiting_step_verification' } };
@@ -786,7 +729,7 @@ async function readOwnershipProof(
     binding.adapterType !== issue.destination.adapterType || binding.organisationId !== issue.destination.organisationId) return;
   const readLocal = async (knex: Knex, lockMapping = false) => {
     const work = await workFor({ ...scope, knex, targetRealm: binding.targetRealm }, operation, reader, provider.cashNoteRefund);
-    const records = await recordsFor(knex, operation, binding, work);
+    const records = await recordsFor(knex, operation, binding, work, lockMapping);
     if (!records) return;
     const mapped = role === 'mapped' ? records.find(record => record.remoteId === issue.id && record.entityType === issue.type) : undefined;
     const step = work.find(item => item.reference === (role === 'mapped' ? mapped?.reference : issue.reference));
@@ -796,7 +739,7 @@ async function readOwnershipProof(
     const query = stepMappings(knex, request);
     const mappings = await (lockMapping ? query.forUpdate() : query);
     if (mappings.length > 1) return;
-    return { step, request, saved, mappings };
+    return { step, request, saved, mappings, work, records };
   };
   const local = await readLocal(scope.knex);
   if (!local) return;
@@ -806,129 +749,169 @@ async function readOwnershipProof(
     if (!recordMatches(record, local.request) || !matchesLinkedCreditNote(record, local.step.linkedCreditNoteId) ||
       (local.saved && !sameRemote(record, local.saved)) || local.mappings.some(mapping => !usableMapping(mapping, record))) return;
     const disputedIdentity = record.remoteId === issue.id && record.entityType === issue.type;
-    // The disputed document must read back under its mapped owner's reference
-    // at a different revision. An unchanged read cannot disprove the inbound conflict.
-    if (role === 'mapped' ? !disputedIdentity || record.version === issue.version : disputedIdentity) return;
+    if (role === 'mapped' ? !disputedIdentity : disputedIdentity) return;
   } else if (role !== 'reference' || result.kind !== 'absent' || !identityMatches(result, local.request) ||
     local.saved || local.mappings.length || local.step.linkedCreditNoteId) return;
-  return { result, unchanged: async (knex: Knex, lockMapping = false) => isDeepStrictEqual(local, await readLocal(knex, lockMapping)) };
+  return {
+    result, hasOutstandingWork: local.records.length !== local.work.length,
+    unchanged: async (knex: Knex, lockMapping = false) => isDeepStrictEqual(local, await readLocal(knex, lockMapping)),
+  };
 }
+
+type Dispute = { referenceOwner: AccountingSyncOperation; issues: InboundIssue[] };
 
 async function revalidateOwnershipConflicts(
   scope: AdjustmentSyncScope, operations: AccountingSyncOperation[], reader: ConnectionReader,
   provider: AdjustmentAccountingProvider,
 ) {
   const db = tenantDb(scope.knex, scope.tenantId);
+  const destinationOwners = await db.table<AccountingSyncOperation>('accounting_sync_operations')
+    .where({ adapter_type: scope.adapterType })
+    .whereIn('operation', [...ALGAPAY_ACCOUNTING_OPERATIONS])
+    .whereIn('target_organisation_id', [...new Set(operations.flatMap(op => op.target_organisation_id ?? []))]);
+  const ownersById = new Map(destinationOwners.map(owner => [owner.op_id, owner]));
   const candidates = await db.table<ReconciliationRow & { op_id: string }>(RECONCILIATIONS)
-    .whereIn('op_id', operations.map(operation => operation.op_id))
+    .whereIn('op_id', destinationOwners.map(owner => owner.op_id))
     .whereRaw("jsonb_path_exists(pending_inbound, '$[*].ownershipConflict')");
-  const byOperation = new Map(candidates.map(row => [row.op_id, row]));
-  const orphanHolds = new Map<InboundIssue, string>();
-  for (const referenceOwner of operations) {
-    const snapshot = byOperation.get(referenceOwner.op_id);
-    if (!snapshot) continue;
-    for (const issue of snapshot.pending_inbound) {
-      const conflict = issue.ownershipConflict;
-      if (conflict?.referenceOperationId !== referenceOwner.op_id || conflict.mappedOperationIds.length > 1) continue;
-      const orphaned = conflict.mappedOperationIds.length === 0;
-      let mappedIds = conflict.mappedOperationIds;
-      if (orphaned) {
-        // A repaired mapping must correspond to an existing durable step.
-        // The provider reference on the disputed observation cannot prove it.
-        mappedIds = await db.table(STEPS).where({
-          adapter_type: scope.adapterType, organisation_id: issue.destination?.organisationId ?? '',
-          remote_id: issue.id, entity_type: issue.type,
-        }).pluck('op_id');
-      }
-      if (mappedIds.length !== 1) continue;
-      const mappedOwner = await db.table<AccountingSyncOperation>('accounting_sync_operations')
-        .where({ op_id: mappedIds[0], adapter_type: scope.adapterType }).first();
-      if (!mappedOwner) continue;
-      const sameOwner = mappedOwner.op_id === referenceOwner.op_id;
-      if (sameOwner && !orphaned) continue;
-      // Replays may fill in the mapped owner of the same observation.
-      // Every other part of its identity must still match.
-      const matchesOwners = (pending: InboundIssue) => {
-        const ownership = pending.ownershipConflict;
-        return ownership?.referenceOperationId === referenceOwner.op_id &&
-          (ownership.mappedOperationIds.length === 0 || isDeepStrictEqual(ownership.mappedOperationIds, mappedIds));
-      };
-      const sameDispute = (pending: InboundIssue, disputed: InboundIssue) =>
-        matchesOwners(pending) && isDeepStrictEqual({ ...pending, ownershipConflict: disputed.ownershipConflict }, disputed);
-      const owners = sameOwner ? [referenceOwner] :
-        [referenceOwner, mappedOwner].sort((a, b) => a.op_id.localeCompare(b.op_id));
-      const rows: (ReconciliationRow | undefined)[] = await Promise.all(owners.map(owner =>
-        context(scope.knex, owner).row().first()));
-      if (owners.some((owner, index) => (!orphaned || owner.op_id === referenceOwner.op_id) &&
-        !rows[index]?.pending_inbound.some(pending => sameDispute(pending, issue)))) continue;
-      // The mapped owner may only have the corrected observation. Hold it
-      // until the reference owner's dispute can also be verified.
-      if (orphaned && !sameOwner) orphanHolds.set(issue, mappedOwner.op_id);
-      if (issue.deleted) continue;
-      const connections = await reader(scope.tenantId);
-      const localReader = async () => connections;
-      const [mapped, reference] = await Promise.all([
-        readOwnershipProof(scope, mappedOwner, issue, localReader, provider, 'mapped'),
-        sameOwner ? undefined : readOwnershipProof(scope, referenceOwner, issue, localReader, provider, 'reference'),
-      ]);
-      if (mapped?.result.kind !== 'found' || (!sameOwner && !reference)) continue;
-      const corrected = mapped.result.record;
-      // For a repaired same-owner orphan, the mapped lookup must also attest
-      // the exact disputed reference. A different step of this operation is insufficient.
-      if (sameOwner && corrected.reference !== issue.reference) continue;
-      const mappedRow = rows[owners.indexOf(sameOwner ? referenceOwner : mappedOwner)];
-      const referenceRow = rows[owners.indexOf(referenceOwner)];
-      // Require the provider read and the corrected attestation to agree. A
-      // lookup returning an older, previously mapped record is insufficient.
-      if (!referenceRow || !mappedRow?.pending_inbound.some(pending => !pending.deleted && pending.version === corrected.version &&
-        inboundIdentityMatches(pending, corrected))) continue;
 
-      // Both provider reads apply to this record, destination and pair of
-      // reference owners across versions. Match each disputed observation
-      // exactly in the owner rows before consuming their shared correction.
-      const disproven = referenceRow.pending_inbound.filter(pending =>
-        matchesOwners(pending) && !pending.deleted && pending.version !== corrected.version &&
-        pending.id === issue.id && pending.type === issue.type && pending.reference === issue.reference &&
-        isDeepStrictEqual(pending.destination, issue.destination) &&
-        (pending.ownershipConflict!.mappedOperationIds.length === 0 ||
-          mappedRow.pending_inbound.some(other => sameDispute(other, pending))));
-      if (!disproven.length) continue;
-
-      const verified = await scope.knex.transaction(async trx => {
-        const current: ReconciliationRow[] = [];
-        for (const owner of owners) current.push(await lockedRow(trx, owner));
-        if (current.some((row, index) => row.leased || row.revision !== rows[index]?.revision)) return;
-        for (const owner of owners) {
-          const proof = owner.op_id === mappedOwner.op_id ? mapped : reference;
-          if (!await proof?.unchanged(trx, true)) return;
-        }
-        await updateEchoVersions(trx, [corrected]);
-        const proof = { mapped: mapped.result, ...(reference ? { reference: reference.result } : { sameOwner: true }) };
-        for (const [index, owner] of owners.entries()) {
-          const ctx = context(trx, owner);
-          const explained = current[index].pending_inbound.filter(pending =>
-            disproven.some(disputed => sameDispute(pending, disputed)) ||
-            (owner.op_id === mappedOwner.op_id &&
-              !pending.deleted && pending.version === corrected.version && inboundIdentityMatches(pending, corrected)));
-          await ctx.journal('inbound_ownership_verified', { inbound: explained, ...proof });
-          await ctx.row().update({
-            pending_inbound: JSON.stringify(current[index].pending_inbound.filter(pending => !explained.includes(pending))),
-            revision: randomUUID(),
-          });
-        }
-        for (const disputed of disproven) {
-          await resolveStandaloneObservation(trx, scope, disputed, proof);
-        }
-        return true;
-      });
-      if (verified) {
-        for (const hold of orphanHolds.keys()) {
-          if (disproven.some(disputed => sameDispute(hold, disputed))) orphanHolds.delete(hold);
-        }
-      }
+  // A provider entity has one durable mapped owner within its organisation.
+  // Collect all reference claims before any one claim can consume a correction.
+  const records = new Map<string, Map<string, Dispute>>();
+  for (const row of candidates) {
+    const referenceOwner = ownersById.get(row.op_id)!;
+    for (const issue of row.pending_inbound) {
+      if (issue.ownershipConflict?.referenceOperationId !== row.op_id || !issue.reference ||
+        issue.destination?.tenantId !== scope.tenantId || issue.destination.adapterType !== scope.adapterType ||
+        issue.destination.organisationId !== referenceOwner.target_organisation_id) continue;
+      const key = JSON.stringify([issue.destination.organisationId, issue.type, issue.id]);
+      const groups = records.get(key) ?? new Map<string, Dispute>();
+      records.set(key, groups);
+      const groupKey = JSON.stringify([row.op_id, issue.reference]);
+      const group = groups.get(groupKey) ?? { referenceOwner, issues: [] };
+      group.issues.push(issue);
+      groups.set(groupKey, group);
     }
   }
-  return new Set(orphanHolds.values());
+
+  const holds = new Set<string>();
+  for (const recordGroups of records.values()) {
+    const groups = [...recordGroups.values()];
+    const issue = groups[0].issues[0];
+    const mappedStep = await db.table(STEPS).where({
+      adapter_type: scope.adapterType, organisation_id: issue.destination!.organisationId,
+      remote_id: issue.id, entity_type: issue.type,
+    }).first('op_id');
+    const mappedOwner = ownersById.get(mappedStep?.op_id);
+    if (!mappedOwner) continue;
+    const settled = await resolveOwnershipDisputes(scope, mappedOwner, groups, reader, provider);
+    if (!settled) holds.add(mappedOwner.op_id);
+  }
+  return holds;
+}
+
+async function resolveOwnershipDisputes(
+  scope: AdjustmentSyncScope, mappedOwner: AccountingSyncOperation, groups: Dispute[],
+  reader: ConnectionReader, provider: AdjustmentAccountingProvider,
+) {
+  const issue = groups[0].issues[0];
+  const owners = [...new Map([mappedOwner, ...groups.map(group => group.referenceOwner)]
+    .map(owner => [owner.op_id, owner])).values()].sort((a, b) => a.op_id.localeCompare(b.op_id));
+  const snapshots = new Map(await Promise.all(owners.map(async owner =>
+    [owner.op_id, await context(scope.knex, owner).row().first() as ReconciliationRow | undefined] as const)));
+  const mappedRow = snapshots.get(mappedOwner.op_id);
+  if (!mappedRow || owners.some(owner => !snapshots.get(owner.op_id))) return false;
+
+  const connections = await reader(scope.tenantId);
+  const localReader = async () => connections;
+  const mapped = await readOwnershipProof(scope, mappedOwner, issue, localReader, provider, 'mapped');
+  if (mapped?.result.kind !== 'found') return false;
+  const corrected = mapped.result.record;
+  const isCorrection = (pending: InboundIssue) => !pending.deleted && pending.version === corrected.version &&
+    inboundIdentityMatches(pending, corrected);
+  if (!mappedRow.pending_inbound.some(isCorrection)) return false;
+
+  const proofs = await Promise.all(groups.map(async ({ referenceOwner, issues }) => {
+    const sameOwner = mappedOwner.op_id === referenceOwner.op_id;
+    const referenceRow = snapshots.get(referenceOwner.op_id)!;
+    const disproven = issues.filter(disputed => {
+      const ownerIds = disputed.ownershipConflict!.mappedOperationIds;
+      return !disputed.deleted && disputed.version !== corrected.version &&
+        referenceRow.pending_inbound.some(pending => isDeepStrictEqual(pending, disputed)) &&
+        (ownerIds.length === 0 ? !sameOwner || corrected.reference === disputed.reference :
+          !sameOwner && ownerIds.length === 1 && ownerIds[0] === mappedOwner.op_id &&
+          mappedRow.pending_inbound.some(pending => isDeepStrictEqual(pending, disputed)));
+    });
+    if (!disproven.length) return;
+    const reference = sameOwner ? undefined :
+      await readOwnershipProof(scope, referenceOwner, issues[0], localReader, provider, 'reference');
+    if (!sameOwner && !reference) return;
+    return { referenceOwner, reference, disproven, sameOwner };
+  }));
+  const proven = proofs.filter(proof => proof !== undefined);
+  if (!proven.length) return false;
+
+  return scope.knex.transaction(async trx => {
+    await lockInboundRecord(trx, scope, issue);
+    // A new attested reference can arrive during the provider reads, even on
+    // a row that was absent from the original set of owners.
+    const matching = await tenantDb(trx, scope.tenantId).table<ReconciliationRow & { op_id: string }>(RECONCILIATIONS)
+      .whereRaw('pending_inbound @> ?::jsonb', [JSON.stringify([{
+        id: issue.id, type: issue.type, destination: {
+          tenantId: scope.tenantId, adapterType: scope.adapterType, organisationId: issue.destination!.organisationId,
+        },
+      }])]);
+    const currentDisputes = matching.flatMap(row => row.pending_inbound.filter(pending =>
+      pending.ownershipConflict?.referenceOperationId === row.op_id && pending.id === issue.id && pending.type === issue.type &&
+      pending.destination?.tenantId === scope.tenantId && pending.destination.adapterType === scope.adapterType &&
+      pending.destination.organisationId === issue.destination!.organisationId));
+    const disputes = groups.flatMap(group => group.issues);
+    if (disputes.length !== currentDisputes.length ||
+      currentDisputes.some(pending => !disputes.some(disputed => isDeepStrictEqual(pending, disputed)))) return false;
+
+    const current = new Map<string, ReconciliationRow>();
+    for (const owner of owners) {
+      const row = await lockedRow(trx, owner);
+      if (row.leased || row.revision !== snapshots.get(owner.op_id)?.revision) return false;
+      current.set(owner.op_id, row);
+    }
+    if (!await mapped.unchanged(trx, true)) return false;
+    let remaining = disputes.length;
+    for (const group of proven) {
+      const { referenceOwner, reference, sameOwner, disproven } = group;
+      if (reference && !await reference.unchanged(trx, true)) continue;
+      const proof = { mapped: mapped.result, ...(reference ? { reference: reference.result } : { sameOwner: true }) };
+      remaining -= disproven.length;
+      for (const owner of sameOwner ? [mappedOwner] : [mappedOwner, referenceOwner]) {
+        const row = current.get(owner.op_id)!;
+        const inbound = row.pending_inbound.filter(pending =>
+          disproven.some(disputed => isDeepStrictEqual(pending, disputed)) ||
+          (remaining === 0 && owner === mappedOwner && isCorrection(pending)));
+        await context(trx, owner).journal('inbound_ownership_verified', { inbound, ...proof });
+        // Keep the correction pending while any reference claim is unresolved.
+        // With outstanding writes, hand it to the economic pre-write check.
+        row.pending_inbound = row.pending_inbound.filter(pending => !inbound.includes(pending) ||
+          (isCorrection(pending) && mapped.hasOutstandingWork));
+      }
+      for (const disputed of disproven) {
+        await resolveStandaloneObservation(trx, { ...scope, targetRealm: disputed.destination!.targetRealm }, disputed, proof);
+      }
+    }
+    if (remaining === disputes.length) return false;
+    const allResolved = remaining === 0;
+    if (allResolved) await updateEchoVersions(trx, [corrected]);
+    for (const owner of owners) {
+      const row = current.get(owner.op_id)!;
+      if (isDeepStrictEqual(row.pending_inbound, snapshots.get(owner.op_id)?.pending_inbound)) continue;
+      const ctx = context(trx, owner);
+      await ctx.row().update({ pending_inbound: JSON.stringify(row.pending_inbound), revision: randomUUID() });
+      const conflict = row.pending_inbound.find(pending => pending.ownershipConflict);
+      if (conflict) await publish(trx, owner, row, 'review', 'inbound_adjustment_identity_conflict', null,
+        row.manual_resolution, {
+          remote: conflict, ownershipConflict: conflict.ownershipConflict, ownerAction: 'resolve_provider_identity_conflict',
+        });
+    }
+    return allResolved;
+  });
 }
 
 export async function reconcileAdjustmentOperations(
@@ -940,9 +923,9 @@ export async function reconcileAdjustmentOperations(
     .whereIn('operation', [...ALGAPAY_ACCOUNTING_OPERATIONS]).orderBy('created_at');
   if (!operations.length) return;
   const provider = await resolveProvider();
-  const orphanHolds = provider && await revalidateOwnershipConflicts(scope, operations, reader, provider);
+  const ownershipHolds = provider && await revalidateOwnershipConflicts(scope, operations, reader, provider);
   for (const operation of operations) {
-    if (orphanHolds?.has(operation.op_id)) continue;
+    if (ownershipHolds?.has(operation.op_id)) continue;
     // Re-read the plan after every completed step. A previous plan cannot
     // release a note refund or allocation against a newly changed destination.
     const token = await claim(scope.knex, operation);
@@ -972,7 +955,10 @@ export async function reconcileAdjustmentOperations(
               row.manual_resolution, { pendingInbound: row.pending_inbound });
             return;
           }
-          if (!evidence.differences.length && row.pending_inbound.length) await ctx.row().update({ pending_inbound: '[]' });
+          if (!evidence.differences.length && row.pending_inbound.length) {
+            await ctx.journal('inbound_identity_verified', { inbound: row.pending_inbound, ...evidence });
+            await ctx.row().update({ pending_inbound: '[]' });
+          }
         }
         if (outcome.creditApplication) {
           await publish(trx, operation, row, 'review', outcome.reason, row.evidence, row.manual_resolution,

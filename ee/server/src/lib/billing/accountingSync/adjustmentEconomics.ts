@@ -40,7 +40,12 @@ async function readEconomics(
   const invoiceLinks = new Map([[source.invoiceId, correction.remoteIds.invoice]]);
   for (const step of work) {
     if (!step.targetInvoiceId) continue;
-    if (!step.remoteIds?.invoice) return;
+    if (!step.remoteIds?.invoice) {
+      // A later pending step can still be waiting for its invoice mapping.
+      // Back out its local credit below, even though there is no remote invoice to compare.
+      if (pending.includes(step)) continue;
+      return;
+    }
     invoiceLinks.set(step.targetInvoiceId, step.remoteIds.invoice);
   }
   // Undo local activity that has yet to reach the provider. A pending draw
