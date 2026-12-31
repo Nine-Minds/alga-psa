@@ -465,7 +465,7 @@ export default function ScheduleTable({
                         type="button"
                         data-invoice-id={entry.invoice_id}
                         onClick={() => onOpenInvoice(entry.invoice_id!, entry.invoice_number!)}
-                        className="font-mono text-xs text-primary-600 hover:underline"
+                        className="font-identifier text-xs text-primary-600 hover:underline"
                       >
                         {entry.invoice_number}
                       </button>

@@ -1521,7 +1521,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                   id="service-request-workflow-input-mapping"
                   label={t('editor.execution.workflow.inputMapping')}
                   wrapperClassName="mb-0"
-                  className="min-h-[140px] font-mono"
+                  className="min-h-[140px] font-code"
                   value={workflowInputMappingText}
                   onChange={(event) => setWorkflowInputMappingText(event.target.value)}
                 />
@@ -1585,7 +1585,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                     id="service-request-form-behavior-config"
                     label={t('editor.execution.advanced.config')}
                     wrapperClassName="mb-0"
-                    className="min-h-[140px] font-mono"
+                    className="min-h-[140px] font-code"
                     value={formBehaviorConfigDraft ?? savedFormBehaviorConfigText}
                     onChange={(event) => setFormBehaviorConfigDraft(event.target.value)}
                   />

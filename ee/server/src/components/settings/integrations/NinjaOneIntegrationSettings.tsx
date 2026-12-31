@@ -23,6 +23,7 @@ import {
   SettingsSection,
   SettingsSections,
 } from '@alga-psa/ui/components/SettingsSection';
+import { Code } from '@alga-psa/ui/components/Code';
 import NinjaOneComplianceDashboard from './NinjaOneComplianceDashboard';
 import OrganizationMappingManager from './ninjaone/OrganizationMappingManager';
 import {
@@ -373,11 +374,11 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
                     <li>{t('integrations.rmm.ninjaOne.setup.steps.name', { defaultValue: 'Enter a Name (e.g., "AlgaPSA")' })}</li>
                     <li>
                       {t('integrations.rmm.ninjaOne.setup.steps.redirectUri', { defaultValue: 'Add the redirect URI:' })}{' '}
-                      <code className="bg-muted px-1 py-0.5 rounded text-xs break-all">
+                      <Code boxed className="text-xs break-all">
                         {typeof window !== 'undefined'
                           ? `${window.location.origin}/api/integrations/ninjaone/callback`
                           : '/api/integrations/ninjaone/callback'}
-                      </code>
+                      </Code>
                     </li>
                     <li>{t('integrations.rmm.ninjaOne.setup.steps.scopes', { defaultValue: 'Under "Scopes", check "Monitoring" and "Management"' })}</li>
                     <li>{t('integrations.rmm.ninjaOne.setup.steps.grantTypes', { defaultValue: 'Under "Allowed grant types", check "Authorization code", "Client credentials", and "Refresh token"' })}</li>

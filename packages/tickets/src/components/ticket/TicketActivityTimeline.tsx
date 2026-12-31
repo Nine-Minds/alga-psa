@@ -47,6 +47,7 @@ import { describeSlaTimelineEvent } from '../../lib/slaTimelineEvents';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { selectFilter } from '@alga-psa/ui/components/ListFilters';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { CodeBlock } from '@alga-psa/ui/components/Code';
 
 interface TicketActivityTimelineProps {
   ticketId: string;
@@ -900,7 +901,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
                 {selectedEntry.annotation}
               </div>
             ) : null}
-            <pre className="max-h-64 overflow-auto text-xs text-[rgb(var(--color-text-700))]">
+            <CodeBlock className="max-h-64">
 {JSON.stringify(
   {
     event_type: selectedEntry.rawActivity.event_type,
@@ -912,7 +913,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
   null,
   2,
 )}
-            </pre>
+            </CodeBlock>
           </div>
         ) : null}
       </div>

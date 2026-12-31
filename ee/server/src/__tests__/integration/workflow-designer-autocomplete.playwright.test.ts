@@ -146,7 +146,7 @@ function getExpressionTextarea(page: Page, stepId: string): ReturnType<Page['loc
   // Look for expression textareas in the mapping editor or condition fields
   return page.locator(`textarea[id*="${stepId}"][id*="expr"]`).first()
     .or(page.locator(`#if-condition-${stepId}-expr`))
-    .or(page.locator(`textarea.font-mono`).first());
+    .or(page.locator(`textarea.font-code`).first());
 }
 
 /**

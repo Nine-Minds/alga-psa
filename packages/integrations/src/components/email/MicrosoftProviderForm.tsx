@@ -33,6 +33,7 @@ import {
   getErrorMessage,
   isActionMessageError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { Radio } from '@alga-psa/ui/components/RadioGroup';
 import type { MicrosoftEmailSetupReadiness } from '../../actions/integrations/providerReadiness';
 import type {
   MicrosoftEmailIssuerChoice,
@@ -633,9 +634,8 @@ export function MicrosoftProviderForm({
                         : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] hover:bg-muted/30'
                     }`}
                   >
-                    <input
+                    <Radio
                       id="microsoft-issuer-managed-radio"
-                      type="radio"
                       name="microsoft-issuer"
                       checked={selectedIssuer?.kind === 'managed'}
                       onChange={() => setSelectedIssuer({ kind: 'managed', clientId: issuerOptions.managed!.clientId })}
@@ -667,9 +667,8 @@ export function MicrosoftProviderForm({
                         : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] hover:bg-muted/30'
                     }`}
                   >
-                    <input
+                    <Radio
                       id={`microsoft-issuer-profile-radio-${option.profileId}`}
-                      type="radio"
                       name="microsoft-issuer"
                       checked={selectedIssuer?.kind === 'profile' && selectedIssuer.profileId === option.profileId}
                       onChange={() =>
@@ -679,7 +678,7 @@ export function MicrosoftProviderForm({
                     />
                     <div className="min-w-0 space-y-title">
                       <div className="text-sm font-medium">{option.label}</div>
-                      <p className="break-all font-mono text-xs text-muted-foreground">{option.clientId}</p>
+                      <p className="break-all font-identifier text-xs text-muted-foreground">{option.clientId}</p>
                     </div>
                   </button>
                 ))}

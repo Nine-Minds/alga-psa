@@ -268,7 +268,7 @@ export const WorkflowConditionSummary: React.FC<{ expression: string }> = ({ exp
 
   return (
     <span
-      className={`text-xs text-[rgb(var(--color-text-600))] line-clamp-2 break-words ${summary ? '' : 'font-mono'}`}
+      className={`text-xs text-[rgb(var(--color-text-600))] line-clamp-2 break-words ${summary ? '' : 'font-code'}`}
       title={expression}
     >
       {text}

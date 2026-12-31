@@ -22,6 +22,7 @@ import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Ale
 import toast from 'react-hot-toast';
 import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
+import { Code } from '@alga-psa/ui/components/Code';
 import {
   getWorkflowSchemaAction,
   getLatestWorkflowRunAction,
@@ -1650,7 +1651,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                   {dynamicEntries.map(([entryKey, entryValue]) => (
                     <div key={`${fieldPath}.dynamic.${entryKey}`} className="rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-2 space-y-2">
                       <div className="flex items-center justify-between gap-toolbar">
-                        <code className="text-xs bg-gray-100 px-1 py-0.5 rounded break-all">{entryKey}</code>
+                        <Code boxed className="text-xs break-all">{entryKey}</Code>
                         <Button
                           id={`run-form-object-remove-${fieldPath || 'root'}-${entryKey}`}
                           variant="outline"
@@ -1967,9 +1968,9 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                     <summary id="run-dialog-start-failure-details" className="cursor-pointer select-none">
                       {t('runDialog.startFailure.technicalDetails', { defaultValue: 'Technical details' })}
                     </summary>
-                    <code className="mt-fact block whitespace-pre-wrap break-all font-mono">
+                    <p className="mt-fact whitespace-pre-wrap break-words">
                       {runStartFailure.technicalDetail}
-                    </code>
+                    </p>
                   </details>
                 )}
               </AlertDescription>

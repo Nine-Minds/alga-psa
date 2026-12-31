@@ -403,12 +403,12 @@ export function TicketList() {
             <div className="flex items-center gap-1.5 overflow-hidden text-[11px] leading-tight text-[rgb(var(--color-text-500))]">
               <Link
                 href={`/client-portal/tickets/${record.ticket_id}`}
-                className="shrink-0 font-mono text-[11px] text-[rgb(var(--color-text-400))] hover:text-[rgb(var(--color-secondary-600))]"
+                className="shrink-0 font-identifier text-[11px] text-[rgb(var(--color-text-400))] hover:text-[rgb(var(--color-secondary-600))]"
                 onClick={(e) => e.stopPropagation()}
               >
                 {record.ticket_number}
               </Link>
-              {record.source_ticket_number && <span className="font-mono">· {record.source_ticket_number}</span>}
+              {record.source_ticket_number && <span className="font-identifier">· {record.source_ticket_number}</span>}
               {categoryLabel && (
                 <>
                   <span className="text-[rgb(var(--color-text-300))]">·</span>
