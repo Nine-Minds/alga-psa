@@ -880,8 +880,10 @@ export class AutopayService {
       try {
         if (attempt.status === 'processing' && attempt.stripe_submission_started_at) await this.reconcileAttempt(attempt.attempt_id, true);
         else await flushStripeAchEffects(this.knex, this.tenantId, attempt.attempt_id);
-      } catch {
-        logger.warn('[Stripe ACH] Reconciliation will retry', { tenantId: this.tenantId, attemptId: attempt.attempt_id });
+      } catch (error) {
+        // Code and name only: Stripe and database messages can carry payment details.
+        const { code, name } = (error ?? {}) as { code?: unknown; name?: unknown };
+        logger.warn('[Stripe ACH] Reconciliation will retry', { tenantId: this.tenantId, attemptId: attempt.attempt_id, errorCode: code, errorName: name });
       }
     }
   }
@@ -1040,14 +1042,24 @@ export class AutopayService {
       .update({ status: 'cancelled', processed_at: this.knex.fn.now(), updated_at: this.knex.fn.now() });
   }
 
-  async listAutopayReconcileWork(): Promise<Array<{ invoiceId: string; hasOpenAttempt: boolean }>> {
+  /** `finalizedSince` widens the missed-invoice window for a reviewed backfill; the hourly schedule never passes it. */
+  async listAutopayReconcileWork(options: { finalizedSince?: Date } = {}): Promise<Array<{ invoiceId: string; hasOpenAttempt: boolean }>> {
     const open = await this.table('invoice_autopay_attempts').whereIn('status', ['scheduled', 'processing']).select('invoice_id');
-    const missed = await this.table('invoices').where({ 'invoices.status': 'sent' }).whereNotNull('invoices.finalized_at')
-      .where('invoices.finalized_at', '>=', this.knex.raw("now() - interval '7 days'"))
+    const db = tenantDb(this.knex, this.tenantId);
+    const missedQuery = this.table('invoices');
+    // Joins, not correlated subqueries: Citus only plans these distributed tables joined on `tenant`.
+    db.tenantJoin(missedQuery, 'client_billing_profiles as default_profile', 'default_profile.client_id', 'invoices.client_id', {
+      type: 'left', rootTenantColumn: 'invoices.tenant', on: (join) => join.andOnVal('default_profile.is_default', true),
+    });
+    // The invoice's own profile wins; the client default applies only when it has none.
+    missedQuery.join('billing_profile_autopay as ba', (join) => join.on('ba.tenant', '=', 'invoices.tenant')
+      .andOn('ba.billing_profile_id', '=', this.knex.raw('COALESCE(??, ??)', ['invoices.billing_profile_id', 'default_profile.billing_profile_id'])));
+    const missed = await missedQuery.where({ 'invoices.status': 'sent', 'ba.is_enabled': true }).whereNotNull('invoices.finalized_at')
+      .where('invoices.finalized_at', '>=', options.finalizedSince ?? this.knex.raw("now() - interval '7 days'"))
+      // Compared in SQL: a JS Date would drop the microseconds at the boundary.
+      .whereRaw('ba.authorized_at <= invoices.finalized_at')
       .whereNotExists(function (this: Knex.QueryBuilder) { this.select(1).from('invoice_autopay_attempts as aa').whereRaw('aa.tenant = invoices.tenant').whereRaw('aa.invoice_id = invoices.invoice_id'); })
-      .whereExists((q) => q.select(this.knex.raw('1')).from('billing_profile_autopay as ba').whereRaw('ba.tenant = invoices.tenant')
-        .whereRaw('ba.billing_profile_id = COALESCE(invoices.billing_profile_id, (SELECT cbp.billing_profile_id FROM client_billing_profiles cbp WHERE cbp.tenant = invoices.tenant AND cbp.client_id = invoices.client_id AND cbp.is_default = true LIMIT 1))')
-        .where('ba.is_enabled', true).whereRaw('ba.authorized_at <= invoices.finalized_at')).select('invoices.invoice_id');
+      .select('invoices.invoice_id');
     const result = new Map<string, boolean>();
     for (const row of missed) result.set(row.invoice_id, false);
     for (const row of open) result.set(row.invoice_id, true);

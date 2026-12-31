@@ -102,6 +102,8 @@ function createChainBuilder(rowsByTable: Record<string, any>, updates: Array<{ t
       whereNotNull() { return builder; },
       whereNotExists() { return builder; },
       whereExists() { return builder; },
+      join() { return builder; },
+      whereRaw() { return builder; },
       sum() { return builder; },
       select: async () => rowsByTable[tableName] ?? [],
       first: async () => {
@@ -417,6 +419,7 @@ describe('AutopayService collection-owner guard', () => {
     const knex: any = { fn: { now: () => new Date('2027-01-01T00:00:00Z') }, raw: vi.fn() };
     mocks.getConnection.mockResolvedValue({ ...knex, transaction: (work: (trx: unknown) => unknown) => work(knex) });
     mocks.tenantDb.mockImplementation(() => ({
+      tenantJoin: (builder: unknown) => builder,
       table: createChainBuilder(
         {
           invoice_autopay_attempts: [{ invoice_id: 'inv-direct-open' }],

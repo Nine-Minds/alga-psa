@@ -33,6 +33,8 @@ test('actual Vitest collections reconcile PostgreSQL and mandatory Citus ownersh
   const postgresCandidates = candidateFiles.filter(isPostgresIntegrationTest);
   assert.deepEqual(postgresCandidates, [postgresSuite]);
   assert.equal(isCitusOwnedIntegrationTest(citusSuite), true);
+  assert.equal(isCitusOwnedIntegrationTest(
+    'ee/temporal-workflows/src/__tests__/integration/autopayReconcile.citus.integration.test.ts'), true);
 
   const postgresCollection = collect({ backend: 'postgres', requireCitus: false, suites: candidateFiles });
   assert.deepEqual(postgresCollection, [postgresSuite]);
