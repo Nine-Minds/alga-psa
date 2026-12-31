@@ -38,8 +38,8 @@ export class VaultSecretProvider implements ISecretProvider {
     return (await this.getProvider()).getAppSecret(name);
   }
 
-  async getTenantSecret(tenantId: string, name: string): Promise<string | undefined> {
-    return (await this.getProvider()).getTenantSecret(tenantId, name);
+  async getTenantSecret(tenantId: string, name: string, options?: { strict?: boolean }): Promise<string | undefined> {
+    return (await this.getProvider()).getTenantSecret(tenantId, name, options);
   }
 
   async setTenantSecret(tenantId: string, name: string, value: string | null): Promise<void> {

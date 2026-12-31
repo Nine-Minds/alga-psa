@@ -21,6 +21,7 @@ export type AssetListFilterParams =
     | 'asset_type'
     | 'asset_types'
     | 'status'
+    | 'statuses'
     | 'ownership'
     | 'in_custody'
     | 'holder_kind'
@@ -31,6 +32,7 @@ export type AssetListFilterParams =
     | 'ungrouped_only'
     | 'search'
     | 'source_id'
+    | 'agent_statuses'
     | 'rmm_managed'
     | 'last_audit_result'
     | 'not_audited_days'
@@ -100,9 +102,7 @@ export function applyAssetListFilters(
     if (exclude !== 'asset_type') {
         applyAssetTypeFilter(query, selectedAssetTypes(params));
     }
-    if (params.status) {
-        query.where('assets.status', params.status);
-    }
+    whereAnyOf(query, 'assets.status', selectedValues(params.statuses, params.status));
     if (params.ownership) {
         query.where('assets.ownership', params.ownership);
     }
@@ -181,9 +181,7 @@ export function applyAssetListFilters(
                 .select('target_entity_id')
         );
     }
-    if (params.agent_status) {
-        query.where('assets.agent_status', params.agent_status);
-    }
+    whereAnyOf(query, 'assets.agent_status', selectedValues(params.agent_statuses, params.agent_status));
     // Site audits: the verdict of the last completed run. 'never' is its own
     // answer — a device no audit has ever looked for is not "present".
     if (params.last_audit_result) {
@@ -212,6 +210,21 @@ export function applyAssetListFilters(
     return query;
 }
 
+/** The multi-select values when there are any, otherwise the single one, without duplicates. */
+function selectedValues(many: readonly string[] | undefined, single: string | undefined): string[] {
+    return Array.from(new Set(many?.length ? many : single ? [single] : []));
+}
+
+/** Narrows a column to any of the values with a single predicate. No values: no predicate. */
+function whereAnyOf(query: Knex.QueryBuilder, column: string, values: readonly string[]): Knex.QueryBuilder {
+    if (values.length === 1) {
+        query.where(column, values[0]);
+    } else if (values.length > 1) {
+        query.whereIn(column, [...values]);
+    }
+    return query;
+}
+
 /**
  * The type slugs the list is narrowed to, merging the single `asset_type`
  * param with the multi-select `asset_types`. Empty means "every type".
@@ -219,10 +232,7 @@ export function applyAssetListFilters(
 export function selectedAssetTypes(
     params: Pick<AssetListFilterParams, 'asset_type' | 'asset_types'>,
 ): string[] {
-    const slugs = params.asset_types?.length
-        ? params.asset_types
-        : params.asset_type ? [params.asset_type] : [];
-    return Array.from(new Set(slugs));
+    return selectedValues(params.asset_types, params.asset_type);
 }
 
 /** Narrows to any of the selected types with a single predicate. */
@@ -230,10 +240,5 @@ export function applyAssetTypeFilter(
     query: Knex.QueryBuilder,
     assetTypes: readonly string[],
 ): Knex.QueryBuilder {
-    if (assetTypes.length === 1) {
-        query.where('assets.asset_type', assetTypes[0]);
-    } else if (assetTypes.length > 1) {
-        query.whereIn('assets.asset_type', [...assetTypes]);
-    }
-    return query;
+    return whereAnyOf(query, 'assets.asset_type', assetTypes);
 }

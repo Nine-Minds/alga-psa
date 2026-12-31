@@ -29,6 +29,7 @@ interface SingleTimeEntryFormProps {
   serviceOptional?: boolean;
   errors?: TimeEntryFormProps['errors'];
   showErrors?: boolean;
+  initialEligibleContractLines?: TimeEntryFormProps['initialEligibleContractLines'];
 }
 
 const SingleTimeEntryForm = memo(function SingleTimeEntryForm({
@@ -53,6 +54,7 @@ const SingleTimeEntryForm = memo(function SingleTimeEntryForm({
   serviceOptional = false,
   errors,
   showErrors,
+  initialEligibleContractLines,
 }: SingleTimeEntryFormProps) {
   return (
     <div className="space-y-4">
@@ -78,6 +80,7 @@ const SingleTimeEntryForm = memo(function SingleTimeEntryForm({
         serviceOptional={serviceOptional}
         errors={errors}
         showErrors={showErrors}
+        initialEligibleContractLines={initialEligibleContractLines}
       />
     </div>
   );

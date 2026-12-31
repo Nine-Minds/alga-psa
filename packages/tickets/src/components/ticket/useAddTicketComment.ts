@@ -33,6 +33,8 @@ export interface TicketCommentStatusAfterPosting {
   propagateToChildren?: boolean;
 }
 
+export type OnPreparedDraftPublished = (commentId: string) => void;
+
 /**
  * The composer's publish seam, as the ticket screen sees it. Resolves to `true`
  * only when the server confirmed the write; an unconfirmed publish is reported
@@ -49,6 +51,7 @@ export type AddTicketCommentHandler = (
   statusAfterPosting?: TicketCommentStatusAfterPosting,
   notificationSuppression?: TicketNotificationSuppressionValue,
   timeEntry?: TicketCommentTimeEntryInput,
+  onPreparedDraftPublished?: OnPreparedDraftPublished,
 ) => Promise<boolean>;
 
 const isReturnedActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
@@ -91,6 +94,7 @@ export function useAddTicketComment({
     statusAfterPosting,
     notificationSuppression,
     timeEntry,
+    onPreparedDraftPublished,
   ) => {
     if (!session?.user) {
       toast.error(t('errors.authRequiredComment', 'You must be logged in to add comments'));
@@ -117,6 +121,9 @@ export function useAddTicketComment({
         throw newComment;
       }
 
+      if (!schedule && newComment.comment_id && newComment.publish_state !== 'scheduled') {
+        onPreparedDraftPublished?.(newComment.comment_id);
+      }
       onCommentAdded?.(newComment);
       toast.success(t('messages.commentAdded', 'Comment added successfully'));
       return true;

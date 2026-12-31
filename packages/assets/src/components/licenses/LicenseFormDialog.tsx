@@ -15,6 +15,8 @@ import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -206,9 +208,9 @@ export function LicenseFormDialog({
       </Button>
       <Button id={`${id}-submit`} type="button" disabled={saving} onClick={() => void handleSubmit()}>
         {saving
-          ? t('licenses.form.saving', { defaultValue: 'Saving...' })
+          ? t('common:actions.saving')
           : isEdit
-            ? t('licenses.form.save', { defaultValue: 'Save changes' })
+            ? t('common:actions.saveChanges')
             : t('licenses.form.create', { defaultValue: 'Create license' })}
       </Button>
     </div>
@@ -251,16 +253,15 @@ export function LicenseFormDialog({
               modal
             />
           </div>
-          <Input
+          <NumericInput
             id={`${id}-seats`}
             label={t('licenses.form.seats', { defaultValue: 'Seats' })}
-            type="number"
-            min={1}
-            step={1}
-            value={seats}
             required
-            onChange={(e) => setSeats(e.target.value)}
             disabled={saving}
+            maxDecimals={0}
+            min={1}
+            value={textToNumber(seats)}
+            onChange={(value) => setSeats(numberToText(value))}
           />
           <Input
             id={`${id}-manufacturer`}

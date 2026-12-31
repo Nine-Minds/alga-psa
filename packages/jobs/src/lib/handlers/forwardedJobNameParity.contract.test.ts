@@ -125,6 +125,13 @@ describe('forwarded job name parity', () => {
     expect(registered).toContain('rmm-device-sync');
   });
 
+  it('registers the invoice PDFs a tenant export in the worker asks for', () => {
+    // Requested from inside another job, so it is not among the forwarded registrations.
+    expect(read('ee/temporal-workflows/src/activities/tenant-export-invoice-pdfs.ts')).toContain('jobName: TENANT_EXPORT_INVOICE_PDFS_JOB');
+    expect(worker).toContain('registerForwardedInvoicePdfExport()');
+    expect(registered).toContain('tenant-export-invoice-pdfs');
+  });
+
   it('includes rmm-inventory-sync on both sides', () => {
     // Its name constant lives in shared/, outside the handler packages.
     expect(forwarded).toContain('rmm-inventory-sync');

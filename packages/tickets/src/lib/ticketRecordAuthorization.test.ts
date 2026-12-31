@@ -59,7 +59,7 @@ const scope = (o: Record<string, unknown> = {}) => ({
   clientId: 'client-1',
   visibleBoardIds: null,
   isClientAdmin: false,
-  visibilityGroupId: null,
+  visibilityGroupIds: [],
   ...o,
 });
 const client = { user_id: 'u1', user_type: 'client', contact_id: 'contact-1', clientId: 'client-1', roles: [{ role_id: 'r' }] } as any;

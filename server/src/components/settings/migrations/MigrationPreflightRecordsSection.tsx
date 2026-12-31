@@ -8,6 +8,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { SettingsPart, SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
@@ -339,14 +340,14 @@ const MigrationPreflightRecordsSection = ({
               defaultValue: 'No staged records in this group.',
             });
       return (
-        <p className="rounded-md border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           {emptyCopy}
         </p>
       );
     }
 
     return (
-      <div className="space-y-3">
+      <div className="space-y-field">
         <div className="overflow-x-auto rounded-md border border-border bg-[rgb(var(--color-card))]">
           <Table>
             <TableHeader>
@@ -394,8 +395,8 @@ const MigrationPreflightRecordsSection = ({
                   <Fragment key={recordId}>
                     <TableRow>
                       <TableCell className="align-top">
-                        <div className="space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
+                        <div className="space-y-title">
+                          <div className="flex flex-wrap items-center gap-toolbar">
                             <span className="font-medium text-foreground">{displayLabel(record.recordLabel)}</span>
                             <Badge variant="outline" size="sm">
                               {migrationEntityLabel(record.entityType, t)}
@@ -424,13 +425,13 @@ const MigrationPreflightRecordsSection = ({
 
                       <TableCell className="align-top">
                         {record.plannedOutcome === 'conflict' ? (
-                          <ul className="space-y-1.5">
+                          <ul className="space-y-fact">
                             {record.conflictCandidates.map((candidate, idx) => (
                               <li
                                 key={`${candidate.entityType}-${candidate.entityId}-${idx}`}
                                 className="text-sm"
                               >
-                                <div className="flex flex-wrap items-center gap-1.5">
+                                <div className="flex flex-wrap items-center gap-toolbar">
                                   <span className="font-medium text-foreground">
                                     {candidate.displayName}
                                   </span>
@@ -453,7 +454,7 @@ const MigrationPreflightRecordsSection = ({
                             ))}
                           </ul>
                         ) : record.targetDisplayName ? (
-                          <div className="space-y-0.5">
+                          <div className="space-y-title">
                             <div className="text-sm font-medium text-foreground">
                               {displayLabel(record.targetDisplayName)}
                             </div>
@@ -467,12 +468,12 @@ const MigrationPreflightRecordsSection = ({
                       </TableCell>
 
                       <TableCell className="align-top text-right">
-                        <div className="flex flex-col items-end gap-2">
+                        <div className="flex flex-col items-end gap-toolbar">
                           {record.plannedOutcome === 'conflict' && canEdit && (
-                            <div className="flex flex-wrap items-center justify-end gap-2">
+                            <SettingsRow className="justify-end">
                               {selectableCandidates.length > 0 && (
                                 <>
-                                  <div className="min-w-[200px] text-left">
+                                  <div className="text-left">
                                     <CustomSelect
                                       id={`amp-conflict-target-select-${recordId}`}
                                       size="sm"
@@ -546,10 +547,10 @@ const MigrationPreflightRecordsSection = ({
                                   defaultValue: 'Skip',
                                 })}
                               </Button>
-                            </div>
+                            </SettingsRow>
                           )}
 
-                          <div className="flex flex-wrap items-center justify-end gap-2">
+                          <SettingsRow className="justify-end">
                             {hasDiffs && (
                               <Button
                                 id={`amp-toggle-diffs-button-${recordId}`}
@@ -586,14 +587,14 @@ const MigrationPreflightRecordsSection = ({
                                   })}
                                 </Button>
                               )}
-                          </div>
+                          </SettingsRow>
                         </div>
                       </TableCell>
                     </TableRow>
 
                     {hasDiffs && isDiffsExpanded && (
                       <TableRow className="bg-muted/30">
-                        <TableCell colSpan={4} className="p-3">
+                        <TableCell colSpan={4}>
                           <div className="overflow-x-auto rounded-md border border-border bg-[rgb(var(--color-card))]">
                             <Table>
                               <TableHeader>
@@ -729,7 +730,7 @@ const MigrationPreflightRecordsSection = ({
           </Table>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-toolbar text-xs text-muted-foreground">
           <span>
             {t('importExport.migration.preflight.records.showingCount', {
               defaultValue: 'Showing {{shown}} of {{total}}',
@@ -765,23 +766,18 @@ const MigrationPreflightRecordsSection = ({
   };
 
   return (
-    <div className="space-y-3" data-testid="amp-preflight-reconciliation-preview">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h4 className="text-sm font-medium text-foreground">
-            {t('importExport.migration.preflight.records.title', {
-              defaultValue: 'Reconciliation preview',
-            })}
-          </h4>
-          <p className="text-xs text-muted-foreground">
-            {t('importExport.migration.preflight.records.description', {
-              defaultValue:
-                'Inspect each staged record by planned outcome, resolve conflicts, and choose per-field overrides before running the migration.',
-            })}
-          </p>
-        </div>
+    <div data-testid="amp-preflight-reconciliation-preview">
+      <SettingsPart
+        title={t('importExport.migration.preflight.records.title', {
+          defaultValue: 'Reconciliation preview',
+        })}
+        help={t('importExport.migration.preflight.records.description', {
+          defaultValue:
+            'Inspect each staged record by planned outcome, resolve conflicts, and choose per-field overrides before running the migration.',
+        })}
+      >
         {entityTypes.length > 1 && (
-          <div className="w-full sm:w-56">
+          <SettingsRow>
             <CustomSelect
               id="amp-preflight-entity-filter"
               size="sm"
@@ -792,50 +788,50 @@ const MigrationPreflightRecordsSection = ({
                 defaultValue: 'All entities',
               })}
             />
-          </div>
+          </SettingsRow>
         )}
-      </div>
 
-      {mutationError && (
-        <Alert variant="destructive">
-          <AlertDescription>{migrationDisplayErrorMessage(mutationError, t)}</AlertDescription>
-        </Alert>
-      )}
-      {loadError && (
-        <Alert variant="destructive">
-          <AlertDescription>{migrationDisplayErrorMessage(loadError, t)}</AlertDescription>
-        </Alert>
-      )}
+        {mutationError && (
+          <Alert variant="destructive">
+            <AlertDescription>{migrationDisplayErrorMessage(mutationError, t)}</AlertDescription>
+          </Alert>
+        )}
+        {loadError && (
+          <Alert variant="destructive">
+            <AlertDescription>{migrationDisplayErrorMessage(loadError, t)}</AlertDescription>
+          </Alert>
+        )}
 
-      <Tabs value={activeOutcome} onValueChange={handleTabChange}>
-        <TabsList className="flex-wrap">
-          {OUTCOME_TAB_ORDER.map((outcome) => {
-            const count = outcomeCounts[outcome];
-            return (
-              <TabsTrigger
-                key={outcome}
-                id={`amp-preflight-tab-${outcome}`}
-                value={outcome}
-                className="flex items-center gap-2 text-sm"
-              >
-                <span>{migrationOutcomeLabel(outcome, t)}</span>
-                <Badge
-                  variant={outcome === 'conflict' && count > 0 ? 'error' : 'default-muted'}
-                  size="sm"
+        <Tabs value={activeOutcome} onValueChange={handleTabChange}>
+          <TabsList className="flex-wrap">
+            {OUTCOME_TAB_ORDER.map((outcome) => {
+              const count = outcomeCounts[outcome];
+              return (
+                <TabsTrigger
+                  key={outcome}
+                  id={`amp-preflight-tab-${outcome}`}
+                  value={outcome}
+                  className="flex items-center gap-2 text-sm"
                 >
-                  {count}
-                </Badge>
-              </TabsTrigger>
-            );
-          })}
-        </TabsList>
+                  <span>{migrationOutcomeLabel(outcome, t)}</span>
+                  <Badge
+                    variant={outcome === 'conflict' && count > 0 ? 'error' : 'default-muted'}
+                    size="sm"
+                  >
+                    {count}
+                  </Badge>
+                </TabsTrigger>
+              );
+            })}
+          </TabsList>
 
-        {OUTCOME_TAB_ORDER.map((outcome) => (
-          <TabsContent key={outcome} value={outcome} className="pt-4">
-            {activeOutcome === outcome && renderRecordsTable()}
-          </TabsContent>
-        ))}
-      </Tabs>
+          {OUTCOME_TAB_ORDER.map((outcome) => (
+            <TabsContent key={outcome} value={outcome} className="pt-field">
+              {activeOutcome === outcome && renderRecordsTable()}
+            </TabsContent>
+          ))}
+        </Tabs>
+      </SettingsPart>
     </div>
   );
 };

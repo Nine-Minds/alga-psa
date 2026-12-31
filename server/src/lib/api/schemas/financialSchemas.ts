@@ -177,6 +177,7 @@ export const creditTrackingResponseSchema = creditTrackingBaseSchema.merge(baseE
 
 export const creditListQuerySchema = paginationQuerySchema.merge(baseFilterSchema).extend({
   client_id: uuidSchema.optional(),
+  invoice_id: uuidSchema.optional().describe('List credits available for this invoice'),
   include_expired: booleanTransform.prefault("false"),
   expiring_soon: booleanTransform.optional(),
   has_remaining: booleanTransform.optional()

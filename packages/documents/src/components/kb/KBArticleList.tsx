@@ -2,6 +2,7 @@
 
 import React, { useState, useCallback, useRef } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -25,7 +26,6 @@ import {
   useFormatArticleType,
 } from '@alga-psa/ui/hooks/useKnowledgeBaseEnumOptions';
 import {
-  Plus,
   MoreVertical,
   Pencil,
   Send,
@@ -134,7 +134,7 @@ export default function KBArticleList({
         return t('list.clientScope.none', { defaultValue: 'No client' });
       }
       if (clients.length === 1) {
-        return clients[0].client_name || t('list.clientScope.oneClient', { defaultValue: '1 client' });
+        return clients[0].client_name || t('list.clientScope.oneClient', { defaultValue: '1 selected client' });
       }
       return t('list.clientScope.clientCount', { count: clients.length, defaultValue: '{{count}} clients' });
     },
@@ -343,17 +343,7 @@ export default function KBArticleList({
   }
 
   return (
-    <div className="space-y-4">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="text-lg font-medium">{t('list.title', { defaultValue: 'Knowledge Base Articles' })}</h3>
-          <p className="text-sm text-muted-foreground">
-            {t('list.countSummary', { defaultValue: '{{count}} article(s)', count: total })}
-          </p>
-        </div>
-      </div>
-
+    <div className="space-y-block">
       {/* Table */}
       {articles.length === 0 ? (
         <Card>
@@ -361,10 +351,7 @@ export default function KBArticleList({
             <BookOpen className="w-12 h-12 mx-auto mb-4 text-muted-foreground opacity-50" />
             <p className="text-muted-foreground mb-4">{t('list.empty', { defaultValue: 'No articles found' })}</p>
             {onCreateNew && (
-              <Button id="kb-list-create-empty" onClick={onCreateNew} variant="outline">
-                <Plus className="w-4 h-4 mr-2" />
-                {t('list.createFirst', { defaultValue: 'Create Your First Article' })}
-              </Button>
+              <CreateButton id="kb-list-create-empty" onClick={onCreateNew} variant="outline" label={t('page.actions.newArticle', { defaultValue: 'New article' })} />
             )}
           </CardContent>
         </Card>
@@ -504,7 +491,7 @@ export default function KBArticleList({
                         {article.status === 'draft' && onSubmitForReview && (
                           <DropdownMenuItem onClick={() => onSubmitForReview(article)}>
                             <Send className="w-4 h-4 mr-2" />
-                            {t('list.actions.submitForReview', { defaultValue: 'Submit for Review' })}
+                            {t('list.actions.submitForReview', { defaultValue: 'Submit for review' })}
                           </DropdownMenuItem>
                         )}
                         {(article.status === 'draft' || article.status === 'review') && onPublish && (
@@ -574,7 +561,7 @@ export default function KBArticleList({
               defaultValue: 'Archive {{count}} article(s)',
               count: articlesToArchive.length,
             })
-          : t('list.dialogs.archive.title', { defaultValue: 'Archive Article' })}
+          : t('list.dialogs.archive.title', { defaultValue: 'Archive article' })}
         message={articlesToArchive.length > 1
           ? t('list.dialogs.archive.messageMultiple', {
               defaultValue: 'Are you sure you want to archive {{count}} article(s)? This will remove them from client visibility.',
@@ -603,7 +590,7 @@ export default function KBArticleList({
               defaultValue: 'Delete {{count}} article(s)',
               count: articlesToDelete.length,
             })
-          : t('list.dialogs.delete.title', { defaultValue: 'Delete Article' })}
+          : t('list.dialogs.delete.title', { defaultValue: 'Delete article' })}
         message={`${articlesToDelete.length > 1
           ? t('list.dialogs.delete.messageMultiple', {
               defaultValue:

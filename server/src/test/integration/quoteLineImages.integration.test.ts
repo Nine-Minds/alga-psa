@@ -615,7 +615,7 @@ it('the tenant export leaves out product files, including a picture kept after i
   const listed = await quoteWithPicture();
   const orphan = await quoteWithPicture();
   await docs.deleteDocument(orphan.documentId, staffId);
-  const { exportWorkspaceRecords } = await import('../../lib/migrations/workspaceExport');
+  const { exportWorkspaceRecords } = await import('@alga-psa/jobs/lib/migrations/workspaceExport');
   const rows: any = {};
   await db.transaction((trx) => exportWorkspaceRecords(trx, ref.tenant, rows));
   const exported = JSON.stringify([rows.documents, rows.files, rows.document_links]);

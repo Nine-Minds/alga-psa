@@ -24,6 +24,13 @@ describe('recipientsForAudience', () => {
     const dup = { ...p, customerUsers: [r('customer_user', 'cu1'), r('customer_user', 'cu1')] };
     expect(recipientsForAudience('organization_private', dup)).toHaveLength(1);
   });
+  it('contact group members follow the requester: last in a requester thread, once, and nowhere else', () => {
+    const shared = { ...p, groupMembers: [r('requester_contact', 'ann'), r('requester_contact', 'req1')] };
+    expect(recipientsForAudience('requester', shared).map((x) => x.principalId)).toEqual(['req1', 'cu1', 'msp1', 'team1', 'ann']);
+    for (const audience of ['shared_it', 'organization_private'] as const) {
+      expect(recipientsForAudience(audience, shared)).toEqual(recipientsForAudience(audience, p));
+    }
+  });
   it('unknown audience fails closed', () => {
     expect(recipientsForAudience('bogus' as any, p)).toEqual([]);
   });

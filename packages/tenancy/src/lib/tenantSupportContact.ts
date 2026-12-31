@@ -44,6 +44,7 @@ export async function fetchTenantDefaultCompanyLocationRow(
       'cl.city',
       'cl.state_province',
       'cl.postal_code',
+      'cl.country_code',
       'cl.country_name',
       'cl.is_active'
     )

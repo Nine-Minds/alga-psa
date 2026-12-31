@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { extractMentionUserIds } from '@alga-psa/shared/lib/mentionUserIds';
 
 /**
  * Unit Tests: extractMentionUserIds
@@ -7,66 +8,6 @@ import { describe, it, expect } from 'vitest';
  * which is the format used by both web and mobile editors.
  * Also covers ProseMirror format and nested block structures.
  */
-
-// Inline copy of the function from internalNotificationSubscriber.ts
-// to test in isolation without importing the full subscriber.
-function extractMentionUserIds(content: any): string[] {
-  if (!content) return [];
-
-  const userIds: string[] = [];
-
-  try {
-    // Parse content if it's a string
-    const parsed = typeof content === 'string' ? JSON.parse(content) : content;
-
-    // Handle ProseMirror doc wrapper: { type: 'doc', content: [...] }
-    const blocks = parsed?.type === 'doc' && Array.isArray(parsed.content)
-      ? parsed.content
-      : Array.isArray(parsed) ? parsed : [];
-
-    // Recursively traverse blocks to find mention inline content
-    function traverseBlocks(blockList: any[]): void {
-      for (const block of blockList) {
-        if (!block || typeof block !== 'object') continue;
-
-        // Check inline content array (BlockNote format)
-        if (block.content && Array.isArray(block.content)) {
-          for (const inlineContent of block.content) {
-            if (inlineContent?.type === 'mention') {
-              // BlockNote format: props.userId
-              const userId = inlineContent.props?.userId
-                // ProseMirror format: attrs.userId or attrs.id
-                || inlineContent.attrs?.userId
-                || inlineContent.attrs?.id;
-              if (userId) {
-                userIds.push(userId);
-              }
-            }
-          }
-        }
-
-        // Check ProseMirror node-level mentions (mention as a node, not inline content)
-        if (block.type === 'mention') {
-          const userId = block.props?.userId || block.attrs?.userId || block.attrs?.id;
-          if (userId) {
-            userIds.push(userId);
-          }
-        }
-
-        // Recurse into children (BlockNote nested blocks)
-        if (block.children && Array.isArray(block.children)) {
-          traverseBlocks(block.children);
-        }
-      }
-    }
-
-    traverseBlocks(blocks);
-  } catch (error) {
-    // Parsing error — return empty
-  }
-
-  return Array.from(new Set(userIds));
-}
 
 describe('extractMentionUserIds', () => {
   it('should extract userId from BlockNote mention inline content', () => {

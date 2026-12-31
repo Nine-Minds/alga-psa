@@ -43,7 +43,7 @@ function makeTrx() {
   }) as any;
 }
 
-import { createHourBlockPurchaseInvoiceInternal } from '../src/actions/hourBlockActions';
+import { createHourBlockPurchaseInvoiceInternal } from '../src/services/hourBlockPurchaseInvoice';
 
 const baseInput = () => ({
   trx: makeTrx(),
@@ -69,15 +69,29 @@ describe('createHourBlockPurchaseInvoiceInternal invoice_date', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it('stores resolved terms only for purchases supplied with a billing identity', async () => {
+  it('stores the resolved payment term snapshot on an interactive purchase invoice', async () => {
     await createHourBlockPurchaseInvoiceInternal({ ...baseInput(), billingTerms: {
       billingProfileId: 'profile', paymentMethod: null, dueDate: '2026-11-01', source: 'profile',
       term: { id: 'net_14', name: 'Net 14', rule: { kind: 'days', days: 14 }, active: true },
     } });
-    expect(state.insertedInvoices[0]).toMatchObject({ due_date: '2026-11-01', payment_term_id: 'net_14' });
+    expect(state.insertedInvoices[0]).toMatchObject({
+      due_date: '2026-11-01',
+      due_date_overridden: false,
+      payment_term_id: 'net_14',
+      payment_term_name: 'Net 14',
+      payment_term_rule: { kind: 'days', days: 14 },
+      payment_term_source: 'profile',
+    });
+  });
+
+  it('keeps automated replenishment due on issue without a payment term snapshot', async () => {
     await createHourBlockPurchaseInvoiceInternal({ ...baseInput(), dueDate: '2026-10-18', createdBy: null });
-    expect(state.insertedInvoices[1]).not.toHaveProperty('payment_term_id');
-    expect(state.insertedInvoices[1].due_date).toBe(state.insertedInvoices[1].invoice_date);
+    const [invoice] = state.insertedInvoices;
+    expect(invoice).not.toHaveProperty('payment_term_id');
+    expect(invoice).not.toHaveProperty('payment_term_name');
+    expect(invoice).not.toHaveProperty('payment_term_rule');
+    expect(invoice).not.toHaveProperty('payment_term_source');
+    expect(invoice.due_date).toBe(invoice.invoice_date);
   });
 
   it('stamps an explicit invoiceDate as given', async () => {

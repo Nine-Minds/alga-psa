@@ -165,7 +165,7 @@ describe('ImapProviderForm', () => {
 
     it('loads the saved list and explains what empty means', () => {
       renderWithProviders(<ImapProviderForm {...defaultProps} provider={withTrusted(['mx.corp.example', 'mx2.corp.example']) as any} />);
-      expect(screen.getByLabelText(/Trusted Authentication-Results Servers/i)).toHaveValue('mx.corp.example, mx2.corp.example');
+      expect(screen.getByLabelText(/Trusted Authentication-Results servers/i)).toHaveValue('mx.corp.example, mx2.corp.example');
       expect(screen.getByText(/Leave empty and Authentication-Results headers on this mailbox are not trusted/)).toBeInTheDocument();
       expect(screen.getByText(/only DKIM-verified contact replies are credited, and internal-user attribution stays off/)).toBeInTheDocument();
       expect(screen.getByText(/strips or overrides inbound Authentication-Results headers/)).toBeInTheDocument();
@@ -184,7 +184,7 @@ describe('ImapProviderForm', () => {
       vi.mocked(emailProviderActions.updateEmailProvider).mockResolvedValue({ provider: pausedImapProvider } as any);
       const user = userEvent.setup();
       renderWithProviders(<ImapProviderForm {...defaultProps} provider={withTrusted(['mx.corp.example']) as any} />);
-      const field = screen.getByLabelText(/Trusted Authentication-Results Servers/i);
+      const field = screen.getByLabelText(/Trusted Authentication-Results servers/i);
       await user.clear(field);
       await user.type(field, 'MX.New.Example, mail.new.example');
       await user.click(screen.getByRole('button', { name: /update provider/i }));
@@ -201,7 +201,7 @@ describe('ImapProviderForm', () => {
     it('blocks submit on an implausible authserv-id', async () => {
       const user = userEvent.setup();
       renderWithProviders(<ImapProviderForm {...defaultProps} provider={withTrusted([]) as any} />);
-      await user.type(screen.getByLabelText(/Trusted Authentication-Results Servers/i), 'mx.example; dkim=pass');
+      await user.type(screen.getByLabelText(/Trusted Authentication-Results servers/i), 'mx.example; dkim=pass');
       await user.click(screen.getByRole('button', { name: /update provider/i }));
       expect(await screen.findByText(/single token with no spaces/)).toBeInTheDocument();
       expect(emailProviderActions.updateEmailProvider).not.toHaveBeenCalled();

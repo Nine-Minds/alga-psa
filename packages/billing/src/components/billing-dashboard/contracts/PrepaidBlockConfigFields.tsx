@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -91,14 +92,13 @@ export const PrepaidBlockConfigFields: React.FC<PrepaidBlockConfigFieldsProps> =
           <Label htmlFor={`${idPrefix}-hours`}>
             {t('prepaidBlock.fields.blockHours', { defaultValue: 'Block size (hours)' })}
           </Label>
-          <Input
+          <NumericInput
             id={`${idPrefix}-hours`}
-            type="text"
-            inputMode="decimal"
-            value={value.hours}
             disabled={disabled}
-            placeholder="40"
-            onChange={(e) => set({ hours: e.target.value.replace(/[^0-9.,]/g, '') })}
+            maxDecimals={6}
+            min={0}
+            value={textToNumber(value.hours)}
+            onChange={(hours) => set({ hours: numberToText(hours) })}
           />
           <p className="text-xs text-muted-foreground">
             {t('prepaidBlock.fields.blockHoursHelp', {
@@ -219,22 +219,20 @@ export const PrepaidBlockConfigFields: React.FC<PrepaidBlockConfigFieldsProps> =
             <Label htmlFor={`${idPrefix}-expiry-months`}>
               {t('prepaidBlock.fields.expiryMonths', { defaultValue: 'Expires after (months)' })}
             </Label>
-            <Input
+            <NumericInput
               id={`${idPrefix}-expiry-months`}
-              type="number"
-              min={1}
-              max={120}
-              value={value.expiryMonths}
               disabled={disabled}
               placeholder={t('prepaidBlock.fields.neverExpires', { defaultValue: 'Never expires' })}
-              onChange={(e) => {
-                const next = e.target.value;
+              maxDecimals={0}
+              min={1}
+              max={120}
+              value={textToNumber(value.expiryMonths)}
+              onChange={(months) =>
                 set({
-                  expiryMonths: next,
-                  triggerOnExpiry: next.trim() === '' ? false : value.triggerOnExpiry,
-                });
-              }}
-              onWheel={(e) => (e.target as HTMLInputElement).blur()}
+                  expiryMonths: numberToText(months),
+                  triggerOnExpiry: months === undefined ? false : value.triggerOnExpiry,
+                })
+              }
             />
             <p className="text-xs text-muted-foreground">
               {t('prepaidBlock.fields.expiryMonthsHelp', {
@@ -247,16 +245,15 @@ export const PrepaidBlockConfigFields: React.FC<PrepaidBlockConfigFieldsProps> =
             <Label htmlFor={`${idPrefix}-threshold`}>
               {t('prepaidBlock.fields.thresholdPercent', { defaultValue: 'Issue next block at usage (%)' })}
             </Label>
-            <Input
+            <NumericInput
               id={`${idPrefix}-threshold`}
-              type="number"
-              min={1}
-              max={99}
-              value={value.thresholdPercent}
               disabled={disabled}
               placeholder={t('prepaidBlock.fields.noThreshold', { defaultValue: 'No threshold' })}
-              onChange={(e) => set({ thresholdPercent: e.target.value })}
-              onWheel={(e) => (e.target as HTMLInputElement).blur()}
+              maxDecimals={0}
+              min={1}
+              max={99}
+              value={textToNumber(value.thresholdPercent)}
+              onChange={(percent) => set({ thresholdPercent: numberToText(percent) })}
             />
           </div>
         </div>

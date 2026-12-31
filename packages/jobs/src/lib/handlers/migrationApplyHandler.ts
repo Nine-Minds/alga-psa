@@ -1,3 +1,5 @@
+import { migrationTargetPolicies } from '../migrations/types';
+import { RECORDS_FAILED } from '../migrations/tenantImportAdmission';
 import { MigrationApplyInterruptedError, isMigrationConnectionInterruption } from '../migrations/apply/interruption';
 import type { Job } from 'pg-boss';
 import { tenantDb, runWithTenant, getConnection } from '@alga-psa/db';
@@ -42,20 +44,20 @@ export async function handleMigrationApplyJob(job: Job<MigrationApplyJobData>, o
 
   try {
     await runWithTenant(tenantId, async () => {
-      const knex = await getConnection(tenantId);
-      const target = await tenantDb(knex, tenantId).table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
+      const pool = await getConnection(tenantId);
+      const target = await tenantDb(pool, tenantId).table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
       const profile = parseRecordsImportProfile(target);
       if (profile) {
         if (!job.data.migrationQueuedAt) return;
         await applyRecordsImport({
-          knex, tenant: tenantId, migrationJobId, userId: target.owner_user_id, profile,
+          knex: pool, tenant: tenantId, migrationJobId, userId: target.owner_user_id, profile,
           runnerJobId: job.data.jobServiceId ?? job.id, queuedAt: job.data.migrationQueuedAt, signal: options.signal,
         });
         return;
       }
-      await withMigrationApplyLock(knex, tenantId, migrationJobId, async (knex) => {
-        // All work uses the lock-owning session, never the shared pool. Losing
-        // ownership also prevents progress, failure and terminal-state writes.
+      await withMigrationApplyLock(pool, tenantId, migrationJobId, async (knex) => {
+        // The lock-owning session performs every domain and state write.
+        // Only durable registration of pending file uploads uses the pool.
         const db = tenantDb(knex, tenantId);
 
         const migrationJob = await db
@@ -103,9 +105,12 @@ export async function handleMigrationApplyJob(job: Job<MigrationApplyJobData>, o
             .where({ migration_job_id: migrationJobId })
             .update({ state: 'pending', applied_count: 0, skipped_count: 0, failed_count: 0 });
 
-          const applier = new MigrationDomainApplier(knex, tenantId, options.signal);
+          const applier = new MigrationDomainApplier(knex, tenantId, options.signal, pool);
           const result = await applier.applyJob(migrationJobId, userId);
 
+          if (result.failed && !result.cancelled && migrationTargetPolicies(migrationJob)?.transfer) {
+            throw new Error(`${RECORDS_FAILED} Review failed record outcomes and resume with the same package.`);
+          }
           const terminalState = result.cancelled
             ? 'cancelled'
             : result.failed > 0

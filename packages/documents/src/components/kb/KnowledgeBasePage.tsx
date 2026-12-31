@@ -3,13 +3,13 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Tabs, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
+import { ListPage, ListPageActions, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import {
   BookOpen,
   Clock,
-  Plus,
   Download,
 } from 'lucide-react';
 import KBArticleList from './KBArticleList';
@@ -40,6 +40,7 @@ interface KnowledgeBasePageProps {
 
 export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantEnabled = false }: KnowledgeBasePageProps) {
   const { t } = useTranslation('msp/knowledge-base');
+  const { t: tCommon } = useTranslation('common');
   const tRef = useRef(t);
   tRef.current = t;
   const router = useRouter();
@@ -82,7 +83,6 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
     router.push(`${pathname}${qs ? `?${qs}` : ''}`, { scroll: false });
   }, [router, pathname, searchParams]);
 
-  // Fetch articles when filters, page, pageSize, or listKey change
   const fetchArticles = useCallback(async () => {
     setIsLoadingArticles(true);
     try {
@@ -114,9 +114,12 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
     }
   }, [currentPage, pageSize, filters]);
 
+  const isEditorOpen = Boolean(editingArticleId && userId);
+
+  // Closing the editor refetches the list, whichever link or button closed it.
   useEffect(() => {
-    fetchArticles();
-  }, [fetchArticles, listKey]);
+    if (!isEditorOpen) void fetchArticles();
+  }, [fetchArticles, listKey, isEditorOpen]);
 
   useEffect(() => {
     let isMounted = true;
@@ -165,7 +168,9 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
         if (user?.user_id) {
           setUserId(user.user_id);
           const nameParts = [user.first_name, user.last_name].filter(Boolean);
-          setUserName(nameParts.join(' ').trim() || user.email || 'User');
+          setUserName(nameParts.join(' ').trim() || user.email || tCommon('documents.fallbackUserName', {
+            defaultValue: 'User',
+          }));
           setTenantId(user.tenant ?? '');
         } else {
           setUserLoadError(t('page.feedback.userLoadError', { defaultValue: 'Failed to load user. Article editing is unavailable.' }));
@@ -189,7 +194,7 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
   const handleCreateNew = useCallback(async () => {
     try {
       const result = await createArticle({
-        title: t('page.newArticleTitle', { defaultValue: 'New Article' }),
+        title: t('page.newArticleTitle', { defaultValue: 'New article' }),
         articleType: 'how_to',
         audience: 'internal',
       });
@@ -212,7 +217,6 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
 
   const handleBack = useCallback(() => {
     router.push(KB_BASE_PATH);
-    setListKey((k) => k + 1);
   }, [router]);
 
   const handleClearFilters = useCallback(() => {
@@ -220,7 +224,7 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
   }, []);
 
   // Render editor if article is selected
-  if (editingArticleId && userId) {
+  if (editingArticleId && isEditorOpen) {
     return (
       <div className="p-6">
         <KBArticleEditor
@@ -237,61 +241,50 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
   }
 
   return (
-    <div className="p-6">
+    <ListPage>
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-3">
-          <BookOpen className="w-8 h-8 text-primary" />
-          <div>
-            <h1 className="text-2xl font-bold">
-              {t('page.title', { defaultValue: 'Knowledge Base' })}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {t('page.subtitle', { defaultValue: 'Create and manage knowledge base articles' })}
-            </p>
-          </div>
-        </div>
-        {activeTab === 'articles' && (
-          <div className="flex items-center gap-2">
-            <Button
-              id="kb-import-articles"
-              variant="outline"
-              onClick={() => setImportDialogOpen(true)}
-              disabled={!userId}
-            >
-              <Download className="w-4 h-4 mr-2" />
-              {t('page.actions.import', { defaultValue: 'Import' })}
-            </Button>
-            <Button id="kb-new-article" onClick={handleCreateNew} disabled={!userId}>
-              <Plus className="w-4 h-4 mr-2" />
-              {t('page.actions.newArticle', { defaultValue: 'New Article' })}
-            </Button>
-          </div>
+      <ListPageHeading
+        title={t('page.title', { defaultValue: 'Knowledge base' })}
+        summary={activeTab === 'articles' && t('list.countSummary', { defaultValue: '{{count}} article(s)', count: total })}
+        actions={activeTab === 'articles' && (
+          <ListPageActions
+            id="kb-page"
+            secondary={[{
+              id: 'kb-import-articles',
+              label: t('page.actions.import', { defaultValue: 'Import' }),
+              icon: Download,
+              onSelect: () => setImportDialogOpen(true),
+              disabled: !userId,
+            }]}
+            primary={
+              <CreateButton id="kb-new-article" onClick={handleCreateNew} disabled={!userId} label={t('page.actions.newArticle', { defaultValue: 'New article' })} />
+            }
+          />
         )}
-      </div>
+      />
 
       {userLoadError && (
-        <div className="mb-4 p-3 rounded-md bg-destructive/10 text-destructive text-sm">
+        <div className="mb-block p-tile rounded-md bg-destructive/10 text-destructive text-sm">
           {userLoadError}
         </div>
       )}
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={handleTabChange}>
-        <TabsList className="mb-4">
+        <TabsList className="mb-head">
           <TabsTrigger value="articles">
             <BookOpen className="w-4 h-4 mr-2" />
             {t('page.tabs.articles', { defaultValue: 'Articles' })}
           </TabsTrigger>
           <TabsTrigger value="review">
             <Clock className="w-4 h-4 mr-2" />
-            {t('page.tabs.reviewDashboard', { defaultValue: 'Review Dashboard' })}
+            {t('page.tabs.reviewDashboard', { defaultValue: 'Review dashboard' })}
           </TabsTrigger>
         </TabsList>
       </Tabs>
 
       {activeTab === 'articles' && (
-        <div className="flex gap-6">
+        <div className="flex gap-block">
           {/* Filters Sidebar */}
           <div className="w-64 flex-shrink-0">
             <KBArticleFilters
@@ -338,6 +331,6 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
         onClose={() => setImportDialogOpen(false)}
         onImportComplete={() => setListKey((k) => k + 1)}
       />
-    </div>
+    </ListPage>
   );
 }

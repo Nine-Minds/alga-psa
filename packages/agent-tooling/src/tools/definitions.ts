@@ -51,7 +51,7 @@ export const MCP_SERVER_INSTRUCTIONS =
   'To attach a file the user provided to a ticket, project task, client, contact, asset or product, use attach_file: ' +
   'pass the user\'s attachment as `file` (ChatGPT) or give an https `url`. ' +
   'A `url` must be on the workspace\'s allowed download hosts; if it is refused (FETCH_HOST_NOT_ALLOWED), ' +
-  'tell the user that a workspace admin can add that host under Settings > MCP Server, and do not retry with other URLs. ' +
+  'tell the user that a workspace admin can add that host under Settings > MCP server, and do not retry with other URLs. ' +
   'Never ask the user for an API key. ' +
   'Never base64-encode a file you did not author yourself; content_base64 is only for small text you wrote. ' +
   'call_api_endpoint cannot send multipart/form-data, so do not use it to upload files. ' +
@@ -202,7 +202,7 @@ export function buildMetaToolDefinitions(options: BuildMetaToolOptions): MetaToo
         '`url` (an https link the server downloads, preferred for any other file; it must be on the workspace\'s allowed download hosts), or ' +
         '`content_base64` (only small content you wrote yourself; never base64 a user-provided file). ' +
         '`file_name` is required with content_base64 and otherwise defaults from the file or URL. ' +
-        'If a url is refused with FETCH_HOST_NOT_ALLOWED, tell the user a workspace admin can add that host under Settings > MCP Server > Allowed download hosts; do not retry with other URLs and never ask for an API key. ' +
+        'If a url is refused with FETCH_HOST_NOT_ALLOWED, tell the user a workspace admin can add that host under Settings > MCP server > Allowed download hosts; do not retry with other URLs and never ask for an API key. ' +
         'The file is internal-only unless you set `is_client_visible: true`, which only the user can ask for. ' +
         'Call once per file. If the file did not arrive (missing or not a download link), ask the user to re-attach it from ChatGPT web or desktop.',
       inputSchema: {

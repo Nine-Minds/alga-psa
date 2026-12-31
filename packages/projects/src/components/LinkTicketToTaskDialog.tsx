@@ -159,13 +159,13 @@ export default function LinkTicketToTaskDialog({
         id="link-ticket-to-task-button"
         onClick={() => setOpen(true)}
         icon={<Link />}
-        label={t('dialogs.linkTicketToTask.button', 'Link to Task')}
+        label={t('dialogs.linkTicketToTask.button', 'Link to task')}
       />
 
       <Dialog
         isOpen={open}
         onClose={() => setOpen(false)}
-        title={t('dialogs.linkTicketToTask.title', 'Link Ticket to Task')}
+        title={t('dialogs.linkTicketToTask.title', 'Link ticket to task')}
         className="max-w-lg"
       >
         <div className="space-y-4">

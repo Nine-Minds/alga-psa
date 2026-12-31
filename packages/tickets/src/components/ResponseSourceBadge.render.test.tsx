@@ -7,8 +7,8 @@ import ResponseSourceBadge from './ResponseSourceBadge';
 import { getCommentResponseSource } from '../lib/responseSource';
 
 const labels = {
-  clientPortal: 'Received via Client Portal',
-  inboundEmail: 'Received via Inbound Email',
+  clientPortal: 'Received via client portal',
+  inboundEmail: 'Received via inbound email',
 };
 
 function renderIndicatorForComment(comment: IComment): string {
@@ -29,7 +29,7 @@ describe('per-comment response source badge rendering contract', () => {
       metadata: { responseSource: COMMENT_RESPONSE_SOURCES.CLIENT_PORTAL },
     } as IComment);
 
-    expect(html).toContain('Received via Client Portal');
+    expect(html).toContain('Received via client portal');
   });
 
   it('T012: renders inbound_email badge on an email-sourced comment', () => {
@@ -38,7 +38,7 @@ describe('per-comment response source badge rendering contract', () => {
       metadata: { responseSource: COMMENT_RESPONSE_SOURCES.INBOUND_EMAIL },
     } as IComment);
 
-    expect(html).toContain('Received via Inbound Email');
+    expect(html).toContain('Received via inbound email');
   });
 
   it('T013: renders client_portal badge via legacy fallback (client with user_id)', () => {
@@ -47,7 +47,7 @@ describe('per-comment response source badge rendering contract', () => {
       user_id: 'portal-user-1',
     } as IComment);
 
-    expect(html).toContain('Received via Client Portal');
+    expect(html).toContain('Received via client portal');
   });
 
   it('T014: renders inbound_email badge via legacy fallback (metadata.email present)', () => {
@@ -56,7 +56,7 @@ describe('per-comment response source badge rendering contract', () => {
       metadata: { email: { messageId: 'legacy-email' } },
     } as IComment);
 
-    expect(html).toContain('Received via Inbound Email');
+    expect(html).toContain('Received via inbound email');
   });
 
   it('T015: hides badge when source is unresolved (internal comment)', () => {
@@ -75,7 +75,7 @@ describe('per-comment response source badge rendering contract', () => {
     } as IComment;
 
     const html = renderIndicatorForComment(comment);
-    expect(html).toContain('Received via Client Portal');
+    expect(html).toContain('Received via client portal');
   });
 
   it('T022: new inbound email comment renders inbound_email badge immediately', () => {
@@ -87,6 +87,6 @@ describe('per-comment response source badge rendering contract', () => {
     } as IComment;
 
     const html = renderIndicatorForComment(comment);
-    expect(html).toContain('Received via Inbound Email');
+    expect(html).toContain('Received via inbound email');
   });
 });

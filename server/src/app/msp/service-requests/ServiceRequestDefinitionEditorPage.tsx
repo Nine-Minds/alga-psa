@@ -34,6 +34,7 @@ import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Card } from '@alga-psa/ui/components/Card';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import MspTicketDetailsContainerClient from '@alga-psa/msp-composition/tickets/MspTicketDetailsContainerClient';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -74,6 +75,7 @@ import { calculateItilPriority, ItilLabels } from '@alga-psa/tickets/lib/itilUti
 import type { IBoard, IPriority, ITicketCategory, ITicketStatus, IUser } from '@alga-psa/types';
 import { getSurveyTicketSummary } from '@alga-psa/surveys/actions/survey-actions/surveyDashboardActions';
 import { TemplateTokenInput } from '@alga-psa/ui/components/TemplateTokenInput';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import {
   buildTicketRoutingExecutionConfig,
   getServiceRequestDraftLifecycleLabel,
@@ -354,7 +356,7 @@ export default function ServiceRequestDefinitionEditorPage() {
     description: '',
     icon: '',
     categoryId: '',
-    sortOrder: '0',
+    sortOrder: 0,
   });
   const [formBehaviorProviderInput, setFormBehaviorProviderInput] = useState('basic');
   // Unsaved edits to the Advanced (JSON) panel; null shows the saved config. Saved only by
@@ -648,7 +650,7 @@ export default function ServiceRequestDefinitionEditorPage() {
       description: data.basics.description ?? '',
       icon: data.basics.icon ?? '',
       categoryId: data.basics.categoryId ?? '',
-      sortOrder: String(data.basics.sortOrder ?? 0),
+      sortOrder: data.basics.sortOrder ?? 0,
     });
   }, [data]);
 
@@ -837,7 +839,7 @@ export default function ServiceRequestDefinitionEditorPage() {
         icon: basicsInput.icon.trim().length > 0 ? basicsInput.icon : null,
         categoryId:
           basicsInput.categoryId.trim().length > 0 ? basicsInput.categoryId : null,
-        sortOrder: Number.parseInt(basicsInput.sortOrder, 10) || 0,
+        sortOrder: basicsInput.sortOrder,
       });
     } catch (error) {
       console.error('Save all: basics failed', error);
@@ -923,86 +925,84 @@ export default function ServiceRequestDefinitionEditorPage() {
 
   return (
     <div className="p-6 space-y-4">
-      <div>
-        <div className="mb-3">
-          <BackNav href="/msp/service-requests">{t('editor.backNav')}</BackNav>
-        </div>
-        <h1 className="text-2xl font-semibold">{data.basics.name}</h1>
-        <p className="text-sm text-[rgb(var(--color-text-600))]">
-          {t('editor.currentState', { state: draftLifecycleLabel })}
-        </p>
-        <div className="mt-3 flex gap-2">
-          <Button
-            id="service-request-editor-save-draft"
-            variant="outline"
-            onClick={async () => {
-              if (data.lifecycleState === 'published') {
-                try {
-                  await saveServiceRequestDefinitionDraftAction(data.definitionId);
-                  toast.success(t('messages.success.draftSaved'));
-                } catch (error) {
-                  console.error('Failed to create draft', error);
-                  toast.error(t('messages.error.saveDraftFailed'));
-                }
-                return;
-              }
-              try {
-                await handleSaveAll();
-              } catch (error) {
-                console.error('Failed to save draft', error);
-                toast.error(t('messages.error.saveDraftFailed'));
-              }
-            }}
-          >
-            {data.lifecycleState === 'published' ? t('editor.createDraft') : t('editor.saveDraft')}
-          </Button>
-          <Button
-            id="service-request-editor-publish"
-            disabled={isPublishing}
-            onClick={async () => {
-              console.log('[publish] clicked', { definitionId: data.definitionId });
-              setIsPublishing(true);
-              try {
-                const preCheck = await validateServiceRequestDefinitionForPublishAction(data.definitionId);
-                const preCheckErrors = preCheck.errors ?? [];
-                console.log('[publish] pre-check result', preCheck);
-                setValidationErrors(preCheckErrors);
-                if (preCheckErrors.length > 0) {
-                  toast.error(
-                    t('messages.error.publishBlockedByValidation', { count: preCheckErrors.length })
-                  );
+      <PageHeader
+        back={<BackNav href="/msp/service-requests" backTo="serviceRequests" />}
+        title={data.basics.name}
+        subtitle={t('editor.currentState', { state: draftLifecycleLabel })}
+        actions={
+          <>
+            <Button
+              id="service-request-editor-delete"
+              variant="outline"
+              className="text-[rgb(var(--color-destructive))]"
+              onClick={() => setIsDeleteDialogOpen(true)}
+            >
+              <Trash2 className="mr-2 h-4 w-4" />
+              {t('editor.delete')}
+            </Button>
+            <Button
+              id="service-request-editor-save-draft"
+              variant="outline"
+              onClick={async () => {
+                if (data.lifecycleState === 'published') {
+                  try {
+                    await saveServiceRequestDefinitionDraftAction(data.definitionId);
+                    toast.success(t('messages.success.draftSaved'));
+                  } catch (error) {
+                    console.error('Failed to create draft', error);
+                    toast.error(t('messages.error.saveDraftFailed'));
+                  }
                   return;
                 }
+                try {
+                  await handleSaveAll();
+                } catch (error) {
+                  console.error('Failed to save draft', error);
+                  toast.error(t('messages.error.saveDraftFailed'));
+                }
+              }}
+            >
+              {data.lifecycleState === 'published' ? t('editor.createDraft') : t('editor.saveDraft')}
+            </Button>
+            <Button
+              id="service-request-editor-publish"
+              disabled={isPublishing}
+              onClick={async () => {
+                console.log('[publish] clicked', { definitionId: data.definitionId });
+                setIsPublishing(true);
+                try {
+                  const preCheck = await validateServiceRequestDefinitionForPublishAction(data.definitionId);
+                  const preCheckErrors = preCheck.errors ?? [];
+                  console.log('[publish] pre-check result', preCheck);
+                  setValidationErrors(preCheckErrors);
+                  if (preCheckErrors.length > 0) {
+                    toast.error(
+                      t('messages.error.publishBlockedByValidation', { count: preCheckErrors.length })
+                    );
+                    return;
+                  }
 
-                const published = await publishServiceRequestDefinitionAction(data.definitionId);
-                console.log('[publish] server action returned', published);
-                toast.success(t('messages.success.definitionPublished'), { duration: 4000 });
-                await reloadDefinitionEditorState(data.definitionId, true);
-              } catch (error) {
-                console.error('[publish] failed', error);
-                const rawMessage = error instanceof Error ? error.message : '';
-                const friendlyMessage = rawMessage.startsWith('Publish validation failed:')
-                  ? t('messages.error.publishBlockedByValidation', { count: validationErrors.length || 1 })
-                  : rawMessage || t('messages.error.publishFailed');
-                toast.error(friendlyMessage, { duration: 5000 });
-              } finally {
-                setIsPublishing(false);
-              }
-            }}
-          >
-            {isPublishing ? t('editor.publishing') : t('editor.publish')}
-          </Button>
-          <Button
-            id="service-request-editor-delete"
-            variant="outline"
-            className="text-[rgb(var(--color-destructive))]"
-            onClick={() => setIsDeleteDialogOpen(true)}
-          >
-            <Trash2 className="mr-2 h-4 w-4" />
-            {t('editor.delete')}
-          </Button>
-        </div>
-      </div>
+                  const published = await publishServiceRequestDefinitionAction(data.definitionId);
+                  console.log('[publish] server action returned', published);
+                  toast.success(t('messages.success.definitionPublished'), { duration: 4000 });
+                  await reloadDefinitionEditorState(data.definitionId, true);
+                } catch (error) {
+                  console.error('[publish] failed', error);
+                  const rawMessage = error instanceof Error ? error.message : '';
+                  const friendlyMessage = rawMessage.startsWith('Publish validation failed:')
+                    ? t('messages.error.publishBlockedByValidation', { count: validationErrors.length || 1 })
+                    : rawMessage || t('messages.error.publishFailed');
+                  toast.error(friendlyMessage, { duration: 5000 });
+                } finally {
+                  setIsPublishing(false);
+                }
+              }}
+            >
+              {isPublishing ? t('editor.publishing') : t('editor.publish')}
+            </Button>
+          </>
+        }
+      />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
@@ -1067,18 +1067,13 @@ export default function ServiceRequestDefinitionEditorPage() {
               }))
             }
           />
-          <Input
+          <NumericInput
             id="service-request-basics-sort-order"
             label={t('editor.basics.sortOrder')}
             containerClassName="mb-0"
-            type="number"
+            maxDecimals={0}
             value={basicsInput.sortOrder}
-            onChange={(event) =>
-              setBasicsInput((previous) => ({
-                ...previous,
-                sortOrder: event.target.value,
-              }))
-            }
+            onChange={(sortOrder) => setBasicsInput((previous) => ({ ...previous, sortOrder: sortOrder ?? 0 }))}
           />
         </div>
         <div>
@@ -1097,7 +1092,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                     basicsInput.categoryId.trim().length > 0
                       ? basicsInput.categoryId
                       : null,
-                  sortOrder: Number.parseInt(basicsInput.sortOrder, 10) || 0,
+                  sortOrder: basicsInput.sortOrder,
                 });
                 await reloadDefinitionEditorState(data.definitionId);
                 toast.success(t('messages.success.basicsUpdated'));
@@ -1118,7 +1113,7 @@ export default function ServiceRequestDefinitionEditorPage() {
         <div className="flex gap-2">
           <input
             id="service-request-linked-service-search"
-            className="border rounded px-3 py-2 text-sm flex-1"
+            className="border rounded px-3 h-control text-sm flex-1"
             placeholder={t('editor.linkage.searchPlaceholder')}
             value={linkedServiceQuery}
             onChange={(event) => setLinkedServiceQuery(event.target.value)}

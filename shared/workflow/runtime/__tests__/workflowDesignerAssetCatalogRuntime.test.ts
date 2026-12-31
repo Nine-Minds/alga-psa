@@ -48,7 +48,7 @@ describe('workflow designer asset catalog grouping from runtime registrations', 
   it('offers the condition inputs and the grouped outputs a monthly-patch workflow is built from', () => {
     const action = catalog().find((entry) => entry.groupKey === 'asset')?.actions[0];
 
-    expect(action).toMatchObject({ id: 'assets.find', label: 'Find Assets' });
+    expect(action).toMatchObject({ id: 'assets.find', label: 'Find assets' });
     expect(action?.inputFieldNames).toEqual(
       ['asset_type', 'client_id', 'conditions', 'include_out_of_service', 'limit', 'on_not_found', 'rmm_managed']
     );

@@ -661,67 +661,47 @@ describe('ITIL create writers (integration)', () => {
     }, HOOK_TIMEOUT);
   });
 
-  describe('CSV import, per row against the row’s board (F071)', () => {
-    async function runImport(rows: Array<Partial<Record<string, unknown>>>) {
-      const { importTickets } = await import('../../../../packages/tickets/src/actions/ticketImportActions');
-      const processed = rows.map((row, index) => ({
-        title: `Imported row ${index + 1}`,
-        description: null,
-        status_id: null,
-        priority_id: null,
-        board_id: fixture.boards.own,
-        category_id: null,
-        subcategory_id: null,
-        client_id: fixture.clientId,
-        contact_id: null,
-        assigned_to: null,
-        assigned_team_id: null,
-        due_date: null,
-        entered_at: null,
-        closed_at: null,
-        is_closed: false,
-        tags: [] as string[],
-        rowNumber: index + 1,
-        ...row,
-      }));
-      return (await importTickets(processed as any, [], [], [], [], [], fixture.boards.own)) as any;
+  describe('CSV import, per row against the board of the import (F071)', () => {
+    /** The answer for each row: `created`, or the key of its refusal. */
+    async function runImport(boardId: string, rows: Array<Record<string, unknown>>) {
+      const { createTicketRowImporter } = await import('../../../../packages/tickets/src/lib/recordsImport/ticketRowImporter');
+      const importer = createTicketRowImporter({ boardId, create: { statuses: [], priorities: [], categories: [] } });
+      const answers: Array<string | undefined> = [];
+      for (const row of rows) {
+        answers.push(await db.transaction((trx) => importer.importRow(
+          { trx, tenant: fixture.tenantId, user: userRef.user, existing: 'skip' },
+          { title: `Imported row ${answers.length + 1}`, client_id: fixture.clientId, ...row },
+        )).then(({ outcome }) => outcome, (error) => {
+          const message = importer.describeError(error);
+          if (!message) throw error;
+          return message.key;
+        }));
+      }
+      return answers;
     }
 
-    it('T138: rows for an ITIL and a non-ITIL board import the fitting rows and report the others', async () => {
+    it('T138: rows whose fields fit the board are imported and the others are refused, one by one', async () => {
       await withFixture();
 
-      const result = await runImport([
-        // Fits: the tenant's own board with its own priority.
-        { board_id: fixture.boards.own, priority_id: fixture.ownPriorityIds[1] },
-        // Fits: the second ITIL board with an ITIL priority and that board's own standard category.
+      expect(await runImport(fixture.boards.own, [{ priority_id: fixture.ownPriorityIds[1] }])).toEqual(['created']);
+      expect(await runImport(fixture.boards.itilTwo, [
+        // Does not fit: the tenant's own priority on an ITIL board.
+        { priority_id: fixture.ownPriorityIds[0] },
+        // Does not fit: a category of another board that cannot be translated.
+        { priority_id: fixture.itilPriorityIds[2], category_id: fixture.ownCategory.parentId },
+        // Fits: an ITIL priority and the board's own copy of a standard category.
         {
-          board_id: fixture.boards.itilTwo,
           status_id: fixture.statuses.itilTwo,
           priority_id: fixture.itilPriorityIds[2],
           category_id: standardCategoryOnBoard(fixture.boards.itilTwo, firstStandardId()),
         },
-        // Does not fit: the tenant's own priority on an ITIL board.
-        {
-          board_id: fixture.boards.itilTwo,
-          status_id: fixture.statuses.itilTwo,
-          priority_id: fixture.ownPriorityIds[0],
-        },
-        // Does not fit: a category of another board that cannot be translated.
-        {
-          board_id: fixture.boards.itilTwo,
-          status_id: fixture.statuses.itilTwo,
-          priority_id: fixture.itilPriorityIds[2],
-          category_id: fixture.ownCategory.parentId,
-        },
+      ])).toEqual([
+        'features/tickets:errors.ticket.priorityCustomBoardItil',
+        'features/tickets:errors.boardFields.categoryWrongBoard',
+        'created',
       ]);
 
-      expect(result.ticketsCreated).toBe(2);
-      expect(result.ticketsSkipped).toBe(2);
-      expect(result.errors.join('\n')).toContain('Row 3');
-      expect(result.errors.join('\n')).toContain('Row 4');
-
-      const stored = await tt('tickets').select('board_id', 'priority_id', 'category_id');
-      expect(stored).toHaveLength(2);
+      const stored = await tt('tickets').select('priority_id');
       expect(stored.map((row: any) => row.priority_id).sort()).toEqual(
         [fixture.ownPriorityIds[1], fixture.itilPriorityIds[2]].sort()
       );
@@ -730,13 +710,8 @@ describe('ITIL create writers (integration)', () => {
     it('T139: a row without a priority gets its board’s default priority', async () => {
       await withFixture();
 
-      const result = await runImport([
-        { board_id: fixture.boards.own },
-        { board_id: fixture.boards.itilTwo, status_id: fixture.statuses.itilTwo },
-      ]);
-
-      expect(result.errors).toEqual([]);
-      expect(result.ticketsCreated).toBe(2);
+      expect(await runImport(fixture.boards.own, [{}])).toEqual(['created']);
+      expect(await runImport(fixture.boards.itilTwo, [{}])).toEqual(['created']);
       const stored = await tt('tickets').select('board_id', 'priority_id');
       expect(stored.find((row: any) => row.board_id === fixture.boards.own)?.priority_id).toBe(
         fixture.ownPriorityIds[0]

@@ -208,6 +208,18 @@ describe('quote update cannot change status (alga-2026-0003002)', () => {
   });
 });
 
+describe('quote update on a client change (alga-2026-0003921)', () => {
+  it('answers 409 when the client of a quote past draft would change', async () => {
+    const controller = makeController({ 'billing:update': true, 'billing:read': true });
+    mocks.quoteUpdate.mockRejectedValue(new Error('Quote content can only be edited in draft status'));
+
+    const res = await controller.update()(request('PUT', '', { client_id: '44444444-4444-4444-8444-444444444444' }));
+
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.message).toBe('Quote content can only be edited in draft status');
+  });
+});
+
 describe('QuoteService.cancel', () => {
   it('6a: legal transition locks the row first, cancels, and writes an audit row with the reason', async () => {
     const { service } = makeService();

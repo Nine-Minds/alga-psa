@@ -62,7 +62,6 @@
     "retentionFailed": "Attachment not retained: {{reason}}",
     "title": "Co-managed archive",
     "description": "A read-only record of co-managed relationships that have ended: what was shared with each client, kept after access closes.",
-    "backToOverview": "Co-managed IT",
     "backToList": "All archives",
     "opening": "Opening…",
     "loadingMore": "Loading…",

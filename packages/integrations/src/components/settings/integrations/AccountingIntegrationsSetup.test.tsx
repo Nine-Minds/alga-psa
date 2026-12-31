@@ -3,15 +3,22 @@
  */
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 
 const useSearchParamsMock = vi.hoisted(() => vi.fn());
 
 vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => '/msp/settings/integrations',
   useSearchParams: useSearchParamsMock
 }));
+
+const getQboConnectionStatusMock = vi.hoisted(() => vi.fn());
+const getXeroConnectionStatusMock = vi.hoisted(() => vi.fn());
+vi.mock('../../../actions/qboActions', () => ({ getQboConnectionStatus: getQboConnectionStatusMock }));
+vi.mock('../../../actions/integrations/xeroActions', () => ({ getXeroConnectionStatus: getXeroConnectionStatusMock }));
 
 vi.mock('./CSVIntegrationSettings', () => ({
   __esModule: true,
@@ -64,6 +71,8 @@ describe('AccountingIntegrationsSetup live Xero contracts', () => {
     process.env.NEXT_PUBLIC_EDITION = 'enterprise';
     useSearchParamsMock.mockReturnValue(new URLSearchParams());
     useAccountingCapabilitiesMock.mockReturnValue(fullCaps);
+    getQboConnectionStatusMock.mockResolvedValue({ redirectUri: 'https://app/qbo', connected: false });
+    getXeroConnectionStatusMock.mockResolvedValue({ redirectUri: 'https://app/xero', connected: false });
   });
 
   afterEach(() => {
@@ -113,7 +122,7 @@ describe('AccountingIntegrationsSetup live Xero contracts', () => {
       .getByText('QuickBooks Desktop (IIF)')
       .closest('#accounting-integration-card-quickbooks_desktop');
     expect(qbdCard).toBeTruthy();
-    await user.click(within(qbdCard as HTMLElement).getByRole('button', { name: 'Configure' }));
+    await user.click(within(qbdCard as HTMLElement).getByRole('button', { name: /^Configure / }));
     expect(screen.getByTestId('qbd-settings-stub')).toBeInTheDocument();
   });
 
@@ -133,16 +142,16 @@ describe('AccountingIntegrationsSetup live Xero contracts', () => {
     expect(xeroCsvCard).toBeTruthy();
     expect(qboCard).toBeTruthy();
     expect(
-      within(xeroCard as HTMLElement).getByRole('button', { name: 'Configure' })
+      within(xeroCard as HTMLElement).getByRole('button', { name: /^Configure / })
     ).not.toBeDisabled();
     expect(
-      within(xeroCsvCard as HTMLElement).getByRole('button', { name: 'Configure' })
+      within(xeroCsvCard as HTMLElement).getByRole('button', { name: /^Configure / })
     ).not.toBeDisabled();
     expect(
-      within(qboCard as HTMLElement).getByRole('button', { name: 'Configure' })
+      within(qboCard as HTMLElement).getByRole('button', { name: /^Configure / })
     ).not.toBeDisabled();
     // No Coming Soon button — QBO is now enabled in EE
-    expect(screen.queryByRole('button', { name: 'Coming Soon' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Coming soon' })).not.toBeInTheDocument();
     // Pro badge is present (at least one, for Xero and/or QBO)
     expect(screen.getAllByText('Pro').length).toBeGreaterThan(0);
   });
@@ -165,7 +174,7 @@ describe('AccountingIntegrationsSetup live Xero contracts', () => {
 
     const xeroCard = screen.getByText('Xero').closest('#accounting-integration-card-xero');
     const xeroButton = xeroCard
-      ? within(xeroCard as HTMLElement).getByRole('button', { name: 'Configure' })
+      ? within(xeroCard as HTMLElement).getByRole('button', { name: /^Configure / })
       : null;
     expect(xeroButton).toBeTruthy();
     await user.click(xeroButton as HTMLElement);
@@ -182,7 +191,7 @@ describe('AccountingIntegrationsSetup live Xero contracts', () => {
     const qboCard = screen.getByText('QuickBooks Online').closest('#accounting-integration-card-quickbooks_online');
     expect(qboCard).toBeTruthy();
     expect(
-      within(qboCard as HTMLElement).getByRole('button', { name: 'Configure' })
+      within(qboCard as HTMLElement).getByRole('button', { name: /^Configure / })
     ).not.toBeDisabled();
     expect(within(qboCard as HTMLElement).getByText('Pro')).toBeInTheDocument();
   });
@@ -206,7 +215,7 @@ describe('AccountingIntegrationsSetup live Xero contracts', () => {
 
     const qboCard = screen.getByText('QuickBooks Online').closest('#accounting-integration-card-quickbooks_online');
     const qboButton = qboCard
-      ? within(qboCard as HTMLElement).getByRole('button', { name: 'Configure' })
+      ? within(qboCard as HTMLElement).getByRole('button', { name: /^Configure / })
       : null;
     expect(qboButton).toBeTruthy();
     await user.click(qboButton as HTMLElement);
@@ -270,5 +279,61 @@ describe('AccountingIntegrationsSetup live Xero contracts', () => {
 
     expect(document.getElementById('accounting-integrations-no-permission-card')).toBeInTheDocument();
     expect(document.getElementById('accounting-integration-card-quickbooks_csv')).not.toBeInTheDocument();
+  });
+
+  it('opens on the list alone', async () => {
+    const { default: AccountingIntegrationsSetup } = await import('./AccountingIntegrationsSetup');
+    render(<AccountingIntegrationsSetup />);
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(5);
+    expect(document.getElementById('accounting-integrations-active-config')).toBeNull();
+    expect(await screen.findAllByText('Not connected')).toHaveLength(2);
+  });
+
+  it('shows the state of the two live connections and none for the file exports', async () => {
+    getQboConnectionStatusMock.mockResolvedValue({ redirectUri: 'https://app/qbo', defaultConnection: { status: 'active' } });
+    getXeroConnectionStatusMock.mockResolvedValue({ redirectUri: 'https://app/xero', defaultConnection: { status: 'expired' } });
+    const { default: AccountingIntegrationsSetup } = await import('./AccountingIntegrationsSetup');
+    render(<AccountingIntegrationsSetup />);
+
+    const row = (id: string) => within(document.getElementById(`accounting-integration-card-${id}`)!);
+    expect(await row('quickbooks_online').findByText('Connected')).toBeInTheDocument();
+    expect(await row('xero').findByText('Reconnect required')).toBeInTheDocument();
+    for (const id of ['quickbooks_csv', 'xero_csv', 'quickbooks_desktop']) {
+      expect(row(id).queryByText(/onnected/)).not.toBeInTheDocument();
+    }
+  });
+
+  it('shows no state when the status cannot be read', async () => {
+    // The error form of the action: no permission.
+    getQboConnectionStatusMock.mockResolvedValue({ redirectUri: '', connected: false, error: 'Forbidden' });
+    getXeroConnectionStatusMock.mockRejectedValue(new Error('offline'));
+    const { default: AccountingIntegrationsSetup } = await import('./AccountingIntegrationsSetup');
+    render(<AccountingIntegrationsSetup />);
+
+    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
+    expect(screen.queryByText(/onnected/)).not.toBeInTheDocument();
+  });
+
+  it('does not read the connections without Pro', async () => {
+    const { default: AccountingIntegrationsSetup } = await import('./AccountingIntegrationsSetup');
+    render(<AccountingIntegrationsSetup canUseLiveIntegrations={false} />);
+    expect(getQboConnectionStatusMock).not.toHaveBeenCalled();
+    expect(getXeroConnectionStatusMock).not.toHaveBeenCalled();
+  });
+
+  it('goes back to the list and takes the integration out of the address', async () => {
+    const user = userEvent.setup();
+    window.history.pushState({}, '', '/msp/settings/integrations?category=accounting&accounting_integration=xero&xero_status=success');
+    useSearchParamsMock.mockReturnValue(new URLSearchParams(window.location.search));
+    const { default: AccountingIntegrationsSetup } = await import('./AccountingIntegrationsSetup');
+    render(<AccountingIntegrationsSetup />);
+
+    expect(screen.getByRole('heading', { name: 'Xero' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /accountingIntegrations|accounting integrations/i }));
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(5);
+    expect(screen.queryByTestId('xero-settings-stub')).not.toBeInTheDocument();
+    expect(window.location.search).toBe('?category=accounting');
   });
 });

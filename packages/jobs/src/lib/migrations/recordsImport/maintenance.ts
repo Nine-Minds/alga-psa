@@ -89,6 +89,8 @@ export async function purgeRecordsImports(knex: Knex, tenant: string): Promise<v
 
 /** Part of the five-minute storage housekeeping that already visits every tenant. */
 export async function maintainRecordsImports(knex: Knex, tenant: string): Promise<void> {
+  // During a deploy this code can run before its migration.
+  if (!await knex.schema.hasColumn('migration_jobs', 'records_import')) return;
   await recoverRecordsImports(knex, tenant);
   await purgeRecordsImports(knex, tenant);
 }

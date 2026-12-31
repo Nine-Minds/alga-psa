@@ -50,19 +50,19 @@ export function ConfigurationTypeSelector({
   const configurationTypeOptions = [
     {
       value: 'Fixed' as const,
-      label: t('configType.options.Fixed.label', { defaultValue: 'Fixed Price' }),
+      label: t('configType.options.Fixed.label', { defaultValue: 'Fixed price' }),
     },
     {
       value: 'Hourly' as const,
-      label: t('configType.options.Hourly.label', { defaultValue: 'Hourly Rate' }),
+      label: t('configType.options.Hourly.label', { defaultValue: 'Hourly rate' }),
     },
     {
       value: 'Usage' as const,
-      label: t('configType.options.Usage.label', { defaultValue: 'Usage-Based' }),
+      label: t('configType.options.Usage.label', { defaultValue: 'Usage-based' }),
     },
     {
       value: 'Bucket' as const,
-      label: t('configType.options.Bucket.label', { defaultValue: 'Bucket Hours' }),
+      label: t('configType.options.Bucket.label', { defaultValue: 'Bucket hours' }),
     },
   ];
 
@@ -155,7 +155,7 @@ export function ConfigurationTypeSelector({
           isOpen={showWarningDialog} 
           onClose={() => setShowWarningDialog(false)} 
           title={t('configType.warningDialog.title', {
-            defaultValue: 'Change Configuration Type?',
+            defaultValue: 'Change configuration type?',
           })}
           >
           <DialogContent>
@@ -170,7 +170,7 @@ export function ConfigurationTypeSelector({
                 {t('configType.warningDialog.cancel', { defaultValue: 'Cancel' })}
               </Button>
               <Button id="confirm-type-change" variant="default" onClick={confirmTypeChange}>
-                {t('configType.warningDialog.confirm', { defaultValue: 'Change Type' })}
+                {t('configType.warningDialog.confirm', { defaultValue: 'Change type' })}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -206,7 +206,7 @@ export function ConfigurationTypeSelector({
         isOpen={showWarningDialog} 
         onClose={() => setShowWarningDialog(false)} 
         title={t('configType.warningDialog.title', {
-          defaultValue: 'Change Configuration Type?',
+          defaultValue: 'Change configuration type?',
         })}
       >
         <DialogContent>
@@ -221,7 +221,7 @@ export function ConfigurationTypeSelector({
               {t('configType.warningDialog.cancel', { defaultValue: 'Cancel' })}
             </Button>
             <Button id="confirm-type-change-dropdown" variant="default" onClick={confirmTypeChange}>
-              {t('configType.warningDialog.confirm', { defaultValue: 'Change Type' })}
+              {t('configType.warningDialog.confirm', { defaultValue: 'Change type' })}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -26,6 +26,10 @@ const {
   useFeatureFlagMock: vi.fn(),
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('@ee/lib/actions/credentials/credentialActions', () => ({
   getCredentialsContext: getCredentialsContextMock,
 }));
@@ -76,10 +80,6 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
       'credentials.audit.filter.client': 'Client',
       'credentials.audit.filter.dateRange': 'Date range',
       'credentials.audit.filter.allActors': 'All users',
-      'credentials.audit.filter.allClients': 'All clients',
-      'credentials.audit.filter.fromDate': 'From date',
-      'credentials.audit.filter.toDate': 'To date',
-      'credentials.audit.clearFilters': 'Clear filters',
       'credentials.audit.deletedCredential': 'Deleted credential',
       'credentials.audit.huduCredential': 'Hudu password',
       'credentials.audit.detail.systemActor': 'System',
@@ -94,6 +94,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
     return friendly[key] ?? key;
   };
   return {
+    useOptionalI18n: () => null,
     useTranslation: () => ({ t }),
     useFormatters: () => ({
       formatDate: () => 'Aug 28, 2026',
@@ -159,26 +160,9 @@ vi.mock('@alga-psa/ui/components/Table', () => ({
   TableCell: ({ children }: { children: React.ReactNode }) => <td>{children}</td>,
 }));
 
-vi.mock('@alga-psa/ui/components/DateRangePicker', () => ({
-  StringDateRangePicker: ({ id, value, onChange }: {
-    id?: string;
-    value: { from: string; to: string };
-    onChange: (range: { from: string; to: string }) => void;
-  }) => (
-    <div id={id}>
-      <input
-        id={`${id}-from`}
-        value={value.from}
-        placeholder="From date"
-        onChange={(event) => onChange({ ...value, from: event.target.value })}
-      />
-      <input
-        id={`${id}-to`}
-        value={value.to}
-        placeholder="To date"
-        onChange={(event) => onChange({ ...value, to: event.target.value })}
-      />
-    </div>
+vi.mock('@alga-psa/ui/components/DatePicker', () => ({
+  DatePicker: ({ id, onChange }: { id?: string; onChange: (date?: Date) => void }) => (
+    <input id={id} onChange={(event) => onChange(new Date(`${event.target.value}T00:00:00`))} />
   ),
 }));
 
@@ -221,6 +205,11 @@ function event(overrides: Record<string, unknown> = {}) {
   };
 }
 
+function toggleOperation(operation: string) {
+  fireEvent.keyDown(document.getElementById('credentials-audit-filter-operation')!, { key: 'Enter' });
+  fireEvent.click(document.getElementById(`credentials-audit-filter-operation-${operation}`)!);
+}
+
 async function renderScreen() {
   render(<CredentialAuditScreen />);
   await waitFor(() => {
@@ -250,6 +239,9 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
 });
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('CredentialAuditScreen — gating', () => {
   it('loads the released audit log independently of the retired flag', async () => {
@@ -314,7 +306,7 @@ describe('CredentialAuditScreen — data + paging', () => {
     await renderScreen();
     expect(document.getElementById('credentials-audit-empty')?.textContent).toContain('No activity yet.');
 
-    fireEvent.click(document.getElementById('credentials-audit-operation-credential_reveal')!);
+    toggleOperation('credential_reveal');
     await waitFor(() => {
       expect(document.getElementById('credentials-audit-empty')?.textContent).toContain('No activity matches these filters.');
     });
@@ -344,7 +336,7 @@ describe('CredentialAuditScreen — data + paging', () => {
   it('re-fetches with the selected operation filter', async () => {
     getCredentialAuditEventsMock.mockResolvedValue({ events: [event()], nextCursor: null });
     await renderScreen();
-    fireEvent.click(document.getElementById('credentials-audit-operation-credential_created')!);
+    toggleOperation('credential_created');
     await waitFor(() => {
       expect(getCredentialAuditEventsMock).toHaveBeenLastCalledWith(
         expect.objectContaining({ operations: ['credential_created'] })
@@ -356,17 +348,18 @@ describe('CredentialAuditScreen — data + paging', () => {
     getCredentialAuditEventsMock.mockResolvedValue({ events: [], nextCursor: null });
     await renderScreen();
 
-    fireEvent.change(document.getElementById('credentials-audit-actor-filter')!, { target: { value: 'user-1' } });
+    fireEvent.change(document.getElementById('credentials-audit-filter-actor')!, { target: { value: 'user-1' } });
     await waitFor(() => {
       expect(getCredentialAuditEventsMock).toHaveBeenLastCalledWith(
         expect.objectContaining({ actorUserId: 'user-1' })
       );
     });
 
-    fireEvent.change(document.getElementById('credentials-audit-date-range-from')!, { target: { value: '2026-08-01' } });
+    fireEvent.click(document.getElementById('credentials-audit-filter-period')!);
+    fireEvent.change(document.getElementById('credentials-audit-filter-period-from')!, { target: { value: '2026-08-01' } });
     await waitFor(() => {
       expect(getCredentialAuditEventsMock).toHaveBeenLastCalledWith(
-        expect.objectContaining({ from: '2026-08-01T00:00:00.000Z' })
+        expect.objectContaining({ from: new Date(2026, 7, 1).toISOString() })
       );
     });
   });

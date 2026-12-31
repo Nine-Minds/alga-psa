@@ -64,8 +64,8 @@ export const CLIENT_REDACTED_COMMENT_FIELDS = [
   'scheduled_response_dispatched_at',
 ] as const;
 
-/** Top-level `metadata` keys that carry internal data (inbound-email provenance). */
-export const CLIENT_REDACTED_METADATA_KEYS = ['email'] as const;
+/** Top-level `metadata` keys that carry internal data (inbound-email provenance and recipients). */
+export const CLIENT_REDACTED_METADATA_KEYS = ['email', 'mailboxOwnerReply'] as const;
 
 export function commentVisibleToClient(
   comment: Pick<IComment, 'is_internal' | 'publish_state' | 'deleted_at'>,
@@ -78,6 +78,22 @@ export function commentVisibleToClient(
   return true;
 }
 
+/**
+ * A comment's metadata as a client principal may receive it: Bcc emptied, internal-only keys
+ * dropped. Every client-facing read goes through this, including the REST comments endpoint.
+ */
+export function redactCommentMetadataForClient(metadata: unknown): Record<string, unknown> | null {
+  // Strip Bcc first (handles jsonb strings), then drop internal-only keys.
+  const stripped = stripCommentBccFromMetadata(metadata);
+  // Unparseable jsonb text: never pass it through.
+  if (!stripped || typeof stripped !== 'object') return null;
+  const cleaned: Record<string, unknown> = { ...(stripped as Record<string, unknown>) };
+  for (const key of CLIENT_REDACTED_METADATA_KEYS) {
+    delete cleaned[key];
+  }
+  return cleaned;
+}
+
 export function redactCommentForClient<T extends IComment>(comment: T): T {
   const source = comment as unknown as Record<string, unknown>;
   const redacted: Record<string, unknown> = {};
@@ -85,18 +101,7 @@ export function redactCommentForClient<T extends IComment>(comment: T): T {
     if (field in source) redacted[field] = source[field];
   }
 
-  // Strip Bcc first (handles jsonb strings), then drop internal-only keys.
-  const metadata = stripCommentBccFromMetadata(comment.metadata) as unknown;
-  if (metadata && typeof metadata === 'object') {
-    const cleaned: Record<string, unknown> = { ...(metadata as Record<string, unknown>) };
-    for (const key of CLIENT_REDACTED_METADATA_KEYS) {
-      delete cleaned[key];
-    }
-    redacted.metadata = cleaned;
-  } else if (typeof metadata === 'string') {
-    // Unparseable jsonb text: never pass it through.
-    redacted.metadata = null;
-  }
+  if (comment.metadata) redacted.metadata = redactCommentMetadataForClient(comment.metadata);
   return redacted as unknown as T;
 }
 

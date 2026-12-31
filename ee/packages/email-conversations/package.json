@@ -1,0 +1,29 @@
+{
+  "name": "@alga-psa/ee-email-conversations",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "import": "./src/index.ts",
+      "types": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@alga-psa/conversations": "*",
+    "@alga-psa/core": "*",
+    "@alga-psa/db": "*",
+    "@alga-psa/email": "*",
+    "@alga-psa/licensing": "*",
+    "@alga-psa/shared": "*",
+    "@alga-psa/tickets": "*",
+    "knex": "^3.1.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0"
+  }
+}

@@ -21,6 +21,11 @@ const saveBoardNotificationSettingsMock = vi.fn();
 const getTicketCategoriesByBoardMock = vi.fn();
 const useFeatureFlagMock = vi.fn(() => ({ enabled: false }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('@alga-psa/tickets/actions', () => ({
   getAllBoards: (...args: unknown[]) => getAllBoardsMock(...args),
   getBoardListStats: () => Promise.resolve({}),
@@ -158,6 +163,8 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: String }),
+  useOptionalI18n: () => null,
   useTranslation: () => ({
     t: (key: string) => key,
   }),

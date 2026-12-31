@@ -89,12 +89,11 @@ async function ensureCompositeFk(knex, spec) {
   return true;
 }
 
-// Citus rejects CREATE/DROP TRIGGER on a distributed table unless
-// citus.enable_unsafe_triggers is set, which this codebase does not set. A
-// trigger on a tenant-distributed table is therefore defense-in-depth for plain
-// Postgres and for tables Citus leaves local; where the table is distributed the
-// invariant rests on the application path that writes it. Probe the extension
-// first: pg_dist_partition does not exist on plain Postgres.
+// This helper leaves distributed triggers disabled. Citus requires an explicit
+// citus.enable_unsafe_triggers opt-in for distributed trigger DDL. Callers using
+// this helper rely on the write path to enforce the invariant on distributed
+// tables. Probe the extension first: pg_dist_partition does not exist on plain
+// Postgres.
 async function supportsTriggers(knex, tableName) {
   if (!(await canCreateDistributedTable(knex))) return true;
   return !(await isDistributed(knex, tableName));

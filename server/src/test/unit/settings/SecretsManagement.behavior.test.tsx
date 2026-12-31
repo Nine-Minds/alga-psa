@@ -9,16 +9,16 @@ const actions = vi.hoisted(() => ({
   getSecretUsage: vi.fn(),
 }));
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams(window.location.search) }));
 vi.mock('@alga-psa/tenancy/actions/tenant-secret-actions', () => ({
   listTenantSecrets: actions.listTenantSecrets,
   getTenantSecretStoragePosture: actions.getTenantSecretStoragePosture,
   getSecretUsage: actions.getSecretUsage,
   deleteSecret: vi.fn(),
 }));
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useFormatters: () => ({ formatDate: String }), useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({ handleError: vi.fn(), isActionMessageError: () => false, isActionPermissionError: () => false }));
 vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn() } }));
-vi.mock('lucide-react', () => ({ Plus: () => null, Trash2: () => null, Edit: () => null, Key: () => null, AlertTriangle: () => null, Search: () => null }));
 vi.mock('@alga-psa/ui/components/Button', () => ({ Button: ({ children, ...props }: any) => <button {...props}>{children}</button> }));
 vi.mock('@alga-psa/ui/components/Card', () => ({ Card: ({ children }: any) => <section>{children}</section> }));
 vi.mock('@alga-psa/ui/components/Input', () => ({ Input: (props: any) => <input {...props} /> }));

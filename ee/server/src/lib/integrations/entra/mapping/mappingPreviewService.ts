@@ -51,7 +51,7 @@ export interface PreviewMappingSettings {
   revision: number;
   clientPortalEntraProvisioningMode: 'inherit' | 'disabled' | 'built_in' | 'workflow_managed';
   clientPortalEntitlementGroupId: string | null;
-  clientPortalEntitlementMembershipMode: 'transitive';
+  clientPortalEntitlementMembershipMode: 'direct' | 'transitive';
   clientPortalDefaultRoleName: string | null;
   clientPortalWorkflowTarget: string | null;
   clientPortalWorkflowConfig: Record<string, unknown> | null;
@@ -198,7 +198,8 @@ function mapExistingMapping(
     clientPortalEntitlementGroupId: row.client_portal_entitlement_group_id
       ? String(row.client_portal_entitlement_group_id)
       : null,
-    clientPortalEntitlementMembershipMode: 'transitive',
+    clientPortalEntitlementMembershipMode:
+      row.client_portal_entitlement_membership_mode === 'direct' ? 'direct' : 'transitive',
     clientPortalDefaultRoleName: row.client_portal_default_role_name
       ? String(row.client_portal_default_role_name)
       : null,

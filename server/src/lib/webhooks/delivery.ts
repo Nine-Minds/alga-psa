@@ -18,7 +18,11 @@ export interface WebhookDeliveryRequest {
   method: string;
   headers: Record<string, string>;
   payload: unknown;
+  /** Pre-serialised payload: the exact bytes that were signed. Defaults to `payload` as JSON. */
+  body?: string;
   verify_ssl: boolean;
+  /** `strictCallback` always sends POST with certificate verification on. */
+  transport_mode?: 'default' | 'strictCallback';
 }
 
 export interface WebhookDeliveryResult {
@@ -122,11 +126,12 @@ export async function performWebhookDeliveryRequestWithPolicy(
   isAddressAllowed: AddressPolicy,
 ): Promise<WebhookDeliveryResult> {
   const startedAt = Date.now();
-  const method = request.method.toUpperCase();
+  const strictCallback = request.transport_mode === 'strictCallback';
+  const method = strictCallback ? 'POST' : request.method.toUpperCase();
   const body =
     method === 'GET' || method === 'HEAD'
       ? undefined
-      : JSON.stringify(request.payload ?? {});
+      : request.body ?? JSON.stringify(request.payload ?? {});
 
   try {
     const response = await sendWithValidatedRedirects(
@@ -135,7 +140,8 @@ export async function performWebhookDeliveryRequestWithPolicy(
         method,
         headers: normalizeHeaders(request.headers),
         body,
-        verifySsl: request.verify_ssl,
+        verifySsl: strictCallback || request.verify_ssl,
+        ...(strictCallback ? { strictCallback } : {}),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       },
       isAddressAllowed,
