@@ -93,4 +93,67 @@ describe('project task events from inbound webhooks', () => {
     expect(events).toEqual([]);
     expect(await db('project_tasks').where({ tenant: world.tenant })).toEqual([]);
   });
+
+  describe('external links', () => {
+    const links = () => db('external_entity_links').where({ tenant: world.tenant });
+    const mapped = { task_name: 'Mirror', external_id: 'OPS-42', external_system: 'jira', external_realm: 'acme.atlassian.net', external_status: 'To Do' };
+
+    it('leaves a webhook that names no outside system as it was', async () => {
+      expect(await run('createProjectTask', { project_id: world.projectId, task_name: 'Mirror', external_id: 'EXT-1' })).toMatchObject({ success: true });
+      expect(await links()).toEqual([]);
+      expect(types()).toEqual(['PROJECT_TASK_CREATED']);
+    });
+
+    it('links the task to the outside record next to the mapping, and keeps its status', async () => {
+      const created = await run('createProjectTask', { project_id: world.projectId, ...mapped });
+      const [link] = await links();
+      expect(link).toMatchObject({
+        entity_type: 'project_task', task_id: created.entityId, project_id: world.projectId, system: 'jira', external_id: 'OPS-42',
+        realm: 'acme.atlassian.net', relationship: 'origin', external_status: 'To Do', created_by: null,
+      });
+      expect(link.last_synced_at).toBeInstanceOf(Date);
+      expect(await db('tenant_external_entity_mappings').where({ tenant: world.tenant, alga_entity_id: created.entityId })).toHaveLength(1);
+      expect(types()).toEqual(['PROJECT_TASK_CREATED', 'PROJECT_TASK_EXTERNAL_LINK_ADDED']);
+      expect(events[1]).toMatchObject({
+        payload: { taskId: created.entityId, externalId: 'OPS-42', url: 'https://acme.atlassian.net/browse/OPS-42' }, ctx: { actor: { actorType: 'SYSTEM' } },
+      });
+
+      events.length = 0;
+      await run('updateProjectTaskStatusByExternalId', { external_id: 'OPS-42', project_status_mapping_id: world.done, external_status: 'Done' });
+      const [updated] = await links();
+      expect(updated).toMatchObject({ link_id: link.link_id, external_status: 'Done' });
+      expect(updated.last_synced_at.getTime()).toBeGreaterThanOrEqual(link.last_synced_at.getTime());
+      expect(types()).toContain('PROJECT_TASK_EXTERNAL_LINK_UPDATED');
+    });
+
+    it('moves a task without a link and ignores the outside status', async () => {
+      await run('createProjectTask', { project_id: world.projectId, task_name: 'Mirror', external_id: 'EXT-2' });
+      expect(await run('updateProjectTaskStatusByExternalId', { external_id: 'EXT-2', project_status_mapping_id: world.done, external_status: 'Done' }))
+        .toMatchObject({ success: true });
+      expect(await links()).toEqual([]);
+    });
+
+    it.each([
+      ['an unknown system', { external_system: 'custom:nowhere' }, 'system_not_found'],
+      ['a record without an address', { external_realm: undefined }, 'url_required'],
+    ])('refuses %s and creates no task', async (_name, change, code) => {
+      expect(await run('createProjectTask', { project_id: world.projectId, ...mapped, ...change })).toMatchObject({
+        success: false, externalId: 'OPS-42', metadata: { code: 'VALIDATION_ERROR', link_error: code },
+      });
+      expect(await db('project_tasks').where({ tenant: world.tenant })).toEqual([]);
+      expect(events).toEqual([]);
+    });
+
+    it('refuses a second task for a record somebody has linked by hand', async () => {
+      const linked = await seedProjectTask(db, world);
+      await db('external_entity_links').insert({
+        tenant: world.tenant, link_id: uuidv4(), entity_type: 'project_task', entity_id: linked, project_id: world.projectId, task_id: linked,
+        system: 'jira', external_id: 'OPS-42', realm: 'acme.atlassian.net', relationship: 'mirror',
+      });
+      expect(await run('createProjectTask', { project_id: world.projectId, ...mapped })).toMatchObject({
+        success: false, metadata: { code: 'VALIDATION_ERROR', link_error: 'duplicate_external_link' },
+      });
+      expect(await db('project_tasks').where({ tenant: world.tenant })).toHaveLength(1);
+    });
+  });
 });

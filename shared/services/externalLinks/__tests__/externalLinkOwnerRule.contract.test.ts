@@ -45,6 +45,7 @@ describe('external link modules', () => {
     const root = path.resolve(__dirname, '../../../..');
     for (const file of [
       'packages/tickets/src/actions/externalLinks/externalLinkActions.ts',
+      'packages/projects/src/actions/externalLinks/externalLinkActions.ts',
     ]) {
       const source = fs.readFileSync(path.join(root, file), 'utf8');
       expect(source).toMatch(/^'use server';/);

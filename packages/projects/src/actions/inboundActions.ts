@@ -1,6 +1,7 @@
 import { descriptionImageIds } from '@shared/lib/taskDescriptionUploadSession';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
+import { EXTERNAL_LINK_IDENTITY_RELATIONSHIPS } from '@alga-psa/types';
 
 import ProjectModel from '../models/project';
 import { createProjectTask, moveProjectTaskStatus } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
@@ -11,6 +12,15 @@ import {
   type InboundActionResult,
 } from '@alga-psa/shared/inboundWebhooks/actions/registry';
 import { lookupAlgaEntityByExternalId, writeEntityMapping } from '@alga-psa/shared/inboundWebhooks/externalEntityMappings';
+import { ExternalLinkValidationError } from '@alga-psa/shared/services/externalLinks/externalLinkPersistence';
+import {
+  addExternalLinkAsActor,
+  updateExternalLinkAsActor,
+  type ExternalLinkActor,
+} from '@alga-psa/shared/services/externalLinks/externalLinkLifecycle';
+
+/** The task links an inbound webhook writes carry no user, like its task writes. */
+const LINK_ACTOR: ExternalLinkActor = { type: 'system' };
 
 interface CreateProjectTaskMappedValues extends Record<string, unknown> {
   project_id?: string;
@@ -26,11 +36,16 @@ interface CreateProjectTaskMappedValues extends Record<string, unknown> {
   task_type_key?: string;
   service_id?: string;
   external_id?: string;
+  external_system?: string;
+  external_realm?: string;
+  external_url?: string;
+  external_status?: string;
 }
 
 interface UpdateProjectTaskStatusByExternalIdMappedValues extends Record<string, unknown> {
   external_id: string;
   project_status_mapping_id: string;
+  external_status?: string;
 }
 
 function tenantScopedTable(
@@ -102,6 +117,15 @@ const createProjectTaskAction: InboundActionDefinition<CreateProjectTaskMappedVa
     { name: 'task_type_key', type: 'string', required: false, description: 'Task type key' },
     { name: 'service_id', type: 'ref', required: false, refEntityType: 'service', description: 'Service ID' },
     { name: 'external_id', type: 'string', required: false, description: 'External task identifier to map' },
+    {
+      name: 'external_system',
+      type: 'string',
+      required: false,
+      description: 'External system key, for example jira. With external_id, the task also gets a visible link to the external record',
+    },
+    { name: 'external_realm', type: 'string', required: false, description: 'Site of the external record, for example acme.atlassian.net' },
+    { name: 'external_url', type: 'string', required: false, description: 'Address of the external record' },
+    { name: 'external_status', type: 'string', required: false, description: 'Status of the external record, shown on the link' },
   ],
   async handle(ctx, mappedValues) {
     // Webhooks have no user actor with whom to authorize document sharing.
@@ -154,6 +178,9 @@ const createProjectTaskAction: InboundActionDefinition<CreateProjectTaskMappedVa
             metadata: { source: 'inbound_webhook', delivery_id: ctx.deliveryId },
           });
         }
+        if (mappedValues.external_id && mappedValues.external_system) {
+          await addOriginLink(trx, ctx.tenant, created.task_id, mappedValues.external_id, mappedValues.external_system, mappedValues);
+        }
 
         return created;
       });
@@ -191,6 +218,12 @@ const updateProjectTaskStatusByExternalIdAction: InboundActionDefinition<UpdateP
       required: true,
       refEntityType: 'project_status_mapping',
       description: 'Target project task status mapping ID',
+    },
+    {
+      name: 'external_status',
+      type: 'string',
+      required: false,
+      description: 'Status of the external record, kept on the link of the task when it has one',
     },
   ],
   async handle(ctx, mappedValues) {
@@ -239,6 +272,9 @@ const updateProjectTaskStatusByExternalIdAction: InboundActionDefinition<UpdateP
           statusMappingId: mappedValues.project_status_mapping_id,
           keepPlace: true,
         });
+        if (mappedValues.external_status) {
+          await recordExternalStatus(trx, ctx.tenant, task.task_id, mappedValues.external_id, mappedValues.external_status);
+        }
         return moved.task;
       });
     } catch (error) {
@@ -275,6 +311,52 @@ registerAction(createProjectTaskAction);
 registerAction(updateProjectTaskStatusByExternalIdAction);
 
 export const projectInboundActions = [createProjectTaskAction, updateProjectTaskStatusByExternalIdAction];
+
+/** The visible link next to the mapping row, only for a webhook that names the outside system. */
+async function addOriginLink(
+  trx: Knex.Transaction,
+  tenant: string,
+  taskId: string,
+  externalId: string,
+  system: string,
+  mappedValues: CreateProjectTaskMappedValues,
+): Promise<void> {
+  try {
+    await addExternalLinkAsActor(trx, tenant, { entity_type: 'project_task', task_id: taskId }, {
+      system,
+      external_id: externalId,
+      realm: mappedValues.external_realm ?? null,
+      url: mappedValues.external_url ?? null,
+      external_status: mappedValues.external_status ?? null,
+      relationship: 'origin',
+      last_synced_at: new Date().toISOString(),
+    }, LINK_ACTOR);
+  } catch (error) {
+    if (error instanceof ExternalLinkValidationError) {
+      throwInboundFailure('VALIDATION_ERROR', `VALIDATION_ERROR: ${error.message}`, 'project_task', externalId, { link_error: error.code });
+    }
+    throw error;
+  }
+}
+
+async function recordExternalStatus(
+  trx: Knex.Transaction,
+  tenant: string,
+  taskId: string,
+  externalId: string,
+  externalStatus: string,
+): Promise<void> {
+  const link = await tenantScopedTable(trx, 'external_entity_links', tenant)
+    .where({ entity_type: 'project_task', entity_id: taskId, external_id: externalId })
+    .whereIn('relationship', [...EXTERNAL_LINK_IDENTITY_RELATIONSHIPS])
+    .orderByRaw("CASE WHEN relationship = 'origin' THEN 0 ELSE 1 END")
+    .first<{ link_id: string } | undefined>('link_id');
+  if (!link) return;
+  await updateExternalLinkAsActor(trx, tenant, link.link_id, {
+    external_status: externalStatus,
+    last_synced_at: new Date().toISOString(),
+  }, LINK_ACTOR);
+}
 
 async function resolveProjectId(
   trx: any,
