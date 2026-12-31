@@ -30,6 +30,7 @@
       "description": "Ons vernieuwde factureringssysteem bevindt zich momenteel in de bètafase. Het kan zijn dat u problemen of onvolledige functies tegenkomt. We stellen uw geduld op prijs terwijl we de ervaring blijven verbeteren."
     },
     "errorPrefix": "Fout:",
+    "billingAreaAccessDenied": "Uw factureringstoegang omvat deze pagina niet.",
     "tabs": {
       "quotes": "Offertes",
       "quoteLayouts": "Offerte-indelingen",

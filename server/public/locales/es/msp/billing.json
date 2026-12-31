@@ -30,6 +30,7 @@
       "description": "Nuestro sistema de facturación renovado se encuentra actualmente en versión beta. Es posible que encuentre problemas o funciones incompletas. Agradecemos su paciencia mientras continuamos mejorando la experiencia."
     },
     "errorPrefix": "Error:",
+    "billingAreaAccessDenied": "Su acceso a facturación no incluye esta página.",
     "tabs": {
       "quotes": "Cotizaciones",
       "quoteLayouts": "Diseños de cotización",

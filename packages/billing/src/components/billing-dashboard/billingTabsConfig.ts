@@ -13,6 +13,7 @@ import {
   Package,
   AlertTriangle
 } from 'lucide-react';
+import type { BillingArea } from '@alga-psa/authorization/bundles/catalog';
 
 export interface BillingTabDefinition {
   value: BillingTabValue;
@@ -22,6 +23,21 @@ export interface BillingTabDefinition {
   icon: React.ElementType;
   requiredPermission?: string;
   requiredAnyPermission?: readonly string[];
+  /** The billing area whose `billing_areas` bundle rule admits this tab to a narrowed user. */
+  billingArea?: BillingArea;
+}
+
+/**
+ * Whether a narrowed user's billing areas leave `tab` out. Tabs with their own access gate (payments, the
+ * Marketplace issue queue, accounting exports) are not governed by billing areas.
+ */
+export function isTabOutsideBillingAreas(
+  tab: BillingTabDefinition,
+  access: { narrowed: boolean; permittedAreas: readonly BillingArea[] }
+): boolean {
+  if (!access.narrowed) return false;
+  if (tab.value === 'payments' || tab.value === 'marketplace-issues' || tab.requiredPermission) return false;
+  return !tab.billingArea || !access.permittedAreas.includes(tab.billingArea);
 }
 
 export type BillingTabValue =
@@ -73,7 +89,8 @@ export const billingTabDefinitions: BillingTabDefinition[] = [
     label: 'Client contracts',
     labelKey: 'dashboard.tabs.clientContracts',
     href: '/msp/billing?tab=client-contracts',
-    icon: FileText
+    icon: FileText,
+    billingArea: 'contracts'
   },
   {
     value: 'accounting-exports',
@@ -88,7 +105,8 @@ export const billingTabDefinitions: BillingTabDefinition[] = [
     label: 'Contract templates',
     labelKey: 'dashboard.tabs.contractTemplates',
     href: '/msp/billing?tab=contract-templates',
-    icon: FileText
+    icon: FileText,
+    billingArea: 'contracts'
   },
   {
     value: 'invoicing',
@@ -130,7 +148,8 @@ export const billingTabDefinitions: BillingTabDefinition[] = [
     label: 'Contract line presets',
     labelKey: 'dashboard.tabs.contractLinePresets',
     href: '/msp/billing?tab=contract-lines',
-    icon: Layers3
+    icon: Layers3,
+    billingArea: 'contracts'
   },
   {
     value: 'billing-cycles',
@@ -165,28 +184,32 @@ export const billingTabDefinitions: BillingTabDefinition[] = [
     label: 'Service types',
     labelKey: 'dashboard.tabs.serviceTypes',
     href: '/msp/billing?tab=service-types',
-    icon: Layers3
+    icon: Layers3,
+    billingArea: 'pricing'
   },
   {
     value: 'service-categories',
     label: 'Service categories',
     labelKey: 'dashboard.tabs.serviceCategories',
     href: '/msp/billing?tab=service-categories',
-    icon: FolderTree
+    icon: FolderTree,
+    billingArea: 'pricing'
   },
   {
     value: 'service-catalog',
     label: 'Services',
     labelKey: 'dashboard.tabs.serviceCatalog',
     href: '/msp/billing?tab=service-catalog',
-    icon: Package
+    icon: Package,
+    billingArea: 'pricing'
   },
   {
     value: 'products',
     label: 'Products',
     labelKey: 'dashboard.tabs.products',
     href: '/msp/billing?tab=products',
-    icon: Package
+    icon: Package,
+    billingArea: 'pricing'
   },
   {
     value: 'marketplace-issues',

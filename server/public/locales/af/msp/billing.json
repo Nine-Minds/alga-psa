@@ -30,6 +30,7 @@
       "description": "Ons opgeknapte stelsel vir rekeningadministrasie is tans in die betafase. U kan probleme ondervind en sommige funksies is dalk nog onvolledig. Ons waardeer u geduld terwyl ons die stelsel verder verbeter."
     },
     "errorPrefix": "Fout:",
+    "billingAreaAccessDenied": "U faktureringstoegang sluit nie hierdie bladsy in nie.",
     "tabs": {
       "quotes": "Kwotasies",
       "quoteLayouts": "Kwotasie-uitlegte",

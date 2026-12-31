@@ -30,6 +30,7 @@
       "description": "Unser überarbeitetes Abrechnungssystem befindet sich derzeit in der Betaphase. Möglicherweise stoßen Sie auf Probleme oder unvollständige Funktionen. Wir bedanken uns für Ihre Geduld, während wir das Erlebnis weiter verbessern."
     },
     "errorPrefix": "Fehler:",
+    "billingAreaAccessDenied": "Ihr Abrechnungszugriff umfasst diese Seite nicht.",
     "tabs": {
       "quotes": "Angebote",
       "quoteLayouts": "Angebotslayouts",
