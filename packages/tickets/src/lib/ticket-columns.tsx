@@ -13,7 +13,6 @@ import type { CountryDateFormat } from '@alga-psa/core/i18n/countryDateFormat';
 import { ResponseStateBadge } from '@alga-psa/ui/components/tickets/ResponseStateBadge';
 import type { SlaTimerStatus } from '@alga-psa/types';
 import {
-  TICKET_COLUMNS,
   resolveTicketColumnOrder,
   resolveTicketColumnVisibility,
   ticketColumnKeep,
@@ -124,17 +123,6 @@ type TicketListSettings = {
   tagsInlineUnderTitle?: boolean;
 };
 
-/**
- * Kinds that are not reorderable. `fixed` (title) is the hero cell the row is
- * built around; `folded` columns are not standalone on screen at all; `tags`
- * renders inline under the title. Letting a stored order move any of them would
- * mean a saved view could express an arrangement the renderer cannot produce, so
- * they keep their existing special handling and the order applies to the rest.
- */
-const REORDERABLE_COLUMN_KEYS: ReadonlySet<string> = new Set(
-  TICKET_COLUMNS.filter((column) => column.kind === 'optional').map((column) => column.key)
-);
-
 type TicketingDisplaySettings = {
   showWeekday?: boolean;
   responseStateTrackingEnabled?: boolean;
@@ -182,7 +170,7 @@ interface CreateTicketColumnsOptions {
   /** Country date shape. Without it the Created column falls to the system default. */
   dateFormat?: CountryDateFormat;
   /**
-   * On-screen order for the reorderable (optional) columns, resolved through
+   * On-screen order of the columns, resolved through
    * resolveTicketColumnOrder. Absent means catalog declaration order — the
    * behaviour before board-level view configuration existed.
    */
@@ -749,24 +737,9 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
     });
   }
 
-  // Apply the stored order to the reorderable columns only, leaving every other
-  // kind exactly where the builder put it. Sorting the whole array would let a
-  // stored order drag the title cell out of first position.
   if (columnOrder && columnOrder.length > 0) {
-    const rank = new Map<string, number>();
-    resolveTicketColumnOrder(columnOrder).forEach((key, index) => rank.set(key, index));
-
-    const reorderableSlots = columns
-      .map((entry, index) => ({ entry, index }))
-      .filter(({ entry }) => REORDERABLE_COLUMN_KEYS.has(entry.key));
-
-    const sorted = reorderableSlots
-      .map(({ entry }) => entry)
-      .sort((a, b) => (rank.get(a.key) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.key) ?? Number.MAX_SAFE_INTEGER));
-
-    reorderableSlots.forEach(({ index }, position) => {
-      columns[index] = sorted[position];
-    });
+    const order: readonly string[] = resolveTicketColumnOrder(columnOrder);
+    columns.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
   }
 
   return columns.map(({ key, col }) => ({ ...col, keep: ticketColumnKeep(key, columnOrder) }));

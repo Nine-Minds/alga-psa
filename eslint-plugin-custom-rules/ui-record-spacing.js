@@ -1,12 +1,12 @@
 import { createRatchetRule } from "./ui-chrome-ratchet.js";
 import { classVisitors } from "./ui-list-spacing.js";
-import { isInOverlay } from "./ui-settings-group.js";
+import { isInOverlay } from "./ui-chrome-text.js";
 
 // The page selects itself: whoever renders the frame, the heading row or the board of a record page
 // follows the record page rules.
 const RECORD_PAGE = /<(?:RecordPage|RecordHeading|BentoBoard)[\s>]/;
 
-export const isJudgedByRecordRule = (context, node) => RECORD_PAGE.test(context.sourceCode.text) && !isInOverlay(context, node);
+export const isJudgedByRecordRule = (context, node) => RECORD_PAGE.test(context.sourceCode.text) && !isInOverlay(node);
 
 export default createRatchetRule({
   name: "ui-record-spacing",

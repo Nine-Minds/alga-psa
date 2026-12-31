@@ -1069,10 +1069,10 @@
         "pinLabel": "Speld op die skerm vir ondersteuningskaartjies vas",
         "pinHelp": "Vasgespelde borde kry ’n permanente oortjie op die skerm vir ondersteuningskaartjies. Ander borde bly beskikbaar via “Alle ondersteuningskaartjies” en die bordfilter.",
         "savedView": "Gestoorde aansig",
-        "inheritsTenant": "Erf huurderverstekke",
+        "inheritsTenant": "Verstek vir almal",
         "openBoard": "Maak hierdie bord oop",
-        "resetToTenant": "Stel terug na huurderverstek",
-        "arrangeNote": "Rangskik die aansig op die bord self en stoor dit dan via die kieslys “Aansig”.",
+        "resetToTenant": "Stel hierdie bord terug na die verstek vir almal",
+        "arrangeNote": "Rangskik die aansig op die bord self, maak dan die aansigknoppie daar oop en kies “Stoor as verstek vir hierdie bord”.",
         "preview": "Voorskou",
         "summary": {
           "openOnly": "Slegs oop",
@@ -2909,6 +2909,7 @@
         "saved_views": "Pasgemaakte verslae en gestoorde aansigte",
         "report_schedules": "Geskeduleerde verslae",
         "report_runs": "Log van vorige verslaguitvoerings",
+        "tax_provider_records": "Rekords van die eksterne belastingberekeningsdiens",
         "email_setup": "E-possjablone en reëls vir inkomende e-pos",
         "email_senders": "E-possenderadresse en hul roetering",
         "notification_settings": "Kennisgewinginstellings",
@@ -2929,7 +2930,8 @@
         "extensions": "’n Uitbreiding word in elke werkspasie apart geïnstalleer, en die data behoort aan daardie installasie.",
         "monitoring_alerts": "Waarskuwings en hul reëls behoort aan ’n moniteringsverbinding, wat in elke werkspasie weer gemaak word. Onderhoudsvensters demp slegs hierdie waarskuwings.",
         "email_senders": "’n Adres word vir een werkspasie geverifieer, en die roetering hang van die geverifieerde adresse af.",
-        "report_runs": "Dit teken slegs vorige uitvoerings aan."
+        "report_runs": "Dit teken slegs vorige uitvoerings aan.",
+        "tax_provider_records": "Dit beskryf dokumente in die bron se rekening by die diens, en om dit elders te herhaal, kan daardie dokumente bevestig of nietig verklaar."
       },
       "uncarriedDetails": {
         "notes": "notas",
@@ -2959,6 +2961,7 @@
         "billing_layout": "gekose uitleg",
         "contract_template": "oorspronklike kontraksjabloon",
         "refund_origin": "skakel na die aanlyn terugbetaling",
+        "tax_provider": "besonderhede van die eksterne diens vir belastingberekening",
         "prepaid_origin": "skakel na die aankoop van voorafbetaalde ure",
         "pricing_snapshot": "gestoorde prysberekening",
         "adjustment_source": "skakel na die aangepaste heffing",

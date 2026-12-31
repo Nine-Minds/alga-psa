@@ -1,4 +1,4 @@
-import type { ForwardRefExoticComponent, RefAttributes } from 'react';
+import type { ComponentType, ForwardRefExoticComponent, RefAttributes } from 'react';
 import type { TicketConversationViewMessage } from '../../../actions/ticketConversationActions';
 import type { TicketNamedConversationMethods } from '../../../lib/ticketDataSource';
 
@@ -14,6 +14,7 @@ export interface ConversationComposerProps {
   api: TicketNamedConversationMethods;
   messages: TicketConversationViewMessage[];
   maxFileBytes: number;
+  audienceLabel?: string;
   onDraftChanged: () => void;
   onMessagesChanged: () => void;
 }
@@ -21,3 +22,16 @@ export interface ConversationComposerProps {
 export type ConversationComposer = ForwardRefExoticComponent<
   ConversationComposerProps & RefAttributes<ConversationComposerHandle>
 >;
+
+export interface ConversationComposerModeProps {
+  id: string;
+  ticketId: string;
+  conversationId: string;
+  audienceLabel: string;
+  active: boolean;
+  setActive: (active: boolean) => void;
+  onMessagesChanged: () => void;
+}
+
+/** Optional alternate modes contributed by the edition for a registered composer. */
+export type ConversationComposerModes = Readonly<Record<string, ComponentType<ConversationComposerModeProps>>>;

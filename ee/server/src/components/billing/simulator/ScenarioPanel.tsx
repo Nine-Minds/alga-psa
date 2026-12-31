@@ -7,6 +7,7 @@ import { ChevronRight } from "lucide-react";
 import { CurrencyInput } from "@alga-psa/ui/components/CurrencyInput";
 import { NumericInput } from "@alga-psa/ui/components/NumericInput";
 import { Badge } from "@alga-psa/ui/components/Badge";
+import { Label } from "@alga-psa/ui/components/Label";
 import { Button } from "@alga-psa/ui/components/Button";
 import { CreateButton } from "@alga-psa/ui/components/CreateButton";
 import { DatePicker } from "@alga-psa/ui/components/DatePicker";
@@ -36,6 +37,7 @@ import type {
 import {
   baselineFixedRateCents,
   resolveScenarioUnitPricing,
+  scenarioUsageRateCents,
 } from "../../../lib/billing/simulator/scenarioUnitPricing";
 
 interface ScenarioPanelProps {
@@ -234,18 +236,19 @@ const serviceRateEditor = (
     );
   }
   if (configuration.configuration_type === "Usage") {
+    const shownUsageRate = scenarioUsageRateCents(service) ?? service.default_rate;
     return (
       <InlineRateEditor
         id={`edit-rate-${line.key}-${service.service_id}`}
         label={label}
-        cents={
-          configuration.base_rate ?? service.custom_rate ?? service.default_rate
-        }
+        cents={shownUsageRate}
         suffix={`/${configuration.unit_of_measure}`}
         currencyCode={currencyCode}
-        onCommit={(cents) =>
-          onRateChange(line.key, service.service_id, "Usage", cents)
-        }
+        onCommit={(cents) => {
+          // An untouched field must not store the catalog price as an override.
+          if (cents === shownUsageRate) return;
+          onRateChange(line.key, service.service_id, "Usage", cents);
+        }}
       />
     );
   }
@@ -1317,10 +1320,15 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                             </select>
                           </label>
                           {offersPricingBasis && (
-                            <label className={fieldLabelClass}>
-                              {tCatalog("fixedConfig.pricingBasis.label", {
-                                defaultValue: "How does this service price?",
-                              })}
+                            <div className={fieldLabelClass}>
+                              <Label
+                                htmlFor={`scenario-pricing-basis-${line.key}-${serviceIndex}`}
+                                className="!text-[11px] !leading-normal"
+                              >
+                                {tCatalog("fixedConfig.pricingBasis.label", {
+                                  defaultValue: "How does this service price?",
+                                })}
+                              </Label>
                               <select
                                 id={`scenario-pricing-basis-${line.key}-${serviceIndex}`}
                                 className={fieldClass}
@@ -1344,13 +1352,18 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                   })}
                                 </option>
                               </select>
-                            </label>
+                            </div>
                           )}
                           {billsPerUnit && (
-                            <label className={fieldLabelClass}>
-                              {t("wizardFixed.services.recurringQuantityLabel", {
-                                defaultValue: "Recurring quantity",
-                              })}
+                            <div className={fieldLabelClass}>
+                              <Label
+                                htmlFor={`scenario-unit-quantity-${line.key}-${serviceIndex}`}
+                                className="!text-[11px] !leading-normal"
+                              >
+                                {t("wizardFixed.services.recurringQuantityLabel", {
+                                  defaultValue: "Recurring quantity",
+                                })}
+                              </Label>
                               <NumericInput
                                 id={`scenario-unit-quantity-${line.key}-${serviceIndex}`}
                                 maxDecimals={0}
@@ -1370,7 +1383,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                   });
                                 }}
                               />
-                            </label>
+                            </div>
                           )}
                           {service.item_kind === "product" && (
                             <label className="flex flex-col gap-fact text-[11px] text-[rgb(var(--color-text-500))]">

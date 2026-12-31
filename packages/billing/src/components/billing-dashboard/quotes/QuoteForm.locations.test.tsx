@@ -27,6 +27,8 @@ const actionMocks = vi.hoisted(() => ({
   getActiveClientLocationsForBilling: vi.fn(),
   getContactsForPicker: vi.fn(),
   getDefaultBillingSettings: vi.fn(),
+  updateQuoteItem: vi.fn(),
+  calculateQuoteDraftTax: vi.fn(),
 }));
 
 vi.mock('@alga-psa/ui/editor', () => ({
@@ -58,7 +60,12 @@ vi.mock('../../../actions/quoteActions', () => ({
   sendQuote: vi.fn(),
   sendQuoteReminder: vi.fn(),
   submitQuoteForApproval: vi.fn(),
-  updateQuoteItem: vi.fn(),
+  updateQuoteItem: (...args: unknown[]) => actionMocks.updateQuoteItem(...args),
+  calculateQuoteDraftTax: (...args: unknown[]) => actionMocks.calculateQuoteDraftTax(...args),
+  getQuoteLineImages: vi.fn(async () => ({})),
+}));
+vi.mock('../../../actions/taxSettingsActions', () => ({
+  getTaxRegions: vi.fn(async () => [{ region_code: 'TX', region_name: 'Texas' }]),
 }));
 
 vi.mock('../../../actions/quoteDocumentTemplates', () => ({
@@ -80,8 +87,8 @@ vi.mock('@alga-psa/billing/actions/billingSettingsActions', () => ({
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useFormatters: () => ({ formatCurrency: (v: number) => `$${v}`, formatDate: (v: string) => v }),
   useTranslation: () => ({
-    t: (key: string, options?: { defaultValue?: string }) =>
-      (options?.defaultValue ?? key).replace(/\{\{(\w+)\}\}/g, (_m: string, name: string) => String((options as any)?.[name] ?? '')),
+    t: (key: string, options?: { defaultValue?: string; defaultValue_one?: string; defaultValue_other?: string; count?: number }) =>
+      (options?.defaultValue ?? (options?.count === 1 ? options?.defaultValue_one : options?.defaultValue_other) ?? key).replace(/\{\{(\w+)\}\}/g, (_m: string, name: string) => String((options as any)?.[name] ?? '')),
   }),
 }));
 
@@ -679,5 +686,161 @@ describe('QuoteForm multi-location editing (alga-2026-0002902)', () => {
     await waitFor(() => expect(actionMocks.addQuoteItem).toHaveBeenCalledWith(expect.objectContaining({
       quote_id: 'quote-new', service_id: 'foreign-only-service', unit_price: 0,
     })));
+  });
+});
+
+describe('QuoteForm client change and tax areas (alga-2026-0003921)', () => {
+  const savedLine = (id: string, taxRegion: string, overrides: Record<string, unknown> = {}) => ({
+    quote_item_id: id,
+    quote_id: 'quote-1',
+    description: id,
+    quantity: 1,
+    unit_price: 10000,
+    total_price: 10000,
+    net_amount: 10000,
+    tax_amount: 0,
+    display_order: 0,
+    is_optional: false,
+    is_selected: true,
+    is_recurring: false,
+    is_taxable: true,
+    tax_region: taxRegion,
+    location_id: 'loc-a',
+    ...overrides,
+  });
+  const SAVED_LINES = [
+    savedLine('item-ny', 'NY'),
+    savedLine('item-tx', 'TX'),
+    savedLine('discount-1', 'NY', { is_discount: true, discount_type: 'percentage', discount_percentage: 10, location_id: null }),
+  ];
+  const SAVED_QUOTE = {
+    quote_id: 'quote-1', quote_number: 'Q-1', client_id: 'client-1', status: 'draft', is_template: false,
+    title: 'Saved draft', currency_code: 'USD', quote_date: '2026-03-10', quote_items: SAVED_LINES, quote_activities: [],
+  };
+
+  // What the server reports: NY was client one's area, TX was not.
+  const CHANGES = {
+    changed: [{ quote_item_id: 'item-ny', from: 'NY', to: 'CA' }],
+    kept: [{ quote_item_id: 'item-tx', tax_region: 'TX' }],
+  };
+
+  beforeEach(() => {
+    editorProps = null;
+    vi.clearAllMocks();
+
+    actionMocks.getDefaultBillingSettings.mockResolvedValue({ defaultCurrencyCode: 'USD' });
+    actionMocks.getClientByIdForBilling.mockImplementation(async (clientId: string) =>
+      ({ client_id: clientId, client_name: clientId === 'client-2' ? 'Acme' : 'Initech' }));
+    actionMocks.getContactsForPicker.mockResolvedValue([]);
+    actionMocks.getActiveClientLocationsForBilling.mockImplementation(async (clientId: string) =>
+      (clientId === 'client-2' ? CLIENT_2_LOCATIONS : CLIENT_1_LOCATIONS));
+    actionMocks.getQuoteDocumentTemplates.mockResolvedValue([]);
+    actionMocks.getQuoteApprovalSettings.mockResolvedValue({ approvalRequired: false });
+    actionMocks.listQuotes.mockResolvedValue({ data: [], total: 0, page: 1, pageSize: 200, totalPages: 1 });
+    actionMocks.getQuote.mockResolvedValue(SAVED_QUOTE);
+    actionMocks.calculateQuoteDraftTax.mockImplementation(async (input: any) => {
+      const kept = input.items.filter((item: any) => item.id === 'item-tx' && item.tax_region);
+      return {
+        rows: {},
+        totals: {
+          subtotal: 0, discount_total: 0, tax: 0, total_amount: 0,
+          optional_subtotal: 0, optional_tax: 0, optional_total: 0,
+        },
+        ...(input.client_id === 'client-2'
+          ? { tax_area_changes: { changed: CHANGES.changed, kept: kept.length ? CHANGES.kept : [] } }
+          : {}),
+      };
+    });
+    actionMocks.updateQuote.mockImplementation(async (_id: string, input: any) => ({
+      ...SAVED_QUOTE,
+      client_id: input.client_id,
+      ...(input.client_id === 'client-2' ? { tax_area_changes: CHANGES } : {}),
+    }));
+    actionMocks.updateQuoteItem.mockImplementation(async (id: string, payload: any) => ({
+      ...SAVED_LINES.find((line) => line.quote_item_id === id),
+      ...payload,
+      quote_item_id: id,
+    }));
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  const renderSaved = async () => {
+    const utils = render(<QuoteForm quoteId="quote-1" onCancel={vi.fn()} onSaved={vi.fn()} />);
+    await waitFor(() => expect(editorProps?.items).toHaveLength(3));
+    return utils;
+  };
+  const click = async (id: string) => {
+    await act(async () => {
+      (document.getElementById(id) as HTMLButtonElement).click();
+    });
+  };
+  const pickClientTwo = async () => {
+    await click('quote-client-pick-client-2');
+    await waitFor(() => expect(currentItems()[0].location_id).toBe('loc-c'));
+  };
+  const sentRegions = () => actionMocks.updateQuoteItem.mock.calls
+    .map(([id, payload]: any[]) => [id, payload.tax_region]);
+
+  it('names the changed and kept lines before saving, and sends the old area back only for kept ones', async () => {
+    const view = await renderSaved();
+    await pickClientTwo();
+
+    await waitFor(() => expect(view.container.textContent).toContain('Tax area changed on 1 line to match Acme.'));
+    expect(view.container.textContent).toContain('1 line keeps its own tax area (Texas). Check that it is right for Acme.');
+
+    await click('quote-form-save');
+    await waitFor(() => expect(sentRegions()).toHaveLength(3));
+    expect(sentRegions()).toEqual([['item-ny', null], ['item-tx', 'TX'], ['discount-1', null]]);
+  });
+
+  it("uses the new client's area for the kept lines when the user asks", async () => {
+    const view = await renderSaved();
+    await pickClientTwo();
+    await waitFor(() => expect(document.getElementById('quote-tax-areas-use-client')).toBeTruthy());
+    expect(document.getElementById('quote-tax-areas-use-client')!.textContent).toBe("Use Acme's tax area");
+
+    await click('quote-tax-areas-use-client');
+
+    expect(currentItems().map((item) => item.tax_region)).toEqual(['NY', null, 'NY']);
+    await waitFor(() => expect(document.getElementById('quote-tax-areas-use-client')).toBeNull());
+    expect(view.container.textContent).not.toContain('keeps its own tax area');
+
+    await click('quote-form-save');
+    await waitFor(() => expect(sentRegions()).toHaveLength(3));
+    expect(sentRegions()).toEqual([['item-ny', null], ['item-tx', null], ['discount-1', null]]);
+  });
+
+  it('does not write the old area back when saving again after a failed line write', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await renderSaved();
+    await pickClientTwo();
+    actionMocks.updateQuoteItem.mockRejectedValueOnce(new Error('line write failed'));
+
+    await click('quote-form-save');
+    await waitFor(() => expect(actionMocks.updateQuoteItem).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect((document.getElementById('quote-form-save') as HTMLButtonElement).disabled).toBe(false));
+    expect(currentItems().map((item) => item.tax_region)).toEqual([null, 'TX', null]);
+
+    // The quote already holds the new client, so this save reports no change.
+    actionMocks.updateQuote.mockResolvedValueOnce({ ...SAVED_QUOTE, client_id: 'client-2' });
+    actionMocks.updateQuoteItem.mockClear();
+    await click('quote-form-save');
+    await waitFor(() => expect(sentRegions()).toHaveLength(3));
+    expect(sentRegions()).toEqual([['item-ny', null], ['item-tx', 'TX'], ['discount-1', null]]);
+    consoleError.mockRestore();
+  });
+
+  it('shows no notice and keeps every saved area when the client is unchanged', async () => {
+    const view = await renderSaved();
+    await waitFor(() => expect(actionMocks.calculateQuoteDraftTax).toHaveBeenCalled());
+    expect(view.container.textContent).not.toContain('Tax area changed');
+    expect(document.getElementById('quote-tax-areas-use-client')).toBeNull();
+
+    await click('quote-form-save');
+    await waitFor(() => expect(sentRegions()).toHaveLength(3));
+    expect(sentRegions()).toEqual([['item-ny', 'NY'], ['item-tx', 'TX'], ['discount-1', 'NY']]);
   });
 });

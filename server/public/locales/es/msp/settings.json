@@ -1069,10 +1069,10 @@
         "pinLabel": "Anclar a la pantalla de tickets",
         "pinHelp": "Los tableros anclados tienen una pestaña fija en la pantalla de tickets. Los tableros sin anclar siguen siendo accesibles desde \"Todos los tickets\" y el filtro de tableros.",
         "savedView": "Vista guardada",
-        "inheritsTenant": "Hereda los valores predeterminados del inquilino",
+        "inheritsTenant": "Vista predeterminada para todos",
         "openBoard": "Abrir este tablero",
-        "resetToTenant": "Restablecer al valor predeterminado del inquilino",
-        "arrangeNote": "Organice la vista de este tablero en el propio tablero y luego guárdela desde el menú \"Vista\".",
+        "resetToTenant": "Restablecer este tablero a la vista predeterminada para todos",
+        "arrangeNote": "Organice la vista de este tablero en el propio tablero, abra allí el botón de la vista y elija \"Guardar como vista predeterminada de este tablero\".",
         "preview": "Vista previa",
         "summary": {
           "openOnly": "Solo abiertos",
@@ -2909,6 +2909,7 @@
         "saved_views": "Informes personalizados y vistas guardadas",
         "report_schedules": "Informes programados",
         "report_runs": "Registro de ejecuciones pasadas de informes",
+        "tax_provider_records": "Registros del servicio externo de cálculo de impuestos",
         "email_setup": "Plantillas de correo electrónico y reglas de correo entrante",
         "email_senders": "Direcciones de remitente de correo y su enrutamiento",
         "notification_settings": "Configuración de notificaciones",
@@ -2929,7 +2930,8 @@
         "extensions": "Una extensión se instala por separado en cada espacio de trabajo, y sus datos pertenecen a esa instalación.",
         "monitoring_alerts": "Las alertas y sus reglas pertenecen a una conexión de monitoreo, que se crea de nuevo en cada espacio de trabajo. Las ventanas de mantenimiento solo silencian esas alertas.",
         "email_senders": "Una dirección se verifica para un solo espacio de trabajo, y el enrutamiento depende de las direcciones verificadas.",
-        "report_runs": "Solo registra ejecuciones pasadas."
+        "report_runs": "Solo registra ejecuciones pasadas.",
+        "tax_provider_records": "Describen documentos de la cuenta de origen en el servicio, y repetirlos en otro lugar podría confirmar o anular esos documentos."
       },
       "uncarriedDetails": {
         "notes": "notas",
@@ -2959,6 +2961,7 @@
         "billing_layout": "diseño elegido",
         "contract_template": "plantilla de contrato de origen",
         "refund_origin": "vínculo con el reembolso en línea",
+        "tax_provider": "datos del servicio externo de cálculo de impuestos",
         "prepaid_origin": "vínculo con la compra de horas prepagadas",
         "pricing_snapshot": "cálculo de precio guardado",
         "adjustment_source": "vínculo con el cargo ajustado",

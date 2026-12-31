@@ -1069,10 +1069,10 @@
         "pinLabel": "Fäst i ärendevyn",
         "pinHelp": "Fästa tavlor får en permanent flik i ärendevyn. Tavlor som inte är fästa kan nås från Alla ärenden och tavelfiltret.",
         "savedView": "Sparad vy",
-        "inheritsTenant": "Ärver organisationens standardinställningar",
+        "inheritsTenant": "Standard för alla",
         "openBoard": "Öppna denna tavla",
-        "resetToTenant": "Återställ till organisationens standardinställning",
-        "arrangeNote": "Anpassa tavlans vy direkt på tavlan och spara den sedan från menyn Visa.",
+        "resetToTenant": "Återställ den här tavlan till standard för alla",
+        "arrangeNote": "Anpassa tavlans vy direkt på tavlan, öppna sedan vyknappen där och välj ”Spara som standard för den här tavlan”.",
         "preview": "Förhandsgranskning",
         "summary": {
           "openOnly": "Endast öppna",
@@ -2909,6 +2909,7 @@
         "saved_views": "Anpassade rapporter och sparade vyer",
         "report_schedules": "Schemalagda rapporter",
         "report_runs": "Logg över tidigare rapportkörningar",
+        "tax_provider_records": "Poster från den externa tjänsten för skatteberäkning",
         "email_setup": "E-postmallar och regler för inkommande e-post",
         "email_senders": "Avsändaradresser för e-post och deras dirigering",
         "notification_settings": "Aviseringsinställningar",
@@ -2929,7 +2930,8 @@
         "extensions": "Ett tillägg installeras separat i varje arbetsyta, och dess data hör till den installationen.",
         "monitoring_alerts": "Varningar och deras regler hör till en övervakningsanslutning, som skapas på nytt i varje arbetsyta. Underhållsfönster tystar bara dessa varningar.",
         "email_senders": "En adress verifieras för en enda arbetsyta, och dirigeringen beror på de verifierade adresserna.",
-        "report_runs": "Den innehåller bara tidigare körningar."
+        "report_runs": "Den innehåller bara tidigare körningar.",
+        "tax_provider_records": "De beskriver dokument i källans konto hos tjänsten, och om de upprepas någon annanstans kan dokumenten bokföras eller makuleras."
       },
       "uncarriedDetails": {
         "notes": "anteckningar",
@@ -2959,6 +2961,7 @@
         "billing_layout": "vald layout",
         "contract_template": "ursprunglig avtalsmall",
         "refund_origin": "länk till onlineåterbetalningen",
+        "tax_provider": "uppgifter om den externa tjänsten för skatteberäkning",
         "prepaid_origin": "länk till köpet av förbetalda timmar",
         "pricing_snapshot": "sparad prisberäkning",
         "adjustment_source": "länk till den justerade raden",

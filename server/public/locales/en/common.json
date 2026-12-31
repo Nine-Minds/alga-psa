@@ -2151,13 +2151,31 @@
     "removeFilter": "Remove filter: {{label}}"
   },
   "listViews": {
-    "columnChooser": {
+    "columns": {
       "title": "Columns",
-      "moveUp": "Move {{column}} up",
-      "moveDown": "Move {{column}} down"
+      "hidden": "Hidden",
+      "someHidden": "Some columns are hidden",
+      "alwaysShown": "Always shown",
+      "move": "Move {{column}}: drag, or use the up and down arrow keys",
+      "moved": "{{column}}, position {{position}} of {{total}}"
+    },
+    "density": "Density",
+    "display": {
+      "title": "Display"
     },
     "defaultView": "Default view",
-    "unsavedChanges": "This view has unsaved changes",
+    "view": "View",
+    "changed": {
+      "view": "Changed since this view was saved",
+      "default": "Changed from the default view"
+    },
+    "defaults": {
+      "board": "This board's default",
+      "everyone": "Default for everyone",
+      "saveBoard": "Save as this board's default",
+      "saveEveryone": "Save as the default for everyone",
+      "resetBoard": "Reset this board to the default for everyone"
+    },
     "searchPlaceholder": "Search views",
     "noMatches": "No matching views",
     "sections": {
@@ -2167,7 +2185,7 @@
       "sharedEmpty": "No shared views yet"
     },
     "labels": {
-      "myDefault": "My default",
+      "startView": "My start view",
       "sharedByYou": "Shared by you"
     },
     "visibility": {
@@ -2177,8 +2195,8 @@
     "actions": {
       "delete": "Delete",
       "manage": "Manage",
-      "setDefault": "Set as my default",
-      "clearDefault": "Clear my default",
+      "setStartView": "Set as my start view",
+      "clearStartView": "Stop using as my start view",
       "copyLink": "Copy link",
       "saveChangesTo": "Save changes to \"{{name}}\"",
       "saveAsNew": "Save as new view…",
@@ -2213,8 +2231,8 @@
       "saved": "Saved \"{{name}}\"",
       "updated": "Updated \"{{name}}\"",
       "deleted": "View deleted",
-      "defaultSet": "Default view set",
-      "defaultCleared": "Default view cleared",
+      "startViewSet": "Start view set",
+      "startViewCleared": "Start view cleared",
       "linkCopied": "Link copied",
       "droppedReferences": "Some items in \"{{name}}\" no longer exist and were skipped: {{fields}}"
     },
@@ -2230,7 +2248,7 @@
       "cannotReadList": "You do not have permission to view this list.",
       "saveFailed": "The view could not be saved.",
       "deleteFailed": "The view could not be deleted.",
-      "defaultFailed": "Your default view could not be changed.",
+      "startViewFailed": "Your start view could not be changed.",
       "copyFailed": "The link could not be copied."
     },
     "searchNotSavedNote": "Views do not keep your search text."

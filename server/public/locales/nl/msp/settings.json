@@ -1069,10 +1069,10 @@
         "pinLabel": "Vastzetten op het ticketscherm",
         "pinHelp": "Vastgezette borden krijgen een vast tabblad op het ticketscherm. Niet-vastgezette borden blijven bereikbaar via \"Alle tickets\" en het bordfilter.",
         "savedView": "Opgeslagen weergave",
-        "inheritsTenant": "Neemt de tenantstandaarden over",
+        "inheritsTenant": "Standaard voor iedereen",
         "openBoard": "Dit bord openen",
-        "resetToTenant": "Terugzetten naar de tenantstandaard",
-        "arrangeNote": "Stel de weergave van dit bord op het bord zelf in en sla deze op via het menu \"Weergave\".",
+        "resetToTenant": "Dit bord terugzetten naar de standaard voor iedereen",
+        "arrangeNote": "Stel de weergave van dit bord op het bord zelf in, open daar de weergaveknop en kies \"Opslaan als standaard van dit bord\".",
         "preview": "Voorbeeld",
         "summary": {
           "openOnly": "Alleen openstaand",
@@ -2909,6 +2909,7 @@
         "saved_views": "Aangepaste rapporten en opgeslagen weergaven",
         "report_schedules": "Geplande rapporten",
         "report_runs": "Logboek van eerdere rapportuitvoeringen",
+        "tax_provider_records": "Gegevens van de externe dienst voor belastingberekening",
         "email_setup": "E-mailsjablonen en regels voor inkomende e-mail",
         "email_senders": "E-mailafzenderadressen en hun routering",
         "notification_settings": "Meldingsinstellingen",
@@ -2929,7 +2930,8 @@
         "extensions": "Een extensie wordt in elke werkruimte apart geïnstalleerd en de gegevens horen bij die installatie.",
         "monitoring_alerts": "Waarschuwingen en hun regels horen bij een bewakingsverbinding, die in elke werkruimte opnieuw wordt gemaakt. Onderhoudsvensters dempen alleen deze waarschuwingen.",
         "email_senders": "Een adres wordt voor één werkruimte geverifieerd en de routering hangt af van de geverifieerde adressen.",
-        "report_runs": "Het legt alleen eerdere uitvoeringen vast."
+        "report_runs": "Het legt alleen eerdere uitvoeringen vast.",
+        "tax_provider_records": "Ze beschrijven documenten in het account van de bron bij de dienst. Als ze elders worden herhaald, kunnen die documenten worden vastgelegd of ongeldig gemaakt."
       },
       "uncarriedDetails": {
         "notes": "notities",
@@ -2959,6 +2961,7 @@
         "billing_layout": "gekozen indeling",
         "contract_template": "oorspronkelijk contractsjabloon",
         "refund_origin": "koppeling met de online terugbetaling",
+        "tax_provider": "gegevens van de externe dienst voor belastingberekening",
         "prepaid_origin": "koppeling met de aankoop van vooruitbetaalde uren",
         "pricing_snapshot": "opgeslagen prijsberekening",
         "adjustment_source": "koppeling met de aangepaste regel",

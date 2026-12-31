@@ -1069,10 +1069,10 @@
         "pinLabel": "Fixar na tela de tickets",
         "pinHelp": "Quadros fixados ganham uma aba permanente na tela de tickets. Quadros não fixados continuam acessíveis em \"Todos os tickets\" e no filtro de quadros.",
         "savedView": "Visualização salva",
-        "inheritsTenant": "Herda os padrões do locatário",
+        "inheritsTenant": "Padrão para todos",
         "openBoard": "Abrir este quadro",
-        "resetToTenant": "Redefinir para o padrão do locatário",
-        "arrangeNote": "Organize a visualização deste quadro no próprio quadro e depois salve-a pelo menu \"Exibição\".",
+        "resetToTenant": "Redefinir este quadro para o padrão para todos",
+        "arrangeNote": "Organize a visualização deste quadro no próprio quadro, abra ali o botão da visualização e escolha \"Salvar como padrão deste quadro\".",
         "preview": "Pré-visualização",
         "summary": {
           "openOnly": "Somente abertos",
@@ -2909,6 +2909,7 @@
         "saved_views": "Relatórios personalizados e visualizações salvas",
         "report_schedules": "Relatórios agendados",
         "report_runs": "Registro de execuções passadas de relatórios",
+        "tax_provider_records": "Registros do serviço externo de cálculo de impostos",
         "email_setup": "Modelos de e-mail e regras de e-mail recebido",
         "email_senders": "Endereços de remetente de e-mail e seu roteamento",
         "notification_settings": "Configurações de notificação",
@@ -2929,7 +2930,8 @@
         "extensions": "Uma extensão é instalada separadamente em cada espaço de trabalho, e seus dados pertencem a essa instalação.",
         "monitoring_alerts": "Os alertas e suas regras pertencem a uma conexão de monitoramento, que é criada novamente em cada espaço de trabalho. As janelas de manutenção apenas silenciam esses alertas.",
         "email_senders": "Um endereço é verificado para um único espaço de trabalho, e o roteamento depende dos endereços verificados.",
-        "report_runs": "Ele registra apenas execuções passadas."
+        "report_runs": "Ele registra apenas execuções passadas.",
+        "tax_provider_records": "Eles descrevem documentos da conta de origem no serviço, e repeti-los em outro lugar poderia confirmar ou anular esses documentos."
       },
       "uncarriedDetails": {
         "notes": "notas",
@@ -2959,6 +2961,7 @@
         "billing_layout": "layout escolhido",
         "contract_template": "modelo de contrato de origem",
         "refund_origin": "vínculo com o reembolso on-line",
+        "tax_provider": "dados do serviço externo de cálculo de impostos",
         "prepaid_origin": "vínculo com a compra de horas pré-pagas",
         "pricing_snapshot": "cálculo de preço salvo",
         "adjustment_source": "vínculo com a cobrança ajustada",

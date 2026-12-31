@@ -64,12 +64,19 @@ describe('ticket list actions column fit', () => {
     expect(visible(620, arranged)).toEqual(['selection', 'title', 'board_name', 'priority_name', 'actions']);
   });
 
+  it('follows the person who moved only the title, and still never hides it', () => {
+    const order = TICKET_COLUMNS.map((c): string => c.id).filter((key) => key !== 'title');
+    order.splice(order.indexOf('priority'), 0, 'title');
+    expect(visible(620, order)).toEqual(['selection', 'status_name', 'title', 'priority_name', 'actions']);
+    expect(visible(278, order)).toEqual(expect.arrayContaining(['selection', 'title', 'actions']));
+  });
+
   it('treats a stored order equal to the default as the default', () => {
-    expect(visible(786, TICKET_COLUMNS.map((c) => c.key))).toEqual(visible(786));
+    expect(visible(786, TICKET_COLUMNS.map((c) => c.id))).toEqual(visible(786));
   });
 
   describe('a view saved before the catalog gained a column', () => {
-    const without = (...later: string[]) => TICKET_COLUMNS.map((c): string => c.key).filter((key) => !later.includes(key));
+    const without = (...later: string[]) => TICKET_COLUMNS.map((c): string => c.id).filter((key) => !later.includes(key));
     // Loading a view completes its order, and saving it again stores the completed one.
     const saved = {
       'before contact group': resolveTicketColumnOrder(without('contact_group')),
@@ -98,7 +105,7 @@ describe('ticket list actions column fit', () => {
   it('is the last column and its id is not a catalog column', () => {
     const columns = buildDashboardColumns();
     expect(String(columns[columns.length - 1].dataIndex)).toBe('actions');
-    expect(TICKET_COLUMNS.map((c) => c.key)).not.toContain('actions');
+    expect(TICKET_COLUMNS.map((c) => c.id)).not.toContain('actions');
     expect(columns.filter((c) => c.dataIndex === 'actions')).toHaveLength(1);
   });
 });

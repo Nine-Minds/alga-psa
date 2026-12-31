@@ -1509,6 +1509,8 @@
       "reset": "Start over",
       "default": "default",
       "done": "Import finished",
+      "doneWithFailures": "Import finished with failures. Succeeded: {{succeeded}}. Failed: {{failed}}.",
+      "noneImported": "Import failed. No customers were imported. Failed: {{failed}}.",
       "methodAttest": "The client has authorized recurring payments with this payment method",
       "alreadyEnrolled": "Already enrolled",
       "scaRisk": "SCA risk: no proof it was saved for off-session use",
@@ -1579,7 +1581,8 @@
       "warnings": {
         "no-payment-methods": "Customer has no payment methods",
         "customer-currency-mismatch": "Stripe customer currency differs from the billing currency",
-        "no-importable-method": "No payment methods are eligible for import"
+        "no-importable-method": "No payment methods are eligible for import",
+        "no-billing-email": "No billing email found. Payment links will fail until you add one."
       },
       "resultStatus": {
         "imported": "Imported",

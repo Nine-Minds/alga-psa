@@ -56,6 +56,10 @@ const CODE_MESSAGES: Record<ExternalLinkErrorCode, { message: string; key: strin
     message: 'That external record is already linked',
     key: 'features/tickets:externalLinks.errors.duplicateExternalLink',
   },
+  ambiguous_external_link: {
+    message: 'That external record exists on more than one site; specify the realm',
+    key: 'features/tickets:externalLinks.errors.ambiguousExternalLink',
+  },
   system_in_use: {
     message: 'This external system is used by existing links',
     key: 'features/tickets:externalLinks.errors.systemInUse',

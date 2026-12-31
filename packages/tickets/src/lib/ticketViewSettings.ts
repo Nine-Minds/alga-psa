@@ -216,9 +216,9 @@ export function sanitizeStoredTicketView(raw: unknown): TicketViewSettings | nul
     const stored = doc.columnVisibility as Record<string, unknown>;
     const visibility: Partial<Record<TicketListColumnKey, boolean>> = {};
     for (const column of TICKET_COLUMNS) {
-      const value = stored[column.key];
+      const value = stored[column.id];
       if (typeof value === 'boolean') {
-        visibility[column.key] = value;
+        visibility[column.id] = value;
       }
     }
     if (Object.keys(visibility).length > 0) {
@@ -394,30 +394,4 @@ export function buildBoardArrivalFilters(params: {
   }
 
   return { ...baseline, ...boardSelection, ...scopedView };
-}
-
-/**
- * True when the live view has drifted from what is saved — drives the dot on the
- * `View ▾` control. Compared on the *captured* projection of both sides so the
- * excluded keys (board scope, search) can never make a view look dirty.
- */
-export function ticketViewDiffersFromSaved(
-  live: TicketViewSettings,
-  saved: TicketViewSettings | null | undefined,
-): boolean {
-  const normalize = (value: TicketViewSettings | null | undefined): string =>
-    JSON.stringify(sortKeysDeep(captureTicketViewSettings(value ?? {})));
-  return normalize(live) !== normalize(saved);
-}
-
-function sortKeysDeep(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(sortKeysDeep);
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.keys(value as Record<string, unknown>)
-        .sort()
-        .map(key => [key, sortKeysDeep((value as Record<string, unknown>)[key])]),
-    );
-  }
-  return value;
 }

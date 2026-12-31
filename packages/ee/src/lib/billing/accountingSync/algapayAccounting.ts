@@ -18,3 +18,11 @@ export async function persistAdjustmentAccounting(
 ): Promise<AdjustmentAccountingResult> {
   return { status: 'not_configured' };
 }
+
+export async function planAdjustmentDelivery(_scope: unknown, _schedule?: boolean): Promise<undefined> {
+  return undefined;
+}
+
+export async function filterConfirmedAdjustmentEchoes<T>(_scope: unknown, changes: T[]): Promise<T[]> {
+  return changes;
+}

@@ -1,6 +1,27 @@
 // Where the page-chrome rules and the table column rules apply. Shared by eslint.config.js and
 // scripts/ui-chrome-baseline.mjs so the gate and the generator cannot disagree.
-export const UI_CHROME_RATCHETS = ["ui-back-nav", "ui-create-button", "ui-list-filter", "ui-list-spacing", "ui-overlay-spacing", "ui-page-heading", "ui-page-spacing", "ui-raw-button", "ui-record-spacing", "ui-settings-group", "ui-settings-spacing", "ui-view-switcher-class"];
+export const UI_CHROME_RATCHETS = [
+  "ui-back-nav",
+  "ui-create-button",
+  "ui-dialog-footer",
+  "ui-dialog-heading",
+  "ui-editor-look",
+  "ui-error-text",
+  "ui-list-filter",
+  "ui-list-spacing",
+  "ui-list-view-control",
+  "ui-native-date",
+  "ui-overlay-spacing",
+  "ui-page-heading",
+  "ui-page-spacing",
+  "ui-raw-button",
+  "ui-raw-label",
+  "ui-record-spacing",
+  "ui-required-mark",
+  "ui-settings-group",
+  "ui-settings-spacing",
+  "ui-view-switcher-class",
+];
 
 // No baseline: every occurrence is an error.
 export const UI_CHROME_PLAIN_RULES = ["ui-raw-number-field"];

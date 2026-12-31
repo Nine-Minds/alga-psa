@@ -118,6 +118,21 @@ describe('identities inside billing documents', () => {
     expect(unknown).toBe(1);
   });
 
+  it('carries what a client change did to the tax areas of a quote', () => {
+    const id = '8b7e2f0a-3c1d-4e5f-9a6b-7c8d9e0f1a2b';
+    let unknown = 0;
+    expect(mapJsonReferences('details', {
+      old_client_id: id, new_client_id: null,
+      tax_area_changes: { changed: [{ quote_item_id: id, from: 'NY', to: 'CA' }], kept: [{ quote_item_id: id, tax_region: 'TX' }] },
+      cleared_locations: [{ quote_item_id: id, location_id: id }],
+    }, (entity, value) => `${entity}:${value}`, () => { unknown += 1; })).toEqual({
+      old_client_id: `organizations:${id}`, new_client_id: null,
+      tax_area_changes: { changed: [{ quote_item_id: `quote_items:${id}`, from: 'NY', to: 'CA' }], kept: [{ quote_item_id: `quote_items:${id}`, tax_region: 'TX' }] },
+      cleared_locations: [{ quote_item_id: `quote_items:${id}`, location_id: `locations:${id}` }],
+    });
+    expect(unknown).toBe(0);
+  });
+
   it('reads the default discounts of a contract template, and keeps what one was for when that is gone', () => {
     const id = '8b7e2f0a-3c1d-4e5f-9a6b-7c8d9e0f1a2b', none = '00000000-0000-0000-0000-000000000000';
     let unknown = 0;

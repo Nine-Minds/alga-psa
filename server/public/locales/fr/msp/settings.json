@@ -1069,10 +1069,10 @@
         "pinLabel": "Épingler à l'écran des tickets",
         "pinHelp": "Les tableaux épinglés disposent d'un onglet permanent sur l'écran des tickets. Les tableaux non épinglés restent accessibles depuis « Tous les tickets » et le filtre de tableaux.",
         "savedView": "Vue enregistrée",
-        "inheritsTenant": "Hérite des valeurs par défaut du locataire",
+        "inheritsTenant": "Vue par défaut pour tout le monde",
         "openBoard": "Ouvrir ce tableau",
-        "resetToTenant": "Réinitialiser à la valeur par défaut du locataire",
-        "arrangeNote": "Organisez la vue de ce tableau directement sur le tableau, puis enregistrez-la depuis le menu « Affichage ».",
+        "resetToTenant": "Rétablir pour ce tableau la vue par défaut pour tout le monde",
+        "arrangeNote": "Organisez la vue de ce tableau directement sur le tableau, puis ouvrez-y le bouton de la vue et choisissez « Enregistrer comme vue par défaut de ce tableau ».",
         "preview": "Aperçu",
         "summary": {
           "openOnly": "Ouverts uniquement",
@@ -2909,6 +2909,7 @@
         "saved_views": "Rapports personnalisés et vues enregistrées",
         "report_schedules": "Rapports planifiés",
         "report_runs": "Journal des exécutions passées de rapports",
+        "tax_provider_records": "Enregistrements du service externe de calcul des taxes",
         "email_setup": "Modèles d’e-mail et règles d’e-mails entrants",
         "email_senders": "Adresses d’expéditeur et leur routage",
         "notification_settings": "Paramètres de notification",
@@ -2929,7 +2930,8 @@
         "extensions": "Une extension est installée séparément dans chaque espace de travail, et ses données appartiennent à cette installation.",
         "monitoring_alerts": "Les alertes et leurs règles appartiennent à une connexion de supervision, recréée dans chaque espace de travail. Les fenêtres de maintenance ne font que mettre ces alertes en sourdine.",
         "email_senders": "Une adresse est vérifiée pour un seul espace de travail, et le routage dépend des adresses vérifiées.",
-        "report_runs": "Il consigne uniquement les exécutions passées."
+        "report_runs": "Il consigne uniquement les exécutions passées.",
+        "tax_provider_records": "Ils décrivent des documents du compte de la source auprès du service, et les rejouer ailleurs pourrait valider ou annuler ces documents."
       },
       "uncarriedDetails": {
         "notes": "notes de la fiche",
@@ -2959,6 +2961,7 @@
         "billing_layout": "mise en page choisie",
         "contract_template": "modèle de contrat d’origine",
         "refund_origin": "lien vers le remboursement en ligne",
+        "tax_provider": "informations du service externe de calcul des taxes",
         "prepaid_origin": "lien vers l’achat d’heures prépayées",
         "pricing_snapshot": "calcul de prix enregistré",
         "adjustment_source": "lien vers la ligne ajustée",

@@ -1069,10 +1069,10 @@
         "pinLabel": "An den Ticket-Bildschirm anheften",
         "pinHelp": "Angeheftete Boards erhalten einen festen Tab auf dem Ticket-Bildschirm. Nicht angeheftete Boards bleiben über „Alle Tickets“ und den Board-Filter erreichbar.",
         "savedView": "Gespeicherte Ansicht",
-        "inheritsTenant": "Übernimmt die Mandantenstandards",
+        "inheritsTenant": "Standard für alle",
         "openBoard": "Dieses Board öffnen",
-        "resetToTenant": "Auf Mandantenstandard zurücksetzen",
-        "arrangeNote": "Richten Sie die Ansicht dieses Boards direkt auf dem Board ein und speichern Sie sie anschließend über das Menü „Ansicht“.",
+        "resetToTenant": "Dieses Board auf den Standard für alle zurücksetzen",
+        "arrangeNote": "Richten Sie die Ansicht dieses Boards direkt auf dem Board ein, öffnen Sie dort die Schaltfläche für die Ansicht und wählen Sie „Als Standard dieses Boards speichern“.",
         "preview": "Vorschau",
         "summary": {
           "openOnly": "Nur offene",
@@ -2909,6 +2909,7 @@
         "saved_views": "Benutzerdefinierte Berichte und gespeicherte Ansichten",
         "report_schedules": "Geplante Berichte",
         "report_runs": "Protokoll vergangener Berichtsausführungen",
+        "tax_provider_records": "Datensätze des externen Steuerberechnungsdienstes",
         "email_setup": "E-Mail-Vorlagen und Regeln für eingehende E-Mails",
         "email_senders": "E-Mail-Absenderadressen und ihre Weiterleitung",
         "notification_settings": "Benachrichtigungseinstellungen",
@@ -2929,7 +2930,8 @@
         "extensions": "Eine Erweiterung wird in jedem Arbeitsbereich einzeln installiert, und ihre Daten gehören zu dieser Installation.",
         "monitoring_alerts": "Warnungen und ihre Regeln gehören zu einer Überwachungsverbindung, die in jedem Arbeitsbereich neu eingerichtet wird. Wartungsfenster schalten nur diese Warnungen stumm.",
         "email_senders": "Eine Adresse wird für einen Arbeitsbereich verifiziert, und die Weiterleitung hängt von den verifizierten Adressen ab.",
-        "report_runs": "Es zeichnet nur vergangene Ausführungen auf."
+        "report_runs": "Es zeichnet nur vergangene Ausführungen auf.",
+        "tax_provider_records": "Sie beschreiben Belege im Konto der Quelle bei diesem Dienst. Würden sie anderswo erneut ausgeführt, könnten diese Belege festgeschrieben oder storniert werden."
       },
       "uncarriedDetails": {
         "notes": "Notizen",
@@ -2959,6 +2961,7 @@
         "billing_layout": "gewähltes Layout",
         "contract_template": "ursprüngliche Vertragsvorlage",
         "refund_origin": "Verknüpfung mit der Online-Erstattung",
+        "tax_provider": "Angaben zum externen Steuerberechnungsdienst",
         "prepaid_origin": "Verknüpfung mit dem Kauf des Stundenkontingents",
         "pricing_snapshot": "gespeicherte Preisberechnung",
         "adjustment_source": "Verknüpfung mit der angepassten Position",

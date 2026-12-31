@@ -23,6 +23,7 @@ export const CE_SHARED_MAINTENANCE_JOBS: ReadonlyArray<string> = [
   'expire-document-upload-sessions',
   'tenant-export-retention',
   'co-managed-upload-cleanup',
+  'conversation-file-cleanup',
   'expired-credits',
   'expiring-credits-notification',
   'prepaid-balance-alert-scan',

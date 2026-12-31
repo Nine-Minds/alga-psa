@@ -184,7 +184,9 @@ describe('ContractDialog save guard', () => {
     await release();
   });
 
-  it('lets the operator save again after a refused save', async () => {
+  it('shows why a save was refused, then lets the operator save again', async () => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: scrollIntoView });
     actionMocks.saveQuickAddContract
       .mockResolvedValueOnce({ actionError: 'That billing profile belongs to a different client.' })
       .mockResolvedValueOnce({ contract_id: 'contract-1', contract_line_ids: [] });
@@ -194,6 +196,10 @@ describe('ContractDialog save guard', () => {
     const form = document.getElementById('contract-dialog-form')!;
     fireEvent.submit(form);
     await screen.findByText('That billing profile belongs to a different client.');
+    // The form is complete, so the refusal is not a list of missing fields, and
+    // it is scrolled to: it shows above the presets that usually cause it.
+    expect(screen.queryByText('Please fill in the required fields:')).toBeNull();
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
 
     fireEvent.submit(form);
     await waitFor(() => expect(actionMocks.saveQuickAddContract).toHaveBeenCalledTimes(2));

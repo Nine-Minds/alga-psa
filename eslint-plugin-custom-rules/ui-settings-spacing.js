@@ -1,12 +1,12 @@
 import { createRatchetRule } from "./ui-chrome-ratchet.js";
 import { classVisitors } from "./ui-list-spacing.js";
-import { isInOverlay } from "./ui-settings-group.js";
+import { isInOverlay } from "./ui-chrome-text.js";
 
 const isInGroup = (ancestors) =>
   ancestors.some(({ type, openingElement }) => type === "JSXElement" && openingElement.name.name === "SettingsSection");
 
 export const isJudgedBySettingsRule = (context, node) =>
-  isInGroup(context.sourceCode.getAncestors(node)) && !isInOverlay(context, node);
+  isInGroup(context.sourceCode.getAncestors(node)) && !isInOverlay(node);
 
 export default createRatchetRule({
   name: "ui-settings-spacing",

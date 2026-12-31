@@ -268,7 +268,7 @@ function getManagedTicketStatusValidationError(
  * One line describing what a board's stored view actually does, e.g.
  * "Open only \u00b7 sorted by Due date \u00b7 6 columns \u00b7 density 40".
  *
- * The explicit "Inherits tenant defaults" for a NULL document matters: an empty
+ * The explicit "Default for everyone" for a NULL document matters: an empty
  * summary would read as "this board has no view", which is indistinguishable to
  * a reader from "this board's view is empty". Inheriting is a decision, and the
  * summary says so.
@@ -285,7 +285,7 @@ function describeBoardSavedView(
   tTickets: TranslateWithOptions
 ): string {
   const inherits = () =>
-    t('ticketing.boards.appearance.inheritsTenant', { defaultValue: 'Inherits tenant defaults' });
+    t('ticketing.boards.appearance.inheritsTenant', { defaultValue: 'Default for everyone' });
 
   if (!view) {
     return inherits();
@@ -303,7 +303,7 @@ function describeBoardSavedView(
     // the way the list header does, in the reader's language.
     const column = TICKET_COLUMNS.find((c) => c.dataIndex === filters.sortBy);
     const fieldLabel = column
-      ? tTickets(column.titleKey, { defaultValue: column.titleFallback })
+      ? tTickets(column.labelKey, { defaultValue: column.label })
       : (filters.sortBy as string);
     const direction = filters.sortDirection === 'asc' ? '\u2191' : '\u2193';
     parts.push(
@@ -314,7 +314,7 @@ function describeBoardSavedView(
     const stored = view.columnVisibility as Partial<Record<TicketListColumnKey, boolean>>;
     const visibility = resolveTicketColumnVisibility(stored);
     // A folded column shows inside another cell, whatever an older view stored for it.
-    const visible = TICKET_COLUMNS.filter((column) => column.kind !== 'folded' && visibility[column.key]).length;
+    const visible = TICKET_COLUMNS.filter((column) => column.kind !== 'folded' && visibility[column.id]).length;
     parts.push(
       // `columns`, not `count`: `count` is reserved by i18next for plural
       // resolution, and we have declared no plural forms for this key.
@@ -2424,7 +2424,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                   <p className="mt-2 text-xs text-muted-foreground">
                     {t(
                       'ticketing.boards.appearance.arrangeNote',
-                      "Arrange this board's view on the board itself, then save it from the View menu."
+                      "Arrange this board's view on the board itself, then open the view button there and choose \"Save as this board's default\"."
                     )}
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -2451,7 +2451,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                         await fetchBoards();
                       }}
                     >
-                      {t('ticketing.boards.appearance.resetToTenant', 'Reset to tenant default')}
+                      {t('ticketing.boards.appearance.resetToTenant', 'Reset this board to the default for everyone')}
                     </Button>
                   </div>
                 </div>

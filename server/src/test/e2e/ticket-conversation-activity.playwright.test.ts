@@ -1,6 +1,8 @@
 /**
  * T018. Run against a migrated test app with ticket-conversations admitted.
  * Set FORCE_CAPABILITIES=ticket-conversations:on for the Playwright process and the app server.
+ * For T029, set EDITION=community in Playwright and run the Community build
+ * with ticket-conversations enabled through the flag system and no capability override.
  * Against an existing test server, set PLAYWRIGHT_SKIP_WEB_SERVER=true and match its capability override and auth environment.
  */
 import { test, expect, type Page } from '@playwright/test';
@@ -43,9 +45,15 @@ async function expectReadableChoices(page: Page, visible: RegExp[], hidden: RegE
   if (narrow) await page.keyboard.press('Escape');
 }
 
-for (const layout of ['entry', 'grid'] as const) {
-  test(`T018: conversation activity and links in the ${layout} layout`, async ({ page }) => {
-    test.skip(!capabilityForced, 'Set FORCE_CAPABILITIES=ticket-conversations:on for Playwright and the app server.');
+for (const variant of ['entry', 'grid', 'community'] as const) {
+  const community = variant === 'community';
+  const layout = community ? 'entry' : variant;
+  const title = community ? 'T029: Community internal conversations with the rollout flag on'
+    : `T018: conversation activity and links in the ${layout} layout`;
+  test(title, async ({ page }) => {
+    test.skip(community ? process.env.EDITION !== 'community' : !capabilityForced,
+      community ? 'Run against a Community build with EDITION=community.'
+        : 'Set FORCE_CAPABILITIES=ticket-conversations:on for Playwright and the app server.');
     test.setTimeout(180_000);
     const db = createTestDbConnection();
 
@@ -95,11 +103,14 @@ for (const layout of ['entry', 'grid'] as const) {
       const baseUrl = getBaseUrl();
       const capability = await page.request.get(`${baseUrl}/api/v1/capabilities/ticket-conversations`);
       expect(capability.ok(), 'The test server must admit ticket conversations. Check its FORCE_CAPABILITIES setting.').toBe(true);
-      expect(await capability.json()).toMatchObject({ admitted: true });
+      expect(await capability.json()).toMatchObject(community ? { admitted: true, forced: null } : { admitted: true });
       const ticketUrl = `${baseUrl}/msp/tickets/${ticketId}?returnFilters=page%3D2`;
       await page.goto(ticketUrl);
       await page.locator('[id$="-conversation-navigator-new"]').click();
       const dialog = page.getByRole('dialog', { name: 'New conversation' });
+      if (community) {
+        await expect(dialog.getByRole('option', { name: 'Email', exact: true })).toHaveCount(0);
+      }
       const name = 'Internal investigation';
       const namedText = 'Investigation findings for the internal team';
       await dialog.getByRole('textbox', { name: 'Name' }).fill(name);
@@ -137,6 +148,37 @@ for (const layout of ['entry', 'grid'] as const) {
       await page.reload();
       await expect(page).toHaveURL(namedUrl);
       await expect(page.locator(destination)).toContainText(namedText);
+
+      if (community) {
+        const panel = page.locator(destination);
+        const editor = panel.locator('[id$="-conversation-navigator-composer"] [contenteditable="true"]');
+        const postButton = panel.getByRole('button', { name: 'Post', exact: true });
+        await expect(postButton).toBeVisible();
+        await expect(panel.getByRole('button', { name: 'Ask AI', exact: true })).toHaveCount(0);
+        await expect(panel.locator('[id$="-ask-ai-form"]')).toHaveCount(0);
+        const draftText = 'Restored Community draft';
+        await editor.fill(draftText);
+        await expect.poll(async () => (await scoped.table('conversation_drafts').where({
+          conversation_id: conversationId, author_id: userId,
+        }).first('content'))?.content).toContain(draftText);
+        await chooseConversation(page, 'Ticket');
+        await chooseConversation(page, /^Internal investigation ·/);
+        await page.reload();
+        await expect(editor).toContainText(draftText);
+        await postButton.click();
+        await expect(panel.getByText(draftText, { exact: true })).toBeVisible();
+        await panel.locator(`#comment-${commentId}`).getByRole('button', { name: 'Reply', exact: true }).click();
+        const replyText = 'Community reply';
+        await editor.fill(replyText);
+        await postButton.click();
+        await expect(panel.getByText(replyText, { exact: true })).toBeVisible();
+        await panel.getByRole('button', { name: 'Unfollow', exact: true }).click();
+        await expect(panel.getByRole('button', { name: 'Follow', exact: true })).toBeVisible();
+        await panel.getByRole('button', { name: 'Mark done', exact: true }).click();
+        await expect(panel.getByRole('button', { name: 'Reopen', exact: true })).toBeVisible();
+        await expect(panel.getByRole('button', { name: 'Ask AI', exact: true })).toHaveCount(0);
+        return;
+      }
 
       await page.goto(namedLink);
       const linked = page.locator(`#comment-${commentId}`);
