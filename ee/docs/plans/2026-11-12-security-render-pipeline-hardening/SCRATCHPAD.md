@@ -811,3 +811,15 @@ Job progress uses the existing metadata column. Existing attachment and audit mi
 The Seattle application was running at entry. Source reconciliation independently restarted it from 01:37:38 to 01:52:58 EST after the initial stop. The server was stopped again, the user source timer was stopped, and the existing `alga-delivery-repair-5143.hold` marker was set. Verification used standalone processes, isolated databases and controlled providers. No application endpoints or live browser checks were used.
 
 The Community and Enterprise offline Turbopack builds each generated 78 static pages and passed their edition-output guard and compiled PDF journal and processor round-trip check. Each compiled bundle round-tripped the scheduled job identity alongside rendered content and the attachment. The 19 Community warnings and 20 Enterprise warnings match the preceding build counts. Build and guard evidence is under `/tmp/delivery-round4/build-artifacts`.
+
+## Publication during a concurrent email render
+
+When an earlier delivery settles between the start of an email render and acquisition of the filing lock, the newly issued PDF is reusable only if it matches the new render. If the content differs, filing keeps the fresh PDF and retains the earlier issued document, file and digest. The invoice's issued identity advances when the new delivery is accepted. The ordinary download path can still reuse a PDF issued during its render.
+
+The three regression cases settle the original delivery at the next upload, after the edited PDF has rendered and before filing. At `e8180401765b93437ab28825ebff40207d0f4548`, all three provider captures contained the old total of 10000 for the second delivery. The reproducible baseline is in `/tmp/delivery-round5/baseline.log`. The reviewer’s original invoice cases and evidence are in `/tmp/review5143-r4-ORGbvm`.
+
+Executable `86398809971779bd9600b7ddd04bb8d6374abd36` passed all 85 provenance cases on PostgreSQL and all 85 on distributed Citus with real Redis. Each new provider capture contained 20000, and the original issued file and digest survived. The 90 rendering tests passed. Billing, billing tooling and server typechecks passed. The expanded focused run passed 103 cases. Its rendered-locale test failed because its database mock throws during filing, with the same failure reproduced against the baseline. Logs are under `/tmp/delivery-round5`.
+
+All 44 migrated journeys passed, including the AlgaPay progress-write fault cases and delayed receipt recovery. The email package passed 657 tests and the staff components passed 18 tests. Email and jobs typechecks and translation validation also passed. The Seattle application and its source timer remained stopped throughout this follow-up.
+
+Both offline Turbopack builds generated 78 static pages and passed the edition-output and compiled PDF journal and processor round-trip guards. Build and guard logs are in `/tmp/delivery-round5/build`.
