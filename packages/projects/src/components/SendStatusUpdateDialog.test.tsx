@@ -38,7 +38,8 @@ it('sends one customer email when the form is submitted again while sending', as
   const send = screen.getByRole('button', { name: 'Send update' }) as HTMLButtonElement;
   fireEvent.click(send);
   expect(send.disabled).toBe(true);
-  fireEvent.submit(send.form!);
+  if (!send.form) throw new Error('The footer button must target the dialog form');
+  fireEvent.submit(send.form);
   expect(sendProjectStatusUpdate).toHaveBeenCalledTimes(1);
   expect(sendProjectStatusUpdate).toHaveBeenCalledWith('project-1', 'Milestone reached');
   await act(async () => finish());
