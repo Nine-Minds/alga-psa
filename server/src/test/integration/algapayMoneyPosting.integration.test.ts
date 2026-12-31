@@ -738,10 +738,11 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       for (const callback of callbacks) await callback();
       return outcome;
     }
-    const payments = () => db('invoice_payments').where({ tenant, invoice_id: invoiceId });
+    const payments = () => db('invoice_payments').where({ tenant, invoice_id: invoiceId }).orderBy('payment_id');
     const effects = () => ledger.effects().findMany({ leg_id: leg.leg_id });
     const invoice = () => db('invoices').where({ tenant, invoice_id: invoiceId }).first();
-    const cashCommands = () => db('algapay_command_outbox').where({ tenant, connection_id: connectionId, operation: 'refund.create' });
+    const cashCommands = () => db('algapay_command_outbox')
+      .where({ tenant, connection_id: connectionId, operation: 'refund.create' }).orderBy('command_id');
     return {
       tenant, connectionId, invoiceId, clientId, profileId, delegationId, source, sourceAllocation, payment, engine, issuance,
       adjustment, creditLeg, creditAttempt, user, roleId, requestId, grantRecovery,
@@ -1826,11 +1827,12 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       changes = [paymentEcho];
       const payments = await f.payments();
       const credits = await f.credits();
-      const allocations = await db('credit_allocations').where({ tenant: f.tenant });
+      const allocations = () => db('credit_allocations').where({ tenant: f.tenant }).orderBy('allocation_id');
+      const beforeAllocations = await allocations();
       expect(await cycle()).toMatchObject({ status: 'succeeded', stats: { paymentsApplied: 0, opsProcessed: 0, opsFailed: 0 } });
       expect(await f.payments()).toEqual(payments);
       expect(await f.credits()).toEqual(credits);
-      expect(await db('credit_allocations').where({ tenant: f.tenant })).toEqual(allocations);
+      expect(await allocations()).toEqual(beforeAllocations);
       expect(await ops()).toHaveLength(5);
       expect(await db('accounting_sync_cycles').where({ tenant: f.tenant, status: 'succeeded' }).first())
         .toMatchObject({ cursor_after: expect.any(Date) });
@@ -2302,7 +2304,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     const [cash, credit] = f.operations;
     const snapshot = async () => ({
       payments: await f.payments(), credits: await f.credits(), commands: await f.cashCommands(),
-      allocations: await db('credit_allocations').where({ tenant: f.tenant }),
+      allocations: await db('credit_allocations').where({ tenant: f.tenant }).orderBy('allocation_id'),
     });
     const before = await snapshot();
     const worker = await createTestDbConnection({ databaseName, recreate: false, runSeeds: false });
@@ -3821,7 +3823,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     } as unknown as AccountingExportAdapter;
     const snapshot = async () => ({
       original: await f.payments(), credits: await f.credits(), commands: await f.cashCommands(),
-      allocations: await db('credit_allocations').where({ tenant: f.tenant }),
+      allocations: await db('credit_allocations').where({ tenant: f.tenant }).orderBy('allocation_id'),
     });
     const original = await snapshot();
     const writes = [...f.writes];
