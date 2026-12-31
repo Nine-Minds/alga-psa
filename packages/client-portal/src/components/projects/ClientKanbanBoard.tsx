@@ -204,7 +204,7 @@ function TaskCard({
                   content={
                     task.checklist_items && task.checklist_items.length > 0 ? (
                       <div className="text-xs space-y-fact max-w-xs">
-                        <div className="font-medium text-gray-300 mb-1">{t('tasks.checklistItems', 'Checklist items')}:</div>
+                        <div className="font-medium text-gray-300 mb-label">{t('tasks.checklistItems', 'Checklist items')}:</div>
                         {task.checklist_items.map((item, i) => (
                           <div key={i} className="flex items-center gap-1.5">
                             <CheckSquare className={`h-3 w-3 ${item.completed ? 'text-green-400' : 'text-gray-400'}`} />
@@ -233,7 +233,7 @@ function TaskCard({
                     <div className="text-xs space-y-2">
                       {dependencies!.predecessors.length > 0 && (
                         <div>
-                          <div className="font-medium text-gray-300 mb-1">{t('dependencies.dependsOn', 'Depends on')}:</div>
+                          <div className="font-medium text-gray-300 mb-label">{t('dependencies.dependsOn', 'Depends on')}:</div>
                           {dependencies!.predecessors.map((d, i) => {
                             const isBlocking = d.dependency_type === 'blocks' || d.dependency_type === 'blocked_by';
                             return (
@@ -249,7 +249,7 @@ function TaskCard({
                       )}
                       {dependencies!.successors.length > 0 && (
                         <div>
-                          <div className="font-medium text-gray-300 mb-1">{t('dependencies.blocks', 'Blocks')}:</div>
+                          <div className="font-medium text-gray-300 mb-label">{t('dependencies.blocks', 'Blocks')}:</div>
                           {dependencies!.successors.map((d, i) => {
                             const isBlocking = d.dependency_type === 'blocks' || d.dependency_type === 'blocked_by';
                             return (
@@ -304,7 +304,7 @@ function TaskCard({
               <Tooltip
                 content={
                   <div className="text-xs space-y-fact">
-                    <div className="font-medium text-gray-300 mb-1">{t('tasks.additionalAgents', 'Additional agents')}:</div>
+                    <div className="font-medium text-gray-300 mb-label">{t('tasks.additionalAgents', 'Additional agents')}:</div>
                     {task.additional_agents.map((agent, i) => (
                       <div key={i} className="flex items-center gap-toolbar">
                         <UserAvatar
@@ -515,7 +515,7 @@ export default function ClientKanbanBoard({
               }}
             >
               {/* Column Header */}
-              <div className="p-3">
+              <div className="p-tile">
                 <div className="flex items-center justify-between">
                   <div
                     className="flex items-center gap-toolbar px-3 py-1.5 rounded-2xl border-2"
@@ -543,7 +543,7 @@ export default function ClientKanbanBoard({
               </div>
 
               {/* Tasks */}
-              <div className="px-2 pb-2 space-y-2 max-h-[calc(100vh-400px)] overflow-y-auto">
+              <div className="px-2 pb-2 space-y-board-card max-h-[calc(100vh-400px)] overflow-y-auto">
                 {statusTasks.length === 0 ? (
                   <div className="text-center py-empty text-xs text-[rgb(var(--color-text-400))]">
                     {t('tasks.noTasks', 'No tasks to display')}
