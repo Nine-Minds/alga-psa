@@ -54,12 +54,12 @@ export default function CoManagedUpgradePurchase({ seatsRequired, pendingPurchas
     } catch { if (alive.current) { setMessage('coManaged.purchaseError'); await onChanged(); } }
     finally { if (alive.current) setBusy(false); }
   };
-  return <div className="space-y-4">
+  return <div className="space-y-field">
     <p className="text-sm text-muted-foreground">{t('coManaged.upgrade.purchaseScope')}</p>
     {pendingPurchase?.paymentFailed && <p role="alert">{t('coManaged.upgrade.paymentFailed')}</p>}
     {message && <p role="status">{t(message)}</p>}
-    <div className="flex flex-wrap items-end gap-3">
-      <div className="space-y-2"><Label htmlFor="co-upgrade-purchase-quantity">{t('coManaged.quantity')}</Label>
+    <div className="flex flex-wrap items-end gap-field">
+      <div className="space-y-label"><Label htmlFor="co-upgrade-purchase-quantity">{t('coManaged.quantity')}</Label>
         <NumericInput id="co-upgrade-purchase-quantity" maxDecimals={0} min={seatsRequired} max={100000} value={quantity}
           disabled={busy || Boolean(command.current)} onChange={setQuantity} /></div>
       <CustomSelect id="co-upgrade-purchase-interval" label={t('coManaged.upgrade.billingInterval')} value={interval}

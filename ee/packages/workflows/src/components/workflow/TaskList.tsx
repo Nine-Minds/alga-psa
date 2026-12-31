@@ -29,7 +29,7 @@ function Pagination({
 }) {
   const { t } = useTranslation('msp/workflows');
   return (
-    <div className="flex items-center space-x-2">
+    <div className="flex items-center space-x-toolbar">
       <Button
         id="prev-page"
         variant="outline"
@@ -295,7 +295,7 @@ export function TaskList({
   // Render empty state
   if (!loading && tasks.length === 0) {
     return (
-      <div className={`p-4 text-center ${className}`}>
+      <div className={`p-empty text-center ${className}`}>
         <p className="text-gray-500">{t('taskList.empty', { defaultValue: 'No tasks found' })}</p>
       </div>
     );
@@ -304,22 +304,22 @@ export function TaskList({
   return (
     <div className={className}>
       {error && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className="mb-block">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
       
       {loading ? (
-        <div className="flex justify-center p-8">
+        <div className="flex justify-center p-empty">
           <Spinner size="lg" />
         </div>
       ) : (
         <>
-          <div className={`space-y-3 ${embedded ? 'max-h-[400px] overflow-y-auto' : ''}`}>
+          <div className={`space-y-block ${embedded ? 'max-h-[400px] overflow-y-auto' : ''}`}>
             {tasks.map((task) => (
               <Card
                 key={task.taskId}
-                className="p-4 cursor-pointer hover:bg-gray-50 transition-colors"
+                className="p-card cursor-pointer hover:bg-gray-50 transition-colors"
                 onClick={() => handleTaskSelect(task.taskId)}
               >
                 <div className="flex justify-between items-start">
@@ -331,7 +331,7 @@ export function TaskList({
                     {task.description && (
                       <p className="text-gray-600 mt-1 line-clamp-2">{task.description}</p>
                     )}
-                    <div className="mt-2 flex flex-wrap gap-2">
+                    <div className="mt-fact flex flex-wrap gap-toolbar">
                       {renderTaskStatus(task.status)}
                       {task.dueDate && (
                         <div className="text-sm text-gray-500">
@@ -349,7 +349,7 @@ export function TaskList({
           </div>
           
           {showPagination && totalPages > 1 && (
-            <div className="mt-4 flex justify-center">
+            <div className="mt-block flex justify-center">
               <Pagination
                 currentPage={filters.page || 1}
                 totalPages={totalPages}

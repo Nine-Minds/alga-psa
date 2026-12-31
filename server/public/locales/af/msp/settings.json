@@ -2585,20 +2585,22 @@
       }
     },
     "dialog": {
-      "createTitle": "Skep geheim",
+      "createTitle": "Nuwe geheim",
       "editTitle": "Wysig geheim",
       "deleteTitle": "Skrap geheim",
       "fields": {
         "name": {
-          "label": "Naam *",
+          "label": "Naam",
           "placeholder": "MY_API_KEY",
           "help": "Gebruik slegs hoofletters, syfers en onderstrepe."
         },
         "value": {
-          "label": "Waarde *",
+          "label": "Waarde",
           "placeholder": "Voer die geheim se waarde in",
           "editPlaceholder": "Voer ’n nuwe waarde in om by te werk",
-          "editHelp": "Laat leeg om die huidige waarde te behou"
+          "editHelp": "Laat leeg om die huidige waarde te behou",
+          "show": "Wys waarde",
+          "hide": "Versteek waarde"
         },
         "description": {
           "label": "Beskrywing",
@@ -2615,8 +2617,6 @@
       },
       "actions": {
         "cancel": "Kanselleer",
-        "create": "Skep geheim",
-        "update": "Werk geheim by",
         "delete": "Skrap geheim",
         "deleting": "Skrap tans…"
       }
@@ -2631,10 +2631,9 @@
         "loadFailed": "Geheime kon nie gelaai word nie.",
         "deleteFailed": "Geheim kon nie geskrap word nie.",
         "saveFailed": "Geheim kon nie gestoor word nie.",
-        "nameRequired": "Die geheim moet ’n naam hê.",
-        "valueRequired": "Die geheim moet ’n waarde hê.",
-        "noChanges": "Geen wysigings om te stoor nie",
-        "fixValidation": "Stel die valideringsfoute reg."
+        "nameRequired": "Voer ’n naam vir die geheim in.",
+        "valueRequired": "Voer ’n waarde vir die geheim in.",
+        "noChanges": "Niks het verander nie. Voer ’n nuwe waarde of beskrywing in, of kanselleer."
       },
       "permissionDenied": "U het nie toestemming om geheime te bekyk nie."
     }
@@ -6030,13 +6029,19 @@
       "empty": "Geen gekoppelde kliënte nie.",
       "meta": "{{host}} · gekoppel op {{date}}",
       "disconnect": "Ontkoppel",
+      "serverUrl": {
+        "label": "MCP-bedieneradres",
+        "help": "Voeg hierdie adres in u AI-toepassing by om dit te koppel.",
+        "copied": "Adres gekopieer",
+        "copyFailed": "Die adres kon nie gekopieer word nie."
+      },
       "errors": {
         "load": "Verbindings kon nie gelaai word nie.",
         "disconnect": "Ontkoppeling het misluk."
       },
       "dialog": {
         "title": "Ontkoppel kliënt",
-        "message": "Ontkoppel “{{name}}”? Toegang verval onmiddellik en nuwe magtiging is nodig om weer te koppel.",
+        "message": "Ontkoppel “{{name}}”? Toegang verval onmiddellik en die kliënt se gebeurtenisintekeninge word uitgevee. U moet weer magtiging gee om weer te koppel.",
         "confirm": "Ontkoppel",
         "cancel": "Kanselleer"
       }

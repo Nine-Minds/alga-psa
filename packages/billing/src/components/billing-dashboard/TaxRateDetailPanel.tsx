@@ -51,19 +51,19 @@ export function TaxRateDetailPanel({ taxRate, onBack, isReadOnly = false }: TaxR
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="details">
-            <Info className="h-4 w-4 mr-2" />
+            <Info className="h-4 w-4 mr-toolbar" />
             {t('taxRateDetail.tabs.details', { defaultValue: 'Details' })}
           </TabsTrigger>
           <TabsTrigger value="components">
-            <Layers className="h-4 w-4 mr-2" />
+            <Layers className="h-4 w-4 mr-toolbar" />
             {t('taxRateDetail.tabs.components', { defaultValue: 'Components' })}
           </TabsTrigger>
           <TabsTrigger value="brackets">
-            <BarChart2 className="h-4 w-4 mr-2" />
+            <BarChart2 className="h-4 w-4 mr-toolbar" />
             {t('taxRateDetail.tabs.brackets', { defaultValue: 'Brackets' })}
           </TabsTrigger>
           <TabsTrigger value="holidays">
-            <Calendar className="h-4 w-4 mr-2" />
+            <Calendar className="h-4 w-4 mr-toolbar" />
             {t('taxRateDetail.tabs.holidays', { defaultValue: 'Holidays' })}
           </TabsTrigger>
         </TabsList>
@@ -117,12 +117,12 @@ export function TaxRateDetailPanel({ taxRate, onBack, isReadOnly = false }: TaxR
             {/* Tax Precedence Info */}
             <Alert variant="info" showIcon>
               <AlertDescription>
-                <p className="font-medium mb-2">
+                <p className="font-medium mb-head">
                   {t('taxRateDetail.precedence.title', {
                     defaultValue: 'Tax calculation precedence',
                   })}
                 </p>
-                <ol className="list-decimal list-inside space-y-1 text-sm">
+                <ol className="list-decimal list-inside space-y-fact text-sm">
                   <li>
                     {t('taxRateDetail.precedence.clientExempt', {
                       defaultValue:
@@ -163,7 +163,7 @@ export function TaxRateDetailPanel({ taxRate, onBack, isReadOnly = false }: TaxR
                       'This is a simple tax rate, not a composite rate. Tax components are only used for composite taxes.',
                   })}
                 </p>
-                <p className="mt-2">
+                <p className="mt-text">
                   {t('taxRateDetail.components.enableCompositeMessage', {
                     defaultValue:
                       'To use tax components, mark this rate as composite when editing it.',

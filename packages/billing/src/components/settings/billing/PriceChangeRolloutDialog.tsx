@@ -220,13 +220,13 @@ export default function PriceChangeRolloutDialog({
   };
 
   const footer = isReview ? (
-    <div className="flex items-center justify-end gap-2">
+    <div className="flex items-center justify-end gap-toolbar">
       <Button id="price-change-close" type="button" variant="outline" onClick={onClose}>
         {t('priceChangeRollout.close', { defaultValue: 'Close' })}
       </Button>
     </div>
   ) : (
-    <div className="flex items-center justify-end gap-2">
+    <div className="flex items-center justify-end gap-toolbar">
       <Button
         id="price-change-skip"
         type="button"
@@ -263,7 +263,7 @@ export default function PriceChangeRolloutDialog({
       className="max-w-4xl"
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-field">
           <div>
             <p className="text-sm text-muted-foreground">
               {serviceName}: {money(preview?.oldRateCents ?? newRateCents, currency)}
@@ -276,7 +276,7 @@ export default function PriceChangeRolloutDialog({
             </p>
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-label">
             <label
               htmlFor="price-change-effective-date"
               className="text-sm font-medium text-foreground"
@@ -305,11 +305,11 @@ export default function PriceChangeRolloutDialog({
           )}
 
           {isLoading ? (
-            <div className="flex justify-center py-6">
+            <div className="flex justify-center py-empty">
               <LoadingIndicator />
             </div>
           ) : preview ? (
-            <div className="space-y-6">
+            <div className="space-y-block">
               <div className="space-y-2">
                 <p className="text-sm font-medium text-foreground">
                   {isReview
@@ -345,9 +345,9 @@ export default function PriceChangeRolloutDialog({
                     {t('priceChangeRollout.none', { defaultValue: 'None.' })}
                   </p>
                 ) : (
-                  <ul className="space-y-1 text-sm">
+                  <ul className="space-y-fact text-sm">
                     {preview.custom.map((row) => (
-                      <li key={row.contractLineId} className="flex justify-between gap-4">
+                      <li key={row.contractLineId} className="flex justify-between gap-block">
                         <span>
                           {row.clientName ?? '—'} · {row.contractName ?? '—'}
                         </span>
@@ -405,7 +405,7 @@ export default function PriceChangeRolloutDialog({
                     {t('priceChangeRollout.none', { defaultValue: 'None.' })}
                   </p>
                 ) : (
-                  <ul className="space-y-1 text-sm text-muted-foreground">
+                  <ul className="space-y-fact text-sm text-muted-foreground">
                     {preview.excluded.map((row) => (
                       <li key={row.contractLineId}>
                         {row.clientName ?? '—'} · {row.contractName ?? '—'} — {row.reason}
@@ -416,7 +416,7 @@ export default function PriceChangeRolloutDialog({
               </div>
 
               {!isReview && (
-                <div className="rounded-md border p-3 text-sm">
+                <div className="rounded-md border p-tile text-sm">
                   <div className="flex justify-between">
                     <span>
                       {t('priceChangeRollout.totalMonthlyDelta', {

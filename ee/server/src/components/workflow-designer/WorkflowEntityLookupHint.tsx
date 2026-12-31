@@ -36,9 +36,9 @@ export const WorkflowEntityLookupHint: React.FC<{
         const actionLabel = getActionLabel(suggestion);
         const entity = t(`designer.entityLookup.entities.${suggestion.kind}`, { defaultValue: suggestion.kind });
         return (
-          <div key={`${suggestion.kind}:${suggestion.payloadField}`} className="flex items-start gap-2 text-xs text-[rgb(var(--color-text-700))]">
+          <div key={`${suggestion.kind}:${suggestion.payloadField}`} className="flex items-start gap-toolbar text-xs text-[rgb(var(--color-text-700))]">
             <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[rgb(var(--color-text-500))]" aria-hidden="true" />
-            <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="min-w-0 flex-1 space-y-fact">
               <p>
                 {suggestion.carriedFields.length > 0
                   ? t('designer.entityLookup.messageWithCarried', {
@@ -76,7 +76,7 @@ export const WorkflowEntityLookupHint: React.FC<{
           <div
             key={`tip:${tip.key}`}
             id={`${idPrefix}-event-detail-tip-${tip.key}`}
-            className="flex items-start gap-2 text-xs text-[rgb(var(--color-text-700))]"
+            className="flex items-start gap-toolbar text-xs text-[rgb(var(--color-text-700))]"
           >
             <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[rgb(var(--color-text-500))]" aria-hidden="true" />
             <p className="min-w-0 flex-1">

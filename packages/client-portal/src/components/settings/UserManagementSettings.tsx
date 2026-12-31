@@ -49,6 +49,8 @@ import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { preCheckDeletion } from '@alga-psa/auth/lib/preCheckDeletion';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 
 export function UserManagementSettings() {
   const { t: tProfile } = useTranslation('client-portal');
@@ -654,7 +656,7 @@ export function UserManagementSettings() {
         className="max-w-lg"
         allowOverflow
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="cancel-user-deactivation-disposition"
               variant="ghost"
@@ -691,7 +693,7 @@ export function UserManagementSettings() {
             {tProfile('clientSettings.users.deactivate.openWorkPrompt', 'has open work. Choose what should happen before they are deactivated.')}
           </p>
 
-          <div className="mt-4 space-y-4">
+          <div className="mt-field space-y-field">
             {openWorkCounts && openWorkCounts.openTickets > 0 && (
               <DispositionBucket
                 bucket="tickets"
@@ -737,10 +739,10 @@ export function UserManagementSettings() {
                   }))}
                   placeholder={tProfile('clientSettings.users.deactivate.selectAssignee', 'Select an active internal user')}
                   disabled={activeAssignees.length === 0}
-                  className="mt-1"
+                  className="mt-label"
                 />
                 {activeAssignees.length === 0 && (
-                  <p className="mt-1 text-sm text-destructive">
+                  <p className="mt-help text-sm text-destructive">
                     {tProfile('clientSettings.users.deactivate.noAssignee', 'No active internal user is available for reassignment.')}
                   </p>
                 )}
@@ -748,12 +750,11 @@ export function UserManagementSettings() {
             )}
 
             <label
-              className="flex items-start gap-2 text-sm text-[rgb(var(--color-text-700))]"
+              className="flex items-start gap-toolbar text-sm text-[rgb(var(--color-text-700))]"
               htmlFor="confirm-user-deactivation-disposition-checkbox"
             >
-              <input
+              <Checkbox
                 id="confirm-user-deactivation-disposition-checkbox"
-                type="checkbox"
                 checked={dispositionConfirmed}
                 onChange={(event) =>
                   setDispositionConfirmed(event.target.checked)
@@ -805,30 +806,23 @@ function DispositionBucket({
       <legend className="px-1 text-sm font-medium text-[rgb(var(--color-text-900))]">
         {t("clientSettings.users.deactivate.openCount", { defaultValue: "{{count}} open {{label}}", count, label: label.toLowerCase() })}
       </legend>
-      <div className="mt-2 flex flex-wrap gap-4">
-        {(["reassign", "unassign", "archive"] as const).map((action) => (
-          <label
-            key={action}
-            className="flex items-center gap-1.5 text-sm text-[rgb(var(--color-text-700))]"
-            htmlFor={`deactivation-${bucket}-${action}`}
-          >
-            <input
-              id={`deactivation-${bucket}-${action}`}
-              type="radio"
-              name={`deactivation-${bucket}`}
-              value={action}
-              checked={disposition.action === action}
-              disabled={action === "reassign" && disableReassign}
-              onChange={() => onChange(bucket, action)}
-            />
-            {action === "reassign"
-              ? t("clientSettings.users.deactivate.actions.reassign", { defaultValue: "Reassign" })
-              : action === "unassign"
-                ? t("clientSettings.users.deactivate.actions.unassign", { defaultValue: "Unassign" })
-                : t("clientSettings.users.deactivate.actions.archive", { defaultValue: "Archive" })}
-          </label>
-        ))}
-      </div>
+      <RadioGroup
+        id={`deactivation-${bucket}`}
+        name={`deactivation-${bucket}`}
+        orientation="horizontal"
+        className="mt-head flex-wrap"
+        value={disposition.action}
+        onChange={(action) => onChange(bucket, action as OpenWorkDisposition["action"])}
+        options={[
+          {
+            value: "reassign",
+            label: t("clientSettings.users.deactivate.actions.reassign", { defaultValue: "Reassign" }),
+            disabled: disableReassign,
+          },
+          { value: "unassign", label: t("clientSettings.users.deactivate.actions.unassign", { defaultValue: "Unassign" }) },
+          { value: "archive", label: t("clientSettings.users.deactivate.actions.archive", { defaultValue: "Archive" }) },
+        ]}
+      />
     </fieldset>
   );
 }

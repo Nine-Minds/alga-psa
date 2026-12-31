@@ -141,7 +141,7 @@ export default function RecentJobsDataTable({ title, initialData = [] }: RecentJ
         <div className="flex flex-col">
           <span className="font-medium text-[rgb(var(--color-text-900))]">{displayJobType(type)}</span>
           {record.job_id && (
-            <span className="text-xs text-[rgb(var(--color-text-400))] font-mono mt-0.5">
+            <span className="text-xs text-[rgb(var(--color-text-400))] font-identifier mt-0.5">
               {record.job_id.slice(0, 8)}
             </span>
           )}

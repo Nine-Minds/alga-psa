@@ -158,7 +158,7 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
                 <Button
                   id={`ticket-template-actions-menu-${record.template_id}`}
                   variant="ghost"
-                  className="h-8 w-8 p-0"
+                  className="h-control w-control p-0"
                   onClick={(event) => event.stopPropagation()}
                 >
                   <span className="sr-only">{t('actions.openMenu', 'Open menu')}</span>
@@ -175,7 +175,7 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
                       router.push(buildCreateTicketHref({ templateId: record.template_id, isAlgaDeskMode }));
                     }}
                   >
-                    <Plus className="h-4 w-4 mr-2" />
+                    <Plus className="h-4 w-4 mr-toolbar" />
                     {t('templates.actions.newTicket', 'New ticket from template')}
                   </DropdownMenuItem>
                 )}
@@ -187,7 +187,7 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
                       openRecord(`/msp/tickets/templates/${record.template_id}`);
                     }}
                   >
-                    <Pencil className="h-4 w-4 mr-2" />
+                    <Pencil className="h-4 w-4 mr-toolbar" />
                     {t('templates.actions.edit', 'Edit')}
                   </DropdownMenuItem>
                 )}
@@ -199,7 +199,7 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
                       void toggleActive(record);
                     }}
                   >
-                    <Power className="h-4 w-4 mr-2" />
+                    <Power className="h-4 w-4 mr-toolbar" />
                     {record.is_active
                       ? t('templates.actions.deactivate', 'Deactivate')
                       : t('templates.actions.activate', 'Activate')}
@@ -218,7 +218,7 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
                       setPendingDelete(record);
                     }}
                   >
-                    <Trash2 className="h-4 w-4 mr-2" />
+                    <Trash2 className="h-4 w-4 mr-toolbar" />
                     {t('templates.actions.delete', 'Delete')}
                   </DropdownMenuItem>
                 )}

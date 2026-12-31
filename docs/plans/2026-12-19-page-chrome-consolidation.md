@@ -131,9 +131,11 @@ This replaces the first rule, "top-left, above the page title".
 | Portal: project, quote, appointment, knowledge base article, site audit, request | First in the title row. "Download PDF" of a quote moved into the same row. |
 | Portal ticket | First in the row with the ticket number and dates, like the MSP ticket page. |
 | Platform notice | First in the title row; the title now comes before the notice banner. |
-| Appointment request, interaction and contact drawers; document opened from a notification | First in the title row of the drawer's content. |
+| Appointment request drawer; document opened from a notification | Before the title in the drawer's title bar. |
+| Panels opened one from another in a drawer, such as interaction to contact | The drawer adds it to its title bar; the panel has none of its own. |
 | Ticket, project, timesheet, board editor, SLA policy, credentials, layout editors, equipment sheet | Already first in the row; only the look changed. |
-| Ticket or task opened from a notification; `ListDetailLayout` on a narrow screen | At the left edge of the content, level with its first row. The content brings its own header. |
+| Ticket or task opened from a notification | In the drawer's title bar, before the title the content brings (`DrawerBack`). |
+| `ListDetailLayout` on a narrow screen | At the left edge of the content, level with its first row. The content brings its own header. |
 | Error and "not found" states | First in the row of the message. |
 
 ### Open for the burn-down card
@@ -822,7 +824,7 @@ data on a screen. The rules and values are in
 | Tables 1 | Which columns stay in a narrow table, and the hidden-columns notice in the header row | Implemented |
 | Tables 2 | Column widths and how spare space is shared | Implemented |
 | Record pages | One arrangement of the first row, sections and side column on nine record pages; the breadcrumb names every one of them | Implemented |
-| Others | Remaining screens, and the burn-down of sizes that screens set themselves | Planned |
+| Others | Every remaining page, dialog, wizard and drawer on the named steps; one frame for overlays; the 33 record pages left | Implemented. The calendars were left alone on purpose |
 
 ### Chosen values
 
@@ -858,11 +860,12 @@ data on a screen. The rules and values are in
 
 | What | Where |
 |---|---|
-| Pages outside the five have the shared controls, cards and page edge, but keep the gaps they set themselves. Pages that add their own `p-6` stand 36 px from the menu | Every other page of the MSP app, the client portal and the public pages, until its card |
-| Drawer padding is 24 px | `Drawer`: the screens inside are laid out for it |
+| The MSP schedule, the dispatch board and the portal's appointment calendar keep every measure they had, outer margins included | Operator, 2026-12-31: the 15 minute steps are on purpose. Dialogs opened from them have the shared frame |
+| Small gaps with a number, 2 to 8 px, inside chips, badges, icon buttons and menu rows | Across the packages, counted by `ui-page-spacing` |
+| The invoice designer and the workflow designer: palettes, canvas, inspector rows | They are tools with a grid of their own. Their outer bars and panels are moved |
+| The workflow graph in focus mode keeps `calc(100vh - 17rem)`, never under 650 px | `WorkflowDesigner`. The graph is a drawing area inside a column that scrolls, with more of the form around it, so there is no rest of the page to fill |
 | About 310 buttons set their own height, almost all of them 32 px or less, or `h-auto` | Across the packages. About 100 are the 32 px icon button of a table row or a card heading, which has no field beside it. The 32 px ones in a row of controls now take the step |
 | 300 to 400 shared controls and cards set their own padding | Across the packages |
-| 27 `CardContent` elements set `pt-6`, so the card has 24 px above its content and 12 px below. Without a `CardHeader` they need the card step at the top | `git grep -E '<CardContent[^>]*pt-6'`: co-managed, licence, migration, telephony, inbound email and knowledge base screens, among others |
 | About 100 sizes set by a screen have no effect, before and after this card | `Input`, `TextArea`, `Card` parts, `TreeSelect`, `CustomTabs`: the shared class wins |
 | Raw `<button>` elements don't read the variables | The `ui-raw-button` entries in the chrome baseline |
 | Loading placeholders of 36 to 40 px stand in for 34 px fields | `h-9` and `h-10` skeletons in the screens |
@@ -876,7 +879,7 @@ The rules are in [Record pages](../ui/design_guidelines.md#record-pages). Arrang
 row" was chosen by the operator on 2026-12-30 among three built on the real pages.
 
 44 pages show one record. Two followed the rules before (the ticket and the shared customer ticket),
-nine moved, 33 are left.
+nine moved with the record pages card and 33 with the last card.
 
 | Moved | What changed beside the first row and the gaps |
 |---|---|
@@ -889,16 +892,83 @@ nine moved, 33 are left.
 | Quote | The total stands once, in the side column |
 | Quote template | No list heading above it, no box around the form, its own name as heading |
 
-| Left | Pages |
+The 33 of the last card have `RecordHeading` as their first row, with the back control, the state and
+the buttons in it:
+
+| Area | Pages |
 |---|---|
-| MSP, on `PageHeader` with gaps of their own (12) | Contact activity, project staging, project template, asset edit, site audit, license, knowledge base article, ticket template, recurring ticket, canned response, service request definition, workflow run |
-| MSP, with a header of their own (13) | Contract template, contract line preset, quote awaiting approval, quote layout, invoice layout, document layout, opportunity, equipment sheet, service request form builder, survey template form, time sheet, workflow editor, platform update |
-| Client portal (8) | Ticket, project, quote, appointment request, audit report, service request form, my request, knowledge base article |
+| MSP | Contact activity, project staging, project template, asset edit, site audit, license, knowledge base article, ticket template, recurring ticket, canned response, service request definition, workflow run, contract template, contract line preset, quote layout, invoice layout, document layout, opportunity, equipment sheet, service request form builder, time sheet, workflow editor, platform update |
+| Client portal | Ticket, project, quote, appointment request, service request form, my request, knowledge base article |
+| In the frame of their area, which has the same row | Quote awaiting approval (opens the quote page), portal audit report (report frame), survey template form (a dialog on the surveys page, so it has no back control) |
 
 Not counted: extension pages, records inside settings, report views, the portal's invoice dialog.
 
-`ui-record-spacing` holds what is left on the moved pages: 53 classes in five files, 21 of them on
-the ticket board and 21 in `ClientDetails`, almost all in the heading of the client drawer.
+### After the last card
+
+The inside of the record pages was as roomy as the quote editor in these: quote detail, contract
+template, contract, asset, service request form builder, project template, project staging,
+workflow run, the portal's knowledge base article and appointment request. All ten are moved. One cause
+was shared: the text area had a margin of its own, which doubled the gap under every notes or
+description field. It is gone.
+
+| Rule | Counts classes in | At the start of the card | Now |
+|---|---|---|---|
+| `ui-page-spacing` (new) | Every file without a rule of its own | 15,885 in 1,206 files | 5,950 in 834 files |
+| `ui-overlay-spacing` (new) | Dialogs, wizards, drawers | 4,083 in 329 files | 1,015 in 171 files |
+| `ui-list-spacing` | List pages | 950 in 76 files | 393 in 66 files |
+| `ui-record-spacing` | Record pages; 25 more files count here now | 53 in 5 files | 448 in 30 files |
+
+What is left is 8 px or less for the most part, inside one control or chip.
+
+**Moved and left, by group.** Classes with a number, before the card and now. "Moved" is the difference.
+A file belongs to a group by its folder, so the borders between groups are approximate; the totals are
+exact and include the settings screens, which have a rule of their own.
+
+| Group | On pages: before | Moved | Left | In dialogs and drawers: before | Moved | Left |
+|---|---|---|---|---|---|---|
+| Dashboards and home | 2,090 | 1,383 | 707 in 105 files | 278 | 191 | 87 |
+| Schedule and calendars | 368 | 152 | 216 in 25 files | 136 | 126 | 10 |
+| Time entry | 410 | 244 | 166 in 22 files | 10 | 10 | 0 |
+| Billing | 3,921 | 2,641 | 1,280 in 186 files | 780 | 645 | 135 |
+| Documents and knowledge base | 567 | 287 | 280 in 36 files | 81 | 57 | 24 |
+| Workflows | 1,419 | 798 | 621 in 56 files | 268 | 204 | 64 |
+| Client portal | 1,353 | 913 | 440 in 64 files | 49 | 40 | 9 |
+| Public pages | 470 | 373 | 97 in 22 files | 17 | 13 | 4 |
+| Tickets, clients, projects, assets, inventory, marketing, credentials | 4,137 | 2,343 | 1,794 in 210 files | 1,757 | 1,215 | 542 |
+| Everything else, settings included | 3,016 | 981 | 2,035 in 236 files | 707 | 567 | 140 |
+| **Total** | **17,751** | **10,115** | **7,636 in 962 files** | **4,083** | **3,068** | **1,015 in 171 files** |
+
+What stays in each group, beside the small gaps inside a control:
+
+| Group | Left on purpose |
+|---|---|
+| Schedule and calendars | The MSP schedule, the dispatch board and the portal's appointment calendar, whole |
+| Billing | Palettes and canvas of the invoice designer; the simulator's charge panel is docked, not a drawer |
+| Documents and knowledge base | The viewer of a picture, video or PDF has no frame |
+| Workflows | Palette, canvas and inspector rows of the designer, and its full-screen view |
+| Dialogs, all groups | Labels, required marks, sections and button wording: only the gaps moved |
+| Everything else | Extensions, which the card excluded |
+
+**Dialogs with a frame of their own.** `GenericDialog`, a second dialog component under 12 dialogs of
+roles, business hours and tax settings, is deleted; they use `Dialog`. About 80 dialogs drew their own
+row of buttons and now use the shared pinned row. Eight windows drawn by hand moved to `Dialog`: the
+NinjaOne disconnect question, the status icon picker, the extension details, three schema windows of the
+workflow designer, the full-size document view and the community edition's reduce licences window. The windows that stay are listed in the
+[guidelines](../ui/design_guidelines.md#dialogs-and-drawers).
+
+**Full heights.** These took a guessed number of pixels off the window height:
+
+| View | Its height now |
+|---|---|
+| Folder view of `Documents`, invoice layout designer | Measured by `useFitToAvailableHeight`, which the document and quote layout designers used already. It moved to `@alga-psa/ui/hooks` and now also grows on a page frame that is as tall as the window |
+| Task list of a project | Grows with flex |
+| Palette and side panel of the workflow designer | Already set with their measured position. The guessed classes had no effect |
+| Preview column of the service request editor, columns of the portal's project board | The window less the named measures: top bar, page top, page edge |
+| `KanbanBoardSkeleton` | As tall as its cards |
+
+`ProviderSetupWizardDialog` has no `WizardProgress`: its first step is the choice of the mail provider and
+its second the form of that provider, so there are no steps to name. It uses the shared dialog frame.
+`BillingSetupWizard` has no `WizardProgress` either: it is a dialog with a single step, on the shared dialog frame.
 
 ### Settings screens and tabs
 
@@ -2395,7 +2465,7 @@ series gives them one look and the shared pieces that draw it. The rules are in
 | Card | Scope | Status |
 |---|---|---|
 | 1 | Audit, written rules, seven lint rules and a label check. | Implemented |
-| 2 | Shared form field wrapper and dialog footers through `FormActions`. | – |
+| 2 | The shared pieces `FormField`, `Form`, `FormSection` and the editor's look in a field; a far-left place in `FormActions`. Proven on five dialogs: `QuickAddCategory`, `ContractDialog`, `SecretDialog`, `QuickAddTicket` and `QuickAddInteraction`. | Implemented |
 | 3 | Create and edit dialogs: the forms under [Create and edit dialogs](#create-and-edit-dialogs-card-3). | – |
 | 4 | Full-page and settings forms: the forms under [Full-page and settings forms](#full-page-and-settings-forms-card-4). | – |
 
@@ -2420,9 +2490,22 @@ She added:
 - After a failed save a red box says how many fields need attention and links to each one.
 - The box is pinned, under the dialog's title or under the heading row of a page. On the contract
   dialog of today, a person who forgot the start date had to know to scroll up to see why Save
-  did nothing. **The shared piece of card 2 has to pin the box itself.**
+  did nothing. `Form` pins the box itself.
 - A dialog with sections is wide enough for the two columns. Widths are steps, not a number for each
   dialog.
+
+Decided on 2026-12-31:
+
+- "Create ticket", "Add category" and other names for saving a record become "Save" or "Save
+  changes". A button that does something else, such as Send, Import or Convert, keeps its name and
+  stands where Save stands. "Create + View ticket" is "Save and open", at the far left.
+- A field that depends on another choice appears and disappears with it, as before. It is not
+  replaced by a disabled field with a hint. The box names only the fields on the form at that moment.
+- Save can be pressed while a field is empty or wrong. It is off only while a save runs.
+- The drag handle and the plus sign of the editor are gone in the fields of a form. They stay in
+  ticket comments, in the description on the ticket page and in documents.
+- `TextArea` and a labelled `CustomSelect` lose their 12 px gap underneath only where a form moves
+  to `FormField`. About 250 fields in 180 files still have it. Cards 3 and 4 remove it form by form.
 
 Decided before: Cancel at the left of the primary button, "Save" and "Save changes", titles with
 "New", "Edit" and "Add", sentence case, one set of sizes with 34 px controls, product pickers for
@@ -2448,11 +2531,8 @@ They show a sketch. The strip of links at the top of each picture is not part of
 
 | Question | Forms | Proposal |
 |---|---|---|
-| How a form changes while it is filled in | [165](#forms-that-change-while-they-are-filled-in) | The three points marked "proposed" in the [guidelines](../ui/design_guidelines.md#forms-that-change) |
-| Does "Create ticket" or "Create client" become "Save"? | Part of the 160 footers with a named action | Yes. A button that does something else, such as Send, Import or Convert, keeps its name and stands where Save stands |
 | Do wizards and delete confirmations join `FormActions`? | 18 and 31 footers | No. Back and Next, or Delete, are not a Save and Cancel pair. They keep their buttons, at today's count |
 | What heads a drawer? | 28 headings | Hold them at today's count until there is a shared drawer header |
-| Is Save off while a field is empty or wrong? | 227 | No. The box after a failed save shows only if Save can be pressed |
 | Which step does a dialog take that is at neither, such as a short question or a wide table? | 146 are narrower than 768 px, 34 are 896 px or over 1,024 | – |
 | Does the help of a settings field move behind the icon too? | Every `SettingsField` with `help` | Yes, with card 4 |
 
@@ -2471,6 +2551,20 @@ Recorded on 2026-12-29 on `main` at bcba4216f1, over the 2,336 `.tsx` files the 
 | `ui-editor-look` | 5 | 4 |
 
 The label check finds 174 English texts that end in "*", in 19 namespaces.
+
+After card 2, compared with `main` just before it:
+
+| Rule | Before | After |
+|---|---|---|
+| `ui-raw-label` | 723 | 703 |
+| `ui-error-text` | 435 | 432 |
+| `ui-dialog-footer` | 351 | 346 |
+| `ui-dialog-heading` | 178 | 176 |
+| `ui-required-mark` | 66 | 63 |
+| `ui-raw-button` | 585 | 582 |
+| English texts that end in "*" | 174 | 160 |
+
+`ui-native-date` (25) and `ui-editor-look` (6) did not change.
 
 `ui-settings-group` gave its headings inside dialogs to `ui-dialog-heading`, so it went from 226
 in 79 files to 211 in 75. The other rules did not change. The lint baseline lists 888 files, 485
@@ -2587,13 +2681,13 @@ By element and text size: 132 in dialogs, 28 in drawers, 18 in alerts.
 
 The text of `TextEditor` starts 70 px from the edge of the field: 16 px of padding around the paper
 and 54 px inside the editor. The text of an `Input` starts at 12 px. No form changes that padding,
-so the text is 58 px too far to the right in every form below. Card 2 corrects it once, in
-`packages/ui/src/editor`.
+so the text is 58 px too far to the right in every form below that has not moved. Inside a
+`FormField` it starts at 12 px too.
 
 | Form | Field | Card |
 |---|---|---|
-| `QuickAddTicket` | Description | 3 |
-| `QuickAddInteraction` | Notes | 3 |
+| `QuickAddTicket` | Description | Done in 2 |
+| `QuickAddInteraction` | Notes | Done in 2 |
 | `TaskForm` | Description | 3 |
 | `TemplateTaskForm` | Description | 3 |
 | `TicketResolutionDialog` | Resolution | 3 |
@@ -2609,8 +2703,17 @@ The editor also stands outside a form: in comments (`TaskComment`, `TaskCommentF
 `BentoHero`, `ActivityDetailViewerDrawer`) and in documents (`Documents`, `DocumentCard`,
 `TaskDocumentsSimple`, the shared document page).
 
-Four files reach into the editor, all outside forms: `AssetNotesPanel` (2 classes), `CommentItem`,
-`BentoHero` and `WorkflowComposeTextDocumentEditor` (1 each).
+Five files reach into the editor, all outside forms. They stay:
+
+| File | Classes | Why it stays |
+|---|---|---|
+| `CommentItem` | 1 | A comment that is read, in `RichTextViewer`. The viewer keeps the 54 px of the editor |
+| `ConversationMessageBody` | 1 | Same |
+| `BentoHero` | 1 | Same, for the ticket's description |
+| `AssetNotesPanel` | 2 | Notes in a tile of the asset page, not in a form |
+| `WorkflowComposeTextDocumentEditor` | 1 | A minimum height. It draws its own editor, not `TextEditor` |
+
+The first four go when the viewer gets a look for record pages.
 
 ### How to read the audit
 
@@ -2674,7 +2777,7 @@ Dialogs with fields, one row for each file.
 | `billing: contract-lines/TemplateLineServiceForm` | Edit service configuration | 672 | 0/1/0 | 0/0/0 | box 1; Save | Save, sticky | – | NumericInput | foot 1 |
 | `billing: ContractLineDialog` † | Edit contract line preset / Add contract line preset | 768 | 3/17/0 | 1/0/8 | red border, box 1; Save | Save, sticky | h3 ×5, h4 | NumericInput ×3, CurrencyInput ×3 | foot 1, head 6 |
 | `billing: contracts/AddContractLinesDialog` | Add contract lines from presets | 896 | 0/0/0 | 0/0/0 | box 1; Save | named, sticky | – | – | foot 1 |
-| `billing: contracts/ContractDialog` | Edit contract / Create contract | 768 | 1/14/0 | 1/0/8 | red border, box 1; Save | Save, sticky | h4 | DatePicker ×2, NumericInput ×2, CurrencyInput | foot 1, head 1 |
+| `billing: contracts/ContractDialog` | Edit contract / New contract | sections | `FormField` | `required` | field, pinned box | FormActions, sticky | `FormSection` | DatePicker ×2, NumericInput ×2, CurrencyInput | 0, done in card 2 |
 | `billing: contracts/ContractDiscounts` | Edit discount / Add discount | 512 | 0/11/0 | 2/0/0 | box 2; Save | FormActions, sticky | – | **browser date** ×2, NumericInput ×2, CurrencyInput | date 2 |
 | `billing: contracts/ContractLineEditDialog` | Edit contract line: … / Unnamed line | 448 | 1/4/0 | 0/0/0 | box 1; Save | FormActions, sticky | h4 ×2 | CurrencyInput | head 2 |
 | `billing: contracts/ContractLineRateDialog` | Set custom rate for … | 448 | 0/1/0 | 0/0/0 | box 1; Save | Save, sticky | – | CurrencyInput | foot 1 |
@@ -2744,7 +2847,7 @@ Dialogs with fields, one row for each file.
 | `clients: clients/QuickAddClient` | Add new client | 768 | 1/14/0 | 0/0/2 | field 9, box 4, toast; leaving + Save + Save off | named, sticky | – | – | foot 1, err 11 |
 | `clients: contacts/ContactsImportDialog` † | Import contacts | 1024 | 0/0/0 | 0/0/4 | box 2; typing + Save off | other file, sticky | h3 ×2 | – | foot 1, head 2, err 1 |
 | `clients: contacts/QuickAddContact` | Add new contact | 768 | 0/6/0 | 2/0/4 | field 4, box 3; leaving + Save | named, sticky | h2, h4 | – | head 2, foot 1, err 4 |
-| `clients: interactions/QuickAddInteraction` | Edit interaction / Add new interaction | 672 | 3/0/12 | 2/0/0 | field 1, box 2; Save + Save off | Save, sticky | – | rich text, DateTimePicker ×2, NumericInput ×2 | foot 1, label 12, err 1 |
+| `clients: interactions/QuickAddInteraction` | Edit interaction / New interaction | 768 | `FormField` | `required` | field, pinned box | FormActions, sticky | – | rich text, DateTimePicker ×2, NumericInput ×2 | 0, done in card 2 |
 | `documents: FolderManager` | Create new folder | 768 | 0/0/1 | 0/0/0 | – | named, sticky | – | – | foot 1, head 1, label 1 |
 | `documents: FolderSelectorModal` |  | 768 | 0/0/1 | 0/0/0 | box 1, toast; Save + Save off | named, sticky | h4 | – | foot 3, head 2, label 1, err 1 |
 | `documents: kb/KBImportDialog` | Import articles | 512 | 0/0/2 | 0/0/0 | box 1, toast; server | named, Cancel middle, sticky | – | – | foot 1, err 1, label 2 |
@@ -2884,7 +2987,7 @@ Dialogs with fields, one row for each file.
 | `server: settings/mcp/AllowedDownloadHostsCard` † | Add allowed download host | 768 | 0/2/0 | 0/0/0 | – | named, body | – | – | foot 1 |
 | `server: settings/migrations/MigrationJobsHome` † | Start a migration / Match columns to fields / Upload migration package | 768 | 0/10/0 | 0/0/0 | box 2; Save + Save off | wizard, body | – | – | foot 1 |
 | `server: settings/migrations/NewExportDialog` | New export | 768 | 0/2/0 | 0/0/0 | box 2; server | named, body | – | – | foot 1 |
-| `server: settings/secrets/SecretDialog` | Edit secret / Create secret | 768 | 0/3/0 | 0/0/4 | field 1, toast; Save | Save, sticky | – | – | foot 1, err 1 |
+| `server: settings/secrets/SecretDialog` | Edit secret / New secret | 768 | `FormField` | `required` | field, pinned box | FormActions, sticky | – | – | 0, done in card 2 |
 | `server: settings/secrets/SecretsManagement` | Delete secret | 768 | 0/0/1 | 0/0/0 | toast; server + Save off | delete, sticky | – | – | foot 1, label 1 |
 | `server: settings/security/AdminWebhooksSetup` † | Webhook secret; Edit inbound webhook / Create inbound webhook; Send test request; Signing secret; Edit webhook / Create webhook | 768 (4), 672 | 23/0/6 | 5/1/0 | red border, box 5; Save + Save off | Close only, body (2); Save, body (2); named, body | h3 ×7, h4 ×4, h5 ×3 | NumericInput | foot 5, head 14, label 6, star 1, err 1 |
 | `sla: BusinessHoursSettings` | Edit schedule / Create schedule; Add holiday | 768 (2) | 0/8/0 | 0/0/8 | box 2, toast; Save + Save off | Save, body (2) | – | TimePicker ×2, DatePicker | 0 |
@@ -2894,8 +2997,8 @@ Dialogs with fields, one row for each file.
 | `tickets: BulkChangeStatusDialog` | Change status for selected tickets | 448 | 1/1/0 | 1/0/0 | box 1; server | Save, body | – | – | foot 1 |
 | `tickets: BulkHandoffDialog` | Hand to client IT / Hand to MSP | 512 | 2/0/0 | 1/0/0 | box 1, toast; Save + Save off | named, sticky | – | – | foot 1 |
 | `tickets: BulkSetDueDateDialog` | Set due date for selected tickets | 448 | 0/0/2 | 0/0/0 | box 1; server | Save, body | – | – | label 2, foot 1 |
-| `tickets: QuickAddCategory` | Add category | 768 | 0/3/0 | 0/1/2 | box 1; Save | named, sticky | – | – | foot 1, star 1 |
-| `tickets: QuickAddTicket` | Duplicate ticket #… / Quick add ticket | 672 | 2/0/7 | 0/2/10 | red border, box 4, toast; Save + Save off | named, sticky | h4 | rich text, DateTimePicker | foot 1, label 7, star 2, head 1 |
+| `tickets: QuickAddCategory` | New category | 768 | `FormField` | `required` | field, pinned box | FormActions, sticky | – | – | 0, done in card 2 |
+| `tickets: QuickAddTicket` | Duplicate ticket #… / New ticket | 768 | `FormField` | `required` | field, pinned box | FormActions, sticky | – | rich text, DateTimePicker | 0, done in card 2 |
 | `tickets: recurring/AddRecurringClientsDialog` | Add clients | 448 | 0/0/0 | 0/0/0 | box 1; server | Close only, sticky | – | – | foot 1 |
 | `tickets: recurring/RecurringClientOverridesDialog` † | Settings for … | 672 | 1/2/0 | 0/0/0 | box 2; Save + Save off | FormActions, sticky | h3 | – | head 1 |
 | `tickets: settings/BoardsSettings` † | Import standard boards; Resolve import conflicts; ITIL information | 768 (3) | 1/44/3 | 3/1/0 | field 1, box 4, toast; Save + Save off | named, sticky (2); Close only, sticky | h3 ×2, h4 ×5 | NumericInput ×4 | star 1, err 2, foot 3, label 3, head 7 |
@@ -2938,7 +3041,7 @@ Dialogs with fields, one row for each file.
 | `clients: contacts/ContactLocationsEditor` | `QuickAddContact` | 1/0/2 | 0/0/0 | – | – | – | label 2 |
 | `clients: contacts/ContactPhoneNumbersEditor` | `QuickAddClient`, `QuickAddContact` | 1/3/0 | 0/0/0 | box 1; Save | – | – | 0 |
 | `clients: contacts/ContactPortalTab` | `ContactBentoLayout` | 1/5/0 | 0/0/0 | – | CardTitle ×2, h4 ×2 | – | 0 |
-| `clients: interactions/MeetingAttendeesPicker` | `QuickAddInteraction` | 0/0/1 | 0/0/0 | box 1; Save + Save off | – | – | label 1, err 1 |
+| `clients: interactions/MeetingAttendeesPicker` | `QuickAddInteraction` | `FormField` | – | field | – | – | – | 0, done in card 2 |
 | `ee calendar: calendar/GoogleCalendarProviderForm` | `CalendarIntegrationsSettings` | 0/4/0 | 0/0/6 | field 3, box 3; Save + Save off | CardTitle ×2, h4 | – | err 3 |
 | `ee calendar: calendar/MicrosoftCalendarProviderForm` | `CalendarIntegrationsSettings` | 0/6/0 | 0/0/6 | field 3, box 2; Save + Save off | CardTitle ×2, h4 | – | err 3 |
 | `ee workflows: automation-hub/WorkflowScheduleTimezonePicker` | `WorkflowScheduleDialog` | 2/0/0 | 0/0/0 | – | – | – | 0 |
@@ -2958,7 +3061,7 @@ Dialogs with fields, one row for each file.
 | `tickets: ticket/ClosedMasterChoiceFields` | `BulkBundleDialog`, `TicketDetails` | 0/0/1 | 0/0/0 | – | – | – | label 1 |
 | `tickets: ticket/CommentEmailRecipientsControl` | `TicketResolutionDialog` | 2/0/0 | 0/0/0 | box 2; typing | – | – | err 2 |
 | `tickets: ticket/ExternalLinkFields` | `TicketTemplateEditor`, `TicketExternalLinksSection` | 0/5/0 | 1/0/0 | – | – | – | 0 |
-| `tickets: ticket/TicketContactGroupField` | `QuickAddTicket` | 1/0/0 | 0/0/0 | – | – | – | 0 |
+| `tickets: ticket/TicketContactGroupField` | `QuickAddTicket` | `FormField` | – | – | – | – | – | 0, done in card 2 |
 | `tickets: ticket/TicketNotificationSuppressionControl` | `BulkAssignTicketsDialog`, `BulkChangePriorityDialog`, `BulkChangeStatusDialog`, `BulkSetDueDateDialog`, `TicketingDashboard`, `TicketDetails`, `TicketResolutionDialog` | 2/0/0 | 0/0/0 | – | – | – | 0 |
 
 #### Dialogs without fields
@@ -3495,3 +3598,36 @@ Steps of a wizard and the switch between reading and editing are not in the list
 | `tickets: ticket/TicketMaterialsCard` | **Product**: Price, Serial / MAC (serialized product) | 4 |
 | `tickets: ticket/TicketProperties` | **Remove all team members**: `team-member`. **Client**: Contact group (only when the client has groups) | 3 |
 | `tickets: TicketImportDialog` | **Resolution**: Client type, Client, Priority, Status, Category, `UserPicker`, Team, Contact | 3 |
+
+## Tick boxes and typeface
+
+Decided by the operator on 2026-12-31. The rules are in
+[Tick boxes, radios and switches](../ui/design_guidelines.md#tick-boxes-radios-and-switches) and
+[Typeface](../ui/design_guidelines.md#typeface).
+
+Counted in the `.tsx` files that the lint rules cover, outside `packages/ui`, `packages/ui-kit`,
+tests and stories.
+
+| | Before | After |
+|---|---|---|
+| Raw checkboxes | 38 in 22 files | 0 |
+| Raw radios | 38 in 17 files | 0 |
+| `font-mono` | 339 lines in 161 files | 0 |
+| `fontFamily` set by a screen | 4 in 3 files | 0 |
+| Raw `<code>`, `<pre>` and `<kbd>` | 146 | 0 |
+
+- Three controls that act at once became a `Switch`: ticket creation in the Huntress mapping table,
+  asset sync in the NinjaOne mapping table, and the workflow toggle. The five inventory ticks in
+  `QuickAddProduct` stay tick boxes, because they wait for Save when a product is new.
+- Amounts, quantities, dates, durations, sentences and labels lost monospace. Numbers have
+  `tabular-nums` instead.
+- Code blocks have one look, from `CodeBlock`. The dark blocks of the workflow run page are light now.
+- Both rules have no ceilings: `ui-raw-choice` is an error everywhere, `ui-typeface` starts with an empty list.
+
+**Left as it is**
+
+| What | Why |
+|---|---|
+| The appliance setup console (`ee/appliance`), the extensions (`ee/extensions`), the SDK samples and the internal automation tool | They are separate apps that do not load `@alga-psa/ui`, and no interface check covers them |
+| The code editors (Monaco) | Monaco measures the width of its font, so it keeps its own |
+| Labels and slips printed from `.ts` templates | They are documents, not screens, and set the font of identifiers on purpose |

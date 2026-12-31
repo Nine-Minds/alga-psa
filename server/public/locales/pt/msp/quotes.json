@@ -564,7 +564,6 @@
     }
   },
   "quoteLineItems": {
-    "title": "Itens de linha",
     "actions": {
       "addDiscount": "Adicionar desconto",
       "collapse": "Colapso",

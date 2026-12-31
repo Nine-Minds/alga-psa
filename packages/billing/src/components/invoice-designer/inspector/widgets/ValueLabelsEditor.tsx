@@ -69,7 +69,7 @@ export const ValueLabelsEditor: React.FC<Props> = ({ domId, valueLabels, suggest
   return (
     <div data-automation-id={`${domId}-value-labels`}>
       <div className="flex items-center justify-between">
-        <label className="text-[10px] font-medium text-[rgb(var(--color-text-500))] block mb-0.5">
+        <label className="text-[10px] font-medium text-[rgb(var(--color-text-500))] block mb-label">
           {t('invoiceDesigner.tableEditor.columns.valueLabels', { defaultValue: 'Value wording' })}
         </label>
         <div className="flex items-center gap-1">
@@ -95,7 +95,7 @@ export const ValueLabelsEditor: React.FC<Props> = ({ domId, valueLabels, suggest
           />
         </div>
       </div>
-      <p className="mb-1 text-[10px] text-[rgb(var(--color-text-400))]">
+      <p className="mb-label text-[10px] text-[rgb(var(--color-text-400))]">
         {t('invoiceDesigner.tableEditor.columns.valueLabelsHint', {
           defaultValue: 'Choose the words printed for a value, such as true → Included. An empty label prints nothing.',
         })}
@@ -113,7 +113,7 @@ export const ValueLabelsEditor: React.FC<Props> = ({ domId, valueLabels, suggest
                 placeholder={t('invoiceDesigner.tableEditor.columns.valueLabelKeyPlaceholder', { defaultValue: 'true' })}
                 onChange={(event) => patchRow(row.rowId, { key: event.target.value }, false)}
                 onBlur={() => commit(rows, true)}
-                className="text-xs font-mono"
+                className="text-xs font-code"
               />
               <span aria-hidden className="text-[rgb(var(--color-text-400))]">→</span>
               <Input

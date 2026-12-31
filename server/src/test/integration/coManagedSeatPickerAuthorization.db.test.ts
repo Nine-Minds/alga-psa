@@ -482,7 +482,7 @@ describeDb('seat pickers and actions return only what the operation allows', { s
     expect(storedEmails).toEqual(expect.arrayContaining([`sable.${tag}@msp-secret.test`, `bravo.${tag}@client.test`]));
 
     // The ticket screen and the watcher write answer use the same projection: opening the ticket it just created
-    // ("Create + View") or adding a watcher never hands the seat the board's default MSP recipient.
+    // ("Save and open") or adding a watcher never hands the seat the board's default MSP recipient.
     const screen = await getConsolidatedTicketData(created.ticket_id) as any;
     const screenWatchers = JSON.stringify(screen.ticket.attributes?.watch_list ?? []);
     expect(screenWatchers).toContain(s.B);

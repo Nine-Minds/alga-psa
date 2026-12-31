@@ -45,9 +45,9 @@ import type { BucketUsageHistoryService } from './usageExportCsv';
 
 // Lazy load components that aren't immediately visible
 const InvoiceDetailsDialog = dynamic(() => import('./InvoiceDetailsDialog'), {
-  loading: () => <div className="loading-dialog-skeleton animate-pulse p-6 bg-[rgb(var(--color-card))] rounded-lg shadow-lg">
-    <div className="h-6 w-1/3 skeleton-fill rounded mb-4"></div>
-    <div className="space-y-3">
+  loading: () => <div className="loading-dialog-skeleton animate-pulse p-card bg-[rgb(var(--color-card))] rounded-lg shadow-lg">
+    <div className="h-6 w-1/3 skeleton-fill rounded mb-block"></div>
+    <div className="space-y-block">
       <div className="h-4 skeleton-fill rounded w-full"></div>
       <div className="h-4 skeleton-fill rounded w-full"></div>
       <div className="h-4 skeleton-fill rounded w-3/4"></div>
@@ -63,9 +63,9 @@ import PaymentMethodsTab from './PaymentMethodsTab';
 
 // Lazy load other tabs
 const InvoicesTab = dynamic(() => import('./InvoicesTab'), {
-  loading: () => <div id="invoices-tab-skeleton" className="animate-pulse p-4">
-    <div className="h-10 skeleton-fill rounded w-full mb-4"></div>
-    <div className="space-y-3">
+  loading: () => <div id="invoices-tab-skeleton" className="animate-pulse">
+    <div className="h-control skeleton-fill rounded w-full mb-block"></div>
+    <div className="space-y-block">
       {[...Array(5)].map((_, i) => (
         <div key={i} className="h-12 skeleton-fill rounded w-full"></div>
       ))}
@@ -74,9 +74,9 @@ const InvoicesTab = dynamic(() => import('./InvoicesTab'), {
 });
 
 const QuotesTab = dynamic(() => import('./QuotesTab'), {
-  loading: () => <div id="quotes-tab-skeleton" className="animate-pulse p-4">
-    <div className="h-10 skeleton-fill rounded w-full mb-4"></div>
-    <div className="space-y-3">
+  loading: () => <div id="quotes-tab-skeleton" className="animate-pulse">
+    <div className="h-control skeleton-fill rounded w-full mb-block"></div>
+    <div className="space-y-block">
       {[...Array(4)].map((_, i) => (
         <div key={i} className="h-12 skeleton-fill rounded w-full"></div>
       ))}
@@ -85,9 +85,9 @@ const QuotesTab = dynamic(() => import('./QuotesTab'), {
 });
 
 const HoursByServiceTab = dynamic(() => import('./HoursByServiceTab'), {
-  loading: () => <div id="hours-service-tab-skeleton" className="animate-pulse p-4">
-    <div className="h-24 skeleton-fill rounded w-full mb-4"></div>
-    <div className="space-y-3">
+  loading: () => <div id="hours-service-tab-skeleton" className="animate-pulse">
+    <div className="h-24 skeleton-fill rounded w-full mb-block"></div>
+    <div className="space-y-block">
       {[...Array(5)].map((_, i) => (
         <div key={i} className="h-12 skeleton-fill rounded w-full"></div>
       ))}
@@ -96,9 +96,9 @@ const HoursByServiceTab = dynamic(() => import('./HoursByServiceTab'), {
 });
 
 const UsageMetricsTab = dynamic(() => import('./UsageMetricsTab'), {
-  loading: () => <div id="usage-metrics-tab-skeleton" className="animate-pulse p-4">
-    <div className="h-24 skeleton-fill rounded w-full mb-4"></div>
-    <div className="space-y-3">
+  loading: () => <div id="usage-metrics-tab-skeleton" className="animate-pulse">
+    <div className="h-24 skeleton-fill rounded w-full mb-block"></div>
+    <div className="space-y-block">
       {[...Array(5)].map((_, i) => (
         <div key={i} className="h-12 skeleton-fill rounded w-full"></div>
       ))}
@@ -107,7 +107,7 @@ const UsageMetricsTab = dynamic(() => import('./UsageMetricsTab'), {
 });
 
 const BucketUsageHistoryChart = dynamic(() => import('./BucketUsageHistoryChart'), {
-  loading: () => <div id="bucket-history-skeleton" className="animate-pulse p-4">
+  loading: () => <div id="bucket-history-skeleton" className="animate-pulse">
     <div className="h-48 skeleton-fill rounded w-full"></div>
   </div>
 });

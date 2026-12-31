@@ -32,6 +32,7 @@ import {
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import TimezonePicker from '@alga-psa/ui/components/TimezonePicker';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Radio } from '@alga-psa/ui/components/RadioGroup';
 import { describeCountryDefaults } from './countryDefaultsPreview';
 
 const isReturnedActionError = (value: unknown) =>
@@ -310,16 +311,11 @@ const GeneralSettings = () => {
                       </label>
                     </TableCell>
                     <TableCell>
-                      <input
-                        type="radio"
+                      <Radio
                         name="default-client"
                         id={`default-client-radio-${client.id}`}
                         checked={client.isDefault}
                         onChange={() => setPendingDefaultClient({ id: client.id, name: client.name })}
-                        className="h-4 w-4 border-gray-300 text-primary-500 focus:ring-2 focus:ring-primary-500 focus:ring-offset-0 focus-visible:outline-none focus:outline-none cursor-pointer"
-                        style={{
-                          accentColor: 'rgb(var(--color-primary-500))',
-                        }}
                       />
                     </TableCell>
                     <TableCell>
@@ -394,7 +390,7 @@ const GeneralSettings = () => {
         }}
         title={t('general.clients.confirmDialog.title')}
         message={
-          <div className="space-y-3">
+          <div className="space-y-block">
             <p>
               {defaultClient
                 ? t('general.clients.confirmDialog.message', {
@@ -410,7 +406,7 @@ const GeneralSettings = () => {
                 <p className="font-medium">
                   {t('general.clients.defaults.changeIntro', { name: pendingDefaultClient.name })}
                 </p>
-                <ul className="mt-1 list-disc space-y-1 pl-5">
+                <ul className="mt-fact list-disc space-y-fact pl-5">
                   <li>{pendingDefaults.country}</li>
                   <li>{pendingDefaults.phoneCode}</li>
                   <li>{pendingDefaults.dateFormat}</li>

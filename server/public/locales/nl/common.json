@@ -92,7 +92,8 @@
     "trialDaysRemaining_few": "Pro-proefperiode actief — nog {{count}} dagen.",
     "trialDaysRemaining_many": "Pro-proefperiode actief — nog {{count}} dagen.",
     "trialExpiresIn_few": "De Pro-proefperiode verloopt over {{count}} dagen. Voer een licentiesleutel in om Pro-functies te behouden.",
-    "trialExpiresIn_many": "De Pro-proefperiode verloopt over {{count}} dagen. Voer een licentiesleutel in om Pro-functies te behouden."
+    "trialExpiresIn_many": "De Pro-proefperiode verloopt over {{count}} dagen. Voer een licentiesleutel in om Pro-functies te behouden.",
+    "trialWithWrongTenantLicense": "Pro-proefperiode actief tot {{date}}. De opgeslagen licentie is voor een andere appliance uitgegeven en neemt het daarna niet over. Activeer de juiste licentie om Pro te behouden."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -1573,7 +1574,10 @@
     "showingOfTotal": "{{shown}} van {{total}} weergegeven — typ om te verfijnen",
     "selected": "Geselecteerd",
     "selectedOption": "{{label}} geselecteerd",
-    "useCustomValue": "Gebruik \"{{value}}\""
+    "useCustomValue": "Gebruik \"{{value}}\"",
+    "attention_one": "{{count}} veld vraagt aandacht",
+    "attention_other": "{{count}} velden vragen aandacht",
+    "helpFor": "Hulp bij {{label}}"
   },
   "pickers": {
     "addNewClient": "Nieuwe klant",
@@ -1779,7 +1783,7 @@
       "documentTitle": "{{client}} autoriseren",
       "consentTitle": "Toegang autoriseren",
       "consentRequest": "<strong>{{client}}</strong> vraagt toegang tot AlgaPSA <em>namens u</em>.",
-      "consentScope": "De app kan de MCP-tools met uw eigen machtigingen in deze werkruimte gebruiken. U kunt de verbinding op elk gewenst moment verbreken via Instellingen → MCP.",
+      "consentScope": "De app kan de MCP-tools met uw eigen machtigingen in deze werkruimte gebruiken. U kunt de verbinding op elk gewenst moment verbreken via Profiel → API & MCP.",
       "approve": "Goedkeuren",
       "deny": "Weigeren"
     },
@@ -2648,7 +2652,9 @@
     "boards": "Terug naar borden",
     "clients": "Terug naar klanten",
     "contacts": "Terug naar contacten",
+    "contact": "Terug naar contact",
     "assets": "Terug naar assets",
+    "asset": "Terug naar asset",
     "siteAudits": "Terug naar controles op locatie",
     "licenses": "Terug naar licenties",
     "projects": "Terug naar projecten",
@@ -2674,6 +2680,8 @@
     "taxRates": "Terug naar belastingtarieven",
     "quickBooksSettings": "Terug naar QuickBooks-instellingen",
     "serviceRequests": "Terug naar serviceaanvragen",
+    "serviceRequest": "Terug naar serviceaanvraag",
+    "surveyTemplates": "Terug naar enquêtesjablonen",
     "myRequests": "Terug naar mijn aanvragen",
     "knowledgeBase": "Terug naar kennisbank",
     "articles": "Terug naar artikelen",

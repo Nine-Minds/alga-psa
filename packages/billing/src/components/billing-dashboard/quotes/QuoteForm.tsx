@@ -1655,7 +1655,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   if (isLoading) {
     return (
       <LoadingIndicator
-        className="py-12 text-muted-foreground"
+        className="py-empty text-muted-foreground"
         layout="stacked"
         spinnerProps={{ size: 'md' }}
         text={t('quoteForm.loading', { defaultValue: 'Loading quote form...' })}
@@ -1750,7 +1750,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
 
           <label className="flex flex-col gap-label text-sm font-medium md:col-span-3">
             {t('quoteForm.essentials.descriptionField', { defaultValue: 'Description / scope' })}
-            <TextArea value={form.description} onChange={(event) => handleChange('description', event.target.value)} rows={4} disabled={isReadOnly} />
+            <TextArea value={form.description} onChange={(event) => handleChange('description', event.target.value)} rows={2} disabled={isReadOnly} />
             <span className="text-xs font-normal text-muted-foreground">
               {t('quoteForm.essentials.descriptionHelp', { defaultValue: 'A short paragraph that appears just under the title on the PDF.' })}
             </span>
@@ -1977,7 +1977,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         <div className="grid gap-field">
           <label className="flex flex-col gap-label text-sm font-medium">
             {t('quoteForm.clientFacing.notes', { defaultValue: 'Notes to client (optional)' })}
-            <TextArea value={form.client_notes} onChange={(event) => handleChange('client_notes', event.target.value)} rows={3} disabled={isReadOnly} />
+            <TextArea value={form.client_notes} onChange={(event) => handleChange('client_notes', event.target.value)} rows={2} disabled={isReadOnly} />
           </label>
 
           <div className="flex flex-col gap-label text-sm font-medium">
@@ -1992,7 +1992,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                 emptyFallback="—"
               />
             ) : (
-              <div id="quote-terms-editor" className="rounded-md border border-border bg-background">
+              <div id="quote-terms-editor">
                 <TextEditor
                   key={`quote-terms-editor-${termsEditorKey}`}
                   id="quote-terms-editor-input"
@@ -2033,7 +2033,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             {isMoreDetailsOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
           </button>
           {isMoreDetailsOpen && (
-            <div className="mt-block grid gap-field border-t border-border pt-block md:grid-cols-2">
+            <div className="mt-tile-head grid gap-field md:grid-cols-2">
               <label className="flex flex-col gap-label text-sm font-medium">
                 {t('quoteForm.moreDetails.poNumber', { defaultValue: 'PO number' })}
                 <Input value={form.po_number} onChange={(event) => handleChange('po_number', event.target.value)} disabled={isReadOnly} />
@@ -2065,7 +2065,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       )}
 
       {/* --- Footer row --- */}
-      <div className="flex flex-col gap-toolbar border-t border-border pt-block md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-col gap-toolbar md:flex-row md:items-center md:justify-between">
         <div className="text-xs text-muted-foreground" id="quote-form-autosave-indicator">
           {lastSavedAt
             ? t('quoteForm.footer.savedAgo', { defaultValue: 'Changes saved · {{ago}}', ago: formatRelativeMinutes(lastSavedAt, t, formatDate) ?? '' })
@@ -2114,7 +2114,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             {formattedTotal}
           </div>
           {draftTaxFailed && (
-            <Alert id="quote-form-sidebar-total-error" variant="destructive" className="mt-line">
+            <Alert id="quote-form-sidebar-total-error" variant="destructive" className="mt-head">
               <AlertDescription>
                 {t('quoteForm.sidebar.totalsError', {
                   defaultValue: 'Tax and totals could not be calculated and are hidden until the next successful update — try editing the line items again or reload.',
@@ -2123,11 +2123,11 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             </Alert>
           )}
           {formattedRecurringMonthly && (
-            <div className="mt-line text-sm text-muted-foreground">
+            <div className="mt-title text-sm text-muted-foreground">
               {t('quoteForm.sidebar.recurringPerMonth', { defaultValue: '{{amount}} recurring / month', amount: formattedRecurringMonthly })}
             </div>
           )}
-          <dl className="mt-block space-y-line text-sm">
+          <dl className="mt-head space-y-fact text-sm">
             <div className="flex items-center justify-between">
               <dt className="text-muted-foreground">{t('quoteForm.sidebar.subtotal', { defaultValue: 'Subtotal' })}</dt>
               <dd>{formattedSubtotal}</dd>
@@ -2188,7 +2188,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             {t('quoteForm.sidebar.approvalMessage', { defaultValue: 'Quotes need sales lead approval before sending.' })}
           </p>
           {isSoleApprover && (
-            <div className="mt-block">
+            <div className="mt-head">
               <QuoteSoleApproverNotice
                 id="quote-form-sole-approver-notice"
                 context={quoteStatus === 'pending_approval' ? 'pending' : 'draft'}
@@ -2200,7 +2200,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
               id="quote-form-sidebar-submit-approval"
               variant="outline"
               size="sm"
-              className="mt-block w-full"
+              className="mt-head w-full"
               onClick={() => void handleSubmitForApproval()}
               disabled={isWorking}
             >
@@ -2230,7 +2230,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             id="quote-form-sidebar-change-layout"
             variant="outline"
             size="sm"
-            className="mt-block self-start"
+            className="mt-head self-start"
             onClick={openMoreDetails}
             disabled={isReadOnly}
           >
@@ -2375,7 +2375,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         onClose={() => setIsSendDialogOpen(false)}
         title={t('quoteForm.dialogs.send.title', { defaultValue: 'Send quote to client' })}
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex flex-wrap justify-end gap-toolbar">
             <Button id="quote-form-send-cancel" variant="outline" onClick={() => setIsSendDialogOpen(false)} disabled={isWorking}>
               {t('common.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
@@ -2394,9 +2394,9 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                 'This will email the quote to the client\'s billing contacts and change its status to "Sent".',
             })}
           </DialogDescription>
-          <div className="space-y-3 py-2">
-            {quoteSenders.length > 1 && <div className="space-y-1"><label htmlFor="quote-form-send-sender" className="text-sm font-medium">{t('quoteForm.dialogs.send.from', { defaultValue: 'From' })}</label><CustomSelect id="quote-form-send-sender" value={quoteSenderId} onValueChange={setQuoteSenderId} options={buildSenderOptions(quoteSenders, quoteEffectiveSenderAddress, t('quoteForm.dialogs.send.useDefault', { defaultValue: 'Use default sender' }))} /></div>}
-            <label className="flex flex-col gap-1 text-sm font-medium">
+          <div className="space-y-field">
+            {quoteSenders.length > 1 && <div className="space-y-label"><label htmlFor="quote-form-send-sender" className="text-sm font-medium">{t('quoteForm.dialogs.send.from', { defaultValue: 'From' })}</label><CustomSelect id="quote-form-send-sender" value={quoteSenderId} onValueChange={setQuoteSenderId} options={buildSenderOptions(quoteSenders, quoteEffectiveSenderAddress, t('quoteForm.dialogs.send.useDefault', { defaultValue: 'Use default sender' }))} /></div>}
+            <label className="flex flex-col gap-label text-sm font-medium">
               {t('quoteForm.fields.recipients', { defaultValue: 'Recipients' })}
               <QuoteSendRecipientsField
                 id="quote-form-send-recipients"
@@ -2405,7 +2405,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                 onChange={setSendRecipients}
               />
             </label>
-            <label className="flex flex-col gap-1 text-sm font-medium">
+            <label className="flex flex-col gap-label text-sm font-medium">
               {t('quoteForm.fields.additionalEmails', {
                 defaultValue: 'Additional email addresses (comma-separated)',
               })}
@@ -2418,7 +2418,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                 })}
               />
             </label>
-            <label className="flex flex-col gap-1 text-sm font-medium">
+            <label className="flex flex-col gap-label text-sm font-medium">
               {t('quoteForm.fields.messageOptional', { defaultValue: 'Message (optional)' })}
               <TextArea
                 id="quote-form-send-message"
@@ -2466,7 +2466,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           ? t('quoteForm.dialogs.approval.approveTitle', { defaultValue: 'Approve quote' })
           : t('quoteForm.dialogs.approval.changesTitle', { defaultValue: 'Request changes' })}
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex flex-wrap justify-end gap-toolbar">
             <Button id="quote-form-approval-cancel" variant="outline" onClick={() => { setApprovalDialogMode(null); setApprovalComment(''); }} disabled={isWorking}>
               {t('common.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
@@ -2501,8 +2501,8 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
               })}
             </p>
           ) : null}
-          <div className="space-y-3 py-2">
-            <label className="flex flex-col gap-1 text-sm font-medium">
+          <div className="space-y-field">
+            <label className="flex flex-col gap-label text-sm font-medium">
               {approvalDialogMode === 'approve'
                 ? t('quoteForm.dialogs.approval.approveComment', {
                   defaultValue: 'Comment (optional)',
@@ -2534,7 +2534,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         isOpen={isConversionDialogOpen}
         onClose={() => setIsConversionDialogOpen(false)}
         footer={(
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-toolbar">
             <Button id="quote-form-conversion-cancel" variant="outline" onClick={() => setIsConversionDialogOpen(false)} disabled={isWorking}>
               {t('common.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
@@ -2574,7 +2574,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             </DialogDescription>
           </DialogHeader>
           {conversionPreview ? (
-            <div className="space-y-4">
+            <div className="space-y-block">
               {conversionPreview.invoice_error && (
                 <Alert variant="destructive">
                   <AlertDescription>{conversionPreview.invoice_error}</AlertDescription>
@@ -2593,7 +2593,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                 </Alert>
               )}
               {conversionPreview.sales_order_items.length > 0 ? (
-                <div className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
+                <div className="rounded-lg border border-border bg-muted/40 p-tile text-sm text-muted-foreground">
                   {conversionPreview.existing_sales_order
                     ? t('quoteConversion.salesOrder.existingNote', {
                         defaultValue: 'This quote was already converted to sales order {{soNumber}}.',
@@ -2605,26 +2605,26 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                       })}
                 </div>
               ) : null}
-              <div className="grid gap-3 md:grid-cols-4">
-                <div className="rounded-lg border border-border p-3">
+              <div className="grid gap-block md:grid-cols-4">
+                <div className="rounded-lg border border-border p-tile">
                   <div className="text-xs uppercase tracking-wide text-muted-foreground">{t('quoteConversion.sections.contractItems', { defaultValue: 'Contract items' })}</div>
-                  <div className="mt-1 text-lg font-semibold">{conversionPreview.contract_items.length}</div>
+                  <div className="mt-label text-lg font-semibold">{conversionPreview.contract_items.length}</div>
                 </div>
-                <div className="rounded-lg border border-border p-3">
+                <div className="rounded-lg border border-border p-tile">
                   <div className="text-xs uppercase tracking-wide text-muted-foreground">{t('quoteConversion.sections.invoiceItems', { defaultValue: 'Invoice items' })}</div>
-                  <div className="mt-1 text-lg font-semibold">{conversionPreview.invoice_items.length}</div>
+                  <div className="mt-label text-lg font-semibold">{conversionPreview.invoice_items.length}</div>
                 </div>
-                <div className="rounded-lg border border-border p-3">
+                <div className="rounded-lg border border-border p-tile">
                   <div className="text-xs uppercase tracking-wide text-muted-foreground">{t('quoteConversion.sections.salesOrderItems', { defaultValue: 'Sales order lines' })}</div>
-                  <div className="mt-1 text-lg font-semibold">{conversionPreview.sales_order_items.length}</div>
+                  <div className="mt-label text-lg font-semibold">{conversionPreview.sales_order_items.length}</div>
                 </div>
-                <div className="rounded-lg border border-border p-3">
+                <div className="rounded-lg border border-border p-tile">
                   <div className="text-xs uppercase tracking-wide text-muted-foreground">{t('quoteConversion.sections.excludedItems', { defaultValue: 'Excluded items' })}</div>
-                  <div className="mt-1 text-lg font-semibold">{conversionPreview.excluded_items.length}</div>
+                  <div className="mt-label text-lg font-semibold">{conversionPreview.excluded_items.length}</div>
                 </div>
               </div>
               {conversionPreview.sales_order_items.length > 0 && (
-                <section className="space-y-2 rounded-lg border border-border p-4">
+                <section className="space-y-head rounded-lg border border-border p-tile">
                   <h3 className="text-base font-semibold">
                     {conversionPreview.existing_sales_order
                       ? t('quoteConversion.sections.onSalesOrder', {
@@ -2634,9 +2634,9 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                       : t('quoteConversion.sections.willBecomeSalesOrderLines', { defaultValue: 'Will become sales order lines' })}
                   </h3>
                   {conversionPreview.sales_order_items.length ? (
-                    <div className="space-y-2">
+                    <div className="space-y-toolbar">
                       {conversionPreview.sales_order_items.map((item) => (
-                        <div key={item.quote_item_id} className="rounded-md border border-border p-3">
+                        <div key={item.quote_item_id} className="rounded-md border border-border p-tile">
                           <div className="font-medium text-foreground">{item.description}</div>
                           <div className="text-sm text-muted-foreground">
                             {quoteBillingMethodLabel(item.billing_method, t) ?? t('quoteConversion.summary.fixed', { defaultValue: 'fixed' })} &middot; {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} &middot; {formatCurrency(item.total_price)}
@@ -2657,12 +2657,12 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                   )}
                 </section>
               )}
-              <section className="space-y-2 rounded-lg border border-border p-4">
+              <section className="space-y-head rounded-lg border border-border p-tile">
                 <h3 className="text-base font-semibold">{t('quoteConversion.sections.willBecomeContractLines', { defaultValue: 'Will become contract lines' })}</h3>
                 {conversionPreview.contract_items.length ? (
-                  <div className="space-y-2">
+                  <div className="space-y-toolbar">
                     {conversionPreview.contract_items.map((item) => (
-                      <div key={item.quote_item_id} className="rounded-md border border-border p-3">
+                      <div key={item.quote_item_id} className="rounded-md border border-border p-tile">
                         <div className="font-medium text-foreground">{item.description}</div>
                         <div className="text-sm text-muted-foreground">
                           {quoteBillingMethodLabel(item.billing_method, t) ?? t('quoteConversion.summary.fixed', { defaultValue: 'fixed' })} &middot; {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} &middot; {formatCurrency(item.total_price)}
@@ -2678,10 +2678,10 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                   </p>
                 )}
                 {conversionPreview.contract_discounts.length > 0 && (
-                  <div className="space-y-2" data-testid="quote-conversion-contract-discounts">
+                  <div className="space-y-head" data-testid="quote-conversion-contract-discounts">
                     <h4 className="text-sm font-semibold">{t('quoteConversion.sections.carriedDiscounts', { defaultValue: 'Discounts carried onto contract lines' })}</h4>
                     {conversionPreview.contract_discounts.map((discount) => (
-                      <div key={`${discount.quote_item_id}:${discount.line_quote_item_id}`} className="rounded-md border border-border p-3">
+                      <div key={`${discount.quote_item_id}:${discount.line_quote_item_id}`} className="rounded-md border border-border p-tile">
                         <div className="font-medium text-foreground">{discount.description}</div>
                         <div className="text-sm text-muted-foreground">
                           {discount.line_description} {'\u2022'} {discount.discount_type === 'percentage' && discount.percentage != null
@@ -2698,12 +2698,12 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                   </div>
                 )}
               </section>
-              <section className="space-y-2 rounded-lg border border-border p-4">
+              <section className="space-y-head rounded-lg border border-border p-tile">
                 <h3 className="text-base font-semibold">{t('quoteConversion.sections.willBecomeInvoiceCharges', { defaultValue: 'Will become invoice charges' })}</h3>
                 {conversionPreview.invoice_items.length ? (
-                  <div className="space-y-2">
+                  <div className="space-y-toolbar">
                     {conversionPreview.invoice_items.map((item) => (
-                      <div key={item.quote_item_id} className="rounded-md border border-border p-3">
+                      <div key={item.quote_item_id} className="rounded-md border border-border p-tile">
                         <div className="font-medium text-foreground">{item.description}</div>
                         <div className="text-sm text-muted-foreground">
                           {item.is_discount
@@ -2727,11 +2727,11 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                 )}
               </section>
               {conversionPreview.excluded_items.length > 0 && (
-                <section className="space-y-2 rounded-lg border border-border p-4">
+                <section className="space-y-head rounded-lg border border-border p-tile">
                   <h3 className="text-base font-semibold">{t('quoteConversion.sections.excludedFromConversion', { defaultValue: 'Excluded from conversion' })}</h3>
-                  <div className="space-y-2">
+                  <div className="space-y-toolbar">
                     {conversionPreview.excluded_items.map((item) => (
-                      <div key={item.quote_item_id} className="rounded-md border border-border p-3">
+                      <div key={item.quote_item_id} className="rounded-md border border-border p-tile">
                         <div className="font-medium text-foreground">{item.description}</div>
                         <div className="text-sm text-muted-foreground">
                           {item.reason || t('quoteConversion.summary.notConverted', { defaultValue: 'Not converted' })}
@@ -2743,7 +2743,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
               )}
             </div>
           ) : (
-            <div className="flex items-center justify-center py-10">
+            <div className="flex items-center justify-center py-empty">
               <LoadingIndicator
                 text={t('quoteConversion.loading', { defaultValue: 'Loading conversion preview...' })}
                 spinnerProps={{ size: 'sm' }}

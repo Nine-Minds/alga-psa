@@ -564,7 +564,6 @@
     }
   },
   "quoteLineItems": {
-    "title": "Elementi pubblicitari",
     "actions": {
       "addDiscount": "Aggiungi sconto",
       "collapse": "Crollo",

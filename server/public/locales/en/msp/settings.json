@@ -2585,20 +2585,22 @@
       }
     },
     "dialog": {
-      "createTitle": "Create secret",
+      "createTitle": "New secret",
       "editTitle": "Edit secret",
       "deleteTitle": "Delete secret",
       "fields": {
         "name": {
-          "label": "Name *",
+          "label": "Name",
           "placeholder": "MY_API_KEY",
           "help": "Use uppercase letters, numbers, and underscores only"
         },
         "value": {
-          "label": "Value *",
+          "label": "Value",
           "placeholder": "Enter secret value",
           "editPlaceholder": "Enter new value to update",
-          "editHelp": "Leave empty to keep the current value"
+          "editHelp": "Leave empty to keep the current value",
+          "show": "Show value",
+          "hide": "Hide value"
         },
         "description": {
           "label": "Description",
@@ -2615,8 +2617,6 @@
       },
       "actions": {
         "cancel": "Cancel",
-        "create": "Create secret",
-        "update": "Update secret",
         "delete": "Delete secret",
         "deleting": "Deleting..."
       }
@@ -2631,10 +2631,9 @@
         "loadFailed": "Failed to load secrets",
         "deleteFailed": "Failed to delete secret",
         "saveFailed": "Failed to save secret",
-        "nameRequired": "Secret name is required",
-        "valueRequired": "Secret value is required",
-        "noChanges": "No changes to save",
-        "fixValidation": "Please fix the validation errors"
+        "nameRequired": "Enter a name for the secret.",
+        "valueRequired": "Enter a value for the secret.",
+        "noChanges": "Nothing has changed. Enter a new value or description, or cancel."
       },
       "permissionDenied": "You do not have permission to view secrets."
     }
@@ -6030,13 +6029,19 @@
       "empty": "No connected clients.",
       "meta": "{{host}} · connected {{date}}",
       "disconnect": "Disconnect",
+      "serverUrl": {
+        "label": "MCP server address",
+        "help": "Add this address in your AI app to connect it.",
+        "copied": "Address copied",
+        "copyFailed": "The address could not be copied."
+      },
       "errors": {
         "load": "Failed to load connections.",
         "disconnect": "Failed to disconnect."
       },
       "dialog": {
         "title": "Disconnect client",
-        "message": "Disconnect \"{{name}}\"? It will lose access immediately and need to be re-authorized to reconnect.",
+        "message": "Disconnect \"{{name}}\"? This immediately revokes access and deletes its event subscriptions. You will need to authorize it again to reconnect.",
         "confirm": "Disconnect",
         "cancel": "Cancel"
       }

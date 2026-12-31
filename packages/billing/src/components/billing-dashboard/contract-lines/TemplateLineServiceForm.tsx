@@ -157,7 +157,7 @@ const TemplateLineServiceForm: React.FC<TemplateLineServiceFormProps> = ({
   };
 
   const footer = (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       <Button id="cancel-template-service-button" type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
         {tCatalog('serviceConfig.actions.cancel', { defaultValue: 'Cancel' })}
       </Button>
@@ -179,7 +179,7 @@ const TemplateLineServiceForm: React.FC<TemplateLineServiceFormProps> = ({
       footer={footer}
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-field">
           {error && (
             <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />

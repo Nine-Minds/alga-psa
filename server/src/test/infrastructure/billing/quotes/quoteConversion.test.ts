@@ -317,6 +317,68 @@ describe('Quote conversion infrastructure', () => {
       expect(header.payment_method).toBe('credit_card');
       expect(header.billing_profile_id).toBe(defaultProfileId);
     });
+
+    it('(d) dates accepted_at quotes in the tenant local timezone and computes payment-term due_date from that date', async () => {
+      const existingSettings = (await context.db('tenant_settings')
+        .where({ tenant: context.tenantId })
+        .first('settings'))?.settings ?? {};
+      const mergedSettings = {
+        ...(typeof existingSettings === 'string' ? JSON.parse(existingSettings) : existingSettings),
+        timezone: 'Australia/Sydney',
+      };
+      await context.db('tenant_settings')
+        .insert({ tenant: context.tenantId, settings: mergedSettings })
+        .onConflict('tenant')
+        .merge({ settings: mergedSettings });
+
+      await setTerms('clients', { client_id: context.clientId }, {
+        payment_terms: 'net_30',
+      });
+      const { quote } = await createAcceptedQuote(oneTimeItem);
+      await context.db('quotes')
+        .where({ tenant: context.tenantId, quote_id: quote.quote_id })
+        .update({ accepted_at: '2026-10-18T22:00:00.000Z' });
+
+      const result = await context.db.transaction((trx) =>
+        convertQuoteToDraftInvoice(trx, context.tenantId, quote.quote_id, context.userId)
+      );
+
+      const header = await loadHeader(result.invoice.invoice_id);
+      expect(dbDateObjectToDateOnly(header.invoice_date)).toBe('2026-10-19');
+      expect(dbDateObjectToDateOnly(header.due_date)).toBe('2026-11-18');
+    });
+
+    it('(e) preserves quote_date as a calendar date without timezone shifting when accepted_at is absent', async () => {
+      const existingSettings = (await context.db('tenant_settings')
+        .where({ tenant: context.tenantId })
+        .first('settings'))?.settings ?? {};
+      const mergedSettings = {
+        ...(typeof existingSettings === 'string' ? JSON.parse(existingSettings) : existingSettings),
+        timezone: 'Pacific/Honolulu',
+      };
+      await context.db('tenant_settings')
+        .insert({ tenant: context.tenantId, settings: mergedSettings })
+        .onConflict('tenant')
+        .merge({ settings: mergedSettings });
+
+      await setTerms('clients', { client_id: context.clientId }, {
+        payment_terms: 'net_30',
+      });
+      const { quote } = await createAcceptedQuote(oneTimeItem, {
+        quote_date: '2026-10-18T00:00:00.000Z',
+      });
+      await context.db('quotes')
+        .where({ tenant: context.tenantId, quote_id: quote.quote_id })
+        .update({ accepted_at: null });
+
+      const result = await context.db.transaction((trx) =>
+        convertQuoteToDraftInvoice(trx, context.tenantId, quote.quote_id, context.userId)
+      );
+
+      const header = await loadHeader(result.invoice.invoice_id);
+      expect(dbDateObjectToDateOnly(header.invoice_date)).toBe('2026-10-18');
+      expect(dbDateObjectToDateOnly(header.due_date)).toBe('2026-11-17');
+    });
   });
 
   it('T104: Quote→Contract creates a draft contract with the quote title and accepted date', async () => {
