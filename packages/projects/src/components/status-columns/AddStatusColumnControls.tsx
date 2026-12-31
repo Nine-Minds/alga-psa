@@ -1,5 +1,7 @@
 'use client';
 
+import { Form, type FormHandle } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -41,6 +43,7 @@ export function AddStatusColumnControls({
   idPrefix = 'status-column',
 }: AddStatusColumnControlsProps): React.ReactElement {
   const { t } = useTranslation(['features/projects', 'common']);
+  const pickerForm = React.useRef<FormHandle>(null);
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [selectedStatusId, setSelectedStatusId] = useState('');
   const [showQuickAdd, setShowQuickAdd] = useState(false);
@@ -87,74 +90,81 @@ export function AddStatusColumnControls({
         </div>
       ) : (
         <div className="space-y-field rounded-lg border border-dashed p-tile">
-          {availableStatuses.length > 0 ? (
-            <FormField label={t('settings.statuses.choose_status', 'Choose a status')}>
-              <CustomSelect
-              value={selectedStatusId}
-              onValueChange={setSelectedStatusId}
-              options={availableStatuses.map((status) => ({
-                value: status.status_id,
-                label: status.is_closed
-                  ? `${status.name} ${t('settings.statuses.closed_badge', '(Closed)')}`
-                  : status.name,
-              }))}
-              placeholder={t('settings.statuses.choose_status', 'Choose a status')}
-              onAddNew={() => setShowQuickAdd(true)}
-              addNewLabel={t('settings.statuses.create_new', 'New status')}
-              id={`${idPrefix}-library-select`}
-            />
-            </FormField>
-          ) : (
-            <div className="text-sm text-gray-500 dark:text-gray-400">
-              <p className="font-medium">{t('settings.statuses.no_statuses_available', 'No statuses available')}</p>
-              <p>
-                {t(
-                  'settings.statuses.all_library_statuses_used',
-                  'Every library status is already a column here. Use New status to add another one.'
-                )}
-              </p>
-            </div>
-          )}
-          <div className="flex items-center gap-toolbar">
-            <Button
-              id={`${idPrefix}-confirm-add-existing`}
-              size="sm"
-              onClick={() => void handleAdd()}
-              disabled={!selectedStatusId || isBusy}
-            >
-              {isBusy ? t('common:actions.saving') : t('settings.statuses.add_from_library', 'Add status')}
-            </Button>
-            <CreateButton
-              id={`${idPrefix}-create-new-inline`}
-              size="sm"
-              variant="outline"
-              onClick={() => setShowQuickAdd(true)}
-              disabled={isBusy}
-              label={t('settings.statuses.create_new', 'New status')}
-            />
-            <Button
-              id={`${idPrefix}-refresh-library`}
-              size="sm"
-              variant="ghost"
-              onClick={() => void onRefresh?.()}
-              disabled={isBusy}
-              title={t('settings.statuses.refresh_library', 'Refresh status library')}
-              aria-label={t('settings.statuses.refresh_library', 'Refresh status library')}
-            >
-              <RefreshCw className="h-4 w-4" />
-            </Button>
-            <Button
-              id={`${idPrefix}-cancel-add-existing`}
-              size="sm"
-              variant="ghost"
-              onClick={() => {
+          <Form
+            id={`${idPrefix}-library-form`}
+            nested
+            ref={pickerForm}
+            onSubmit={handleAdd}
+          >
+            {availableStatuses.length > 0 ? (
+              <FormField
+                label={t('settings.statuses.choose_status', 'Choose a status')}
+                required
+                error={selectedStatusId ? null : t('settings.statuses.choose_status', 'Choose a status')}
+              >
+                <CustomSelect
+                  value={selectedStatusId}
+                  onValueChange={setSelectedStatusId}
+                  options={availableStatuses.map((status) => ({
+                    value: status.status_id,
+                    label: status.is_closed
+                      ? `${status.name} ${t('settings.statuses.closed_badge', '(Closed)')}`
+                      : status.name,
+                  }))}
+                  placeholder={t('settings.statuses.choose_status', 'Choose a status')}
+                  onAddNew={() => setShowQuickAdd(true)}
+                  addNewLabel={t('settings.statuses.create_new', 'New status')}
+                  id={`${idPrefix}-library-select`}
+                />
+              </FormField>
+            ) : (
+              <div className="text-sm text-gray-500 dark:text-gray-400">
+                <p className="font-medium">{t('settings.statuses.no_statuses_available', 'No statuses available')}</p>
+                <p>
+                  {t(
+                    'settings.statuses.all_library_statuses_used',
+                    'Every library status is already a column here. Use New status to add another one.'
+                  )}
+                </p>
+              </div>
+            )}
+            <FormActions
+              id={`${idPrefix}-library-actions`}
+              mode="create"
+              saveId={`${idPrefix}-confirm-add-existing`}
+              cancelId={`${idPrefix}-cancel-add-existing`}
+              isSaving={isBusy}
+              saveDisabled={!availableStatuses.length}
+              onSave={() => { if (pickerForm.current?.check()) void handleAdd(); }}
+              onCancel={() => {
                 setSelectedStatusId('');
                 setIsPickerOpen(false);
               }}
-            >
-              {t('common:actions.cancel', 'Cancel')}
-            </Button>
-          </div>
+              extra={
+                <div className="flex items-center gap-toolbar">
+                  <CreateButton
+                    id={`${idPrefix}-create-new-inline`}
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setShowQuickAdd(true)}
+                    disabled={isBusy}
+                    label={t('settings.statuses.create_new', 'New status')}
+                  />
+                  <Button
+                    id={`${idPrefix}-refresh-library`}
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => void onRefresh?.()}
+                    disabled={isBusy}
+                    title={t('settings.statuses.refresh_library', 'Refresh status library')}
+                    aria-label={t('settings.statuses.refresh_library', 'Refresh status library')}
+                  >
+                    <RefreshCw className="h-4 w-4" />
+                  </Button>
+                </div>
+              }
+            />
+          </Form>
         </div>
       )}
 

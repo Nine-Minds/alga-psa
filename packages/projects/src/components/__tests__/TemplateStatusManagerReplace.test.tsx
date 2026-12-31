@@ -157,7 +157,7 @@ describe('TemplateStatusManager unresolved mapping repair', () => {
     expect(screen.getByText('Replace status')).toBeInTheDocument();
   });
 
-  it('labels the library add button "Add existing" so it reads the same as every other status editor', () => {
+  it('shows a field link when saving without selecting a library status', () => {
     const { container } = render(
       <TemplateStatusManager
         open
@@ -175,7 +175,10 @@ describe('TemplateStatusManager unresolved mapping repair', () => {
 
     const addButton = container.querySelector('#add-existing-status');
     expect(addButton).not.toBeNull();
-    expect(addButton?.textContent).toContain('Add existing');
+    expect(addButton).toBeEnabled();
+    expect(addButton?.textContent).toContain('Save');
+    fireEvent.click(addButton as HTMLElement);
+    expect(container.querySelector('#template-add-status-form [data-field-link]')).toBeTruthy();
     expect(addButton?.textContent).not.toContain('Create');
   });
 

@@ -3256,7 +3256,7 @@
     "ui-record-spacing": 63
   },
   "packages/projects/src/components/project-templates/TemplateStatusManager.tsx": {
-    "ui-overlay-spacing": 4
+    "ui-overlay-spacing": 2
   },
   "packages/projects/src/components/project-templates/TemplateTaskForm.tsx": {
     "ui-error-text": 1,

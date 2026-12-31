@@ -1,5 +1,7 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -378,34 +380,36 @@ export function TemplateStatusManager({
               renderRowExtra={(item, index) => {
                 if (sortedMappings[index]?.statusSource !== 'unresolved') return null;
                 return (
-                  <div className="mt-2 flex items-center gap-toolbar pl-8">
-                    <CustomSelect
-                      value={replaceTargetByMapping[item.id] || ''}
-                      onValueChange={(value) => setReplaceTargetByMapping((prev) => ({
-                        ...prev,
-                        [item.id]: value,
-                      }))}
-                      options={[
-                        { value: '', label: t('templates.statuses.replace_placeholder') },
-                        ...localAvailableStatuses.map((s) => ({
-                          value: s.status_id,
-                          label: `${s.name}${s.is_closed ? ` ${t('settings.statuses.closed_badge')}` : ''}`,
-                        })),
-                      ]}
-                      disabled={replacingMappingId === item.id}
-                      className="flex-1"
-                    />
-                    <Button
-                      id={`replace-status-${item.id}`}
-                      size="sm"
-                      onClick={() => handleReplaceStatus(item.id)}
-                      disabled={!replaceTargetByMapping[item.id] || replacingMappingId === item.id}
+                  <Form id={`replace-status-form-${item.id}`} onSubmit={() => void handleReplaceStatus(item.id)}>
+                    <FormField
+                      label={t('templates.statuses.replace_placeholder')}
+                      required
+                      error={replaceTargetByMapping[item.id] ? null : t('settings.statuses.choose_status', 'Choose a status')}
                     >
-                      {replacingMappingId === item.id
-                        ? t('templates.statuses.replacing')
-                        : t('templates.statuses.replace_status')}
-                    </Button>
-                  </div>
+                      <CustomSelect
+                        value={replaceTargetByMapping[item.id] || ''}
+                        onValueChange={(value) => setReplaceTargetByMapping((prev) => ({
+                          ...prev,
+                          [item.id]: value,
+                        }))}
+                        options={[
+                          { value: '', label: t('templates.statuses.replace_placeholder') },
+                          ...localAvailableStatuses.map((s) => ({
+                            value: s.status_id,
+                            label: `${s.name}${s.is_closed ? ` ${t('settings.statuses.closed_badge')}` : ''}`,
+                          })),
+                        ]}
+                        disabled={replacingMappingId === item.id}
+                      />
+                    </FormField>
+                    <FormActions
+                      id={`replace-status-actions-${item.id}`}
+                      saveId={`replace-status-${item.id}`}
+                      mode="edit"
+                      isSaving={replacingMappingId === item.id}
+                      saveLabel={t('templates.statuses.replace_status')}
+                    />
+                  </Form>
                 );
               }}
               emptyState={(
@@ -419,41 +423,46 @@ export function TemplateStatusManager({
 
             {/* Add Status */}
             {editableMappings && (
-              <FormField label={t('templates.statuses.add_title')}>
-                <div className="flex gap-toolbar">
-                  {unusedStatuses.length > 0 ? (
-                    <>
-                      <CustomSelect
-                        value={selectedStatusId}
-                        onValueChange={setSelectedStatusId}
-                        options={[
-                          { value: '', label: t('templates.statuses.select_placeholder') },
-                          ...unusedStatuses.map((s) => ({
-                            value: s.status_id,
-                            label: `${s.name}${s.is_closed ? ` ${t('settings.statuses.closed_badge')}` : ''}`,
-                          })),
-                        ]}
-                        disabled={isAdding}
-                        className="flex-1"
-                      />
-                      <CreateButton
-                        id="add-existing-status"
-                        onClick={handleAddStatus}
-                        disabled={!selectedStatusId || isAdding}
-                        label={t('settings.statuses.add_existing', 'Add existing')}
-                      />
-                    </>
-                  ) : (
-                    <p className="text-sm text-gray-500 flex-1">{t('templates.statuses.all_in_use')}</p>
-                  )}
-                  <CreateButton
-                    id="create-new-status"
-                    variant="outline"
-                    onClick={() => setShowQuickAddStatus(true)}
-                    label={t('templates.statuses.create_new')}
-                  />
-                </div>
-              </FormField>
+              <Form id="template-add-status-form" onSubmit={handleAddStatus}>
+                {unusedStatuses.length > 0 ? (
+                  <FormField
+                    label={t('templates.statuses.add_title')}
+                    required
+                    error={selectedStatusId ? null : t('settings.statuses.choose_status', 'Choose a status')}
+                  >
+                    <CustomSelect
+                      value={selectedStatusId}
+                      onValueChange={setSelectedStatusId}
+                      options={[
+                        { value: '', label: t('templates.statuses.select_placeholder') },
+                        ...unusedStatuses.map((s) => ({
+                          value: s.status_id,
+                          label: `${s.name}${s.is_closed ? ` ${t('settings.statuses.closed_badge')}` : ''}`,
+                        })),
+                      ]}
+                      disabled={isAdding}
+                    />
+                  </FormField>
+                ) : (
+                  <p className="text-sm text-muted-foreground">{t('templates.statuses.all_in_use')}</p>
+                )}
+                <FormActions
+                  id="template-add-status-actions"
+                  mode="create"
+                  saveId="add-existing-status"
+                  isSaving={isAdding}
+                  saveDisabled={!unusedStatuses.length}
+                  extra={
+                    <CreateButton
+                      id="create-new-status"
+                      type="button"
+                      variant="outline"
+                      onClick={() => setShowQuickAddStatus(true)}
+                      label={t('templates.statuses.create_new')}
+                    />
+                  }
+                />
+              </Form>
             )}
           </div>
         </DialogContent>
