@@ -567,7 +567,12 @@ export async function filterEchoes(
       const owner = bindingForEffect(match.alga_entity_id.toLowerCase());
       const step = (Object.keys(adjustmentStepMappings) as AdjustmentAccountingStep[])
         .find(candidate => adjustmentStepMappings[candidate] === match.alga_entity_type);
-      if (!step || !owner || !inDestination(owner) || match.metadata?.organisationId !== organisation) return [];
+      if (!step || !owner || !inDestination(owner)) return [];
+      const mappingOrganisation = match.metadata?.organisationId;
+      // The realm and the bound operation identify a possible claimant for
+      // an unreferenced change. Missing metadata still prevents verification.
+      const incompleteUnreferencedMapping = change.adjustmentReference === undefined && mappingOrganisation == null;
+      if (mappingOrganisation !== organisation && !incompleteUnreferencedMapping) return [];
       const reference = match.metadata?.adjustmentReference ??
         (step === 'cash_note_refund' ? `cash-note-refund:${match.alga_entity_id}` : match.alga_entity_id);
       return [{ owner, effectId: match.alga_entity_id, claim: { operationId: owner.op_id, step, reference } }];
