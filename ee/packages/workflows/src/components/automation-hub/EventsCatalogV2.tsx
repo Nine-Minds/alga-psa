@@ -2059,34 +2059,26 @@ const DefineCustomEventDialog: React.FC<{ open: boolean; schemaRefs: string[]; o
     setMode('schemaRef');
   }, [open]);
 
+  const missingIdentity = t('automation.eventsCatalog.defineEventDialog.validation.typeAndNameRequired', { defaultValue: 'Event type and name are required.' });
+  const inlineSchema = useMemo(() => {
+    if (mode !== 'inline') return { value: undefined };
+    try {
+      return { value: JSON.parse(schemaJson || '{}') };
+    } catch {
+      return { error: t('automation.eventsCatalog.defineEventDialog.validation.invalidJson', { defaultValue: 'Payload schema must be valid JSON.' }) };
+    }
+  }, [mode, schemaJson, t]);
+
   const submit = async () => {
-    if (!eventType.trim() || !name.trim()) {
-      toast.error(t('automation.eventsCatalog.defineEventDialog.validation.typeAndNameRequired', { defaultValue: 'Event type and name are required.' }));
-      return;
-    }
-    if (mode === 'schemaRef' && !schemaRef.trim()) {
-      toast.error(t('automation.eventsCatalog.defineEventDialog.validation.schemaRefRequired', { defaultValue: 'Select a payload schema ref (or use inline schema).' }));
-      return;
-    }
     setSubmitting(true);
     try {
-      let payloadSchemaJson: any | undefined;
-      if (mode === 'inline') {
-        try {
-          payloadSchemaJson = JSON.parse(schemaJson || '{}');
-        } catch (error) {
-          handleError(error, t('automation.eventsCatalog.defineEventDialog.validation.invalidJson', { defaultValue: 'Payload schema must be valid JSON.' }));
-          setSubmitting(false);
-          return;
-        }
-      }
       const res = await createCustomEventAction({
         eventType: eventType.trim(),
         name: name.trim(),
         category: category.trim() || undefined,
         description: description.trim() || undefined,
         payloadSchemaRef: mode === 'schemaRef' ? (schemaRef.trim() || undefined) : undefined,
-        payloadSchemaJson
+        payloadSchemaJson: inlineSchema.value
       });
       toast.success(t('automation.eventsCatalog.defineEventDialog.toasts.createSuccess', { defaultValue: 'Custom event created' }));
       onClose(true);
@@ -2118,10 +2110,18 @@ const DefineCustomEventDialog: React.FC<{ open: boolean; schemaRefs: string[]; o
       <DialogContent>
         <Form id="events-catalog-v2-5-form" onSubmit={() => void (submit)()}>
           <FormRow>
-            <FormField label={t('automation.eventsCatalog.defineEventDialog.fields.eventType', { defaultValue: 'Event type' })}>
+            <FormField
+              label={t('automation.eventsCatalog.defineEventDialog.fields.eventType', { defaultValue: 'Event type' })}
+              required
+              error={eventType.trim() ? null : missingIdentity}
+            >
               <Input value={eventType} onChange={(e) => setEventType(e.target.value)} placeholder={t('automation.eventsCatalog.defineEventDialog.fields.eventTypePlaceholder', { defaultValue: 'e.g. ticket.created' })} />
             </FormField>
-            <FormField label={t('automation.eventsCatalog.defineEventDialog.fields.name', { defaultValue: 'Name' })}>
+            <FormField
+              label={t('automation.eventsCatalog.defineEventDialog.fields.name', { defaultValue: 'Name' })}
+              required
+              error={name.trim() ? null : missingIdentity}
+            >
               <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('automation.eventsCatalog.defineEventDialog.fields.namePlaceholder', { defaultValue: 'Human-friendly name' })} />
             </FormField>
           </FormRow>
@@ -2144,26 +2144,35 @@ const DefineCustomEventDialog: React.FC<{ open: boolean; schemaRefs: string[]; o
           </div>
 
           {mode === 'schemaRef' && (
-            <SearchableSelect
-              id="workflow-event-catalog-custom-schema-ref"
-              value={schemaRef}
-              onChange={(v) => setSchemaRef(v)}
-              placeholder={t('automation.eventsCatalog.defineEventDialog.fields.selectSchemaRef', { defaultValue: 'Select payload schema ref' })}
-              dropdownMode="overlay"
-              options={[
-                { value: '', label: t('automation.eventsCatalog.defineEventDialog.fields.selectPlaceholder', { defaultValue: 'Select…' }) },
-                ...schemaRefs.map((ref) => ({ value: ref, label: ref }))
-              ]}
-            />
+            <FormField
+              label={t('automation.eventsCatalog.defineEventDialog.fields.selectSchemaRef', { defaultValue: 'Select payload schema ref' })}
+              required
+              error={schemaRef.trim() ? null : t('automation.eventsCatalog.defineEventDialog.validation.schemaRefRequired', { defaultValue: 'Select a payload schema ref (or use inline schema).' })}
+            >
+              <SearchableSelect
+                id="workflow-event-catalog-custom-schema-ref"
+                value={schemaRef}
+                onChange={(v) => setSchemaRef(v)}
+                placeholder={t('automation.eventsCatalog.defineEventDialog.fields.selectSchemaRef', { defaultValue: 'Select payload schema ref' })}
+                dropdownMode="overlay"
+                options={[
+                  { value: '', label: t('automation.eventsCatalog.defineEventDialog.fields.selectPlaceholder', { defaultValue: 'Select…' }) },
+                  ...schemaRefs.map((ref) => ({ value: ref, label: ref }))
+                ]}
+              />
+            </FormField>
           )}
 
           {mode === 'inline' && (
-            <FormField label={t('automation.eventsCatalog.defineEventDialog.fields.payloadSchemaJson', { defaultValue: 'Payload schema (JSON)' })}>
+            <FormField
+              label={t('automation.eventsCatalog.defineEventDialog.fields.payloadSchemaJson', { defaultValue: 'Payload schema (JSON)' })}
+              error={inlineSchema.error}
+            >
               <TextArea
-              value={schemaJson}
-              onChange={(e) => setSchemaJson(e.target.value)}
-              className="font-mono"
-            />
+                value={schemaJson}
+                onChange={(e) => setSchemaJson(e.target.value)}
+                className="font-mono"
+              />
             </FormField>
           )}
 
