@@ -1120,7 +1120,8 @@ export const deleteScheduleEntry = withAuth(async (
           requestCache,
         });
         if (!writeAuthz.allowed) {
-          throw new ScheduleMutationAuthorizationError(writeAuthz);
+          // Cast: ee/server compiles without strictNullChecks, where `allowed` does not narrow the union.
+          throw new ScheduleMutationAuthorizationError(writeAuthz as Extract<ScheduleMutationAuthorizationResult, { allowed: false }>);
         }
 
         deletedEntry = writeAuthz.existingEntry;
