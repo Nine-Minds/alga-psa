@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { countryDateFormat } from '@alga-psa/core/i18n/countryDateFormat';
-import { DateTimeField } from './DateTimeField';
-import { DateFormatProvider } from '../lib/dateFormat/useDateFormat';
+import { DateTimeField as Field, type DateTimeFieldProps } from './DateTimeField';
+import { DateFormatProvider, SYSTEM_DATE_FORMAT } from '../lib/dateFormat/useDateFormat';
 import {
   buildTimeOptions,
   formatTimeDisplay,
@@ -26,20 +26,27 @@ import { format as formatDateFns } from 'date-fns';
  */
 
 let mockLocale: string | null = 'en';
+let mockTexts: Record<string, string> = {};
 
 vi.mock('../lib/i18n/client', () => ({
   useOptionalI18n: () => (mockLocale ? { locale: mockLocale } : null),
   useTranslation: () => ({
-    t: (key: string, fallback?: string) => fallback ?? key,
+    t: (key: string, fallback?: string) => mockTexts[key] ?? fallback ?? key,
   }),
 }));
 
 vi.mock('../ui-reflection/useAutomationIdAndRegister', () => ({
-  useAutomationIdAndRegister: () => ({
-    automationIdProps: {},
+  useAutomationIdAndRegister: ({ id }: { id?: string }) => ({
+    automationIdProps: { id },
     updateMetadata: vi.fn(),
   }),
 }));
+
+/** The country decides the clock: the default is US, and Great Britain reads 24 hours. */
+function DateTimeField({ clock = '12h', ...props }: DateTimeFieldProps & { clock?: '12h' | '24h' }) {
+  if (clock === '12h') return <Field {...props} />;
+  return <DateFormatProvider countryCode="GB"><Field {...props} /></DateFormatProvider>;
+}
 
 const fields = () => screen.getAllByRole('combobox') as HTMLInputElement[];
 const railValues = () => screen.queryAllByRole('option').map((option) => option.textContent);
@@ -47,12 +54,13 @@ const railValues = () => screen.queryAllByRole('option').map((option) => option.
 afterEach(() => {
   cleanup();
   mockLocale = 'en';
+  mockTexts = {};
 });
 
 describe('typing', () => {
   it('accepts a bare 4-digit time and commits it on Enter', () => {
     const onChange = vi.fn();
-    render(<DateTimeField variant="time" value="09:00" onChange={onChange} timeFormat="24h" />);
+    render(<DateTimeField variant="time" value="09:00" onChange={onChange} clock="24h" />);
 
     const [input] = fields();
     fireEvent.change(input, { target: { value: '1437' } });
@@ -97,7 +105,7 @@ describe('typing', () => {
     expect(input.value).toBe('tomorrow');
 
     cleanup();
-    render(<DateTimeField variant="time" value="09:00" onChange={() => {}} timeFormat="12h" />);
+    render(<DateTimeField variant="time" value="09:00" onChange={() => {}} />);
     const [timeInput] = fields();
     fireEvent.change(timeInput, { target: { value: '2:35p' } });
     expect(timeInput.value).toBe('2:35p');
@@ -126,7 +134,7 @@ describe('typing', () => {
 
 describe('the rail', () => {
   it('inserts the exact minute in sequence instead of rounding it away', () => {
-    render(<DateTimeField variant="time" value="14:37" onChange={() => {}} timeFormat="24h" />);
+    render(<DateTimeField variant="time" value="14:37" onChange={() => {}} clock="24h" />);
 
     fireEvent.focus(fields()[0]);
 
@@ -138,7 +146,7 @@ describe('the rail', () => {
 
   it('follows the time while it is typed, before anything is committed', () => {
     const onChange = vi.fn();
-    render(<DateTimeField variant="time" value="09:00" onChange={onChange} timeFormat="24h" />);
+    render(<DateTimeField variant="time" value="09:00" onChange={onChange} clock="24h" />);
 
     const [input] = fields();
     fireEvent.focus(input);
@@ -149,7 +157,7 @@ describe('the rail', () => {
   });
 
   it('reads on a 12-hour dial where the country does', () => {
-    render(<DateTimeField variant="time" value="14:35" onChange={() => {}} timeFormat="12h" />);
+    render(<DateTimeField variant="time" value="14:35" onChange={() => {}} />);
 
     fireEvent.focus(fields()[0]);
 
@@ -159,7 +167,7 @@ describe('the rail', () => {
 
   it('commits and closes on a click', () => {
     const onChange = vi.fn();
-    render(<DateTimeField variant="time" value="14:37" onChange={onChange} timeFormat="24h" />);
+    render(<DateTimeField variant="time" value="14:37" onChange={onChange} clock="24h" />);
 
     fireEvent.focus(fields()[0]);
     fireEvent.click(screen.getByRole('option', { name: '15:00' }));
@@ -173,7 +181,7 @@ describe('the rail', () => {
   // mounts; binding that from an effect keyed on the open state was too early,
   // and left the rail movable only by dragging its scrollbar.
   it('turns under the wheel, not only under the scrollbar', () => {
-    render(<DateTimeField variant="time" value="09:00" onChange={() => {}} timeFormat="24h" />);
+    render(<DateTimeField variant="time" value="09:00" onChange={() => {}} clock="24h" />);
 
     fireEvent.focus(fields()[0]);
     const rail = screen.getByRole('listbox');
@@ -194,7 +202,6 @@ describe('the exit contract', () => {
           variant="datetime"
           value={new Date(2026, 8, 17, 12, 0)}
           onChange={onChange}
-          timeFormat="12h"
         />
         <button type="submit">Save entry</button>
       </form>
@@ -223,7 +230,7 @@ describe('the exit contract', () => {
         variant="datetime"
         value={new Date(2026, 7, 13, 14, 35)}
         onChange={onChange}
-        timeFormat="24h"
+        clock="24h"
       />
     );
 
@@ -250,7 +257,7 @@ describe('the exit contract', () => {
 
   it('closes on Escape without committing what was typed', () => {
     const onChange = vi.fn();
-    render(<DateTimeField variant="time" value="09:00" onChange={onChange} timeFormat="24h" />);
+    render(<DateTimeField variant="time" value="09:00" onChange={onChange} clock="24h" />);
 
     const [input] = fields();
     fireEvent.focus(input);
@@ -346,7 +353,71 @@ describe('ruled-out days', () => {
   });
 });
 
+describe('an empty field', () => {
+  const letters: Record<string, string> = {
+    'datePicker.format.day': 'TT',
+    'datePicker.format.month': 'MM',
+    'datePicker.format.year': 'JJJJ',
+  };
+  const inGermany = (field: React.ReactElement) =>
+    render(<DateFormatProvider countryCode="DE">{field}</DateFormatProvider>);
+  const placeholders = () => fields().map((input) => input.placeholder);
+
+  it('shows the format: order from the country, letters from the language', () => {
+    render(<Field variant="datetime" onChange={() => {}} />);
+    expect(placeholders()).toEqual(['mm/dd/yyyy', 'h:mm am']);
+    cleanup();
+
+    mockTexts = letters;
+    inGermany(<Field variant="datetime" onChange={() => {}} />);
+    expect(placeholders()).toEqual(['TT.MM.JJJJ', 'hh:mm']);
+    cleanup();
+
+    inGermany(<Field variant="time" onChange={() => {}} />);
+    expect(placeholders()).toEqual(['hh:mm']);
+  });
+
+  it('shows the words of the screen in every variant', () => {
+    render(<Field variant="date" placeholder="No end date" onChange={() => {}} />);
+    expect(placeholders()).toEqual(['No end date']);
+    cleanup();
+    render(<Field variant="time" placeholder="No time" onChange={() => {}} />);
+    expect(placeholders()).toEqual(['No time']);
+    cleanup();
+    render(<Field variant="datetime" placeholder="No time" onChange={() => {}} />);
+    expect(placeholders()).toEqual(['No time', 'h:mm am']);
+  });
+
+  it('takes its name from the label of the screen', () => {
+    for (const variant of ['date', 'time', 'datetime'] as const) {
+      render(<><label htmlFor="due">Due</label><Field id="due" variant={variant} onChange={() => {}} /></>);
+      expect(screen.getByRole('combobox', { name: 'Due' })).toBe(fields()[0]);
+      cleanup();
+    }
+  });
+});
+
 describe('clearing', () => {
+  it('empties a time from the button, from the keyboard and by deleting its text', () => {
+    const onChange = vi.fn();
+    render(<DateTimeField variant="time" value="14:35" onChange={onChange} clearable />);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(onChange).toHaveBeenLastCalledWith('');
+    cleanup();
+
+    render(<DateTimeField variant="time" value="14:35" onChange={onChange} clearable />);
+    fields()[0].setSelectionRange(0, fields()[0].value.length);
+    fireEvent.keyDown(fields()[0], { key: 'Backspace' });
+    expect(onChange).toHaveBeenCalledTimes(2);
+    cleanup();
+
+    render(<DateTimeField variant="time" value="14:35" onChange={onChange} clearable />);
+    fireEvent.change(fields()[0], { target: { value: '' } });
+    fireEvent.blur(fields()[0]);
+    expect(onChange).toHaveBeenCalledTimes(3);
+    expect(onChange).toHaveBeenLastCalledWith('');
+  });
+
   it('clears from the button when the field is clearable', () => {
     const onChange = vi.fn();
     render(
@@ -404,7 +475,7 @@ describe('keyboard', () => {
   });
 
   it('steps time by the rail granularity, and by five minutes with Shift', () => {
-    render(<DateTimeField variant="time" value="14:37" onChange={() => {}} timeFormat="24h" />);
+    render(<DateTimeField variant="time" value="14:37" onChange={() => {}} clock="24h" />);
 
     const [input] = fields();
     fireEvent.keyDown(input, { key: 'ArrowDown' });
@@ -508,7 +579,7 @@ describe('datetime: day pick, then a time other than the held one', () => {
         variant="datetime"
         value={value}
         minDate={minDate}
-        timeFormat={timeFormat}
+        clock={timeFormat}
         onChange={(next) => {
           const date = next instanceof Date ? next : undefined;
           setValue(date);
@@ -649,7 +720,7 @@ describe('typing into a committed value without selecting it first', () => {
         variant={variant}
         value={value}
         minDate={minDate}
-        timeFormat={timeFormat}
+        clock={timeFormat}
         onChange={(next) => {
           const date = next instanceof Date ? next : undefined;
           setValue(date);
@@ -726,7 +797,7 @@ describe('typing into a committed value without selecting it first', () => {
   it('also works on a time-only field whose caret was never moved off the end', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    render(<DateTimeField variant="time" value="09:00" onChange={onChange} timeFormat="12h" />);
+    render(<DateTimeField variant="time" value="09:00" onChange={onChange} />);
 
     const [input] = fields();
     input.focus();
@@ -834,7 +905,7 @@ describe('typing into a committed value without selecting it first', () => {
     it('judges a keystroke against text the user has already changed, as before', async () => {
       const user = userEvent.setup();
       const onChange = vi.fn();
-      render(<DateTimeField variant="time" value="09:00" onChange={onChange} timeFormat="12h" />);
+      render(<DateTimeField variant="time" value="09:00" onChange={onChange} />);
 
       const [input] = fields();
       input.focus();
@@ -862,7 +933,7 @@ describe('typing into a committed value without selecting it first', () => {
     it('keeps an insertion that makes a valid time: 2:30 PM with a 1 before the 2 is 12:30 PM', async () => {
       const user = userEvent.setup();
       const onChange = vi.fn();
-      render(<DateTimeField variant="time" value="14:30" onChange={onChange} timeFormat="12h" />);
+      render(<DateTimeField variant="time" value="14:30" onChange={onChange} />);
 
       const [input] = fields();
       expect(input.value).toBe('2:30 PM');
@@ -877,7 +948,7 @@ describe('typing into a committed value without selecting it first', () => {
     it('keeps an insertion that makes a valid time: 1:30 PM with a 0 after the 1 is 10:30 PM', async () => {
       const user = userEvent.setup();
       const onChange = vi.fn();
-      render(<DateTimeField variant="time" value="13:30" onChange={onChange} timeFormat="12h" />);
+      render(<DateTimeField variant="time" value="13:30" onChange={onChange} />);
 
       const [input] = fields();
       expect(input.value).toBe('1:30 PM');
@@ -891,12 +962,9 @@ describe('typing into a committed value without selecting it first', () => {
       const user = userEvent.setup();
       const onChange = vi.fn();
       render(
-        <DateTimeField
-          variant="date"
-          value={new Date(2026, 8, 5)}
-          displayFormat="M/d/yyyy"
-          onChange={onChange}
-        />
+        <DateFormatProvider dateFormat={{ ...SYSTEM_DATE_FORMAT, datePattern: 'M/d/yyyy' }}>
+          <DateTimeField variant="date" value={new Date(2026, 8, 5)} onChange={onChange} />
+        </DateFormatProvider>
       );
 
       const [input] = fields();

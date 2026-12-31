@@ -1648,12 +1648,42 @@
       "system": "Stelsel"
     }
   },
+  "datePicker": {
+    "clear": "Vee uit",
+    "today": "Vandag",
+    "tomorrow": "Môre",
+    "yesterday": "Gister",
+    "selectToday": "Kies vandag",
+    "openCalendar": "Maak kalender oop",
+    "previousMonth": "Vorige maand",
+    "nextMonth": "Volgende maand",
+    "previousYear": "Vorige jaar",
+    "nextYear": "Volgende jaar",
+    "monthAndYear": "Kies maand en jaar",
+    "format": {
+      "day": "dd",
+      "month": "mm",
+      "year": "jjjj"
+    }
+  },
+  "dateTimePicker": {
+    "close": "Sluit",
+    "empty": "leeg",
+    "footerBoth": "Kies ’n dag om voort te gaan, kies ’n tyd om te stoor en te sluit",
+    "footerDateOnly": "Kies ’n dag om te stoor en te sluit",
+    "footerTimeOnly": "Kies ’n tyd om te stoor en te sluit",
+    "invalidDate": "Nie ’n datum nie, waarde bly: {{value}}",
+    "invalidTime": "Nie ’n tyd nie, waarde bly: {{value}}",
+    "unavailableDate": "Daardie dag kan nie gekies word nie, waarde bly: {{value}}"
+  },
   "timePicker": {
     "placeholder": "Kies tyd",
-    "hour": "Uur",
-    "minute": "Minuut",
-    "period": "Voormiddag of namiddag",
-    "open": "Maak tydkieser oop"
+    "open": "Maak tydkieser oop",
+    "heading": "Tyd",
+    "format": {
+      "hour": "uu",
+      "minute": "mm"
+    }
   },
   "timezonePicker": {
     "selectPlaceholder": "Kies tydsone...",

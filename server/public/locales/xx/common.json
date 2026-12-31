@@ -1648,12 +1648,42 @@
       "system": "⟦Şẏşŧḗḿ⟧"
     }
   },
+  "datePicker": {
+    "clear": "⟦Ƈŀḗȧř⟧",
+    "today": "⟦Ŧȯḓȧẏ⟧",
+    "tomorrow": "⟦Ŧȯḿȯřřȯẇ⟧",
+    "yesterday": "⟦Ẏḗşŧḗřḓȧẏ⟧",
+    "selectToday": "⟦Şḗŀḗƈŧ ŧȯḓȧẏ⟧",
+    "openCalendar": "⟦Ȯƥḗƞ ƈȧŀḗƞḓȧř⟧",
+    "previousMonth": "⟦Ƥřḗṽīȯŭş ḿȯƞŧħ⟧",
+    "nextMonth": "⟦Ƞḗẋŧ ḿȯƞŧħ⟧",
+    "previousYear": "⟦Ƥřḗṽīȯŭş ẏḗȧř⟧",
+    "nextYear": "⟦Ƞḗẋŧ ẏḗȧř⟧",
+    "monthAndYear": "⟦Şḗŀḗƈŧ ḿȯƞŧħ ȧƞḓ ẏḗȧř⟧",
+    "format": {
+      "day": "⟦ḓḓ⟧",
+      "month": "⟦ḿḿ⟧",
+      "year": "⟦ẏẏẏẏ⟧"
+    }
+  },
+  "dateTimePicker": {
+    "close": "⟦Ƈŀȯşḗ⟧",
+    "empty": "⟦ƞȯŧħīƞɠ⟧",
+    "footerBoth": "⟦Ƥīƈķ ȧ ḓȧẏ ŧȯ ķḗḗƥ ɠȯīƞɠ, ƥīƈķ ȧ ŧīḿḗ ŧȯ şȧṽḗ ȧƞḓ ƈŀȯşḗ⟧",
+    "footerDateOnly": "⟦Ƥīƈķ ȧ ḓȧẏ ŧȯ şȧṽḗ ȧƞḓ ƈŀȯşḗ⟧",
+    "footerTimeOnly": "⟦Ƥīƈķ ȧ ŧīḿḗ ŧȯ şȧṽḗ ȧƞḓ ƈŀȯşḗ⟧",
+    "invalidDate": "⟦Ƞȯŧ ȧ ḓȧŧḗ — ķḗƥŧ {{value}}⟧",
+    "invalidTime": "⟦Ƞȯŧ ȧ ŧīḿḗ — ķḗƥŧ {{value}}⟧",
+    "unavailableDate": "⟦Ŧħȧŧ ḓȧẏ ƈȧƞ’ŧ ƀḗ ƈħȯşḗƞ — ķḗƥŧ {{value}}⟧"
+  },
   "timePicker": {
     "placeholder": "⟦Şḗŀḗƈŧ ŧīḿḗ⟧",
-    "hour": "⟦Ħȯŭř⟧",
-    "minute": "⟦Ḿīƞŭŧḗ⟧",
-    "period": "⟦Ƥḗřīȯḓ⟧",
-    "open": "⟦Ȯƥḗƞ ŧīḿḗ ƥīƈķḗř⟧"
+    "open": "⟦Ȯƥḗƞ ŧīḿḗ ƥīƈķḗř⟧",
+    "heading": "⟦Ŧīḿḗ⟧",
+    "format": {
+      "hour": "⟦ħħ⟧",
+      "minute": "⟦ḿḿ⟧"
+    }
   },
   "timezonePicker": {
     "selectPlaceholder": "⟦Şḗŀḗƈŧ ŧīḿḗẑȯƞḗ...⟧",

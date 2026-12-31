@@ -1649,12 +1649,42 @@
     "selectedCount": "{{count}} sélectionné(s)",
     "clearAll": "Tout effacer"
   },
+  "datePicker": {
+    "clear": "Effacer",
+    "today": "Aujourd'hui",
+    "tomorrow": "Demain",
+    "yesterday": "Hier",
+    "selectToday": "Sélectionner aujourd'hui",
+    "openCalendar": "Ouvrir le calendrier",
+    "previousMonth": "Mois précédent",
+    "nextMonth": "Mois suivant",
+    "previousYear": "Année précédente",
+    "nextYear": "Année suivante",
+    "monthAndYear": "Sélectionner le mois et l'année",
+    "format": {
+      "day": "jj",
+      "month": "mm",
+      "year": "aaaa"
+    }
+  },
+  "dateTimePicker": {
+    "close": "Fermer",
+    "empty": "vide",
+    "footerBoth": "Choisissez un jour pour continuer, une heure pour enregistrer et fermer",
+    "footerDateOnly": "Choisissez un jour pour enregistrer et fermer",
+    "footerTimeOnly": "Choisissez une heure pour enregistrer et fermer",
+    "invalidDate": "Date non valide, valeur conservée : {{value}}",
+    "invalidTime": "Heure non valide, valeur conservée : {{value}}",
+    "unavailableDate": "Ce jour ne peut pas être choisi, valeur conservée : {{value}}"
+  },
   "timePicker": {
     "placeholder": "Sélectionner une heure",
-    "hour": "Heure",
-    "minute": "Minute",
-    "period": "Période",
-    "open": "Ouvrir le sélecteur d'heure"
+    "open": "Ouvrir le sélecteur d'heure",
+    "heading": "Heure",
+    "format": {
+      "hour": "hh",
+      "minute": "mm"
+    }
   },
   "timezonePicker": {
     "selectPlaceholder": "Sélectionner un fuseau horaire...",
