@@ -5,7 +5,7 @@ import { closestCenter, DndContext, PointerSensor, useSensor, useSensors } from 
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { GripVertical, Lock } from 'lucide-react';
+import { GripVertical } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -51,7 +51,7 @@ function ShownColumnRow({ id, column, label, canMove, onToggle, onStep }: Column
   const { t } = useTranslation('common');
   const { setNodeRef, setActivatorNodeRef, listeners, transform, transition, isDragging } = useSortable({
     id: column.id,
-    disabled: column.required || !canMove,
+    disabled: !canMove,
   });
   const moveLabel = t('listViews.columns.move', {
     defaultValue: 'Move {{column}}: drag, or use the up and down arrow keys',
@@ -64,11 +64,7 @@ function ShownColumnRow({ id, column, label, canMove, onToggle, onStep }: Column
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={`${MENU_ROW} ${isDragging ? `relative z-10 shadow-md ${MENU_SURFACE}` : ''}`}
     >
-      {column.required ? (
-        <span className="flex w-7 shrink-0 justify-center">
-          <Lock className={`h-3.5 w-3.5 ${MENU_MUTED}`} aria-hidden />
-        </span>
-      ) : canMove && (
+      {canMove && (
         <Button
           ref={setActivatorNodeRef}
           id={`${id}-move`}
@@ -109,7 +105,6 @@ export function ListViewColumns({ id, columns }: { id: string; columns: ListColu
   const [announcement, setAnnouncement] = useState('');
   const focusNext = useRef<{ id: string; preventScroll?: boolean } | null>(null);
   const { shown, hidden } = splitListColumns(catalog.columns, value);
-  const movable = shown.filter(({ required }) => !required);
 
   // A column that moves is another place in the document, where the browser drops its focus.
   useLayoutEffect(() => {
@@ -130,14 +125,14 @@ export function ListViewColumns({ id, columns }: { id: string; columns: ListColu
   };
 
   const moveTo = (column: ListColumn, to: number) => {
-    if (to < 0 || to >= movable.length) return;
+    if (to < 0 || to >= shown.length) return;
     focusNext.current = { id: `${idOf(column)}-move` };
     onChange(moveListColumn(catalog.columns, value, column.id, to));
     setAnnouncement(t('listViews.columns.moved', {
       defaultValue: '{{column}}, position {{position}} of {{total}}',
       column: labelOf(column),
       position: to + 1,
-      total: movable.length,
+      total: shown.length,
     }));
   };
 
@@ -150,13 +145,13 @@ export function ListViewColumns({ id, columns }: { id: string; columns: ListColu
         modifiers={[restrictToVerticalAxis]}
         accessibility={SILENT_DRAG}
         onDragEnd={({ active, over }) => {
-          const column = movable.find((candidate) => candidate.id === active.id);
-          if (column && over) moveTo(column, movable.findIndex((candidate) => candidate.id === over.id));
+          const column = shown.find((candidate) => candidate.id === active.id);
+          if (column && over) moveTo(column, shown.findIndex((candidate) => candidate.id === over.id));
         }}
       >
-        <SortableContext items={movable.map((column) => column.id)} strategy={verticalListSortingStrategy}>
+        <SortableContext items={shown.map((column) => column.id)} strategy={verticalListSortingStrategy}>
           <ul className={listClass} data-automation-id={`${id}-columns-shown`}>
-            {shown.map((column) => (
+            {shown.map((column, index) => (
               <ShownColumnRow
                 key={column.id}
                 id={idOf(column)}
@@ -164,7 +159,7 @@ export function ListViewColumns({ id, columns }: { id: string; columns: ListColu
                 label={labelOf(column)}
                 canMove={canMove}
                 onToggle={() => toggle(column, false)}
-                onStep={(offset) => moveTo(column, movable.indexOf(column) + offset)}
+                onStep={(offset) => moveTo(column, index + offset)}
               />
             ))}
           </ul>

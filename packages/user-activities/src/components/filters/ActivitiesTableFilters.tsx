@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useImperativeHandle, useMemo } from 'react';
 import {
   ActivityFilters as ActivityFiltersType,
   ActivityType,
@@ -10,9 +10,12 @@ import {
   ProjectWithPhases,
 } from "@alga-psa/types";
 
+import { keepSavedViewsInAddress } from '@alga-psa/list-views';
+import { ListViewMenu } from '@alga-psa/list-views/components';
+import type { ListColumnsController } from '@alga-psa/list-views/hooks';
 import { ListFilterToolbar } from "@alga-psa/ui/components/ListFilterToolbar";
 import {
-  clientFilter,
+  clientsFilter,
   customFilter,
   dateRangeFilter,
   multiSelectFilter,
@@ -27,12 +30,14 @@ import { dateToString } from "@alga-psa/ui/lib/dateInput";
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { textListParam } from "@alga-psa/ui/lib/listAddress";
 import {
+  ACTIVITY_LIST_ADDRESS,
   activityFiltersFromAddress,
   applyActivityFilterValues,
   DEFAULT_ACTIVITY_FILTER_VALUES,
   LEFT_OUT,
   toActivityFilterValues,
 } from '../../lib/activityFilterValues';
+import type { ActivityListViews } from '../../hooks/useActivityListViews';
 import { DEFAULT_TABLE_TYPES } from '../constants';
 
 const PRIORITY_FILTERABLE_TYPES = new Set<string>([ActivityType.TICKET, ActivityType.PROJECT_TASK]);
@@ -46,6 +51,10 @@ interface ActivitiesTableFiltersProps {
   onAddress: (filters: ActivityFiltersType | null) => void;
   /** False for filters of this visit only ("View all"): they stay out of the page address. */
   inAddress: boolean;
+  /** The saved views, for a person who may use them. */
+  views?: ActivityListViews;
+  /** Given where the flat table is shown: the cards and the groups have no columns. */
+  columns?: ListColumnsController;
   priorities?: IPriority[];
   projects?: ProjectWithPhases[];
   boards?: Array<{ board_id?: string; board_name?: string }>;
@@ -162,6 +171,8 @@ export function ActivitiesTableFilters({
   onChange,
   onAddress,
   inAddress,
+  views,
+  columns,
   priorities = [],
   projects = [],
   boards = [],
@@ -272,7 +283,7 @@ export function ActivitiesTableFilters({
           { value: ActivityType.WORKFLOW_TASK, label: t('filters.activityTypeOptions.workflowTask', { defaultValue: 'Workflow tasks' }) },
         ],
       }),
-      ...(searchClients ? [clientFilter({ key: 'clientId', name: t('filters.labels.client', { defaultValue: 'Client' }) })] : []),
+      ...(searchClients ? [clientsFilter({ key: 'clientIds', name: t('filters.labels.client', { defaultValue: 'Client' }) })] : []),
       ...(hasPriorityFilter ? [selectFilter({
         key: 'priorityId',
         name: t('filters.labels.priority', { defaultValue: 'Priority' }),
@@ -348,8 +359,23 @@ export function ActivitiesTableFilters({
       // Read here, because the address may hold filters that are not in the row yet.
       onAddress: () => onAddress(activityFiltersFromAddress(new URLSearchParams(window.location.search))),
     },
-    address: inAddress ? {} : false,
+    preset: views && { values: views.appliedValues },
+    address: inAddress && (views?.isSettled ?? true) ? { upgrade: ACTIVITY_LIST_ADDRESS.upgrade } : false,
   });
 
-  return <ListFilterToolbar controller={list} className="mb-head border-b border-border pb-head" />;
+  useImperativeHandle(views?.row, () => list);
+
+  return (
+    <ListFilterToolbar
+      controller={list}
+      className="mb-head border-b border-border pb-head"
+      end={(views || columns) && (
+        <ListViewMenu
+          id="user-activities-view-picker"
+          controller={views && keepSavedViewsInAddress(views.controller, list)}
+          columns={columns}
+        />
+      )}
+    />
+  );
 }

@@ -80,12 +80,17 @@ describe('resolveTicketViewSettings', () => {
 
 describe('resolveTicketColumnOrder', () => {
   it('honours the stored order for the keys it names', () => {
+    const order = resolveTicketColumnOrder(['client', 'title', 'status']);
+    expect(order.slice(0, 3)).toEqual(['client', 'title', 'status']);
+  });
+
+  it('keeps the title first when the stored order does not name it', () => {
     const order = resolveTicketColumnOrder(['client', 'status']);
-    expect(order.slice(0, 2)).toEqual(['client', 'status']);
+    expect(order.slice(0, 3)).toEqual(['title', 'client', 'status']);
   });
 
   it('drops stored keys the catalog no longer knows', () => {
-    const order = resolveTicketColumnOrder(['client', 'a_column_that_was_deleted', 'status']);
+    const order = resolveTicketColumnOrder(['client', 'a_column_that_was_deleted', 'status', 'title']);
     expect(order).not.toContain('a_column_that_was_deleted');
     expect(order.slice(0, 2)).toEqual(['client', 'status']);
   });
@@ -102,9 +107,9 @@ describe('resolveTicketColumnOrder', () => {
   });
 
   it('appends the unnamed remainder in catalog order', () => {
-    const order = resolveTicketColumnOrder(['due_date']);
-    const remainder = order.slice(1);
-    const expectedRemainder = CATALOG_KEYS.filter((key) => key !== 'due_date');
+    const order = resolveTicketColumnOrder(['due_date', 'title']);
+    const remainder = order.slice(2);
+    const expectedRemainder = CATALOG_KEYS.filter((key) => key !== 'due_date' && key !== 'title');
     expect(remainder).toEqual(expectedRemainder);
   });
 
@@ -115,8 +120,8 @@ describe('resolveTicketColumnOrder', () => {
   });
 
   it('de-duplicates a stored order that names a key twice', () => {
-    const order = resolveTicketColumnOrder(['status', 'status', 'client']);
-    expect(order.slice(0, 2)).toEqual(['status', 'client']);
+    const order = resolveTicketColumnOrder(['status', 'title', 'status', 'client']);
+    expect(order.slice(0, 3)).toEqual(['status', 'title', 'client']);
     expect(order).toHaveLength(CATALOG_KEYS.length);
   });
 });
@@ -178,14 +183,14 @@ describe('captureTicketViewSettings', () => {
     const captured = captureTicketViewSettings({
       filters: liveFilters,
       columnVisibility: { created_by: true },
-      columnOrder: ['client', 'status'],
+      columnOrder: ['client', 'title', 'status'],
       densityLevel: 30,
     });
     const resolved = resolveTicketViewSettings({ board: captured, tenant: null });
 
     expect(resolved.densityLevel).toBe(30);
     expect(resolved.columnVisibility.created_by).toBe(true);
-    expect(resolved.columnOrder.slice(0, 2)).toEqual(['client', 'status']);
+    expect(resolved.columnOrder.slice(0, 3)).toEqual(['client', 'title', 'status']);
     expect(resolved.filters.priorityId).toBe('priority-1');
   });
 
@@ -416,14 +421,14 @@ describe('sanitizeStoredTicketView (read-side leniency)', () => {
   it('keeps a good document intact', () => {
     const doc = {
       columnVisibility: { status: false, client: true },
-      columnOrder: ['client', 'status'],
+      columnOrder: ['client', 'title', 'status'],
       tagsInlineUnderTitle: false,
       densityLevel: 30,
       filters: { priorityId: 'p1', tags: ['urgent'], showOpenOnly: true },
     };
     const clean = sanitizeStoredTicketView(doc)!;
     expect(clean.columnVisibility).toMatchObject({ status: false, client: true });
-    expect(clean.columnOrder?.slice(0, 2)).toEqual(['client', 'status']);
+    expect(clean.columnOrder?.slice(0, 3)).toEqual(['client', 'title', 'status']);
     expect(clean.densityLevel).toBe(30);
     expect(clean.filters).toEqual({ priorityId: 'p1', tags: ['urgent'], showOpenOnly: true });
   });

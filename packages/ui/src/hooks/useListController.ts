@@ -154,8 +154,11 @@ export interface ListController<F extends readonly ListFilter[]> extends ListToo
    * differs from the view, and `params`, written in the same step (`null` removes one).
    */
   applyView: (preset: ListPreset<F>, params?: Record<string, string | null>) => void;
-  /** Tells that a view now holds this state. From the next change on, the address holds what differs from it. */
-  viewSaved: (preset: ListPreset<F>) => void;
+  /**
+   * Tells that a view now holds this state. From the next change on, the address holds what differs
+   * from it. With `params`, written like those of `applyView`, it does so at once.
+   */
+  viewSaved: (preset: ListPreset<F>, params?: Record<string, string | null>) => void;
   /** A link to a record that `BackNav` turns into the way back to this list as it is now. */
   recordHref: (href: string) => string;
   /** Opens a record through `recordHref`. */
@@ -272,6 +275,7 @@ export function useListController<const F extends readonly ListFilter[], Row ext
   const pathname = useRef<string | null>(null);
   const written = useRef('');
   const pendingParams = useRef<Record<string, string | null>>({});
+  const [paramsCount, setParamsCount] = useState(0);
   const onAddress = Boolean(address);
   // With `kept` the search and the values are not in the state, so both are named here.
   const { search: shownSearch, values: shownValues } = state;
@@ -305,7 +309,7 @@ export function useListController<const F extends readonly ListFilter[], Row ext
     // The state of the router stays out of it: with `null` Next.js takes the new address as its own.
     const query = next.toString();
     window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
-  }, [onAddress, ownState, shownSearch, shownValues, filterKeys]);
+  }, [onAddress, ownState, shownSearch, shownValues, filterKeys, paramsCount]);
 
   // The browser's own steps, and links to this page with other filters. `useSearchParams` only says
   // that something changed; the address bar is what counts, also while writes are still on their way.
@@ -446,7 +450,12 @@ export function useListController<const F extends readonly ListFilter[], Row ext
       setBaseline(next);
       change((previous) => ({ search: next.search, values: next.values, sort: next.sort, pageSize: preset.pageSize ?? previous.pageSize }));
     },
-    viewSaved: (preset) => setBaseline(presetState(preset)),
+    viewSaved: (preset, extra) => {
+      setBaseline(presetState(preset));
+      if (!extra) return;
+      pendingParams.current = extra;
+      setParamsCount((count) => count + 1);
+    },
     recordHref,
     openRecord,
   };

@@ -450,6 +450,8 @@ Never give this notice a row of its own. In a last column under 104 px the heade
 the button and stays readable for screen readers.
 The table is its own stacking context (`isolate`), so a sticky bar of the page with any `z-*` covers
 the button on scroll. A header cell a screen pins inside the table stays at `z-20` or lower.
+A table drawn by hand that hides columns by width uses the same piece, `HiddenColumnsToggle`. The task
+list of a project does.
 
 ### Tables: column widths
 
@@ -939,6 +941,7 @@ The rows come from one of three places:
 | `dateFilter`, `dateRangeFilter` | A day, a period. A period can have times (`time`) and usual periods to choose with one click (`presets`, such as "Last 24h"). |
 | `textFilter` | A second text to look for, or a whole number (`number`, with `min`). `placeholder` says what an empty field means where that is not "anything". |
 | `clientFilter`, `contactFilter`, `userFilter` | One client, contact or user. The client picker opens with active clients; `offers: 'all'` is for records that outlive a client, such as credits. With `clientKey`, a contact filter offers the contacts of the client chosen in that filter. |
+| `clientsFilter` | Several clients (`Contacts`, User activities). The ticket list has a definition of its own. |
 | `assigneeFilter` | Several users, teams if the list gives any, and "Unassigned". `splitAssignees` takes the value apart. |
 | `ticketCategoryFilter` | Ticket categories to include and to exclude, from `@alga-psa/tickets`. |
 | `linkFilter` | A filter that only a link to the page sets. |
@@ -1015,7 +1018,8 @@ panel is as wide as that half. In a narrow window the halves stand one under the
 - The checkbox shows or hides a column, by click or Space.
 - Each shown column has one handle: drag it, or focus it and press the up and down arrow keys. Focus
   stays on the handle, and a screen reader hears the new position.
-- The column that names the record is `required`: listed, ticked, locked ("Always shown"), not moved.
+- The column that names the record is `required`: listed and ticked, but it can't be hidden ("Always
+  shown"). It moves like every other column, so another one can stand first.
 - The checkbox column and the row menu are `fixed`: not listed. They stay at the two ends.
 - The status columns of a board use the same rows. Their order belongs to the project, so the catalog
   is `fixedOrder`: checkboxes without handles. A status with a colour shows it as a dot (`color`).
@@ -1053,6 +1057,25 @@ buttons and remembering user's preference - the current".
 
 The [tracking document](../plans/2026-12-19-page-chrome-consolidation.md#list-view-control) lists
 the lists that could join.
+
+### A list that remembers its filters
+
+User activities remembers filters for the person (`kept`) and has saved views too. The operator
+decided on 2026-12-30 what such a list opens with. The first that applies wins:
+
+1. **A link**, for that visit: to a view, with filters, or to one record. Nothing is remembered until
+   the person changes a filter.
+2. **Filters the person left changed**, with the name of the view they came from and the dot.
+3. **"My start view".**
+4. **The list as it was left.** A view that was applied opens as it is saved now.
+
+- Request rows only once this is decided, so a visit makes one request.
+- Remember beside the filters which view was applied and whether they had left it
+  (`activitiesAppliedListView`). Filters remembered before the list had views count as changed.
+- Only filters are remembered. Columns, sort and page size come from the view, or last until the
+  page is left. A page size chosen without a view stays a preference of the table.
+- `useActivityListViews` is the example. The server page loads the views, but doesn't apply the start
+  view: only the browser knows what was left.
 
 ## Dialogs and forms
 

@@ -13,6 +13,7 @@ export * from './lib/definitions/projects';
 export * from './lib/definitions/clients';
 export * from './lib/definitions/contacts';
 export * from './lib/definitions/assets';
+export * from './lib/definitions/userActivities';
 export * from './lib/adapterHelpers';
 export * from './lib/listViewAddress';
 export * from './lib/listColumns';

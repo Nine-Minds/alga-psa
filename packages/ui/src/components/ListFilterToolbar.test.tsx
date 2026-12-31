@@ -9,6 +9,7 @@ import { ClientPickerSearchProvider } from '../context/ClientPickerSearchContext
 import { ListFilterToolbar } from './ListFilterToolbar';
 import {
   clientFilter,
+  clientsFilter,
   dateFilter,
   dateRangeFilter,
   isListFilterActive,
@@ -230,6 +231,20 @@ describe('ListFilterToolbar', () => {
       </ClientPickerSearchProvider>,
     );
     expect(await screen.findByText('Client: Contoso')).toBeInTheDocument();
+  });
+
+  it('names every client of a choice of several', async () => {
+    const names: Record<string, string> = { c1: 'Contoso', c2: 'Fabrikam' };
+    const searchClients = vi.fn(async ({ ids = [] }: { ids?: string[] }) => ({
+      clients: ids.map((id) => ({ client_id: id, client_name: names[id] })), total: ids.length,
+    }));
+    rowWidth = 300;
+    render(
+      <ClientPickerSearchProvider value={{ searchClients }}>
+        <ListFilterToolbar controller={{ id: 'list', filters: [bind(clientsFilter({ key: 'clients', name: 'Client' }), ['c1', 'c2'])], isFiltered: true, reset: vi.fn() }} />
+      </ClientPickerSearchProvider>,
+    );
+    expect(await screen.findByText('Client: Contoso, Fabrikam')).toBeInTheDocument();
   });
 
   it.each([

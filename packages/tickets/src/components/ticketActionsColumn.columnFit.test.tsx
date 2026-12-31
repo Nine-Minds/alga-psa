@@ -64,6 +64,13 @@ describe('ticket list actions column fit', () => {
     expect(visible(620, arranged)).toEqual(['selection', 'title', 'board_name', 'priority_name', 'actions']);
   });
 
+  it('follows the person who moved only the title, and still never hides it', () => {
+    const order = TICKET_COLUMNS.map((c): string => c.id).filter((key) => key !== 'title');
+    order.splice(order.indexOf('priority'), 0, 'title');
+    expect(visible(620, order)).toEqual(['selection', 'status_name', 'title', 'priority_name', 'actions']);
+    expect(visible(278, order)).toEqual(expect.arrayContaining(['selection', 'title', 'actions']));
+  });
+
   it('treats a stored order equal to the default as the default', () => {
     expect(visible(786, TICKET_COLUMNS.map((c) => c.id))).toEqual(visible(786));
   });

@@ -34,6 +34,17 @@ export interface ActivityFilterState {
   setTargetUserId(id: string): void;
 }
 
+/** What `useActivityListViews` needs besides, to rank a saved view against the filters. */
+export interface ActivityFilterSource extends ActivityFilterState {
+  /** Where the filters come from. `own`: the person's, edited now or remembered. */
+  layer: 'override' | 'address' | 'own';
+  /** The person changed a filter in this visit. */
+  isEdited: boolean;
+  /** The remembered filters, and whether they are final. */
+  savedFilters: ActivityFilters;
+  isSavedResolved: boolean;
+}
+
 /**
  * The activities filter model shared by the table and cards views.
  *
@@ -50,8 +61,12 @@ export interface ActivityFilterState {
  * says. They are persisted with the first edit, like any other.
  */
 export function useActivityFilterState(
-  opts: { initialOverride?: ActivityFilters } = {}
-): ActivityFilterState {
+  opts: {
+    initialOverride?: ActivityFilters;
+    /** Instead of the filters in the address, for an address that names a saved view. */
+    initialAddressFilters?: ActivityFilters;
+  } = {}
+): ActivityFilterSource {
   const {
     value: savedFilters,
     setValue: setSavedFilters,
@@ -66,7 +81,7 @@ export function useActivityFilterState(
   const [override, setOverride] = useState<ActivityFilters | null>(opts.initialOverride ?? null);
   const searchParams = useSearchParams();
   const [addressFilters, setAddressFilters] = useState(() =>
-    activityFiltersFromAddress(new URLSearchParams(searchParams?.toString())));
+    opts.initialAddressFilters ?? activityFiltersFromAddress(new URLSearchParams(searchParams?.toString())));
   const [userEdited, setUserEdited] = useState(false);
   const [targetUserId, setTargetUserId] = useState('');
 
@@ -85,6 +100,10 @@ export function useActivityFilterState(
     filters: override ?? addressFilters ?? (userEdited ? userFilters : savedFilters),
     isReady: override !== null || addressFilters !== null || filtersResolved || userEdited,
     hasOverride: override !== null,
+    layer: override ? 'override' : addressFilters ? 'address' : 'own',
+    isEdited: userEdited,
+    savedFilters,
+    isSavedResolved: filtersResolved,
     setFilters,
     setOverrideFilters,
     clearOverride,
