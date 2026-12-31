@@ -1,0 +1,80 @@
+[
+  {
+    "id": "F001",
+    "description": "Migration adds block_price_provenance to the three prepaid block config tables, makes block_price nullable, backfills existing rows to unreviewed, and adds the value CHECK, pairing CHECK and (tenant, block_price_provenance) index; rollback refuses while any block follows the catalog.",
+    "implemented": true,
+    "prdRefs": ["Requirements / Functional Requirements 1", "Rollout / Migration"]
+  },
+  {
+    "id": "F002",
+    "description": "Pure shared resolver prices one block on one date: newest active line-scoped schedule (a null-rate schedule blocks older ones and falls through), then the stored custom/unreviewed price, then block hours x the sold-as service's rate from main's resolveMemberRate chain (catalog or catalog_legacy); an unresolvable price throws naming line, service, currency and date.",
+    "implemented": true,
+    "prdRefs": ["Requirements / Functional Requirements 2"]
+  },
+  {
+    "id": "F003",
+    "description": "Tenant-scoped batch loader supplies block config rows, line-scoped schedules, published service_prices and the legacy-eligibility inputs to the resolver.",
+    "implemented": true,
+    "prdRefs": ["Requirements / Functional Requirements 3"]
+  },
+  {
+    "id": "F004",
+    "description": "Billing engine prices consumption issuances on due_date and cadence blocks on the service-period start through the shared resolver (selectIssuableBlocks, planCadenceBlock).",
+    "implemented": true,
+    "prdRefs": ["Requirements / Functional Requirements 4"]
+  },
+  {
+    "id": "F005",
+    "description": "Follow-on invoice and invoice-generation due-work list price an issuance on its due_date; an unresolvable due-work row stays listed without an amount.",
+    "implemented": true,
+    "prdRefs": ["Requirements / Functional Requirements 5"]
+  },
+  {
+    "id": "F006",
+    "description": "Contract monthly value, cadence block amounts in the invoice candidate list and the client-cadence frequency impact use the resolver and degrade to no amount instead of failing.",
+    "implemented": true,
+    "prdRefs": ["Requirements / Functional Requirements 6"]
+  },
+  {
+    "id": "F007",
+    "description": "Config service applies main's writer rule (number = custom, null = inherited) and refuses to save an inherited contract-line block unless a catalog price resolves on max(business date, line start, assignment start); presets and templates store the label without the check.",
+    "implemented": true,
+    "prdRefs": ["Requirements / Functional Requirements 7"]
+  },
+  {
+    "id": "F008",
+    "description": "Covered-service hourly-rate check on block lines falls back to the published catalog price in the contract currency on the business date, matching how the engine already bills overage.",
+    "implemented": true,
+    "prdRefs": ["Requirements / Functional Requirements 8"]
+  },
+  {
+    "id": "F009",
+    "description": "Template, contract and preset copies carry block_price_provenance with block_price; renewal drafts bake a block line's active schedule step into the successor's block_price instead of the Hourly line's custom_rate.",
+    "implemented": true,
+    "prdRefs": ["Requirements / Functional Requirements 9"]
+  },
+  {
+    "id": "F010",
+    "description": "Contract wizard round-trips an inherited block as Follow catalog price; the REST API requires block_price as a number or null and returns block_price_provenance.",
+    "implemented": true,
+    "prdRefs": ["Requirements / Functional Requirements 10", "Data / API / Integrations"]
+  },
+  {
+    "id": "F011",
+    "description": "Line-scoped pricing schedules accept Hourly lines that carry a Prepaid Block config; whole-contract schedules never price a block.",
+    "implemented": true,
+    "prdRefs": ["Requirements / Functional Requirements 11"]
+  },
+  {
+    "id": "F012",
+    "description": "Block editor offers Follow catalog price with a read-only estimate, or a manual price; panels, review steps and the pricing-schedule dialog label inherited blocks, with strings in msp/contracts for every locale.",
+    "implemented": true,
+    "prdRefs": ["Requirements / Functional Requirements 12", "UX / UI Notes"]
+  },
+  {
+    "id": "F013",
+    "description": "EE contract simulator carries block provenance, catalog prices and line-scoped schedules into scenarios, loads catalog terms only for catalog-following blocks, prices issuances like the engine and emits a missing-price diagnostic.",
+    "implemented": true,
+    "prdRefs": ["Requirements / Functional Requirements 13"]
+  }
+]

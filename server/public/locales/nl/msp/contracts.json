@@ -1039,7 +1039,7 @@
     "startDateLabel": "Startdatum regel",
     "endDateLabel": "Einddatum regel",
     "prepaidBlockTitle": "Prepaid blok",
-    "prepaidBlockDescription": "Stel de blokgrootte en prijs in. De prijs is standaard uren x tarief van de dienst en wordt opgeslagen als expliciet bedrag.",
+    "prepaidBlockDescription": "Stel de blokgrootte in. Elk blok volgt de catalogusprijs (uren x catalogusprijs van de dienst), tenzij u een aangepaste prijs invoert.",
     "hourlyTermsZeroHint": "Voer 0 in voor geen minimum of geen afronding."
   },
   "pricingSchedules": {
@@ -1114,7 +1114,9 @@
         "lineFee": "Bedrag per factureerperiode",
         "lineFeeHelp": "Wat deze regel factureert in elke factureerperiode die het prijsschema dekt, in plaats van het gebruikelijke tarief.",
         "lineFeeHelpMixed": "Vervangt het bundeltarief van deze regel in elke factureerperiode die het prijsschema dekt. Services met een prijs per eenheid houden hun eigen stukprijs.",
-        "lineFeeHelpWholeContract": "Terugvaltarief voor elke actieve contractregel met een vast tarief in de gedekte factureerperioden. Prijsschema’s voor afzonderlijke regels hebben voorrang."
+        "lineFeeHelpWholeContract": "Terugvaltarief voor elke actieve contractregel met een vast tarief in de gedekte factureerperioden. Prijsschema’s voor afzonderlijke regels hebben voorrang.",
+        "blockPrice": "Prijs per blok",
+        "blockPriceHelp": "Wat elk prepaid blok kost dat wordt uitgegeven terwijl het prijsschema actief is, in plaats van de catalogusprijs of de blokprijs die op de regel is ingesteld. Al uitgegeven blokken behouden hun prijs."
       },
       "title": {
         "addPricingSchedule": "Prijsschema toevoegen",
@@ -1547,7 +1549,8 @@
     },
     "prepaidBlock": {
       "setup": "Verkopen als prepaid blok",
-      "blockNeutral": "{{hours}} u / {{price}} (in de valuta van de klant)"
+      "blockNeutral": "{{hours}} u / {{price}} (in de valuta van de klant)",
+      "blockCatalog": "{{hours}} u / catalogusprijs (uren x de catalogusprijs van de dienst in de valuta van de klant)"
     },
     "recommendedServices": {
       "title": "Aanbevolen services",
@@ -2219,7 +2222,9 @@
       "expiresAfter_other": "verloopt na {{count}} maanden",
       "neverExpires": "verloopt nooit",
       "cadenceSummary": "{{hours}} u per factuurperiode voor {{price}}",
-      "overageRate": "meerverbruik {{rate}}/u"
+      "overageRate": "meerverbruik {{rate}}/u",
+      "catalogPrice": "de catalogusprijs",
+      "catalogPriceEstimate": "{{price}} (volgt de catalogus)"
     },
     "billingTiming": {
       "label": "Factureringsmoment:",
@@ -2537,7 +2542,8 @@
     },
     "prepaid": {
       "blockSummaryNeutral": "{{hours}} uur voor {{price}} (in de valuta van de klant)",
-      "cadenceSummaryNeutral": "{{hours}} u per factuurperiode voor {{price}} (in de valuta van de klant)"
+      "cadenceSummaryNeutral": "{{hours}} u per factuurperiode voor {{price}} (in de valuta van de klant)",
+      "catalogPrice": "de catalogusprijs"
     }
   },
   "templatePreview": {
@@ -2655,6 +2661,7 @@
       "scheduleWithoutService": "{{period}}: het geplande tarief van {{rate}} veranderde niets op {{line}}. De lijn heeft geen service om het vaste bedrag op te factureren, dus er wordt niets tegen dat tarief gefactureerd.",
       "missingPrice": "{{serviceName}} heeft geen prijs in {{currencyCode}} voor de periode {{period}} en wordt daar daarom weggelaten, waardoor het totaal onvolledig is. Voeg een catalogus- of servicetarief toe om dit mee te nemen.",
       "missingHourlyRate": "{{serviceName}} heeft geen uurtarief in {{currencyCode}}, daarom worden de uren weggelaten. Voeg een catalogus- of servicetarief toe om dit mee te nemen.",
+      "missingPrepaidBlockPrice": "{{serviceName}} heeft op {{date}} geen catalogusprijs in {{currencyCode}}, daarom worden de prepaid blokken van deze regel niet gesimuleerd. Voeg een catalogusprijs toe of stel een blokprijs in op de regel.",
       "missingUsageRate": "{{serviceName}} heeft geen verbruikstarief in {{currencyCode}}, daarom wordt de activiteit weggelaten. Voeg een catalogus- of servicetarief toe om dit mee te nemen.",
       "missingProductPrice": "{{serviceName}} heeft geen productprijs in {{currencyCode}}. Voeg een catalogus- of servicetarief toe om dit mee te nemen.",
       "missingLicensePrice": "{{serviceName}} heeft geen licentieprijs in {{currencyCode}}. Voeg een catalogus- of servicetarief toe om dit mee te nemen.",
@@ -3209,6 +3216,9 @@
     },
     "summary": {
       "block": "Blok",
+      "noCatalogPrice": "Geen catalogusprijs",
+      "scheduledPriceOn": "Prijs uit het prijsschema voor een blok uitgegeven op {{date}}",
+      "catalogPriceOn": "Catalogusprijs voor een blok uitgegeven op {{date}}",
       "expiry": "Vervaldatum",
       "neverExpires": "Verloopt nooit",
       "expiresAfterMonths": "{{months}} maanden",
@@ -3254,9 +3264,10 @@
       "blockHours": "Blokgrootte (uren)",
       "blockHoursHelp": "Breuken zijn toegestaan, bijvoorbeeld 1,5 voor 90 minuten.",
       "blockPrice": "Blokprijs ({{currency}})",
-      "blockPriceManualHelp": "Expliciet ingesteld. Wordt opgeslagen zoals ingevoerd en volgt het uurtarief niet.",
-      "blockPriceDefaultHelp": "Standaard uren x tarief van de dienst. Wordt opgeslagen als expliciete prijs.",
-      "useRateTimesHours": "Uren x tarief gebruiken",
+      "blockPriceCustomHelp": "Aangepaste prijs. Wordt opgeslagen zoals ingevoerd en wijzigingen in de catalogusprijs hebben er geen invloed op.",
+      "blockPriceCatalogHelp": "Volgt de catalogus. Elk blok kost uren x de catalogusprijs van de verkochte dienst op de dag van uitgifte, zodat geplande prijswijzigingen gelden voor latere blokken. Voer een prijs in om een aangepaste prijs in te stellen.",
+      "blockPriceNoCatalog": "De verkochte dienst heeft nog geen catalogusprijs in deze valuta. Voeg er een toe of voer een aangepaste prijs in.",
+      "followCatalogPrice": "Catalogusprijs volgen",
       "soldAs": "Factuurregel wordt verkocht als",
       "soldAsHelp": "Bepaalt de btw, het grootboek en de koppeling voor de boekhoudexport van de blokfactuurregel.",
       "expiryMonths": "Verloopt na (maanden)",

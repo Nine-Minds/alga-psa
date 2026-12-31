@@ -157,12 +157,6 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     }
   };
 
-  const prepaidBlockSoldAsRate = (): number | undefined => {
-    const priced = hourlyServices.filter((service) => service.service_id);
-    const target = priced.find((service) => service.service_id === prepaidBlockDraft.soldAsServiceId) ?? priced[0];
-    return target?.hourly_rate || undefined;
-  };
-
   const prepaidBlockErrorText = (code: PrepaidBlockDraftErrorCode): string => {
     switch (code) {
       case 'hoursInvalid':
@@ -242,7 +236,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
             defaultValue: 'The contract needs a currency before a prepaid block can be priced.',
           }));
         }
-        const parsed = draftToInput(prepaidBlockDraft, prepaidBlockSoldAsRate());
+        const parsed = draftToInput(prepaidBlockDraft);
         if ('errors' in parsed) {
           parsed.errors.forEach((code) => errors.push(prepaidBlockErrorText(code)));
         }
@@ -348,7 +342,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
 
       let prepaidBlockInput: CreateCustomContractLineInput['prepaid_block'] = null;
       if (planType === 'PrepaidBlock') {
-        const parsed = draftToInput(prepaidBlockDraft, prepaidBlockSoldAsRate());
+        const parsed = draftToInput(prepaidBlockDraft);
         if ('errors' in parsed) {
           setValidationErrors(parsed.errors.map(prepaidBlockErrorText));
           return;
@@ -1375,7 +1369,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 </h3>
                 <p className="text-sm text-muted-foreground">
                   {t('createCustomLine.prepaidBlockDescription', {
-                    defaultValue: 'Set the block size and price. The price defaults to hours x the service rate and is saved as an explicit amount.',
+                    defaultValue: 'Set the block size. Each block follows the catalog price (hours x the service catalog price) unless you type a custom price.',
                   })}
                 </p>
               </div>

@@ -18,7 +18,13 @@ import {
   Wallet,
 } from 'lucide-react';
 import { CURRENCY_OPTIONS, fromMinorUnits } from '@alga-psa/core';
-import { cadencePrepaidBlockPeriodAmounts, draftToInput, minutesToHoursText, prepaidLineSoldAsRate } from '../prepaidBlockConfigDraft';
+import {
+  cadencePrepaidBlockPeriodAmounts,
+  draftToInput,
+  minutesToHoursText,
+  prepaidLineBlockPriceMinor,
+  prepaidLineSoldAsRate,
+} from '../prepaidBlockConfigDraft';
 import { describeRollover } from '../prepaidBlockLabels';
 import { parse } from 'date-fns';
 import { getClientByIdForBilling } from '@alga-psa/billing/actions/billingClientsActions';
@@ -913,9 +919,18 @@ export function ReviewContractStep({ data, hourlyCatalogRates = {}, catalogPrice
           </div>
           <ul className="space-y-block text-sm">
             {prepaidBlockLines.map((line, idx) => {
-              const parsed = draftToInput(line.block, prepaidLineSoldAsRate(line));
+              const parsed = draftToInput(line.block);
               const config = 'input' in parsed ? parsed.input : null;
               const overageRateMinor = prepaidLineSoldAsRate(line);
+              const blockPriceMinor = config ? prepaidLineBlockPriceMinor(line, config) : undefined;
+              const blockPriceText = blockPriceMinor === undefined
+                ? t('wizardReview.prepaid.catalogPrice', { defaultValue: 'the catalog price' })
+                : config?.block_price == null
+                  ? t('wizardReview.prepaid.catalogPriceEstimate', {
+                    price: formatCurrency(fromMinorUnits(blockPriceMinor, undefined, currencyCode), currencyCode),
+                    defaultValue: '{{price}} (follows the catalog)',
+                  })
+                  : formatCurrency(fromMinorUnits(blockPriceMinor, undefined, currencyCode), currencyCode);
               return (
                 <li key={idx} id={`wizard-review-prepaid-block-${idx}`} className="space-y-1">
                   <p className="font-medium">
@@ -939,7 +954,7 @@ export function ReviewContractStep({ data, hourlyCatalogRates = {}, catalogPrice
                     <p id={`wizard-review-prepaid-block-${idx}-summary`} className="text-[rgb(var(--color-text-500))]">
                       {t('wizardReview.prepaid.cadenceSummary', {
                         hours: minutesToHoursText(config.block_minutes),
-                        price: formatCurrency(fromMinorUnits(config.block_price, undefined, currencyCode), currencyCode),
+                        price: blockPriceText,
                         defaultValue: '{{hours}} h every billing period for {{price}}',
                       })}
                       {`, ${describeRollover(t, config.rollover_periods ?? 0)}`}
@@ -954,7 +969,7 @@ export function ReviewContractStep({ data, hourlyCatalogRates = {}, catalogPrice
                     <p className="text-[rgb(var(--color-text-500))]">
                       {t('wizardReview.prepaid.blockSummary', {
                         hours: minutesToHoursText(config.block_minutes),
-                        price: formatCurrency(fromMinorUnits(config.block_price, undefined, currencyCode), currencyCode),
+                        price: blockPriceText,
                         defaultValue: '{{hours}} hours for {{price}}',
                       })}
                       {config.expiry_months

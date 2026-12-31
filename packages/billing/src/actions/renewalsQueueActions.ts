@@ -1128,7 +1128,9 @@ async function createRenewalDraftInTransaction(
  * Clone every line of the expiring contract that is still in force when the successor
  * opens. The opening line rate is the rate in force at the draft's start date: the
  * pricing-schedule step that governs then (baked in as `custom`, since schedules stay with
- * the old term) and otherwise the source line's own rate and provenance, verbatim.
+ * the old term) and otherwise the source line's own rate and provenance, verbatim. A
+ * Prepaid Block line's own schedule prices its blocks, not the line, so its step is baked
+ * into the successor's block price instead.
  *
  * A line the MSP ended inside the term (`contract_lines.end_date`, exclusive) is NOT
  * cloned: an in-place extension leaves such a line ended, so resurrecting it on the
@@ -1159,6 +1161,11 @@ async function cloneContractLinesForRenewalDraft(
   const schedules = await db.table('contract_pricing_schedules')
     .where({ contract_id: params.sourceContractId })
     .select('schedule_id', 'contract_id', 'contract_line_id', 'effective_date', 'end_date', 'custom_rate');
+  const prepaidBlockLineIds = new Set<string>(
+    await db.table('contract_line_prepaid_blocks')
+      .whereIn('contract_line_id', sourceLines.map((line: { contract_line_id: string }) => line.contract_line_id))
+      .pluck('contract_line_id'),
+  );
 
   const openingDay = {
     start: params.draftStartDate,
@@ -1186,13 +1193,17 @@ async function cloneContractLinesForRenewalDraft(
       activeSchedule && activeSchedule.custom_rate !== null && activeSchedule.custom_rate !== undefined
         ? Number(activeSchedule.custom_rate)
         : null;
+    const schedulesBlockPrice = prepaidBlockLineIds.has(line.contract_line_id)
+      && activeSchedule?.contract_line_id === line.contract_line_id;
 
     // Preserve the authored boundary across later extensions of the successor as well.
     const carriedLineEndDate = lineEndDate ?? undefined;
 
     const cloned = await cloneContractLineToContract(trx, tenant, line.contract_line_id, params.draftContractId, {
       ...(scheduledRate !== null && Number.isFinite(scheduledRate)
-        ? { customRate: scheduledRate, rateProvenance: 'custom' }
+        ? schedulesBlockPrice
+          ? { prepaidBlockPrice: scheduledRate }
+          : { customRate: scheduledRate, rateProvenance: 'custom' }
         : {}),
       displayOrder: line.display_order ?? 0,
       unitPricingEffectiveDate: params.draftStartDate,

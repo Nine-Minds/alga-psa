@@ -12,6 +12,7 @@
 import type { IBillingPeriod } from "@alga-psa/types";
 import type { RecurringChargeStream } from "@alga-psa/shared/billingClients/contractLineTimingRule";
 import type { CadenceAdvanceRule } from "@alga-psa/shared/billingClients/cadenceBoundaryAdvance";
+import type { PrepaidBlockPriceTerms } from "@alga-psa/shared/billingClients/prepaidBlockPrice";
 import type {
   ChargeComputeTaxContext,
   HourBlockDrawRow,
@@ -129,9 +130,11 @@ export interface TaxContextDemand {
  * configuration, and the business date it is judged against.
  */
 export interface PrepaidBlockIssuanceSupply
-  extends Omit<PrepaidBlockIssuanceInput, "soldAsServiceId" | "currencyCode"> {
+  extends Omit<PrepaidBlockIssuanceInput, "soldAsServiceId" | "currencyCode" | "blockPrice"> {
   soldAsServiceId: string | null;
   currencyCode: string | null;
+  /** The line's block price terms; the resolver prices the block on `dueDate`. */
+  pricing: PrepaidBlockPriceTerms;
   /** `contract_line_block_issuances.status`. */
   status: string;
   /** ISO date the issuance falls due. */
@@ -168,7 +171,8 @@ export interface CadencePrepaidBlockSupply {
   /** `contract_lines.contract_line_id` carrying the block configuration. */
   contractLineId: string;
   blockMinutes: number;
-  blockPrice: number;
+  /** The line's block price terms; the resolver prices each block on its service-period start. */
+  pricing: PrepaidBlockPriceTerms;
   /** Cadence periods the block's hours stay usable after its own period. */
   rolloverPeriods: number;
   scopeServiceIds: string[];

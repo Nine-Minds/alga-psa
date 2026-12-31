@@ -19,8 +19,9 @@ type PricingScheduleMutationResult = IContractPricingSchedule | PricingScheduleA
 type PricingScheduleDeleteResult = { success: true } | PricingScheduleActionError;
 
 /**
- * A Fixed contract line a pricing schedule can be scoped to, with the facts
- * the UI needs to describe what the schedule rate would actually do.
+ * A contract line a pricing schedule can be scoped to (a Fixed line, or an
+ * Hourly line carrying a Prepaid Block), with the facts the UI needs to
+ * describe what the schedule rate would actually do.
  */
 export interface PricingScheduleLineScope {
   contract_line_id: string;
@@ -37,6 +38,12 @@ export interface PricingScheduleLineScope {
   has_bundle_fee: boolean;
   /** At least one member bills quantity × unit rate, which a schedule never changes. */
   has_unit_priced_members: boolean;
+  /**
+   * An Hourly line carrying a Prepaid Block: the schedule rate is the price of
+   * every block issued while the schedule is active (shared/billingClients/prepaidBlockPrice.ts).
+   * Whole-contract schedules never price a block.
+   */
+  is_prepaid_block: boolean;
 }
 
 async function getContractAuthoringError(
@@ -113,23 +120,44 @@ function calculateEndDateFromDuration(
 }
 
 /**
- * Fixed lines of a contract, each with whether a schedule rate would reprice it.
- * One definition of "eligible" shared by the picker and the write-path guard.
+ * Fixed and Prepaid Block lines of a contract, each with whether a schedule
+ * rate would reprice it. One definition of "eligible" shared by the picker and
+ * the write-path guard.
  */
-async function fetchFixedLineScopes(
+async function fetchScheduleLineScopes(
   db: any,
   contractId: string,
 ): Promise<PricingScheduleLineScope[]> {
-  const lines = await db.table('contract_lines')
-    .where({ contract_id: contractId, contract_line_type: 'Fixed' })
+  const candidates = await db.table('contract_lines')
+    .where({ contract_id: contractId })
+    .whereIn('contract_line_type', ['Fixed', 'Hourly'])
     .orderBy('display_order', 'asc')
-    .select('contract_line_id', 'contract_line_name', 'is_active');
+    .select('contract_line_id', 'contract_line_name', 'is_active', 'contract_line_type');
 
-  if (!Array.isArray(lines) || lines.length === 0) {
+  if (!Array.isArray(candidates) || candidates.length === 0) {
     return [];
   }
 
-  const lineIds = lines.map((line: any) => line.contract_line_id);
+  const hourlyIds = candidates
+    .filter((line: any) => line.contract_line_type === 'Hourly')
+    .map((line: any) => line.contract_line_id);
+  const blockLineIds = new Set<string>(
+    hourlyIds.length > 0
+      ? ((await db.table('contract_line_prepaid_blocks')
+        .whereIn('contract_line_id', hourlyIds)
+        .select('contract_line_id')) as Array<{ contract_line_id: string }>)
+        .map((row) => row.contract_line_id)
+      : [],
+  );
+  const lines = candidates.filter((line: any) =>
+    line.contract_line_type === 'Fixed' || blockLineIds.has(line.contract_line_id));
+  if (lines.length === 0) {
+    return [];
+  }
+
+  const lineIds = lines
+    .filter((line: any) => line.contract_line_type === 'Fixed')
+    .map((line: any) => line.contract_line_id);
   const members = await db.table('contract_line_service_configuration as clsc')
     .join('contract_line_services as cls', function (this: any) {
       this.on('cls.contract_line_id', '=', 'clsc.contract_line_id')
@@ -167,6 +195,7 @@ async function fetchFixedLineScopes(
     contract_line_id: line.contract_line_id,
     contract_line_name: line.contract_line_name ?? null,
     is_active: line.is_active === true,
+    is_prepaid_block: blockLineIds.has(line.contract_line_id),
     // The engine falls back to a non-product service of any configuration
     // only when no Fixed services exist. Fixed unit members suppress fallback.
     has_bundle_fee: bundleMembers.has(line.contract_line_id) ||
@@ -176,16 +205,21 @@ async function fetchFixedLineScopes(
 }
 
 /**
- * Guard for a requested line scope: the line must belong to this contract, be
- * Fixed, and have a bundle fee for the schedule rate to replace.
+ * Guard for a requested line scope: the line must belong to this contract and
+ * be a Prepaid Block line, or a Fixed line with a bundle fee for the schedule
+ * rate to replace.
  */
 async function getLineScopeValidationError(
   db: any,
   contractId: string,
   contractLineId: string,
 ): Promise<{ message: string; key: string } | null> {
-  const scopes = await fetchFixedLineScopes(db, contractId);
+  const scopes = await fetchScheduleLineScopes(db, contractId);
   const scope = scopes.find((candidate) => candidate.contract_line_id === contractLineId);
+
+  if (scope?.is_prepaid_block) {
+    return null;
+  }
 
   if (!scope || (!scope.has_bundle_fee && !scope.has_unit_priced_members)) {
     return {
@@ -205,7 +239,8 @@ async function getLineScopeValidationError(
 }
 
 /**
- * Fixed lines of a contract with the facts the pricing-schedule picker needs.
+ * Fixed and Prepaid Block lines of a contract with the facts the
+ * pricing-schedule picker needs.
  */
 export const getPricingScheduleLineScopes = withAuth(async (
   user,
@@ -221,7 +256,7 @@ export const getPricingScheduleLineScopes = withAuth(async (
     return actionError('Tenant not found', 'msp/billing:errors.context.tenantNotFound');
   }
 
-  return fetchFixedLineScopes(tenantDb(knex, tenant), contractId);
+  return fetchScheduleLineScopes(tenantDb(knex, tenant), contractId);
 });
 
 

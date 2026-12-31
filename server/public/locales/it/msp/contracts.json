@@ -1039,7 +1039,7 @@
     "startDateLabel": "Data di inizio riga",
     "endDateLabel": "Data di fine riga",
     "prepaidBlockTitle": "Blocco prepagato",
-    "prepaidBlockDescription": "Imposta dimensione e prezzo del blocco. Il prezzo predefinito è ore x tariffa del servizio e viene salvato come importo esplicito.",
+    "prepaidBlockDescription": "Imposta la dimensione del blocco. Ogni blocco segue il prezzo di catalogo (ore x prezzo di catalogo del servizio), a meno che non inserisci un prezzo personalizzato.",
     "hourlyTermsZeroHint": "Inserisci 0 per nessun minimo e nessun arrotondamento."
   },
   "pricingSchedules": {
@@ -1114,7 +1114,9 @@
         "lineFee": "Importo per periodo di fatturazione",
         "lineFeeHelp": "Quanto fattura questa linea in ogni periodo di fatturazione coperto dalla pianificazione, al posto della sua tariffa consueta.",
         "lineFeeHelpMixed": "Sostituisce la tariffa forfettaria di questa linea in ogni periodo di fatturazione coperto dalla pianificazione. I servizi con prezzo per unità mantengono il loro prezzo unitario.",
-        "lineFeeHelpWholeContract": "Tariffa di riserva per ogni linea contrattuale attiva a tariffa fissa nei periodi di fatturazione coperti. Le pianificazioni specifiche della linea hanno la precedenza."
+        "lineFeeHelpWholeContract": "Tariffa di riserva per ogni linea contrattuale attiva a tariffa fissa nei periodi di fatturazione coperti. Le pianificazioni specifiche della linea hanno la precedenza.",
+        "blockPrice": "Prezzo per blocco",
+        "blockPriceHelp": "Quanto costa ogni blocco prepagato emesso mentre la pianificazione è attiva, al posto del prezzo di catalogo o del prezzo del blocco impostato sulla linea. I blocchi già emessi mantengono il loro prezzo."
       },
       "title": {
         "addPricingSchedule": "Aggiungi pianificazione dei prezzi",
@@ -1547,7 +1549,8 @@
     },
     "prepaidBlock": {
       "setup": "Vendi come blocco prepagato",
-      "blockNeutral": "{{hours}} h / {{price}} (nella valuta del cliente)"
+      "blockNeutral": "{{hours}} h / {{price}} (nella valuta del cliente)",
+      "blockCatalog": "{{hours}} h / prezzo di catalogo (ore x prezzo di catalogo del servizio nella valuta del cliente)"
     },
     "recommendedServices": {
       "title": "Servizi consigliati",
@@ -2219,7 +2222,9 @@
       "expiresAfter_other": "scade dopo {{count}} mesi",
       "neverExpires": "non scade mai",
       "cadenceSummary": "{{hours}} h per ogni periodo di fatturazione a {{price}}",
-      "overageRate": "eccedenza {{rate}}/h"
+      "overageRate": "eccedenza {{rate}}/h",
+      "catalogPrice": "prezzo di catalogo",
+      "catalogPriceEstimate": "{{price}} (segue il catalogo)"
     },
     "billingTiming": {
       "label": "Tempistica di fatturazione:",
@@ -2537,7 +2542,8 @@
     },
     "prepaid": {
       "blockSummaryNeutral": "{{hours}} ore per {{price}} (nella valuta del cliente)",
-      "cadenceSummaryNeutral": "{{hours}} h per ogni periodo di fatturazione a {{price}} (nella valuta del cliente)"
+      "cadenceSummaryNeutral": "{{hours}} h per ogni periodo di fatturazione a {{price}} (nella valuta del cliente)",
+      "catalogPrice": "prezzo di catalogo"
     }
   },
   "templatePreview": {
@@ -2655,6 +2661,7 @@
       "scheduleWithoutService": "{{period}}: la tariffa programmata di {{rate}} non ha cambiato nulla su {{line}}. La linea non ha alcun servizio su cui fatturare il canone, quindi a quella tariffa non viene fatturato nulla.",
       "missingPrice": "{{serviceName}} non ha un prezzo in {{currencyCode}} per il periodo {{period}}, quindi viene omesso in tale periodo e il totale è incompleto. Aggiungi una tariffa di catalogo o del servizio per includerlo.",
       "missingHourlyRate": "{{serviceName}} non ha una tariffa oraria in {{currencyCode}}, quindi le relative ore vengono omesse. Aggiungi una tariffa di catalogo o del servizio per includerlo.",
+      "missingPrepaidBlockPrice": "{{serviceName}} non ha un prezzo di catalogo in {{currencyCode}} al {{date}}, quindi i blocchi prepagati di questa linea non vengono simulati. Aggiungi un prezzo di catalogo o imposta un prezzo del blocco sulla linea.",
       "missingUsageRate": "{{serviceName}} non ha una tariffa di utilizzo in {{currencyCode}}, quindi la relativa attività viene omessa. Aggiungi una tariffa di catalogo o del servizio per includerlo.",
       "missingProductPrice": "{{serviceName}} non ha un prezzo del prodotto in {{currencyCode}}. Aggiungi una tariffa di catalogo o del servizio per includerlo.",
       "missingLicensePrice": "{{serviceName}} non ha un prezzo della licenza in {{currencyCode}}. Aggiungi una tariffa di catalogo o del servizio per includerlo.",
@@ -3209,6 +3216,9 @@
     },
     "summary": {
       "block": "Blocco",
+      "noCatalogPrice": "Nessun prezzo di catalogo",
+      "scheduledPriceOn": "Prezzo della pianificazione per un blocco emesso il {{date}}",
+      "catalogPriceOn": "Prezzo di catalogo per un blocco emesso il {{date}}",
       "expiry": "Scadenza",
       "neverExpires": "Non scade mai",
       "expiresAfterMonths": "{{months}} mesi",
@@ -3254,9 +3264,10 @@
       "blockHours": "Dimensione del blocco (ore)",
       "blockHoursHelp": "Sono ammesse frazioni, ad esempio 1,5 per 90 minuti.",
       "blockPrice": "Prezzo del blocco ({{currency}})",
-      "blockPriceManualHelp": "Impostato esplicitamente. Viene salvato come inserito e non segue la tariffa oraria.",
-      "blockPriceDefaultHelp": "Per impostazione predefinita, ore x tariffa del servizio. Viene salvato come prezzo esplicito.",
-      "useRateTimesHours": "Usa ore x tariffa",
+      "blockPriceCustomHelp": "Prezzo personalizzato. Viene salvato come inserito e le variazioni del prezzo di catalogo non lo modificano.",
+      "blockPriceCatalogHelp": "Segue il catalogo. Ogni blocco costa ore x il prezzo di catalogo del servizio venduto nel giorno in cui viene emesso, quindi le variazioni di prezzo pianificate si applicano ai blocchi successivi. Inserisci un prezzo per impostarne uno personalizzato.",
+      "blockPriceNoCatalog": "Il servizio venduto non ha ancora un prezzo di catalogo in questa valuta. Aggiungine uno o inserisci un prezzo personalizzato.",
+      "followCatalogPrice": "Segui il prezzo di catalogo",
       "soldAs": "La riga di fattura è venduta come",
       "soldAsHelp": "Determina imposte, contabilità generale e mappatura dell'esportazione contabile della riga di fattura del blocco.",
       "expiryMonths": "Scade dopo (mesi)",

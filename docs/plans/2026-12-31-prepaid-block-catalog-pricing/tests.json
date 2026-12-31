@@ -1,0 +1,68 @@
+[
+  {
+    "id": "T001",
+    "description": "shared/billingClients/__tests__/prepaidBlockPrice.test.ts: a catalog-following block is priced at the catalog price on its issue date; custom and unlabelled (unreviewed) stored prices survive a catalog change; a line schedule prices blocks only while active, and whole-contract or other-line schedules are ignored; a newer null-rate schedule blocks an older one and falls through; currency falls back caller, contract, tenant default; legacy default_rate only where the fixed chain admits it; a retired price, missing sold-as service, currency or date fails fast; hours x rate rounds once.",
+    "implemented": true,
+    "featureIds": ["F002", "F011"]
+  },
+  {
+    "id": "T002",
+    "description": "server/src/test/unit/billing/resolveContractLineCharges.test.ts: cadence and consumption block charges carry pricing terms and an inherited block bills hours x catalog rate on the period start.",
+    "implemented": true,
+    "featureIds": ["F004"]
+  },
+  {
+    "id": "T003",
+    "description": "server/src/test/unit/api/contractLinePrepaidBlockSchema.test.ts: block_price accepts null (follows the catalog) but must be sent; malformed configs are still rejected.",
+    "implemented": true,
+    "featureIds": ["F010"]
+  },
+  {
+    "id": "T004",
+    "description": "packages/billing/tests/prepaidBlockConfigDraft.test.ts: an untyped price submits null, a typed or zero price submits as custom, a manual price that is missing or negative is invalid, an inherited config round-trips without a typed price, and the estimate prefers the picked catalog rate over the line's hourly rate.",
+    "implemented": true,
+    "featureIds": ["F010", "F012"]
+  },
+  {
+    "id": "T005",
+    "description": "packages/billing/tests/prepaidBlockCustomLineDialog.test.tsx: the Create Custom dialog saves a Prepaid Block line that follows the catalog by default and a typed price as entered.",
+    "implemented": true,
+    "featureIds": ["F012"]
+  },
+  {
+    "id": "T006",
+    "description": "packages/billing/src/actions/contractPricingScheduleActions.dates.test.ts and .customRate.test.ts, PricingScheduleDialog.contract.test.tsx, PricingSchedules.contract.test.tsx: an Hourly line carrying a Prepaid Block is offered and accepted as a schedule scope while a plain Hourly line is not, and the dialog shows per-block price help for a block line.",
+    "implemented": true,
+    "featureIds": ["F011", "F012"]
+  },
+  {
+    "id": "T007",
+    "description": "packages/billing/tests/clientCadenceRateImpact.test.ts: the client-cadence frequency impact loads block price terms through the shared loader for cadence block lines only, values the example period at the resolved block fee on the change date, and keeps the warning count when that fee is zero.",
+    "implemented": true,
+    "featureIds": ["F006"]
+  },
+  {
+    "id": "T008",
+    "description": "ee/server contractSimulator.cadencePrepaidBlockLedger, draftTimingInvariant and locations unit tests: a catalog-following block is priced by issue date (150000 on 2026-12-01, 160000 on 2027-01-01), a missing price emits contractSimulator.diagnostics.missingPrepaidBlockPrice, and typed-price blocks need no catalog load.",
+    "implemented": true,
+    "featureIds": ["F013"]
+  },
+  {
+    "id": "T009",
+    "description": "packages/billing/tests/renewalDraftClone.db.test.ts (DB-gated, HOUR_BLOCK_DB_TESTS=1): a renewal draft bakes a block line's own schedule step into the successor block price, not the line rate.",
+    "implemented": true,
+    "featureIds": ["F009"]
+  },
+  {
+    "id": "T010",
+    "description": "Migration smoke on Postgres/Citus: existing rows backfill to unreviewed and bill unchanged; inserting inherited with a price or custom without one violates the pairing CHECK; down refuses while a NULL price exists.",
+    "implemented": false,
+    "featureIds": ["F001"]
+  },
+  {
+    "id": "T011",
+    "description": "Manual smoke: switch a block to Follow catalog price, schedule a catalog change for a future date, and confirm the next issuance before the date bills the old price and one on or after it bills the new price; schedule a block-line pricing schedule and confirm it overrides only inside its dates.",
+    "implemented": false,
+    "featureIds": ["F004", "F005", "F007", "F011", "F012"]
+  }
+]

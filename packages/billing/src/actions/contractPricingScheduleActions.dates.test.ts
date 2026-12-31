@@ -60,8 +60,10 @@ type Fixtures = {
   schedulesFirst?: unknown[];
   /** Rows the list read (`select('*')`) resolves to. */
   schedulesRows?: unknown[];
-  /** Fixed lines of the contract, as contract_lines rows. */
-  lines?: Array<{ contract_line_id: string; contract_line_name: string | null; is_active?: boolean }>;
+  /** Fixed (default) and Hourly lines of the contract, as contract_lines rows. */
+  lines?: Array<{ contract_line_id: string; contract_line_name: string | null; is_active?: boolean; contract_line_type?: string }>;
+  /** Lines carrying a contract_line_prepaid_blocks row. */
+  blockLineIds?: string[];
   /** Member rows: one per (line, pricing_basis). */
   members?: Array<{ contract_line_id: string; pricing_basis: string | null; configuration_type?: string; item_kind?: string }>;
 };
@@ -97,8 +99,13 @@ function seedTables(fixtures: Fixtures = {}) {
   };
   const linesQuery: any = {
     where: vi.fn().mockReturnThis(),
+    whereIn: vi.fn().mockReturnThis(),
     orderBy: vi.fn().mockReturnThis(),
-    select: vi.fn(async () => fixtures.lines ?? DEFAULT_LINES),
+    select: vi.fn(async () => (fixtures.lines ?? DEFAULT_LINES).map(line => ({ contract_line_type: 'Fixed', ...line }))),
+  };
+  const blocksQuery: any = {
+    whereIn: vi.fn().mockReturnThis(),
+    select: vi.fn(async () => (fixtures.blockLineIds ?? []).map(contract_line_id => ({ contract_line_id }))),
   };
   const membersQuery: any = {
     join: vi.fn().mockReturnThis(),
@@ -111,6 +118,7 @@ function seedTables(fixtures: Fixtures = {}) {
     if (tableName === 'contracts') return contractsQuery;
     if (tableName === 'contract_lines') return linesQuery;
     if (tableName === 'contract_line_service_configuration as clsc') return membersQuery;
+    if (tableName === 'contract_line_prepaid_blocks') return blocksQuery;
     return schedulesQuery;
   });
 
@@ -404,8 +412,35 @@ describe('pricing schedule actions: line scope', () => {
       expect.objectContaining({ contract_line_id: 'line-1', has_bundle_fee: true, is_active: true }),
       expect.objectContaining({ contract_line_id: 'line-2', has_bundle_fee: true, is_active: false }),
     ]);
-    expect(linesQuery.select).toHaveBeenCalledWith('contract_line_id', 'contract_line_name', 'is_active');
-    expect(linesQuery.where).toHaveBeenCalledExactlyOnceWith({ contract_id: 'contract-1', contract_line_type: 'Fixed' });
+    expect(linesQuery.select).toHaveBeenCalledWith('contract_line_id', 'contract_line_name', 'is_active', 'contract_line_type');
+    expect(linesQuery.where).toHaveBeenCalledExactlyOnceWith({ contract_id: 'contract-1' });
+    expect(linesQuery.whereIn).toHaveBeenCalledExactlyOnceWith('contract_line_type', ['Fixed', 'Hourly']);
+  });
+
+  it('offers and accepts an Hourly line carrying a Prepaid Block, but not a plain Hourly line', async () => {
+    const { schedulesQuery } = seedTables({
+      schedulesFirst: [undefined, storedRow, undefined],
+      lines: [
+        { contract_line_id: 'line-1', contract_line_name: 'Managed Services' },
+        { contract_line_id: 'block-line', contract_line_name: 'Prepaid hours', contract_line_type: 'Hourly', is_active: true },
+        { contract_line_id: 'hourly-line', contract_line_name: 'Ad hoc hours', contract_line_type: 'Hourly', is_active: true },
+      ],
+      blockLineIds: ['block-line'],
+    });
+    expect(await (getPricingScheduleLineScopes as any)(user, ctx, 'contract-1')).toEqual([
+      expect.objectContaining({ contract_line_id: 'line-1', has_bundle_fee: true, is_prepaid_block: false }),
+      expect.objectContaining({
+        contract_line_id: 'block-line',
+        has_bundle_fee: false,
+        has_unit_priced_members: false,
+        is_prepaid_block: true,
+      }),
+    ]);
+    await expect(callCreatePricingSchedule(user, ctx, createData({ contract_line_id: 'block-line' })))
+      .resolves.toEqual(storedRow);
+    expect(schedulesQuery.insert).toHaveBeenCalledWith(expect.objectContaining({ contract_line_id: 'block-line' }));
+    await expect(callUpdatePricingSchedule(user, ctx, 'schedule-1', { contract_line_id: 'hourly-line' }))
+      .resolves.toMatchObject({ messageKey: 'msp/contracts:errors.pricingSchedule.lineNotEligible' });
   });
 
   it('includes a non-Fixed fallback service in scope inventory, create, and re-scope', async () => {

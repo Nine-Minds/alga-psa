@@ -36,11 +36,18 @@ import {
   type PrepaidBlockIssue,
 } from "./prepaidBlockTimeline";
 import { resolveAssumedQuantity } from "./syntheticActivity";
+import {
+  tryResolvePrepaidBlockPrice,
+  type PrepaidBlockPriceTerms,
+} from "@alga-psa/shared/billingClients/prepaidBlockPrice";
+import { prepaidBlockSoldAsService, scenarioPrepaidBlockPriceTerms } from "./scenarioPrepaidBlockPrice";
 
 export interface PrepaidBlockLedger {
   config: ScenarioPrepaidBlockConfig;
   /** The service the block is sold as (and drawn against). */
   soldAs: ScenarioLineService;
+  /** What each block costs; the shared charge rules price every issue on its own date. */
+  pricing: PrepaidBlockPriceTerms;
   issuesByPeriod: Map<number, PrepaidBlockIssue[]>;
   drawsByPeriod: Map<number, PrepaidBlockDraw[]>;
   /** Share (0-1) of each period's assumed hourly demand that blocks absorbed. */
@@ -110,10 +117,7 @@ export function buildCadencePrepaidBlockLedger(input: {
       service.item_kind !== "product" &&
       service.configuration.configuration_type === "Hourly",
   );
-  const soldAs =
-    line.services.find(
-      (service) => service.service_id === config.sold_as_service_id,
-    ) ?? hourlyServices[0];
+  const soldAs = prepaidBlockSoldAsService(line);
   if (!(config.block_minutes > 0) || !soldAs) {
     diagnostics.push({
       severity: "warning",
@@ -124,6 +128,16 @@ export function buildCadencePrepaidBlockLedger(input: {
     });
     return null;
   }
+
+  const pricing = priceTermsForIssues({
+    scenario,
+    line,
+    config,
+    soldAs,
+    issueDates: blockTimings.map(({ timing }) => timing.servicePeriodStart),
+    diagnostics,
+  });
+  if (!pricing) return null;
 
   const rule = cadenceRuleForLine(scenario, line);
   const rolloverPeriods = config.rollover_periods ?? 0;
@@ -200,11 +214,44 @@ export function buildCadencePrepaidBlockLedger(input: {
   return {
     config,
     soldAs,
+    pricing,
     issuesByPeriod: new Map(),
     drawsByPeriod,
     demandCoverage,
     cadenceRule: rule,
   };
+}
+
+/**
+ * The line's block price terms, or null (with a diagnostic) when a simulated
+ * block has no price on its issue date. Invoicing refuses to issue such a
+ * block, so the projection simulates none rather than a block at a guessed price.
+ */
+function priceTermsForIssues(input: {
+  scenario: ContractScenario;
+  line: ScenarioLine;
+  config: ScenarioPrepaidBlockConfig;
+  soldAs: ScenarioLineService;
+  issueDates: string[];
+  diagnostics: SimulationDiagnostic[];
+}): PrepaidBlockPriceTerms | null {
+  const { scenario, line, config, soldAs, issueDates, diagnostics } = input;
+  const pricing = scenarioPrepaidBlockPriceTerms(scenario, line, config, soldAs);
+  const currencyCode = scenario.currency_code;
+  const unpriced = [...issueDates]
+    .sort()
+    .find((date) => !tryResolvePrepaidBlockPrice(pricing, { currencyCode, asOf: date }));
+  if (unpriced === undefined) return pricing;
+  diagnostics.push({
+    severity: "warning",
+    line_key: line.key,
+    service_id: soldAs.service_id,
+    service_name: soldAs.service_name,
+    message: `${soldAs.service_name} has no ${currencyCode} catalog price on ${unpriced}, so this line's prepaid blocks are not simulated. Add a catalog price or set a block price on the line.`,
+    message_key: "contractSimulator.diagnostics.missingPrepaidBlockPrice",
+    message_params: { serviceName: soldAs.service_name, currencyCode, date: unpriced },
+  });
+  return null;
 }
 
 function formatHours(hours: number): string {
@@ -251,10 +298,7 @@ export function buildPrepaidBlockLedger(input: {
       service.item_kind !== "product" &&
       service.configuration.configuration_type === "Hourly",
   );
-  const soldAs =
-    line.services.find(
-      (service) => service.service_id === config.sold_as_service_id,
-    ) ?? hourlyServices[0];
+  const soldAs = prepaidBlockSoldAsService(line);
 
   if (!(config.block_minutes > 0)) {
     diagnostics.push({
@@ -329,9 +373,20 @@ export function buildPrepaidBlockLedger(input: {
     });
   }
 
+  const pricing = priceTermsForIssues({
+    scenario,
+    line,
+    config,
+    soldAs,
+    issueDates: timeline.issues.map((issue) => issue.issueDate),
+    diagnostics,
+  });
+  if (!pricing) return null;
+
   return {
     config,
     soldAs,
+    pricing,
     issuesByPeriod: groupByPeriod(timeline.issues),
     drawsByPeriod: groupByPeriod(timeline.draws),
     demandCoverage,

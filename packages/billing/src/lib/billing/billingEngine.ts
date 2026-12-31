@@ -176,6 +176,10 @@ import {
 } from "@alga-psa/shared/billingClients/resolveFixedLineRate";
 import { whereLiveRecurringContractLine } from "@alga-psa/shared/billingClients/liveClientCadenceRecurringLine";
 import {
+  loadPrepaidBlockPriceTerms,
+  loadPrepaidBlockPriceTermsForLine,
+} from "@alga-psa/shared/billingClients/prepaidBlockPrice";
+import {
   buildContractLineAttributionDecision,
   resolveDeterministicContractLineSelection,
   type ContractLineSelectionReason,
@@ -3821,7 +3825,6 @@ export class BillingEngine {
         "cbi.status",
         "cbi.due_date",
         "cfg.block_minutes",
-        "cfg.block_price",
         "cfg.expiry_months",
         "cfg.sold_as_service_id",
         "ct.currency_code as contract_currency_code",
@@ -3845,6 +3848,11 @@ export class BillingEngine {
     // Both sides of the readiness check are on the tenant business date; the
     // due date is read TZ-independently from the date column.
     const readyAsOf = await resolvePrepaidBlockBusinessDate(this.knex, tenant);
+    const pricingByLine = await loadPrepaidBlockPriceTerms(
+      this.knex,
+      tenant,
+      issuances.map((row: any) => row.contract_line_id),
+    );
 
     const supplies: PrepaidBlockIssuanceSupply[] = [];
     for (const row of issuances) {
@@ -3852,13 +3860,19 @@ export class BillingEngine {
         .table("contract_line_services")
         .where({ contract_line_id: row.contract_line_id })
         .select("service_id");
+      const pricing = pricingByLine.get(row.contract_line_id);
+      if (!pricing) {
+        throw new Error(
+          `Prepaid block line ${row.contract_line_id} no longer has a prepaid block configuration.`,
+        );
+      }
       supplies.push({
         issuanceId: row.issuance_id,
         contractLineId: row.contract_line_id,
         clientContractId: row.client_contract_id,
         contractName: row.contract_name,
         blockMinutes: Number(row.block_minutes),
-        blockPrice: Number(row.block_price),
+        pricing,
         expiryMonths:
           row.expiry_months === null || row.expiry_months === undefined
             ? null
@@ -3914,7 +3928,6 @@ export class BillingEngine {
       .where("cfg.issue_mode", "cadence")
       .first(
         "cfg.block_minutes",
-        "cfg.block_price",
         "cfg.rollover_periods",
         "cfg.sold_as_service_id",
         "sc.service_name as sold_as_service_name",
@@ -3980,7 +3993,11 @@ export class BillingEngine {
     return {
       contractLineId: line.contract_line_id,
       blockMinutes: Number(cfg.block_minutes),
-      blockPrice: Number(cfg.block_price),
+      pricing: await loadPrepaidBlockPriceTermsForLine(
+        this.knex,
+        this.tenant,
+        line.contract_line_id,
+      ),
       rolloverPeriods: Number(cfg.rollover_periods ?? 0),
       scopeServiceIds: scopeRows.map((scope: any) => scope.service_id),
       soldAsServiceId: cfg.sold_as_service_id ?? null,

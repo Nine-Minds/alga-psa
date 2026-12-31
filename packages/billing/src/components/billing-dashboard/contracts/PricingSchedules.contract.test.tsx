@@ -100,6 +100,7 @@ const fixedLine = (id: string, name: string, overrides: Record<string, unknown> 
   is_active: true,
   has_bundle_fee: true,
   has_unit_priced_members: false,
+  is_prepaid_block: false,
   ...overrides,
 });
 

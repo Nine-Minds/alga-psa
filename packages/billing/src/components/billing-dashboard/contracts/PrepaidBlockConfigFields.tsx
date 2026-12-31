@@ -12,7 +12,6 @@ import { PREPAID_BLOCK_MAX_ROLLOVER_PERIODS } from '@alga-psa/types';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   blockRatePerHourMinor,
-  defaultBlockPriceMinor,
   effectiveBlockPriceMinor,
   majorToMinor,
   minorToMajor,
@@ -25,6 +24,12 @@ export interface PrepaidBlockCoveredService {
   service_name: string;
   /** Minor units of the contract currency; 0/undefined when not priced yet. */
   hourly_rate?: number;
+  /**
+   * Catalog price per hour in the contract currency (minor units), behind the
+   * follow-catalog estimate. Null = the service has no catalog price; undefined =
+   * unknown here, so the estimate falls back to `hourly_rate`.
+   */
+  catalog_hourly_rate?: number | null;
 }
 
 interface PrepaidBlockConfigFieldsProps {
@@ -67,9 +72,11 @@ export const PrepaidBlockConfigFields: React.FC<PrepaidBlockConfigFieldsProps> =
 
   const soldAsId = value.soldAsServiceId ?? coveredServices[0]?.service_id ?? null;
   const soldAsService = coveredServices.find((s) => s.service_id === soldAsId);
-  const rateForDefault = soldAsService?.hourly_rate;
-  const priceMinor = effectiveBlockPriceMinor(value, rateForDefault);
-  const suggestedMinor = defaultBlockPriceMinor(value.hours, rateForDefault);
+  const catalogRate = soldAsService?.catalog_hourly_rate === undefined
+    ? soldAsService?.hourly_rate
+    : soldAsService.catalog_hourly_rate ?? undefined;
+  const priceMinor = effectiveBlockPriceMinor(value, catalogRate);
+  const noCatalogPrice = !value.priceManual && !neutralPrice && soldAsService?.catalog_hourly_rate === null;
   const hasExpiry = value.expiryMonths.trim() !== '';
   const isCadence = value.issueMode === 'cadence';
   const rateMinor = blockRatePerHourMinor(value.hours, priceMinor);
@@ -120,16 +127,23 @@ export const PrepaidBlockConfigFields: React.FC<PrepaidBlockConfigFieldsProps> =
             disabled={disabled}
             onChange={(major) => set({ priceMinor: majorToMinor(major, currencyCode), priceManual: true })}
           />
-          <p className="text-xs text-muted-foreground">
+          <p id={`${idPrefix}-price-help`} className="text-xs text-muted-foreground">
             {value.priceManual
-              ? t('prepaidBlock.fields.blockPriceManualHelp', {
-                defaultValue: 'Set explicitly. It is stored as entered and does not follow the hourly rate.',
+              ? t('prepaidBlock.fields.blockPriceCustomHelp', {
+                defaultValue: 'Custom price. It is stored as entered and catalog price changes do not touch it.',
               })
-              : t('prepaidBlock.fields.blockPriceDefaultHelp', {
-                defaultValue: 'Defaults to hours x the service rate. It is saved as an explicit price.',
+              : t('prepaidBlock.fields.blockPriceCatalogHelp', {
+                defaultValue: "Follows the catalog. Each block is priced at hours x the sold-as service's catalog price on the day it is issued, so scheduled price changes reach later blocks. Type a price to set a custom one.",
               })}
           </p>
-          {value.priceManual && suggestedMinor !== undefined && suggestedMinor !== value.priceMinor && (
+          {noCatalogPrice && (
+            <p id={`${idPrefix}-price-no-catalog`} className="text-xs text-[rgb(var(--color-destructive))]">
+              {t('prepaidBlock.fields.blockPriceNoCatalog', {
+                defaultValue: 'The sold-as service has no catalog price in this currency yet. Add one or type a custom price.',
+              })}
+            </p>
+          )}
+          {value.priceManual && (
             <button
               type="button"
               id={`${idPrefix}-price-reset`}
@@ -137,7 +151,7 @@ export const PrepaidBlockConfigFields: React.FC<PrepaidBlockConfigFieldsProps> =
               disabled={disabled}
               onClick={() => set({ priceManual: false, priceMinor: undefined })}
             >
-              {t('prepaidBlock.fields.useRateTimesHours', { defaultValue: 'Use hours x rate' })}
+              {t('prepaidBlock.fields.followCatalogPrice', { defaultValue: 'Follow the catalog price' })}
             </button>
           )}
           {rateText !== undefined && (

@@ -27,6 +27,11 @@ import {
   type PrepaidBlockConfigWarning,
 } from '../services/prepaidBlockConfigService';
 import { blockOwnerAtDate } from '@alga-psa/shared/billingClients/hourBlockService';
+import {
+  loadPrepaidBlockPriceTermsForLine,
+  tryResolvePrepaidBlockPrice,
+  type PrepaidBlockPriceSource,
+} from '@alga-psa/shared/billingClients/prepaidBlockPrice';
 import { resolvePrepaidBlockBusinessDate } from '../lib/prepaidBlockDates';
 import { supersedeScheduledExpiryForManualIssue } from '../services/prepaidBlockLifecycleService';
 
@@ -199,9 +204,27 @@ export type ContractLinePrepaidBlockSummary = {
   /** False once the line was removed or deactivated; the panel then disables issuing. */
   line_is_active: boolean;
   config: IContractLinePrepaidBlock | null;
+  /**
+   * What the next block is priced at: the line's pricing schedule, its stored
+   * price, or (when it follows the catalog) hours x the sold-as service's catalog
+   * price on `as_of` (the next scheduled issuance, else today). Null when the
+   * line has no config or the price cannot be resolved (e.g. no catalog price).
+   */
+  resolved_block_price: {
+    price_cents: number;
+    source: PrepaidBlockPriceSource;
+    as_of: string;
+  } | null;
   /** contracts.currency_code of the line's contract (never defaulted). */
   currency_code: string | null;
-  covered_services: Array<{ service_id: string; service_name: string; hourly_rate: number }>;
+  covered_services: Array<{
+    service_id: string;
+    service_name: string;
+    /** Rate overage bills at: the contract's hourly rate, else the catalog price. */
+    hourly_rate: number;
+    /** Published catalog price per hour on the business date, in the contract currency. */
+    catalog_hourly_rate: number | null;
+  }>;
   /** Usable (active, unexpired) block balance across the line's blocks. */
   balance: { total_minutes: number; remaining_minutes: number; active_block_count: number };
   pending_block: {
@@ -330,6 +353,18 @@ export const getContractLinePrepaidBlockSummary = withAuth(async (
 
       const covered = await loadCoveredServicesWithHourlyRates(trx, tenant, contractLineId);
 
+      let resolvedBlockPrice: ContractLinePrepaidBlockSummary['resolved_block_price'] = null;
+      if (config) {
+        const priceAsOf = dateOnly(nextIssuance?.due_date) ?? today;
+        const terms = await loadPrepaidBlockPriceTermsForLine(trx, tenant, contractLineId);
+        const resolved = tryResolvePrepaidBlockPrice(terms, {
+          currencyCode: contract?.currency_code ?? null,
+          asOf: priceAsOf,
+        });
+        resolvedBlockPrice = resolved
+          ? { price_cents: resolved.priceCents, source: resolved.source, as_of: priceAsOf }
+          : null;
+      }
       const assignments = await db.table('client_contracts')
         .where({ contract_id: line.contract_id })
         .select('is_active', 'start_date', 'end_date') as Array<Record<string, any>>;
@@ -345,6 +380,7 @@ export const getContractLinePrepaidBlockSummary = withAuth(async (
         line_is_active: line.is_active !== false,
         display_kind: displayKinds.get(contractLineId) ?? line.contract_line_type,
         config: config ?? null,
+        resolved_block_price: resolvedBlockPrice,
         currency_code: contract?.currency_code ?? null,
         covered_services: covered,
         balance: { total_minutes: totalMinutes, remaining_minutes: remainingMinutes, active_block_count: activeCount },

@@ -1039,7 +1039,7 @@
     "startDateLabel": "Startdatum der Zeile",
     "endDateLabel": "Enddatum der Zeile",
     "prepaidBlockTitle": "Prepaid-Block",
-    "prepaidBlockDescription": "Legen Sie Blockgröße und Preis fest. Der Preis ist standardmäßig Stunden x Leistungssatz und wird als expliziter Betrag gespeichert.",
+    "prepaidBlockDescription": "Legen Sie die Blockgröße fest. Jeder Block folgt dem Katalogpreis (Stunden x Katalogpreis der Leistung), sofern Sie keinen benutzerdefinierten Preis eingeben.",
     "hourlyTermsZeroHint": "Geben Sie 0 ein für kein Minimum bzw. keine Rundung."
   },
   "pricingSchedules": {
@@ -1114,7 +1114,9 @@
         "lineFee": "Gebühr pro Abrechnungszeitraum",
         "lineFeeHelp": "Was diese Position in jedem vom Preisplan abgedeckten Abrechnungszeitraum berechnet – anstelle ihrer üblichen Gebühr.",
         "lineFeeHelpMixed": "Ersetzt die Paketgebühr dieser Position in jedem vom Preisplan abgedeckten Abrechnungszeitraum. Pro Einheit bepreiste Services behalten ihren Einzelpreis.",
-        "lineFeeHelpWholeContract": "Ersatzgebühr für jede aktive Vertragslinie mit Festpreis in den abgedeckten Abrechnungszeiträumen. Linienspezifische Preispläne haben Vorrang."
+        "lineFeeHelpWholeContract": "Ersatzgebühr für jede aktive Vertragslinie mit Festpreis in den abgedeckten Abrechnungszeiträumen. Linienspezifische Preispläne haben Vorrang.",
+        "blockPrice": "Preis pro Block",
+        "blockPriceHelp": "Was jeder Prepaid-Block kostet, der ausgestellt wird, während der Preisplan aktiv ist – anstelle des Katalogpreises oder des an der Position festgelegten Blockpreises. Bereits ausgestellte Blöcke behalten ihren Preis."
       },
       "title": {
         "addPricingSchedule": "Preisplan hinzufügen",
@@ -1547,7 +1549,8 @@
     },
     "prepaidBlock": {
       "setup": "Als Prepaid-Block verkaufen",
-      "blockNeutral": "{{hours}} Std. / {{price}} (in der Währung des Kunden)"
+      "blockNeutral": "{{hours}} Std. / {{price}} (in der Währung des Kunden)",
+      "blockCatalog": "{{hours}} Std. / Katalogpreis (Stunden x Katalogpreis der Leistung in der Währung des Kunden)"
     },
     "recommendedServices": {
       "title": "Empfohlene Services",
@@ -2219,7 +2222,9 @@
       "expiresAfter_other": "läuft nach {{count}} Monaten ab",
       "neverExpires": "läuft nie ab",
       "cadenceSummary": "{{hours}} Std. je Abrechnungszeitraum für {{price}}",
-      "overageRate": "Mehrverbrauch {{rate}}/Std."
+      "overageRate": "Mehrverbrauch {{rate}}/Std.",
+      "catalogPrice": "den Katalogpreis",
+      "catalogPriceEstimate": "{{price}} (folgt dem Katalog)"
     },
     "billingTiming": {
       "label": "Abrechnungszeitpunkt:",
@@ -2537,7 +2542,8 @@
     },
     "prepaid": {
       "blockSummaryNeutral": "{{hours}} Stunden für {{price}} (in der Währung des Kunden)",
-      "cadenceSummaryNeutral": "{{hours}} Std. je Abrechnungszeitraum für {{price}} (in der Währung des Kunden)"
+      "cadenceSummaryNeutral": "{{hours}} Std. je Abrechnungszeitraum für {{price}} (in der Währung des Kunden)",
+      "catalogPrice": "den Katalogpreis"
     }
   },
   "templatePreview": {
@@ -2655,6 +2661,7 @@
       "scheduleWithoutService": "{{period}}: Der geplante Satz von {{rate}} hat bei {{line}} nichts verändert. Die Linie hat keinen Service, auf dem die Pauschale abgerechnet werden kann, daher wird zu diesem Satz nichts in Rechnung gestellt.",
       "missingPrice": "{{serviceName}} hat keinen Preis in {{currencyCode}} für den Zeitraum {{period}} und wird dort daher ausgelassen, sodass der Gesamtbetrag unvollständig ist. Fügen Sie einen Katalog- oder Servicesatz hinzu, um die Position einzubeziehen.",
       "missingHourlyRate": "{{serviceName}} hat keinen Stundensatz in {{currencyCode}}, daher werden die zugehörigen Stunden ausgelassen. Fügen Sie einen Katalog- oder Servicesatz hinzu, um die Position einzubeziehen.",
+      "missingPrepaidBlockPrice": "{{serviceName}} hat am {{date}} keinen Katalogpreis in {{currencyCode}}, daher werden die Prepaid-Blöcke dieser Position nicht simuliert. Fügen Sie einen Katalogpreis hinzu oder legen Sie an der Position einen Blockpreis fest.",
       "missingUsageRate": "{{serviceName}} hat keinen Nutzungssatz in {{currencyCode}}, daher wird die zugehörige Aktivität ausgelassen. Fügen Sie einen Katalog- oder Servicesatz hinzu, um die Position einzubeziehen.",
       "missingProductPrice": "{{serviceName}} hat keinen Produktpreis in {{currencyCode}}. Fügen Sie einen Katalog- oder Servicesatz hinzu, um die Position einzubeziehen.",
       "missingLicensePrice": "{{serviceName}} hat keinen Lizenzpreis in {{currencyCode}}. Fügen Sie einen Katalog- oder Servicesatz hinzu, um die Position einzubeziehen.",
@@ -3209,6 +3216,9 @@
     },
     "summary": {
       "block": "Block",
+      "noCatalogPrice": "Kein Katalogpreis",
+      "scheduledPriceOn": "Preisplan-Preis für einen am {{date}} ausgestellten Block",
+      "catalogPriceOn": "Katalogpreis für einen am {{date}} ausgestellten Block",
       "expiry": "Verfall",
       "neverExpires": "Läuft nie ab",
       "expiresAfterMonths": "{{months}} Monate",
@@ -3254,9 +3264,10 @@
       "blockHours": "Blockgröße (Stunden)",
       "blockHoursHelp": "Bruchteile sind möglich, z. B. 1,5 für 90 Minuten.",
       "blockPrice": "Blockpreis ({{currency}})",
-      "blockPriceManualHelp": "Explizit festgelegt. Wird wie eingegeben gespeichert und folgt nicht dem Stundensatz.",
-      "blockPriceDefaultHelp": "Standardmäßig Stunden x Leistungssatz. Wird als expliziter Preis gespeichert.",
-      "useRateTimesHours": "Stunden x Satz verwenden",
+      "blockPriceCustomHelp": "Benutzerdefinierter Preis. Er wird wie eingegeben gespeichert und von Katalogpreisänderungen nicht berührt.",
+      "blockPriceCatalogHelp": "Folgt dem Katalog. Jeder Block kostet Stunden x den Katalogpreis der verkauften Leistung am Tag seiner Ausstellung, daher gelten geplante Preisänderungen für spätere Blöcke. Geben Sie einen Preis ein, um einen benutzerdefinierten Preis festzulegen.",
+      "blockPriceNoCatalog": "Die verkaufte Leistung hat in dieser Währung noch keinen Katalogpreis. Fügen Sie einen hinzu oder geben Sie einen benutzerdefinierten Preis ein.",
+      "followCatalogPrice": "Dem Katalogpreis folgen",
       "soldAs": "Rechnungsposition wird verkauft als",
       "soldAsHelp": "Bestimmt Steuer-, Hauptbuch- und Buchhaltungsexport-Zuordnung der Blockrechnungsposition.",
       "expiryMonths": "Verfällt nach (Monaten)",

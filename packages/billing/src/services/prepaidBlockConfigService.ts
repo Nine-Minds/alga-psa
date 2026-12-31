@@ -4,6 +4,15 @@ import { resolvePrepaidBlockBusinessDate } from '../lib/prepaidBlockDates';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import {
+  loadPrepaidBlockPriceTermsForLine,
+  resolvePrepaidBlockPrice,
+} from '@alga-psa/shared/billingClients/prepaidBlockPrice';
+import {
+  resolveClonedRate,
+  toCalendarDate,
+  type RateProvenance,
+} from '@alga-psa/shared/billingClients/resolveFixedLineRate';
+import {
   PREPAID_BLOCK_ISSUE_MODES,
   PREPAID_BLOCK_MAX_ROLLOVER_PERIODS,
   type IContractLinePrepaidBlock,
@@ -42,8 +51,17 @@ export interface PrepaidBlockConfigInput {
   rollover_periods?: number;
   /** Block size in minutes. Fractional hours are fine (e.g. 90 = 1.5 h). */
   block_minutes: number;
-  /** Minor units of the contract currency. */
-  block_price: number;
+  /**
+   * Minor units of the contract currency, or null to follow the catalog: each
+   * block is then priced at issuance as block hours x the sold-as service's
+   * hourly catalog price on that date.
+   */
+  block_price: number | null;
+  /**
+   * Clone paths only: the provenance `resolveClonedRate` decided for a copied
+   * price. A written number is otherwise `custom` and null is `inherited`.
+   */
+  block_price_provenance?: RateProvenance | null;
   /** One of the line's services; defaults to the first covered service. */
   sold_as_service_id?: string | null;
   expiry_months?: number | null;
@@ -59,7 +77,8 @@ export interface NormalizedPrepaidBlockConfig {
   issue_mode: PrepaidBlockIssueMode;
   rollover_periods: number;
   block_minutes: number;
-  block_price: number;
+  block_price: number | null;
+  block_price_provenance: RateProvenance;
   sold_as_service_id: string | null;
   expiry_months: number | null;
   trigger_on_exhaustion: boolean;
@@ -82,12 +101,25 @@ export interface UpsertPrepaidBlockResult {
   warnings: PrepaidBlockConfigWarning[];
 }
 
+/**
+ * The provenance a written block price carries, by the writer rule every line
+ * rate follows: a stored number is `custom`, clearing it re-links the block to
+ * the catalog (`inherited`). Only a clone may carry `unreviewed` forward.
+ */
+function writtenBlockPriceProvenance(input: PrepaidBlockConfigInput): RateProvenance {
+  if (input.block_price === null) return 'inherited';
+  return input.block_price_provenance === 'unreviewed' ? 'unreviewed' : 'custom';
+}
+
 /** Pure shape validation shared by line, preset and (later) template writers. */
 export function normalizePrepaidBlockConfigInput(input: PrepaidBlockConfigInput): NormalizedPrepaidBlockConfig {
   if (!Number.isSafeInteger(input.block_minutes) || input.block_minutes <= 0) {
     throw new Error('Cannot save prepaid block: the block size must be a whole number of minutes greater than zero.');
   }
-  if (!Number.isSafeInteger(input.block_price) || input.block_price < 0) {
+  if (input.block_price === undefined) {
+    throw new Error('Cannot save prepaid block: set a block price, or choose to follow the catalog price.');
+  }
+  if (input.block_price !== null && (!Number.isSafeInteger(input.block_price) || input.block_price < 0)) {
     throw new Error('Cannot save prepaid block: the block price must be zero or greater (in minor currency units).');
   }
   const issueMode = input.issue_mode ?? 'consumption';
@@ -107,6 +139,7 @@ export function normalizePrepaidBlockConfigInput(input: PrepaidBlockConfigInput)
     rollover_periods: rolloverPeriods,
     block_minutes: input.block_minutes,
     block_price: input.block_price,
+    block_price_provenance: writtenBlockPriceProvenance(input),
     sold_as_service_id: input.sold_as_service_id ?? null,
     replenishment_tier: tier,
   };
@@ -161,10 +194,20 @@ export function normalizePrepaidBlockConfigInput(input: PrepaidBlockConfigInput)
 interface CoveredService {
   service_id: string;
   service_name: string;
+  /** The rate overage bills at: the contract's own hourly rate, else the catalog price. */
   hourly_rate: number;
+  /** Published catalog price per hour in the contract currency on the business date. */
+  catalog_hourly_rate: number | null;
 }
 
-/** Baseline rates for prepaid block eligibility, in the owning contract's currency. */
+/**
+ * The line's covered services with the rate overage bills at, read through the
+ * shared contract-line roster so it matches the engine: the hourly config's
+ * rate (a stored zero counts only when marked explicit), then the allocation's
+ * custom rate, then the published catalog price in the contract currency on the
+ * business date. A block line refuses a service whose rate is not above zero,
+ * because overage must never be free.
+ */
 export async function loadCoveredServicesWithHourlyRates(
   trx: Knex | Knex.Transaction,
   tenant: string,
@@ -175,13 +218,13 @@ export async function loadCoveredServicesWithHourlyRates(
   db.tenantJoin(query, 'contracts as contract', 'line.contract_id', 'contract.contract_id');
   const contract = await query.where('line.contract_line_id', contractLineId).first('contract.currency_code');
   const currency = contract?.currency_code ?? await getEffectiveTenantDefaultCurrency(trx, tenant);
-  const roster = await loadContractLineServiceRoster(
-    trx, tenant, contractLineId, 'Hourly', currency, new Date().toISOString().slice(0, 10),
-  );
-  return roster.map(({ service, effectiveHourlyRate }) => ({
+  const asOf = await resolvePrepaidBlockBusinessDate(trx, tenant);
+  const roster = await loadContractLineServiceRoster(trx, tenant, contractLineId, 'Hourly', currency, asOf);
+  return roster.map(({ service, effectiveHourlyRate, catalogRate }) => ({
     service_id: service.service_id,
     service_name: service.service_name ?? service.service_id,
     hourly_rate: effectiveHourlyRate ?? 0,
+    catalog_hourly_rate: catalogRate,
   })).sort((a, b) => a.service_name.localeCompare(b.service_name) || a.service_id.localeCompare(b.service_id));
 }
 
@@ -278,10 +321,48 @@ async function applyIssueModeChange(
 }
 
 /**
+ * A block that follows the catalog must have a catalog price to issue at. It
+ * is asked on the earliest date a new block of this line can issue: today, or
+ * later when the line or its assignment starts later (a draft's assignment is
+ * still inactive; its start counts too, as for cloned bundle snapshots).
+ */
+async function assertCatalogPricesBlock(
+  trx: Knex.Transaction,
+  tenant: string,
+  contractLineId: string,
+  contractId: string,
+): Promise<void> {
+  const db = tenantDb(trx, tenant);
+  const line = await db.table('contract_lines')
+    .where({ contract_line_id: contractLineId })
+    .first('start_date');
+  const assignment = await db.table('client_contracts')
+    .where({ contract_id: contractId })
+    .orderBy([{ column: 'is_active', order: 'desc' }, { column: 'start_date', order: 'asc' }])
+    .first('start_date');
+  const asOf = [
+    await resolvePrepaidBlockBusinessDate(trx, tenant),
+    toCalendarDate(line?.start_date ?? null),
+    toCalendarDate(assignment?.start_date ?? null),
+  ]
+    .filter((date): date is string => Boolean(date))
+    .reduce((latest, date) => (date > latest ? date : latest));
+  const terms = await loadPrepaidBlockPriceTermsForLine(trx, tenant, contractLineId);
+  try {
+    resolvePrepaidBlockPrice(terms, { asOf });
+  } catch (error) {
+    throw new Error(
+      `Cannot save prepaid block to follow the catalog price: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
+/**
  * Create or replace a line's block config. Validates the line (Hourly, no
  * pools, sold-as service on the line, every covered service rate > 0), writes
  * the row, and syncs the line's block issuances. The config row is locked
- * before anything else (plan Risk 6 lock order).
+ * before anything else (plan Risk 6 lock order). A block that follows the
+ * catalog must also resolve a catalog price ({@link assertCatalogPricesBlock}).
  */
 export async function upsertContractLinePrepaidBlockInTransaction(
   trx: Knex.Transaction,
@@ -324,7 +405,7 @@ export async function upsertContractLinePrepaidBlockInTransaction(
   const unpriced = covered.filter((s) => !(s.hourly_rate > 0));
   if (unpriced.length > 0) {
     throw new Error(
-      `Cannot save prepaid block: every covered service needs an hourly rate above zero (overage bills at that rate). Missing: ${unpriced.map((s) => s.service_name).join(', ')}.`,
+      `Cannot save prepaid block: every covered service needs an hourly rate above zero, from the contract or the catalog (overage bills at that rate). Missing: ${unpriced.map((s) => s.service_name).join(', ')}.`,
     );
   }
 
@@ -338,6 +419,10 @@ export async function upsertContractLinePrepaidBlockInTransaction(
     })
     .onConflict(['tenant', 'contract_line_id'])
     .merge({ ...normalized, sold_as_service_id: soldAs, updated_at: now });
+
+  if (normalized.block_price_provenance === 'inherited') {
+    await assertCatalogPricesBlock(trx, tenant, contractLineId, line.contract_id);
+  }
 
   await syncPrepaidBlockIssuancesForContractLine(trx, tenant, contractLineId);
   await applyIssueModeChange(trx, tenant, contractLineId, previous?.issue_mode ?? null, normalized.issue_mode);
@@ -400,9 +485,14 @@ export async function copyPresetPrepaidBlockToLine(
   const soldAs = preset.sold_as_service_id && covered.some((s) => s.service_id === preset.sold_as_service_id)
     ? preset.sold_as_service_id
     : null;
+  const price = resolveClonedRate({
+    templateRate: preset.block_price,
+    templateProvenance: preset.block_price_provenance,
+  });
   return upsertContractLinePrepaidBlockInTransaction(trx, tenant, contractLineId, {
     block_minutes: Number(preset.block_minutes),
-    block_price: Number(preset.block_price),
+    block_price: price.rateCents,
+    block_price_provenance: price.provenance,
     sold_as_service_id: soldAs,
     issue_mode: preset.issue_mode ?? 'consumption',
     rollover_periods: Number(preset.rollover_periods ?? 0),

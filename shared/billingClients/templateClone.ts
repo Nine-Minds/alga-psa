@@ -8,6 +8,7 @@ import { legacyCloneAmountReader, type ResolvedTemplateAmounts } from './templat
 import { fixedMemberRateProvenance, resolveFixedMemberRatePair } from './fixedMemberRate';
 import { assertBundledServiceRatesAreBilled } from './bundledServiceRateRule';
 import { clearClonedBundleCatalogSnapshots } from './clonedBundleCatalogSnapshots';
+import { resolveClonedRate } from './resolveFixedLineRate';
 
 // LEVERAGE: pattern template-clone-substrate — older, divergent template->contract clone (drops hourly/usage rates and fixed config detail). The faithful one is cloneTemplateLineToContract in packages/billing/src/repositories/contractLineRepository.ts (alga-2026-0002371).
 interface CloneTemplateOptions {
@@ -279,7 +280,6 @@ const PREPAID_BLOCK_CONFIG_COLUMNS = [
   'issue_mode',
   'rollover_periods',
   'block_minutes',
-  'block_price',
   'expiry_months',
   'trigger_on_exhaustion',
   'trigger_threshold_percent',
@@ -289,14 +289,34 @@ const PREPAID_BLOCK_CONFIG_COLUMNS = [
 ] as const;
 
 /**
+ * The copied config columns plus the block price, decided by the same clone rule as every
+ * other line rate (`resolveClonedRate`): a block that follows the catalog stays inherited
+ * with no stored number, and a stored price keeps its provenance.
+ */
+function clonedPrepaidBlockConfigValues(source: Record<string, any>): Record<string, unknown> {
+  const values: Record<string, unknown> = {};
+  for (const column of PREPAID_BLOCK_CONFIG_COLUMNS) {
+    values[column] = source[column] ?? null;
+  }
+  const price = resolveClonedRate({
+    templateRate: source.block_price,
+    templateProvenance: source.block_price_provenance,
+  });
+  values.block_price = price.rateCents;
+  values.block_price_provenance = price.provenance;
+  return values;
+}
+
+/**
  * Clone a template line's Prepaid Block config (contract_template_line_prepaid_blocks)
  * onto a live contract line (contract_line_prepaid_blocks). A Prepaid Block line is an
  * Hourly line plus this one overlay row, so every template clone path must call this
  * AFTER the line's services exist (the sold-as service must be one of them).
  *
- * `block_price` is minor units and is copied as-is, in the template's base currency:
+ * A stored `block_price` is minor units and is copied as-is, in the template's base currency:
  * prepaid block amounts are not part of a template's per-currency price sets yet, so
- * this is the one clone path that still carries a number across a currency mismatch.
+ * this is the one clone path that still carries a number across a currency mismatch. A
+ * block that follows the catalog carries no number and prices in the contract's currency.
  * A template without the row, or a non-Hourly line, copies nothing.
  *
  * Does NOT sync block issuances: callers that attach the line to an active client
@@ -343,10 +363,7 @@ export async function cloneTemplateLinePrepaidBlock(
       ? templateConfig.sold_as_service_id
       : firstCovered;
 
-  const values: Record<string, unknown> = {};
-  for (const column of PREPAID_BLOCK_CONFIG_COLUMNS) {
-    values[column] = templateConfig[column] ?? null;
-  }
+  const values = clonedPrepaidBlockConfigValues(templateConfig);
   // Bound timestamp: Citus rejects non-IMMUTABLE functions in the DO UPDATE SET of distributed upserts.
   const now = new Date().toISOString();
   await db.table('contract_line_prepaid_blocks')
@@ -368,7 +385,8 @@ export async function cloneTemplateLinePrepaidBlock(
  * counterpart of {@link cloneTemplateLinePrepaidBlock} for a contract-to-contract clone
  * (renewal drafts). Every config column is copied verbatim, including the triggers; the
  * sold-as service is kept when the target line covers it and otherwise falls back to the
- * target's first covered service. Call it AFTER the target line's services exist.
+ * target's first covered service. A `blockPrice` replaces the copied price as `custom`.
+ * Call it AFTER the target line's services exist.
  *
  * Does NOT sync block issuances: callers that attach the line to an active client contract
  * run the prepaid issuance sync afterwards.
@@ -379,7 +397,8 @@ export async function cloneContractLinePrepaidBlock(
   trx: Knex | Knex.Transaction,
   tenant: string,
   sourceContractLineId: string,
-  targetContractLineId: string
+  targetContractLineId: string,
+  options: { blockPrice?: number } = {}
 ): Promise<boolean> {
   const db = tenantDb(trx, tenant);
   const sourceConfig = await db.table('contract_line_prepaid_blocks')
@@ -404,9 +423,10 @@ export async function cloneContractLinePrepaidBlock(
       ? sourceConfig.sold_as_service_id
       : lineServiceIds[0] ?? null;
 
-  const values: Record<string, unknown> = {};
-  for (const column of PREPAID_BLOCK_CONFIG_COLUMNS) {
-    values[column] = sourceConfig[column] ?? null;
+  const values = clonedPrepaidBlockConfigValues(sourceConfig);
+  if (options.blockPrice !== undefined) {
+    values.block_price = options.blockPrice;
+    values.block_price_provenance = 'custom';
   }
   // Bound timestamp: Citus rejects non-IMMUTABLE functions in the DO UPDATE SET of distributed upserts.
   const now = new Date().toISOString();
@@ -445,10 +465,7 @@ export async function snapshotContractLinePrepaidBlockToTemplateLine(
     return false;
   }
 
-  const values: Record<string, unknown> = {};
-  for (const column of PREPAID_BLOCK_CONFIG_COLUMNS) {
-    values[column] = lineConfig[column] ?? null;
-  }
+  const values = clonedPrepaidBlockConfigValues(lineConfig);
   const now = new Date().toISOString();
   await db.table('contract_template_line_prepaid_blocks')
     .insert({

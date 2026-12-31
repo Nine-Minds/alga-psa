@@ -147,6 +147,8 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
   const bundleFeeLines = lineScopes.filter((line) => line.has_bundle_fee);
   const activeBundleFeeLineCount = bundleFeeLines.filter((line) => line.is_active).length;
   const unitPricedLineCount = lineScopes.filter((line) => !line.has_bundle_fee && line.has_unit_priced_members).length;
+  // Prepaid Block lines take line-scoped schedules only (the block price).
+  const schedulableLines = lineScopes.filter((line) => line.has_bundle_fee || line.is_prepaid_block);
 
   const lineName = (contractLineId: string): string => {
     const line = lineScopes.find((candidate) => candidate.contract_line_id === contractLineId);
@@ -398,7 +400,7 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
             contractId={contractId}
             schedule={editingSchedule}
             currencyCode={currencyCode}
-            eligibleLines={bundleFeeLines}
+            eligibleLines={schedulableLines}
             currentLineName={editingSchedule?.contract_line_id
               ? lineName(editingSchedule.contract_line_id)
               : undefined}

@@ -13,6 +13,11 @@ import {
   whereLiveClientCadenceRecurringLine,
   whereRecurringLineWindowCovers,
 } from './liveClientCadenceRecurringLine';
+import {
+  loadPrepaidBlockPriceTerms,
+  tryResolvePrepaidBlockPrice,
+  type PrepaidBlockPriceTerms,
+} from './prepaidBlockPrice';
 
 /** `clients.billing_cycle`, or null when the client is unknown. */
 export async function getClientBillingCycle(
@@ -102,7 +107,6 @@ export type ClientCadenceLineRow = {
   billing_frequency: string | null;
   custom_rate: number | string | null;
   prepaid_issue_mode?: string | null;
-  prepaid_block_price?: number | string | null;
 };
 
 /**
@@ -135,7 +139,6 @@ export async function listClientCadenceLinesForClient(
       billing_frequency: 'cl.billing_frequency',
       custom_rate: 'cl.custom_rate',
       prepaid_issue_mode: 'pb.issue_mode',
-      prepaid_block_price: 'pb.block_price',
     })) as ClientCadenceLineRow[];
 }
 
@@ -184,7 +187,6 @@ export async function listLiveClientCadenceLinesForClient(
       billing_frequency: 'cl.billing_frequency',
       custom_rate: 'cl.custom_rate',
       prepaid_issue_mode: 'pb.issue_mode',
-      prepaid_block_price: 'pb.block_price',
     })) as ClientCadenceLineRow[];
 }
 
@@ -242,9 +244,22 @@ export async function getClientCadenceRateImpact(
     conn, params.tenant,
     [...new Set(perPeriodLines.filter((line) => line.contract_line_type === 'Fixed').map((line) => line.contract_id))],
   );
+  // A cadence block fee is the block price resolved on the change boundary, so
+  // a block that follows the catalog shows the price it will actually bill.
+  const priceDate = params.asOfDate ?? new Date().toISOString().slice(0, 10);
+  const blockLineIds = perPeriodLines
+    .filter((line) => line.contract_line_type !== 'Fixed')
+    .map((line) => line.contract_line_id);
+  const blockPricing = blockLineIds.length > 0
+    ? await loadPrepaidBlockPriceTerms(conn, params.tenant, blockLineIds)
+    : new Map<string, PrepaidBlockPriceTerms>();
+  const blockFeeCents = (lineId: string): number | null => {
+    const terms = blockPricing.get(lineId);
+    return terms ? tryResolvePrepaidBlockPrice(terms, { asOf: priceDate })?.priceCents ?? null : null;
+  };
   const exampleLinePeriodCents = perPeriodLines.map((line) => line.contract_line_type === 'Fixed'
     ? fixedValues.get(line.contract_id)?.linePeriodCentsByLine.get(line.contract_line_id)
-    : line.prepaid_block_price == null ? null : Number(line.prepaid_block_price))
+    : blockFeeCents(line.contract_line_id))
     .find((rate): rate is number => rate != null && Number.isFinite(rate) && rate > 0) ?? null;
   return { clientCadenceLineCount: perPeriodLines.length, exampleLinePeriodCents };
 }

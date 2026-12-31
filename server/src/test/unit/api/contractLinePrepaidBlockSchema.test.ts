@@ -23,6 +23,11 @@ describe('contract line API prepaid_block overlay', () => {
     expect(createContractLineSchema.safeParse({ ...baseLine, contract_line_type: 'PrepaidBlock' }).success).toBe(false);
   });
 
+  it('accepts a null block_price (follows the catalog) but not an omitted one', () => {
+    expect(prepaidBlockConfigSchema.safeParse({ block_minutes: 2400, block_price: null }).success).toBe(true);
+    expect(prepaidBlockConfigSchema.safeParse({ block_minutes: 2400 }).success).toBe(false);
+  });
+
   it('accepts null on update (remove) and rejects malformed configs', () => {
     expect(updateContractLineSchema.safeParse({ prepaid_block: null }).success).toBe(true);
     for (const bad of [

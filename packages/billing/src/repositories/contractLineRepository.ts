@@ -1350,6 +1350,12 @@ export interface CloneContractLineOptions {
    */
   customRate?: number | null;
   rateProvenance?: string;
+  /**
+   * Block price (minor units) for the cloned Prepaid Block, written as `custom`. Omit to
+   * copy the source's block price and provenance; a renewal draft passes the line-scoped
+   * pricing-schedule step in force at its start date.
+   */
+  prepaidBlockPrice?: number;
   displayOrder?: number;
   /**
    * Boundary the copied unit-pricing state opens at (YYYY-MM-DD). Defaults to
@@ -1470,7 +1476,9 @@ export async function cloneContractLineToContract(
 
   // Prepaid Block overlay: after the services exist so the sold-as service resolves.
   // Callers sync block issuances for the line once it is attached to a live assignment.
-  await cloneContractLinePrepaidBlock(trx, tenant, sourceContractLineId, newContractLineId);
+  await cloneContractLinePrepaidBlock(trx, tenant, sourceContractLineId, newContractLineId, {
+    blockPrice: options.prepaidBlockPrice,
+  });
 
   await copyUnitPricingStateToClonedLine(trx, tenant, {
     sourceContractLineId,

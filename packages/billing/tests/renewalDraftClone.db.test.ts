@@ -69,7 +69,7 @@ interface World {
   scheduleId: string;
 }
 
-async function setup(opts: { withSchedule?: boolean; usageModeRevision?: boolean } = {}): Promise<World> {
+async function setup(opts: { withSchedule?: boolean; withBlockSchedule?: boolean; usageModeRevision?: boolean } = {}): Promise<World> {
   principalOverride = null;
   scopedClientId = null;
   db = knexLib({ client: 'pg', connection: config, pool: { min: 0, max: 4 } });
@@ -265,6 +265,14 @@ async function setup(opts: { withSchedule?: boolean; usageModeRevision?: boolean
     await db('contract_pricing_schedules').insert({
       tenant, schedule_id: scheduleId, contract_id: contractId, contract_line_id: fixedLineId,
       effective_date: '2026-07-01', end_date: null, custom_rate: 275000,
+    });
+  }
+
+  if (opts.withBlockSchedule) {
+    // A Prepaid Block line's own schedule prices its blocks, never the line rate.
+    await db('contract_pricing_schedules').insert({
+      tenant, schedule_id: uuidv4(), contract_id: contractId, contract_line_id: blockLineId,
+      effective_date: '2026-07-01', end_date: null, custom_rate: 120000,
     });
   }
 
@@ -649,6 +657,20 @@ describe.runIf(enabled)('renewal draft content', () => {
     expect(sourceSchedules).toHaveLength(1);
     expect(Number(sourceSchedules[0].custom_rate)).toBe(275000);
     expect(await db('contract_pricing_schedules').where({ tenant, contract_id: result.created_draft_contract_id })).toHaveLength(0);
+  });
+
+  it('bakes a Prepaid Block line\'s own schedule step into the successor block price, not the line rate', async () => {
+    const w = await setup({ withBlockSchedule: true });
+    const result = await createDraft(w.clientContractId);
+
+    const draftBlockLine = await db('contract_lines')
+      .where({ tenant, contract_id: result.created_draft_contract_id, contract_line_name: 'Block Line' }).first();
+    expect(draftBlockLine.custom_rate).toBeNull();
+    expect(draftBlockLine.rate_provenance).toBe('inherited');
+    const draftBlock = await db('contract_line_prepaid_blocks')
+      .where({ tenant, contract_line_id: draftBlockLine.contract_line_id }).first();
+    expect(Number(draftBlock.block_price)).toBe(120000);
+    expect(draftBlock.block_price_provenance).toBe('custom');
   });
 
   it('refuses to draft from a system-managed default contract, in the operator\'s language', async () => {

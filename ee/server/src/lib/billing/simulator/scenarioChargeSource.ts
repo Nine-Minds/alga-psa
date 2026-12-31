@@ -385,7 +385,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
     if (!ledger) return [];
     const { scenario, line, lineFacts, billingPeriod, currencyCode, periodIndex } =
       this.input;
-    const { config, soldAs } = ledger;
+    const { config, soldAs, pricing } = ledger;
     return (ledger.issuesByPeriod.get(periodIndex) ?? []).map((issue) => ({
       issuanceId: `sim-issuance:${line.key}:${issue.blockOrdinal}`,
       contractLineId: line.key,
@@ -394,7 +394,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
       contractName: scenario.name,
       tenant: lineFacts.tenantId,
       blockMinutes: config.block_minutes,
-      blockPrice: config.block_price,
+      pricing,
       expiryMonths: config.expiry_months,
       scopeServiceIds: line.services.map((service) => service.service_id),
       soldAsServiceId: soldAs.service_id,
@@ -426,11 +426,11 @@ export class ScenarioChargeSource implements ContractChargeSource {
       return null;
     }
     const { line } = this.input;
-    const { soldAs } = ledger;
+    const { soldAs, pricing } = ledger;
     return {
       contractLineId: line.key,
       blockMinutes: config.block_minutes,
-      blockPrice: config.block_price,
+      pricing,
       rolloverPeriods: config.rollover_periods ?? 0,
       scopeServiceIds: line.services.map((service) => service.service_id),
       soldAsServiceId: soldAs.service_id,

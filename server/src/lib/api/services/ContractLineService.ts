@@ -191,6 +191,7 @@ const PREPAID_BLOCK_API_COLUMNS = [
   'rollover_periods',
   'block_minutes',
   'block_price',
+  'block_price_provenance',
   'sold_as_service_id',
   'expiry_months',
   'trigger_on_exhaustion',

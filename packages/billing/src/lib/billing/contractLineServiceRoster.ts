@@ -81,6 +81,7 @@ export async function loadContractLineServiceRoster(
       quantity: member_quantity,
       memberRate: member_rate == null ? null : Number(member_rate),
       bucketConfiguration: bucket?.configuration ?? null,
+      catalogRate: currency_rate == null ? null : Number(currency_rate),
       effectiveHourlyRate: lineType === 'Hourly' || configuration?.configuration_type === 'Hourly'
         ? resolveHourlyServiceRate(readStoredHourlyRate(hourly_rate, hourly_rate_explicit_zero ?? false), configuration?.custom_rate, currency_rate) ?? null
         : null,

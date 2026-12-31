@@ -561,7 +561,8 @@ const CHARGE_TAG_META: Record<RecurringChargeTypeKey, {
     labelKey: 'automaticInvoices.chargeTags.prepaidBlock',
     default: 'PRE',
     className: 'border-success/30 bg-success/10 text-success',
-    // block_price is stored on the line config, so the amount is known before generation.
+    // The block price resolves from the line config (stored price, line pricing schedule or
+    // catalog price on the issue date), so the amount is known before generation.
     knownUpFront: true,
   },
 };

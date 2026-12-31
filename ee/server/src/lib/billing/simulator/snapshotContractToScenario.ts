@@ -30,6 +30,7 @@ import type {
   ScenarioPrepaidBlockConfig,
 } from "@alga-psa/types";
 import { loadScenarioUnitPricing } from "./loadScenarioUnitPricing";
+import { loadScenarioPrepaidBlockCatalog } from "./loadScenarioPrepaidBlockCatalog";
 import { toCalendarDateString, toISODate, toPlainDate } from "@alga-psa/core";
 import { tenantDb } from "@alga-psa/db";
 import { resolveCadenceOwner } from "@alga-psa/shared/billingClients/recurringTiming";
@@ -42,6 +43,10 @@ import {
   type ClientContractServiceConfigDetails,
 } from "@alga-psa/billing/services/clientContractServiceConfigurationService";
 import { templateMemberRateCents } from "@alga-psa/shared/billingClients/templateAmounts";
+import {
+  normalizeProvenance,
+  type RateProvenance,
+} from "@alga-psa/shared/billingClients/resolveFixedLineRate";
 import { loadContractBillingTrace } from "@alga-psa/shared/billingClients/contractBillingTrace";
 import { resolveAfterHoursTerms } from "@alga-psa/billing/lib/billing/compute/computeTimeBasedCharges";
 import { hourlyMinutesOrNull } from "@alga-psa/billing/lib/billing/compute/hourlyTerms";
@@ -200,7 +205,8 @@ interface PrepaidBlockRow {
   contract_line_id?: string | null;
   template_line_id?: string | null;
   block_minutes: number | string;
-  block_price: number | string;
+  block_price: number | string | null;
+  block_price_provenance?: string | null;
   sold_as_service_id: string | null;
   expiry_months: number | string | null;
   trigger_on_exhaustion: boolean | null;
@@ -219,9 +225,15 @@ interface PrepaidBlockRow {
  */
 function toScenarioPrepaidBlock(row: PrepaidBlockRow | undefined): ScenarioPrepaidBlockConfig | null {
   if (!row) return null;
+  const blockPrice = toCents(row.block_price);
   return {
     block_minutes: Number(row.block_minutes),
-    block_price: toCents(row.block_price) ?? 0,
+    // Null follows the catalog; the catalog terms are attached once the lines exist.
+    block_price: blockPrice,
+    block_price_provenance: normalizeProvenance(
+      row.block_price_provenance as RateProvenance | null | undefined,
+      blockPrice,
+    ),
     sold_as_service_id: row.sold_as_service_id ?? null,
     expiry_months: row.expiry_months != null ? Number(row.expiry_months) : null,
     trigger_on_exhaustion: Boolean(row.trigger_on_exhaustion),
@@ -691,6 +703,7 @@ export async function snapshotContractToScenario(
       snapshotUsagePricing(knex, tenant, lines),
     ]);
   }
+  await loadScenarioPrepaidBlockCatalog(knex, tenant, lines);
 
   // Line dates bound coverage inside a real assignment only.
   if (clientContractId) {

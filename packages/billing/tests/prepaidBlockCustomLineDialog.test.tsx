@@ -145,7 +145,7 @@ describe('Create Custom dialog: Prepaid Block option', () => {
     expect((document.getElementById('custom-line-prepaid-block-price') as HTMLInputElement).dataset.currency).toBe('EUR');
   });
 
-  it('saves an Hourly line with a prepaid_block whose price defaults to hours x rate, stored explicitly', async () => {
+  it('saves an Hourly line with a prepaid_block that follows the catalog price (null) by default', async () => {
     openPrepaid();
     change('custom-line-prepaid-block-hours', '40');
     save();
@@ -154,7 +154,7 @@ describe('Create Custom dialog: Prepaid Block option', () => {
       contract_line_type: 'Hourly',
       services: [expect.objectContaining({ service_id: 'svc-1', custom_rate: 10000, bucket_overlay: null })],
       prepaid_block: expect.objectContaining({
-        block_minutes: 2400, block_price: 400000, expiry_months: 12, trigger_on_expiry: true,
+        block_minutes: 2400, block_price: null, expiry_months: 12, trigger_on_expiry: true,
         trigger_on_exhaustion: true, replenishment_tier: 'draft',
       }),
     }));

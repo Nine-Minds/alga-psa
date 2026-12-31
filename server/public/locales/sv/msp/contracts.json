@@ -1039,7 +1039,7 @@
     "startDateLabel": "Radens startdatum",
     "endDateLabel": "Radens slutdatum",
     "prepaidBlockTitle": "Förbetalt block",
-    "prepaidBlockDescription": "Ange blockets storlek och pris. Priset är som standard timmar x tjänstens pris och sparas som ett uttryckligt belopp.",
+    "prepaidBlockDescription": "Ange blockets storlek. Varje block följer katalogpriset (timmar x tjänstens katalogpris) om du inte anger ett anpassat pris.",
     "hourlyTermsZeroHint": "Ange 0 för inget minimum eller ingen avrundning."
   },
   "pricingSchedules": {
@@ -1114,7 +1114,9 @@
         "lineFee": "Belopp per faktureringsperiod",
         "lineFeeHelp": "Vad raden debiterar varje faktureringsperiod som prisschemat omfattar, i stället för sin vanliga avgift.",
         "lineFeeHelpMixed": "Ersätter radens paketavgift varje faktureringsperiod som prisschemat omfattar. Tjänster med pris per enhet behåller sitt enhetspris.",
-        "lineFeeHelpWholeContract": "Reservavgift för varje aktiv avtalsrad med fast avgift under de faktureringsperioder som omfattas. Radspecifika prisscheman har företräde."
+        "lineFeeHelpWholeContract": "Reservavgift för varje aktiv avtalsrad med fast avgift under de faktureringsperioder som omfattas. Radspecifika prisscheman har företräde.",
+        "blockPrice": "Pris per block",
+        "blockPriceHelp": "Vad varje förbetalt block som utfärdas medan prisschemat är aktivt kostar, i stället för katalogpriset eller blockpriset som angetts på raden. Redan utfärdade block behåller sitt pris."
       },
       "title": {
         "addPricingSchedule": "Lägg till prisschema",
@@ -1547,7 +1549,8 @@
     },
     "prepaidBlock": {
       "setup": "Sälj som förbetalt block",
-      "blockNeutral": "{{hours}} h / {{price}} (i kundens valuta)"
+      "blockNeutral": "{{hours}} h / {{price}} (i kundens valuta)",
+      "blockCatalog": "{{hours}} h / katalogpris (timmar x tjänstens katalogpris i kundens valuta)"
     },
     "recommendedServices": {
       "title": "Rekommenderade tjänster",
@@ -2219,7 +2222,9 @@
       "expiresAfter_other": "upphör efter {{count}} månader",
       "neverExpires": "upphör aldrig",
       "cadenceSummary": "{{hours}} h varje faktureringsperiod för {{price}}",
-      "overageRate": "överuttag {{rate}}/h"
+      "overageRate": "överuttag {{rate}}/h",
+      "catalogPrice": "katalogpriset",
+      "catalogPriceEstimate": "{{price}} (följer katalogen)"
     },
     "billingTiming": {
       "label": "Faktureringstidpunkt:",
@@ -2537,7 +2542,8 @@
     },
     "prepaid": {
       "blockSummaryNeutral": "{{hours}} timmar för {{price}} (i kundens valuta)",
-      "cadenceSummaryNeutral": "{{hours}} h varje faktureringsperiod för {{price}} (i kundens valuta)"
+      "cadenceSummaryNeutral": "{{hours}} h varje faktureringsperiod för {{price}} (i kundens valuta)",
+      "catalogPrice": "katalogpriset"
     }
   },
   "templatePreview": {
@@ -2681,6 +2687,7 @@
       "scheduleWithoutService": "{{period}}: den schemalagda taxan {{rate}} ändrade ingenting på {{line}}. Raden har ingen tjänst att fakturera avgiften på, så ingenting faktureras till den taxan.",
       "missingPrice": "{{serviceName}} saknar pris i {{currencyCode}} för perioden {{period}} och utelämnas därför där, så totalen är ofullständig. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
       "missingHourlyRate": "{{serviceName}} saknar timtaxa i {{currencyCode}}, så dess timmar utelämnas. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
+      "missingPrepaidBlockPrice": "{{serviceName}} saknar katalogpris i {{currencyCode}} den {{date}}, så radens förbetalda block simuleras inte. Lägg till ett katalogpris eller ange ett blockpris på raden.",
       "missingUsageRate": "{{serviceName}} saknar förbrukningstaxa i {{currencyCode}}, så dess aktivitet utelämnas. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
       "missingProductPrice": "{{serviceName}} saknar produktpris i {{currencyCode}}. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
       "missingLicensePrice": "{{serviceName}} saknar licenspris i {{currencyCode}}. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
@@ -3209,6 +3216,9 @@
     },
     "summary": {
       "block": "Block",
+      "noCatalogPrice": "Inget katalogpris",
+      "scheduledPriceOn": "Prisschemats pris för ett block utfärdat {{date}}",
+      "catalogPriceOn": "Katalogpris för ett block utfärdat {{date}}",
       "expiry": "Förfallotid",
       "neverExpires": "Förfaller aldrig",
       "expiresAfterMonths": "{{months}} månader",
@@ -3254,9 +3264,10 @@
       "blockHours": "Blockstorlek (timmar)",
       "blockHoursHelp": "Bråkdelar är tillåtna, till exempel 1,5 för 90 minuter.",
       "blockPrice": "Blockpris ({{currency}})",
-      "blockPriceManualHelp": "Anges uttryckligen. Sparas som inmatat och följer inte timpriset.",
-      "blockPriceDefaultHelp": "Standard är timmar x tjänstens pris. Sparas som ett uttryckligt pris.",
-      "useRateTimesHours": "Använd timmar x pris",
+      "blockPriceCustomHelp": "Anpassat pris. Sparas som inmatat och påverkas inte av ändrade katalogpriser.",
+      "blockPriceCatalogHelp": "Följer katalogen. Varje block kostar timmar x katalogpriset för den sålda tjänsten den dag blocket utfärdas, så schemalagda prisändringar gäller senare block. Ange ett pris för att sätta ett anpassat pris.",
+      "blockPriceNoCatalog": "Den sålda tjänsten har ännu inget katalogpris i den här valutan. Lägg till ett eller ange ett anpassat pris.",
+      "followCatalogPrice": "Följ katalogpriset",
       "soldAs": "Fakturarad säljs som",
       "soldAsHelp": "Styr skatt, huvudbok och mappning för bokföringsexport av blockets fakturarad.",
       "expiryMonths": "Förfaller efter (månader)",

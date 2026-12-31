@@ -12,6 +12,7 @@ import {
   minorToMajor,
   minutesToHoursText,
   emptyPrepaidBlockLineDraft,
+  prepaidLineBlockPriceMinor,
   prepaidLineDraftFromSubmission,
   prepaidLineDraftsToSubmission,
 } from '../src/components/billing-dashboard/contracts/prepaidBlockConfigDraft';
@@ -38,20 +39,34 @@ describe('prepaid block config draft helpers', () => {
     expect(defaultBlockPriceMinor('x', 11000)).toBeUndefined();
   });
 
-  it('always submits the price explicitly, whether defaulted or typed', () => {
-    const defaulted = draftToInput({ ...emptyPrepaidBlockDraft(), hours: '40' }, 11000);
-    expect(defaulted).toMatchObject({ input: { block_minutes: 2400, block_price: 440000 } });
-    const typed = draftToInput({ ...emptyPrepaidBlockDraft(), hours: '40', priceManual: true, priceMinor: 400000 }, 11000);
+  it('submits an untyped price as null (follows the catalog) and a typed one as the custom price', () => {
+    const followsCatalog = draftToInput({ ...emptyPrepaidBlockDraft(), hours: '40' });
+    expect(followsCatalog).toMatchObject({ input: { block_minutes: 2400, block_price: null } });
+    const typed = draftToInput({ ...emptyPrepaidBlockDraft(), hours: '40', priceManual: true, priceMinor: 400000 });
     expect(typed).toMatchObject({ input: { block_price: 400000 } });
-    const free = draftToInput({ ...emptyPrepaidBlockDraft(), hours: '2', priceManual: true, priceMinor: 0 }, undefined);
+    const free = draftToInput({ ...emptyPrepaidBlockDraft(), hours: '2', priceManual: true, priceMinor: 0 });
     expect(free).toMatchObject({ input: { block_price: 0 } });
   });
 
   it('reports every invalid field and forces trigger_on_expiry off without an expiry', () => {
-    const bad = draftToInput({ ...emptyPrepaidBlockDraft(), hours: '', expiryMonths: '121', thresholdPercent: '100' }, undefined);
+    const bad = draftToInput({
+      ...emptyPrepaidBlockDraft(), hours: '', priceManual: true, priceMinor: undefined, expiryMonths: '121', thresholdPercent: '100',
+    });
     expect(bad).toEqual({ errors: ['hoursInvalid', 'priceInvalid', 'expiryInvalid', 'thresholdInvalid'] });
-    const noExpiry = draftToInput({ ...emptyPrepaidBlockDraft(), hours: '10', expiryMonths: '', triggerOnExpiry: true }, 5000);
+    const negative = draftToInput({ ...emptyPrepaidBlockDraft(), hours: '10', priceManual: true, priceMinor: -1 });
+    expect(negative).toEqual({ errors: ['priceInvalid'] });
+    const noExpiry = draftToInput({ ...emptyPrepaidBlockDraft(), hours: '10', expiryMonths: '', triggerOnExpiry: true });
     expect(noExpiry).toMatchObject({ input: { expiry_months: null, trigger_on_expiry: false } });
+  });
+
+  it('round-trips a catalog-following config as a draft without a typed price', () => {
+    const draft = draftFromConfig({
+      tenant: 't', contract_line_id: 'l', block_minutes: 2400, block_price: null, block_price_provenance: 'inherited',
+      sold_as_service_id: 's', expiry_months: 12, trigger_on_exhaustion: true, trigger_threshold_percent: null,
+      trigger_on_expiry: false, trigger_on_renewal: false, replenishment_tier: 'draft',
+    } as any);
+    expect(draft).toMatchObject({ hours: '40', priceMinor: undefined, priceManual: false });
+    expect(draftToInput(draft)).toMatchObject({ input: { block_minutes: 2400, block_price: null } });
   });
 
   it('round-trips a stored config and converts money by the currency fraction digits', () => {
@@ -61,7 +76,7 @@ describe('prepaid block config draft helpers', () => {
       trigger_on_renewal: true, replenishment_tier: 'auto_issue',
     } as any);
     expect(draft).toMatchObject({ hours: '1.5', priceMinor: 16500, priceManual: true, expiryMonths: '', thresholdPercent: '80', triggerOnRenewal: true });
-    expect(draftToInput(draft, undefined)).toMatchObject({
+    expect(draftToInput(draft)).toMatchObject({
       input: { block_minutes: 90, block_price: 16500, expiry_months: null, trigger_threshold_percent: 80, replenishment_tier: 'auto_issue' },
     });
     expect(minorToMajor(16500, 'EUR', 'en-US')).toBe(165);
@@ -84,14 +99,18 @@ describe('prepaid block wizard line drafts', () => {
     expect(prepaidLineDraftsToSubmission(undefined)).toEqual({ lines: [] });
   });
 
-  it('converts a filled draft, defaulting the price to hours x the sold-as service rate in minor units', () => {
+  it('converts a filled draft to a catalog-following block, estimated at hours x the catalog rate', () => {
     const result = prepaidLineDraftsToSubmission([{ ...filled(), name: '  Support  ' }]);
     expect('lines' in result).toBe(true);
     if (!('lines' in result)) return;
     expect(result.lines).toHaveLength(1);
     expect(result.lines[0].name).toBe('Support');
     expect(result.lines[0].services).toEqual([{ service_id: 'svc-a', service_name: 'Remote', hourly_rate: 11000 }]);
-    expect(result.lines[0].block).toMatchObject({ block_minutes: 2400, block_price: 440000 });
+    expect(result.lines[0].block).toMatchObject({ block_minutes: 2400, block_price: null });
+    // The estimate prefers the catalog price picked this session over the line's hourly rate.
+    expect(prepaidLineBlockPriceMinor(filled(), result.lines[0].block)).toBe(440000);
+    const picked = { ...filled(), services: [{ service_id: 'svc-a', hourly_rate: 11000, catalog_rate: 12000 }] };
+    expect(prepaidLineBlockPriceMinor(picked, result.lines[0].block)).toBe(480000);
   });
 
   it('reports draft error codes by line index when a line with services has an invalid block', () => {
@@ -124,7 +143,7 @@ describe('prepaid block wizard line drafts', () => {
     });
 
     it('sends the cadence fields and never the consumption triggers or expiry', () => {
-      const result = draftToInput(cadence({ rolloverPeriods: '2' }), undefined);
+      const result = draftToInput(cadence({ rolloverPeriods: '2' }));
       expect(result).toEqual({
         input: {
           issue_mode: 'cadence', rollover_periods: 2, block_minutes: 2400, block_price: 400000,
@@ -137,9 +156,9 @@ describe('prepaid block wizard line drafts', () => {
 
     it('rejects a rollover outside 0..12 and a non-integer rollover', () => {
       for (const bad of ['13', '-1', '1.5', 'x']) {
-        expect(draftToInput(cadence({ rolloverPeriods: bad }), undefined)).toEqual({ errors: ['rolloverInvalid'] });
+        expect(draftToInput(cadence({ rolloverPeriods: bad }))).toEqual({ errors: ['rolloverInvalid'] });
       }
-      expect(draftToInput(cadence({ rolloverPeriods: '12' }), undefined)).toHaveProperty('input');
+      expect(draftToInput(cadence({ rolloverPeriods: '12' }))).toHaveProperty('input');
     });
 
     it('resets the other mode\'s fields on a mode switch, in both directions', () => {

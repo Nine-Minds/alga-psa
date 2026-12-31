@@ -239,14 +239,34 @@ export interface ScenarioPool {
 }
 
 /**
+ * Catalog terms a scenario Prepaid Block that follows the catalog is priced
+ * from: each simulated issue resolves block hours x the sold-as service's
+ * hourly catalog price on its own date, as invoicing does.
+ */
+export interface ScenarioPrepaidBlockCatalog {
+  /** Published `service_prices` rows of the sold-as service (any currency). */
+  catalog_prices: ScenarioCatalogPrice[];
+  tenant_default_currency: string;
+  /** False for pricebook-created items, whose legacy `default_rate` is only a mirror. */
+  legacy_catalog_rate_eligible: boolean;
+}
+
+/**
  * Prepaid Block overlay on an Hourly scenario line (contract_line_prepaid_blocks).
  * Present only on block lines; the line stays contract_line_type "Hourly".
  */
 export interface ScenarioPrepaidBlockConfig {
   /** Block size in minutes. */
   block_minutes: number;
-  /** Cents, in the scenario currency. */
-  block_price: number;
+  /**
+   * Cents, in the scenario currency. Null follows the sold-as service's catalog
+   * price on each issue date (see `catalog`).
+   */
+  block_price: number | null;
+  /** Rate provenance of block_price; absent on older scenarios, whose stored price then wins. */
+  block_price_provenance?: "custom" | "inherited" | "unreviewed";
+  /** Catalog terms for a block that follows the catalog; absent on older scenarios. */
+  catalog?: ScenarioPrepaidBlockCatalog;
   /** Catalog service the block invoice line is sold as (tax, GL, export mapping). */
   sold_as_service_id: string | null;
   /** Null = never expires. */
@@ -608,7 +628,8 @@ export interface ContractDraftPrepaidBlockLine {
   services: Array<{ service_id: string; service_name?: string; hourly_rate?: number }>;
   block: {
     block_minutes: number;
-    block_price: number;
+    /** Null follows the sold-as service's catalog price, as the save stores it. */
+    block_price: number | null;
     sold_as_service_id?: string | null;
     expiry_months?: number | null;
     trigger_on_exhaustion?: boolean;

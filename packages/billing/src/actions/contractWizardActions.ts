@@ -3560,7 +3560,7 @@ export const getDraftContractForResume = withAuth(async (
           issue_mode: prepaidConfig.issue_mode ?? 'consumption',
           rollover_periods: Number(prepaidConfig.rollover_periods ?? 0),
           block_minutes: Number(prepaidConfig.block_minutes),
-          block_price: Number(prepaidConfig.block_price),
+          block_price: prepaidConfig.block_price == null ? null : Number(prepaidConfig.block_price),
           sold_as_service_id: prepaidConfig.sold_as_service_id ?? null,
           expiry_months: prepaidConfig.expiry_months ?? null,
           trigger_on_exhaustion: Boolean(prepaidConfig.trigger_on_exhaustion),

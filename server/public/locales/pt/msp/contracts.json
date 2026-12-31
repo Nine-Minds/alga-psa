@@ -1039,7 +1039,7 @@
     "startDateLabel": "Data de início da linha",
     "endDateLabel": "Data de término da linha",
     "prepaidBlockTitle": "Bloco pré-pago",
-    "prepaidBlockDescription": "Defina o tamanho e o preço do bloco. O preço por predefinição é horas x tarifa do serviço e é guardado como valor explícito.",
+    "prepaidBlockDescription": "Defina o tamanho do bloco. Cada bloco acompanha o preço de catálogo (horas x preço de catálogo do serviço), a menos que introduza um preço personalizado.",
     "hourlyTermsZeroHint": "Informe 0 para não aplicar mínimo nem arredondamento."
   },
   "pricingSchedules": {
@@ -1114,7 +1114,9 @@
         "lineFee": "Valor por período de cobrança",
         "lineFeeHelp": "O que esta linha cobra em cada período de cobrança abrangido pelo cronograma, em lugar da taxa habitual.",
         "lineFeeHelpMixed": "Substitui a taxa do pacote desta linha em cada período de cobrança abrangido pelo cronograma. Os serviços com preço por unidade mantêm o seu preço unitário.",
-        "lineFeeHelpWholeContract": "Taxa de recurso para cada linha ativa de taxa fixa nos períodos de cobrança abrangidos. Os cronogramas específicos de cada linha têm prioridade."
+        "lineFeeHelpWholeContract": "Taxa de recurso para cada linha ativa de taxa fixa nos períodos de cobrança abrangidos. Os cronogramas específicos de cada linha têm prioridade.",
+        "blockPrice": "Preço por bloco",
+        "blockPriceHelp": "O que custa cada bloco pré-pago emitido enquanto o cronograma está ativo, em lugar do preço de catálogo ou do preço do bloco definido na linha. Os blocos já emitidos mantêm o seu preço."
       },
       "title": {
         "addPricingSchedule": "Adicionar tabela de preços",
@@ -1547,7 +1549,8 @@
     },
     "prepaidBlock": {
       "setup": "Vender como bloco pré-pago",
-      "blockNeutral": "{{hours}} h / {{price}} (na moeda do cliente)"
+      "blockNeutral": "{{hours}} h / {{price}} (na moeda do cliente)",
+      "blockCatalog": "{{hours}} h / preço de catálogo (horas x o preço de catálogo do serviço na moeda do cliente)"
     },
     "recommendedServices": {
       "title": "Serviços recomendados",
@@ -2219,7 +2222,9 @@
       "expiresAfter_other": "expira após {{count}} meses",
       "neverExpires": "nunca expira",
       "cadenceSummary": "{{hours}} h por período de faturação por {{price}}",
-      "overageRate": "excedente {{rate}}/h"
+      "overageRate": "excedente {{rate}}/h",
+      "catalogPrice": "o preço de catálogo",
+      "catalogPriceEstimate": "{{price}} (acompanha o catálogo)"
     },
     "billingTiming": {
       "label": "Momento de faturamento:",
@@ -2537,7 +2542,8 @@
     },
     "prepaid": {
       "blockSummaryNeutral": "{{hours}} horas por {{price}} (na moeda do cliente)",
-      "cadenceSummaryNeutral": "{{hours}} h por período de faturação por {{price}} (na moeda do cliente)"
+      "cadenceSummaryNeutral": "{{hours}} h por período de faturação por {{price}} (na moeda do cliente)",
+      "catalogPrice": "o preço de catálogo"
     }
   },
   "templatePreview": {
@@ -2655,6 +2661,7 @@
       "scheduleWithoutService": "{{period}}: a tarifa programada de {{rate}} não alterou nada em {{line}}. A linha não tem nenhum serviço sobre o qual faturar a taxa, portanto nada é faturado com essa tarifa.",
       "missingPrice": "{{serviceName}} não tem preço em {{currencyCode}} para o período {{period}}, por isso é omitido nesse período e o total está incompleto. Adicione uma tarifa de catálogo ou de serviço para o incluir.",
       "missingHourlyRate": "{{serviceName}} não tem taxa horária em {{currencyCode}}, por isso as suas horas são omitidas. Adicione uma tarifa de catálogo ou de serviço para o incluir.",
+      "missingPrepaidBlockPrice": "{{serviceName}} não tem preço de catálogo em {{currencyCode}} em {{date}}, por isso os blocos pré-pagos desta linha não são simulados. Adicione um preço de catálogo ou defina um preço do bloco na linha.",
       "missingUsageRate": "{{serviceName}} não tem tarifa de uso em {{currencyCode}}, por isso a sua atividade é omitida. Adicione uma tarifa de catálogo ou de serviço para o incluir.",
       "missingProductPrice": "{{serviceName}} não tem preço de produto em {{currencyCode}}. Adicione uma tarifa de catálogo ou de serviço para o incluir.",
       "missingLicensePrice": "{{serviceName}} não tem preço de licença em {{currencyCode}}. Adicione uma tarifa de catálogo ou de serviço para o incluir.",
@@ -3209,6 +3216,9 @@
     },
     "summary": {
       "block": "Bloco",
+      "noCatalogPrice": "Sem preço de catálogo",
+      "scheduledPriceOn": "Preço do cronograma para um bloco emitido em {{date}}",
+      "catalogPriceOn": "Preço de catálogo para um bloco emitido em {{date}}",
       "expiry": "Expiração",
       "neverExpires": "Nunca expira",
       "expiresAfterMonths": "{{months}} meses",
@@ -3254,9 +3264,10 @@
       "blockHours": "Tamanho do bloco (horas)",
       "blockHoursHelp": "São permitidas frações, por exemplo 1,5 para 90 minutos.",
       "blockPrice": "Preço do bloco ({{currency}})",
-      "blockPriceManualHelp": "Definido explicitamente. É guardado como introduzido e não acompanha a tarifa horária.",
-      "blockPriceDefaultHelp": "Por predefinição, horas x tarifa do serviço. É guardado como preço explícito.",
-      "useRateTimesHours": "Usar horas x tarifa",
+      "blockPriceCustomHelp": "Preço personalizado. É guardado como introduzido e as alterações de preço do catálogo não o afetam.",
+      "blockPriceCatalogHelp": "Acompanha o catálogo. Cada bloco custa horas x o preço de catálogo do serviço vendido no dia em que é emitido, pelo que as alterações de preço agendadas se aplicam aos blocos seguintes. Introduza um preço para definir um personalizado.",
+      "blockPriceNoCatalog": "O serviço vendido ainda não tem preço de catálogo nesta moeda. Adicione um ou introduza um preço personalizado.",
+      "followCatalogPrice": "Acompanhar o preço de catálogo",
       "soldAs": "A linha da fatura é vendida como",
       "soldAsHelp": "Define o imposto, o razão e o mapeamento da exportação contabilística da linha de fatura do bloco.",
       "expiryMonths": "Expira após (meses)",
