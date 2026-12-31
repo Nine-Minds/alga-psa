@@ -112,7 +112,7 @@ export default function ExtensionDetailsModal({
           </div>
           <div className="sm:col-span-6">
             <label className="block text-sm font-medium text-gray-700">{t('detailsModal.extensionId')}</label>
-            <p className="mt-label text-sm text-gray-500 font-mono">{extension.id}</p>
+            <p className="mt-label text-sm text-gray-500 font-identifier">{extension.id}</p>
           </div>
         </div>
       </Dialog>

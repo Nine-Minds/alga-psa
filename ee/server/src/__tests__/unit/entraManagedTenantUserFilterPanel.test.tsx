@@ -59,8 +59,8 @@ describe('ManagedTenantUserFilterPanel', () => {
     const previewConfig = runPreview.mock.calls[0][0].userFilterConfig;
     expect(document.getElementById('entra-user-filter-unsaved-managed-1')).not.toBeNull();
     expect((document.getElementById('entra-filter-save-managed-1') as HTMLButtonElement).disabled).toBe(false);
-    expect(document.getElementById('entra-filter-memberUsersOnly-managed-1')?.parentElement?.textContent).toContain('Recommended – not saved');
-    expect(document.getElementById('entra-filter-memberUsersOnly-managed-1')?.parentElement?.textContent).not.toContain('Inherited');
+    expect(document.getElementById('entra-filter-memberUsersOnly-managed-1')?.closest('label')?.textContent).toContain('Recommended – not saved');
+    expect(document.getElementById('entra-filter-memberUsersOnly-managed-1')?.closest('label')?.textContent).not.toContain('Inherited');
     fireEvent.click(document.getElementById('entra-filter-save-managed-1') as HTMLButtonElement);
     await waitFor(() => expect(updateFilter).toHaveBeenCalledTimes(1));
     expect(updateFilter.mock.calls[0][0].override).toEqual({ memberUsersOnly: true, licensedUsersOnly: true });
@@ -73,8 +73,8 @@ describe('ManagedTenantUserFilterPanel', () => {
     renderPanel();
     await waitForPanel();
     expect(document.getElementById('entra-user-filter-unsaved-managed-1')).toBeNull();
-    expect(document.getElementById('entra-filter-memberUsersOnly-managed-1')?.parentElement?.textContent).toContain('Overridden');
-    expect(document.getElementById('entra-filter-deactivateExcludedContacts-managed-1')?.parentElement?.textContent).toContain('Inherited');
+    expect(document.getElementById('entra-filter-memberUsersOnly-managed-1')?.closest('label')?.textContent).toContain('Overridden');
+    expect(document.getElementById('entra-filter-deactivateExcludedContacts-managed-1')?.closest('label')?.textContent).toContain('Inherited');
   });
 
   it('keeps omitted empty override arrays sparse and omits the empty effective-pattern line', async () => {
@@ -91,7 +91,7 @@ describe('ManagedTenantUserFilterPanel', () => {
     await waitForPanel();
     fireEvent.click(document.getElementById('entra-filter-memberUsersOnly-managed-1') as HTMLInputElement);
     expect(document.getElementById('entra-user-filter-unsaved-managed-1')).not.toBeNull();
-    expect(document.getElementById('entra-filter-memberUsersOnly-managed-1')?.parentElement?.textContent).toContain('Unsaved change');
+    expect(document.getElementById('entra-filter-memberUsersOnly-managed-1')?.closest('label')?.textContent).toContain('Unsaved change');
   });
 
   it('calls onSaved once after successful save/reset and not after an error', async () => {
@@ -152,7 +152,7 @@ describe('ManagedTenantUserFilterPanel', () => {
     const checkbox = document.getElementById(id('excludeGroupIds', 'default-group')) as HTMLInputElement;
     expect(checkbox.checked).toBe(true);
     expect(checkbox.disabled).toBe(true);
-    expect(checkbox.parentElement?.textContent).toMatch(/inherited/i);
+    expect(checkbox.closest('label')?.textContent).toMatch(/inherited/i);
     fireEvent.click(document.getElementById('entra-filter-preview-managed-1') as HTMLButtonElement);
     await waitFor(() => expect(runPreview).toHaveBeenCalledTimes(1));
     expect(runPreview.mock.calls[0][0].userFilterConfig.excludeGroupIds).toEqual(['default-group']);

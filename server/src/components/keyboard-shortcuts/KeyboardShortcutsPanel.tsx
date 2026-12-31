@@ -99,7 +99,7 @@ function KeyCap({ children, tone = 'plain', size = 'sm' }: { children: React.Rea
     muted: { background: 'rgb(var(--color-border-50))', color: 'rgb(var(--color-text-500))', border: '1px dashed rgb(var(--color-border-300))' },
   };
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: wide ? 'auto' : h, height: h, padding: `0 ${wide ? 8 : 4}px`, borderRadius: 'var(--radius-sm)', fontFamily: 'var(--font-mono)', fontSize: size === 'md' ? 12 : 11, fontWeight: 500, ...palettes[tone] }}>
+    <span className="font-code" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: wide ? 'auto' : h, height: h, padding: `0 ${wide ? 8 : 4}px`, borderRadius: 'var(--radius-sm)', fontSize: size === 'md' ? 12 : 11, fontWeight: 500, ...palettes[tone] }}>
       {children}
     </span>
   );
@@ -124,7 +124,7 @@ function BindingDisplay({ binding, platform, tone = 'plain', size = 'sm', placeh
 
 function ScopeChip({ scope }: { scope: string }) {
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', height: 18, padding: '0 6px', borderRadius: 'var(--radius-sm)', fontFamily: 'var(--font-mono)', fontSize: 10, fontWeight: 500, background: 'rgb(var(--color-border-50))', color: 'rgb(var(--color-text-700))', border: '1px solid rgb(var(--color-border-200))' }}>
+    <span style={{ display: 'inline-flex', alignItems: 'center', height: 18, padding: '0 6px', borderRadius: 'var(--radius-sm)', fontSize: 10, fontWeight: 500, background: 'rgb(var(--color-border-50))', color: 'rgb(var(--color-text-700))', border: '1px solid rgb(var(--color-border-200))' }}>
       {scope}
     </span>
   );

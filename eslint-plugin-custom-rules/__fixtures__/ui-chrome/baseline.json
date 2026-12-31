@@ -21,5 +21,6 @@
   "eslint-plugin-custom-rules/__fixtures__/ui-chrome/native-date.fixture.tsx": { "ui-native-date": 6 },
   "eslint-plugin-custom-rules/__fixtures__/ui-chrome/raw-label.fixture.tsx": { "ui-raw-label": 3 },
   "eslint-plugin-custom-rules/__fixtures__/ui-chrome/required-mark.fixture.tsx": { "ui-required-mark": 4 },
-  "eslint-plugin-custom-rules/__fixtures__/ui-chrome/table-column.fixture.tsx": { "ui-table-column-fixed-width": 6 }
+  "eslint-plugin-custom-rules/__fixtures__/ui-chrome/table-column.fixture.tsx": { "ui-table-column-fixed-width": 6 },
+  "eslint-plugin-custom-rules/__fixtures__/ui-chrome/typeface.fixture.tsx": { "ui-typeface": 14 }
 }

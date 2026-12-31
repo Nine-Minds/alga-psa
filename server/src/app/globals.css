@@ -412,6 +412,13 @@ html[data-theme-pair="high-contrast"] .chip-danger    { background-color: rgb(va
     color: rgb(var(--color-text-400)) !important;
 }
 
+/* The field value may be code, but its hint is product text. */
+.font-code::placeholder,
+.font-identifier::placeholder,
+.expression-editor-placeholder {
+    @apply font-sans;
+}
+
 /* High contrast compresses the text ramp onto the ink, so text-400 lands a
    shade off the typed value in light and a shade off white in dark — the hint
    stops reading as a hint. The pair gets its own placeholder rung instead. The

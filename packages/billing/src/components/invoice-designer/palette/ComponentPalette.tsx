@@ -169,7 +169,7 @@ const TemplateVariableRow: React.FC<TemplateVariableRowProps> = ({ option, onIns
     >
       <div className="flex items-center justify-between gap-toolbar">
         <span className="truncate text-xs font-medium text-slate-800 dark:text-slate-200">{translatedLabel}</span>
-        <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+        <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-code text-slate-600 dark:bg-slate-700 dark:text-slate-300">
           {token}
         </span>
       </div>

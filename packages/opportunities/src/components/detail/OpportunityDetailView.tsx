@@ -312,7 +312,7 @@ export function OpportunityDetailView({
       ) : detail.status === 'lost' ? (
         <Badge variant="error">{t('opportunities.status.lost', 'Lost')}</Badge>
       ) : null}
-      <span className="font-mono text-xs text-[rgb(var(--color-text-400))]">{detail.opportunity_number}</span>
+      <span className="font-identifier text-xs text-[rgb(var(--color-text-400))]">{detail.opportunity_number}</span>
       {detail.client_lifecycle_status === 'prospect' ? (
         <Badge variant="default-muted" size="sm">
           {t('opportunities.prospect', 'Prospect')}
