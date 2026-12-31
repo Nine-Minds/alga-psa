@@ -150,11 +150,11 @@ export default function PhaseRateOverridesEditor({
   };
 
   return (
-    <Card id="project-billing-overrides" className="p-4">
+    <Card id="project-billing-overrides" className="p-card">
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-sm font-bold text-[rgb(var(--color-text-900))]">{t('billing.overrides.title', 'Phase rate overrides')}</h3>
-          <p className="mt-0.5 text-xs text-[rgb(var(--color-text-500))]">
+          <p className="mt-title text-xs text-[rgb(var(--color-text-500))]">
             {t('billing.overrides.hint', 'Override billing rates or re-map services for specific phases.')}
           </p>
         </div>
@@ -163,12 +163,12 @@ export default function PhaseRateOverridesEditor({
         )}
       </div>
 
-      <div className="mt-3 divide-y divide-[rgb(var(--color-border-100))]">
+      <div className="mt-block divide-y divide-[rgb(var(--color-border-100))]">
         {overrides.length === 0 && !adding && (
-          <p className="py-3 text-sm text-[rgb(var(--color-text-500))]">{t('billing.overrides.empty', 'No rate overrides.')}</p>
+          <p className="py-list-row text-sm text-[rgb(var(--color-text-500))]">{t('billing.overrides.empty', 'No rate overrides.')}</p>
         )}
         {overrides.map((override) => (
-          <div key={override.rate_override_id} className="flex items-center justify-between gap-3 py-2.5 text-[13px]">
+          <div key={override.rate_override_id} className="flex items-center justify-between gap-toolbar py-2.5 text-[13px]">
             <div className="min-w-0">
               <div className="font-medium text-[rgb(var(--color-text-900))]">{override.phase_name}</div>
               <div className="text-[11.5px] text-[rgb(var(--color-text-500))]">
@@ -193,8 +193,8 @@ export default function PhaseRateOverridesEditor({
       </div>
 
       {adding && canManage && (
-        <div className="mt-3 rounded-md border border-[rgb(var(--color-border-200))] p-3">
-          <div className="grid grid-cols-2 gap-3">
+        <div className="mt-field rounded-md border border-[rgb(var(--color-border-200))] p-tile">
+          <div className="grid grid-cols-2 gap-field">
             <div>
               <Label htmlFor="billing-override-phase">{t('billing.overrides.phase', 'Phase')}</Label>
               <CustomSelect
@@ -244,7 +244,7 @@ export default function PhaseRateOverridesEditor({
             onCancel={resetForm}
             onSave={handleAdd}
             size="sm"
-            className="mt-3"
+            className="mt-block"
           />
         </div>
       )}

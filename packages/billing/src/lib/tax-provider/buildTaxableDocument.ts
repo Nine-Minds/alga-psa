@@ -85,7 +85,20 @@ interface SourceLine {
 const text = (value: unknown): string | null =>
   (typeof value === 'string' && value.trim()) || null;
 
-function toAddress(row: Record<string, unknown> | undefined): TaxProviderAddress | null {
+/** The client's own tax address: billing, then default, as the invoice view resolves it. */
+export async function fetchClientTaxAddressRow(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  clientId: string,
+): Promise<Record<string, unknown> | undefined> {
+  return tenantDb(knex, tenant).table('client_locations')
+    .where({ client_id: clientId })
+    .where((location) => location.where('is_billing_address', true).orWhere('is_default', true))
+    .orderByRaw('is_billing_address DESC NULLS LAST, is_default DESC NULLS LAST, location_id')
+    .first(...ADDRESS_COLUMNS);
+}
+
+export function toAddress(row: Record<string, unknown> | undefined): TaxProviderAddress | null {
   if (!row) return null;
   const address: TaxProviderAddress = {
     line1: text(row.address_line1),
@@ -365,12 +378,7 @@ export async function buildTaxableDocument(
   // A document with no lines takes the invoice's own answer.
   const exemption = documentExemption(identities.length ? identities : [identityFor(null)]);
 
-  // Billing address, then default, as the invoice view resolves it.
-  const customerAddress = toAddress(await db.table('client_locations')
-    .where({ client_id: invoice.client_id })
-    .where((location) => location.where('is_billing_address', true).orWhere('is_default', true))
-    .orderByRaw('is_billing_address DESC NULLS LAST, is_default DESC NULLS LAST, location_id')
-    .first(...ADDRESS_COLUMNS));
+  const customerAddress = toAddress(await fetchClientTaxAddressRow(knex, tenant, invoice.client_id));
 
   const locationIds = [...new Set(sourceLines.flatMap((line) => line.charge.location_id ?? []))];
   const locations: Array<Record<string, unknown>> = locationIds.length

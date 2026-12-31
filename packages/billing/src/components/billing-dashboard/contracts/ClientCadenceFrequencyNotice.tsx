@@ -178,9 +178,9 @@ export function ClientCadenceFrequencyNotice({
   }[pointerTarget];
 
   return (
-    <div className="space-y-2" data-automation-id={automationId}>
+    <div className="space-y-label" data-automation-id={automationId}>
       {withLabel ? (
-        <Label className="flex items-center gap-2">
+        <Label className="flex items-center gap-toolbar">
           <Repeat className="h-4 w-4" />
           {t('wizardBasics.billingFrequency.label', { defaultValue: 'Billing frequency' })}
         </Label>
@@ -300,8 +300,8 @@ export function ContractCadenceFrequencyNotice({
   const { t } = useTranslation('msp/contracts');
   const formatClientBillingCycle = useFormatClientBillingCycle();
   return (
-    <div className="space-y-2" data-automation-id={automationId}>
-      <Label className="flex items-center gap-2">
+    <div className="space-y-label" data-automation-id={automationId}>
+      <Label className="flex items-center gap-toolbar">
         <Repeat className="h-4 w-4" />
         {t('wizardBasics.billingFrequency.label', { defaultValue: 'Billing frequency' })}
       </Label>

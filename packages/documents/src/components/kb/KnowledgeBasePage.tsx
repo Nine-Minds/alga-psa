@@ -226,7 +226,7 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
   // Render editor if article is selected
   if (editingArticleId && isEditorOpen) {
     return (
-      <div className="p-6">
+      <div>
         <KBArticleEditor
           articleId={editingArticleId}
           userId={userId}
@@ -273,11 +273,11 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
       <Tabs value={activeTab} onValueChange={handleTabChange}>
         <TabsList className="mb-head">
           <TabsTrigger value="articles">
-            <BookOpen className="w-4 h-4 mr-2" />
+            <BookOpen className="w-4 h-4 mr-toolbar" />
             {t('page.tabs.articles', { defaultValue: 'Articles' })}
           </TabsTrigger>
           <TabsTrigger value="review">
-            <Clock className="w-4 h-4 mr-2" />
+            <Clock className="w-4 h-4 mr-toolbar" />
             {t('page.tabs.reviewDashboard', { defaultValue: 'Review dashboard' })}
           </TabsTrigger>
         </TabsList>

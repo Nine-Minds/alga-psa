@@ -92,7 +92,8 @@
     "trialDaysRemaining_few": "Avaliação Pro ativa — {{count}} dias restantes.",
     "trialDaysRemaining_many": "Avaliação Pro ativa — {{count}} dias restantes.",
     "trialExpiresIn_few": "A avaliação Pro expira em {{count}} dias. Insira uma chave de licença para manter os recursos Pro.",
-    "trialExpiresIn_many": "A avaliação Pro expira em {{count}} dias. Insira uma chave de licença para manter os recursos Pro."
+    "trialExpiresIn_many": "A avaliação Pro expira em {{count}} dias. Insira uma chave de licença para manter os recursos Pro.",
+    "trialWithWrongTenantLicense": "Avaliação Pro ativa até {{date}}. A licença armazenada foi emitida para outra instância e não entrará em vigor depois disso. Ative a licença correta para manter o Pro."
   },
   "nav": {
     "dashboard": "Painel",
@@ -1783,7 +1784,7 @@
       "documentTitle": "Autorizar {{client}}",
       "consentTitle": "Autorizar acesso",
       "consentRequest": "<strong>{{client}}</strong> está solicitando acesso ao AlgaPSA <em>em seu nome</em>.",
-      "consentScope": "O aplicativo poderá usar as ferramentas MCP com suas próprias permissões neste espaço de trabalho. Você pode desconectá-lo a qualquer momento em Configurações → MCP.",
+      "consentScope": "O aplicativo poderá usar as ferramentas MCP com suas próprias permissões neste espaço de trabalho. Você pode desconectá-lo a qualquer momento em Perfil → API e MCP.",
       "approve": "Aprovar",
       "deny": "Negar"
     },
@@ -2652,7 +2653,9 @@
     "boards": "Voltar para quadros",
     "clients": "Voltar para clientes",
     "contacts": "Voltar para contatos",
+    "contact": "Voltar para o contato",
     "assets": "Voltar para ativos",
+    "asset": "Voltar para o ativo",
     "siteAudits": "Voltar para auditorias no local",
     "licenses": "Voltar para licenças",
     "projects": "Voltar para projetos",
@@ -2678,6 +2681,8 @@
     "taxRates": "Voltar para taxas de imposto",
     "quickBooksSettings": "Voltar para as configurações do QuickBooks",
     "serviceRequests": "Voltar para solicitações de serviço",
+    "serviceRequest": "Voltar para a solicitação de serviço",
+    "surveyTemplates": "Voltar para modelos de pesquisa",
     "myRequests": "Voltar para minhas solicitações",
     "knowledgeBase": "Voltar para a base de conhecimento",
     "articles": "Voltar para artigos",

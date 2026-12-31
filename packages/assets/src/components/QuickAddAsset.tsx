@@ -760,7 +760,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
   };
 
   const quickAddAssetFooter = (
-    <div {...withDataAutomationId({ id: 'form-actions' })} className="flex justify-end space-x-2">
+    <div {...withDataAutomationId({ id: 'form-actions' })} className="flex justify-end space-x-toolbar">
       <Button {...withDataAutomationId({ id: 'cancel-button' })} type="button" variant="outline" onClick={handleClose}>
         {t('common.actions.cancel', { defaultValue: 'Cancel' })}
       </Button>
@@ -796,14 +796,14 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
       >
         <DialogContent>
           {hasAttemptedSubmit && validationErrors.length > 0 && (
-            <Alert variant="destructive" className="mb-4">
+            <Alert variant="destructive" className="mb-block">
               <AlertDescription>
-                <p className="font-medium mb-2">
+                <p className="font-medium mb-head">
                   {t('quickAddAsset.validation.requiredFields', {
                     defaultValue: 'Please fill in the required fields:'
                   })}
                 </p>
-                <ul className="list-disc list-inside space-y-1">
+                <ul className="list-disc list-inside space-y-fact">
                   {validationErrors.map((err, index) => (
                     <li key={index}>{err}</li>
                   ))}
@@ -813,12 +813,12 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
           )}
 
           {error && (
-            <Alert variant="destructive" className="mb-4" data-testid="quick-add-asset-error">
+            <Alert variant="destructive" className="mb-block" data-testid="quick-add-asset-error">
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
           
-          <form id="quick-add-asset-form" onSubmit={handleSubmit} className="space-y-4">
+          <form id="quick-add-asset-form" onSubmit={handleSubmit} className="space-y-field">
             {isMspOwned ? (
               <div>
                 <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
@@ -969,9 +969,9 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
             </div>
 
             <div {...withDataAutomationId({ id: 'asset-tag-container' })}>
-              <div className="mb-2 flex items-center justify-between gap-3">
+              <div className="mb-field flex items-center justify-between gap-toolbar">
                 <label className="block text-sm font-medium text-gray-700">{t('quickAddAsset.fields.assetTagRequired', { defaultValue: 'Asset tag *' })}</label>
-                <label className="flex items-center gap-2 text-xs text-[rgb(var(--color-text-600))]">
+                <label className="flex items-center gap-toolbar text-xs text-[rgb(var(--color-text-600))]">
                   <input id="quick-add-asset-auto-tag" type="checkbox" checked={automaticTag} onChange={(event) => setAutomaticTag(event.target.checked)} />
                   {t('quickAddAsset.fields.autoAssetTag', { defaultValue: 'Assign automatically' })}
                 </label>
@@ -1120,8 +1120,8 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
             </div>
 
             {formData.asset_type && (isBuiltinAssetTypeSlug(formData.asset_type) || (!selectedTypeEntry?.is_builtin && customTypeFields.length > 0)) && (
-              <div {...withDataAutomationId({ id: 'type-specific-details' })} className="border-t pt-4">
-                <h3 className="text-sm font-medium text-gray-700 mb-4">
+              <div {...withDataAutomationId({ id: 'type-specific-details' })} className="border-t pt-field">
+                <h3 className="text-sm font-medium text-gray-700 mb-head">
                   {t('quickAddAsset.sections.typeSpecificDetails', {
                     defaultValue: 'Type-specific details'
                   })}

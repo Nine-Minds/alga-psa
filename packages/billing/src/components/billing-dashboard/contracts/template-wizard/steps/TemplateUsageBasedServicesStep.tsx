@@ -127,7 +127,7 @@ export function TemplateUsageBasedServicesStep({
 
   return (
     <ReflectionContainer id="template-usage-services-step">
-      <div className="space-y-6">
+      <div className="space-y-field">
         <p className="text-xs text-[rgb(var(--color-text-400))]" data-automation-id="template-frequency-guidance">
           {t('templateBasics.help.billingFrequencyContractCadence', {
             defaultValue: "Applies when lines bill on the contract's own cadence.",
@@ -137,8 +137,8 @@ export function TemplateUsageBasedServicesStep({
           }) : null}
         </p>
 
-        <div className="mb-6">
-          <h3 className="text-lg font-semibold mb-2">
+        <div className="mb-block">
+          <h3 className="text-lg font-semibold mb-title">
             {t('templateUsage.heading', { defaultValue: 'Usage-based services' })}
           </h3>
           <p className="text-sm text-[rgb(var(--color-text-500))]">
@@ -149,7 +149,7 @@ export function TemplateUsageBasedServicesStep({
           </p>
         </div>
 
-        <div className="p-4 bg-accent-50 border border-accent-200 rounded-md mb-6">
+        <div className="p-tile bg-accent-50 border border-accent-200 rounded-md mb-block">
           <p className="text-sm text-accent-900">
             <strong>
               {t('templateUsage.info.title', { defaultValue: 'What are usage-based services?' })}
@@ -167,8 +167,8 @@ export function TemplateUsageBasedServicesStep({
           onRemoveService={handlePreviewRemoveService}
         />
 
-        <div className="space-y-4">
-          <Label className="flex items-center gap-2">
+        <div className="space-y-field">
+          <Label className="flex items-center gap-toolbar">
             <BarChart3 className="h-4 w-4" />
             {t('templateUsage.fields.services', { defaultValue: 'Services' })}
           </Label>
@@ -176,10 +176,10 @@ export function TemplateUsageBasedServicesStep({
           {(data.usage_services ?? []).map((service, index) => (
             <div
               key={index}
-              className="flex items-start gap-3 p-4 border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]"
+              className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]"
             >
-              <div className="flex-1 space-y-3">
-                <div className="space-y-2">
+              <div className="flex-1 space-y-field">
+                <div className="space-y-label">
                   <Label htmlFor={`template-usage-service-${index}`} className="text-sm">
                     {t('templateUsage.fields.serviceNumber', {
                       index: index + 1,
@@ -198,7 +198,7 @@ export function TemplateUsageBasedServicesStep({
                   />
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <Label htmlFor={`template-unit-${index}`} className="text-sm">
                     {t('templateUsage.fields.unitOfMeasureOptional', {
                       defaultValue: 'Unit of measure (optional)',
@@ -219,7 +219,7 @@ export function TemplateUsageBasedServicesStep({
                   </p>
                 </div>
 
-                <div className="space-y-3 pt-2 border-t border-dashed border-blue-100">
+                <div className="space-y-field pt-2 border-t border-dashed border-blue-100">
                   <SwitchWithLabel
                     label={t('templateUsage.fields.setBucketAllocation', {
                       defaultValue: 'Set bucket allocation',

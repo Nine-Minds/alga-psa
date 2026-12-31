@@ -103,28 +103,28 @@ export default function CoManagedClientSetup({ clientId, clientName, idPrefix, o
         <CardDescription>{t('coManaged.client.setupHint', {
           defaultValue: 'Enable co-managed IT from this client to reserve customer technicians and invite an administrator.' }) }</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-block">
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-      <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-        <fieldset disabled={busy} className="space-y-4">
-          <div className="space-y-2">
+      <form className="space-y-field" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+        <fieldset disabled={busy} className="space-y-field">
+          <div className="space-y-label">
             <Label htmlFor={`${idPrefix}-workspace-name`}>{t('coManaged.provisioning.workspace', { defaultValue: 'Workspace name' })}</Label>
             <Input id={`${idPrefix}-workspace-name`} required maxLength={200} value={form.workspaceName}
               onChange={(event) => setForm({ ...form, workspaceName: event.target.value })} />
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-2">
+          <div className="grid gap-field sm:grid-cols-2">
+            <div className="space-y-label">
               <Label htmlFor={`${idPrefix}-admin-name`}>{t('coManaged.provisioning.administratorName', { defaultValue: 'Administrator name' })}</Label>
               <Input id={`${idPrefix}-admin-name`} required maxLength={200} value={form.administratorName}
                 onChange={(event) => setForm({ ...form, administratorName: event.target.value })} />
             </div>
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor={`${idPrefix}-admin-email`}>{t('coManaged.provisioning.email', { defaultValue: 'Administrator email' })}</Label>
               <Input id={`${idPrefix}-admin-email`} required type="email" maxLength={254} value={form.administratorEmail}
                 onChange={(event) => setForm({ ...form, administratorEmail: event.target.value })} />
             </div>
           </div>
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor={`${idPrefix}-seats`}>{t('coManaged.provisioning.seats', { defaultValue: 'Technician seats' })}</Label>
             <NumericInput id={`${idPrefix}-seats`} required maxDecimals={0} min={1} max={Math.max(1, capacity?.available ?? 0)} value={form.seats}
               onChange={(seats) => setForm({ ...form, seats })} />

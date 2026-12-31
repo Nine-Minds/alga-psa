@@ -109,9 +109,9 @@ export function omissionText(omission: ClientServiceSummaryOmission, t: Translat
 
 function SectionCard({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-md border border-[rgb(var(--color-border-200))] p-4">
+    <div className="rounded-md border border-[rgb(var(--color-border-200))] p-tile">
       <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">{title}</h3>
-      <div className="mt-3">{children}</div>
+      <div className="mt-head">{children}</div>
     </div>
   );
 }
@@ -119,7 +119,7 @@ function SectionCard({ title, children }: { title: string; children: React.React
 function OmittedNotes({ omissions, t }: { omissions: ClientServiceSummaryOmission[]; t: TranslateFn }) {
   if (omissions.length === 0) return null;
   return (
-    <ul id="client-service-summary-omitted" className="space-y-1 rounded-md border border-dashed border-[rgb(var(--color-border-200))] p-3">
+    <ul id="client-service-summary-omitted" className="space-y-fact rounded-md border border-dashed border-[rgb(var(--color-border-200))] p-tile">
       {omissions.map((omission) => (
         <li key={`${omission.section}:${omission.reason}`} className="text-xs text-[rgb(var(--color-text-500))]">
           {omissionText(omission, t)}
@@ -245,9 +245,9 @@ function SummaryBody({
 
   return (
     <>
-      <div className="space-y-4">
+      <div className="space-y-block">
         {report.includedSections.includes('tickets') && report.tickets ? (
-          <div className="grid gap-3 md:grid-cols-3">
+          <div className="grid gap-block md:grid-cols-3">
             <MetricCard label={t('reportsPage.serviceSummary.metrics.ticketsOpened', { defaultValue: 'Tickets opened' })} value={report.tickets.openedInPeriod} />
             <MetricCard label={t('reportsPage.serviceSummary.metrics.ticketsClosed', { defaultValue: 'Tickets closed' })} value={report.tickets.closedInPeriod} />
             <MetricCard label={t('reportsPage.serviceSummary.metrics.ticketsOpenAtEnd', { defaultValue: 'Open at period end' })} value={report.tickets.openAtPeriodEnd} />
@@ -256,7 +256,7 @@ function SummaryBody({
 
         {report.includedSections.includes('sla') && report.sla ? (
           <SectionCard title={t('reportsPage.serviceSummary.sections.sla', { defaultValue: 'Service levels' })}>
-            <div className="grid gap-3 md:grid-cols-4">
+            <div className="grid gap-block md:grid-cols-4">
               <MetricCard
                 label={t('reportsPage.serviceSummary.metrics.responseMet', { defaultValue: 'Response met' })}
                 value={formatCompliance(report.sla.responseMet, report.sla.responseMissed, report.sla.responseRate)}
@@ -279,16 +279,16 @@ function SummaryBody({
 
         {report.includedSections.includes('hours') && report.hours ? (
           <SectionCard title={t('reportsPage.serviceSummary.sections.hours', { defaultValue: 'Work delivered' })}>
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid gap-block md:grid-cols-2">
               <MetricCard label={t('reportsPage.metrics.totalHours', { defaultValue: 'Total hours' })} value={formatHours(report.hours.totalHours)} />
               <MetricCard label={t('reportsPage.metrics.billableHours', { defaultValue: 'Billable hours' })} value={formatHours(report.hours.billableHours)} />
             </div>
-            <ul className="mt-3 space-y-1">
+            <ul className="mt-block space-y-fact">
               {report.hours.byService.length === 0 ? (
                 <li className="text-sm text-[rgb(var(--color-text-500))]">{emptyText}</li>
               ) : (
                 report.hours.byService.map((row) => (
-                  <li key={row.serviceId || 'unassigned'} className="flex justify-between gap-3 text-sm">
+                  <li key={row.serviceId || 'unassigned'} className="flex justify-between gap-block text-sm">
                     <span className="truncate text-[rgb(var(--color-text-700))]">{row.serviceName || noService}</span>
                     <span className="font-medium text-[rgb(var(--color-text-900))]">{formatHours(row.hours)}</span>
                   </li>
@@ -300,15 +300,15 @@ function SummaryBody({
 
         {report.includedSections.includes('buckets') && report.buckets ? (
           <SectionCard title={t('reportsPage.serviceSummary.sections.buckets', { defaultValue: 'Prepaid hours' })}>
-            {balanceCaption && <p className="mb-3 text-sm text-[rgb(var(--color-text-500))]">{balanceCaption}</p>}
+            {balanceCaption && <p className="mb-block text-sm text-[rgb(var(--color-text-500))]">{balanceCaption}</p>}
             {report.buckets.length === 0 ? (
               <p className="text-sm text-[rgb(var(--color-text-500))]">
                 {t('reportsPage.serviceSummary.empty.noBuckets', { defaultValue: 'This client has no prepaid hour pools.' })}
               </p>
             ) : (
-              <ul className="space-y-1">
+              <ul className="space-y-fact">
                 {report.buckets.map((row) => (
-                  <li key={row.bucketKey} className="flex justify-between gap-3 text-sm">
+                  <li key={row.bucketKey} className="flex justify-between gap-toolbar text-sm">
                     {bucketLabel(row)}
                     <span className="font-medium text-[rgb(var(--color-text-900))]">
                       {t('reportsPage.serviceSummary.bucketLine', {
@@ -328,17 +328,17 @@ function SummaryBody({
 
         {report.includedSections.includes('projects') && report.projects ? (
           <SectionCard title={t('reportsPage.serviceSummary.sections.projects', { defaultValue: 'Projects' })}>
-            <p className="mb-3 text-sm text-[rgb(var(--color-text-500))]">{completionCaption}</p>
-            <div className="grid gap-3 md:grid-cols-2">
+            <p className="mb-block text-sm text-[rgb(var(--color-text-500))]">{completionCaption}</p>
+            <div className="grid gap-block md:grid-cols-2">
               <MetricCard label={t('reportsPage.serviceSummary.metrics.projectsOpen', { defaultValue: 'Open projects' })} value={report.projects.open} />
               <MetricCard label={t('reportsPage.serviceSummary.metrics.projectsCompleted', { defaultValue: 'Projects completed in period' })} value={report.projects.completedInPeriod} />
             </div>
-            <ul className="mt-3 space-y-1">
+            <ul className="mt-block space-y-fact">
               {report.projects.rows.length === 0 ? (
                 <li className="text-sm text-[rgb(var(--color-text-500))]">{emptyText}</li>
               ) : (
                 report.projects.rows.map((row) => (
-                  <li key={row.projectId} className="flex justify-between gap-3 text-sm">
+                  <li key={row.projectId} className="flex justify-between gap-block text-sm">
                     <span className="truncate text-[rgb(var(--color-text-700))]">{row.projectName}</span>
                     <span className="text-[rgb(var(--color-text-500))]">{row.statusName || t('reportsPage.serviceSummary.table.noStatus', { defaultValue: 'No status' })}</span>
                   </li>
@@ -350,7 +350,7 @@ function SummaryBody({
 
         {report.includedSections.includes('csat') && report.csat ? (
           <SectionCard title={t('reportsPage.serviceSummary.sections.csat', { defaultValue: 'Satisfaction' })}>
-            <div className="grid gap-3 md:grid-cols-3">
+            <div className="grid gap-block md:grid-cols-3">
               <MetricCard label={t('reportsPage.serviceSummary.metrics.csatPeriod', { defaultValue: 'Satisfaction' })} value={formatRating(report.csat.periodAverage, dash)} />
               <MetricCard label={t('reportsPage.serviceSummary.metrics.csatResponses', { defaultValue: 'Responses' })} value={report.csat.responseCount} />
               <MetricCard label={t('reportsPage.serviceSummary.metrics.csatAllTime', { defaultValue: 'All-time average' })} value={formatRating(report.csat.allTimeAverage, dash)} />
@@ -497,7 +497,7 @@ export default function ClientServiceSummaryReport({
   useRegisterReportCsv(useMemo(() => report ? () => buildClientServiceSummaryCsv(report, 'msp', t, formatCalendarDate) : null, [report, t, formatCalendarDate]));
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-block">
       {fixedClientId ? null : (
         <div className="max-w-sm">
           {/* The picker's own action already narrows to the clients this user
@@ -551,8 +551,8 @@ export function ClientServiceSummaryTab({ clientId }: { clientId: string; client
   const onWindowLoaded = useCallback(() => undefined, []);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="space-y-block">
+      <div className="flex flex-wrap items-center gap-toolbar">
         {[7, 30, 90].map((days) => (
           <Button
             key={days}

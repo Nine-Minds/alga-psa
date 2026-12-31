@@ -296,6 +296,10 @@
         "title": "Korzystasz teraz z wersji bezpłatnej",
         "description": "Twoja subskrypcja Pro się zakończyła. Dane są zachowane, a funkcje Pro włączą się ponownie po wznowieniu subskrypcji.",
         "badge": "Wersja bezpłatna"
+      },
+      "storedLicenseWrongTenant": {
+        "title": "Zapisana licencja należy do innej rejestracji",
+        "description": "Okres próbny Pro trwa do {{date}}, ale zapisana licencja nie zacznie potem obowiązywać. Aby zachować Pro, aktywuj właściwą licencję przed końcem okresu próbnego."
       }
     },
     "trialCta": {
@@ -371,7 +375,20 @@
       "subscriptionEndingPaymentFailedNoDate": "Twoja subskrypcja Pro zakończyła się — płatność nie powiodła się.",
       "subscriptionEndedPaymentFailed": "Pro zakończyło się — płatność nie powiodła się. Twoje urządzenie korzysta z Essentials.",
       "resubscribeAt": "Wznów subskrypcję na {{url}}.",
-      "resubscribeToRestore": "Wznów subskrypcję, aby przywrócić Pro."
+      "resubscribeToRestore": "Wznów subskrypcję, aby przywrócić Pro.",
+      "claimCodeTenantMismatch": "Ten kod aktywacyjny należy do innej rejestracji, więc na tym urządzeniu nic nie zmieniono. W portalu licencji otwórz rejestrację tego urządzenia i wygeneruj tam kod aktywacyjny. Jeśli Pro kupiono w ramach innej rejestracji, skontaktuj się z pomocą techniczną Nine Minds, aby je przenieść.",
+      "installCodeNotActivation": "To jest kod instalacyjny, a nie kod aktywacyjny, więc nic nie zostało aktywowane. Po zakupie Pro pobierz kod aktywacyjny z portalu licencji i wprowadź go tutaj.",
+      "claimCodeSuperseded": "Ten kod aktywacyjny został zastąpiony nowszym. Użyj najnowszego kodu z portalu licencji.",
+      "claimCodeInvalid": "Nieprawidłowy kod aktywacyjny. Sprawdź kod i spróbuj ponownie.",
+      "claimCodeExpired": "Ten kod aktywacyjny wygasł. Poproś o nowy w portalu licencji.",
+      "claimCodeConsumed": "Ten kod aktywacyjny został już użyty.",
+      "claimCodeLicenseUnusable": "Usługa licencji zwróciła licencję, której nie można użyć na tym urządzeniu, więc nic nie zmieniono. Skontaktuj się z pomocą techniczną Nine Minds.",
+      "licenseServiceUnavailable": "Usługa licencji jest obecnie niedostępna. Spróbuj ponownie za chwilę.",
+      "claimCodeRejected": "Rejestracja nie powiodła się. Sprawdź kod aktywacyjny i spróbuj ponownie.",
+      "otherRegistrationEnded": "Zakończona subskrypcja Pro należy do innej rejestracji, a nie do tego urządzenia.",
+      "trialNotAffected": "Nie ma to wpływu na okres próbny Pro, który trwa do {{date}}.",
+      "activateCorrectLicense": "Aktywuj właściwą licencję, aby odblokować płatne funkcje.",
+      "licenseServiceUnreachable": "To urządzenie nie mogło połączyć się z usługą licencji. Sprawdź połączenie internetowe urządzenia i spróbuj ponownie."
     },
     "lapse": {
       "lapsedTitle": "Korzystasz teraz z wersji bezpłatnej. Wznów subskrypcję, aby przywrócić Pro.",

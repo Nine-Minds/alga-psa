@@ -93,7 +93,7 @@ export default function ClientPortalSettingsPage() {
         title={tProfile('clientSettings.title')}
         subtitle={tProfile('clientSettings.description')}
       >
-        <div className="flex items-center justify-center py-8">
+        <div className="flex items-center justify-center py-empty">
           <LoadingIndicator
             layout="stacked"
             text={tCommon('common.loading')}
