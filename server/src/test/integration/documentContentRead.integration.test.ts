@@ -48,6 +48,8 @@ vi.mock('@/lib/productAccess', async (importOriginal) => ({
   getTenantProduct: vi.fn(async () => 'psa'),
 }));
 vi.mock('../../lib/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+// The shared document authorization (documentAuthorization/ticketAccess) decides RBAC through this module; the fixture users hold no roles.
+vi.mock('@alga-psa/authorization/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
 vi.mock('../../lib/api/middleware/apiContextPermission', () => ({
   hasApiContextPermission: vi.fn(async (_ctx: unknown, resource: string, action: string) =>
     resource === 'ticket' && action === 'read' ? state.allowTicketRead : true,
