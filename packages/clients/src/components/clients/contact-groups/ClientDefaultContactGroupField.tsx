@@ -83,7 +83,7 @@ export default function ClientDefaultContactGroupField({
   if (!current && !error) return null;
 
   return (
-    <div id="client-default-contact-group" className="space-y-2">
+    <div id="client-default-contact-group" className="space-y-label">
       <label
         htmlFor="client-default-contact-group-select"
         className="text-sm text-[rgb(var(--color-text-700))] font-medium"
@@ -106,7 +106,7 @@ export default function ClientDefaultContactGroupField({
           onChange={(groupId) => void save(groupId)}
           disabled={!current.canManage || isSaving}
           emptyState={(
-            <div className="space-y-2">
+            <div className="space-y-head">
               <p className="text-sm text-[rgb(var(--color-text-500))]">{t('clientDetails.defaultContactGroup.empty')}</p>
               {onOpenGroupsTab && (
                 <Button

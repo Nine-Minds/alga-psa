@@ -70,8 +70,8 @@ export function AlgaPayMerchantSelectorCard({
 
   return (
     <Card id="algapay-merchant-selector-card">
-      <CardHeader className="p-4 pb-2">
-        <CardTitle className="flex items-center gap-2 text-sm font-semibold text-[rgb(var(--color-text-800))]">
+      <CardHeader className="pb-2">
+        <CardTitle className="flex items-center gap-toolbar text-sm font-semibold text-[rgb(var(--color-text-800))]">
           <Building2 className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-primary-500))]" />
           <span>
             {t('payments.merchants.title', { defaultValue: 'Default merchant' })}
@@ -85,11 +85,11 @@ export function AlgaPayMerchantSelectorCard({
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="p-4 pt-2 space-y-3">
+      <CardContent className="pt-2 space-y-block">
         {mappings.length === 1 ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
-            <div className="min-w-0 space-y-1">
-              <div className="flex items-center gap-2 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-toolbar rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
+            <div className="min-w-0 space-y-fact">
+              <div className="flex items-center gap-toolbar min-w-0">
                 <span className="text-sm font-medium text-[rgb(var(--color-text-800))] truncate">
                   {mappings[0].merchantDisplayName ||
                     t('payments.merchants.unnamedMerchant', { defaultValue: 'Connected merchant' })}
@@ -121,7 +121,7 @@ export function AlgaPayMerchantSelectorCard({
               aria-label={t('payments.merchants.selectorAriaLabel', {
                 defaultValue: 'Select default AlgaPay merchant',
               })}
-              className="space-y-2"
+              className="space-y-field"
             >
               {mappings.map((mapping, index) => {
                 const optionId = `algapay-merchant-option-${index}`;
@@ -132,7 +132,7 @@ export function AlgaPayMerchantSelectorCard({
                   <label
                     key={optionId}
                     htmlFor={optionId}
-                    className={`flex items-start justify-between gap-3 rounded-md border p-3 transition-colors ${
+                    className={`flex items-start justify-between gap-toolbar rounded-md border p-tile transition-colors ${
                       disabled
                         ? 'cursor-not-allowed border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] opacity-75'
                         : isSelected
@@ -140,7 +140,7 @@ export function AlgaPayMerchantSelectorCard({
                           : 'cursor-pointer border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] hover:border-[rgb(var(--color-border-300))]'
                     }`}
                   >
-                    <div className="flex items-start gap-2.5 min-w-0">
+                    <div className="flex items-start gap-toolbar min-w-0">
                       <input
                         id={optionId}
                         type="radio"
@@ -150,7 +150,7 @@ export function AlgaPayMerchantSelectorCard({
                         onChange={() => setSelectedMappingId(mapping.mappingId)}
                         className="mt-1 h-4 w-4 accent-[rgb(var(--color-primary-500))]"
                       />
-                      <div className="min-w-0 space-y-1">
+                      <div className="min-w-0 space-y-fact">
                         <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                           <span className="text-sm font-medium text-[rgb(var(--color-text-800))] truncate">
                             {mapping.merchantDisplayName ||

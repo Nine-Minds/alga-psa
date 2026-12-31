@@ -135,7 +135,7 @@ export function DialogShell({
       title={title}
       className="max-w-xl"
       footer={
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-toolbar">
           <Button id={`${id}-cancel`} type="button" variant="outline" onClick={onClose} disabled={busy}>
             {t('custody.actions.cancel', { defaultValue: 'Cancel' })}
           </Button>
@@ -146,7 +146,7 @@ export function DialogShell({
       }
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-block">
           {error ? (
             <div
               id={`${id}-error`}

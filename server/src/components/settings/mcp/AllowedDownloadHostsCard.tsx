@@ -250,7 +250,7 @@ export default function AllowedDownloadHostsCard() {
         title={t('mcpServer.downloadHosts.addTitle', { defaultValue: 'Add allowed download host' })}
       >
         <DialogContent>
-          <div className="space-y-3">
+          <div className="space-y-field">
             <div>
               <Label htmlFor="download-host-input">{t('mcpServer.downloadHosts.fields.host', { defaultValue: 'Host' })}</Label>
               <Input
@@ -259,7 +259,7 @@ export default function AllowedDownloadHostsCard() {
                 onChange={(e) => setHostInput(e.target.value)}
                 placeholder="acme-uploads.s3.us-east-1.amazonaws.com"
               />
-              <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+              <p className="mt-help text-xs text-[rgb(var(--color-text-500))]">
                 {t('mcpServer.downloadHosts.fields.hostHelp', {
                   defaultValue: 'A hostname, or *.example.com to allow every subdomain.',
                 })}

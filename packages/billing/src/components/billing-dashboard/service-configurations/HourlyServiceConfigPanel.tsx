@@ -164,13 +164,13 @@ export function HourlyServiceConfigPanel({
   ];
 
   return (
-    <Card className={`p-4 ${className}`}>
-      <div className="space-y-4">
+    <Card className={`p-card ${className}`}>
+      <div className="space-y-head">
         <h3 className="text-md font-medium">
           {t('hourlyConfig.title', { defaultValue: 'Hourly rate configuration' })}
         </h3>
-        <div className="grid gap-4">
-          <div className="grid grid-cols-2 gap-4">
+        <div className="grid gap-field">
+          <div className="grid grid-cols-2 gap-field">
             <div>
               <Label htmlFor="minimum-billable-time">
                 {t('hourlyConfig.fields.minimumBillableTime.label', {
@@ -187,9 +187,9 @@ export function HourlyServiceConfigPanel({
                 onChange={handleMinimumBillableTimeChange}
               />
               {validationErrors.minimumBillableTime ? (
-                <p className="text-sm text-red-500 mt-1">{validationErrors.minimumBillableTime}</p>
+                <p className="text-sm text-red-500 mt-help">{validationErrors.minimumBillableTime}</p>
               ) : (
-                <p className="text-sm text-muted-foreground mt-1">
+                <p className="text-sm text-muted-foreground mt-fact">
                   {t('hourlyConfig.fields.minimumBillableTime.help', {
                     defaultValue: 'Minimum time to bill (e.g., 15 minutes)',
                   })}
@@ -212,9 +212,9 @@ export function HourlyServiceConfigPanel({
                 onChange={handleRoundUpToNearestChange}
               />
               {validationErrors.roundUpToNearest ? (
-                <p className="text-sm text-red-500 mt-1">{validationErrors.roundUpToNearest}</p>
+                <p className="text-sm text-red-500 mt-help">{validationErrors.roundUpToNearest}</p>
               ) : (
-                <p className="text-sm text-muted-foreground mt-1">
+                <p className="text-sm text-muted-foreground mt-fact">
                   {t('hourlyConfig.fields.roundUpToNearest.help', {
                     defaultValue: 'Round time entries up to nearest increment',
                   })}
@@ -225,15 +225,15 @@ export function HourlyServiceConfigPanel({
 
           {/* User Type Rates Section */}
           {onUserTypeRatesChange && (
-            <div className="border p-3 rounded-md bg-muted">
-              <h4 className="font-medium mb-2">
+            <div className="border p-tile rounded-md bg-muted">
+              <h4 className="font-medium mb-head">
                 {t('hourlyConfig.userTypeRates.title', {
                   defaultValue: 'User type rates',
                 })}
               </h4>
               
               {userTypeRates.length > 0 && (
-                <div className="mb-3">
+                <div className="mb-block">
                   <div className="grid grid-cols-3 gap-2 font-medium text-sm mb-1">
                     <div>
                       {t('hourlyConfig.userTypeRates.headers.userType', {
@@ -258,7 +258,7 @@ export function HourlyServiceConfigPanel({
                         size="sm"
                         id={`remove-user-type-rate-${index}`}
                         disabled={disabled}
-                        className="text-red-600 hover:text-red-800 p-0 h-8 w-8"
+                        className="text-red-600 hover:text-red-800 p-0 h-control w-control"
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
@@ -267,7 +267,7 @@ export function HourlyServiceConfigPanel({
                 </div>
               )}
               
-              <div className="grid grid-cols-3 gap-2 items-end">
+              <div className="grid grid-cols-3 gap-field items-end">
                 <div>
                   <Label htmlFor="new-user-type">
                     {t('hourlyConfig.fields.newUserType.label', {
@@ -300,7 +300,7 @@ export function HourlyServiceConfigPanel({
                     onChange={(rate) => setNewUserTypeRate(rate === undefined ? undefined : Math.round(rate * 100))}
                   />
                   {validationErrors.newUserTypeRate && (
-                    <p className="text-sm text-red-500 mt-1">{validationErrors.newUserTypeRate}</p>
+                    <p className="text-sm text-red-500 mt-help">{validationErrors.newUserTypeRate}</p>
                   )}
                 </div>
                 <CreateButton

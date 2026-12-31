@@ -143,6 +143,7 @@ vi.mock('@alga-psa/ui/components/Alert', () => ({
   AlertDescription: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  DialogFooter: ({ children }: any) => <div>{children}</div>,
   Dialog: ({
     children,
     footer,

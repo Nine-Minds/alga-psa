@@ -13,19 +13,22 @@ interface Geometry {
   areaTop: number;
   areaHeight: number;
   cardPaddingBottom: number;
+  /** Bottom edge of a card that is taller than what is in it, as a page frame with `min-h-full` is. */
+  cardBottom?: number;
   containerTop: number;
   containerClientHeight: number;
   containerPaddingBottom: number;
 }
 
-function Harness({ enabled = true, minHeight = 320 }: { enabled?: boolean; minHeight?: number }) {
+function Harness({ enabled = true, minHeight = 320, footer = false }: { enabled?: boolean; minHeight?: number; footer?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const height = useFitToAvailableHeight(ref, { enabled, minHeight });
 
   return (
     <div id="scroll-container" style={{ overflowY: 'auto', paddingBottom: '24px' }}>
-      <div id="card">
+      <div id="card" style={{ paddingBottom: '24px' }}>
         <div id="designer-area" ref={ref} data-height={height === null ? '' : String(height)} />
+        {footer && <div id="footer" />}
       </div>
     </div>
   );
@@ -48,7 +51,7 @@ const stubGeometry = (geometry: Geometry) => {
       bottom: geometry.areaTop + geometry.areaHeight,
     } as DOMRect);
   card.getBoundingClientRect = () =>
-    ({ bottom: geometry.areaTop + geometry.areaHeight + geometry.cardPaddingBottom } as DOMRect);
+    ({ bottom: geometry.cardBottom ?? geometry.areaTop + geometry.areaHeight + geometry.cardPaddingBottom } as DOMRect);
 
   window.dispatchEvent(new Event('resize'));
 };
@@ -82,6 +85,31 @@ describe('useFitToAvailableHeight', () => {
     stubGeometry(window900(300));
 
     await waitFor(() => expect(measuredHeight()).toBe('432'));
+  });
+
+  it('grows into the room a page frame as tall as the window leaves free', async () => {
+    render(<Harness />);
+    stubGeometry({ ...window900(300), cardBottom: 876 });
+
+    await waitFor(() => expect(measuredHeight()).toBe('432'));
+  });
+
+  it('gives the same height while the page is scrolled', async () => {
+    render(<Harness />);
+    const scrolled = window900(300);
+    document.getElementById('scroll-container')!.scrollTop = 100;
+    stubGeometry({ ...scrolled, areaTop: scrolled.areaTop - 100 });
+
+    await waitFor(() => expect(measuredHeight()).toBe('432'));
+  });
+
+  it('leaves room for what stands under it', async () => {
+    render(<Harness footer />);
+    const footer = document.getElementById('footer') as HTMLElement;
+    footer.getBoundingClientRect = () => ({ bottom: 420 + 300 + 50 } as DOMRect);
+    stubGeometry(window900(300));
+
+    await waitFor(() => expect(measuredHeight()).toBe('382'));
   });
 
   it('never goes below the floor, leaving a very short window to scroll', async () => {

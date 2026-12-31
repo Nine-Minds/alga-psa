@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Calendar } from '@alga-psa/ui/components/Calendar';
@@ -67,12 +67,12 @@ export default function BulkSetDueDateDialog({
     >
       <DialogContent>
         {failed.length > 0 && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="mb-block">
             <AlertDescription>
               <p className="font-medium">
                 {t('bulk.dueDate.failedHeading', 'Due date could not be updated on the following tickets:')}
               </p>
-              <ul className="mt-2 space-y-1">
+              <ul className="mt-head space-y-fact">
                 {failed.map((error) => (
                   <li key={error.ticketId}>
                     <span className="font-medium">{error.label ?? error.ticketId}</span>: {error.message}
@@ -82,11 +82,11 @@ export default function BulkSetDueDateDialog({
             </AlertDescription>
           </Alert>
         )}
-        <div className="mb-3 text-sm text-gray-600">
+        <div className="mb-block text-sm text-gray-600">
           {t('bulk.dueDate.message', 'Set or clear the due date on {{count}} selected ticket(s).', { count: ticketCount })}
         </div>
-        <div className="mb-4 flex items-center gap-3">
-          <label className="inline-flex items-center gap-2 text-sm">
+        <div className="mb-head flex items-center gap-toolbar">
+          <label className="inline-flex items-center gap-toolbar text-sm">
             <input
               type="radio"
               name={`${idPrefix}-mode`}
@@ -96,7 +96,7 @@ export default function BulkSetDueDateDialog({
             />
             {t('bulk.dueDate.modeSet', 'Set to')}
           </label>
-          <label className="inline-flex items-center gap-2 text-sm">
+          <label className="inline-flex items-center gap-toolbar text-sm">
             <input
               type="radio"
               name={`${idPrefix}-mode`}
@@ -108,7 +108,7 @@ export default function BulkSetDueDateDialog({
           </label>
         </div>
         {mode === 'set' && (
-          <div className="mb-4 flex justify-center">
+          <div className="mb-head flex justify-center">
             <Calendar
               mode="single"
               selected={date}
@@ -117,7 +117,7 @@ export default function BulkSetDueDateDialog({
             />
           </div>
         )}
-        <div className="mb-4">
+        <div className="mb-block">
           <TicketNotificationSuppressionControl
             idPrefix={`${idPrefix}-notification-suppression`}
             value={notificationSuppression}
@@ -125,7 +125,7 @@ export default function BulkSetDueDateDialog({
             disabled={isSubmitting}
           />
         </div>
-        <div className="flex justify-end space-x-2">
+        <DialogFooter>
           <Button id={`${idPrefix}-cancel`} variant="ghost" onClick={onClose} disabled={isSubmitting}>
             {t('actions.cancel', 'Cancel')}
           </Button>
@@ -137,7 +137,7 @@ export default function BulkSetDueDateDialog({
                   defaultValue: ticketCount === 1 ? 'Update {{count}} ticket' : 'Update {{count}} tickets',
                 })}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

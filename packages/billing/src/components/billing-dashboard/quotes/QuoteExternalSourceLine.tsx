@@ -21,7 +21,7 @@ export const QuoteExternalSourceLine: React.FC<{ source: IQuoteExternalSource }>
   return (
     <section
       data-testid="quote-external-source"
-      className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border p-4 text-sm text-foreground"
+      className="flex flex-wrap items-center gap-x-block gap-y-1 rounded-lg border border-border p-tile text-sm text-foreground"
     >
       <span>
         {source.external_number

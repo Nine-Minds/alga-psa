@@ -431,7 +431,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
         }
       />
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(360px,0.9fr)_minmax(0,1.5fr)]">
+      <div className="grid gap-block xl:grid-cols-[minmax(360px,0.9fr)_minmax(0,1.5fr)]">
         <section className="min-w-0 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]" aria-label={t('kits.list.label', { defaultValue: 'Kit list' })}>
           <div className="border-b border-[rgb(var(--color-border-100))] px-list-x py-list-y">
             <ListFilterToolbar controller={list} />
@@ -516,7 +516,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                 <AlertDescription className="space-y-head">
                   <p>{detailError}</p>
                   <Button id="kits-detail-retry-button" variant="outline" size="sm" onClick={() => selectedKitId && loadDetail(selectedKitId)}>
-                    <RefreshCw className="mr-2 h-4 w-4" />
+                    <RefreshCw className="mr-toolbar h-4 w-4" />
                     {t('common.retry', { defaultValue: 'Retry' })}
                   </Button>
                 </AlertDescription>
@@ -556,7 +556,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                   )}
                   <Button id="kit-product-settings-link" variant="outline" size="sm" asChild>
                     <Link href="/msp/billing?tab=products">
-                      <ExternalLink className="mr-2 h-4 w-4" />
+                      <ExternalLink className="mr-toolbar h-4 w-4" />
                       {t('kits.actions.productSettings', { defaultValue: 'Open product settings' })}
                     </Link>
                   </Button>
@@ -839,7 +839,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
         onClose={closeCreateDialog}
         title={t('kits.create.title', { defaultValue: 'Create kit' })}
         footer={(
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button id="kit-create-cancel" variant="outline" onClick={closeCreateDialog}>
               {t('common.cancel', { defaultValue: 'Cancel' })}
             </Button>
@@ -849,7 +849,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
           </div>
         )}
       >
-        <div className="space-y-4">
+        <div className="space-y-field">
           {createError && (
             <Alert variant="destructive">
               <AlertDescription>{createError}</AlertDescription>
@@ -862,7 +862,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
               </AlertDescription>
             </Alert>
           )}
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid gap-field md:grid-cols-2">
             <Input
               id="kit-create-name"
               label={t('kits.create.fields.name', { defaultValue: 'Kit name' })}
@@ -885,7 +885,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
               required
             />
             <div>
-              <label className="mb-1 block text-sm font-medium">{t('kits.fields.unit', { defaultValue: 'Unit' })}</label>
+              <label className="mb-label block text-sm font-medium">{t('kits.fields.unit', { defaultValue: 'Unit' })}</label>
               <UnitOfMeasureInput
                 id="kit-create-unit-of-measure"
                 value={{ code: createDraft.unit_code, label: createDraft.unit_of_measure }}
@@ -923,7 +923,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                 onChange={(value) => setCreateDraft((prev) => ({ ...prev, fixed_price: numberToText(value) }))}
               />
             ) : (
-              <div className="rounded-md bg-[rgb(var(--color-border-50))] p-3 text-sm text-[rgb(var(--color-text-600))]">
+              <div className="rounded-md bg-[rgb(var(--color-border-50))] p-tile text-sm text-[rgb(var(--color-text-600))]">
                 {t('kits.pricing.createSumHint', { defaultValue: 'Price will be calculated after components are added.' })}
               </div>
             )}
@@ -952,7 +952,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-md border border-[rgb(var(--color-border-100))] bg-[rgb(var(--color-border-50))] p-3">
+    <div className="rounded-md border border-[rgb(var(--color-border-100))] bg-[rgb(var(--color-border-50))] p-tile">
       <p className="text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">{label}</p>
       <p className="mt-1 truncate font-mono text-base font-semibold text-[rgb(var(--color-text-900))]">{value}</p>
     </div>
@@ -961,8 +961,8 @@ function Metric({ label, value }: { label: string; value: string }) {
 
 function Panel({ title, icon, children }: { title: string; icon: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="rounded-lg border border-[rgb(var(--color-border-200))] p-4">
-      <div className="mb-3 flex items-center gap-2">
+    <section className="rounded-lg border border-[rgb(var(--color-border-200))] p-tile">
+      <div className="mb-head flex items-center gap-toolbar">
         <span className="text-[rgb(var(--color-primary-500))]">{icon}</span>
         <h3 className="text-sm font-semibold text-[rgb(var(--color-text-800))]">{title}</h3>
       </div>
@@ -973,9 +973,9 @@ function Panel({ title, icon, children }: { title: string; icon: React.ReactNode
 
 function BehaviorFact({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-md bg-[rgb(var(--color-border-50))] p-3">
+    <div className="rounded-md bg-[rgb(var(--color-border-50))] p-tile">
       <p className="text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">{label}</p>
-      <p className="mt-1 text-sm font-medium text-[rgb(var(--color-text-800))]">{value}</p>
+      <p className="mt-label text-sm font-medium text-[rgb(var(--color-text-800))]">{value}</p>
     </div>
   );
 }

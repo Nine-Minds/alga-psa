@@ -259,9 +259,9 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
   return (
     <div
       id={`workflow-step-compose-text-${stepId}`}
-      className="mt-4 space-y-4 rounded-md border border-gray-200 bg-gray-50/60 p-4"
+      className="mt-field space-y-field rounded-md border border-gray-200 bg-gray-50/60 p-tile"
     >
-      <div className="flex flex-col items-start gap-3">
+      <div className="flex flex-col items-start gap-field">
         <div>
           <div className="text-sm font-semibold text-gray-800">
             {t('composeText.heading', { defaultValue: 'Compose text outputs' })}
@@ -282,8 +282,8 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
         />
       </div>
 
-      <div className="space-y-4">
-        <Card className="space-y-2 border border-gray-200 bg-white p-3">
+      <div className="space-y-field">
+        <Card className="space-y-board-card border border-gray-200 bg-white p-tile">
           {outputs.map((output, index) => {
             const outputErrors = findOutputErrors(output.id, validationErrors);
             const isSelected = selectedOutput?.id === output.id;
@@ -305,7 +305,7 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                   }
                 }}
               >
-                <div className="flex items-start justify-between gap-2">
+                <div className="flex items-start justify-between gap-toolbar">
                   <div className="min-w-0">
                     <div className="truncate text-sm font-medium text-gray-800">
                       {output.label.trim() || t('composeText.untitled', { defaultValue: 'Untitled output' })}
@@ -363,7 +363,7 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                   </div>
                 </div>
                 {(outputErrors.label.length > 0 || outputErrors.stableKey.length > 0) && (
-                  <div className="mt-2 space-y-1 text-[11px] text-red-600">
+                  <div className="mt-head space-y-fact text-[11px] text-red-600">
                     {[...outputErrors.label, ...outputErrors.stableKey].map((error, errorIndex) => (
                       <div key={`${output.id}-error-${errorIndex}`}>{error.message}</div>
                     ))}
@@ -375,8 +375,8 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
         </Card>
 
         {selectedOutput && (
-          <div className="space-y-4">
-            <div className="space-y-4">
+          <div className="space-y-field">
+            <div className="space-y-field">
               <Input
                 id={`${stepId}-compose-text-label`}
                 label={t('composeText.outputLabel', { defaultValue: 'Output label' })}
@@ -405,7 +405,7 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                     }));
                   }}
                 />
-                <div className="flex flex-col items-start gap-2 text-xs text-gray-500">
+                <div className="flex flex-col items-start gap-head text-xs text-gray-500">
                   <span>
                     {isValidComposeTextStableKey(selectedOutput.stableKey)
                       ? t('composeText.keyHintSafe', { defaultValue: 'Downstream-safe key' })
@@ -436,9 +436,9 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
             </div>
 
             {(selectedOutputErrors.label.length > 0 || selectedOutputErrors.stableKey.length > 0) && (
-              <Card className="border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+              <Card className="border border-red-200 bg-red-50 p-tile text-xs text-red-700">
                 <div className="font-semibold">{t('composeText.validationHeading', { defaultValue: 'Validation' })}</div>
-                <ul className="mt-1 space-y-1">
+                <ul className="mt-fact space-y-fact">
                   {[...selectedOutputErrors.label, ...selectedOutputErrors.stableKey].map((error, index) => (
                     <li key={`${selectedOutput.id}-selected-error-${index}`}>{error.message}</li>
                   ))}
@@ -446,8 +446,8 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
               </Card>
             )}
 
-            <Card className="border border-gray-200 bg-white p-3">
-              <div className="flex flex-col items-start gap-3">
+            <Card className="border border-gray-200 bg-white p-tile">
+              <div className="flex flex-col items-start gap-field">
                 <div>
                   <div className="text-xs font-semibold text-gray-700">
                     {t('composeText.downstreamPathLabel', { defaultValue: 'Downstream reference path' })}
@@ -474,8 +474,8 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
               </div>
             </Card>
 
-            <Card className="space-y-3 border border-gray-200 bg-white p-3">
-              <div className="flex flex-col items-start gap-3">
+            <Card className="space-y-field border border-gray-200 bg-white p-tile">
+              <div className="flex flex-col items-start gap-field">
                 <div>
                   <div className="text-xs font-semibold text-gray-700">
                     {t('composeText.contentHeading', { defaultValue: 'Compose content' })}
@@ -499,8 +499,8 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
               </div>
 
               {showReferencePicker && (
-                <div className="rounded-md border border-gray-200 bg-gray-50 p-3">
-                  <div className="mb-2 text-xs font-semibold text-gray-700">
+                <div className="rounded-md border border-gray-200 bg-gray-50 p-tile">
+                  <div className="mb-head text-xs font-semibold text-gray-700">
                     {t('composeText.insertReferenceHeading', { defaultValue: 'Insert workflow reference' })}
                   </div>
                   <ReferenceScopeSelector

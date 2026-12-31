@@ -5,7 +5,7 @@ import { AutomationProps } from "../ui-reflection/types"
 import { AlertCircle, AlertTriangle, Bell, CheckCircle2, Info } from "lucide-react"
 
 const alertVariants = cva(
-  "relative w-full rounded-lg border p-4 shadow-sm [&>svg~*]:pl-7 [&>svg+div]:translate-y-[-3px] [&>svg]:absolute [&>svg]:left-4 [&>svg]:top-4 [&>svg]:text-foreground",
+  "relative w-full rounded-lg border p-tile shadow-sm [&>svg~*]:pl-7 [&>svg+div]:translate-y-[-3px] [&>svg]:absolute [&>svg]:left-4 [&>svg]:top-3 [&>svg]:text-foreground",
   {
     variants: {
       variant: {

@@ -25,7 +25,7 @@ export default function SpendByBillingProfileReport({ range, context, onContextC
   const [clientId, setClientId] = useState<string | null>(context?.clientId ?? null);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-field">
       <div className="max-w-sm">
         <Label htmlFor="reports-spend-client">
           {t('reportsPage.spendByBillingProfile.client', { defaultValue: 'Client' })}

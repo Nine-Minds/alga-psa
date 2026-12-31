@@ -120,19 +120,19 @@ const ClientZeroDollarInvoiceSettings: React.FC<ClientZeroDollarInvoiceSettingsP
   ];
 
   return (
-    <div className="mt-6">
+    <div className="mt-block">
       <div>
-        <div className="text-base mb-4 font-medium text-[rgb(var(--color-text-900))]">
+        <div className="text-base mb-block font-medium text-[rgb(var(--color-text-900))]">
           {t('clientZeroDollarInvoiceSettings.title', { defaultValue: 'Zero-dollar invoice settings' })}
         </div>
-        <div className="space-y-4">
-          <div className="flex items-center space-x-2">
+        <div className="space-y-field">
+          <div className="flex items-center space-x-toolbar">
             <Switch
               id="use-default"
               checked={useDefault}
               onCheckedChange={handleUseDefaultChange}
             />
-            <div className="space-y-1">
+            <div className="space-y-label">
               <Label htmlFor="use-default">{t('clientZeroDollarInvoiceSettings.useDefault', { defaultValue: 'Use default settings' })}</Label>
               <p className="text-sm text-muted-foreground">
                 {t('clientZeroDollarInvoiceSettings.useDefaultHelp', { defaultValue: 'Use the system-wide default settings for zero-dollar invoices' })}
@@ -141,7 +141,7 @@ const ClientZeroDollarInvoiceSettings: React.FC<ClientZeroDollarInvoiceSettingsP
           </div>
 
           <div className={useDefault ? 'opacity-50 pointer-events-none' : ''}>
-            <div className="space-y-2">
+            <div className="space-y-help">
               <CustomSelect
                 id="zero-dollar-invoice-handling"
                 options={handlingOptions}
@@ -156,14 +156,14 @@ const ClientZeroDollarInvoiceSettings: React.FC<ClientZeroDollarInvoiceSettingsP
               </p>
             </div>
 
-            <div className="flex items-center space-x-2 mt-4">
+            <div className="flex items-center space-x-toolbar mt-field">
               <Switch
                 id="suppress"
                 checked={settings?.suppressZeroDollarInvoices || false}
                 onCheckedChange={handleSuppressionChange}
                 disabled={useDefault}
               />
-              <div className="space-y-1">
+              <div className="space-y-label">
                 <Label htmlFor="suppress">{t('clientZeroDollarInvoiceSettings.suppressEmptyInvoices', { defaultValue: 'Suppress empty invoices' })}</Label>
                 <p className="text-sm text-muted-foreground">
                   {t('clientZeroDollarInvoiceSettings.suppressEmptyHelp', { defaultValue: 'Skip creation of invoices with no line items' })}

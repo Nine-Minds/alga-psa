@@ -657,7 +657,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
   if (loading && !queue) {
     return (
       <Card id="marketplace-billing-issues-loading">
-        <CardContent className="py-8">
+        <CardContent className="p-empty">
           <div className="flex flex-col items-center justify-center gap-2">
             <Spinner size="md" />
             <span className="text-sm text-muted-foreground">
@@ -686,7 +686,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
           onClick={() => void loadQueue()}
           disabled={loading}
         >
-          <RefreshCw className="mr-2 h-4 w-4" />
+          <RefreshCw className="mr-toolbar h-4 w-4" />
           {t('marketplaceIssues.actions.refresh', { defaultValue: 'Refresh' })}
         </Button>
       </PageHeaderActions>
@@ -1480,7 +1480,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
         }
         className="max-w-lg"
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="marketplace-reason-cancel-button"
               type="button"
@@ -1513,7 +1513,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
         }
       >
         <DialogContent>
-          <form id="marketplace-reason-form" onSubmit={handleSubmitReason} className="mt-2 space-y-4">
+          <form id="marketplace-reason-form" onSubmit={handleSubmitReason} className="space-y-field">
             {reasonDialog?.mode === 'acknowledge' && (
               <Alert id="marketplace-acknowledge-hold-warning">
                 <AlertDescription>
@@ -1523,7 +1523,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                 </AlertDescription>
               </Alert>
             )}
-            <div className="space-y-1.5">
+            <div className="space-y-label">
               <Label htmlFor="marketplace-reason-textarea">
                 {t('marketplaceIssues.reasonDialog.reasonLabel', { defaultValue: 'Reason (required)' })}
               </Label>
@@ -1572,7 +1572,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
         }
         className="max-w-lg"
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="marketplace-map-cancel-button"
               type="button"
@@ -1601,11 +1601,11 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
         }
       >
         <DialogContent>
-          <form id="marketplace-map-form" onSubmit={handleSubmitMap} className="mt-2 space-y-4">
+          <form id="marketplace-map-form" onSubmit={handleSubmitMap} className="space-y-field">
             {(mapDialog?.review ||
               (!mapDialog?.issue?.supplierOfferId &&
                 mapDialog?.issue?.subjectFamily === 'subscription_term')) && (
-              <div className="space-y-1.5">
+              <div className="space-y-label">
                 <Label htmlFor="marketplace-map-target-kind">
                   {t('marketplaceIssues.mapDialog.targetTypeLabel', {
                     defaultValue: 'Mapping target type',
@@ -1658,7 +1658,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
             )}
 
             {mapTargetKind !== 'shared_pool' && (
-              <div className="space-y-1.5">
+              <div className="space-y-label">
                 <Label htmlFor="marketplace-map-target-select">
                   {mapTargetKind === 'client'
                     ? t('marketplaceIssues.mapDialog.targetClient', { defaultValue: 'Target client' })
@@ -1703,7 +1703,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
               </div>
             )}
 
-            <div className="space-y-1.5">
+            <div className="space-y-label">
               <Label htmlFor="marketplace-map-note-textarea">
                 {t('marketplaceIssues.mapDialog.noteLabel', {
                   defaultValue: 'Resolution note (optional)',

@@ -32,10 +32,10 @@ export function MarketingAccessBoundary({
       );
 
   return (
-    <div className="container mx-auto p-6" data-testid="marketing-access-boundary">
+    <div data-testid="marketing-access-boundary">
       <Card>
         <CardHeader>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             {disabled ? <Lock className="h-5 w-5" /> : <EyeOff className="h-5 w-5" />}
             <CardTitle>{title}</CardTitle>
           </div>

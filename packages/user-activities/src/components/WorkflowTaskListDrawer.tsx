@@ -107,7 +107,7 @@ export function WorkflowTaskListDrawer({ onSelectTask }: WorkflowTaskListDrawerP
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-block">
       <ListFilterToolbar
         controller={list}
         end={(
@@ -131,9 +131,9 @@ export function WorkflowTaskListDrawer({ onSelectTask }: WorkflowTaskListDrawerP
               onClick={handleToggleSortDirection}
             >
               {sortDirection === 'asc' ? (
-                <SortAsc className="h-4 w-4 mr-2" />
+                <SortAsc className="h-4 w-4 mr-toolbar" />
               ) : (
-                <SortDesc className="h-4 w-4 mr-2" />
+                <SortDesc className="h-4 w-4 mr-toolbar" />
               )}
               {sortDirection === 'asc'
                 ? t('sections.workflowTasks.listDrawer.ascending', { defaultValue: 'Ascending' })

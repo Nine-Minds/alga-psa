@@ -393,9 +393,9 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center space-y-4">
+        <div className="text-center space-y-block">
           <Spinner size="lg" />
-          <div className="space-y-1">
+          <div className="space-y-fact">
             <p className="text-lg font-medium text-gray-900 dark:text-[rgb(var(--color-text-900))]">{t('clientTabs.assets.loading', { defaultValue: 'Loading assets...' })}</p>
             <p className="text-sm text-gray-500 dark:text-[rgb(var(--color-text-500))]">{t('clientTabs.assets.loadingHint', { defaultValue: 'Please wait while we fetch your data' })}</p>
           </div>
@@ -407,7 +407,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
   if (loadError) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center space-y-4">
+        <div className="text-center space-y-field">
           <AlertTriangle className="h-8 w-8 text-red-500 mx-auto" />
           <p className="text-sm text-gray-700 dark:text-[rgb(var(--color-text-700))]">
             {t('clientTabs.assets.loadError', { defaultValue: 'Unable to load assets right now.' })}
@@ -430,13 +430,13 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
         : 'bad';
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-block">
       {/* One BentoTile with the shared stat treatment, matching the asset detail
           hero and the client command centre. The previous cards were bespoke —
           per-card gradients, decorative blur circles, ring shadows and hover
           scaling — and matched nothing else in the app. */}
       <BentoTile id="client-assets-summary">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-block">
           <BentoStat
             value={summary?.total_assets ?? 0}
             label={t('clientTabs.assets.summary.totalAssets', { defaultValue: 'Total assets' })}
@@ -465,7 +465,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
       </BentoTile>
 
       {/* Actions and Filters - Improved layout */}
-      <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
+      <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
         <ListFilterToolbar
           controller={list}
           end={
@@ -490,11 +490,11 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
 
       {/* Assets Table - Enhanced container */}
       <ListCard className="overflow-hidden border border-[rgb(var(--color-border-200))] shadow-none">
-        <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-gray-100 dark:border-[rgb(var(--color-border-200))]" data-list-toolbar>
+        <div className="flex items-center justify-between gap-field px-tile-x py-list-row border-b border-gray-100 dark:border-[rgb(var(--color-border-200))]" data-list-toolbar>
           <h2 className="text-lg font-semibold text-gray-900 dark:text-[rgb(var(--color-text-900))]">{t('clientTabs.assets.inventory.title', { defaultValue: 'Assets' })}</h2>
           {/* F074: Assets | Groups. Groups are a different unit of the same
               inventory, not a filter over it, so they get their own view. */}
-          <div id="client-assets-view-toggle" className="flex items-center gap-2">
+          <div id="client-assets-view-toggle" className="flex items-center gap-toolbar">
             <ViewSwitcher
               currentView={view}
               onChange={setView}
@@ -569,7 +569,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
         title={t('clientTabs.assets.groups.newGroup', { defaultValue: 'New group' })}
         className="max-w-md"
         footer={(
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button id="client-assets-new-group-cancel" variant="secondary" onClick={() => setIsNewGroupOpen(false)}>
               {t('common.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
@@ -592,7 +592,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
         )}
       >
         <DialogContent>
-          <div className="space-y-3">
+          <div className="space-y-field">
             <label className="block text-sm font-medium" htmlFor="client-assets-new-group-name">
               {t('clientTabs.assets.groups.name', { defaultValue: 'Name' })}
               <Input
@@ -613,7 +613,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
                   { value: 'bundle', label: t('clientTabs.assets.groups.kinds.bundle', { defaultValue: 'Bundle' }) },
                   { value: 'shared_workspace', label: t('clientTabs.assets.groups.kinds.shared_workspace', { defaultValue: 'Shared workspace' }) },
                 ]}
-                className="mt-1"
+                className="mt-label"
               />
             </div>
           </div>

@@ -89,14 +89,14 @@ function PreviewGroup({ title, rows }: { title: string; rows: QboItemImportPrevi
     return String(value);
   };
   return (
-    <div className="space-y-2">
+    <div className="space-y-head">
       <p className="text-sm font-medium text-foreground">
         {title} <span className="text-muted-foreground">({rows.length})</span>
       </p>
       <div className="rounded-md border divide-y">
         {rows.map((row) => (
           <div key={row.qboItemId} className="p-2 text-sm space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-toolbar">
               <span className="font-medium">{row.qboName}</span>
               <span className="text-xs text-muted-foreground">{typeLabels[row.qboType] ?? row.qboType}</span>
               <RowFlags flags={row.flags} />
@@ -216,7 +216,7 @@ export function QboItemImportStep() {
     preview?.rows.filter((row) => row.action === action) ?? [];
 
   return (
-    <div id="qbo-item-import-step" className="space-y-4">
+    <div id="qbo-item-import-step" className="space-y-block">
       <p className="text-sm text-muted-foreground">
         {t('integrations.qbo.itemImport.description', {
           defaultValue:
@@ -317,7 +317,7 @@ export function QboItemImportStep() {
       )}
 
       {preview && (
-        <div id="qbo-item-import-preview-panel" className="space-y-4">
+        <div id="qbo-item-import-preview-panel" className="space-y-field">
           <p className="text-sm">
             {t('integrations.qbo.itemImport.preview.summary', {
               total: preview.totalQboItems,

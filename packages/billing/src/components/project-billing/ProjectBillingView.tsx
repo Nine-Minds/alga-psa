@@ -72,7 +72,7 @@ export default function ProjectBillingView({
 
   if (loading || !overview) {
     return (
-      <div className="flex items-center justify-center gap-2 py-16 text-sm text-[rgb(var(--color-text-500))]">
+      <div className="flex items-center justify-center gap-toolbar py-empty text-sm text-[rgb(var(--color-text-500))]">
         <Loader2 className="h-4 w-4 animate-spin" />
         {t('billing.loading', 'Loading billing...')}
       </div>
@@ -125,7 +125,7 @@ export default function ProjectBillingView({
   };
 
   return (
-    <div className="flex flex-col gap-3.5 pb-4">
+    <div className="flex flex-col gap-field pb-block">
       {config.invoice_mode === 'standalone' && canManage && (
         <div className="flex justify-end">
           <Button
@@ -193,7 +193,7 @@ export default function ProjectBillingView({
         canManage={canManage}
       />
 
-      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-block lg:grid-cols-2">
         <BudgetVsActualCard
           config={config}
           rollup={rollup}
@@ -311,7 +311,7 @@ function TermsDialog({
       footer={footer}
     >
       <DialogContent>
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-field">
           <div>
             <Label htmlFor="billing-terms-total">
               {t('billing.setup.total', 'Total price')} ({resolvedCurrency})

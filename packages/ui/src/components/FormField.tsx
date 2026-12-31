@@ -137,7 +137,7 @@ export function FormField({
   return (
     <div ref={boxRef} className={cn('min-w-0', className)} data-form-field {...focusProps}>
       {layout === 'inline' ? (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           {controlBox}
           {labelRow}
         </div>

@@ -246,7 +246,7 @@ function IncomingCallSurface({ tenant, userId }: { tenant: string; userId: strin
 
   return (
     <>
-      <div className="pointer-events-none fixed bottom-4 right-4 z-[1000000] flex flex-col items-end gap-2">
+      <div className="pointer-events-none fixed bottom-4 right-4 z-[1000000] flex flex-col items-end gap-board-card">
         {incomingCalls.map((entry, index) => (
           <IncomingCallCard
             key={entry.key}

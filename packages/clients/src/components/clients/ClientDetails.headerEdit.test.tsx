@@ -252,6 +252,7 @@ vi.mock('@alga-psa/ui/components/Dialog', () => ({
 
 vi.mock('@alga-psa/ui/components/Drawer', () => ({
   DrawerFooter: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  DrawerHeader: ({ title, back, media, badges, actions }: any) => <div>{back}{media}{title}{badges}{actions}</div>,
 }));
 
 vi.mock('@alga-psa/ui/components/TimezonePicker', () => ({ __esModule: true, default: () => null }));
@@ -435,7 +436,6 @@ describe('ClientDetails header edit button and client:update gating', () => {
     expect(backLink.closest('[data-print-hide]')!.parentElement).toContainElement(
       screen.getByRole('heading', { name: 'Acme Corp' }),
     );
-    expect(topStrip?.className).toContain('mr-8');
 
     const toolbar = container.querySelector('[data-client-header-actions]');
     expect(toolbar).not.toContainElement(openInNewTabButton);

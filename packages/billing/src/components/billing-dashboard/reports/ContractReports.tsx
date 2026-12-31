@@ -513,7 +513,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
       kind: 'status',
       keep: 6,
       render: (value: number) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <div className="flex-1 bg-[rgb(var(--color-border-200))] rounded-full h-2 min-w-12">
             <div
               className={`h-2 rounded-full ${value > 100 ? 'bg-destructive' : value > 80 ? 'bg-warning' : 'bg-success'}`}
@@ -669,15 +669,15 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
   // Show loading state
   if (isLoading) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-block">
         <div className="space-y-2">
           <Skeleton className="h-7 w-56" />
           <Skeleton className="h-4 w-72" />
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-block">
           {Array.from({ length: 4 }).map((_, index) => (
-            <Card key={`summary-skeleton-${index}`} className="p-4">
+            <Card key={`summary-skeleton-${index}`} className="p-card">
               <div className="space-y-2">
                 <Skeleton className="h-4 w-32" />
                 <Skeleton className="h-6 w-24" />
@@ -687,23 +687,23 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
           ))}
         </div>
 
-        <Card className="p-6">
-          <div className="flex items-center gap-2 mb-4">
+        <Card className="p-card">
+          <div className="flex items-center gap-toolbar mb-head">
             <Skeleton className="h-5 w-5 rounded-full" />
             <Skeleton className="h-5 w-48" />
           </div>
 
-          <div className="mb-4">
+          <div className="mb-block">
             <Skeleton className="h-4 w-64" />
           </div>
 
-          <div className="flex gap-2 mb-4">
+          <div className="flex gap-toolbar mb-head">
             {Array.from({ length: 4 }).map((_, index) => (
               <Skeleton key={`tab-pill-${index}`} className="h-8 w-28 rounded-full" />
             ))}
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-block">
             {Array.from({ length: 6 }).map((_, index) => (
               <Skeleton key={`table-row-${index}`} className="h-4 w-full rounded" />
             ))}
@@ -718,10 +718,10 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
   // cases where only it is refused.
   if (noAccess) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-block">
         {hosted ? null : (
         <div>
-          <h2 className="text-2xl font-bold mb-2">
+          <h2 className="text-2xl font-bold mb-title">
             {t('contractReports.title', { defaultValue: 'Contract reports' })}
           </h2>
           <p className="text-muted-foreground text-sm">
@@ -742,10 +742,10 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
   // Show error state
   if (error) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-block">
         {hosted ? null : (
         <div>
-          <h2 className="text-2xl font-bold mb-2">
+          <h2 className="text-2xl font-bold mb-title">
             {t('contractReports.title', { defaultValue: 'Contract reports' })}
           </h2>
           <p className="text-muted-foreground text-sm">
@@ -758,7 +758,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
 
         <Alert variant="destructive">
           <AlertDescription>
-            <p className="font-semibold mb-1">
+            <p className="font-semibold mb-title">
               {t('contractReports.errors.loadingTitle', { defaultValue: 'Error loading reports' })}
             </p>
             <p>{error}</p>
@@ -769,11 +769,11 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-block">
       {hosted ? null : (
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-toolbar sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 className="text-2xl font-bold mb-2">
+          <h2 className="text-2xl font-bold mb-title">
             {t('contractReports.title', { defaultValue: 'Contract reports' })}
           </h2>
           <p className="text-muted-foreground text-sm">
@@ -790,9 +790,9 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
       )}
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-        <Card className="p-4">
-          <div className="flex items-center gap-2 mb-2">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-block">
+        <Card className="p-card">
+          <div className="flex items-center gap-toolbar mb-head">
             <Coins className="h-5 w-5 text-green-600" />
             <h3 className="font-semibold">
               {t('contractReports.summary.totalMRR.title', { defaultValue: 'Fixed MRR' })}
@@ -811,11 +811,11 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
               {currencyAmountsLabel(summary?.fixedMrrByCurrency)}
             </p>
           )}
-          <p className="text-xs text-muted-foreground mt-1">
+          <p className="text-xs text-muted-foreground mt-title">
             {t('contractReports.summary.totalMRR.subtitle', { defaultValue: 'Fixed monthly recurring revenue of active contracts' })}
           </p>
           {(summary?.variableUsageContractCount ?? 0) > 0 && (
-            <p className="text-xs text-muted-foreground mt-1" data-testid="mrr-variable-usage-note">
+            <p className="text-xs text-muted-foreground mt-fact" data-testid="mrr-variable-usage-note">
               {t('contractReports.summary.totalMRR.variableUsageNote', {
                 count: summary?.variableUsageContractCount ?? 0,
                 defaultValue: '{{count}} active contracts also bill variable usage (not included)',
@@ -824,8 +824,8 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
           )}
         </Card>
 
-        <Card className="p-4">
-          <div className="flex items-center gap-2 mb-2">
+        <Card className="p-card">
+          <div className="flex items-center gap-toolbar mb-head">
             <TrendingUp className="h-5 w-5 text-blue-600" />
             <h3 className="font-semibold">
               {t('contractReports.summary.ytdRevenue.title', { defaultValue: 'YTD revenue' })}
@@ -844,33 +844,33 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
               {currencyAmountsLabel(summary?.ytdRevenueByCurrency)}
             </p>
           )}
-          <p className="text-xs text-muted-foreground mt-1">
+          <p className="text-xs text-muted-foreground mt-title">
             {t('contractReports.summary.ytdRevenue.subtitle', { defaultValue: 'Year to date by billed service period' })}
           </p>
         </Card>
 
-        <Card className="p-4">
-          <div className="flex items-center gap-2 mb-2">
+        <Card className="p-card">
+          <div className="flex items-center gap-toolbar mb-head">
             <Building2 className="h-5 w-5 text-purple-600" />
             <h3 className="font-semibold">
               {t('contractReports.summary.activeContracts.title', { defaultValue: 'Active contracts' })}
             </h3>
           </div>
           <p className="text-2xl font-bold text-purple-600">{summary?.activeContractCount ?? 0}</p>
-          <p className="text-xs text-muted-foreground mt-1">
+          <p className="text-xs text-muted-foreground mt-title">
             {t('contractReports.summary.activeContracts.subtitle', { defaultValue: 'Active assignments' })}
           </p>
         </Card>
 
-        <Card className="p-4">
-          <div className="flex items-center gap-2 mb-2">
+        <Card className="p-card">
+          <div className="flex items-center gap-toolbar mb-head">
             <AlertCircle className="h-5 w-5 text-amber-600" />
             <h3 className="font-semibold">
               {t('contractReports.summary.renewalDecisions.title', { defaultValue: 'Renewal decisions due' })}
             </h3>
           </div>
           <p className="text-2xl font-bold text-amber-600">{summary?.atRiskDecisionCount ?? 0}</p>
-          <p className="text-xs text-muted-foreground mt-1">
+          <p className="text-xs text-muted-foreground mt-title">
             {t('contractReports.summary.renewalDecisions.subtitle', { defaultValue: 'Decision due dates in the next 90 days' })}
           </p>
         </Card>
@@ -885,21 +885,21 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
           <TabsTrigger value="profitability">{t('contractReports.tabs.profitability', { defaultValue: 'Profitability' })}</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="revenue" className="mt-4">
-          <Card className="p-6">
-            <div className="flex items-center gap-2 mb-4">
+        <TabsContent value="revenue" className="mt-block">
+          <Card className="p-card">
+            <div className="flex items-center gap-toolbar mb-head">
               <Coins className="h-5 w-5 text-green-600" />
               <h3 className="text-lg font-semibold">
                 {t('contractReports.sections.revenue.title', { defaultValue: 'Contract revenue report' })}
               </h3>
             </div>
-            <p className="text-sm text-muted-foreground mb-4">
+            <p className="text-sm text-muted-foreground mb-block">
               {t('contractReports.sections.revenue.description', {
                 defaultValue: 'Overview of monthly recurring revenue and year-to-date billed service periods by contract.',
               })}
             </p>
             {revenueData.length === 0 ? (
-              <p className="text-sm text-muted-foreground py-8 text-center">
+              <p className="text-sm text-muted-foreground py-empty text-center">
                 {t('contractReports.sections.revenue.empty', { defaultValue: 'No contract revenue data available' })}
               </p>
             ) : (
@@ -930,9 +930,9 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
           )}
         </TabsContent>
 
-        <TabsContent value="expiration" className="mt-4">
-          <Card className="p-6">
-            <div className="flex items-center gap-2 mb-4">
+        <TabsContent value="expiration" className="mt-block">
+          <Card className="p-card">
+            <div className="flex items-center gap-toolbar mb-head">
               <Calendar className="h-5 w-5 text-amber-600" />
               <h3 className="text-lg font-semibold">
                 {t('contractReports.sections.expiration.title', {
@@ -940,13 +940,13 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
                 })}
               </h3>
             </div>
-            <p className="text-sm text-muted-foreground mb-4">
+            <p className="text-sm text-muted-foreground mb-block">
               {t('contractReports.sections.expiration.description', {
                 defaultValue: 'Track upcoming contract expirations and renewal decision due dates.',
               })}
             </p>
             {expirationData.length === 0 ? (
-              <p className="text-sm text-muted-foreground py-8 text-center">
+              <p className="text-sm text-muted-foreground py-empty text-center">
                 {t('contractReports.sections.expiration.empty', {
                   defaultValue: 'No upcoming contract expirations or renewal decisions in the near term',
                 })}
@@ -981,14 +981,14 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
           )}
         </TabsContent>
 
-        <TabsContent value="bucket-usage" className="mt-4">
-          <Card className="p-6">
-            <div className="flex items-center gap-2 mb-4" data-action-row>
+        <TabsContent value="bucket-usage" className="mt-block">
+          <Card className="p-card">
+            <div className="flex items-center gap-toolbar mb-head" data-action-row>
               <Clock className="h-5 w-5 text-blue-600" />
               <h3 className="text-lg font-semibold">
                 {t('contractReports.sections.bucketUsage.title', { defaultValue: 'Bucket hours utilization' })}
               </h3>
-              <div className="ml-auto flex items-center gap-2">
+              <div className="ml-auto flex items-center gap-toolbar">
                 <CustomSelect
                   id="bucket-usage-status-filter"
                   value={bucketUsageStatusFilter}
@@ -1021,7 +1021,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
                       {bucketUsageColumnOptions.map((option) => {
                         const checked = bucketUsageVisibility[option.id] !== false;
                         return (
-                          <div key={option.id} className="flex items-center gap-2 px-3 py-1.5 text-sm">
+                          <div key={option.id} className="flex items-center gap-toolbar px-3 py-1.5 text-sm">
                             <Checkbox
                               id={`bucket-usage-column-toggle-${option.id}`}
                               checked={checked}
@@ -1044,7 +1044,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
                           type="button"
                           id="bucket-usage-columns-reset"
                           onClick={() => setUserColumnVisibility({})}
-                          className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-[rgb(var(--color-border-50))]"
+                          className="flex w-full items-center gap-toolbar px-3 py-2 text-left text-sm hover:bg-[rgb(var(--color-border-50))]"
                         >
                           <RotateCcw className="h-3.5 w-3.5 shrink-0" />
                           {t('contractReports.columnsMenu.reset', { defaultValue: 'Reset to default columns' })}
@@ -1055,13 +1055,13 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
                 </DropdownMenu>
               </div>
             </div>
-            <p className="text-sm text-muted-foreground mb-4">
+            <p className="text-sm text-muted-foreground mb-block">
               {t('contractReports.sections.bucketUsage.description', {
                 defaultValue: 'Monitor bucket hours usage and identify overage situations. Prepaid hour blocks (contract-issued and ad-hoc) are listed with their burn-down.',
               })}
             </p>
             {visibleBucketUsageRows.length === 0 ? (
-              <p className="text-sm text-muted-foreground py-8 text-center">
+              <p className="text-sm text-muted-foreground py-empty text-center">
                 {t('contractReports.sections.bucketUsage.empty', { defaultValue: 'No bucket-based contracts found' })}
               </p>
             ) : (
@@ -1093,7 +1093,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
           )}
         </TabsContent>
 
-        <TabsContent value="profitability" className="mt-4">
+        <TabsContent value="profitability" className="mt-block">
           <ProfitabilityReport />
         </TabsContent>
       </Tabs>

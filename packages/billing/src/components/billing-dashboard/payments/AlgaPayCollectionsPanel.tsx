@@ -194,7 +194,7 @@ export function AlgaPayCollectionsPanel({
   }, [refundTarget]);
 
   return (
-    <div id="algapay-collections-panel" className="space-y-4">
+    <div id="algapay-collections-panel" className="space-y-block">
       {feedback ? (
         <Alert
           id="algapay-collections-feedback-alert"
@@ -206,7 +206,7 @@ export function AlgaPayCollectionsPanel({
 
       {feeSummary.length > 0 ? (
         <Card id="algapay-fee-ledger-summary-card">
-          <CardHeader className="p-4 pb-2">
+          <CardHeader className="pb-2">
             <CardTitle className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
               {t('payments.feeLedger.title', { defaultValue: 'Separate AlgaPay fee totals' })}
             </CardTitle>
@@ -217,19 +217,19 @@ export function AlgaPayCollectionsPanel({
               })}
             </CardDescription>
           </CardHeader>
-          <CardContent className="p-4 pt-2">
-            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+          <CardContent className="pt-2">
+            <div className="grid gap-block md:grid-cols-2 lg:grid-cols-3">
               {feeSummary.map((summary) => (
                 <div
                   key={summary.currencyCode}
                   id={`algapay-fee-summary-${summary.currencyCode}`}
-                  className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-3 text-xs"
+                  className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile text-xs"
                 >
                   <div className="flex items-center justify-between font-semibold text-[rgb(var(--color-text-900))]">
                     <span>{summary.currencyCode}</span>
                     <span>{formatMinorAmount(summary.totalMinor, summary.currencyCode, locale)}</span>
                   </div>
-                  <div className="mt-2 grid grid-cols-2 gap-1 text-[rgb(var(--color-text-600))]">
+                  <div className="mt-title grid grid-cols-2 gap-1 text-[rgb(var(--color-text-600))]">
                     <span>
                       {t('payments.feeLedger.processing', { defaultValue: 'Processing:' })}{' '}
                       {formatMinorAmount(summary.processingMinor, summary.currencyCode, locale)}
@@ -255,8 +255,8 @@ export function AlgaPayCollectionsPanel({
       ) : null}
 
       <Card id="algapay-collections-card">
-        <CardHeader className="p-4 pb-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-toolbar">
             <div>
               <CardTitle className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
                 {t('payments.collections.title', { defaultValue: 'Collections & payment states' })}
@@ -269,13 +269,13 @@ export function AlgaPayCollectionsPanel({
               </CardDescription>
             </div>
           </div>
-          <ListFilterToolbar controller={list} className="mt-3" />
+          <ListFilterToolbar controller={list} className="mt-block" />
         </CardHeader>
-        <CardContent className="p-4 pt-0">
+        <CardContent className="pt-0">
           {list.rows.length === 0 ? (
             <div
               id="algapay-collections-empty"
-              className="rounded-md border border-dashed border-[rgb(var(--color-border-200))] p-6 text-center text-xs text-[rgb(var(--color-text-500))]"
+              className="rounded-md border border-dashed border-[rgb(var(--color-border-200))] p-empty text-center text-xs text-[rgb(var(--color-text-500))]"
             >
               {t('payments.collections.empty', {
                 defaultValue: 'No AlgaPay collection activity matches this filter.',
@@ -307,7 +307,7 @@ export function AlgaPayCollectionsPanel({
                         </div>
                       </TableCell>
                       <TableCell>
-                        <div className="space-y-1">
+                        <div className="space-y-fact">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <Badge variant={statusBadgeVariant(item.status)} size="sm">
                               {translateStatus(item.status)}
@@ -470,7 +470,7 @@ export function AlgaPayCollectionsPanel({
         })}
         className="max-w-md"
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="algapay-collections-withdraw-cancel"
               type="button"
@@ -495,7 +495,7 @@ export function AlgaPayCollectionsPanel({
         }
       >
         <DialogContent>
-          <div className="mt-2 space-y-3">
+          <div className="space-y-field">
             {withdrawTarget ? (
               <p className="text-xs font-medium text-[rgb(var(--color-text-800))]">
                 {withdrawTarget.invoiceNumber} · {withdrawTarget.clientName}

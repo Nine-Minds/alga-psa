@@ -6,7 +6,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 export function ClientChangeImpactMessage({ locationCount, groupNames }: { locationCount: number; groupNames: string[] }) {
   const { t } = useTranslation('msp/contacts');
   return (
-    <div className="space-y-2">
+    <div className="space-y-text">
       {locationCount > 0 && (
         <p>
           {t('contactLocations.clientChange.message', {

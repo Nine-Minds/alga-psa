@@ -70,7 +70,7 @@ const CreditExpirationNotification: React.FC<CreditExpirationNotificationProps> 
   };
   
   return (
-    <Card className={`mb-4 ${getUrgencyColor()}`}>
+    <Card className={`mb-block ${getUrgencyColor()}`}>
       <CardHeader className="pb-2">
         <div className="flex justify-between items-center">
           <div className="flex items-center">
@@ -83,7 +83,7 @@ const CreditExpirationNotification: React.FC<CreditExpirationNotificationProps> 
               variant="ghost" 
               size="sm" 
               onClick={() => onDismiss(notificationId)}
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
             >
               <span className="sr-only">{t('actions.dismiss', { defaultValue: 'Dismiss' })}</span>
               <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
@@ -108,7 +108,7 @@ const CreditExpirationNotification: React.FC<CreditExpirationNotificationProps> 
             <span>{formatDateOnly(earliestExpiration)}</span>
           </div>
           {expiringCredits.length > 1 && (
-            <div className="mt-2 text-xs text-gray-500">
+            <div className="mt-fact text-xs text-gray-500">
               {t('credits.expiringBetween', {
                 defaultValue: '{{count}} credits will expire between {{start}} and {{end}}',
                 count: expiringCredits.length,

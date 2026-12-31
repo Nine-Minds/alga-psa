@@ -323,7 +323,7 @@ export function HolderPicker({
 
   return (
     <>
-          <div className="space-y-1.5">
+          <div className="space-y-label">
             <Label>{kindHeading}</Label>
             <div
               id={`${id}-kind-group`}
@@ -378,7 +378,7 @@ export function HolderPicker({
             </div>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-field">
             {internalEnabled && internalMode ? (
               <SearchableSelect
                 id={`${id}-internal-picker`}
@@ -397,7 +397,7 @@ export function HolderPicker({
             ) : null}
 
             {!(internalEnabled && internalMode) && isMspOwned && (holderKind === 'contact' || holderKind === 'location') ? (
-              <div className="space-y-1.5">
+              <div className="space-y-label">
                 <Label htmlFor={`${id}-target-client-picker`}>
                   {t('assetCheckouts.holderKinds.client', { defaultValue: 'Client' })}
                 </Label>
@@ -501,7 +501,7 @@ export function HolderPicker({
 
             {!(internalEnabled && internalMode) && holderKind === 'client' ? (
               isMspOwned ? (
-                <div className="space-y-1.5">
+                <div className="space-y-label">
                   <Label htmlFor={`${id}-client-picker`}>
                     {t('assetCheckouts.holderKinds.client', { defaultValue: 'Client' })}
                   </Label>
@@ -519,12 +519,12 @@ export function HolderPicker({
                   />
                 </div>
               ) : (
-                <div className="space-y-1.5">
+                <div className="space-y-label">
                   <Label>{t('assetCheckouts.holderKinds.client', { defaultValue: 'Client' })}</Label>
                   {holderId ? (
                     <div
                       id={`${id}-locked-client`}
-                      className="flex items-center gap-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-3 py-2 text-sm text-[rgb(var(--color-text-800))]"
+                      className="flex items-center gap-toolbar rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-3 py-2 text-sm text-[rgb(var(--color-text-800))]"
                     >
                       <Building2 className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-text-500))]" aria-hidden="true" />
                       <span className="truncate">
@@ -537,7 +537,7 @@ export function HolderPicker({
                       id={`${id}-locked-client-select`}
                       type="button"
                       variant="outline"
-                      className="w-full justify-start gap-2"
+                      className="w-full justify-start gap-toolbar"
                       disabled={saving || !clientId}
                       onClick={() => setHolderId(clientId)}
                     >

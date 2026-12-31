@@ -131,7 +131,7 @@ export function HuduClientTab({ clientId }: HuduClientTabProps) {
   ) => (
     <Card id={`hudu-client-tab-${key}`}>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
+        <CardTitle className="flex items-center gap-toolbar text-base">
           {icon}
           {title}
           {result?.state === 'ok' && (
@@ -176,12 +176,12 @@ export function HuduClientTab({ clientId }: HuduClientTabProps) {
   );
 
   return (
-    <div id="hudu-client-tab" className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
+    <div id="hudu-client-tab" className="space-y-block">
+      <div className="flex items-center justify-between gap-block">
         {/* F075: visible source attribution + link out. */}
         <div
           id="hudu-client-tab-attribution"
-          className="flex items-center gap-2 text-sm text-gray-500"
+          className="flex items-center gap-toolbar text-sm text-gray-500"
         >
           <BookOpen className="h-4 w-4 shrink-0" />
           <span>
@@ -207,7 +207,7 @@ export function HuduClientTab({ clientId }: HuduClientTabProps) {
           onClick={handleRefresh}
           disabled={isLoading || isRefreshing}
         >
-          <RefreshCw className={`mr-2 h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`mr-toolbar h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
           {t('integrations.hudu.clientTab.refresh', { defaultValue: 'Refresh' })}
         </Button>
       </div>
@@ -251,7 +251,7 @@ export function HuduClientTab({ clientId }: HuduClientTabProps) {
       )}
 
       {!isLoading && !contextError && !notConnected && !unmapped && context?.connected && (
-        <div className="space-y-4">
+        <div className="space-y-block">
           {/* F223: the Assets section is the mapping manager (it fetches its
               own mapping view); fetch-level errors keep the Phase 1 alert. */}
           <div id="hudu-client-tab-assets">

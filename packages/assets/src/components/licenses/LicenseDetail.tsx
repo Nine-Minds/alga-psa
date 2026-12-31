@@ -11,7 +11,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { RecordHeading, RecordPage } from '@alga-psa/ui/components/RecordPage';
 import { useCurrencyFormat } from '@alga-psa/ui/lib/currency/useCurrencyFormat';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { unwrapAssetActionResult } from '../../actions/assetActionErrors';
@@ -100,14 +100,14 @@ export function LicenseDetail({ licenseId }: { licenseId: string }) {
 
   if (licenseError) {
     return (
-      <div id="license-detail-error" role="alert" className="p-6 text-sm text-[rgb(var(--badge-error-text))]">
+      <div id="license-detail-error" role="alert" className="text-sm text-[rgb(var(--badge-error-text))]">
         {licenseError instanceof Error ? licenseError.message : t('licenses.errors.loadFailed', { defaultValue: 'Unable to load licenses.' })}
       </div>
     );
   }
   if (!license) {
     return (
-      <div id="license-detail-loading" className="p-6 text-sm text-[rgb(var(--color-text-500))]">
+      <div id="license-detail-loading" className="text-sm text-[rgb(var(--color-text-500))]">
         {t('licenses.loading', { defaultValue: 'Loading license...' })}
       </div>
     );
@@ -200,153 +200,154 @@ export function LicenseDetail({ licenseId }: { licenseId: string }) {
   const field = (id: string, label: string, value: React.ReactNode) => (
     <div id={id} className="min-w-0">
       <dt className="text-xs font-medium uppercase tracking-wide text-[rgb(var(--color-text-500))]">{label}</dt>
-      <dd className="mt-0.5 break-words text-sm text-[rgb(var(--color-text-900))]">{value || '—'}</dd>
+      <dd className="mt-label break-words text-sm text-[rgb(var(--color-text-900))]">{value || '—'}</dd>
     </div>
   );
 
   return (
-    <div id="license-detail" className="space-y-6 p-6">
-      <PageHeader
+    <RecordPage id="license-detail">
+      <RecordHeading
         titleId="license-detail-name"
         back={<BackNav id="license-detail-back" href="/msp/assets/licenses" backTo="licenses" />}
         title={license.name}
         subtitle={license.client_name || t('licenses.mspInternal', { defaultValue: 'MSP-internal' })}
         actions={canUpdate ? (
           <Button id="license-detail-edit" variant="outline" onClick={() => setEditOpen(true)}>
-            <Pencil className="mr-2 h-4 w-4" />
+            <Pencil className="mr-toolbar h-4 w-4" />
             {t('licenses.actions.edit', { defaultValue: 'Edit' })}
           </Button>
         ) : null}
       />
+      <div className="space-y-block">
+        <Card className="p-card">
+          <dl className="grid grid-cols-1 gap-field sm:grid-cols-2 lg:grid-cols-4">
+            {field('license-detail-seats', t('licenses.fields.seats', { defaultValue: 'Seats' }),
+              <LicenseSeatUsage id="license-detail-seat-usage" used={license.seats_used} total={license.seats} />)}
+            {field('license-detail-expiry', t('licenses.fields.expires', { defaultValue: 'Expires' }),
+              <LicenseExpiry id="license-detail-expiry-value" expirationDate={license.expiration_date} />)}
+            {field('license-detail-reassignable', t('licenses.fields.reassignable', { defaultValue: 'Reassignable' }),
+              license.reassignable
+                ? t('licenses.yes', { defaultValue: 'Yes' })
+                : t('licenses.no', { defaultValue: 'No' }))}
+            {field('license-detail-cost', t('licenses.fields.purchaseCost', { defaultValue: 'Purchase cost' }), cost)}
+            {field('license-detail-manufacturer', t('licenses.fields.manufacturer', { defaultValue: 'Manufacturer' }), license.manufacturer)}
+            {field('license-detail-vendor', t('licenses.fields.vendor', { defaultValue: 'Vendor' }), license.vendor_name)}
+            {field('license-detail-software', t('licenses.fields.software', { defaultValue: 'Software' }), license.software_name)}
+            {field('license-detail-order', t('licenses.fields.orderNumber', { defaultValue: 'Order number' }), license.order_number)}
+            {field('license-detail-purchase-date', t('licenses.fields.purchaseDate', { defaultValue: 'Purchase date' }), formatLicenseDate(license.purchase_date))}
+            {field('license-detail-licensed-to', t('licenses.fields.licensedTo', { defaultValue: 'Licensed to' }),
+              [license.licensed_to_name, license.licensed_to_email].filter(Boolean).join(' · '))}
+            <div id="license-detail-key" className="min-w-0 sm:col-span-2">
+              <dt className="text-xs font-medium uppercase tracking-wide text-[rgb(var(--color-text-500))]">
+                {t('licenses.fields.productKey', { defaultValue: 'Product key' })}
+              </dt>
+              <dd className="mt-label flex flex-wrap items-center gap-toolbar text-sm text-[rgb(var(--color-text-900))]">
+                {license.has_product_key ? (
+                  <>
+                    <KeyRound className="h-4 w-4 text-[rgb(var(--color-text-500))]" aria-hidden="true" />
+                    <code id="license-detail-key-value" className="break-all rounded bg-[rgb(var(--color-border-100))] px-1.5 py-0.5 text-xs">
+                      {revealedKey ?? license.product_key_masked ?? '••••'}
+                    </code>
+                    {canUpdate ? (
+                      revealedKey === null ? (
+                        <Button id="license-detail-key-reveal" variant="outline" size="sm" onClick={() => void handleReveal()}>
+                          {t('licenses.productKey.reveal', { defaultValue: 'Reveal' })}
+                        </Button>
+                      ) : (
+                        <Button id="license-detail-key-hide" variant="outline" size="sm" onClick={() => setRevealedKey(null)}>
+                          {t('licenses.productKey.hide', { defaultValue: 'Hide' })}
+                        </Button>
+                      )
+                    ) : null}
+                  </>
+                ) : (
+                  <span className="text-[rgb(var(--color-text-500))]">
+                    {t('licenses.productKey.none', { defaultValue: 'No product key stored' })}
+                  </span>
+                )}
+              </dd>
+            </div>
+            {license.notes ? (
+              <div className="sm:col-span-2">{field('license-detail-notes', t('licenses.fields.notes', { defaultValue: 'Notes' }), license.notes)}</div>
+            ) : null}
+          </dl>
+        </Card>
 
-      <Card className="p-5">
-        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {field('license-detail-seats', t('licenses.fields.seats', { defaultValue: 'Seats' }),
-            <LicenseSeatUsage id="license-detail-seat-usage" used={license.seats_used} total={license.seats} />)}
-          {field('license-detail-expiry', t('licenses.fields.expires', { defaultValue: 'Expires' }),
-            <LicenseExpiry id="license-detail-expiry-value" expirationDate={license.expiration_date} />)}
-          {field('license-detail-reassignable', t('licenses.fields.reassignable', { defaultValue: 'Reassignable' }),
-            license.reassignable
-              ? t('licenses.yes', { defaultValue: 'Yes' })
-              : t('licenses.no', { defaultValue: 'No' }))}
-          {field('license-detail-cost', t('licenses.fields.purchaseCost', { defaultValue: 'Purchase cost' }), cost)}
-          {field('license-detail-manufacturer', t('licenses.fields.manufacturer', { defaultValue: 'Manufacturer' }), license.manufacturer)}
-          {field('license-detail-vendor', t('licenses.fields.vendor', { defaultValue: 'Vendor' }), license.vendor_name)}
-          {field('license-detail-software', t('licenses.fields.software', { defaultValue: 'Software' }), license.software_name)}
-          {field('license-detail-order', t('licenses.fields.orderNumber', { defaultValue: 'Order number' }), license.order_number)}
-          {field('license-detail-purchase-date', t('licenses.fields.purchaseDate', { defaultValue: 'Purchase date' }), formatLicenseDate(license.purchase_date))}
-          {field('license-detail-licensed-to', t('licenses.fields.licensedTo', { defaultValue: 'Licensed to' }),
-            [license.licensed_to_name, license.licensed_to_email].filter(Boolean).join(' · '))}
-          <div id="license-detail-key" className="min-w-0 sm:col-span-2">
-            <dt className="text-xs font-medium uppercase tracking-wide text-[rgb(var(--color-text-500))]">
-              {t('licenses.fields.productKey', { defaultValue: 'Product key' })}
-            </dt>
-            <dd className="mt-0.5 flex flex-wrap items-center gap-2 text-sm text-[rgb(var(--color-text-900))]">
-              {license.has_product_key ? (
-                <>
-                  <KeyRound className="h-4 w-4 text-[rgb(var(--color-text-500))]" aria-hidden="true" />
-                  <code id="license-detail-key-value" className="break-all rounded bg-[rgb(var(--color-border-100))] px-1.5 py-0.5 text-xs">
-                    {revealedKey ?? license.product_key_masked ?? '••••'}
-                  </code>
-                  {canUpdate ? (
-                    revealedKey === null ? (
-                      <Button id="license-detail-key-reveal" variant="outline" size="sm" onClick={() => void handleReveal()}>
-                        {t('licenses.productKey.reveal', { defaultValue: 'Reveal' })}
-                      </Button>
-                    ) : (
-                      <Button id="license-detail-key-hide" variant="outline" size="sm" onClick={() => setRevealedKey(null)}>
-                        {t('licenses.productKey.hide', { defaultValue: 'Hide' })}
-                      </Button>
-                    )
-                  ) : null}
-                </>
+        <Card>
+          <div className="flex flex-wrap items-center justify-between gap-toolbar border-b border-[rgb(var(--color-border-200))] px-tile-x py-list-row" data-action-row>
+            <div className="flex items-center gap-toolbar">
+              <h2 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
+                {t('licenses.seatTable.title', { defaultValue: 'Seat holders' })}
+              </h2>
+              <Badge variant="secondary" size="sm">{seatRows.length}</Badge>
+            </div>
+            {canUpdate ? (
+              noSeatsLeft ? (
+                <Tooltip content={t('licenses.checkOut.noSeatsTooltip', { defaultValue: 'All seats are checked out. Check a seat in first.' })}>
+                  <span id="license-checkout-seat-wrapper" tabIndex={0}>{checkOutButton}</span>
+                </Tooltip>
               ) : (
-                <span className="text-[rgb(var(--color-text-500))]">
-                  {t('licenses.productKey.none', { defaultValue: 'No product key stored' })}
-                </span>
-              )}
-            </dd>
+                checkOutButton
+              )
+            ) : null}
           </div>
-          {license.notes ? (
-            <div className="sm:col-span-2">{field('license-detail-notes', t('licenses.fields.notes', { defaultValue: 'Notes' }), license.notes)}</div>
+          {!checkInAllowed ? (
+            <p id="license-nonreassignable-note" className="border-b border-[rgb(var(--color-border-200))] px-tile-x py-2 text-sm text-[rgb(var(--color-text-600))]">
+              {t('licenses.seatTable.consumedNote', {
+                defaultValue: 'This license is not reassignable: a seat is consumed when it is checked out and cannot be checked in.',
+              })}
+            </p>
           ) : null}
-        </dl>
-      </Card>
+          {seatsError ? (
+            <p id="license-seats-error" role="alert" className="p-card text-sm text-[rgb(var(--badge-error-text))]">
+              {seatsError instanceof Error ? seatsError.message : t('licenses.errors.seatsLoadFailed', { defaultValue: 'Unable to load seat holders.' })}
+            </p>
+          ) : null}
+          <DataTable
+            id="license-seats-table"
+            data={seatRows}
+            columns={columns}
+            pagination={false}
+          />
+          {seats && seatRows.length === 0 ? (
+            <p id="license-seats-empty" className="p-card text-sm text-[rgb(var(--color-text-500))]">
+              {t('licenses.seatTable.empty', { defaultValue: 'No seats are checked out.' })}
+            </p>
+          ) : null}
+        </Card>
 
-      <Card>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[rgb(var(--color-border-200))] px-5 py-4" data-action-row>
-          <div className="flex items-center gap-2">
-            <h2 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-              {t('licenses.seatTable.title', { defaultValue: 'Seat holders' })}
-            </h2>
-            <Badge variant="secondary" size="sm">{seatRows.length}</Badge>
-          </div>
-          {canUpdate ? (
-            noSeatsLeft ? (
-              <Tooltip content={t('licenses.checkOut.noSeatsTooltip', { defaultValue: 'All seats are checked out. Check a seat in first.' })}>
-                <span id="license-checkout-seat-wrapper" tabIndex={0}>{checkOutButton}</span>
-              </Tooltip>
-            ) : (
-              checkOutButton
-            )
-          ) : null}
-        </div>
-        {!checkInAllowed ? (
-          <p id="license-nonreassignable-note" className="border-b border-[rgb(var(--color-border-200))] px-5 py-2 text-sm text-[rgb(var(--color-text-600))]">
-            {t('licenses.seatTable.consumedNote', {
-              defaultValue: 'This license is not reassignable: a seat is consumed when it is checked out and cannot be checked in.',
-            })}
-          </p>
-        ) : null}
-        {seatsError ? (
-          <p id="license-seats-error" role="alert" className="px-5 py-3 text-sm text-[rgb(var(--badge-error-text))]">
-            {seatsError instanceof Error ? seatsError.message : t('licenses.errors.seatsLoadFailed', { defaultValue: 'Unable to load seat holders.' })}
-          </p>
-        ) : null}
-        <DataTable
-          id="license-seats-table"
-          data={seatRows}
-          columns={columns}
-          pagination={false}
+        <CheckOutDialog
+          id="license-checkout-dialog"
+          isOpen={checkOutOpen}
+          onClose={() => setCheckOutOpen(false)}
+          clientId={license.client_id ?? ''}
+          clientName={license.client_name}
+          ownership={license.client_id ? 'client' : 'msp'}
+          allowedHolderKinds={LICENSE_SEAT_HOLDER_KINDS}
+          defaultHolderKind="contact"
+          itemSummary={license.name}
+          title={t('licenses.checkOut.title', { defaultValue: 'Check out seat' })}
+          submitLabel={t('licenses.checkOut.submit', { defaultValue: 'Check out seat' })}
+          onConfirm={handleCheckOut}
         />
-        {seats && seatRows.length === 0 ? (
-          <p id="license-seats-empty" className="px-5 py-4 text-sm text-[rgb(var(--color-text-500))]">
-            {t('licenses.seatTable.empty', { defaultValue: 'No seats are checked out.' })}
-          </p>
-        ) : null}
-      </Card>
 
-      <CheckOutDialog
-        id="license-checkout-dialog"
-        isOpen={checkOutOpen}
-        onClose={() => setCheckOutOpen(false)}
-        clientId={license.client_id ?? ''}
-        clientName={license.client_name}
-        ownership={license.client_id ? 'client' : 'msp'}
-        allowedHolderKinds={LICENSE_SEAT_HOLDER_KINDS}
-        defaultHolderKind="contact"
-        itemSummary={license.name}
-        title={t('licenses.checkOut.title', { defaultValue: 'Check out seat' })}
-        submitLabel={t('licenses.checkOut.submit', { defaultValue: 'Check out seat' })}
-        onConfirm={handleCheckOut}
-      />
+        <LicenseSeatCheckInDialog
+          id="license-checkin-dialog"
+          isOpen={checkInSeat !== null}
+          onClose={() => setCheckInSeat(null)}
+          licenseName={license.name}
+          holderName={checkInSeat?.holder_name}
+          onConfirm={handleCheckIn}
+        />
 
-      <LicenseSeatCheckInDialog
-        id="license-checkin-dialog"
-        isOpen={checkInSeat !== null}
-        onClose={() => setCheckInSeat(null)}
-        licenseName={license.name}
-        holderName={checkInSeat?.holder_name}
-        onConfirm={handleCheckIn}
-      />
-
-      <LicenseFormDialog
-        isOpen={editOpen}
-        onClose={() => setEditOpen(false)}
-        license={license}
-        canReveal={canUpdate}
-        onSaved={refresh}
-      />
-    </div>
+        <LicenseFormDialog
+          isOpen={editOpen}
+          onClose={() => setEditOpen(false)}
+          license={license}
+          canReveal={canUpdate}
+          onSaved={refresh}
+        />
+      </div>
+    </RecordPage>
   );
 }

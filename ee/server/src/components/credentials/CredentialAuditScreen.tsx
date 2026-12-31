@@ -268,7 +268,7 @@ export function CredentialAuditScreen() {
             onClick={() => void refresh()}
             disabled={isLoading}
           >
-            <RefreshCw className={`mr-2 h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`mr-toolbar h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
             {t('credentials.screen.refresh')}
           </Button>
         }

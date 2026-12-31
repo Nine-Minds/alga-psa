@@ -1,5 +1,6 @@
 import { Card } from '@alga-psa/ui/components/Card';
 import { getServerTranslation, resolveRequestLocale } from '@alga-psa/ui/lib/i18n/serverOnly';
+import { PublicPage } from '@alga-psa/ui/components/PublicPage';
 
 export type AcceptanceOutcomeKey = 'invalid' | 'expired' | 'revoked' | 'used' | 'decided' | 'rate_limited';
 
@@ -19,8 +20,8 @@ const DEFAULTS: Record<AcceptanceOutcomeKey, { title: string; body: string }> = 
 export default async function PublicAcceptanceOutcomeView({ outcome }: { outcome: AcceptanceOutcomeKey }) {
   const { t } = await getServerTranslation(await resolveRequestLocale(), 'msp/assets');
   return (
-    <div className="mx-auto flex min-h-screen max-w-xl items-center px-4 py-12">
-      <Card className="w-full space-y-4 p-8 text-center" id="public-acceptance-outcome">
+    <PublicPage width="message">
+      <Card className="w-full space-y-block p-empty text-center" id="public-acceptance-outcome">
         <h1 className="text-xl font-semibold" data-outcome={outcome}>
           {t(`acceptance.public.outcome.${outcome}.title`, { defaultValue: DEFAULTS[outcome].title })}
         </h1>
@@ -31,6 +32,6 @@ export default async function PublicAcceptanceOutcomeView({ outcome }: { outcome
           {t('acceptance.public.outcome.help', { defaultValue: 'Need help? Reply to the email you received this link in.' })}
         </p>
       </Card>
-    </div>
+    </PublicPage>
   );
 }

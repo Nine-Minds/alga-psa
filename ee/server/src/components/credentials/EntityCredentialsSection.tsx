@@ -97,7 +97,7 @@ function CredentialTileRow({
 
   return (
     <BentoRow id={rowId} stacked>
-      <div className="flex items-center gap-2 min-w-0">
+      <div className="flex items-center gap-toolbar min-w-0">
         <span
           id={`${rowId}-name`}
           className="min-w-0 truncate text-[rgb(var(--color-text-700))]"
@@ -162,7 +162,7 @@ function CredentialTileRow({
         </div>
       )}
       {revealed && (revealed.password !== '' || revealed.otpCode) && (
-        <div className="mt-1 flex flex-wrap items-center gap-2">
+        <div className="mt-fact flex flex-wrap items-center gap-toolbar">
           {revealed.password !== '' && (
             <code
               id={`${rowId}-value`}
@@ -342,8 +342,8 @@ export function EntityCredentialsSection({
 
   if (!hasFeature(TIER_FEATURES.CREDENTIALS)) {
     const teaserBody = (
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-500))]">
+      <div className="flex flex-wrap items-center justify-between gap-toolbar">
+        <p className="flex items-center gap-toolbar text-sm text-[rgb(var(--color-text-500))]">
           <Lock className="h-4 w-4 shrink-0" />
           {t('credentials.section.tierTeaser')}
         </p>
@@ -366,7 +366,7 @@ export function EntityCredentialsSection({
     return (
       <Card id={teaserId}>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
+          <CardTitle className="flex items-center gap-toolbar text-base">
             <KeyRound className="h-4 w-4 shrink-0" />
             {t(titleKey)}
           </CardTitle>
@@ -391,7 +391,7 @@ export function EntityCredentialsSection({
   return (
     <Card id={cardId}>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
+        <CardTitle className="flex items-center gap-toolbar text-base">
           <KeyRound className="h-4 w-4 shrink-0" />
           {t(titleKey)}
         </CardTitle>

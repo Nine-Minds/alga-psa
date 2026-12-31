@@ -86,8 +86,8 @@ export function CsvFileFormatControls({
   }, [sampleRows]);
 
   return (
-    <div id={`${id}-csv-format`} className="mb-4 rounded-md border border-[rgb(var(--color-border-200))] p-3">
-      <div className="flex flex-wrap gap-4">
+    <div id={`${id}-csv-format`} className="mb-block rounded-md border border-[rgb(var(--color-border-200))] p-3">
+      <div className="flex flex-wrap gap-field">
         <CustomSelect
           id={`${id}-csv-encoding`}
           label={t('csvFile.format.encoding', { defaultValue: 'Text encoding' })}
@@ -152,7 +152,7 @@ export function CsvUnevenRowsNotice({ id, rows, hasUsableRows, textOf }: CsvUnev
   const { t } = useTranslation('common');
   if (rows.length === 0) return null;
   return (
-    <Alert id={`${id}-csv-uneven-rows`} variant={hasUsableRows ? 'warning' : 'destructive'} className="mb-4">
+    <Alert id={`${id}-csv-uneven-rows`} variant={hasUsableRows ? 'warning' : 'destructive'} className="mb-block">
       <AlertDescription>
         <p className="font-medium">
           {hasUsableRows

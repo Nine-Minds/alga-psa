@@ -115,9 +115,9 @@ const QuotesTab: React.FC<QuotesTabProps> = React.memo(({ formatCurrency }) => {
 
   if (isLoading) {
     return (
-      <div id="quotes-loading" className="py-4">
-        <div className="space-y-3">
-          <Skeleton className="h-10 w-full" />
+      <div id="quotes-loading">
+        <div className="space-y-block">
+          <Skeleton className="h-control w-full" />
           {[...Array(5)].map((_, i) => (
             <Skeleton key={i} className="h-16 w-full" />
           ))}

@@ -80,7 +80,7 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
   };
 
   const footer = (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       <Button
         id="cancel-conflict-button"
         variant="outline"
@@ -109,8 +109,8 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
     >
       <DialogContent>
         <div className="flex flex-col h-full">
-          <div className="pb-4 border-b">
-            <div className="flex items-center gap-2">
+          <div className="pb-field border-b">
+            <div className="flex items-center gap-toolbar">
               <AlertCircle className="h-5 w-5 text-yellow-500" />
               <p className="text-sm text-gray-500">
                 {t('importConflicts.description', 'Some items already exist. Choose how to handle each conflict.')}
@@ -118,8 +118,8 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
             </div>
           </div>
           
-          <div className="flex-1 overflow-y-auto py-4">
-            <div className="space-y-6">
+          <div className="flex-1 overflow-y-auto">
+            <div className="space-y-block">
               {conflicts.map((conflict, index) => {
                 const itemId = conflict.referenceItem?.standard_status_id || conflict.referenceItem?.name || `conflict_${index}`;
                 const itemName = conflict.referenceItem?.name || t('common.unknown', 'Unknown');
@@ -127,12 +127,12 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
                 const resolution = resolutions[itemId] || { action: 'skip' };
                 
                 return (
-                  <div key={itemId} className="border rounded-lg p-4">
-                    <div className="mb-3">
+                  <div key={itemId} className="border rounded-lg p-tile">
+                    <div className="mb-block">
                       <h3 className="font-medium text-sm">
                         {itemName}
                       </h3>
-                      <p className="text-xs text-gray-500 mt-1">
+                      <p className="text-xs text-gray-500 mt-title">
                         {conflict.conflictType === 'name'
                           ? t('importConflicts.reason.name', 'Conflict: this name already exists')
                           : conflict.conflictType === 'order'
@@ -141,8 +141,8 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
                       </p>
                     </div>
                     
-                    <div className="space-y-3">
-                      <label className="flex items-center space-x-2 cursor-pointer">
+                    <div className="space-y-field">
+                      <label className="flex items-center space-x-toolbar cursor-pointer">
                         <input
                           type="radio"
                           name={`conflict-${itemId}`}
@@ -156,7 +156,7 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
                       
                       {conflict.conflictType === 'name' && (
                         <div className="space-y-2">
-                          <label className="flex items-center space-x-2 cursor-pointer">
+                          <label className="flex items-center space-x-toolbar cursor-pointer">
                             <input
                               type="radio"
                               name={`conflict-${itemId}`}
@@ -182,7 +182,7 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
                       
                       {conflict.conflictType === 'order' && (
                         <div className="space-y-2">
-                          <label className="flex items-center space-x-2 cursor-pointer">
+                          <label className="flex items-center space-x-toolbar cursor-pointer">
                             <input
                               type="radio"
                               name={`conflict-${itemId}`}

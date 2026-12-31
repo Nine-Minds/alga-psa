@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPageHeading, ListPage } from '@alga-psa/ui/components/ListToolbar';
 import CoManagedPurchasePool from './CoManagedPurchasePool';
 
 /**
@@ -12,9 +12,11 @@ import CoManagedPurchasePool from './CoManagedPurchasePool';
 export default function CoManagedPurchaseOverview() {
   const { t } = useTranslation('msp/licensing');
   return (
-    <div id="co-managed-purchase-overview" className="min-w-0 space-y-4">
-      <PageHeader title={t('coManaged.title')} subtitle={t('coManaged.description')} />
-      <CoManagedPurchasePool />
-    </div>
+    <ListPage id="co-managed-purchase-overview">
+      <ListPageHeading title={t('coManaged.title')} subtitle={t('coManaged.description')} />
+      <div className="space-y-block">
+        <CoManagedPurchasePool />
+      </div>
+    </ListPage>
   );
 }

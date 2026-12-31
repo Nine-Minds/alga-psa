@@ -13,7 +13,7 @@ import { CreditCard, User, Rocket, MinusCircle, DollarSign, Calendar, CheckCircl
 import type { Stripe } from '@stripe/stripe-js';
 import { loadStripe } from '@stripe/stripe-js/pure';
 import { EmbeddedCheckoutProvider, EmbeddedCheckout } from '@stripe/react-stripe-js';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import {
   getLicenseUsageAction,
   getLicensePricingAction,
@@ -1673,7 +1673,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         }) : t('aiCheckoutDialog.title')}
       >
         {addOnCheckoutClientSecret && addOnStripePromise ? (
-          <div className="space-y-4">
+          <div className="space-y-block">
             <p className="text-sm text-muted-foreground">
               {t('addOns.checkoutBody', {
                 defaultValue: 'Complete checkout to activate this add-on for your tenant.',
@@ -1697,13 +1697,13 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         }}
         title={t('iapAutoRenewDialog.title')}
       >
-        <div className="space-y-4">
+        <div className="space-y-block">
           <p className="text-sm">
             {t('iapAutoRenewDialog.body', { tier: TIER_LABELS[iapUpgradeTargetTier] })}
           </p>
-          <div className="rounded-lg bg-muted p-4 text-sm space-y-2">
+          <div className="rounded-lg bg-muted p-tile text-sm space-y-head">
             <p className="font-semibold">{t('iapAutoRenewDialog.howToTitle')}</p>
-            <ol className="list-decimal list-inside space-y-1 text-muted-foreground">
+            <ol className="list-decimal list-inside space-y-fact text-muted-foreground">
               <li><span dangerouslySetInnerHTML={{ __html: t('iapAutoRenewDialog.step1') }} /></li>
               <li><span dangerouslySetInnerHTML={{ __html: t('iapAutoRenewDialog.step2') }} /></li>
               <li><span dangerouslySetInnerHTML={{ __html: t('iapAutoRenewDialog.step3') }} /></li>
@@ -1714,7 +1714,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
           <p className="text-sm text-muted-foreground">
             {t('iapAutoRenewDialog.reassurance', { tier: TIER_LABELS[iapUpgradeTargetTier] })}
           </p>
-          <div className="flex justify-end gap-2 pt-2">
+          <DialogFooter>
             <Button
               id="iap-autorenew-cancel-btn"
               variant="outline"
@@ -1732,7 +1732,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
             >
               {startingIapUpgrade ? t('iapAutoRenewDialog.checking') : t('iapAutoRenewDialog.continueButton')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 
@@ -1746,7 +1746,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         title={t('iapCheckoutDialog.title', { tier: TIER_LABELS[iapUpgradeTargetTier] })}
       >
         {iapCheckoutClientSecret && iapStripePromise ? (
-          <div className="space-y-4">
+          <div className="space-y-block">
             <p className="text-sm text-muted-foreground">
               <span dangerouslySetInnerHTML={{ __html: t('iapCheckoutDialog.body', { tier: TIER_LABELS[iapUpgradeTargetTier] }) }} />
             </p>
@@ -1772,7 +1772,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         confirmLabel={cancelingIapTransition ? t('cancelIapTransitionDialog.cancelling') : t('cancelIapTransitionDialog.confirmLabel')}
         isConfirming={cancelingIapTransition}
         message={
-          <div className="space-y-2 text-sm">
+          <div className="space-y-text text-sm">
             <p>{t('cancelIapTransitionDialog.body1')}</p>
             <p className="text-muted-foreground">{t('cancelIapTransitionDialog.body2')}</p>
           </div>
@@ -1790,11 +1790,11 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         isConfirming={switchingInterval}
         message={
           intervalPreview ? (
-            <div className="space-y-4">
+            <div className="space-y-block">
               {intervalPreview.currentInterval === 'month' ? (
                 <>
                   <p>{t('intervalSwitchDialog.toAnnualIntro')}</p>
-                  <div className="rounded-lg border p-4 space-y-2">
+                  <div className="rounded-lg border p-tile space-y-2">
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">{t('intervalSwitchDialog.currentMonthlyTotal')}</span>
                       <span>${intervalPreview.currentTotal?.toFixed(2)}{t('intervalSwitchDialog.perMonthSuffix')}</span>
@@ -1818,7 +1818,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
               ) : (
                 <>
                   <p>{t('intervalSwitchDialog.toMonthlyIntro')}</p>
-                  <div className="rounded-lg border p-4 space-y-2">
+                  <div className="rounded-lg border p-tile space-y-2">
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">{t('intervalSwitchDialog.currentAnnualTotal')}</span>
                       <span>${intervalPreview.currentTotal?.toFixed(2)}{t('intervalSwitchDialog.perYearSuffix')}</span>
@@ -1855,7 +1855,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         confirmLabel={cancelingAddOn ? t('cancelAiDialog.cancelling') : t('cancelAiDialog.confirm')}
         isConfirming={cancelingAddOn !== null}
         message={
-          <div className="space-y-3">
+          <div className="space-y-block">
             <p>
               {cancelAddOnConfirm && t('addOns.cancelBody', {
                 name: ADD_ON_LABELS[cancelAddOnConfirm],
@@ -1881,12 +1881,12 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         isConfirming={upgrading}
         message={
           upgradePreview ? (
-            <div className="space-y-4">
+            <div className="space-y-block">
               <p>
                 <span dangerouslySetInnerHTML={{ __html: t('upgradeDialog.intro', { tier: TIER_LABELS[upgradeTargetTier] }) }} />
               </p>
 
-              <div className="rounded-lg border p-4 space-y-2">
+              <div className="rounded-lg border p-tile space-y-2">
                 {(upgradePreview.currentMonthly ?? 0) > 0 && (
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">{t('upgradeDialog.currentMonthlyTotal')}</span>
@@ -1908,7 +1908,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
               </div>
 
               {upgradePreview.prorationAmount !== undefined && upgradePreview.prorationAmount > 0 && (
-                <div className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-3">
+                <div className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-tile">
                   <p className="text-sm text-amber-800 dark:text-amber-200">
                     <span dangerouslySetInnerHTML={{ __html: t('upgradeDialog.prorationNotice', { amount: upgradePreview.prorationAmount.toFixed(2) }) }} />
                   </p>
@@ -1936,9 +1936,9 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         confirmLabel={downgrading ? t('downgradeDialog.downgrading') : t('downgradeDialog.confirm')}
         isConfirming={downgrading}
         message={
-          <div className="space-y-4">
+          <div className="space-y-block">
             <p><span dangerouslySetInnerHTML={{ __html: t('downgradeDialog.intro') }} /></p>
-            <div className="rounded-lg border p-4 space-y-2">
+            <div className="rounded-lg border p-tile space-y-2">
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">{t('downgradeDialog.currentActiveUsers')}</span>
                 <span>{licenseInfo?.active_licenses ?? 0}</span>
@@ -1968,10 +1968,10 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         confirmLabel={startingSoloProTrial ? t('soloProTrialDialog.starting') : t('soloProTrialDialog.confirm')}
         isConfirming={startingSoloProTrial}
         message={
-          <div className="space-y-4">
+          <div className="space-y-block">
             <p><span dangerouslySetInnerHTML={{ __html: t('soloProTrialDialog.intro') }} /></p>
 
-            <div className="rounded-lg border p-4 space-y-2">
+            <div className="rounded-lg border p-tile space-y-2">
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">{t('soloProTrialDialog.trialPeriod')}</span>
                 <span>{t('soloProTrialDialog.thirtyDays')}</span>
@@ -1986,7 +1986,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
               </div>
             </div>
 
-            <div className="rounded-lg border border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-900/20 p-3">
+            <div className="rounded-lg border border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-900/20 p-tile">
               <p className="text-sm text-blue-800 dark:text-blue-200">
                 {t('soloProTrialDialog.infoBox')}
               </p>
@@ -2003,13 +2003,13 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         title={t('productUpgrade.dialogTitle')}
       >
         {productUpgradeStatus.state === 'running' ? (
-          <div className="space-y-4">
-            <div className="flex items-center gap-2">
+          <div className="space-y-block">
+            <div className="flex items-center gap-toolbar">
               <Rocket className="h-5 w-5 text-primary animate-pulse" />
               <p className="font-semibold">{t('productUpgrade.inProgressTitle')}</p>
             </div>
             <p className="text-sm text-muted-foreground">{t('productUpgrade.inProgressBody')}</p>
-            <div className="rounded-lg border p-4 space-y-2 text-sm">
+            <div className="rounded-lg border p-tile space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">{t('productUpgrade.currentStepLabel')}</span>
                 <span className="font-medium">
@@ -2025,33 +2025,33 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
             </div>
           </div>
         ) : productUpgradeStatus.state === 'completed' ? (
-          <div className="space-y-4">
-            <div className="flex items-center gap-2">
+          <div className="space-y-block">
+            <div className="flex items-center gap-toolbar">
               <CheckCircle className="h-5 w-5 text-green-600" />
               <p className="font-semibold">{t('productUpgrade.successTitle')}</p>
             </div>
             <p className="text-sm text-muted-foreground">{t('productUpgrade.successBody')}</p>
-            <div className="rounded-lg border border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-900/20 p-3">
+            <div className="rounded-lg border border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-900/20 p-tile">
               <p className="text-sm text-blue-800 dark:text-blue-200">{t('productUpgrade.successReloginNotice')}</p>
             </div>
-            <div className="flex justify-end pt-2">
+            <DialogFooter>
               <Button id="product-upgrade-done-button" onClick={handleCloseProductUpgrade}>
                 {t('productUpgrade.successDone')}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         ) : productUpgradeStatus.state === 'failed' ? (
-          <div className="space-y-4">
+          <div className="space-y-block">
             <Alert variant="destructive">
               <AlertDescription>
                 <p className="font-semibold">{t('productUpgrade.failedTitle')}</p>
                 <p className="text-sm">{t('productUpgrade.failedBody')}</p>
                 {productUpgradeStatus.error && (
-                  <p className="text-sm mt-2 font-mono break-words">{productUpgradeStatus.error}</p>
+                  <p className="text-sm mt-fact font-mono break-words">{productUpgradeStatus.error}</p>
                 )}
               </AlertDescription>
             </Alert>
-            <div className="flex justify-end gap-2 pt-2">
+            <DialogFooter>
               <Button
                 id="product-upgrade-close-button"
                 variant="outline"
@@ -2067,10 +2067,10 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
               >
                 {startingProductUpgrade ? t('productUpgrade.retrying') : t('productUpgrade.retry')}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-block">
             {loadingProductUpgradePreview ? (
               <p className="text-sm text-muted-foreground">{t('common.loadingPricingDetails')}</p>
             ) : productUpgradePreviewFailed || !productUpgradePreview ? (
@@ -2078,7 +2078,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                 <Alert variant="destructive">
                   <AlertDescription>{t('productUpgrade.previewFailed')}</AlertDescription>
                 </Alert>
-                <div className="flex justify-end gap-2 pt-2">
+                <DialogFooter>
                   <Button
                     id="product-upgrade-cancel-button"
                     variant="outline"
@@ -2092,14 +2092,14 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                   >
                     {t('productUpgrade.retry')}
                   </Button>
-                </div>
+                </DialogFooter>
               </>
             ) : (
               <>
                 <p>
                   <span dangerouslySetInnerHTML={{ __html: t('productUpgrade.intro') }} />
                 </p>
-                <div className="rounded-lg border p-4 space-y-2 text-sm">
+                <div className="rounded-lg border p-tile space-y-2 text-sm">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">{t('productUpgrade.targetPerSeatLabel')}</span>
                     <span>{t('productUpgrade.perSeatValue', { amount: productUpgradePreview.targetPerSeat.toFixed(2) })}</span>
@@ -2126,13 +2126,13 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                   </div>
                 </div>
                 {productUpgradePreview.prorationAmount === null && (
-                  <div className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-3">
+                  <div className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-tile">
                     <p className="text-sm text-amber-800 dark:text-amber-200">
                       {t('productUpgrade.prorationFallback')}
                     </p>
                   </div>
                 )}
-                <div className="flex justify-end gap-2 pt-2">
+                <DialogFooter>
                   <Button
                     id="product-upgrade-cancel-button"
                     variant="outline"
@@ -2148,7 +2148,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                   >
                     {startingProductUpgrade ? t('productUpgrade.confirming') : t('productUpgrade.confirm')}
                   </Button>
-                </div>
+                </DialogFooter>
               </>
             )}
           </div>

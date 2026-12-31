@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -278,16 +278,16 @@ export default function PrefillFromTicketDialog({
       className="max-w-xl"
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-field">
           {/* Search and Category on same line */}
-          <div className="flex gap-4">
+          <div className="flex gap-toolbar">
             <div className="flex-1">
               <SearchInput
                 placeholder={t('dialogs.prefillFromTicket.searchTicketsPlaceholder', 'Search tickets...')}
                 value={searchValue}
                 onChange={(e) => setSearchValue(e.target.value)}
                 onClear={() => setSearchValue('')}
-                className="w-full h-9 text-sm"
+                className="w-full text-sm"
               />
             </div>
             <div className="flex-1">
@@ -303,10 +303,10 @@ export default function PrefillFromTicketDialog({
           </div>
 
           {/* Filters grid */}
-          <div className="grid grid-cols-2 gap-x-6 gap-y-4">
-            <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-x-field gap-y-field">
+            <div className="space-y-field">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-label">
                   {t('taskTicketLinks.assignedToLabel', 'Assigned to')}
                 </label>
                 <UserPicker
@@ -318,7 +318,7 @@ export default function PrefillFromTicketDialog({
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-label">
                   {t('taskTicketLinks.boardLabel', 'Board')}
                 </label>
                 <BoardPicker
@@ -335,9 +335,9 @@ export default function PrefillFromTicketDialog({
               </div>
             </div>
 
-            <div className="space-y-4">
+            <div className="space-y-field">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-label">
                   {t('taskTicketLinks.statusLabel', 'Status')}
                 </label>
                 <CustomSelect
@@ -348,7 +348,7 @@ export default function PrefillFromTicketDialog({
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-label">
                   {t('taskTicketLinks.priorityLabel', 'Priority')}
                 </label>
                 <CustomSelect
@@ -363,7 +363,7 @@ export default function PrefillFromTicketDialog({
 
           {/* Active Filters */}
           {hasActiveFilters && (
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-toolbar">
               {searchValue && (
                 <span className="inline-flex items-center gap-1 text-sm bg-gray-100 px-2 py-1 rounded">
                   {t('taskTicketLinks.searchFilterLabel', 'Search: {{value}}', { value: searchValue })}
@@ -434,7 +434,7 @@ export default function PrefillFromTicketDialog({
 
           {/* Ticket Select */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-gray-700 mb-label">
               {t('dialogs.prefillFromTicket.selectTicket', 'Select ticket')}
             </label>
             <TicketSelect
@@ -454,14 +454,14 @@ export default function PrefillFromTicketDialog({
           />
         </div>
 
-        <div className="mt-6 flex justify-end space-x-2">
+        <DialogFooter>
           <Button id="prefill-cancel-button" type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             {t('common:actions.cancel', 'Cancel')}
           </Button>
           <Button id="prefill-confirm-button" type="button" onClick={handleConfirm} disabled={!selectedTicketId || isSubmitting}>
             {t('dialogs.prefillFromTicket.confirm', 'Prefill')}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

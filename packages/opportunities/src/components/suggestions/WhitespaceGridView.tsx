@@ -50,11 +50,11 @@ export function WhitespaceGridView({
       <table className="w-full border-collapse text-[13px]">
         <thead>
           <tr className="border-b border-[rgb(var(--color-border-200))]">
-            <th className="sticky left-0 bg-[rgb(var(--color-card))] px-3 py-2 text-left font-semibold text-[rgb(var(--color-text-700))]">
+            <th className="sticky left-0 bg-[rgb(var(--color-card))] px-3 py-list-row text-left font-semibold text-[rgb(var(--color-text-700))]">
               {t('opportunities.whitespace.client', 'Client')}
             </th>
             {grid.categories.map((cat) => (
-              <th key={cat.category_id} className="px-3 py-2 text-center font-medium text-[rgb(var(--color-text-500))]">
+              <th key={cat.category_id} className="px-3 py-list-row text-center font-medium text-[rgb(var(--color-text-500))]">
                 <Tooltip
                   content={t('opportunities.whitespace.adoption', '{{pct}}% of your agreement clients buy this', {
                     pct: Math.round(cat.adoption_percentage),

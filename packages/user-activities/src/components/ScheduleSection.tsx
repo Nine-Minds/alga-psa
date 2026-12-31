@@ -70,7 +70,7 @@ export function ScheduleSection({ limit = 5, onViewAll, noCard = false, filters,
   };
 
   const quickAddRow = readOnly ? null : (
-    <div className="mb-4 flex items-center gap-2">
+    <div className="mb-field flex items-center gap-toolbar">
       <Input
         id="schedule-add-adhoc-input"
         value={adHocTitle}
@@ -82,7 +82,7 @@ export function ScheduleSection({ limit = 5, onViewAll, noCard = false, filters,
           }
         }}
         placeholder={t('table.adHoc.addPlaceholder', { defaultValue: 'Add activity' })}
-        className="h-9 max-w-sm text-sm"
+        className="max-w-sm text-sm"
         disabled={isAddingAdHoc}
       />
       <CreateButton
@@ -97,9 +97,9 @@ export function ScheduleSection({ limit = 5, onViewAll, noCard = false, filters,
   );
 
   const headerContent = (
-    <div className="flex flex-row items-center justify-between pb-2 px-6 pt-6">
+    <div className="flex flex-row items-center justify-between px-card-x pb-card-head pt-card-y">
       {!noCard && <h3 className="text-lg font-semibold">{t('sections.schedule.title', { defaultValue: 'Schedule' })}</h3>}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-toolbar">
         <Button
           id="refresh-schedule-button"
           variant="outline"
@@ -122,7 +122,7 @@ export function ScheduleSection({ limit = 5, onViewAll, noCard = false, filters,
   );
 
   const bodyContent = (
-    <div className="px-6 pb-6">
+    <div className="px-card-x pb-card-y">
       {quickAddRow}
       {loading ? (
         <div className="flex justify-center items-center h-40">
@@ -137,7 +137,7 @@ export function ScheduleSection({ limit = 5, onViewAll, noCard = false, filters,
           <p className="text-gray-500">{t('sections.schedule.states.empty', { defaultValue: 'No schedule activities found' })}</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4">
+        <div className="grid grid-cols-1 gap-block">
           {activities.map(activity => (
             <ScheduleCard
               key={activity.id}
@@ -164,7 +164,7 @@ export function ScheduleSection({ limit = 5, onViewAll, noCard = false, filters,
     <Card id="schedule-activities-card" className="col-span-1 md:col-span-2">
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <CardTitle>{t('sections.schedule.title', { defaultValue: 'Schedule' })}</CardTitle>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Button
             id="refresh-schedule-button"
             variant="outline"
@@ -199,7 +199,7 @@ export function ScheduleSection({ limit = 5, onViewAll, noCard = false, filters,
             <p className="text-gray-500">{t('sections.schedule.states.empty', { defaultValue: 'No schedule activities found' })}</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4">
+          <div className="grid grid-cols-1 gap-block">
             {activities.map(activity => (
               <ScheduleCard
                 key={activity.id}

@@ -64,7 +64,7 @@ export default async function HolderEquipmentSheetPage({ params }: EquipmentShee
   if (isActionPermissionError(result)) {
     const { t } = await getServerTranslation(undefined, 'common');
     return (
-      <div className="p-6">
+      <div>
         <Alert variant="destructive">
           <AlertDescription>
             <p className="font-semibold">{t('status.error', { defaultValue: 'Error' })}</p>

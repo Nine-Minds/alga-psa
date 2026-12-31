@@ -236,9 +236,9 @@ export function BillingSegmentsTab({
   }
 
   return (
-    <div className="space-y-4">
-      <Card className="p-6">
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
+    <div className="space-y-block">
+      <Card className="p-card">
+        <div className="mb-head flex flex-wrap items-end justify-between gap-field">
           <div>
             <p className="text-sm text-gray-500">
               {t('billing.segments.organizationTotalLabel', {
@@ -254,7 +254,7 @@ export function BillingSegmentsTab({
               })}
             </p>
           </div>
-          <div className="flex flex-wrap items-end gap-2">
+          <div className="flex flex-wrap items-end gap-toolbar">
             <div className="w-64">
               <Label htmlFor="portal-segment-select">
                 {t('billing.segments.selectorLabel', { defaultValue: 'Show' })}
@@ -272,7 +272,7 @@ export function BillingSegmentsTab({
               disabled={visibleRows.length === 0 || chargesLoading}
               onClick={handleExportCsv}
             >
-              <Download className="h-4 w-4 mr-2" />
+              <Download className="h-4 w-4 mr-toolbar" />
               {t('billing.export.csv', { defaultValue: 'Export CSV' })}
             </Button>
             <PrintButton id="print-segments-button" variant="outline" disabled={chargesLoading} />
@@ -280,7 +280,7 @@ export function BillingSegmentsTab({
         </div>
 
         {visibleRows.length === 0 ? (
-          <p className="py-6 text-center text-sm text-gray-500">
+          <p className="py-empty text-center text-sm text-gray-500">
             {t('billing.segments.empty', {
               defaultValue: 'No billed charges in this period.',
             })}
@@ -294,10 +294,10 @@ export function BillingSegmentsTab({
                   ? Math.round((row.total / spend.organizationTotal) * 100)
                   : null;
               return (
-                <li key={row.billingProfileId} className="py-3">
+                <li key={row.billingProfileId} className="py-list-row">
                   <button
                     type="button"
-                    className="flex w-full items-center justify-between gap-4 text-left"
+                    className="flex w-full items-center justify-between gap-block text-left"
                     onClick={() =>
                       setSelectedSegment(isOpen ? ALL_SEGMENTS : row.billingProfileId)
                     }
@@ -325,8 +325,8 @@ export function BillingSegmentsTab({
       </Card>
 
       {selectedSegment !== ALL_SEGMENTS && (
-        <Card className="p-6">
-          <h4 className="mb-2 text-sm font-medium">
+        <Card className="p-card">
+          <h4 className="mb-head text-sm font-medium">
             {t('billing.segments.chargesTitle', { defaultValue: 'Charges in this segment' })}
           </h4>
           {chargesLoading ? (
@@ -338,7 +338,7 @@ export function BillingSegmentsTab({
           ) : (
             <ul className="divide-y divide-gray-100 text-sm">
               {charges.map((charge) => (
-                <li key={charge.itemId} className="flex items-baseline justify-between gap-4 py-2">
+                <li key={charge.itemId} className="flex items-baseline justify-between gap-block py-2">
                   <div className="min-w-0">
                     <div className="truncate">{charge.description}</div>
                     <div className="text-xs text-gray-500">

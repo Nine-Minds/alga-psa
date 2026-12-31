@@ -25,8 +25,8 @@ export const SlaMetricsCards: React.FC<SlaMetricsCardsProps> = ({ data, loading 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-block">
         {[...Array(4)].map((_, i) => (
           <Card key={i}>
-            <CardContent className="p-6">
-              <div className="animate-pulse pt-6">
+            <CardContent className="pt-card-y">
+              <div className="animate-pulse">
                 <div className="h-4 bg-muted rounded w-1/2 mb-2"></div>
                 <div className="h-8 bg-muted rounded w-3/4"></div>
               </div>
@@ -95,12 +95,12 @@ export const SlaMetricsCards: React.FC<SlaMetricsCardsProps> = ({ data, loading 
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-block">
       {metrics.map((metric, index) => (
         <Card key={index}>
-          <CardContent className="p-6">
-            <div className="flex items-start justify-between pt-6">
+          <CardContent className="pt-card-y">
+            <div className="flex items-start justify-between">
               <div>
                 <p className="text-sm font-medium text-muted-foreground">{metric.title}</p>
-                <p className={`text-2xl font-bold mt-1 ${metric.color}`}>{metric.value}</p>
-                <p className="text-xs text-muted-foreground mt-1">{metric.subtitle}</p>
+                <p className={`text-2xl font-bold mt-label ${metric.color}`}>{metric.value}</p>
+                <p className="text-xs text-muted-foreground mt-title">{metric.subtitle}</p>
               </div>
               <div className={`p-2 rounded-lg ${metric.bgColor}`}>
                 <metric.icon className={`h-5 w-5 ${metric.color}`} />

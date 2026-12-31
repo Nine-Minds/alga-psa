@@ -560,7 +560,6 @@
     }
   },
   "quoteLineItems": {
-    "title": "Artículos de línea",
     "actions": {
       "addDiscount": "Agregar descuento",
       "collapse": "Colapsar",

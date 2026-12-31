@@ -116,10 +116,10 @@ export function ActivityGroupControl({ id, activityId, activityType, assignmentK
             <span className="max-w-[16rem] truncate">{chipLabel}</span>
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-72 space-y-3">
+        <PopoverContent align="start" className="w-72 space-y-field">
           <div>
             <h4 className="text-sm font-semibold">{t('myGroup.label', { defaultValue: 'My group' })}</h4>
-            <p className="mt-0.5 text-xs text-[rgb(var(--color-text-500))]">
+            <p className="mt-title text-xs text-[rgb(var(--color-text-500))]">
               {t('myGroup.privacyHint', {
                 defaultValue: 'Only you can see this. It organizes your activities list.',
               })}
@@ -127,7 +127,7 @@ export function ActivityGroupControl({ id, activityId, activityType, assignmentK
           </div>
 
           {creating ? (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <Input
                 id={`${id}-my-group-new-name`}
                 value={newName}

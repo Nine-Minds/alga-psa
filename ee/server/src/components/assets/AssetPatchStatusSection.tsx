@@ -154,10 +154,10 @@ export function AssetPatchStatusSection({ asset, className = '' }: AssetPatchSta
     <div className={`bg-[rgb(var(--color-card))] rounded-lg border border-[rgb(var(--color-border-200))] ${className}`}>
       {/* Header */}
       <button
-        className="w-full flex items-center justify-between p-4 text-left hover:bg-[rgb(var(--color-border-100))]"
+        className="w-full flex items-center justify-between p-tile text-left hover:bg-[rgb(var(--color-border-100))]"
         onClick={() => setIsExpanded(!isExpanded)}
       >
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Shield className={`h-5 w-5 ${
             compliance.status === 'compliant' ? 'text-emerald-500' :
             compliance.status === 'warning' ? 'text-amber-500' : 'text-red-500'
@@ -176,10 +176,10 @@ export function AssetPatchStatusSection({ asset, className = '' }: AssetPatchSta
 
       {/* Content */}
       {isExpanded && (
-        <div className="border-t border-[rgb(var(--color-border-200))] p-4">
-          <div className="grid grid-cols-2 gap-4">
+        <div className="border-t border-[rgb(var(--color-border-200))] p-tile">
+          <div className="grid grid-cols-2 gap-block">
             {/* OS Patches */}
-            <div className="flex items-start gap-3">
+            <div className="flex items-start gap-block">
               <div className={`p-2 rounded-lg ${
                 patchData.pendingOsPatches > 0 ? 'bg-amber-500/15' : 'bg-emerald-500/15'
               }`}>
@@ -197,7 +197,7 @@ export function AssetPatchStatusSection({ asset, className = '' }: AssetPatchSta
             </div>
 
             {/* Software Patches */}
-            <div className="flex items-start gap-3">
+            <div className="flex items-start gap-block">
               <div className={`p-2 rounded-lg ${
                 patchData.pendingSoftwarePatches > 0 ? 'bg-blue-500/15' : 'bg-emerald-500/15'
               }`}>
@@ -216,7 +216,7 @@ export function AssetPatchStatusSection({ asset, className = '' }: AssetPatchSta
 
             {/* Failed Patches */}
             {patchData.failedPatches > 0 && (
-              <div className="flex items-start gap-3">
+              <div className="flex items-start gap-block">
                 <div className="p-2 rounded-lg bg-red-500/15">
                   <AlertCircle className="h-4 w-4 text-red-600" />
                 </div>
@@ -229,7 +229,7 @@ export function AssetPatchStatusSection({ asset, className = '' }: AssetPatchSta
             )}
 
             {/* Last Scan */}
-            <div className="flex items-start gap-3">
+            <div className="flex items-start gap-block">
               <div className="p-2 rounded-lg bg-gray-500/15">
                 <Clock className="h-4 w-4 text-gray-600" />
               </div>
@@ -244,9 +244,9 @@ export function AssetPatchStatusSection({ asset, className = '' }: AssetPatchSta
 
           {/* Antivirus Status */}
           {patchData.antivirusProduct && (
-            <div className="mt-4 pt-4 border-t border-[rgb(var(--color-border-100))]">
+            <div className="mt-block pt-block border-t border-[rgb(var(--color-border-100))]">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   <Shield className={`h-4 w-4 ${
                     patchData.antivirusStatus === 'good' || patchData.antivirusStatus === 'active'
                       ? 'text-emerald-500'

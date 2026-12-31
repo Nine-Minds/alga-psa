@@ -107,7 +107,7 @@ export default function AddCreditButton() {
         title={t('actions.addCredit', { defaultValue: 'Add credit' })}
       >
         <DialogContent>
-          <div className="py-4 space-y-4">
+          <div className="space-y-field">
             <p className="text-sm text-muted-foreground">
               {t('addCredit.description', {
                 defaultValue: 'The credit is available to the client right away.',
@@ -125,7 +125,7 @@ export default function AddCreditButton() {
                 {t('addCredit.fields.client', { defaultValue: 'Client' })}{' '}
                 <span className="text-[rgb(var(--color-destructive))]">*</span>
               </Label>
-              <div className="mt-1">
+              <div className="mt-label">
                 <ClientPicker
                   id="add-credit-client-picker"
                   selectedClientId={selectedClient}
@@ -173,7 +173,7 @@ export default function AddCreditButton() {
                   minDate={new Date()}
                 />
               </div>
-              <p className="text-xs text-[rgb(var(--color-text-500))] mt-1">
+              <p className="text-xs text-[rgb(var(--color-text-500))] mt-help">
                 {t('addCredit.hints.expirationDate', {
                   defaultValue: 'Leave blank to use the default expiration.',
                 })}

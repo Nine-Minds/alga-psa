@@ -70,7 +70,7 @@ function ClockRow({
   );
 
   return (
-    <div id={id} className="mb-3 last:mb-0">
+    <div id={id} className="mb-block last:mb-0">
       {onExplain ? (
         <button
           id={`${id}-explain`}

@@ -79,6 +79,7 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  DialogFooter: ({ children }: any) => <div>{children}</div>,
   Dialog: ({ isOpen, children, id, title }: any) =>
     isOpen ? (
       <div id={id} role="dialog" aria-label={title}>

@@ -192,7 +192,7 @@ const ContractLineCard: React.FC<{
           id={`contract-overview-edit-line-${line.contract_line_id}`}
           aria-label={`${editLabel} ${line.contract_line_name}`}
           onClick={onEditLine}
-          className="flex items-center gap-label mr-3 px-2 py-1 text-xs text-blue-600 hover:text-blue-800 hover:bg-muted rounded"
+          className="flex items-center gap-label mr-toolbar px-2 py-1 text-xs text-blue-600 hover:text-blue-800 hover:bg-muted rounded"
         >
           <Edit className="h-3.5 w-3.5" />
           {editLabel}
@@ -655,7 +655,7 @@ export const ContractOverview: React.FC<ContractOverviewProps> = ({
             </div>
           </div>
         ) : (
-          <div className="text-center py-6 bg-muted rounded-lg border border-dashed border-[rgb(var(--color-border-300))]">
+          <div className="text-center p-empty bg-muted rounded-lg border border-dashed border-[rgb(var(--color-border-300))]">
             <Layers3 className="h-8 w-8 text-muted-foreground mx-auto mb-head" />
             <p className="text-muted-foreground font-medium">
               {t('contractOverview.lines.noContractLinesYet', { defaultValue: 'No contract lines yet' })}

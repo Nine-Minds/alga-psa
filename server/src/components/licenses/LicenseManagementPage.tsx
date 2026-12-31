@@ -524,7 +524,7 @@ export default function LicenseManagementPage() {
               id="license-start-enterprise-trial"
               onClick={handleStartTrial}
               disabled={isPending}
-              className="gap-2"
+              className="gap-toolbar"
             >
               <Sparkles className="h-4 w-4" aria-hidden="true" />
               {isPending
@@ -550,7 +550,7 @@ export default function LicenseManagementPage() {
               id="license-subscription-lapse-alert"
               variant={status.subscription.phase === "lapsed" || paymentFailed || status.subscription.cause === "payment_failed" ? "destructive" : "warning"}
             >
-              <AlertDescription className="space-y-3">
+              <AlertDescription className="space-y-block">
                 <p className="font-medium text-[rgb(var(--color-text-900))]">
                   {paymentFailed
                     ? paymentRetryDate
@@ -645,7 +645,7 @@ export default function LicenseManagementPage() {
                       variant="outline"
                       onClick={handleRefreshLicense}
                       disabled={isPending}
-                      className="gap-2"
+                      className="gap-toolbar"
                     >
                       <RefreshCw className="h-4 w-4" aria-hidden="true" />
                       {isPending
@@ -731,7 +731,7 @@ export default function LicenseManagementPage() {
                 variant="outline"
                 onClick={handleRefreshLicense}
                 disabled={isPending}
-                className="gap-2"
+                className="gap-toolbar"
               >
                 <RefreshCw className="h-4 w-4" aria-hidden="true" />
                 {isPending

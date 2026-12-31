@@ -94,7 +94,7 @@ export function ListViewSaveDialog({
   ];
 
   const footer = (
-    <div className="flex w-full items-center justify-between gap-2">
+    <div className="flex w-full items-center justify-between gap-toolbar">
       <div>
         {mode === 'manage' && canDelete && onDelete && (
           <Button
@@ -131,7 +131,7 @@ export function ListViewSaveDialog({
       footer={footer}
     >
       <DialogContent>
-        <form id={formId} onSubmit={handleSubmit} noValidate className="mt-2 space-y-field">
+        <form id={formId} onSubmit={handleSubmit} noValidate className="space-y-field">
           <Input
             id={`${id}-name-input`}
             label={t('listViews.dialog.nameLabel', 'Name')}
@@ -168,7 +168,7 @@ export function ListViewSaveDialog({
           />
           <div id={`${id}-keeps-summary`} className="text-sm text-[rgb(var(--color-text-700))]">
             <p className="font-medium">{t('listViews.dialog.keepsTitle', 'This view keeps')}</p>
-            <ul className="mt-1 list-disc pl-5">
+            <ul className="mt-fact list-disc pl-5">
               {keptParts.map((part) => <li key={part}>{part}</li>)}
             </ul>
           </div>

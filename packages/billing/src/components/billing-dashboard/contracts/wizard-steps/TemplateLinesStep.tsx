@@ -197,7 +197,7 @@ function TemplateLinesBody({
     const catalogPrefilled =
       edited != null && field.amount == null && field.catalog_amount != null && edited === field.catalog_amount;
     return (
-      <div className="space-y-1" key={idSuffix}>
+      <div className="space-y-fact" key={idSuffix}>
         <Label htmlFor={`tpl-amount-${idSuffix}`} className="text-xs">
           {label}
         </Label>
@@ -267,7 +267,7 @@ function TemplateLinesBody({
     ref.field.required || ref.field.template_amount != null || ref.field.amount != null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-block">
       <div>
         <h3 className="text-lg font-semibold">
           {t('wizardTemplateLines.title', { defaultValue: 'Template lines' })}
@@ -323,8 +323,8 @@ function TemplateLinesBody({
         const unsupportedContractCadenceFrequency = unsupportedContractCadenceTemplateFrequency(line, edit);
         const rateInContractCurrency = line.line_type !== 'Fixed' || lineRate == null ? null : contractMoney(lineRate);
         return (
-          <section key={lineId} className="space-y-4 rounded-md border p-4">
-            <div className="flex items-center justify-between gap-2">
+          <section key={lineId} className="space-y-field rounded-md border p-tile">
+            <div className="flex items-center justify-between gap-toolbar">
               <span className="text-xs uppercase tracking-wide text-muted-foreground">
                 {formatLineType(line.line_type)}
               </span>
@@ -339,8 +339,8 @@ function TemplateLinesBody({
               )}
             </div>
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="space-y-2">
+            <div className="grid grid-cols-1 gap-field md:grid-cols-2">
+              <div className="space-y-label">
                 <Label htmlFor={`tpl-line-name-${lineId}`}>
                   {t('wizardTemplateLines.lineName', { defaultValue: 'Line name' })}
                 </Label>
@@ -386,7 +386,7 @@ function TemplateLinesBody({
                   )}
                   {cadenceIntent?.status === 'choice-required' && (
                     <div
-                      className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-3"
+                      className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile"
                       data-automation-id={`tpl-line-frequency-choice-${lineId}`}
                     >
                       {!edit.divergent_frequency_resolution && (
@@ -439,7 +439,7 @@ function TemplateLinesBody({
                   )}
                 </div>
               ) : (
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <Label htmlFor={`tpl-line-frequency-${lineId}`}>
                     {t('wizardTemplateLines.billingFrequency', { defaultValue: 'Billing frequency' })}
                   </Label>
@@ -469,7 +469,7 @@ function TemplateLinesBody({
                   )}
                 </div>
               )}
-              <div className="space-y-2">
+              <div className="space-y-label">
                 <Label htmlFor={`tpl-line-timing-${lineId}`}>
                   {t('wizardBasics.billingTiming.label', { defaultValue: 'Billing timing' })}
                 </Label>
@@ -504,9 +504,9 @@ function TemplateLinesBody({
             )}
 
             {line.line_type === 'Hourly' && (
-              <div className="space-y-2">
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  <div className="space-y-2">
+              <div className="space-y-help">
+                <div className="grid grid-cols-1 gap-field md:grid-cols-2">
+                  <div className="space-y-label">
                     <Label htmlFor={`tpl-line-min-${lineId}`}>
                       {t('wizardTemplateLines.minimumBillableTime', { defaultValue: 'Minimum billable time (minutes)' })}
                     </Label>
@@ -524,7 +524,7 @@ function TemplateLinesBody({
                       onChange={(minutes) => patchLine(lineId, { minimum_billable_time: wholeMinutes(minutes) })}
                     />
                   </div>
-                  <div className="space-y-2">
+                  <div className="space-y-label">
                     <Label htmlFor={`tpl-line-round-${lineId}`}>
                       {t('wizardTemplateLines.roundUpToNearest', { defaultValue: 'Round up to nearest (minutes)' })}
                     </Label>
@@ -551,7 +551,7 @@ function TemplateLinesBody({
               </div>
             )}
 
-            <div className="space-y-3">
+            <div className="space-y-field">
               {line.services.map((service) => {
                 const memberEdit = edit.services?.find((s) => s.service_id === service.service_id);
                 const memberFields = lineFields.filter((ref) => ref.service?.service_id === service.service_id);
@@ -572,10 +572,14 @@ function TemplateLinesBody({
                       : t('wizardTemplateLines.serviceRate', { defaultValue: 'Service rate' });
                 const extraFields = memberFields.filter((ref) => ref.kind !== 'member_rate' && hasSlot(ref));
                 return (
-                  <div key={service.service_id} className="space-y-3">
-                    <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-[1fr_120px_180px]">
-                      <div className="pt-6 text-sm font-medium">{service.service_name}</div>
-                      <div className="space-y-1">
+                  <div key={service.service_id} className="space-y-field">
+                    <div className="grid grid-cols-1 items-start gap-block md:grid-cols-[1fr_120px_180px]">
+                      <div className="space-y-label">
+                        {/* The empty label line puts the name on the line of the fields beside it. */}
+                        <span aria-hidden="true" className="hidden text-xs md:inline">&nbsp;</span>
+                        <p className="flex min-h-control items-center text-sm font-medium">{service.service_name}</p>
+                      </div>
+                      <div className="space-y-label">
                         <Label htmlFor={`tpl-qty-${lineId}-${service.service_id}`} className="text-xs">
                           {t('wizardTemplateLines.quantity', { defaultValue: 'Quantity' })}
                         </Label>
@@ -601,10 +605,10 @@ function TemplateLinesBody({
                       </div>
                     </div>
                     {extraFields.length > 0 && (
-                      <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_120px_180px]">
+                      <div className="grid grid-cols-1 gap-block md:grid-cols-[1fr_120px_180px]">
                         <div />
                         <div />
-                        <div className="space-y-3">
+                        <div className="space-y-block">
                           {extraFields.map((ref) =>
                             renderAmount(
                               ref,
@@ -623,7 +627,7 @@ function TemplateLinesBody({
             </div>
 
             {poolFields.filter(hasSlot).length > 0 && (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-block md:grid-cols-2">
                 {poolFields.filter(hasSlot).map((ref) =>
                   renderAmount(
                     ref,
@@ -698,15 +702,15 @@ export function TemplateLinesReview({
     refsByLine.set(ref.line.template_line_id, list);
   }
   return (
-    <div className="space-y-3">
+    <div className="space-y-head">
       <h3 className="text-base font-semibold">
         {t('wizardTemplateLines.reviewTitle', { defaultValue: 'Lines created from the template' })}
       </h3>
-      <ul className="space-y-2 text-sm">
+      <ul className="space-y-board-card text-sm">
         {view.lines.map((line) => {
           const edit = edits.find((e) => e.template_line_id === line.template_line_id);
           return (
-            <li key={line.template_line_id} className="rounded-md border p-3">
+            <li key={line.template_line_id} className="rounded-md border p-tile">
               <div className="font-medium">{edit?.line_name ?? line.line_name}</div>
               <div className="text-muted-foreground">
                 {formatLineType(line.line_type)} · {billedCadence(line, edit)} · {formatTiming(line)}

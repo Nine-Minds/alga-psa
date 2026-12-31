@@ -76,7 +76,7 @@ interface ContentCardProps {
   variant?: ContentCardVariant;
 }
 
-const BENTO_SHELL = 'rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] card-elevated p-tile space-y-3 min-w-0';
+const BENTO_SHELL = 'rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] card-elevated p-tile space-y-field min-w-0';
 const BENTO_HEADER = 'text-sm font-semibold text-[rgb(var(--color-text-800))] flex items-center min-w-0';
 
 interface ContentCardHeaderProps {
@@ -132,7 +132,7 @@ export function ContentCard({
   ) : null;
   const resolvedVariant = variant ?? contextVariant;
   const isBento = resolvedVariant === 'bento';
-  const shellClass = isBento ? BENTO_SHELL : `${styles['card']} p-6 space-y-4`;
+  const shellClass = isBento ? BENTO_SHELL : `${styles['card']} p-card space-y-field`;
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   // A collapsible card with nothing in it counts as an empty board section.
   useReportBoardSlotEmpty(collapsible && count === 0);

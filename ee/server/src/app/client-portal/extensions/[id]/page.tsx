@@ -36,12 +36,12 @@ export default async function ExtensionPage({ params }: { params: PageParams | P
   }
 
   if (error) {
-    return <div className="p-6 text-red-600">{error}</div>;
+    return <div className="text-red-600">{error}</div>;
   }
 
   if (!info) {
     return (
-      <div className="flex items-center gap-3 p-6">
+      <div className="flex items-center gap-block">
         <BackNav href="/client-portal/dashboard" backTo="dashboard" />
         <div className="text-gray-800 font-medium">{t('clientPortal.notFoundTitle')}</div>
       </div>
@@ -52,7 +52,7 @@ export default async function ExtensionPage({ params }: { params: PageParams | P
   if (runnerBackend === 'docker') {
     if (!info.content_hash) {
       return (
-        <div className="p-6 space-y-2">
+        <div className="space-y-fact">
           <div className="text-gray-800 font-medium">{t('clientPortal.bundleUnavailableTitle')}</div>
           <div className="text-gray-600 text-sm">{t('clientPortal.bundleUnavailableDescription')}</div>
         </div>
@@ -80,7 +80,7 @@ export default async function ExtensionPage({ params }: { params: PageParams | P
   // Knative backend mode
   if (!info.runner_domain) {
     return (
-      <div className="p-6 space-y-2">
+      <div className="space-y-fact">
         <div className="text-gray-800 font-medium">{t('clientPortal.runtimeDomainUnavailableTitle')}</div>
         <div className="text-gray-600 text-sm">{t('clientPortal.runtimeDomainUnavailableDescription')}</div>
       </div>

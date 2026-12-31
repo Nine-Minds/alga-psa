@@ -49,6 +49,7 @@ import {
 import { isMicrosoftConsumerEnterpriseEdition } from '../../lib/microsoftConsumerVisibility';
 import { getMicrosoftConsumerSetupStatus } from '@alga-psa/integrations/actions';
 import type { MicrosoftEmailSetupReadiness } from '../../actions/integrations/providerReadiness';
+import { DrawerHeader } from '@alga-psa/ui/components/Drawer';
 
 const IMAP_RESYNC_FAST_POLL_INTERVAL_MS = 5_000;
 const IMAP_RESYNC_FAST_POLL_DURATION_MS = 120_000;
@@ -440,16 +441,16 @@ function EmailProviderConfigurationContent({
   const openEditDrawer = (provider: PublicEmailProvider) => {
     openDrawer(
       (
-        <div className="space-y-4">
-          <div>
-            <h2 className="text-xl font-semibold">{t('configuration.editDrawer.title', {
+        <div className="space-y-block">
+          <DrawerHeader
+            title={t('configuration.editDrawer.title', {
               defaultValue: 'Edit email provider',
-            })}</h2>
-            <p className="text-sm text-muted-foreground">{t('configuration.editDrawer.description', {
-              defaultValue: 'Update configuration for {{providerName}}',
-              providerName: provider.providerName,
-            })}</p>
-          </div>
+            })}
+          />
+          <p className="text-sm text-muted-foreground">{t('configuration.editDrawer.description', {
+            defaultValue: 'Update configuration for {{providerName}}',
+            providerName: provider.providerName,
+          })}</p>
           {provider.providerType === 'microsoft' && (
             <MicrosoftProviderForm
               tenant={tenant}
@@ -482,7 +483,7 @@ function EmailProviderConfigurationContent({
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center p-8">
+      <div className="flex items-center justify-center p-empty">
         <LoadingIndicator 
           layout="stacked" 
           text={t('configuration.loading', {
@@ -631,8 +632,8 @@ function EmailProviderConfigurationContent({
   // A column at the left; in a narrow window it is a row above, so the fields keep their width.
   // The column grows to its longest word, so no language runs past its button.
   return (
-    <div className="flex flex-col gap-head lg:flex-row lg:gap-6">
-      <nav className="flex shrink-0 flex-wrap gap-1 lg:w-min lg:min-w-44 lg:flex-col lg:flex-nowrap lg:border-r lg:border-border lg:pr-4">
+    <div className="flex flex-col gap-head lg:flex-row lg:gap-block">
+      <nav className="flex shrink-0 flex-wrap gap-1 lg:w-min lg:min-w-44 lg:flex-col lg:flex-nowrap lg:border-r lg:border-border lg:pr-block">
         {sections.map(({ id, section, label }) => (
           <Button
             key={id}

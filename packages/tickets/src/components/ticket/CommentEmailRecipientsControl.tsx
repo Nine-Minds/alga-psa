@@ -169,7 +169,7 @@ export function CommentEmailRecipientsControl({
       return (
         <p
           id={`${idPrefix}-internal-note`}
-          className="mb-2 text-xs text-[rgb(var(--color-text-500))]"
+          className="mb-head text-xs text-[rgb(var(--color-text-500))]"
         >
           {t(
             'conversation.ccBccNotSentOnInternal',
@@ -210,10 +210,10 @@ export function CommentEmailRecipientsControl({
   }
 
   return (
-    <div id={`${idPrefix}-email-recipients`} className="mb-2 space-y-2">
+    <div id={`${idPrefix}-email-recipients`} className="mb-field space-y-help">
       {/* Half the width is plenty for an address, so the two rows sit side by
           side and cost one row of vertical space instead of two. */}
-      <div className="grid grid-cols-1 items-start gap-x-3 gap-y-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-x-field gap-y-field sm:grid-cols-2">
         <EmailRecipientsInput
           id={`${idPrefix}-${COMMENT_EMAIL_RECIPIENTS_CC_ID}`}
           label={t('conversation.cc', 'Cc')}

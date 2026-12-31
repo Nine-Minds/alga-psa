@@ -181,7 +181,7 @@ export function SlaDashboardView({
 
   if (loading && !data) {
     return (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator
           layout="stacked"
           text={t('reportsPage.loading.slaDashboard', { defaultValue: 'Loading SLA dashboard…' })}

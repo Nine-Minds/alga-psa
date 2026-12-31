@@ -378,7 +378,7 @@ const [usageData, setUsageData] = useState<UsageMetricResult[]>([]);
  // TODO: Add UI elements to change the dateRange state
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-block">
       {/* Items with no contract line, and the two ways out of that (F068).
           Renders nothing when there are none. */}
       {renderClientUnresolvedChargeReview?.({
@@ -463,7 +463,7 @@ const [usageData, setUsageData] = useState<UsageMetricResult[]>([]);
        <CardContent>
          {loadingBuckets ? (
            // Skeleton for grid layout
-           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+           <div className="grid grid-cols-1 md:grid-cols-2 gap-block">
              {[1, 2].map(i => (
                <Skeleton key={i} className="h-40 w-full" />
              ))}
@@ -472,10 +472,10 @@ const [usageData, setUsageData] = useState<UsageMetricResult[]>([]);
            <SectionLoadError id="client-dashboard-buckets-retry" message={bucketsErrorMessage || loadErrorMessage} retryLabel={retryLabel} onRetry={fetchBuckets} />
          ) : bucketData.length > 0 ? (
            // Render enhanced bucket usage charts in a grid
-           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+           <div className="grid grid-cols-1 md:grid-cols-2 gap-block">
             {bucketData.map((bucket) => (
-              <div key={`${bucket.contract_line_id}-${bucket.service_id}`} className="flex flex-col items-center text-center p-4 border rounded-lg">
-                <span className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2 h-10 flex items-center justify-center">
+              <div key={`${bucket.contract_line_id}-${bucket.service_id}`} className="flex flex-col items-center text-center p-tile border rounded-lg">
+                <span className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-head h-10 flex items-center justify-center">
                   {bucket.display_label || [bucket.contract_line_name, bucket.covers_all_services
                     ? billingT('bucket.allServices', { defaultValue: 'All services' })
                     : billingT('bucket.pool', { defaultValue: 'Bucket pool' })].filter(Boolean).join(' - ')}

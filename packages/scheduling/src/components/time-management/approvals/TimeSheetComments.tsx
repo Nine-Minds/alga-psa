@@ -61,16 +61,16 @@ export function TimeSheetComments({
     };
 
     return (
-        <div className="space-y-4">
+        <div className="space-y-field">
             {comments.map((comment): React.JSX.Element => {
                 const commentType = getCommentTypeDisplay(comment.is_approver);
                 return (
                     <div 
                         key={comment.comment_id} 
-                        className={`${comment.is_approver ? 'p-3 rounded shadow bg-orange-50 border border-orange-200' : 'p-3 rounded shadow bg-white'}`}
+                        className={`${comment.is_approver ? 'p-tile rounded shadow bg-orange-50 border border-orange-200' : 'p-tile rounded shadow bg-white'}`}
                     >
                         <div className="flex justify-between items-start">
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-toolbar">
                                 <p className="font-semibold">
                                     <span className={commentType.className}>
                                         {comment.user_name}
@@ -91,7 +91,7 @@ export function TimeSheetComments({
                     </div>
                 );
             })}
-            <div className="mt-4">
+            <div className="mt-field">
                 <TextArea
                     value={newComment}
                     onChange={(e) => setNewComment(e.target.value)}
@@ -106,7 +106,7 @@ export function TimeSheetComments({
                         id="add-comment-button"
                         onClick={handleAddComment}
                         disabled={isAddingComment}
-                        className="mt-2 bg-orange-500 hover:bg-orange-600"
+                        className="mt-head bg-orange-500 hover:bg-orange-600"
                     >
                         {isAddingComment
                             ? t('common.actions.adding', { defaultValue: 'Adding...' })

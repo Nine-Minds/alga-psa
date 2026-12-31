@@ -56,11 +56,11 @@ export const GroupedActionConfigSection: React.FC<{
   });
 
   return (
-    <div className="space-y-3 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-3">
+    <div className="space-y-field rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile">
       {record.available === false && (
         <Card
           id={`workflow-step-group-disconnected-${stepId}`}
-          className="border border-amber-300 bg-amber-50 p-3"
+          className="border border-amber-300 bg-amber-50 p-tile"
           role="status"
         >
           <div className="text-xs font-semibold text-amber-900">
@@ -69,7 +69,7 @@ export const GroupedActionConfigSection: React.FC<{
               group: translatedGroupLabel,
             })}
           </div>
-          <div className="mt-1 text-xs text-amber-900">
+          <div className="mt-title text-xs text-amber-900">
             {t('groupedAction.disconnected.message', {
               defaultValue:
                 'Steps using its actions will fail at run time until the integration is reconnected under Settings > Integrations.',
@@ -77,11 +77,11 @@ export const GroupedActionConfigSection: React.FC<{
           </div>
         </Card>
       )}
-      <div className="space-y-1">
+      <div className="space-y-fact">
         <div className="text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-500))]">
           {t('groupedAction.groupHeading', { defaultValue: 'Group' })}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <div
             id={`workflow-step-group-label-${stepId}`}
             className="text-sm font-semibold text-[rgb(var(--color-text-900))]"
@@ -117,12 +117,12 @@ export const GroupedActionConfigSection: React.FC<{
       {!selectedActionId && (
         <Card
           id={`workflow-step-action-required-${stepId}`}
-          className="border border-destructive/30 bg-destructive/10 p-3"
+          className="border border-destructive/30 bg-destructive/10 p-tile"
         >
           <div className="text-xs font-semibold text-destructive">
             {t('groupedAction.required.title', { defaultValue: 'Action required' })}
           </div>
-          <div className="mt-1 text-xs text-destructive">
+          <div className="mt-title text-xs text-destructive">
             {t('groupedAction.required.message', {
               defaultValue: 'Select a {{group}} action before configuring inputs or publishing this workflow.',
               group: translatedGroupLabel,

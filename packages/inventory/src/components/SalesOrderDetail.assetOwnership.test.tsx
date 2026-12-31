@@ -30,6 +30,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   return { useTranslation: () => ({ t }), useOptionalI18n: () => null };
 });
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  DialogFooter: ({ children }: any) => <div>{children}</div>,
   Dialog: ({ id, isOpen, children, footer }: any) => (isOpen ? <section id={id}>{children}{footer}</section> : null),
 }));
 vi.mock('@alga-psa/ui/components/Button', () => ({

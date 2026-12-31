@@ -150,7 +150,7 @@ export function RequestedCheckoutControls({
         title={t('assetCheckouts.requests.rejectTitle', { defaultValue: 'Reject checkout request' })}
         className="max-w-md"
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id={`${idPrefix}-reject-cancel`}
               type="button"
@@ -172,7 +172,7 @@ export function RequestedCheckoutControls({
         }
       >
         <DialogContent>
-          <div className="mt-2 space-y-3">
+          <div className="space-y-field">
             <TextArea
               id={`${idPrefix}-reject-note`}
               label={t('assetCheckouts.requests.rejectNoteLabel', { defaultValue: 'Reason for rejection' })}

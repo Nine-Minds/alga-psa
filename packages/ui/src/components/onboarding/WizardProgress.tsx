@@ -97,7 +97,7 @@ export function WizardProgress({
 
   return (
     <div className="w-full" id={id}>
-      <div className="flex items-center justify-between">
+      <div className="flex items-start justify-between">
         {resolved.map((step, index) => {
           const stepNumber = index + 1;
           const canNavigate = isNavigable(index, step);
@@ -121,18 +121,18 @@ export function WizardProgress({
                   variant={step.isCurrent ? "secondary" : step.isComplete ? "default" : "outline"}
                   size="icon"
                   className={cn(
-                    "w-10 h-10 rounded-full",
+                    "w-control h-control rounded-full",
                     !canNavigate && "cursor-not-allowed opacity-50"
                   )}
                 >
                   {step.isComplete ? (
-                    <Check className="w-5 h-5" />
+                    <Check className="w-4 h-4" />
                   ) : (
                     stepNumber
                   )}
                 </Button>
                 <span className={cn(
-                  "mt-2 text-xs font-medium",
+                  "mt-label text-center text-xs font-medium",
                   step.isCurrent && "text-[rgb(var(--color-secondary-600))]",
                   step.isComplete && "text-[rgb(var(--color-primary-600))]",
                   !step.isCurrent && !step.isComplete && "text-[rgb(var(--color-text-500))]"
@@ -144,7 +144,7 @@ export function WizardProgress({
               {index < resolved.length - 1 && (
                 <div
                   className={cn(
-                    "flex-1 h-0.5 mx-2",
+                    "flex-1 h-0.5 sm:mx-toolbar mt-[calc(var(--ui-control-height)/2)]",
                     step.isComplete ? "bg-[rgb(var(--color-primary-500))]" : "bg-[rgb(var(--color-border-300))]"
                   )}
                 />

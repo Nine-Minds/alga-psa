@@ -23,6 +23,7 @@ import { getSchedulingTicketById } from '../../actions/ticketLookupActions';
 import { getSchedulingProjectTaskById } from '../../actions/projectTaskLookupActions';
 import { SchedulingProjectTaskDetails } from '../shared/SchedulingProjectTaskDetails';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { DrawerHeader } from '@alga-psa/ui/components/Drawer';
 
 interface WorkItemDetailsDrawerProps {
     workItem: IExtendedWorkItem;
@@ -182,9 +183,9 @@ export function WorkItemDetailsDrawer({
                         ?? (stepData.entity_id ? `/msp/opportunities/${stepData.entity_id}` : null);
 
                     return (
-                        <div className="h-full p-4">
-                            <h2 className="text-2xl font-bold mb-4">{stepData.name}</h2>
-                            <div className="space-y-3 text-sm">
+                        <div className="h-full">
+                            <DrawerHeader title={stepData.name} />
+                            <div className="space-y-block text-sm">
                                 {stepData.description && (
                                     <div>
                                         <div className="font-semibold text-gray-700">
@@ -221,7 +222,7 @@ export function WorkItemDetailsDrawer({
                             {opportunityUrl && (
                                 <a
                                     href={opportunityUrl}
-                                    className="inline-block mt-4 text-[rgb(var(--color-primary-600))] hover:underline"
+                                    className="inline-block mt-block text-[rgb(var(--color-primary-600))] hover:underline"
                                 >
                                     {t('details.actions.openOpportunity', { defaultValue: 'Open opportunity' })}
                                 </a>
@@ -290,12 +291,12 @@ export function WorkItemDetailsDrawer({
                     };
 
                     return (
-                        <div className="h-full p-4">
-                            <h2 className="text-2xl font-bold mb-4">
-                                {t('details.appointmentRequest.title', { defaultValue: 'Appointment request details' })}
-                            </h2>
-                            <div className="space-y-4">
-                                <div className="grid grid-cols-2 gap-4 text-sm">
+                        <div className="h-full">
+                            <DrawerHeader
+                                title={t('details.appointmentRequest.title', { defaultValue: 'Appointment request details' })}
+                            />
+                            <div className="space-y-block">
+                                <div className="grid grid-cols-2 gap-block text-sm">
                                     <div>
                                         <div className="font-semibold text-gray-700">
                                             {t('details.fields.service', { defaultValue: 'Service' })}
@@ -390,7 +391,7 @@ export function WorkItemDetailsDrawer({
                                         <div className="font-semibold text-gray-700 mb-1">
                                             {t('details.fields.description', { defaultValue: 'Description' })}
                                         </div>
-                                        <div className="text-sm bg-gray-50 p-3 rounded border">{String(appointmentRequest.description)}</div>
+                                        <div className="text-sm bg-gray-50 p-tile rounded border">{String(appointmentRequest.description)}</div>
                                     </div>
                                 )}
                                 {appointmentRequest.declined_reason && (
@@ -398,15 +399,15 @@ export function WorkItemDetailsDrawer({
                                         <div className="font-semibold text-gray-700 mb-1">
                                             {t('details.fields.declineReason', { defaultValue: 'Decline reason' })}
                                         </div>
-                                        <div className="text-sm bg-red-50 dark:bg-red-900/20 p-3 rounded border border-red-200 dark:border-red-800 text-red-900 dark:text-red-300">{String(appointmentRequest.declined_reason)}</div>
+                                        <div className="text-sm bg-red-50 dark:bg-red-900/20 p-tile rounded border border-red-200 dark:border-red-800 text-red-900 dark:text-red-300">{String(appointmentRequest.declined_reason)}</div>
                                     </div>
                                 )}
                                 {appointmentRequest.approved_by_user_id && (
-                                    <div className="border-t pt-4">
-                                        <div className="font-semibold text-gray-700 mb-2">
+                                    <div className="border-t pt-block">
+                                        <div className="font-semibold text-gray-700 mb-head">
                                             {t('details.sections.approvalInformation', { defaultValue: 'Approval information' })}
                                         </div>
-                                        <div className="text-sm space-y-1">
+                                        <div className="text-sm space-y-fact">
                                             <div>
                                                 <span className="text-gray-600">
                                                     {t('details.fields.approvedBy', { defaultValue: 'Approved by:' })}

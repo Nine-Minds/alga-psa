@@ -82,15 +82,19 @@ factor: find the relation in this table and use its step.
 | Field to field | `field` | 12 |
 | Label to its field | `label` | 4 |
 | Field to its help text | `help` | 4 |
-| Dialog padding, sides / top and bottom | `dialog-x`, `dialog-y` | 16 / 12 |
+| Dialog, wizard and drawer padding, sides / top and bottom | `dialog-x`, `dialog-y` | 20 / 12 |
 | List row, above and below its text | `list-row` | 8 |
 | Comment author to the text | `comment-name` | 4 |
 | Comment to comment | `comment` | 12 |
+| Card to card in a board column, and small cards stacked as a list | `board-card` | 8 |
+| Paragraph to paragraph in running text | `text` | 12 |
+| A heading in running text to the paragraph above it | `text-head` | 16 |
+| Room round an "empty" message, and round what stands alone in its place: loading, an outcome, a file drop area | `p-empty` | 24 |
 | Top bar height | `min-h-topbar` | 55 |
 | Side menu, one entry to the next: entry 36 and 4 between | `h-nav-item` | 40 |
 
 The side menu values were set on 2026-12-24, the top bar and control heights on
-2026-12-26. The MSP app and the client portal
+2026-12-26, the overlay padding and the last four rows on 2026-12-31. The MSP app and the client portal
 have the same top bar height, and the logo row is as tall as the bar beside it. The search
 field and the collapsed menu follow the entry height.
 
@@ -103,13 +107,25 @@ themselves, with `px-page-edge pt-page-top pb-page-edge`. Settings pages get it 
 `SettingsPageFrame`. In the other areas `SectionPageEdge` in the area's `layout.tsx` gives it once
 for every page.
 
+A screen that replaces the whole shell, such as the acceptance of a co-managed arrangement, stands on
+`PublicPage`.
+
+**Rows of controls.** Buttons beside each other, a picker with its button, and a switch or checkbox
+with its label all take `toolbar`. `field` is for fields that each have a label of their own.
+
+**Full height.** A view that scrolls inside itself (folder view, task list, layout designer) ends
+where the page ends. Let it grow with flex, or measure the room with `useFitToAvailableHeight` from
+`@alga-psa/ui/hooks/useFitToAvailableHeight`. Never subtract a guessed number from `100vh`. A
+sticky column takes `100dvh` less the named measures above and below it.
+
 **Side menus.** The MSP app and the client portal have the same side menu measures: entry
 height and padding, the x an entry starts at, icon gap, section labels and dividers, logo
 row, footer, collapse button and loading rows. Both take them from `sideMenu` in
 `packages/ui/src/components/sideMenu.tsx`. Change a measure there, never in one menu.
 
 A step is a normal Tailwind spacing name: `gap-block`, `space-y-field`, `mb-page-head`,
-`px-page-edge`. `p-card`, `p-card-header` and `p-tile` set a whole box.
+`px-page-edge`. `p-card`, `p-card-header` and `p-tile` set a whole box and work with `p-` only; one
+side takes `card-x`, `card-y`, `tile-x` or `tile-y`.
 
 - Named classes come after the numbered ones in the stylesheet. In a component that
   joins its classes as text, `h-control` therefore beats a caller's `h-8`.
@@ -204,6 +220,61 @@ tallest card.
 
 **Pagination** with `variant="clients"` has no background or padding. Under cards it stands on
 the page, one `block` below them; `DataTable` puts it on its own card.
+
+<a id="dialogs-and-drawers"></a>
+**Dialogs and forms, wizards, drawers.** Every overlay has one frame: 20 px at the sides, 12 px at
+top and bottom, a title bar with a line under it and a pinned row of buttons. `Dialog` and `Drawer`
+draw it from `packages/ui/src/components/overlayFrame.ts`. A screen inside adds no padding of its own.
+
+- The title is the `title` prop. A panel that knows its title only inside, such as a record opened in
+  a drawer, renders a `DrawerHeader` with `title`, `badges` and `actions`, and `back` or `media` (a logo, a photo) before the title. It takes its place in the
+  drawer's title bar, and is a plain heading row anywhere else.
+- Buttons go in the `footer` prop, or in a `DialogFooter` or `DrawerFooter` when they must stand inside
+  the `<form>` or a step. All of them draw the same pinned row, so none needs a wrapper or a margin, and
+  none goes inside another. The row is the last thing in the content. A form that opens in both, such as a
+  schedule entry, takes `DialogFooter` in the dialog and `DrawerFooter` in the drawer: outside a drawer
+  `DrawerFooter` is a plain row.
+- `DialogFooter` and `DrawerFooter` stand flush on the edge of the scroll area. A panel with a scroll
+  area of its own, such as the client views, gives it the same `px-dialog-x pb-dialog-y`.
+- Field to field is `field`, a label to its field `label`, a field to its help `help`, one group of
+  fields to the next `block`.
+- A plain dialog is 768 px wide, one with two columns of fields 1,024 px (`max-w-3xl`, `max-w-5xl`).
+- In a window narrower than 640 px a drawer is as wide as the window, as a dialog is, whatever `width` it
+  asks for. Two fields side by side stand under each other there when their values would be cut off.
+  A list of views beside the content, as in the client and the asset views, becomes a select above it
+  there (`DrawerViewSelect`). In a grid that has one column in a narrow window, a field across both columns
+  takes `md:col-span-2`, never a bare `col-span-2`: that brings the second column back and the fields print
+  over each other.
+- A **wizard** is a dialog with one row on top: `WizardProgress`, one `block` above the step. It has no
+  measures of its own.
+- A panel in a drawer that can open another shows `BackNav` in the title bar. The drawer adds it. The panel
+  passes `back` only for a step inside itself, such as from a document to its notification. When the
+  step opens a panel with a `DrawerHeader` of its own, it wraps its `BackNav` in `DrawerBack`.
+- No screen draws a window of its own with `fixed inset-0`. These keep a shape of their own on purpose:
+  - The viewer of a picture, video or PDF: the file alone on a dark ground.
+  - The quick question to the assistant: one text field, sent with its own button.
+  - The workflow designer's full-screen view: the tool itself, not a dialog.
+  - The charge breakdown of the contract simulator: a side panel without a backdrop, because the amounts
+    beside it must stay in view and clickable. It takes the drawer's padding.
+- A button that is the content, not the end of a form, stays in the content: "Copy" under a key that is
+  shown once, the pages of a list of articles.
+
+**An "empty" message** with a ground or a border of its own has `p-empty`: 24 px on all four sides. One
+that stands straight in a card, a dialog or a drawer has `py-empty`, because the sides come from there.
+
+**Tiles in a row** start on one line, and so do their titles. Give the row `items-stretch` (the default
+of a grid), the same padding on every tile, and no margin on a single tile. An icon or a button in one
+title must not make that title row taller than its neighbours.
+
+**Dashboards.** Tile to tile is `block`, a tile has `p-tile`, its heading is `tile-head` above its
+content. A row of figures is a row of tiles.
+
+**Calendars** keep their own time grid: 15-minute slots at the height the calendar sets. The steps do not
+apply to the grid.
+
+**Public pages** (sign-in, accept, pay, quote, share, survey) stand on `PublicPage` from
+`@alga-psa/ui/components/PublicPage`: one card in the middle of the window, `page-edge` from its sides.
+Legal text uses `text` between paragraphs and `text-head` above a heading.
 
 ## Typography scale
 
@@ -407,9 +478,9 @@ does, and its name is where a list has its heading. The pieces are in
 | Summary to the tabs, tile to tile, main column to side column | `block` (between tiles set by `BentoBoard`) |
 | Tabs to their content | `head` |
 
-The arrangement was chosen by the operator on real pages on 2026-12-30. Nine pages have it: client,
-contact, contract, project, shared project, asset, invoice panel, quote and quote template. The 33
-others are listed in `docs/plans/2026-12-19-page-chrome-consolidation.md`.
+The arrangement was chosen by the operator on real pages on 2026-12-30. Every page that shows
+one record has it since 2026-12-31. The few with a frame of their own, and why, are listed in
+`docs/plans/2026-12-19-page-chrome-consolidation.md`.
 
 ### Tables: which columns stay
 
@@ -802,6 +873,9 @@ fall but never rise. The same check runs the rules' own tests.
 | `custom-rules/ui-view-switcher-class` | A `<ViewSwitcher>` whose `className` sets a colour, border, height or text size | The shared look; see [View switcher](#view-switcher) | same file, no entries |
 | `custom-rules/ui-list-spacing` | In a file that renders `<ListPage>`: margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`) | The named steps, see [List pages](#list-pages) | same file |
 | `custom-rules/ui-record-spacing` | In a file that renders `<RecordPage>`, `<RecordHeading>` or `<BentoBoard>`: the same classes. Not inside a dialog, drawer or alert | The named steps, see [Record pages](#record-pages) | same file |
+| `custom-rules/ui-overlay-spacing` | Inside a dialog, wizard, drawer or alert, on every page: the same classes | The frame gives the sides, see [Dialogs and drawers](#dialogs-and-drawers); the gaps inside take the named steps | same file |
+| `custom-rules/ui-page-spacing` | The same classes in every other file. A class is counted by one rule only | The named steps, see [Spacing rules](#spacing-rules) | same file |
+| `custom-rules/ui-padding-name` | A whole-box name (`card`, `card-header`, `tile`) with anything but `p-`: `pt-card`, `py-tile`, `gap-card`. Such a class sets nothing | The step of that side, see [Spacing rules](#spacing-rules) | none: every occurrence is an error; `packages/ui` is checked too |
 | `custom-rules/ui-settings-spacing` | Inside a `SettingsSection`, its `className` and `actions` included: the same classes. Not inside a dialog, drawer or alert | The named steps, or no class where the group already gives the distance, see [Spacing rules](#spacing-rules) | same file |
 | `custom-rules/ui-create-button` | A button holding a plain plus icon (`Plus`, `PlusCircle`, …) or text that starts with "+ ". Icons like `UserPlus` don't count | `CreateButton`, see [Create buttons](#create-buttons) | same file |
 | `custom-rules/ui-error-text` | A `<p>`, `<span>`, `<div>`, `<small>`, `<ul>` or `<li>` with a red text class that speaks of an error: `role="alert"`, or the word error, invalid or validation in its `id`, in its condition or in its content | `error` of `FormField`, `error` of `Form` or `Alert`; see [Dialogs and forms](#dialogs-and-forms) | same file |

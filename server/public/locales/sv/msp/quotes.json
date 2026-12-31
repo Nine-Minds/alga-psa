@@ -560,7 +560,6 @@
     }
   },
   "quoteLineItems": {
-    "title": "Rader",
     "actions": {
       "addDiscount": "Lägg till rabatt",
       "collapse": "Fäll ihop",

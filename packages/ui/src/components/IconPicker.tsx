@@ -99,7 +99,7 @@ export const IconPicker = ({
   const filteredIcons = icons.filter(icon => icon.category === selectedCategory);
 
   return (
-    <div className={cn("space-y-4", className)}>
+    <div className={cn("space-y-field", className)}>
       {/* Category Tabs */}
       <div className="flex flex-wrap gap-1 border-b">
         {ICON_CATEGORIES.map((category) => (

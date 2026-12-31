@@ -44,7 +44,7 @@ export function QuoteLineImage({ item, savedImage, disabled, onChoose }: QuoteLi
   );
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-toolbar">
       {src && (
         <img
           src={src}
@@ -53,7 +53,7 @@ export function QuoteLineImage({ item, savedImage, disabled, onChoose }: QuoteLi
           onError={() => setFailedSrc(src)}
         />
       )}
-      <div className="flex flex-col items-start gap-1">
+      <div className="flex flex-col items-start gap-fact">
         {item.image_choice === 'product' && (
           <span className="text-xs text-muted-foreground">
             {t('quoteLineItems.image.afterSave', { defaultValue: 'The current product image is used after saving.' })}

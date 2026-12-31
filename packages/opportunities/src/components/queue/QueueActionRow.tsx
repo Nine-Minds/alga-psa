@@ -41,7 +41,7 @@ export function QueueActionRow({ item, onComplete, onOpen, onSnooze, onMarkLost,
   return (
     <div
       id={idBase}
-      className="flex h-full gap-3.5 rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4 card-elevated card-elevated-hover transition-all hover:-translate-y-0.5 hover:border-[rgb(var(--color-primary-300))]"
+      className="flex h-full gap-toolbar rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-card card-elevated card-elevated-hover transition-all hover:-translate-y-0.5 hover:border-[rgb(var(--color-primary-300))]"
     >
       <Button
         id={`${idBase}-complete-control`}
@@ -56,7 +56,7 @@ export function QueueActionRow({ item, onComplete, onOpen, onSnooze, onMarkLost,
         <Check className="h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden />
       </Button>
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+        <div className="flex flex-wrap items-baseline gap-x-toolbar gap-y-0.5">
           <span className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
             {item.next_action ?? item.title}
           </span>
@@ -80,7 +80,7 @@ export function QueueActionRow({ item, onComplete, onOpen, onSnooze, onMarkLost,
         <p className="mt-0.5 mb-2.5 text-[13px] leading-relaxed text-[rgb(var(--color-text-500))]">
           <WhySentenceText why={item.why} />
         </p>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-toolbar">
           <Button
             id={`${idBase}-primary`}
             size="xs"

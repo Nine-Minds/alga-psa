@@ -10,6 +10,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Button, Input, Alert, AlertDescription, CustomSelect } from '@alga-psa/ui/components';
+import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
 import { SettingsField, SettingsSection, SettingsSections, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 import { Eye, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -477,14 +478,14 @@ export function ImapProviderForm({
         </Alert>
       )}
 
-      <div className="flex justify-end gap-toolbar">
+      <DrawerFooter>
         <Button id="imap-cancel-btn" type="button" variant="outline" onClick={onCancel} disabled={loading}>
           {t('imapForm.actions.cancel')}
         </Button>
         <Button id="imap-submit-btn" type="submit" disabled={loading}>
           {loading ? t('common:actions.saving') : isEditing ? t('imapForm.actions.updateProvider') : t('imapForm.actions.createProvider')}
         </Button>
-      </div>
+      </DrawerFooter>
     </form>
   );
 }

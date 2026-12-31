@@ -202,7 +202,7 @@ export function LicenseFormDialog({
   };
 
   const footer = (
-    <div className="flex justify-end gap-2">
+    <div className="flex justify-end gap-toolbar">
       <Button id={`${id}-cancel`} type="button" variant="ghost" disabled={saving} onClick={onClose}>
         {t('licenses.actions.cancel', { defaultValue: 'Cancel' })}
       </Button>
@@ -229,7 +229,7 @@ export function LicenseFormDialog({
       footer={footer}
     >
       <DialogContent>
-        <div className="mt-2 grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-field md:grid-cols-2">
           <div className="md:col-span-2">
             <Input
               id={`${id}-name`}
@@ -241,7 +241,7 @@ export function LicenseFormDialog({
             />
           </div>
           <div>
-            <label className="mb-1 block text-sm font-medium text-[rgb(var(--color-text-700))]">
+            <label className="mb-label block text-sm font-medium text-[rgb(var(--color-text-700))]">
               {t('licenses.form.client', { defaultValue: 'Client' })}
             </label>
             <ClientPicker
@@ -294,7 +294,7 @@ export function LicenseFormDialog({
             disabled={saving}
           />
           <div>
-            <Label htmlFor={`${id}-purchase-date`} className="mb-1 block">
+            <Label htmlFor={`${id}-purchase-date`} className="mb-label block">
               {t('licenses.form.purchaseDate', { defaultValue: 'Purchase date' })}
             </Label>
             <DatePicker
@@ -330,7 +330,7 @@ export function LicenseFormDialog({
             disabled={saving}
           />
           <div>
-            <Label htmlFor={`${id}-expiration-date`} className="mb-1 block">
+            <Label htmlFor={`${id}-expiration-date`} className="mb-label block">
               {t('licenses.form.expirationDate', { defaultValue: 'Expiration date' })}
             </Label>
             <DatePicker
@@ -352,9 +352,9 @@ export function LicenseFormDialog({
             />
           </div>
 
-          <div className="space-y-2 md:col-span-2">
+          <div className="space-y-field md:col-span-2">
             {isEdit && license?.has_product_key ? (
-              <div id={`${id}-key-current`} className="flex flex-wrap items-center gap-2 text-sm text-[rgb(var(--color-text-700))]">
+              <div id={`${id}-key-current`} className="flex flex-wrap items-center gap-toolbar text-sm text-[rgb(var(--color-text-700))]">
                 <span>{t('licenses.form.currentKey', { defaultValue: 'Current product key:' })}</span>
                 <code className="rounded bg-[rgb(var(--color-border-100))] px-1.5 py-0.5 text-xs">
                   {revealedKey ?? license.product_key_masked ?? '••••'}

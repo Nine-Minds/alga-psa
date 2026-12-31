@@ -340,7 +340,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
       render: (value, record) => {
         const algaPayAuto = algaPayEnabled && !isVoidedInvoice(record) ? algaPayContexts[record.invoice_id]?.autopay : null;
         return (
-          <span className="inline-flex items-center gap-2">
+          <span className="inline-flex items-center gap-toolbar">
             <span>
               {value}
               {!isVoidedInvoice(record) && autopayContexts[record.invoice_id] && (
@@ -445,7 +445,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
             <Button
               id={`invoice-${record.invoice_number}-actions-menu`}
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">{tCommon('actions.openMenu', { defaultValue: 'Open menu' })}</span>
@@ -471,7 +471,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                   }
                 }}
               >
-                <CreditCard className="mr-2 h-4 w-4" />
+                <CreditCard className="mr-toolbar h-4 w-4" />
                 {t('invoice.pay', 'Pay now')}
               </DropdownMenuItem>
             )}
@@ -486,7 +486,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                     void handleApproveAlgaPayInvoice(record.invoice_id);
                   }}
                 >
-                  <CheckCircle2 className="mr-2 h-4 w-4" />
+                  <CheckCircle2 className="mr-toolbar h-4 w-4" />
                   {approvalLabel(record.invoice_id)}
                 </DropdownMenuItem>
               )}
@@ -497,7 +497,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                 handleInvoiceClick(record);
               }}
             >
-              <Eye className="mr-2 h-4 w-4" />
+              <Eye className="mr-toolbar h-4 w-4" />
               {t('invoice.view')}
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -507,7 +507,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                 handleDownloadPdf(record.invoice_id);
               }}
             >
-              <Download className="mr-2 h-4 w-4" />
+              <Download className="mr-toolbar h-4 w-4" />
               {t('invoice.download')}
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -517,7 +517,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                 handleSendEmail(record.invoice_id);
               }}
             >
-              <Mail className="mr-2 h-4 w-4" />
+              <Mail className="mr-toolbar h-4 w-4" />
               {t('invoice.sendEmail')}
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -529,9 +529,9 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
   // Loading state with skeleton
   if (isLoading) {
     return (
-      <div id="invoices-loading" className="py-4">
-        <div className="space-y-3">
-          <Skeleton className="h-10 w-full" />
+      <div id="invoices-loading">
+        <div className="space-y-block">
+          <Skeleton className="h-control w-full" />
           {[...Array(5)].map((_, i) => (
             <Skeleton key={i} className="h-16 w-full" />
           ))}
@@ -646,7 +646,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                           disabled={approvingInvoices.has(selectedInvoice.invoice_id)}
                           onClick={() => void handleApproveAlgaPayInvoice(selectedInvoice.invoice_id)}
                         >
-                          <CheckCircle2 className="mr-2 h-4 w-4" />
+                          <CheckCircle2 className="mr-toolbar h-4 w-4" />
                           {approvalLabel(selectedInvoice.invoice_id)}
                         </Button>
                       )}
@@ -656,14 +656,14 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
             )}
 
             {/* Action buttons */}
-            <div className="p-card border-t bg-gray-50 flex justify-end space-x-block">
+            <div className="p-card border-t bg-gray-50 flex justify-end space-x-toolbar">
               <Button
                 id={`send-email-invoice-${selectedInvoice.invoice_number}`}
                 variant="outline"
                 disabled={sendingEmails.has(selectedInvoice.invoice_id)}
                 onClick={() => handleSendEmail(selectedInvoice.invoice_id)}
               >
-                <Mail className="mr-2 h-4 w-4" />
+                <Mail className="mr-toolbar h-4 w-4" />
                 {sendingEmails.has(selectedInvoice.invoice_id)
                   ? t('invoice.sending', { defaultValue: 'Sending...' })
                   : t('invoice.sendEmail', { defaultValue: 'Send as email' })}
@@ -674,7 +674,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                 disabled={downloadingInvoices.has(selectedInvoice.invoice_id)}
                 onClick={() => handleDownloadPdf(selectedInvoice.invoice_id)}
               >
-                <Download className="mr-2 h-4 w-4" />
+                <Download className="mr-toolbar h-4 w-4" />
                 {downloadingInvoices.has(selectedInvoice.invoice_id)
                   ? t('invoice.preparing', { defaultValue: 'Preparing...' })
                   : t('invoice.download', { defaultValue: 'Download PDF' })}
@@ -689,7 +689,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                   disabled={!canPayInvoice(selectedInvoice)}
                   onClick={() => handlePayInvoice(selectedInvoice.invoice_id)}
                 >
-                  <CreditCard className="mr-2 h-4 w-4" />
+                  <CreditCard className="mr-toolbar h-4 w-4" />
                   {t('invoice.pay', { defaultValue: 'Pay now' })}
                 </Button>
               )}

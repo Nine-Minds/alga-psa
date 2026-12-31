@@ -613,13 +613,13 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
       kind: 'name',
       keep: 'always',
       render: (value, record): React.ReactNode => (
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-center gap-toolbar">
           <ContactAvatar
             contactId={record.contact_name_id}
             contactName={record.full_name}
             avatarUrl={record.avatarUrl ?? null}
             size="sm"
-            className="mr-2"
+            className="mr-toolbar"
           />
           {/* A real anchor, so Ctrl/Cmd+Click, middle-click and "Open link in
               new tab" reach the contact page the way a plain click does. */}
@@ -785,7 +785,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
               variant="ghost"
               id="contacts-actions-menu"
               size="sm"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
             >
               <span className="sr-only">
                 {t('contactsPage.actionsMenuSrOnly', { defaultValue: 'Open menu' })}
@@ -801,21 +801,21 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
               className="px-2 py-1 text-sm cursor-pointer hover:bg-gray-100 flex items-center rounded"
               onSelect={() => handleQuickView(record)}
             >
-              <ExternalLink size={14} className="mr-2" />
+              <ExternalLink size={14} className="mr-toolbar" />
               {t('contactsPage.quickView', { defaultValue: 'Quick view' })}
             </DropdownMenu.Item>
             <DropdownMenu.Item 
               className="px-2 py-1 text-sm cursor-pointer hover:bg-gray-100 flex items-center rounded"
               onSelect={() => handleEditContact(record)}
             >
-              <Pen size={14} className="mr-2" />
+              <Pen size={14} className="mr-toolbar" />
               {t('common.actions.edit', { defaultValue: 'Edit' })}
             </DropdownMenu.Item>
             <DropdownMenu.Item 
               className="px-2 py-1 text-sm cursor-pointer hover:bg-red-100 dark:hover:bg-red-950/50 text-red-600 dark:text-red-400 flex items-center rounded"
               onSelect={() => handleDeleteContact(record)}
             >
-              <Trash2 size={14} className="mr-2" />
+              <Trash2 size={14} className="mr-toolbar" />
               {t('common.actions.delete', { defaultValue: 'Delete' })}
             </DropdownMenu.Item>
           </DropdownMenu.Content>

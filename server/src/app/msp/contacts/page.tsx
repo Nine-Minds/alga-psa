@@ -32,7 +32,7 @@ export default async function ContactsPage({
   registerSlaIntegration();
   const address = toListAddress(await searchParams).toString();
   return (
-    <Suspense fallback={<div className="h-10 w-64 animate-pulse rounded bg-[rgb(var(--color-skeleton))]" />}>
+    <Suspense fallback={<div className="h-control w-64 animate-pulse rounded bg-[rgb(var(--color-skeleton))]" />}>
       <ContactsContent address={address} />
     </Suspense>
   );

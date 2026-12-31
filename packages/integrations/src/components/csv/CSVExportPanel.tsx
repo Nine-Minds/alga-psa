@@ -143,7 +143,7 @@ export function CSVExportPanel({ onExportComplete }: CSVExportPanelProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+        <CardTitle className="flex items-center gap-toolbar">
           <FileText className="h-5 w-5" />
           {t('integrations.csv.export.title', { defaultValue: 'CSV export for QuickBooks' })}
         </CardTitle>
@@ -151,7 +151,7 @@ export function CSVExportPanel({ onExportComplete }: CSVExportPanelProps) {
           {t('integrations.csv.export.description', { defaultValue: 'Export invoices as a CSV file for manual import into QuickBooks.' })}
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-6">
+      <CardContent className="space-y-field">
         {/* Date Range */}
         <div>
           <StringDateRangePicker
@@ -163,9 +163,9 @@ export function CSVExportPanel({ onExportComplete }: CSVExportPanelProps) {
         </div>
 
         {/* Invoice Statuses */}
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label>{t('integrations.csv.export.fields.invoiceStatuses', { defaultValue: 'Invoice statuses' })}</Label>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-toolbar">
             {INVOICE_STATUS_OPTIONS.map((option) => (
               <button
                 key={option.value}
@@ -189,7 +189,7 @@ export function CSVExportPanel({ onExportComplete }: CSVExportPanelProps) {
             <AlertDescription>
               <div>{error}</div>
               {summarizedErrors.length > 0 && (
-                <ul className="mt-2 ml-2 list-disc space-y-1 text-sm">
+                <ul className="mt-head ml-2 list-disc space-y-fact text-sm">
                   {summarizedErrors.map((item, index) => {
                     const serviceName = item.metadata?.service_name as string | undefined;
                     const serviceId = item.metadata?.service_id as string | undefined;
@@ -234,12 +234,12 @@ export function CSVExportPanel({ onExportComplete }: CSVExportPanelProps) {
           >
             {isLoading ? (
               <>
-                <span className="animate-spin mr-2">⏳</span>
+                <span className="animate-spin mr-toolbar">⏳</span>
                 {t('integrations.csv.export.actions.generating', { defaultValue: 'Generating...' })}
               </>
             ) : (
               <>
-                <Download className="h-4 w-4 mr-2" />
+                <Download className="h-4 w-4 mr-toolbar" />
                 {t('integrations.csv.export.actions.exportCsv', { defaultValue: 'Export CSV' })}
               </>
             )}

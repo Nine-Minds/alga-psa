@@ -597,7 +597,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
     };
 
     return (
-      <div className="space-y-4">
+      <div className="space-y-field">
         <Alert variant="info">
           <AlertDescription className="text-sm">
             <strong>
@@ -616,8 +616,8 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
           </AlertDescription>
         </Alert>
 
-        <div className="space-y-4">
-          <Label className="flex items-center gap-2">
+        <div className="space-y-field">
+          <Label className="flex items-center gap-toolbar">
             <Package className="h-4 w-4" />
             {t('dialog.fixed.servicesAndProducts', {
               defaultValue: 'Services & products',
@@ -625,9 +625,9 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
           </Label>
 
           {fixedServices.map((service, index) => (
-            <div key={index} className="flex items-start gap-3 p-4 border border-[rgb(var(--color-border-200))] rounded-md bg-muted">
-              <div className="flex-1 space-y-3">
-                <div className="space-y-2">
+            <div key={index} className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-muted">
+              <div className="flex-1 space-y-field">
+                <div className="space-y-label">
                   <Label htmlFor={`fixed-service-${index}`} className="text-sm">
                     {t('dialog.fixed.itemLabel', {
                       defaultValue: 'Item {{index}}',
@@ -658,7 +658,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                   />
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <Label htmlFor={`quantity-${index}`} className="text-sm">
                     {isUnitFixedService(service)
                       ? t('dialog.fixed.recurringQuantity', { defaultValue: 'Recurring quantity' })
@@ -702,7 +702,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                 variant="ghost"
                 size="sm"
                 onClick={() => handleRemoveFixedService(index)}
-                className="mt-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                className="mt-6 text-destructive hover:text-destructive hover:bg-destructive/10"
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -720,7 +720,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
         </div>
 
         {fixedServices.length === 0 && (
-          <div className="p-4 bg-muted border border-[rgb(var(--color-border-200))] rounded-md">
+          <div className="p-tile bg-muted border border-[rgb(var(--color-border-200))] rounded-md">
             <p className="text-sm text-muted-foreground text-center">
               {t('dialog.fixed.emptyState', {
                 defaultValue: 'No fixed fee items added yet. Click "Add item" above to get started.',
@@ -752,7 +752,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
     };
 
     return (
-      <div className="space-y-4">
+      <div className="space-y-field">
         <Alert variant="info">
           <AlertDescription className="text-sm">
             <strong>
@@ -769,8 +769,8 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
 
         {hourlyServices.length > 0 && (
           <>
-            <div className="space-y-2">
-              <Label htmlFor="minimum-billable-time" className="flex items-center gap-2">
+            <div className="space-y-label">
+              <Label htmlFor="minimum-billable-time" className="flex items-center gap-toolbar">
                 <Clock className="h-4 w-4" />
                 {t('dialog.hourly.minimumBillableTimeLabel', {
                   defaultValue: 'Minimum billable time (minutes)',
@@ -792,8 +792,8 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
               </p>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="round-up-to-nearest" className="flex items-center gap-2">
+            <div className="space-y-label">
+              <Label htmlFor="round-up-to-nearest" className="flex items-center gap-toolbar">
                 <Clock className="h-4 w-4" />
                 {t('dialog.hourly.roundUpToNearestLabel', {
                   defaultValue: 'Round up to nearest (minutes)',
@@ -817,16 +817,16 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
           </>
         )}
 
-        <div className="space-y-4">
-          <Label className="flex items-center gap-2">
+        <div className="space-y-field">
+          <Label className="flex items-center gap-toolbar">
             <Clock className="h-4 w-4" />
             {t('dialog.hourly.servicesHeading', { defaultValue: 'Hourly services' })}
           </Label>
 
           {hourlyServices.map((service, index) => (
-            <div key={index} className="flex items-start gap-3 p-4 border border-[rgb(var(--color-border-200))] rounded-md bg-muted">
-              <div className="flex-1 space-y-3">
-                <div className="space-y-2">
+            <div key={index} className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-muted">
+              <div className="flex-1 space-y-field">
+                <div className="space-y-label">
                   <Label htmlFor={`hourly-service-${index}`} className="text-sm">
                     {t('dialog.hourly.serviceLabel', {
                       defaultValue: 'Service {{index}}',
@@ -855,8 +855,8 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                   />
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor={`hourly-rate-${index}`} className="text-sm flex items-center gap-2">
+                <div className="space-y-label">
+                  <Label htmlFor={`hourly-rate-${index}`} className="text-sm flex items-center gap-toolbar">
                     <Coins className="h-3 w-3" />
                     {t('dialog.hourly.hourlyRateLabel', { defaultValue: 'Hourly rate' })}
                   </Label>
@@ -877,7 +877,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                 </div>
 
                 {/* Bucket Overlay Section */}
-                <div className="space-y-3 pt-3 border-t border-dashed border-[rgb(var(--color-border-200))]">
+                <div className="space-y-field pt-block border-t border-dashed border-[rgb(var(--color-border-200))]">
                   <SwitchWithLabel
                     label={t('dialog.hourly.recommendBucketLabel', {
                       defaultValue: 'Recommend bucket of hours',
@@ -931,7 +931,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                 variant="ghost"
                 size="sm"
                 onClick={() => handleRemoveHourlyService(index)}
-                className="mt-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                className="mt-6 text-destructive hover:text-destructive hover:bg-destructive/10"
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -949,7 +949,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
         </div>
 
         {hourlyServices.length === 0 && (
-          <div className="p-4 bg-muted border border-[rgb(var(--color-border-200))] rounded-md">
+          <div className="p-tile bg-muted border border-[rgb(var(--color-border-200))] rounded-md">
             <p className="text-sm text-muted-foreground text-center">
               {t('dialog.hourly.emptyState', {
                 defaultValue: 'No hourly services added yet. Click "Add hourly service" above to get started.',
@@ -1004,7 +1004,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
     };
 
     return (
-      <div className="space-y-4">
+      <div className="space-y-field">
         <Alert variant="info">
           <AlertDescription className="text-sm">
             <strong>
@@ -1019,16 +1019,16 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
           </AlertDescription>
         </Alert>
 
-        <div className="space-y-4">
-          <Label className="flex items-center gap-2">
+        <div className="space-y-field">
+          <Label className="flex items-center gap-toolbar">
             <Activity className="h-4 w-4" />
             {t('dialog.usage.servicesHeading', { defaultValue: 'Usage-based services' })}
           </Label>
 
           {usageServices.map((service, index) => (
-            <div key={index} className="flex items-start gap-3 p-4 border border-[rgb(var(--color-border-200))] rounded-md bg-muted">
-              <div className="flex-1 space-y-3">
-                <div className="space-y-2">
+            <div key={index} className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-muted">
+              <div className="flex-1 space-y-field">
+                <div className="space-y-label">
                   <Label htmlFor={`usage-service-${index}`} className="text-sm">
                     {t('dialog.usage.serviceLabel', {
                       defaultValue: 'Service {{index}}',
@@ -1056,9 +1056,9 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-2">
-                    <Label htmlFor={`unit-rate-${index}`} className="text-sm flex items-center gap-2">
+                <div className="grid grid-cols-2 gap-field">
+                  <div className="space-y-label">
+                    <Label htmlFor={`unit-rate-${index}`} className="text-sm flex items-center gap-toolbar">
                       <Coins className="h-3 w-3" />
                       {t('dialog.usage.ratePerUnitLabel', { defaultValue: 'Rate per unit' })}
                     </Label>
@@ -1079,7 +1079,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                     </p>
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="space-y-label">
                     <Label htmlFor={`unit-measure-${index}`} className="text-sm">
                       {t('dialog.usage.unitOfMeasureLabel', { defaultValue: 'Unit of measure' })}
                     </Label>
@@ -1099,7 +1099,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                 </div>
 
                 {/* Bucket Overlay Section */}
-                <div className="space-y-3 pt-3 border-t border-dashed border-[rgb(var(--color-border-200))]">
+                <div className="space-y-field pt-block border-t border-dashed border-[rgb(var(--color-border-200))]">
                   <SwitchWithLabel
                     label={t('dialog.usage.recommendBucketLabel', {
                       defaultValue: 'Recommend bucket of consumption',
@@ -1154,7 +1154,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                 variant="ghost"
                 size="sm"
                 onClick={() => handleRemoveUsageService(index)}
-                className="mt-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                className="mt-6 text-destructive hover:text-destructive hover:bg-destructive/10"
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -1172,7 +1172,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
         </div>
 
         {usageServices.length === 0 && (
-          <div className="p-4 bg-muted border border-[rgb(var(--color-border-200))] rounded-md">
+          <div className="p-tile bg-muted border border-[rgb(var(--color-border-200))] rounded-md">
             <p className="text-sm text-muted-foreground text-center">
               {t('dialog.usage.emptyState', {
                 defaultValue:
@@ -1211,7 +1211,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
         className="max-w-3xl"
         hideCloseButton={!!editingPlan}
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button id="contract-line-cancel" variant="outline" onClick={() => handleCloseRequest(true)}>
               {t('dialog.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
@@ -1232,16 +1232,16 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
         )}
       >
         <DialogContent>
-          <form id="contract-line-dialog-form" onSubmit={handleSubmit} className="space-y-6" noValidate>
+          <form id="contract-line-dialog-form" onSubmit={handleSubmit} className="space-y-block" noValidate>
             {hasAttemptedSubmit && validationErrors.length > 0 && (
               <Alert variant="destructive">
                 <AlertDescription>
-                  <p className="font-medium mb-2">
+                  <p className="font-medium mb-head">
                     {t('dialog.validation.prefix', {
                       defaultValue: 'Please correct the following:',
                     })}
                   </p>
-                  <ul className="list-disc list-inside space-y-1">
+                  <ul className="list-disc list-inside space-y-fact">
                     {validationErrors.map((err, idx) => (
                       <li key={idx}>{err}</li>
                     ))}
@@ -1250,7 +1250,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
               </Alert>
             )}
 
-            <section className="space-y-4">
+            <section className="space-y-field">
               <div>
                 <h3 className="text-lg font-semibold">
                   {t('dialog.basics.heading', { defaultValue: 'Contract line preset basics' })}
@@ -1262,7 +1262,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                   })}
                 </p>
               </div>
-              <div className="space-y-3">
+              <div className="space-y-field">
                 <div>
                   <Label htmlFor="name">
                     {t('dialog.basics.nameLabel', { defaultValue: 'Contract line preset name *' })}
@@ -1326,13 +1326,13 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                     })}
                   />
                   {planType !== 'Fixed' ? (
-                    <p className="text-xs text-muted-foreground mt-1">
+                    <p className="text-xs text-muted-foreground mt-help">
                       {t('dialog.billingModel.timingHelp.nonFixed', {
                         defaultValue: 'Hourly and usage-based lines always bill in arrears.',
                       })}
                     </p>
                   ) : (
-                    <p className="text-xs text-muted-foreground mt-1">
+                    <p className="text-xs text-muted-foreground mt-fact">
                       {t('dialog.billingModel.timingHelp.fixed', {
                         defaultValue: 'Advance billing invoices the upcoming period at the cycle start.',
                       })}
@@ -1342,7 +1342,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
               </div>
             </section>
 
-            <section className="space-y-4">
+            <section className="space-y-block">
               <div>
                 <h3 className="text-lg font-semibold">
                   {t('dialog.billingModel.heading', { defaultValue: 'Choose a billing model *' })}
@@ -1354,7 +1354,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                   })}
                 </p>
               </div>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div className="grid grid-cols-1 gap-block md:grid-cols-3">
                 {(
                   [
                     {
@@ -1400,14 +1400,14 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                       clearErrorIfSubmitted();
                       markDirty();
                     }}
-                    className={`text-left p-4 border-2 rounded-lg transition-all focus:outline-none ${
+                    className={`text-left p-tile border-2 rounded-lg transition-all focus:outline-none ${
                       planType === key ? 'border-blue-500 bg-blue-50 dark:bg-blue-500/20 dark:border-blue-400' : 'border-[rgb(var(--color-border-200))] hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-500/15 dark:hover:border-blue-400'
                     }`}
                   >
-                    <div className="flex items-start gap-3">
+                    <div className="flex items-start gap-toolbar">
                       <Icon className={`h-8 w-8 mt-1 flex-shrink-0 ${accent}`} />
                       <div>
-                        <h4 className="font-semibold text-[rgb(var(--color-text-900))] mb-1">{title}</h4>
+                        <h4 className="font-semibold text-[rgb(var(--color-text-900))] mb-title">{title}</h4>
                         <p className="text-sm text-muted-foreground">{description}</p>
                       </div>
                     </div>
@@ -1417,7 +1417,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
             </section>
 
             {planType === 'Fixed' && (
-              <section className="space-y-4">
+              <section className="space-y-field">
                 <div>
                   <h3 className="text-lg font-semibold">
                     {t('dialog.fixed.heading', { defaultValue: 'Fixed fee services' })}
@@ -1434,7 +1434,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                 {fixedServices.length > 0 && (
                   <>
                     {hasBundleFixedService(fixedServices) && (
-                    <div className="space-y-2 pt-4 border-t">
+                    <div className="space-y-label pt-field border-t">
                       <Label htmlFor="base-rate">
                         {t('dialog.fixed.baseRateLabel', {
                           defaultValue: 'Recurring base rate (optional)',
@@ -1458,7 +1458,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                     </div>
                     )}
 
-                    <div className="border border-[rgb(var(--color-border-200))] rounded-md p-4 bg-card space-y-3">
+                    <div className="border border-[rgb(var(--color-border-200))] rounded-md p-tile bg-card space-y-field">
                       <div className="flex items-center justify-between">
                         <Label htmlFor="enable-proration" className="font-medium text-[rgb(var(--color-text-800))]">
                           {t('dialog.fixed.adjustForPartialPeriodsLabel', {
@@ -1494,7 +1494,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
             )}
 
             {planType === 'Hourly' && (
-              <section className="space-y-4">
+              <section className="space-y-block">
                 <div>
                   <h3 className="text-lg font-semibold">
                     {t('dialog.hourly.heading', { defaultValue: 'Hourly services' })}
@@ -1511,7 +1511,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
             )}
 
             {planType === 'Usage' && (
-              <section className="space-y-4">
+              <section className="space-y-block">
                 <div>
                   <h3 className="text-lg font-semibold">
                     {t('dialog.usage.heading', { defaultValue: 'Usage-based services' })}

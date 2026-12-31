@@ -87,11 +87,11 @@ export function VisibilityGroupMembers({ groupId, limitsPortalVisibility, servic
     change(removeClientPortalVisibilityGroupMember, contactId, t('clientSettings.visibilityGroups.memberRemoved', 'Contact removed from the group'));
 
   return (
-    <div className="mt-3 space-y-3 border-t pt-3">
+    <div className="mt-field space-y-field border-t pt-field">
       {members.length > 0 ? (
         <ul className="space-y-1">
           {members.map((member) => (
-            <li key={member.contact_name_id} className="flex items-center justify-between gap-3 text-sm">
+            <li key={member.contact_name_id} className="flex items-center justify-between gap-toolbar text-sm">
               <span className="min-w-0 truncate">
                 {member.full_name || member.email}
                 {member.full_name && member.email && <span className="text-muted-foreground"> · {member.email}</span>}

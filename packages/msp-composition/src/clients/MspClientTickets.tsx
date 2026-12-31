@@ -305,8 +305,8 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
   return (
     <ListCard>
       {/* Sticky Header and Filters */}
-      <div className="sticky top-0 z-40 bg-white rounded-t-lg p-6 border-b border-gray-100" data-list-toolbar>
-        <div className="flex justify-between items-center mb-4">
+      <div className="sticky top-0 z-40 bg-white rounded-t-lg p-tile border-b border-gray-100" data-list-toolbar>
+        <div className="flex justify-between items-center mb-head">
           <h3 className="text-lg font-semibold text-gray-900">{t('clientTabs.tickets.title', { defaultValue: 'Tickets' })}</h3>
           <CreateButton
             id="add-client-ticket-btn"
@@ -320,7 +320,7 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
       </div>
 
       {/* Tickets Table */}
-      <div className="p-6">
+      <div className="p-card">
         {isLoading && tickets.length === 0 ? (
           <div className="flex justify-center items-center h-32">
             <span>{t('clientTabs.tickets.loading', { defaultValue: 'Loading tickets...' })}</span>
@@ -338,7 +338,7 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
 
         {/* Load More Button */}
         {nextCursor && (
-          <div className="flex justify-center mt-4">
+          <div className="flex justify-center mt-block">
             <Button
               id="client-tickets-load-more-btn"
               onClick={handleLoadMore}

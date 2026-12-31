@@ -119,7 +119,7 @@ export const WorkflowValueSourceChooser: React.FC<{
       : selectedPath ?? '';
 
   return (
-    <div className="flex items-center gap-2" id={`${idPrefix}-value-source-row`}>
+    <div className="flex items-center gap-toolbar" id={`${idPrefix}-value-source-row`}>
       <span className="shrink-0 text-xs text-[rgb(var(--color-text-500))]">
         {t('valueSourceChooser.label', { defaultValue: 'Value from' })}
       </span>

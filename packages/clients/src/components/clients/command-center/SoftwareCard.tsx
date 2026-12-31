@@ -59,7 +59,7 @@ export default function SoftwareCard({ id, clientId, getSummary, onOpen, classNa
         </BentoTileEmpty>
       ) : (
         <>
-          <div className="flex gap-6 mb-head">
+          <div className="flex gap-toolbar mb-head">
             <BentoStat value={data.total} label={t('clientCommandCenter.software.titles', { defaultValue: 'titles' })} />
           </div>
           <BentoRowList>

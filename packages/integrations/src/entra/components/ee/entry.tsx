@@ -18,7 +18,7 @@ export const EntraIntegrationPage = (props: { canUseCipp?: boolean; back?: React
     <Suspense
       fallback={
         <SettingsPageFrame back={props.back} title={t('integrations.entra.summary.title')}>
-          <div className="py-8 text-center text-muted-foreground">{t('integrations.entra.loading')}</div>
+          <div className="py-empty text-center text-muted-foreground">{t('integrations.entra.loading')}</div>
         </SettingsPageFrame>
       }
     >
@@ -38,7 +38,7 @@ export const EntraIntegrationSummaryCard = (): React.JSX.Element => {
   const { t } = useTranslation('msp/integrations');
 
   return (
-    <Suspense fallback={<div className="py-8 text-center text-muted-foreground">{t('integrations.entra.loading')}</div>}>
+    <Suspense fallback={<div className="py-empty text-center text-muted-foreground">{t('integrations.entra.loading')}</div>}>
       <LazyEntraIntegrationSummaryCard />
     </Suspense>
   );

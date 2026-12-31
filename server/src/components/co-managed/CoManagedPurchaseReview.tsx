@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import React from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { currencyFractionDigits } from '@alga-psa/core/formatters';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 const CoManagedCheckout = dynamic(() => import('@enterprise/components/co-managed/CoManagedCheckout'), { ssr: false });
@@ -55,10 +55,12 @@ export default function CoManagedPurchaseReview({ controller, idPrefix = 'co-man
   return (
     <>
       <Dialog id={`${idPrefix}-purchase-review`} isOpen={preview !== null} onClose={() => { if (!busy) setPreview(null); }} title={t('coManaged.confirmTitle')}>
-        {preview && <div className="space-y-4">
+        {preview && <div className="space-y-field">
           <p>{t('coManaged.monthlyTotal', { count: preview.quantity, amount: money(preview.monthlyTotal, preview.currency) })}</p>
           <p>{t('coManaged.dueNow', { amount: money(preview.amountDue, preview.currency) })}</p>
-          <Button id={`${idPrefix}-confirm-purchase`} disabled={busy} onClick={() => void confirm()}>{t('coManaged.confirmPurchase')}</Button>
+          <DialogFooter>
+            <Button id={`${idPrefix}-confirm-purchase`} disabled={busy} onClick={() => void confirm()}>{t('coManaged.confirmPurchase')}</Button>
+          </DialogFooter>
         </div>}
       </Dialog>
       <Dialog id={`${idPrefix}-checkout`} isOpen={checkout !== null} onClose={() => setCheckout(null)} title={t('coManaged.checkoutTitle')}>

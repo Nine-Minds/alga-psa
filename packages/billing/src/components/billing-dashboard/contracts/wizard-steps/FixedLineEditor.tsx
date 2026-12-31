@@ -285,10 +285,10 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
   return (
     <div
       id={idPrefix}
-      className="space-y-4 p-4 border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]"
+      className="space-y-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]"
     >
-      <div className="flex items-end gap-3">
-        <div className="flex-1 space-y-2">
+      <div className="flex items-end gap-field">
+        <div className="flex-1 space-y-label">
           <Label htmlFor={`${idPrefix}-name`} className="text-sm">
             {t('wizard.fixedLines.nameLabel', { defaultValue: 'Line name (optional)' })}
           </Label>
@@ -302,7 +302,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
             })}
           />
         </div>
-        <div className="flex-1 space-y-2">
+        <div className="flex-1 space-y-label">
           <Label htmlFor={`${idPrefix}-invoice-title`} className="text-sm">
             {t('wizard.fixedLines.invoiceTitleLabel', { defaultValue: 'Invoice title (optional)' })}
           </Label>
@@ -315,7 +315,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
             })}
           />
         </div>
-        <div className="flex-1 space-y-2">
+        <div className="flex-1 space-y-label">
           <Label htmlFor={`${idPrefix}-invoice-subtitle`} className="text-sm">
             {t('wizard.fixedLines.invoiceSubtitleLabel', { defaultValue: 'Invoice subtitle (optional)' })}
           </Label>
@@ -353,8 +353,8 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
       )}
 
       {showBaseRate && (
-        <div className="space-y-2">
-          <Label htmlFor={`${idPrefix}-base-rate`} className="flex items-center gap-2">
+        <div className="space-y-label">
+          <Label htmlFor={`${idPrefix}-base-rate`} className="flex items-center gap-toolbar">
             <Coins className="h-4 w-4" />
             {t('wizardFixed.baseRate.label', { defaultValue: 'Recurring base rate' })} *
             {followsClientSchedule ? (
@@ -391,8 +391,8 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
       )}
 
       {line.services.length > 0 && (
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
+        <div className="space-y-help">
+          <div className="flex items-center gap-toolbar">
             <SwitchWithLabel
               label={t('wizardFixed.proration.label', { defaultValue: 'Adjust for partial periods' })}
               checked={line.enable_proration}
@@ -410,8 +410,8 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
         </div>
       )}
 
-      <div className="space-y-4">
-        <Label className="flex items-center gap-2">
+      <div className="space-y-field">
+        <Label className="flex items-center gap-toolbar">
           <Package className="h-4 w-4" />
           {t('wizardFixed.services.label', { defaultValue: 'Services' })}
         </Label>
@@ -419,10 +419,10 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
         {line.services.map((service, serviceIndex) => (
           <div
             key={serviceIndex}
-            className="flex items-start gap-3 p-4 border border-[rgb(var(--color-border-200))] rounded-md bg-white"
+            className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-white"
           >
-            <div className="flex-1 space-y-3">
-              <div className="space-y-2">
+            <div className="flex-1 space-y-field">
+              <div className="space-y-label">
                 <Label htmlFor={`${idPrefix}-service-select-${serviceIndex}`} className="text-sm">
                   {t('wizardFixed.services.serviceItemLabel', {
                     defaultValue: 'Service {{index}}',
@@ -452,7 +452,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
                 ) : null}
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-label">
                 <Label htmlFor={`${idPrefix}-quantity-${serviceIndex}`} className="text-sm">
                   {isUnitFixedService(service)
                     ? t('wizardFixed.services.recurringQuantityLabel', { defaultValue: 'Recurring quantity' })
@@ -498,7 +498,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
               variant="ghost"
               size="sm"
               onClick={() => handleRemoveService(serviceIndex)}
-              className="mt-8 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
+              className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
             >
               <X className="h-4 w-4" />
             </Button>
@@ -555,7 +555,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
       {line.services.length > 0 && (
         <Alert variant="info" className="mt-2">
           <AlertDescription>
-            <h4 className="text-sm font-semibold mb-2">
+            <h4 className="text-sm font-semibold mb-head">
               {t('wizardFixed.preview.title', { defaultValue: 'Recurring preview before save' })}
             </h4>
             <div className="text-sm space-y-1">
@@ -574,7 +574,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
                   <strong>
                     {t('wizardFixed.preview.labels.recurringUnits', { defaultValue: 'Recurring seats/units:' })}
                   </strong>
-                  <ul className="list-disc pl-5 space-y-1">
+                  <ul className="list-disc pl-5 space-y-fact">
                     {unitServices.map((service) => (
                       <li key={service.service_id}>
                         {t('wizardFixed.preview.unitRow', {
@@ -629,7 +629,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
                   </Tooltip>
                 </p>
                 <p>{recurringPreview.materializedPeriodsSummary}</p>
-                <ul className="list-disc pl-5 space-y-1">
+                <ul className="list-disc pl-5 space-y-fact">
                   {recurringPreview.materializedPeriods.map((period) => (
                     <li key={`${period.servicePeriodLabel}:${period.invoiceWindowLabel}`}>
                       <span>

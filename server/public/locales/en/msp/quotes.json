@@ -560,7 +560,6 @@
     }
   },
   "quoteLineItems": {
-    "title": "Line items",
     "actions": {
       "addDiscount": "Add discount",
       "collapse": "Collapse",

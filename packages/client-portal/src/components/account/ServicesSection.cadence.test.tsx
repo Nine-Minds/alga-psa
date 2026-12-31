@@ -22,6 +22,7 @@ vi.mock('@alga-psa/ui/components/Badge', () => ({ Badge: ({ children }: any) => 
 vi.mock('@alga-psa/ui/components/Table', () => ({ Table: ({ children }: any) => <table>{children}</table> }));
 vi.mock('@alga-psa/ui/components/Button', () => ({ Button: ({ children, onClick }: any) => <button onClick={onClick}>{children}</button> }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  DialogFooter: ({ children }: any) => <div>{children}</div>,
   Dialog: ({ children, isOpen }: any) => isOpen ? <div role="dialog">{children}</div> : null,
   DialogContent: ({ children }: any) => <div>{children}</div>,
 }));

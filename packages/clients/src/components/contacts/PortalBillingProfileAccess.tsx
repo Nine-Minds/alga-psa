@@ -97,8 +97,8 @@ export function PortalBillingProfileAccess({
   }
 
   return (
-    <div className="rounded-lg border p-3">
-      <div className="flex items-start justify-between gap-4">
+    <div className="rounded-lg border p-tile">
+      <div className="flex items-start justify-between gap-field">
         <div>
           <Label htmlFor="portal-segment-restrict">
             {t('portalBillingProfileAccess.label', { defaultValue: 'Billing segments' })}
@@ -128,11 +128,11 @@ export function PortalBillingProfileAccess({
       </div>
 
       {restrict && (
-        <div className="mt-3 space-y-2">
+        <div className="mt-block space-y-field">
           {state.profiles.map((profile) => (
             <label
               key={profile.billingProfileId}
-              className="flex items-center gap-2 text-sm"
+              className="flex items-center gap-toolbar text-sm"
             >
               <Checkbox
                 id={`portal-segment-${profile.billingProfileId}`}

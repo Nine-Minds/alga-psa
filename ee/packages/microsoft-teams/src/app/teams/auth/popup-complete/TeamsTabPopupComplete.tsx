@@ -34,7 +34,7 @@ export function TeamsTabPopupComplete() {
   }, []);
 
   return (
-    <Card className="m-6 p-6 text-sm text-gray-700">
+    <Card className="m-page-edge p-card text-sm text-gray-700">
       <div className="space-y-2">
         <h1 className="text-lg font-semibold text-gray-900">Signed in</h1>
         {status.kind === 'initializing' ? (

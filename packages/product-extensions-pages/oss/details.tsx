@@ -1,5 +1,5 @@
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
 
 export async function generateMetadata() {
   const { t } = await getServerTranslation(undefined, 'msp/extensions');
@@ -11,8 +11,8 @@ export default async function Page() {
   const { t } = await getServerTranslation(undefined, 'msp/extensions');
 
   return (
-    <div className="p-6">
-      <PageHeader title={t('detailsPage.unavailable.title')} subtitle={t('detailsPage.unavailable.description')} />
-    </div>
+    <SettingsPageFrame title={t('detailsPage.unavailable.title')} subtitle={t('detailsPage.unavailable.description')}>
+      {null}
+    </SettingsPageFrame>
   );
 }

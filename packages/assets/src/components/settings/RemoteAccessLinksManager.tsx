@@ -142,7 +142,7 @@ export default function RemoteAccessLinksManager() {
         )}
       >
         <DialogContent>
-          <div className="space-y-3">
+          <div className="space-y-field">
             <label className="block text-sm font-medium" htmlFor="remote-access-link-label">
               {t('remoteAccess.links.label')}
               <Input id="remote-access-link-label" value={label} onChange={(event) => setLabel(event.target.value)} />

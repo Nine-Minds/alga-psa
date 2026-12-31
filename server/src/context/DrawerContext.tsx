@@ -356,7 +356,7 @@ export const DrawerProvider: React.FC<{ children: ReactNode }> = ({ children }) 
           <div className="flex flex-col h-full relative">
             {/* Show full header if there's a title or navigation buttons */}
             {(currentEntry.title || canGoBack || canGoForward) ? (
-              <div className="flex items-center justify-between mb-4 border-b pb-3">
+              <div className="flex items-center justify-between mb-head border-b pb-field">
                 <div className="flex items-center">
                   {canGoBack && (
                     <Button
@@ -434,7 +434,7 @@ const DrawerContent: React.FC<DrawerContentProps> = ({ content, onMount }) => {
   }, [onMount]);
 
   if (isLoading) {
-    return <div className="flex justify-center items-center p-8">
+    return <div className="flex justify-center items-center">
       <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500"></div>
     </div>;
   }

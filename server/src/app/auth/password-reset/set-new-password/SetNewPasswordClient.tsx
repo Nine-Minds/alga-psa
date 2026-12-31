@@ -16,6 +16,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { validatePassword as validatePasswordPolicy, getPasswordRequirements } from '@alga-psa/validation';
 import { appendPortalDomain } from '@alga-psa/auth/client';
 import type { TenantBranding } from '@alga-psa/tenancy/actions';
+import { PublicPage } from '@alga-psa/ui/components/PublicPage';
 
 type FormData = {
   password: string;
@@ -160,7 +161,7 @@ const SetNewPasswordClient: React.FC<SetNewPasswordClientProps> = ({ branding, p
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 auth-page-surface">
+    <PublicPage className="auth-page-surface">
       <Alert
         type={alertInfo.type}
         title={alertInfo.title}
@@ -169,8 +170,8 @@ const SetNewPasswordClient: React.FC<SetNewPasswordClientProps> = ({ branding, p
         onClose={() => setIsAlertOpen(false)}
       />
 
-      <div className="w-full max-w-md">
-        <div className="bg-card rounded-lg shadow-lg p-8">
+      <div>
+        <div className="bg-card rounded-lg shadow-lg p-card">
           {branding?.logoUrl && branding?.logoDarkUrl ? (
             <>
               <img
@@ -178,14 +179,14 @@ const SetNewPasswordClient: React.FC<SetNewPasswordClientProps> = ({ branding, p
                 alt={branding.clientName || t('passwordReset.confirmation.logoAlt', 'Logo')}
                 width={60}
                 height={60}
-                className="mx-auto mb-6 h-[60px] w-[60px] rounded-full object-contain dark:hidden"
+                className="mx-auto mb-block h-[60px] w-[60px] rounded-full object-contain dark:hidden"
               />
               <img
                 src={branding.logoDarkUrl}
                 alt={branding.clientName || t('passwordReset.confirmation.logoAlt', 'Logo')}
                 width={60}
                 height={60}
-                className="mx-auto mb-6 h-[60px] w-[60px] rounded-full object-contain hidden dark:block"
+                className="mx-auto mb-block h-[60px] w-[60px] rounded-full object-contain hidden dark:block"
               />
             </>
           ) : branding?.logoUrl ? (
@@ -194,23 +195,23 @@ const SetNewPasswordClient: React.FC<SetNewPasswordClientProps> = ({ branding, p
               alt={branding.clientName || t('passwordReset.confirmation.logoAlt', 'Logo')}
               width={60}
               height={60}
-              className="mx-auto mb-6 h-[60px] w-[60px] rounded-full object-contain"
+              className="mx-auto mb-block h-[60px] w-[60px] rounded-full object-contain"
             />
           ) : null}
 
-          <div className="text-center mb-6">
-          <h2 className="text-2xl font-bold text-[rgb(var(--color-text-900))] text-center mb-2 flex items-center justify-center gap-2">
+          <div className="text-center mb-block">
+          <h2 className="text-2xl font-bold text-[rgb(var(--color-text-900))] text-center mb-title flex items-center justify-center gap-toolbar">
             <Lock className="w-6 h-6" />
               {t('passwordReset.setNew.title', 'Reset your password')}</h2>
-            <p className="text-[rgb(var(--color-text-600))] mt-1">{t('passwordReset.setNew.subtitle', 'Set a new password for your account')}</p>
+            <p className="text-[rgb(var(--color-text-600))] mt-title">{t('passwordReset.setNew.subtitle', 'Set a new password for your account')}</p>
           </div>
 
           {/* Account Information Section */}
           {accountInfo && (
-            <UIAlert variant="info" className="mb-6">
+            <UIAlert variant="info" className="mb-block">
               <User className="h-4 w-4" />
               <AlertDescription>
-                <h3 className="font-semibold mb-3">{t('passwordReset.setNew.accountInformation', 'Account information')}</h3>
+                <h3 className="font-semibold mb-head">{t('passwordReset.setNew.accountInformation', 'Account information')}</h3>
                 <div className="space-y-2 text-sm">
                   <div className="flex">
                     <span className="text-[rgb(var(--color-text-500))] w-28">{t('passwordReset.setNew.nameLabel', 'Name:')}</span>
@@ -233,10 +234,10 @@ const SetNewPasswordClient: React.FC<SetNewPasswordClientProps> = ({ branding, p
             </UIAlert>
           )}
 
-          <Form.Root className="space-y-4" onSubmit={handleSubmit}>
+          <Form.Root className="space-y-field" onSubmit={handleSubmit}>
             {/* New Password Field */}
             <Form.Field name="password">
-              <div className="space-y-2">
+              <div className="space-y-label">
                 <Label
                 className="text-sm font-medium text-[rgb(var(--color-text-700))]" htmlFor="password">
                   {t('passwordReset.setNew.newPasswordLabel', 'New password')}
@@ -272,7 +273,7 @@ const SetNewPasswordClient: React.FC<SetNewPasswordClientProps> = ({ branding, p
 
             {/* Confirm Password Field */}
             <Form.Field name="confirmPassword">
-              <div className="space-y-2">
+              <div className="space-y-label">
                 <Label
                  className="text-sm font-medium text-[rgb(var(--color-text-700))]" htmlFor="confirmPassword">
                   {t('passwordReset.setNew.confirmPasswordLabel', 'Confirm new password')}
@@ -307,30 +308,30 @@ const SetNewPasswordClient: React.FC<SetNewPasswordClientProps> = ({ branding, p
             </Form.Field>
 
             {/* Password Requirements */}
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label className="text-sm font-medium">{t('passwordReset.setNew.passwordRequirements', 'Password requirements')}</Label>
-              <div className="space-y-1 text-xs">
-                <div className={`flex items-center gap-2 ${passwordRequirements.minLength ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
+              <div className="space-y-fact text-xs">
+                <div className={`flex items-center gap-toolbar ${passwordRequirements.minLength ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
                   <div className={`w-2 h-2 rounded-full ${passwordRequirements.minLength ? 'bg-success' : 'bg-[rgb(var(--color-border-300))]'}`}></div>
                   {t('passwordReset.setNew.requirements.minLength', 'At least 8 characters')}
                 </div>
-                <div className={`flex items-center gap-2 ${passwordRequirements.hasUppercase ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
+                <div className={`flex items-center gap-toolbar ${passwordRequirements.hasUppercase ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
                   <div className={`w-2 h-2 rounded-full ${passwordRequirements.hasUppercase ? 'bg-success' : 'bg-[rgb(var(--color-border-300))]'}`}></div>
                   {t('passwordReset.setNew.requirements.hasUppercase', 'One uppercase letter')}
                 </div>
-                <div className={`flex items-center gap-2 ${passwordRequirements.hasLowercase ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
+                <div className={`flex items-center gap-toolbar ${passwordRequirements.hasLowercase ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
                   <div className={`w-2 h-2 rounded-full ${passwordRequirements.hasLowercase ? 'bg-success' : 'bg-[rgb(var(--color-border-300))]'}`}></div>
                   {t('passwordReset.setNew.requirements.hasLowercase', 'One lowercase letter')}
                 </div>
-                <div className={`flex items-center gap-2 ${passwordRequirements.hasNumber ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
+                <div className={`flex items-center gap-toolbar ${passwordRequirements.hasNumber ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
                   <div className={`w-2 h-2 rounded-full ${passwordRequirements.hasNumber ? 'bg-success' : 'bg-[rgb(var(--color-border-300))]'}`}></div>
                   {t('passwordReset.setNew.requirements.hasNumber', 'One number')}
                 </div>
-                <div className={`flex items-center gap-2 ${passwordRequirements.hasSpecialChar ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
+                <div className={`flex items-center gap-toolbar ${passwordRequirements.hasSpecialChar ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
                   <div className={`w-2 h-2 rounded-full ${passwordRequirements.hasSpecialChar ? 'bg-success' : 'bg-[rgb(var(--color-border-300))]'}`}></div>
                   {t('passwordReset.setNew.requirements.hasSpecialChar', 'One special character')}
                 </div>
-                <div className={`flex items-center gap-2 ${passwordRequirements.passwordsMatch ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
+                <div className={`flex items-center gap-toolbar ${passwordRequirements.passwordsMatch ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
                   <div className={`w-2 h-2 rounded-full ${passwordRequirements.passwordsMatch ? 'bg-success' : 'bg-[rgb(var(--color-border-300))]'}`}></div>
                   {t('passwordReset.setNew.requirements.passwordsMatch', 'Passwords match')}
                 </div>
@@ -351,7 +352,7 @@ const SetNewPasswordClient: React.FC<SetNewPasswordClientProps> = ({ branding, p
           </Form.Root>
 
           {/* Back to sign in link */}
-          <div className="mt-6 text-center">
+          <div className="mt-block text-center">
             <p className="text-sm text-[rgb(var(--color-text-600))]">
               {t('passwordReset.setNew.rememberYourPassword', 'Remember your password?')}{' '}
               <Link
@@ -369,7 +370,7 @@ const SetNewPasswordClient: React.FC<SetNewPasswordClientProps> = ({ branding, p
           </div>
         </div>
       </div>
-    </div>
+    </PublicPage>
   );
 };
 

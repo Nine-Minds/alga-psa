@@ -104,7 +104,7 @@ export function TemplateServicePreviewSection({
       <Alert variant="info">
         <ServiceIcon className="h-4 w-4" />
         <AlertDescription>
-          <h4 className="text-sm font-semibold mb-3">
+          <h4 className="text-sm font-semibold mb-head">
             {t('templatePreview.selectedHeading', {
               type: getServiceTypeLabel(),
               count: services.length,
@@ -112,14 +112,14 @@ export function TemplateServicePreviewSection({
             })}
           </h4>
 
-          <div className="space-y-2">
+          <div className="space-y-field">
             {services.map((service) => (
               <div
                 key={service.id}
-                className="flex items-center gap-3 p-3 bg-[rgb(var(--color-card))] border border-[rgb(var(--color-border-200))] rounded-md"
+                className="flex items-center gap-toolbar p-tile bg-[rgb(var(--color-card))] border border-[rgb(var(--color-border-200))] rounded-md"
               >
                 <div className="flex-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-toolbar">
                     <span className="text-sm font-medium text-[rgb(var(--color-text-900))]">
                       {service.name}
                     </span>
@@ -138,7 +138,7 @@ export function TemplateServicePreviewSection({
                 </div>
 
                 {onQuantityChange && service.quantity !== undefined && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-toolbar">
                     <Label htmlFor={`preview-quantity-${service.id}`} className="text-xs text-[rgb(var(--color-text-500))]">
                       {t('templatePreview.labels.qty', { defaultValue: 'Qty:' })}
                     </Label>

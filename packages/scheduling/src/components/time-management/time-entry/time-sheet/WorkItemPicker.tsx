@@ -306,8 +306,8 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
 
   return (
     <div className="flex flex-col h-auto max-h-[70vh] min-h-[200px] transition-all duration-300 ease-in-out">
-      <div className="flex-none bg-white pb-4 overflow-visible">
-        <div className="flex justify-between items-center mb-4">
+      <div className="flex-none bg-white pb-block overflow-visible">
+        <div className="flex justify-between items-center mb-field">
           {!offered.canCreateAdHoc ? null : !showAdHocForm ? (
             <CreateButton
               onClick={() => setShowAdHocForm(true)}
@@ -317,7 +317,7 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
               label={t('workItemPicker.actions.createAdHocEntry', { defaultValue: 'Add ad-hoc entry' })}
             />
           ) : (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <div className="flex flex-col gap-2 w-full">
                 <Input
                   value={adHocTitle}
@@ -329,7 +329,7 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
                   autoFocus
                 />
                 <div className="grid grid-cols-2 gap-2">
-                  <div className="flex flex-col gap-1">
+                  <div className="flex flex-col gap-fact">
                     <DateTimePicker
                       value={startTime}
                       onChange={setStartTime}
@@ -343,7 +343,7 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
                       </div>
                     )}
                   </div>
-                  <div className="flex flex-col gap-1">
+                  <div className="flex flex-col gap-fact">
                     <DateTimePicker
                       value={endTime}
                       onChange={setEndTime}
@@ -422,14 +422,14 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
             </div>
           )}
         </div>
-        <div className="flex items-center gap-4 mb-4">
+        <div className="flex items-center gap-toolbar mb-field">
           <div className="relative flex-1">
             <SearchInput
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               onClear={() => setSearchTerm('')}
               placeholder={t('workItemPicker.placeholders.search', { defaultValue: 'Search work items...' })}
-              className="bg-white border-[rgb(var(--color-border-200))] w-full h-9 text-sm"
+              className="bg-white border-[rgb(var(--color-border-200))] w-full text-sm"
             />
             <svg
               className="absolute left-2.5 top-1/2 transform -translate-y-1/2 h-4 w-4 text-[rgb(var(--color-text-400))]"
@@ -465,7 +465,7 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
             id="toggle-filters-btn"
             variant="ghost"
             onClick={() => setIsFiltersExpanded(!isFiltersExpanded)}
-            className="flex items-center gap-2 bg-[rgb(var(--color-primary-100))] hover:bg-[rgb(var(--color-primary-100))]"
+            className="flex items-center gap-toolbar bg-[rgb(var(--color-primary-100))] hover:bg-[rgb(var(--color-primary-100))]"
           >
             <Filter className="h-4 w-4" />
             {t('workItemPicker.filters.filters', { defaultValue: 'Filters' })}
@@ -480,10 +480,10 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
           </Button>
         </div>
         <div className="relative">
-          <div className={`space-y-4 transition-all duration-300 ease-in-out ${isFiltersExpanded ? 'max-h-[500px] opacity-100 pointer-events-auto' : 'max-h-0 opacity-0 pointer-events-none'}`} style={{ overflow: 'visible', zIndex: 600 }}>
+          <div className={`space-y-field transition-all duration-300 ease-in-out ${isFiltersExpanded ? 'max-h-[500px] opacity-100 pointer-events-auto' : 'max-h-0 opacity-0 pointer-events-none'}`} style={{ overflow: 'visible', zIndex: 600 }}>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div className="flex items-center gap-4">
+            <div className="grid grid-cols-2 gap-field">
+              <div className="flex items-center gap-field">
                 <UserPicker
                   label={t('workItemPicker.filters.assignedTo', { defaultValue: 'Assigned to' })}
                   value={assignedTo}
@@ -520,7 +520,7 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
                     setCurrentPage(1);
                     loadWorkItems('', 1);
                   }}
-                  className="whitespace-nowrap flex items-center gap-2"
+                  className="whitespace-nowrap flex items-center gap-toolbar"
                   id="reset-filters"
                 >
                   <XCircle className="h-4 w-4" />
@@ -528,7 +528,7 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
                 </Button>
               </div>
               </div>
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-field">
               <div className="flex items-center shrink-0 max-w-full">
                 <ClientPicker
                   id="client-picker"

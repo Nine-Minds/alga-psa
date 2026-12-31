@@ -415,7 +415,7 @@ const ClientContractAssignment: React.FC<ClientContractAssignmentProps> = ({ cli
             <Button
               id="client-contract-actions-menu"
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">{t('clientContractAssignment.openMenu', { defaultValue: 'Open menu' })}</span>
@@ -439,7 +439,7 @@ const ClientContractAssignment: React.FC<ClientContractAssignmentProps> = ({ cli
                 handleEditContract(record);
               }}
             >
-              <Calendar className="h-4 w-4 mr-2" />
+              <Calendar className="h-4 w-4 mr-toolbar" />
               {t('common.actions.edit', { defaultValue: 'Edit' })}
             </DropdownMenuItem>
             {record.is_active && (
@@ -462,23 +462,23 @@ const ClientContractAssignment: React.FC<ClientContractAssignmentProps> = ({ cli
 
   return (
     <Card>
-      <div className="p-4">
-        <h3 className="text-lg font-medium mb-4">{t('clientContractAssignment.title', { defaultValue: 'Contracts' })}</h3>
+      <div className="p-card">
+        <h3 className="text-lg font-medium mb-head">{t('clientContractAssignment.title', { defaultValue: 'Contracts' })}</h3>
 
         {error && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="mb-block">
             <AlertCircle className="h-4 w-4" />
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
 
         {isLoading ? (
-          <div className="text-center py-4">{t('clientContractAssignment.loading', { defaultValue: 'Loading contracts...' })}</div>
+          <div className="text-center py-empty">{t('clientContractAssignment.loading', { defaultValue: 'Loading contracts...' })}</div>
         ) : (
           <>
-            <div className="mb-4">
+            <div className="mb-block">
               {clientContracts.length === 0 ? (
-                <div className="text-center py-4 text-[rgb(var(--color-text-500))]">
+                <div className="text-center py-empty text-[rgb(var(--color-text-500))]">
                   {t('clientContractAssignment.empty', { defaultValue: 'No contracts have been assigned to this client yet.' })}
                 </div>
               ) : (
@@ -497,11 +497,11 @@ const ClientContractAssignment: React.FC<ClientContractAssignmentProps> = ({ cli
               )}
             </div>
             
-            <div className="flex flex-wrap gap-2 mt-4 justify-end">
+            <div className="flex flex-wrap gap-toolbar mt-field justify-end">
               <Button
                 id="quick-add-contract-button"
                 variant="outline"
-                className="inline-flex items-center gap-2"
+                className="inline-flex items-center gap-toolbar"
                 onClick={() => setIsQuickAddOpen(true)}
                 disabled={!renderContractQuickAdd}
               >

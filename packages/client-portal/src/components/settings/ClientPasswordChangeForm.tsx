@@ -82,9 +82,9 @@ export default function ClientPasswordChangeForm({ onSuccess, className }: Clien
       </CardHeader>
       <CardContent>
         {needsPasswordReset && (
-          <PasswordResetWarning className="mb-4" />
+          <PasswordResetWarning className="mb-block" />
         )}
-        <form onSubmit={handleChangePassword} className="space-y-4">
+        <form onSubmit={handleChangePassword} className="space-y-field">
           <div>
             <Label htmlFor="client-current-password">{t('profile.changePassword.current', {
               defaultValue: 'Current password',

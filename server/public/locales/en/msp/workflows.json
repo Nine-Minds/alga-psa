@@ -1341,7 +1341,6 @@
       "modeLabel": "Mode:",
       "modePinned": "Pinned",
       "modeInferred": "Inferred",
-      "close": "Close",
       "loadingSchema": "Loading schema…",
       "publishedContractSchema": "Published contract schema",
       "publishedSnapshot": "Published schema snapshot.",

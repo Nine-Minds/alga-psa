@@ -205,7 +205,7 @@ export function CheckInDialog({
   };
 
   const footer = (
-    <div className="flex justify-end gap-2">
+    <div className="flex justify-end gap-toolbar">
       <Button
         id={`${id}-cancel`}
         type="button"
@@ -239,7 +239,7 @@ export function CheckInDialog({
       footer={footer}
     >
       <DialogContent>
-        <form id={formId} onSubmit={handleSubmit} className="mt-2 space-y-4">
+        <form id={formId} onSubmit={handleSubmit} className="space-y-field">
           {holderSummary ? (
             <div
               id={`${id}-holder-summary`}
@@ -249,7 +249,7 @@ export function CheckInDialog({
             </div>
           ) : null}
 
-          <div className="space-y-1.5">
+          <div className="space-y-fact">
             <CustomSelect
               id={`${id}-status`}
               label={t('assetCheckouts.checkIn.statusLabel', { defaultValue: 'Status after check-in' })}
@@ -264,7 +264,7 @@ export function CheckInDialog({
             />
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-fact">
             <CustomSelect
               id={`${id}-location`}
               label={t('assetCheckouts.checkIn.locationLabel', {
@@ -280,7 +280,7 @@ export function CheckInDialog({
             />
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-fact">
             <TextArea
               id={`${id}-note`}
               label={t('assetCheckouts.checkIn.noteLabel', { defaultValue: 'Condition note' })}

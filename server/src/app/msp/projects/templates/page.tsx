@@ -37,7 +37,7 @@ function TemplatesListSkeleton() {
       {/* Table skeleton */}
       <div className="border rounded-lg overflow-hidden">
         {/* Table header */}
-        <div className="bg-muted border-b px-4 py-3 flex gap-4">
+        <div className="bg-muted border-b px-tile-x py-tile-y flex gap-block">
           <div className="h-4 w-32 skeleton-fill-strong rounded animate-pulse" />
           <div className="h-4 w-48 skeleton-fill-strong rounded animate-pulse flex-1" />
           <div className="h-4 w-24 skeleton-fill-strong rounded animate-pulse" />
@@ -47,7 +47,7 @@ function TemplatesListSkeleton() {
         </div>
         {/* Table rows */}
         {[1, 2, 3, 4, 5].map((i) => (
-          <div key={i} className="border-b px-4 py-4 flex gap-4 items-center">
+          <div key={i} className="border-b px-tile-x py-list-row flex gap-block items-center">
             <div className="h-4 w-32 skeleton-fill rounded animate-pulse" />
             <div className="h-4 w-48 bg-[rgb(var(--color-border-100))] rounded animate-pulse flex-1" />
             <div className="h-4 w-24 bg-[rgb(var(--color-border-100))] rounded animate-pulse" />

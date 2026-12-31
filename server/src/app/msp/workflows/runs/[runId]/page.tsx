@@ -11,7 +11,7 @@ export default function WorkflowRunStudioPage() {
   const runId = typeof params?.runId === 'string' ? params.runId : Array.isArray(params?.runId) ? params.runId[0] : '';
 
   if (!runId) {
-    return <div className="p-6 text-sm text-gray-500">{t('pages.errors.missingRunId')}</div>;
+    return <div className="text-sm text-gray-500">{t('pages.errors.missingRunId')}</div>;
   }
 
   return <RunStudioShell runId={runId} />;

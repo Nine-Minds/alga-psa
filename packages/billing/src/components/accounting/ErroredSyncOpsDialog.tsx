@@ -114,7 +114,7 @@ export default function ErroredSyncOpsDialog({ isOpen, onClose, adapterType, rea
       className="max-w-6xl"
     >
       <DialogContent>
-        <p className="text-sm text-muted-foreground mb-3">
+        <p className="text-sm text-muted-foreground mb-block">
           {t('integrations.qbo.sync.erroredOpsDialogDescription', { defaultValue: 'Operations that failed or were skipped after repeated attempts.' })}
         </p>
         {loading ? (

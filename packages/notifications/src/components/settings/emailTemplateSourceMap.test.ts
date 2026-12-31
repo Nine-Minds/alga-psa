@@ -152,7 +152,7 @@ describe('side-by-side editor', () => {
   it('gives each pane its own scrollbar', () => {
     const dialog = templatesSource.slice(templatesSource.indexOf('function EditTemplateDialog'));
 
-    expect(dialog).toContain('className="min-w-0 max-h-[34rem] space-y-4 overflow-y-auto pr-2"');
+    expect(dialog).toContain('className="min-w-0 max-h-[34rem] space-y-field overflow-y-auto pr-2"');
     expect(dialog).toContain('className="max-h-[30rem] overflow-y-auto pr-1"');
   });
 

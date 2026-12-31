@@ -17,6 +17,7 @@ import { signIn } from 'next-auth/react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { I18nWrapper } from '@alga-psa/tenancy/components';
 import { validatePassword as validatePasswordPolicy, getPasswordRequirements } from '@alga-psa/validation';
+import { PublicPage } from '@alga-psa/ui/components/PublicPage';
 
 interface InviteeInfo {
   email: string;
@@ -157,24 +158,24 @@ function TeamSetupContent() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[rgb(var(--color-border-50))]">
-        <Card className="w-full max-w-md">
-          <CardContent className="p-6">
-            <div className="animate-pulse space-y-4">
+      <PublicPage className="bg-[rgb(var(--color-border-50))]">
+        <Card>
+          <CardContent className="pt-card-y">
+            <div className="animate-pulse space-y-block">
               <div className="h-8 bg-[rgb(var(--color-border-200))] rounded"></div>
               <div className="h-4 bg-[rgb(var(--color-border-200))] rounded w-3/4"></div>
               <div className="h-32 bg-[rgb(var(--color-border-200))] rounded"></div>
             </div>
           </CardContent>
         </Card>
-      </div>
+      </PublicPage>
     );
   }
 
   if (error || !invitee) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[rgb(var(--color-border-50))]">
-        <Card className="w-full max-w-md">
+      <PublicPage className="bg-[rgb(var(--color-border-50))]">
+        <Card>
           <CardHeader>
             <CardTitle className="text-destructive">
               {t('teamSetup.invalidInvitation', { defaultValue: 'Invalid invitation' })}
@@ -183,7 +184,7 @@ function TeamSetupContent() {
               {t('teamSetup.invalidInvitationDescription', { defaultValue: 'There was a problem with your team invitation' })}
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-field">
             <Alert>
               <AlertDescription>
                 {error || t('teamSetup.invalidTokenMessage', { defaultValue: 'The invitation link is invalid or has expired. Please ask your admin to resend the invitation.' })}
@@ -194,15 +195,15 @@ function TeamSetupContent() {
             </Button>
           </CardContent>
         </Card>
-      </div>
+      </PublicPage>
     );
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[rgb(var(--color-border-50))] p-4">
-      <Card className="w-full max-w-md">
+    <PublicPage className="bg-[rgb(var(--color-border-50))]">
+      <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
+          <CardTitle className="flex items-center gap-toolbar">
             <Lock className="h-5 w-5" />
             {t('teamSetup.title', { defaultValue: 'Set up your account' })}
           </CardTitle>
@@ -211,9 +212,9 @@ function TeamSetupContent() {
           </CardDescription>
         </CardHeader>
 
-        <CardContent className="space-y-6">
-          <div className="space-y-4 p-4 bg-[rgb(var(--color-border-50))] rounded-lg">
-            <div className="flex items-center gap-2 text-sm font-medium">
+        <CardContent className="space-y-block">
+          <div className="space-y-block p-tile bg-[rgb(var(--color-border-50))] rounded-lg">
+            <div className="flex items-center gap-toolbar text-sm font-medium">
               <User className="h-4 w-4" />
               {t('teamSetup.accountInformation', { defaultValue: 'Account information' })}
             </div>
@@ -235,8 +236,8 @@ function TeamSetupContent() {
             </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
+          <form onSubmit={handleSubmit} className="space-y-field">
+            <div className="space-y-label">
               <Label htmlFor="password">{t('teamSetup.password', { defaultValue: 'Password' })}</Label>
               <div className="relative">
                 <Input
@@ -264,7 +265,7 @@ function TeamSetupContent() {
               </div>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="confirmPassword">{t('teamSetup.confirmPassword', { defaultValue: 'Confirm password' })}</Label>
               <div className="relative">
                 <Input
@@ -292,30 +293,30 @@ function TeamSetupContent() {
               </div>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label className="text-sm font-medium">{t('teamSetup.passwordRequirements', { defaultValue: 'Password requirements' })}</Label>
-              <div className="space-y-1 text-xs">
-                <div className={`flex items-center gap-2 ${passwordRequirements.minLength ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
+              <div className="space-y-fact text-xs">
+                <div className={`flex items-center gap-toolbar ${passwordRequirements.minLength ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
                   <div className={`w-2 h-2 rounded-full ${passwordRequirements.minLength ? 'bg-success' : 'bg-[rgb(var(--color-border-300))]'}`}></div>
                   {t('teamSetup.requirements.minLength', { defaultValue: 'At least 8 characters' })}
                 </div>
-                <div className={`flex items-center gap-2 ${passwordRequirements.hasUppercase ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
+                <div className={`flex items-center gap-toolbar ${passwordRequirements.hasUppercase ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
                   <div className={`w-2 h-2 rounded-full ${passwordRequirements.hasUppercase ? 'bg-success' : 'bg-[rgb(var(--color-border-300))]'}`}></div>
                   {t('teamSetup.requirements.hasUppercase', { defaultValue: 'One uppercase letter' })}
                 </div>
-                <div className={`flex items-center gap-2 ${passwordRequirements.hasLowercase ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
+                <div className={`flex items-center gap-toolbar ${passwordRequirements.hasLowercase ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
                   <div className={`w-2 h-2 rounded-full ${passwordRequirements.hasLowercase ? 'bg-success' : 'bg-[rgb(var(--color-border-300))]'}`}></div>
                   {t('teamSetup.requirements.hasLowercase', { defaultValue: 'One lowercase letter' })}
                 </div>
-                <div className={`flex items-center gap-2 ${passwordRequirements.hasNumber ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
+                <div className={`flex items-center gap-toolbar ${passwordRequirements.hasNumber ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
                   <div className={`w-2 h-2 rounded-full ${passwordRequirements.hasNumber ? 'bg-success' : 'bg-[rgb(var(--color-border-300))]'}`}></div>
                   {t('teamSetup.requirements.hasNumber', { defaultValue: 'One number' })}
                 </div>
-                <div className={`flex items-center gap-2 ${passwordRequirements.hasSpecialChar ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
+                <div className={`flex items-center gap-toolbar ${passwordRequirements.hasSpecialChar ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
                   <div className={`w-2 h-2 rounded-full ${passwordRequirements.hasSpecialChar ? 'bg-success' : 'bg-[rgb(var(--color-border-300))]'}`}></div>
                   {t('teamSetup.requirements.hasSpecialChar', { defaultValue: 'One special character' })}
                 </div>
-                <div className={`flex items-center gap-2 ${passwordRequirements.passwordsMatch ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
+                <div className={`flex items-center gap-toolbar ${passwordRequirements.passwordsMatch ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
                   <div className={`w-2 h-2 rounded-full ${passwordRequirements.passwordsMatch ? 'bg-success' : 'bg-[rgb(var(--color-border-300))]'}`}></div>
                   {t('teamSetup.requirements.passwordsMatch', { defaultValue: 'Passwords match' })}
                 </div>
@@ -345,7 +346,7 @@ function TeamSetupContent() {
           </div>
         </CardContent>
       </Card>
-    </div>
+    </PublicPage>
   );
 }
 

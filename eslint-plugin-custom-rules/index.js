@@ -13,7 +13,10 @@ import uiListFilter from "./ui-list-filter.js";
 import uiListSpacing from "./ui-list-spacing.js";
 import uiListViewControl from "./ui-list-view-control.js";
 import uiNativeDate from "./ui-native-date.js";
+import uiOverlaySpacing from "./ui-overlay-spacing.js";
+import uiPaddingName from "./ui-padding-name.js";
 import uiPageHeading from "./ui-page-heading.js";
+import uiPageSpacing from "./ui-page-spacing.js";
 import uiRawButton from "./ui-raw-button.js";
 import uiRawLabel from "./ui-raw-label.js";
 import uiRawNumberField from "./ui-raw-number-field.js";
@@ -43,7 +46,10 @@ export default {
     "ui-list-spacing": uiListSpacing,
     "ui-list-view-control": uiListViewControl,
     "ui-native-date": uiNativeDate,
+    "ui-overlay-spacing": uiOverlaySpacing,
+    "ui-padding-name": uiPaddingName,
     "ui-page-heading": uiPageHeading,
+    "ui-page-spacing": uiPageSpacing,
     "ui-raw-button": uiRawButton,
     "ui-raw-label": uiRawLabel,
     "ui-raw-number-field": uiRawNumberField,

@@ -262,10 +262,10 @@ export const UpdatePatchSection: React.FC<UpdatePatchSharedProps & {
 
   return (
     <>
-      <Card className="p-3 space-y-2" data-automation-id={`${idPrefix}-summary`}>
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
+      <Card className="p-tile space-y-2" data-automation-id={`${idPrefix}-summary`}>
+        <div className="flex items-start justify-between gap-toolbar">
+          <div className="min-w-0 space-y-fact">
+            <div className="flex flex-wrap items-center gap-toolbar">
               <PencilLine className="h-4 w-4 shrink-0 text-gray-500" />
               <span className="text-sm font-medium text-gray-800">
                 {t('inputMappingEditor.updatePatch.summaryTitle', { defaultValue: 'Fields to change' })}
@@ -322,7 +322,7 @@ export const UpdatePatchSection: React.FC<UpdatePatchSharedProps & {
         title={t('inputMappingEditor.updatePatch.dialogTitle', { defaultValue: 'Edit changes' })}
         className="max-w-5xl"
         footer={(
-          <div className="flex w-full items-center justify-between gap-3">
+          <div className="flex w-full items-center justify-between gap-toolbar">
             <span className="text-xs text-gray-500">
               {hasChanges
                 ? t('inputMappingEditor.updatePatch.footerSummary', {
@@ -344,17 +344,17 @@ export const UpdatePatchSection: React.FC<UpdatePatchSharedProps & {
         )}
       >
         <DialogContent>
-          <div className="space-y-3">
+          <div className="space-y-block">
             <p className="text-sm text-gray-600">
               {t('inputMappingEditor.updatePatch.dialogDescription', {
                 defaultValue: 'Updating {{target}}. Only the fields listed on the right will change; everything else keeps its current value.',
                 target: targetPhrase,
               })}
             </p>
-            <div className="grid grid-cols-[240px,1fr] gap-4">
+            <div className="grid grid-cols-[240px,1fr] gap-block">
               {/* Left: grouped field catalog */}
               <div
-                className="max-h-[420px] space-y-3 overflow-y-auto rounded-md border border-gray-200 bg-gray-50 p-2"
+                className="max-h-[420px] space-y-block overflow-y-auto rounded-md border border-gray-200 bg-gray-50 p-2"
                 data-automation-id={`${idPrefix}-catalog`}
               >
                 {catalogGroups.map(({ key, fields }) => (
@@ -371,7 +371,7 @@ export const UpdatePatchSection: React.FC<UpdatePatchSharedProps & {
                           type="button"
                           disabled={disabled || isAdded}
                           onClick={() => handleAddChange(child)}
-                          className={`flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-left text-sm transition-colors ${
+                          className={`flex w-full items-center justify-between gap-toolbar rounded px-2 py-1.5 text-left text-sm transition-colors ${
                             isAdded
                               ? 'cursor-default bg-primary-50 text-primary-700'
                               : 'text-gray-700 hover:bg-white hover:text-gray-900'
@@ -395,11 +395,11 @@ export const UpdatePatchSection: React.FC<UpdatePatchSharedProps & {
 
               {/* Right: authored change rows */}
               <div
-                className="max-h-[420px] space-y-2 overflow-y-auto pr-1"
+                className="max-h-[420px] space-y-head overflow-y-auto pr-1"
                 data-automation-id={`${idPrefix}-changes`}
               >
                 {configuredNames.length === 0 && (
-                  <div className="rounded-md border border-dashed border-gray-300 bg-gray-50 p-4 text-sm text-gray-500">
+                  <div className="rounded-md border border-dashed border-gray-300 bg-gray-50 p-tile text-sm text-gray-500">
                     {t('inputMappingEditor.updatePatch.noChangesYet', {
                       defaultValue: 'No changes yet. Pick a field on the left to start.',
                     })}
@@ -413,7 +413,7 @@ export const UpdatePatchSection: React.FC<UpdatePatchSharedProps & {
                       className="rounded-md border border-gray-200"
                       data-automation-id={`${idPrefix}-change-${name}`}
                     >
-                      <div className="flex items-center justify-between gap-2 border-b border-gray-200 bg-gray-50 px-3 py-2">
+                      <div className="flex items-center justify-between gap-toolbar border-b border-gray-200 bg-gray-50 px-3 py-2">
                         <span className="text-xs font-medium text-gray-700">
                           {t('inputMappingEditor.updatePatch.setFieldTo', {
                             defaultValue: 'Set {{field}} to',

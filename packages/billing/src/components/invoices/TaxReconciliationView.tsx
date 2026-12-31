@@ -71,7 +71,7 @@ export function TaxReconciliationView({ invoiceId }: TaxReconciliationViewProps)
   if (isLoading) {
     return (
       <Card id="tax-reconciliation-view-loading">
-        <CardContent className="p-6">
+        <CardContent className="pt-card-y">
           <div className="text-center text-muted-foreground">
             {t('externalTax.reconciliationView.states.loading', {
               defaultValue: 'Loading reconciliation data...',
@@ -85,7 +85,7 @@ export function TaxReconciliationView({ invoiceId }: TaxReconciliationViewProps)
   if (!data) {
     return (
       <Card id="tax-reconciliation-view-no-data">
-        <CardContent className="p-6">
+        <CardContent className="pt-card-y">
           <div className="text-center text-muted-foreground">
             {t('externalTax.reconciliationView.states.noData', {
               defaultValue: 'No reconciliation data available.',
@@ -99,7 +99,7 @@ export function TaxReconciliationView({ invoiceId }: TaxReconciliationViewProps)
   return (
     <Card id="tax-reconciliation-view">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+        <CardTitle className="flex items-center gap-toolbar">
           {t('externalTax.reconciliationView.title', { defaultValue: 'Tax reconciliation' })}
           {data.hasSignificantDifference ? (
             <Tooltip content={t('externalTax.reconciliationView.tooltips.significantDifference', {
@@ -121,11 +121,11 @@ export function TaxReconciliationView({ invoiceId }: TaxReconciliationViewProps)
           })}
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-6">
+      <CardContent className="space-y-block">
         {/* Summary Comparison */}
-        <div className="grid grid-cols-3 gap-4">
-          <div className="p-4 bg-success/10 rounded-lg border border-success/30">
-            <div className="flex items-center gap-2 text-success mb-2">
+        <div className="grid grid-cols-3 gap-block">
+          <div className="p-tile bg-success/10 rounded-lg border border-success/30">
+            <div className="flex items-center gap-toolbar text-success mb-head">
               <Calculator className="h-4 w-4" />
               <span className="text-sm font-medium">
                 {t('externalTax.reconciliationView.summary.internal', {
@@ -154,10 +154,10 @@ export function TaxReconciliationView({ invoiceId }: TaxReconciliationViewProps)
             </div>
           </div>
 
-          <Alert variant="info" className="p-4">
+          <Alert variant="info" className="p-tile">
             <Cloud className="h-4 w-4" />
             <AlertDescription>
-              <span className="text-sm font-medium block mb-2">
+              <span className="text-sm font-medium block mb-label">
                 {t('externalTax.reconciliationView.summary.external', {
                   defaultValue: 'External (accounting)',
                 })}
@@ -179,7 +179,7 @@ export function TaxReconciliationView({ invoiceId }: TaxReconciliationViewProps)
                   defaultValue: 'Significant tax difference detected',
                 })}
               </p>
-              <p className="text-sm mt-1">
+              <p className="text-sm mt-fact">
                 {t('externalTax.reconciliationView.alerts.significantDifferenceDescription', {
                   defaultValue: 'The difference between internal and external tax calculations exceeds 1%. Please review the line-by-line breakdown below to identify discrepancies.',
                 })}
@@ -189,7 +189,7 @@ export function TaxReconciliationView({ invoiceId }: TaxReconciliationViewProps)
         )}
 
         {/* Line-by-Line Comparison */}
-        <div className="space-y-2">
+        <div className="space-y-head">
           <h4 className="text-sm font-medium">
             {t('externalTax.reconciliationView.sections.lineByLineBreakdown', {
               defaultValue: 'Line-by-line breakdown',
@@ -199,22 +199,22 @@ export function TaxReconciliationView({ invoiceId }: TaxReconciliationViewProps)
             <table className="w-full text-sm">
               <thead className="bg-muted">
                 <tr>
-                  <th className="px-4 py-2 text-left font-medium">
+                  <th className="px-tile-x py-list-row text-left font-medium">
                     {t('externalTax.reconciliationView.columns.description', {
                       defaultValue: 'Description',
                     })}
                   </th>
-                  <th className="px-4 py-2 text-right font-medium">
+                  <th className="px-tile-x py-list-row text-right font-medium">
                     {t('externalTax.reconciliationView.columns.internalTax', {
                       defaultValue: 'Internal tax',
                     })}
                   </th>
-                  <th className="px-4 py-2 text-right font-medium">
+                  <th className="px-tile-x py-list-row text-right font-medium">
                     {t('externalTax.reconciliationView.columns.externalTax', {
                       defaultValue: 'External tax',
                     })}
                   </th>
-                  <th className="px-4 py-2 text-right font-medium">
+                  <th className="px-tile-x py-list-row text-right font-medium">
                     {t('externalTax.reconciliationView.columns.difference', {
                       defaultValue: 'Difference',
                     })}
@@ -227,19 +227,19 @@ export function TaxReconciliationView({ invoiceId }: TaxReconciliationViewProps)
                     key={line.chargeId}
                     className={`border-t ${line.difference !== 0 ? 'bg-warning/10' : ''}`}
                   >
-                    <td className="px-4 py-2">
+                    <td className="px-tile-x py-list-row">
                       {line.description || t('externalTax.reconciliationView.labels.line', {
                         index: index + 1,
                         defaultValue: `Line ${index + 1}`,
                       })}
                     </td>
-                    <td className="px-4 py-2 text-right font-mono">
+                    <td className="px-tile-x py-list-row text-right font-mono">
                       {formatCurrency(line.internalTax / 100, data.currencyCode ?? tenantCurrency)}
                     </td>
-                    <td className="px-4 py-2 text-right font-mono">
+                    <td className="px-tile-x py-list-row text-right font-mono">
                       {formatCurrency(line.externalTax / 100, data.currencyCode ?? tenantCurrency)}
                     </td>
-                    <td className={`px-4 py-2 text-right font-mono ${
+                    <td className={`px-tile-x py-list-row text-right font-mono ${
                       line.difference !== 0 ? 'text-amber-600 font-medium' : 'text-green-600'
                     }`}>
                       {line.difference >= 0 ? '+' : ''}{formatCurrency(line.difference / 100, data.currencyCode ?? tenantCurrency)}
@@ -249,16 +249,16 @@ export function TaxReconciliationView({ invoiceId }: TaxReconciliationViewProps)
               </tbody>
               <tfoot className="bg-muted font-medium">
                 <tr className="border-t-2">
-                  <td className="px-4 py-2">
+                  <td className="px-tile-x py-list-row">
                     {t('externalTax.reconciliationView.labels.total', { defaultValue: 'Total' })}
                   </td>
-                  <td className="px-4 py-2 text-right font-mono">
+                  <td className="px-tile-x py-list-row text-right font-mono">
                     {formatCurrency(data.internalTax / 100, data.currencyCode ?? tenantCurrency)}
                   </td>
-                  <td className="px-4 py-2 text-right font-mono">
+                  <td className="px-tile-x py-list-row text-right font-mono">
                     {formatCurrency(data.externalTax / 100, data.currencyCode ?? tenantCurrency)}
                   </td>
-                  <td className={`px-4 py-2 text-right font-mono ${
+                  <td className={`px-tile-x py-list-row text-right font-mono ${
                     data.difference !== 0 ? 'text-amber-600' : 'text-green-600'
                   }`}>
                     {data.difference >= 0 ? '+' : ''}{formatCurrency(data.difference / 100, data.currencyCode ?? tenantCurrency)}
@@ -270,7 +270,7 @@ export function TaxReconciliationView({ invoiceId }: TaxReconciliationViewProps)
         </div>
 
         {/* Help Text */}
-        <div className="text-xs text-muted-foreground flex items-center gap-1 pt-4 border-t">
+        <div className="text-xs text-muted-foreground flex items-center gap-1 pt-block border-t">
           <Info className="h-3 w-3" />
           <span>
             {t('externalTax.reconciliationView.helpText', {

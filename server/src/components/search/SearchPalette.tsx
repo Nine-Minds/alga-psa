@@ -205,7 +205,7 @@ export default function SearchPalette({
   }
 
   return (
-    <div className="px-4 py-2">
+    <div className="px-tile-x py-list-row">
       {commandPalette}
       <Command shouldFilter={false} className="relative">
         <div className="relative">
@@ -246,7 +246,7 @@ export default function SearchPalette({
                   id={`app-search-option-${toDomIdPart(result.type)}-${toDomIdPart(result.id)}`}
                   data-result-row-id={`app-search-result-row-${toDomIdPart(result.type)}-${toDomIdPart(result.id)}`}
                   href={result.url}
-                  className={`block cursor-pointer rounded px-3 py-2 aria-selected:bg-white/10 ${
+                  className={`block cursor-pointer rounded px-tile-x py-list-row aria-selected:bg-white/10 ${
                     activeIndex === index ? 'bg-white/10' : ''
                   }`}
                 >
@@ -259,7 +259,7 @@ export default function SearchPalette({
                 <a
                   id="app-search-option-see-all-results"
                   href={seeAllUrl}
-                  className={`mt-1 block cursor-pointer rounded border-t border-gray-700 px-3 py-2 text-primary-300 aria-selected:bg-white/10 ${
+                  className={`mt-1 block cursor-pointer rounded border-t border-gray-700 px-tile-x py-list-row text-primary-300 aria-selected:bg-white/10 ${
                     activeIndex === visibleResults.length ? 'bg-white/10' : ''
                   }`}
                 >

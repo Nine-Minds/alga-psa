@@ -187,7 +187,7 @@ describe('HolderEquipmentSheet', () => {
     expect(pushMock).toHaveBeenCalledWith('/msp/contacts/11111111-1111-4111-8111-111111111111');
 
     // Header & fields
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Equipment held — Hannah Holder');
+    expect(screen.getByRole('heading', { level: 1, name: 'Equipment held — Hannah Holder' })).toBeInTheDocument();
     expect(screen.getByText('Acme Corp')).toBeInTheDocument();
     expect(screen.getByText('hannah@acme.test')).toBeInTheDocument();
 

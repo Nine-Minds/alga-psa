@@ -49,15 +49,13 @@ export default async function OpportunityDetailPage({
     const resolvedSearchParams = await searchParams;
     const wantsDraft = resolvedSearchParams?.draft === '1';
     return (
-      <div className="p-6">
-        <OpportunityDetailWithDrafting
-          detail={detail}
-          draftingAvailable={draftingAvailable}
-          managementAvailable={managementAvailable}
-          autoOpenDraft={draftingAvailable && wantsDraft}
-          returnTab={resolvedSearchParams?.fromTab}
-        />
-      </div>
+      <OpportunityDetailWithDrafting
+        detail={detail}
+        draftingAvailable={draftingAvailable}
+        managementAvailable={managementAvailable}
+        autoOpenDraft={draftingAvailable && wantsDraft}
+        returnTab={resolvedSearchParams?.fromTab}
+      />
     );
   } catch (err) {
     console.error('opportunity detail: load failed', err);

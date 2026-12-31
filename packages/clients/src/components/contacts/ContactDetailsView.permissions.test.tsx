@@ -135,13 +135,10 @@ describe('ContactDetailsView permissions and header button hierarchy', () => {
     expect(editBtn).toHaveAttribute('data-variant', 'default');
     expect(editBtn).toHaveAttribute('data-size', 'sm');
 
-    const backBtn = document.querySelector('#contact-details-back-button') as HTMLElement;
-    expect(backBtn).toHaveAttribute('data-back-to', 'previous');
-
     expect(document.querySelector('#edit-client-btn')).toBeInTheDocument();
   });
 
-  it('keeps the shared back control and Go to contact (soft) in drawer mode while gating #edit-client-btn', async () => {
+  it('leaves the back arrow to the drawer and keeps Go to contact (soft) in drawer mode while gating #edit-client-btn', async () => {
     hoisted.checkCurrentUserPermission.mockResolvedValue(true);
 
     render(
@@ -158,8 +155,8 @@ describe('ContactDetailsView permissions and header button hierarchy', () => {
 
     expect(document.querySelector('#contact-details-edit-button')).toBeNull();
 
-    const backBtn = document.querySelector('#contact-details-back-button') as HTMLElement;
-    expect(backBtn).toHaveAttribute('data-back-to', 'previous');
+    // The drawer adds the back arrow; one of the panel's own would stand beside it.
+    expect(document.querySelector('[data-back-to]')).toBeNull();
 
     const goToContactBtn = document.querySelector('#contact-details-go-to-contact-button') as HTMLElement;
     expect(goToContactBtn).toHaveAttribute('data-variant', 'soft');

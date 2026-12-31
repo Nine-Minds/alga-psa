@@ -123,8 +123,8 @@ function ArticleCard({ article, onClick }: ArticleCardProps) {
       className="hover:shadow-md transition-shadow cursor-pointer"
       onClick={onClick}
     >
-      <CardContent className="p-4 !pt-4">
-        <div className="flex items-start gap-3">
+      <CardContent className="pt-card-y !pt-card-y">
+        <div className="flex items-start gap-block">
           <div className="flex-shrink-0 p-2 bg-muted rounded-lg">
             {TYPE_ICONS[article.article_type] || <FileText className="w-5 h-5" />}
           </div>
@@ -132,7 +132,7 @@ function ArticleCard({ article, onClick }: ArticleCardProps) {
             <h4 className="text-sm font-medium line-clamp-2 break-words">
               {article.document_name || article.slug}
             </h4>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-x-toolbar gap-y-1 mt-fact text-xs text-muted-foreground">
               <Badge variant="secondary" className="text-xs">
                 {formatArticleType(article.article_type)}
               </Badge>
@@ -361,7 +361,7 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
               </div>
             ) : articles.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-32 text-muted-foreground">
-                <BookOpen className="w-12 h-12 mb-2 opacity-50" />
+                <BookOpen className="w-12 h-12 mb-head opacity-50" />
                 <p>{t('kb.noArticles', 'No articles found')}</p>
               </div>
             ) : (

@@ -209,9 +209,9 @@ export function BucketPoolEditor({
   const unpooledLineServices = lineServices.filter((service) => !pooledServiceIds.has(service.service_id));
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-field">
       <div className="flex items-center justify-between">
-        <Label className="flex items-center gap-2 font-semibold">
+        <Label className="flex items-center gap-toolbar font-semibold">
           <Layers className="h-4 w-4" />
           {t('bucketPools.heading', { defaultValue: 'Bucket pools' })}
         </Label>
@@ -359,9 +359,9 @@ function PoolCard({
   };
 
   return (
-    <div className="p-4 border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))] space-y-3">
-      <div className="flex items-start justify-between gap-2">
-        <div className="space-y-1 flex-1">
+    <div className="p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))] space-y-field">
+      <div className="flex items-start justify-between gap-toolbar">
+        <div className="space-y-label flex-1">
           <Label className="text-sm font-semibold">
             {pool.bucket_name || (pool.covers_all_services
               ? t('bucketPools.labels.catchAll', { defaultValue: 'All services on this line' })
@@ -386,8 +386,8 @@ function PoolCard({
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <div className="space-y-1">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-field">
+        <div className="space-y-label">
           <Label className="text-xs">{t('bucketPools.labels.totalHours', { defaultValue: 'Total hours' })}</Label>
           <NumericInput
             onBlur={applyHours}
@@ -396,7 +396,7 @@ function PoolCard({
             onChange={setHours}
           />
         </div>
-        <div className="space-y-1">
+        <div className="space-y-label">
           <Label className="text-xs">{t('bucketPools.labels.overageRate', { defaultValue: 'Overage rate per hour' })}</Label>
           <CurrencyInput
             currencyCode={currencyCode}
@@ -406,7 +406,7 @@ function PoolCard({
             onChange={setRate}
           />
         </div>
-        <div className="space-y-1 flex items-end">
+        <div className="space-y-fact flex items-end">
           <SwitchWithLabel
             label={t('bucketPools.labels.rollover', { defaultValue: 'Allow rollover' })}
             checked={pool.allow_rollover}
@@ -416,7 +416,7 @@ function PoolCard({
       </div>
 
       {/* After-hours rule */}
-      <div className="space-y-2 pt-2 border-t border-dashed border-[rgb(var(--color-border-200))]">
+      <div className="space-y-field pt-2 border-t border-dashed border-[rgb(var(--color-border-200))]">
         <SwitchWithLabel
           label={t('bucketPools.labels.afterHours', { defaultValue: 'After-hours burn multiplier' })}
           checked={ruleEnabled}
@@ -434,8 +434,8 @@ function PoolCard({
           </p>
         )}
         {ruleEnabled && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="space-y-1">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-field">
+            <div className="space-y-label">
               <Label className="text-xs">{t('bucketPools.labels.afterHoursMultiplier', { defaultValue: 'Multiplier (e.g. 1.5)' })}</Label>
               <NumericInput
                 maxDecimals={3}
@@ -444,7 +444,7 @@ function PoolCard({
                 onChange={setRuleMultiplier}
               />
             </div>
-            <div className="space-y-1">
+            <div className="space-y-label">
               <Label className="text-xs">{t('bucketPools.labels.schedule', { defaultValue: 'Business hours schedule' })}</Label>
               <select
                 className="w-full h-control rounded-md border border-[rgb(var(--color-border-200))] bg-background px-3 text-sm"
@@ -467,16 +467,16 @@ function PoolCard({
       </div>
 
       {/* Members */}
-      <div className="space-y-2">
+      <div className="space-y-label">
         <Label className="text-xs font-semibold">
           {t('bucketPools.labels.members', { defaultValue: 'Member services' })}
         </Label>
         {pool.members.length > 0 ? (
-          <ul className="space-y-1">
+          <ul className="space-y-fact">
             {pool.members.map((member) => (
               <li key={member.service_id} className="flex items-center justify-between text-sm">
                 <span>{member.service_name}</span>
-                <span className="flex items-center gap-2">
+                <span className="flex items-center gap-toolbar">
                   <span className="text-[rgb(var(--color-text-400))]">
                     {t('bucketPools.labels.multiplier', { defaultValue: '×' })} {member.burn_multiplier}
                   </span>
@@ -500,7 +500,7 @@ function PoolCard({
         )}
 
         {!pool.covers_all_services && unpooledServices.length > 0 && (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <select
               className="h-control flex-1 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-2 text-sm"
               value={selectedServiceId}
@@ -601,17 +601,17 @@ function CreatePoolForm({
   };
 
   return (
-    <div className="p-4 border border-dashed border-[rgb(var(--color-border-300))] rounded-md space-y-3">
+    <div className="p-tile border border-dashed border-[rgb(var(--color-border-300))] rounded-md space-y-field">
       <Label className="text-sm font-semibold">
         {t('bucketPools.actions.addPool', { defaultValue: 'Add pool' })}
       </Label>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <div className="space-y-1">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-field">
+        <div className="space-y-label">
           <Label className="text-xs">{t('bucketPools.labels.poolName', { defaultValue: 'Pool name (optional)' })}</Label>
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('bucketPools.labels.poolNamePlaceholder', { defaultValue: 'e.g. Standard hours' })} />
         </div>
-        <div className="space-y-1">
+        <div className="space-y-label">
           <Label className="text-xs">{t('bucketPools.labels.totalHours', { defaultValue: 'Total hours' })}</Label>
           <NumericInput
             min={0}
@@ -619,7 +619,7 @@ function CreatePoolForm({
             onChange={setTotalHours}
           />
         </div>
-        <div className="space-y-1">
+        <div className="space-y-label">
           <Label className="text-xs">{t('bucketPools.labels.overageRate', { defaultValue: 'Overage rate per hour' })}</Label>
           <CurrencyInput
             currencyCode={currencyCode}
@@ -630,7 +630,7 @@ function CreatePoolForm({
         </div>
       </div>
 
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-field">
         <SwitchWithLabel
           label={t('bucketPools.labels.rollover', { defaultValue: 'Allow rollover' })}
           checked={allowRollover}
@@ -659,7 +659,7 @@ function CreatePoolForm({
           {members.map((member, index) => (
             <div key={member.service_id} className="flex items-center justify-between text-sm">
               <span>{availableServices.find((service) => service.service_id === member.service_id)?.service_name ?? member.service_id}</span>
-              <span className="flex items-center gap-2">
+              <span className="flex items-center gap-toolbar">
                 <span>{t('bucketPools.labels.multiplier', { defaultValue: '×' })} {member.burn_multiplier}</span>
                 <button type="button" className="text-[rgb(var(--color-destructive))] hover:underline" onClick={() => setMembers(members.filter((_, i) => i !== index))}>
                   {t('bucketPools.actions.remove', { defaultValue: 'Remove' })}
@@ -667,7 +667,7 @@ function CreatePoolForm({
               </span>
             </div>
           ))}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <select
               className="h-control flex-1 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-2 text-sm"
               value={selectedServiceId}
@@ -705,7 +705,7 @@ function CreatePoolForm({
         </div>
       )}
 
-      <div className="space-y-2">
+      <div className="space-y-field">
         <SwitchWithLabel
           label={t('bucketPools.labels.afterHours', { defaultValue: 'After-hours burn multiplier' })}
           checked={afterHoursOn}
@@ -722,8 +722,8 @@ function CreatePoolForm({
           </p>
         )}
         {afterHoursOn && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="space-y-1">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-field">
+            <div className="space-y-label">
               <Label className="text-xs">{t('bucketPools.labels.afterHoursMultiplier', { defaultValue: 'Multiplier (e.g. 1.5)' })}</Label>
               <NumericInput
                 maxDecimals={3}
@@ -732,7 +732,7 @@ function CreatePoolForm({
                 onChange={setAfterHoursMultiplier}
               />
             </div>
-            <div className="space-y-1">
+            <div className="space-y-label">
               <Label className="text-xs">{t('bucketPools.labels.schedule', { defaultValue: 'Business hours schedule' })}</Label>
               <select
                 className="w-full h-control rounded-md border border-[rgb(var(--color-border-200))] bg-background px-3 text-sm"
@@ -750,7 +750,7 @@ function CreatePoolForm({
         )}
       </div>
 
-      <div className="flex items-center gap-2 pt-1">
+      <div className="flex items-center gap-toolbar pt-1">
         <Button id="create-bucket-pool-submit" type="button" size="sm" disabled={(!coversAll && members.length === 0)} onClick={submit}>
           {t('bucketPools.actions.create', { defaultValue: 'Create pool' })}
         </Button>

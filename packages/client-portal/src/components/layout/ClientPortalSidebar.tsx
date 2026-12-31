@@ -397,7 +397,7 @@ export function ClientPortalSidebar({
 
         {/* Organization label — redundant once the wordmark spells the name out. */}
         {sidebarOpen && !showWideLogo && branding?.clientName && (
-          <div className="px-4 pb-2">
+          <div className="px-tile-x pb-2">
             <div className="text-[10px] uppercase tracking-wider text-sidebar-text/60">
               {t('nav.organization', 'Organization')}
             </div>

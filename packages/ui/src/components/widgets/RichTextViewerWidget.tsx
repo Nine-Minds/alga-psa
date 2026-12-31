@@ -67,7 +67,7 @@ const RichTextViewerWidget = ({
   if (isLoading) {
     // Optional: render a loading state
     return (
-      <div className="mb-4">
+      <div className="mb-field">
         <div>{t('widgets.richTextViewer.loading')}</div>
       </div>
     );
@@ -76,7 +76,7 @@ const RichTextViewerWidget = ({
   if (blocks === undefined) {
     // If blocks are still undefined after loading, render nothing or a placeholder
     return (
-      <div className="mb-4">
+      <div className="mb-field">
         <div>{t('widgets.richTextViewer.errors.loadFailed')}</div>
       </div>
     );
@@ -85,7 +85,7 @@ const RichTextViewerWidget = ({
   // RichTextViewer expects PartialBlock[] or a string it can parse (which it does by trying JSON.parse then plain text)
   // Since we've converted Markdown to PartialBlock[], we pass that.
   return (
-    <div className="mb-4">
+    <div className="mb-field">
       <RichTextViewer
         id={id}
         content={blocks} // Pass the parsed blocks

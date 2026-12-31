@@ -164,9 +164,9 @@ export function CommentTimeLogFields({ idPrefix, ticketId, onChange, disabled, s
           ))}
         </ul>
       )}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-field">
         {!spansDays && timeFields.map(({ type, at, label }) => (
-          <div key={type} className="flex items-center gap-2">
+          <div key={type} className="flex items-center gap-toolbar">
             <Label htmlFor={`${idPrefix}-${type}-time`}>{label}</Label>
             <TimePicker
               id={`${idPrefix}-${type}-time`}
@@ -192,7 +192,7 @@ export function CommentTimeLogFields({ idPrefix, ticketId, onChange, disabled, s
             onCheckedChange: setIsBillable,
           }}
         />
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Label htmlFor={`${idPrefix}-service`}>
             {t('timeEntryForm.labels.service', { defaultValue: 'Service' })} <span className="text-destructive">*</span>
           </Label>

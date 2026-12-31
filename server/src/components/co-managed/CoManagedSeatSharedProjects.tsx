@@ -66,7 +66,7 @@ export default function CoManagedSeatSharedProjects({ arrangementId, onChanged }
         onCheckedChange={(next: boolean) => void toggle(row, next)} /> },
   ];
 
-  return <div id="co-managed-seat-shared-projects" className="space-y-3">
+  return <div id="co-managed-seat-shared-projects" className="space-y-block">
     {message && <Alert variant="destructive"><AlertDescription id="co-managed-seat-shared-projects-message">{message}</AlertDescription></Alert>}
     <p className="text-sm">{t('seatProjects.intro', { defaultValue: "Technicians see only the projects you share. Unsharing takes effect on their next request." })}</p>
     {projects === null && !message && <p role="status">{t('seatProjects.loading', { defaultValue: 'Loading projects…' })}</p>}

@@ -190,7 +190,7 @@ export function OutboundEmailDiagnosticsDialog({
   };
 
   const footer = (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       <Button id="outbound-diagnostics-close" variant="outline" onClick={onClose}>
         {t('common.actions.close', { defaultValue: 'Close' })}
       </Button>
@@ -227,7 +227,7 @@ export function OutboundEmailDiagnosticsDialog({
         )}
 
         {loading && (
-          <div className="flex items-center justify-center p-6">
+          <div className="flex items-center justify-center p-empty">
             <LoadingIndicator
               layout="stacked"
               text={sendingTest
@@ -239,7 +239,7 @@ export function OutboundEmailDiagnosticsDialog({
         )}
 
         {error && !loading && (
-          <div className="space-y-3">
+          <div className="space-y-field">
             <Alert variant="destructive">
               <AlertDescription>{error}</AlertDescription>
             </Alert>
@@ -249,15 +249,15 @@ export function OutboundEmailDiagnosticsDialog({
               onClick={() => void runDiagnostics(false)}
               disabled={loading}
             >
-              <RefreshCw className="h-4 w-4 mr-2" />
+              <RefreshCw className="h-4 w-4 mr-toolbar" />
               {t('outboundDiagnostics.actions.retry', { defaultValue: 'Retry' })}
             </Button>
           </div>
         )}
 
         {report && !loading && (
-          <div className="space-y-4">
-            <div className="text-sm space-y-2">
+          <div className="space-y-field">
+            <div className="text-sm space-y-field">
               <p className="font-medium" role="status">
                 {t(`outboundDiagnostics.result.${report.summary.overallStatus}`, {
                   defaultValue: report.summary.overallStatus === 'pass'
@@ -270,7 +270,7 @@ export function OutboundEmailDiagnosticsDialog({
               {!report.summary.liveSendPerformed && (
                 <p className="text-muted-foreground">{t('outboundDiagnostics.noTestSent', { defaultValue: 'These checks did not send an email.' })}</p>
               )}
-              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+              <dl className="grid grid-cols-[auto_1fr] gap-x-block gap-y-fact">
                 <dt className="text-muted-foreground">{t('outboundDiagnostics.emailService', { defaultValue: 'Email service' })}</dt>
                 <dd>{{ microsoft: 'Microsoft 365', smtp: 'SMTP', resend: 'Resend' }[report.summary.providerType]}</dd>
                 {report.summary.effectiveSender && <>
@@ -285,7 +285,7 @@ export function OutboundEmailDiagnosticsDialog({
                 </>}
               </dl>
               <Button id="outbound-diagnostics-rerun" variant="outline" size="sm" onClick={() => void runDiagnostics(false)}>
-                <RefreshCw className="h-4 w-4 mr-2" />
+                <RefreshCw className="h-4 w-4 mr-toolbar" />
                 {t('outboundDiagnostics.checkAgain', { defaultValue: 'Check again' })}
               </Button>
             </div>
@@ -293,10 +293,10 @@ export function OutboundEmailDiagnosticsDialog({
             {report.recommendations.length > 0 && (
               <Alert>
                 <AlertDescription>
-                  <div className="font-medium mb-1">
+                  <div className="font-medium mb-label">
                     {t('outboundDiagnostics.nextSteps', { defaultValue: 'Next steps' })}
                   </div>
-                  <ul className="list-disc pl-5 space-y-1">
+                  <ul className="list-disc pl-5 space-y-fact">
                     {report.recommendations.map((recommendation) => (
                       <li key={recommendation}>{recommendation}</li>
                     ))}
@@ -310,9 +310,9 @@ export function OutboundEmailDiagnosticsDialog({
                 !(step.id === 'live_send_test' && step.status === 'skip')
                 && !(['outbound_provider_selected', 'mailbox_base_path', 'tokens_present'].includes(step.id) && step.status === 'pass')
               ).map(step => (
-                <div key={step.id} className="p-3 space-y-2">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2">{statusIcon(step.status)}<span className="font-medium">{step.title}</span></div>
+                <div key={step.id} className="p-tile space-y-head">
+                  <div className="flex items-center justify-between gap-toolbar">
+                    <div className="flex items-center gap-toolbar">{statusIcon(step.status)}<span className="font-medium">{step.title}</span></div>
                     {renderStatusBadge(step.status)}
                   </div>
                   {step.detail && <p className="text-sm text-muted-foreground">{step.detail}</p>}
@@ -328,8 +328,8 @@ export function OutboundEmailDiagnosticsDialog({
               ))}
             </div>
 
-            <div className="border-t pt-4 space-y-3">
-              <div className="flex items-center gap-2">
+            <div className="border-t pt-field space-y-field">
+              <div className="flex items-center gap-toolbar">
                 <Checkbox
                   id="outbound-diagnostics-live-send"
                   checked={liveSendEnabled}
@@ -357,7 +357,7 @@ export function OutboundEmailDiagnosticsDialog({
                 })}</p>
               )}
               {liveSendEnabled && (
-                <div className="flex flex-wrap items-end gap-2">
+                <div className="flex flex-wrap items-end gap-toolbar">
                   <div className="flex-1">
                     <Label htmlFor="outbound-diagnostics-recipient">
                       {t('outboundDiagnostics.liveSend.sendTo', { defaultValue: 'Send to' })}
@@ -371,23 +371,23 @@ export function OutboundEmailDiagnosticsDialog({
                       placeholder="you@example.com"
                       onChange={(event) => setRecipient(event.target.value)}
                     />
-                    {recipientError && <p id="outbound-diagnostics-recipient-error" role="alert" className="text-xs text-destructive mt-1">{recipientError}</p>}
+                    {recipientError && <p id="outbound-diagnostics-recipient-error" role="alert" className="text-xs text-destructive mt-help">{recipientError}</p>}
                   </div>
                   <Button
                     id="outbound-diagnostics-run-live-send"
                     onClick={handleLiveSend}
                     disabled={loading}
                   >
-                    <Send className="h-4 w-4 mr-2" />
+                    <Send className="h-4 w-4 mr-toolbar" />
                     {t('outboundDiagnostics.liveSend.sendTest', { defaultValue: 'Send test email' })}
                   </Button>
                 </div>
               )}
             </div>
-            <div className="border-t pt-4 space-y-3">
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="border-t pt-field space-y-block">
+              <div className="flex flex-wrap items-center gap-toolbar">
                 <Button id="outbound-diagnostics-copy-bundle" variant="outline" size="sm" onClick={copySupportBundle}>
-                  <Copy className="h-4 w-4 mr-2" />
+                  <Copy className="h-4 w-4 mr-toolbar" />
                   {copied
                     ? t('outboundDiagnostics.actions.copied', { defaultValue: 'Copied' })
                     : t('outboundDiagnostics.copyReport', { defaultValue: 'Copy report' })}
@@ -398,7 +398,7 @@ export function OutboundEmailDiagnosticsDialog({
                   size="sm"
                   onClick={downloadSupportBundle}
                 >
-                  <Download className="h-4 w-4 mr-2" />
+                  <Download className="h-4 w-4 mr-toolbar" />
                   {t('outboundDiagnostics.downloadReport', { defaultValue: 'Download report' })}
                 </Button>
                 <span className="text-xs text-muted-foreground">
@@ -417,7 +417,7 @@ export function OutboundEmailDiagnosticsDialog({
               {copied && <p role="status" className="text-sm text-muted-foreground">{t('outboundDiagnostics.copyConfirmed', { defaultValue: 'Report copied to clipboard.' })}</p>}
               <details>
                 <summary className="cursor-pointer text-sm font-medium">{t('outboundDiagnostics.technicalDetails', { defaultValue: 'Technical details for support' })}</summary>
-                <pre className="mt-2 max-h-80 overflow-auto rounded bg-muted p-3 text-xs">{bundleJson}</pre>
+                <pre className="mt-head max-h-80 overflow-auto rounded bg-muted p-tile text-xs">{bundleJson}</pre>
               </details>
             </div>
           </div>

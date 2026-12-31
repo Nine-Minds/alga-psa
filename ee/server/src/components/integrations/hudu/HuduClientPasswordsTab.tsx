@@ -150,11 +150,11 @@ export function HuduClientPasswordsTab({ clientId }: HuduClientPasswordsTabProps
   };
 
   return (
-    <div id="hudu-passwords-tab" className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
+    <div id="hudu-passwords-tab" className="space-y-block">
+      <div className="flex items-center justify-between gap-block">
         <div
           id="hudu-passwords-tab-attribution"
-          className="flex items-center gap-2 text-sm text-gray-500"
+          className="flex items-center gap-toolbar text-sm text-gray-500"
         >
           <BookOpen className="h-4 w-4 shrink-0" />
           <span>{t('integrations.hudu.passwordsTab.source', { defaultValue: 'Source: Hudu' })}</span>
@@ -178,7 +178,7 @@ export function HuduClientPasswordsTab({ clientId }: HuduClientPasswordsTabProps
           onClick={handleRefresh}
           disabled={isLoading || isRefreshing}
         >
-          <RefreshCw className={`mr-2 h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`mr-toolbar h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
           {t('integrations.hudu.passwordsTab.refresh', { defaultValue: 'Refresh' })}
         </Button>
       </div>
@@ -245,7 +245,7 @@ export function HuduClientPasswordsTab({ clientId }: HuduClientPasswordsTabProps
       {!isLoading && !contextError && passwords?.state === 'ok' && (
         <Card id="hudu-passwords-tab-list">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
+            <CardTitle className="flex items-center gap-toolbar text-base">
               <KeyRound className="h-4 w-4 shrink-0" />
               {t('integrations.hudu.passwordsTab.title', { defaultValue: 'Passwords' })}
               <Badge id="hudu-passwords-tab-count" variant="secondary">
@@ -268,8 +268,8 @@ export function HuduClientPasswordsTab({ clientId }: HuduClientPasswordsTabProps
                   const value = revealedValues[key];
                   const errorKey = revealErrors[key];
                   return (
-                    <li key={item.id} className="flex items-start justify-between gap-4 py-2">
-                      <div className="flex min-w-0 flex-col gap-1">
+                    <li key={item.id} className="flex items-start justify-between gap-block py-2">
+                      <div className="flex min-w-0 flex-col gap-fact">
                         <span
                           id={`hudu-passwords-tab-name-${item.id}`}
                           className="font-medium text-gray-900"
@@ -285,7 +285,7 @@ export function HuduClientPasswordsTab({ clientId }: HuduClientPasswordsTabProps
                           </span>
                         )}
                         {value !== undefined && (
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-toolbar">
                             <code
                               id={`hudu-passwords-tab-value-${item.id}`}
                               className="rounded bg-gray-100 px-2 py-1 font-mono text-sm text-gray-900"
@@ -313,7 +313,7 @@ export function HuduClientPasswordsTab({ clientId }: HuduClientPasswordsTabProps
                           </span>
                         )}
                       </div>
-                      <div className="flex shrink-0 items-center gap-2">
+                      <div className="flex shrink-0 items-center gap-toolbar">
                         {item.hudu_url && (
                           <a
                             id={`hudu-passwords-tab-open-${item.id}`}

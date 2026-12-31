@@ -88,7 +88,7 @@ export const ExpressionPreview: React.FC<{
   if (!sampleContext || preview.status === 'empty') return null;
 
   return (
-    <div id={`${idPrefix}-preview`} className={`space-y-1 ${className}`} aria-live="polite">
+    <div id={`${idPrefix}-preview`} className={`space-y-fact ${className}`} aria-live="polite">
       <div className="text-[11px] font-medium text-[rgb(var(--color-text-500))]">
         {t('expressionEditor.preview.title', { defaultValue: 'Preview with sample data' })}
       </div>

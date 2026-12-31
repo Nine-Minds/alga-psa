@@ -195,7 +195,7 @@ export default function WorkflowLaunchSkipsDrawer({ workflowId, isOpen, onClose 
     if (record.skipId !== expandedSkipId) return null;
     const issues = Array.isArray(record.details?.issues) ? (record.details!.issues as ValidationIssue[]) : [];
     return (
-      <div className="space-y-2 p-3 text-sm" data-testid="launch-skip-expanded">
+      <div className="space-y-2 text-sm" data-testid="launch-skip-expanded">
         <div className="whitespace-pre-wrap break-words">{record.message}</div>
         {issues.length > 0 && (
           <div>
@@ -228,12 +228,8 @@ export default function WorkflowLaunchSkipsDrawer({ workflowId, isOpen, onClose 
   };
 
   return (
-    <Drawer id="workflow-launch-skips-drawer" isOpen={isOpen} onClose={onClose} width="720px">
-      <div className="space-y-4 p-1">
-        <h2 className="text-lg font-semibold">
-          {t('designer.launchSkips.drawer.title', { defaultValue: 'Skipped events' })}
-        </h2>
-
+    <Drawer id="workflow-launch-skips-drawer" isOpen={isOpen} onClose={onClose} width="720px" title={t('designer.launchSkips.drawer.title', { defaultValue: 'Skipped events' })}>
+      <div className="space-y-head">
         <ListFilterToolbar controller={list} />
 
         {loadError && (
@@ -243,11 +239,11 @@ export default function WorkflowLaunchSkipsDrawer({ workflowId, isOpen, onClose 
         )}
 
         {groupSummary && groupSummary.byReason.length > 0 && (
-          <ul id="workflow-launch-skips-summary" className="space-y-2">
+          <ul id="workflow-launch-skips-summary" className="space-y-head">
             {groupSummary.byReason.map((entry) => (
-              <li key={entry.reason} className="rounded border border-[rgb(var(--color-border-200))] p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+              <li key={entry.reason} className="rounded border border-[rgb(var(--color-border-200))] p-tile">
+                <div className="flex items-center justify-between gap-toolbar">
+                  <div className="flex items-center gap-toolbar">
                     <span className="font-medium">{reasonLabel(entry.reason)}</span>
                     <Badge variant={intentional ? 'default-muted' : 'warning'}>{entry.count}</Badge>
                   </div>
@@ -261,7 +257,7 @@ export default function WorkflowLaunchSkipsDrawer({ workflowId, isOpen, onClose 
                   )}
                 </div>
                 {isWorkflowLaunchSkipReason(entry.reason) && (
-                  <p className="mt-1 text-sm text-[rgb(var(--color-text-600))]">
+                  <p className="mt-fact text-sm text-[rgb(var(--color-text-600))]">
                     {t(WORKFLOW_LAUNCH_SKIP_REASON_HINT_KEYS[entry.reason as WorkflowLaunchSkipReason], { defaultValue: '' })}
                   </p>
                 )}

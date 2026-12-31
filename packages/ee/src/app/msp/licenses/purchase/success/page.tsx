@@ -13,11 +13,11 @@ import { AlertCircle } from 'lucide-react';
 export default function LicensePurchaseSuccessPage() {
   const { t } = useTranslation('msp/licensing');
   return (
-    <div className="container max-w-4xl mx-auto py-8">
-      <Card className="p-8 text-center">
-        <AlertCircle className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-        <h1 className="text-2xl font-bold mb-2">{t('purchaseForm.title')}</h1>
-        <p className="text-muted-foreground mb-4">
+    <div className="pb-page-edge">
+      <Card className="p-empty text-center">
+        <AlertCircle className="h-12 w-12 mx-auto mb-head text-muted-foreground" />
+        <h1 className="text-2xl font-bold mb-title">{t('purchaseForm.title')}</h1>
+        <p className="text-muted-foreground mb-block">
           {t('purchaseSuccess.enterpriseOnly')}
         </p>
       </Card>

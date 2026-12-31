@@ -16,6 +16,7 @@ import BackNav from '@alga-psa/ui/components/BackNav';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 // Card
 import { CardColumns } from '@alga-psa/ui/components/CardColumns';
+import Drawer, { DrawerFooter } from '@alga-psa/ui/components/Drawer';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@alga-psa/ui/components/Card';
 // Input
 import { Input } from '@alga-psa/ui/components/Input';
@@ -150,6 +151,7 @@ function ListFilterSampleWithoutSearch() {
 function SizesSample() {
   const id = 'sizes';
   const [tab, setTab] = useState('first');
+  const [drawerOpen, setDrawerOpen] = useState(false);
   return (
     <div
       className="min-w-0 space-y-block rounded-lg border border-[rgb(var(--color-border-200))] px-page-edge pb-page-edge pt-page-top"
@@ -221,6 +223,21 @@ function SizesSample() {
       <BentoTile id={`${id}-tile`} title="Tile" icon={<Package className="h-4 w-4" />}>
         <p className="text-sm">Tile content</p>
       </BentoTile>
+      <div className="grid gap-board-card sm:grid-cols-2">
+        <Card className="p-card text-sm">Board card</Card>
+        <Card className="p-card text-sm">Board card</Card>
+      </div>
+      <Card className="p-empty text-center text-sm">Empty message</Card>
+      <Button id={`${id}-open-drawer`} variant="outline" onClick={() => setDrawerOpen(true)}>Open drawer</Button>
+      <Drawer id={`${id}-drawer`} isOpen={drawerOpen} onClose={() => setDrawerOpen(false)} title="Drawer title">
+        <div className="space-y-text text-sm">
+          <p>A drawer has the title bar and the button row of a dialog.</p>
+          <p>Only this part scrolls.</p>
+        </div>
+        <DrawerFooter>
+          <Button id={`${id}-drawer-close`} variant="outline" onClick={() => setDrawerOpen(false)}>Close</Button>
+        </DrawerFooter>
+      </Drawer>
       <CardColumns>
         {[2, 5, 1, 3, 2, 1].map((lines, index) => (
           <Card key={index}>
@@ -1268,7 +1285,7 @@ export default function ComponentShowcasePage() {
               <p className="text-sm text-[rgb(var(--color-text-700))]">
                 This is a dialog / modal. It overlays the page content and requires user interaction before returning.
               </p>
-              <div className="mt-4 space-y-3">
+              <div className="mt-field space-y-field">
                 <div>
                   <Label htmlFor="dialog-input">Name</Label>
                   <Input id="dialog-input" placeholder="Enter a name" />

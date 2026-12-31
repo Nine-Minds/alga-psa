@@ -6,6 +6,7 @@ import { signOut } from 'next-auth/react';
 import { useCapability } from '@alga-psa/ui/hooks';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { PublicPage } from '@alga-psa/ui/components/PublicPage';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import dynamic from 'next/dynamic';
 
@@ -36,9 +37,9 @@ export function CoManagedFeatureBoundary({ children, fallback, mode = 'admits', 
 /** A co-managed workspace has no other UI to fall back to: say why it is closed. */
 function CoManagedWorkspaceUnavailable() {
   const { t } = useTranslation('msp/licensing');
-  return <div className="mx-auto max-w-3xl p-6">
+  return <PublicPage width="document">
     <Card><CardHeader><CardTitle>{t('coManaged.workspaceUnavailable.title', { defaultValue: 'Co-managed IT is not available' })}</CardTitle></CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-field">
         <p>{t('coManaged.workspaceUnavailable.description', {
           defaultValue: 'This workspace is not available right now. Contact your IT provider if you expected to use it.' })}</p>
         <Button id="co-managed-unavailable-sign-out" variant="ghost"
@@ -47,7 +48,7 @@ function CoManagedWorkspaceUnavailable() {
         </Button>
       </CardContent>
     </Card>
-  </div>;
+  </PublicPage>;
 }
 
 /**

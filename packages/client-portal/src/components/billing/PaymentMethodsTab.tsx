@@ -143,7 +143,7 @@ export default function PaymentMethodsTab() {
   };
   const text = (key: string, fallback: string) => t(`account.billing.${key}`, { defaultValue: fallback });
   if (loading) return <p className="text-sm text-muted-foreground">{text('autopay.loading', 'Loading payment methods…')}</p>;
-  return <div className="space-y-4">{message && <p role="status" className="text-sm text-[rgb(var(--color-text-700))]">{message}</p>}
+  return <div className="space-y-block">{message && <p role="status" className="text-sm text-[rgb(var(--color-text-700))]">{message}</p>}
     {algaPayEnabled && <AlgaPayPaymentMethodsPanel onAvailabilityChange={handleAlgaPayAvailability} />}
     {profiles.map(profile => {
       const info = overviews[profile.billingProfileId];
@@ -153,7 +153,7 @@ export default function PaymentMethodsTab() {
           (algaPayState.available && algaPayState.coveredProfileIds.includes(profile.billingProfileId)));
       if (!info) {
         if (coveredByAlgaPay) return null;
-        return <Card key={profile.billingProfileId} className="p-5"><p className="text-sm text-muted-foreground">{text('autopay.profileUnavailable', 'Payment method and auto-pay settings are unavailable for this billing profile.')}</p></Card>;
+        return <Card key={profile.billingProfileId} className="p-card"><p className="text-sm text-muted-foreground">{text('autopay.profileUnavailable', 'Payment method and auto-pay settings are unavailable for this billing profile.')}</p></Card>;
       }
       const enrolled = info.enrollment?.is_enabled === true;
       const enrolledMethodId = enrolled ? info.enrollment?.payment_method_id : undefined;
@@ -170,7 +170,7 @@ export default function PaymentMethodsTab() {
         setSelected(s => ({ ...s, [profile.billingProfileId]: v }));
         setConsented(s => ({ ...s, [profile.billingProfileId]: false }));
       }} options={info.chargeableMethods.map(m => ({ value: m.payment_method_id, label: m.type === 'bank_account' ? methodLabel(m) : `${methodLabel(m)} (${m.exp_month}/${m.exp_year})` }))} /><p className="text-sm">{info.consentText}</p><Checkbox id={`portal-autopay-consent-${profile.billingProfileId}`} checked={consented[profile.billingProfileId] ?? false} onChange={e => setConsented(s => ({...s, [profile.billingProfileId]: (e.target as HTMLInputElement).checked}))} label={selectedBank ? text('autopay.bankConsent', 'I authorize recurring bank debits for finalized invoices.') : text('autopay.consent', 'I authorize recurring charges to this card for finalized invoices.')} /></>;
-      return <Card key={profile.billingProfileId} className="p-5 space-y-3">
+      return <Card key={profile.billingProfileId} className="p-card space-y-field">
         <h3 className="font-medium">{text('autopay.title', 'Payment methods & auto-pay')} · {profile.name}</h3>
         {methods.filter(m => m.billingProfileId === profile.billingProfileId).map(method => {
           const details = info.methods.find(saved => saved.payment_method_id === method.id);
@@ -190,7 +190,7 @@ export default function PaymentMethodsTab() {
                 {status && ` · ${status}`}{method.isDefault && !stopped && ` · ${text('labels.defaultTag', '(Default)')}`}</span>
               {stoppedCard && <p className="flex items-center gap-1 text-warning"><AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />{text('cardStopped', "Can't be charged. Add this card again or use another one.")}</p>}
             </div>
-            <div className="flex gap-2">{!method.isDefault && canDefault && <Button id={`portal-default-card-${method.id}`} variant="outline" size="sm" disabled={busy} onClick={() => void updateMethod(method.id, () => setDefaultPaymentMethod(method.id))}>{text('actions.setDefault', 'Set default')}</Button>}<Button id={`portal-remove-card-${method.id}`} variant="ghost" size="sm" disabled={busy} onClick={() => void updateMethod(method.id, () => removePaymentMethod(method.id))}>{text('actions.remove', 'Remove')}</Button></div>
+            <div className="flex gap-toolbar">{!method.isDefault && canDefault && <Button id={`portal-default-card-${method.id}`} variant="outline" size="sm" disabled={busy} onClick={() => void updateMethod(method.id, () => setDefaultPaymentMethod(method.id))}>{text('actions.setDefault', 'Set default')}</Button>}<Button id={`portal-remove-card-${method.id}`} variant="ghost" size="sm" disabled={busy} onClick={() => void updateMethod(method.id, () => removePaymentMethod(method.id))}>{text('actions.remove', 'Remove')}</Button></div>
           </div>;
         })}
         <CreateButton id={`portal-add-card-${profile.billingProfileId}`} variant="outline" disabled={busy} onClick={() => void addCard(profile.billingProfileId)} label={text('actions.addPaymentMethod', 'Add payment method')} />

@@ -654,7 +654,7 @@ export function UserManagementSettings() {
         className="max-w-lg"
         allowOverflow
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="cancel-user-deactivation-disposition"
               variant="ghost"
@@ -691,7 +691,7 @@ export function UserManagementSettings() {
             {tProfile('clientSettings.users.deactivate.openWorkPrompt', 'has open work. Choose what should happen before they are deactivated.')}
           </p>
 
-          <div className="mt-4 space-y-4">
+          <div className="mt-field space-y-field">
             {openWorkCounts && openWorkCounts.openTickets > 0 && (
               <DispositionBucket
                 bucket="tickets"
@@ -737,10 +737,10 @@ export function UserManagementSettings() {
                   }))}
                   placeholder={tProfile('clientSettings.users.deactivate.selectAssignee', 'Select an active internal user')}
                   disabled={activeAssignees.length === 0}
-                  className="mt-1"
+                  className="mt-label"
                 />
                 {activeAssignees.length === 0 && (
-                  <p className="mt-1 text-sm text-destructive">
+                  <p className="mt-help text-sm text-destructive">
                     {tProfile('clientSettings.users.deactivate.noAssignee', 'No active internal user is available for reassignment.')}
                   </p>
                 )}
@@ -748,7 +748,7 @@ export function UserManagementSettings() {
             )}
 
             <label
-              className="flex items-start gap-2 text-sm text-[rgb(var(--color-text-700))]"
+              className="flex items-start gap-toolbar text-sm text-[rgb(var(--color-text-700))]"
               htmlFor="confirm-user-deactivation-disposition-checkbox"
             >
               <input
@@ -805,7 +805,7 @@ function DispositionBucket({
       <legend className="px-1 text-sm font-medium text-[rgb(var(--color-text-900))]">
         {t("clientSettings.users.deactivate.openCount", { defaultValue: "{{count}} open {{label}}", count, label: label.toLowerCase() })}
       </legend>
-      <div className="mt-2 flex flex-wrap gap-4">
+      <div className="mt-head flex flex-wrap gap-block">
         {(["reassign", "unassign", "archive"] as const).map((action) => (
           <label
             key={action}

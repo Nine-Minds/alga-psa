@@ -127,7 +127,7 @@ export function StatusColumnsEditor({
   }
 
   return (
-    <div className={className ?? 'space-y-2'} role="list">
+    <div className={className ?? 'space-y-board-card'} role="list">
       {items.map((item, index) => {
         const deletable = editable && Boolean(onRequestDelete) && (canDelete ? canDelete(item, index) : true);
 
@@ -143,11 +143,11 @@ export function StatusColumnsEditor({
             }}
             onDragOver={(event) => handleDragOver(event, index)}
             onDragEnd={editable ? handleDragEnd : undefined}
-            className={`rounded-lg border bg-white p-3 dark:bg-[rgb(var(--color-card))] ${
+            className={`rounded-lg border bg-white p-tile dark:bg-[rgb(var(--color-card))] ${
               draggedIndex === index ? 'opacity-50' : ''
             }`}
           >
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <div
                 className={`shrink-0 ${editable ? 'cursor-grab' : 'opacity-40'}`}
                 aria-hidden="true"

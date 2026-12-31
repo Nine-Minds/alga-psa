@@ -191,16 +191,16 @@ export const QuickAskOverlay: React.FC<QuickAskOverlayProps> = ({
         }
       }}
     >
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-sm font-semibold text-[rgb(var(--color-text-800))]">
+      <div className="flex flex-col gap-block">
+        <div className="flex items-center justify-between gap-toolbar">
+          <div className="flex items-center gap-toolbar text-sm font-semibold text-[rgb(var(--color-text-800))]">
             <Search className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
             {t('quickAsk.title')}
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-toolbar">
             <div
               className={[
-                'flex items-center gap-2 rounded-md px-2 py-1',
+                'flex items-center gap-toolbar rounded-md px-2 py-1',
                 yoloEnabled ? 'bg-destructive/10 ring-1 ring-destructive/30' : 'bg-muted ring-1 ring-border',
               ].join(' ')}
             >
@@ -246,7 +246,7 @@ export const QuickAskOverlay: React.FC<QuickAskOverlayProps> = ({
         {!expanded ? (
           <div className="relative">
             <div className="rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] shadow-sm overflow-hidden">
-              <div className="flex items-start gap-3 px-4 py-3">
+              <div className="flex items-start gap-block px-dialog-x py-dialog-y">
                 <Search className="h-5 w-5 text-[rgb(var(--color-text-400))] mt-1" />
                 <div className="flex-1 min-w-0 flex flex-col gap-2">
                   {mentions.length > 0 && (
@@ -272,7 +272,7 @@ export const QuickAskOverlay: React.FC<QuickAskOverlayProps> = ({
                   />
                 </div>
               </div>
-              <div className="flex items-center justify-between border-t border-[rgb(var(--color-border-100))] bg-[rgb(var(--color-card))] px-4 py-2">
+              <div className="flex items-center justify-between border-t border-[rgb(var(--color-border-100))] bg-[rgb(var(--color-card))] px-tile-x py-2">
                 <div className="text-xs text-[rgb(var(--color-text-500))]">{hintText}</div>
                 <Button
                   id="quick-ask-submit"
@@ -296,7 +296,7 @@ export const QuickAskOverlay: React.FC<QuickAskOverlayProps> = ({
           </div>
         ) : (
           <div className="rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] card-elevated overflow-hidden min-h-[520px]">
-            <div className="px-4 py-3 border-b border-[rgb(var(--color-border-100))] bg-[rgb(var(--color-border-50))] text-xs text-[rgb(var(--color-text-600))] flex items-center justify-between">
+            <div className="px-tile-x py-tile-y border-b border-[rgb(var(--color-border-100))] bg-[rgb(var(--color-border-50))] text-xs text-[rgb(var(--color-text-600))] flex items-center justify-between">
               <span>{t('quickAsk.followUpNotice')}</span>
               {!activeChatId ? (
                 <span className="text-[rgb(var(--color-text-400))]">{t('quickAsk.startingSession')}</span>
@@ -304,7 +304,7 @@ export const QuickAskOverlay: React.FC<QuickAskOverlayProps> = ({
                 <span className="text-[rgb(var(--color-text-400))]">{t('quickAsk.session', { chatId: activeChatId })}</span>
               )}
             </div>
-            <div className="px-3 py-3">
+            <div className="p-tile">
               <Chat
                 key={chatKey}
                 clientUrl={clientUrl}

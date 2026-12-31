@@ -204,7 +204,7 @@ describe('ContactBentoLayout edit presentation and fail-closed permissions', () 
     expect(hoisted.usePageCreateShortcut).toHaveBeenCalledWith(expect.any(Function), { enabled: true });
   });
 
-  it('omits BackNav, keeps avatar upload and Edit contact, and adds pr-8 clearance in quickView', () => {
+  it('omits BackNav, keeps avatar upload and Edit contact, and leaves the page heading out in quickView', () => {
     render(
       <ContactBentoLayout
         contact={baseContact}
@@ -218,8 +218,8 @@ describe('ContactBentoLayout edit presentation and fail-closed permissions', () 
     expect(screen.getByTestId('contact-avatar-upload')).toHaveAttribute('data-can-modify', 'true');
     expect(document.querySelector('#contact-bento-edit-contact')).toBeInTheDocument();
 
-    const row = document.querySelector('[data-page-header]') as HTMLElement;
-    expect(row.closest('.pr-8')).toBeInTheDocument();
+    // The drawer's title bar carries the name, so the content draws no heading row of its own.
+    expect(document.querySelector('[data-page-header]')).not.toBeInTheDocument();
   });
 
   it('preserves avatarUrl when saving contact details from ContactDetailsEdit without avatarUrl in response', () => {

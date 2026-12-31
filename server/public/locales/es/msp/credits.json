@@ -69,7 +69,6 @@
     "loadFailed": "No se pudieron cargar los créditos. Inténtelo de nuevo."
   },
   "application": {
-    "title": "Aplicar crédito",
     "applyToInvoice": "Aplicar créditos disponibles a esta factura",
     "applyToBalance": "Aplicar créditos para reducir el saldo del cliente",
     "totalAvailableCredit": "Crédito total disponible:",

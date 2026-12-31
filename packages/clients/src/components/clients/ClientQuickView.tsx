@@ -67,6 +67,7 @@ import { useEntraSyncPermission } from './useEntraSyncPermission';
 import { ClientDetailsTabContent } from './ClientDetailsTabContent';
 import { clientDependencyLabel } from './clientDependencyLabel';
 import { clientWebsiteFieldsForSave } from '../../lib/clientWebsiteUpdate';
+import { DrawerHeader } from '@alga-psa/ui/components/Drawer';
 
 // Loaded on first open of the tab, so the drawer keeps its small bundle.
 const ClientContactGroupsTab = lazy(() => import('./contact-groups/ClientContactGroupsTab'));
@@ -1009,7 +1010,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
 
   if (error || !client || !editedClient) {
     return (
-      <div className="p-6">
+      <div>
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>{error || t('clientQuickView.unknownError', { defaultValue: 'Something went wrong' })}</AlertDescription>
@@ -1020,8 +1021,8 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
 
   return (
     <ReflectionContainer id={id} label={t('clientDetails.title', { defaultValue: 'Client details' })}>
-      <div className="flex items-center space-x-5 mb-4 pt-2">
-        <div className="flex items-center space-x-3">
+      <DrawerHeader
+        media={(
           <EntityImageUpload
             entityType="client"
             entityId={editedClient.client_id}
@@ -1036,71 +1037,67 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
             onImageChange={(newLogoUrl, newWideUrl) => {
               setEditedClient((prev) => prev ? { ...prev, logoUrl: newLogoUrl, logoWideUrl: newWideUrl ?? null } : prev);
             }}
-            size="md"
+            size="sm"
           />
-        </div>
-
-        <div className="flex-1 flex items-center justify-between">
-          <h2 tabIndex={0} autoFocus className="text-2xl font-semibold">
-            {editedClient.client_name}
-          </h2>
-
-          {isInDrawer && (
-            <Button
-              id={`${id}-open-in-new-tab-button`}
-              onClick={() => window.open(`/msp/clients/${editedClient.client_id}`, '_blank')}
-              variant="soft"
-              size="sm"
-              className="flex items-center ml-4 mr-2"
-            >
-              <ExternalLink className="h-4 w-4 mr-2" />
-              {t('clientDetails.openInNewTab', { defaultValue: 'Open in new tab' })}
-            </Button>
-          )}
-
-          <div className="flex items-center gap-2 mr-8" data-print-hide>
-            {showEntraSyncAction && (
-              <div className="flex flex-col items-end gap-1">
-                <Button
-                  id={`${id}-sync-entra-now-button`}
-                  onClick={handleSyncEntraNow}
-                  variant="outline"
-                  size="sm"
-                  className="flex items-center"
-                  disabled={isSyncingEntra}
-                >
-                  {isSyncingEntra ? (
-                    <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                  ) : (
-                    <RefreshCw className="h-4 w-4 mr-2" />
-                  )}
-                  {t('clientDetails.syncEntraNow', { defaultValue: 'Sync Entra now' })}
-                </Button>
-                {entraSyncStatus ? (
-                  <p
-                    className="text-xs text-muted-foreground"
-                    id={`${id}-sync-entra-status`}
-                    title={entraSyncRunId || undefined}
-                  >
-                    {entraSyncStatus}
-                  </p>
-                ) : null}
-              </div>
+        )}
+        title={editedClient.client_name}
+        actions={(
+          <>
+            {isInDrawer && (
+              <Button
+                id={`${id}-open-in-new-tab-button`}
+                onClick={() => window.open(`/msp/clients/${editedClient.client_id}`, '_blank')}
+                variant="soft"
+                size="sm"
+              >
+                <ExternalLink className="h-4 w-4 mr-toolbar" />
+                {t('clientDetails.openInNewTab', { defaultValue: 'Open in new tab' })}
+              </Button>
             )}
-            <PrintButton id={`${id}-print-button`} variant="outline" size="sm" />
-            <Button
-              id={`${id}-delete-client-button`}
-              onClick={handleDeleteClient}
-              variant="destructive"
-              size="sm"
-              className="flex items-center"
-            >
-              <Trash2 className="h-4 w-4 mr-2" />
-              {t('common.actions.delete', { defaultValue: 'Delete' })}
-            </Button>
-          </div>
-        </div>
-      </div>
+            <div className="contents" data-print-hide>
+              {showEntraSyncAction && (
+                <div className="flex flex-col items-end gap-fact">
+                  <Button
+                    id={`${id}-sync-entra-now-button`}
+                    onClick={handleSyncEntraNow}
+                    variant="outline"
+                    size="sm"
+                    className="flex items-center"
+                    disabled={isSyncingEntra}
+                  >
+                    {isSyncingEntra ? (
+                      <RefreshCw className="h-4 w-4 mr-toolbar animate-spin" />
+                    ) : (
+                      <RefreshCw className="h-4 w-4 mr-toolbar" />
+                    )}
+                    {t('clientDetails.syncEntraNow', { defaultValue: 'Sync Entra now' })}
+                  </Button>
+                  {entraSyncStatus ? (
+                    <p
+                      className="text-xs text-muted-foreground"
+                      id={`${id}-sync-entra-status`}
+                      title={entraSyncRunId || undefined}
+                    >
+                      {entraSyncStatus}
+                    </p>
+                  ) : null}
+                </div>
+              )}
+              <PrintButton id={`${id}-print-button`} variant="outline" size="sm" />
+              <Button
+                id={`${id}-delete-client-button`}
+                onClick={handleDeleteClient}
+                variant="destructive"
+                size="sm"
+                className="flex items-center"
+              >
+                <Trash2 className="h-4 w-4 mr-toolbar" />
+                {t('common.actions.delete', { defaultValue: 'Delete' })}
+              </Button>
+            </div>
+          </>
+        )}
+      />
 
       <div data-print-region data-print-title={editedClient.client_name}>
         <CustomTabs
@@ -1212,7 +1209,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
           onConfirm={() => handleDeactivateClient(true)}
           title={t('clientDetails.deactivateClient', { defaultValue: 'Deactivate client' })}
           message={
-            <div className="space-y-3">
+            <div className="space-y-block">
               <p>
                 {t('clientDetails.deactivatePrompt', {
                   defaultValue: 'This client has {{count}} active contact(s). Would you like to deactivate them as well?',
@@ -1220,11 +1217,11 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
                 })}
               </p>
               {activeContactsToDeactivate.length > 0 && (
-                <div className="mt-3">
-                  <p className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2">
+                <div className="mt-block">
+                  <p className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-head">
                     {t('clientDetails.activeContacts', { defaultValue: 'Active contacts:' })}
                   </p>
-                  <ul className="list-disc list-inside space-y-1 text-sm text-[rgb(var(--color-text-600))] max-h-40 overflow-y-auto">
+                  <ul className="list-disc list-inside space-y-fact text-sm text-[rgb(var(--color-text-600))] max-h-40 overflow-y-auto">
                     {activeContactsToDeactivate.map((contact) => (
                       <li key={contact.contact_name_id}>
                         {contact.full_name || contact.email}
@@ -1247,7 +1244,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
           onConfirm={() => handleReactivateClient(true)}
           title={t('clientDetails.reactivateClient', { defaultValue: 'Reactivate client' })}
           message={
-            <div className="space-y-3">
+            <div className="space-y-block">
               <p>
                 {t('clientDetails.reactivatePrompt', {
                   defaultValue: 'This client has {{count}} inactive contact(s). Would you like to reactivate them as well?',
@@ -1255,11 +1252,11 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
                 })}
               </p>
               {inactiveContactsToReactivate.length > 0 && (
-                <div className="mt-3">
-                  <p className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2">
+                <div className="mt-block">
+                  <p className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-head">
                     {t('clientDetails.inactiveContacts', { defaultValue: 'Inactive contacts:' })}
                   </p>
-                  <ul className="list-disc list-inside space-y-1 text-sm text-[rgb(var(--color-text-600))] max-h-40 overflow-y-auto">
+                  <ul className="list-disc list-inside space-y-fact text-sm text-[rgb(var(--color-text-600))] max-h-40 overflow-y-auto">
                     {inactiveContactsToReactivate.map((contact) => (
                       <li key={contact.contact_name_id}>
                         {contact.full_name || contact.email}

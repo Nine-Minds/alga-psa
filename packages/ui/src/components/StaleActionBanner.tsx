@@ -20,7 +20,7 @@ export function StaleActionBanner() {
       variant="warning"
       className="rounded-none border-x-0 border-t-0 px-4 py-2 shadow-none [&>svg]:top-2.5"
     >
-      <AlertDescription className="flex min-h-7 items-center justify-between gap-4">
+      <AlertDescription className="flex min-h-7 items-center justify-between gap-block">
         <span>
           {t('staleAction.message', {
             defaultValue: 'This page is out of date. Refresh to restore live updates and actions.',

@@ -16,7 +16,7 @@ export interface ApiKeyPrincipalCellProps {
 export function ApiKeyPrincipalCell({ userType, displayName, fallback }: ApiKeyPrincipalCellProps) {
   if (userType !== 'service') return <>{fallback ?? displayName}</>;
   return (
-    <span className="inline-flex flex-wrap items-center gap-2">
+    <span className="inline-flex flex-wrap items-center gap-toolbar">
       <span>{displayName}</span>
       <ServiceAuthorBadge />
     </span>

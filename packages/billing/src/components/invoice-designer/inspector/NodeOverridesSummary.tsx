@@ -87,7 +87,7 @@ export const NodeOverridesSummary: React.FC<NodeOverridesSummaryProps> = ({ node
   }, [node, parent, documentKind, t]);
 
   return (
-    <div className="space-y-1" data-automation-id="designer-overrides-summary">
+    <div className="space-y-fact" data-automation-id="designer-overrides-summary">
       <p className="text-[11px] text-slate-500 dark:text-slate-400">
         {entries.length === 0
           ? t('designer.inspector.overrides.none', { defaultValue: 'Uses defaults only.' })

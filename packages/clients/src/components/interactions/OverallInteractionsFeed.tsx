@@ -106,7 +106,7 @@ function EntityLinkCell({
   if (!name) return <span className="text-[rgb(var(--color-text-400))]">—</span>;
 
   const content = (
-    <span className="flex min-w-0 items-center gap-2">
+    <span className="flex min-w-0 items-center gap-toolbar">
       {avatar}
       <span className="truncate font-medium transition-colors group-hover:text-[rgb(var(--color-primary-700))]">
         {name}
@@ -344,7 +344,7 @@ export default function OverallInteractionsFeed({
       kind: 'name',
       sortable: false,
       render: (value, interaction) => (
-        <div className="flex min-w-0 items-start gap-2.5">
+        <div className="flex min-w-0 items-start gap-toolbar">
           <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))]">
             <InteractionIcon icon={interaction.icon} typeName={interaction.type_name} />
           </span>
@@ -504,7 +504,7 @@ export default function OverallInteractionsFeed({
 
   return (
     <ListCard role="region" className="overflow-hidden" id="overall-interactions-feed" aria-label={t('interactions.overall.title', { defaultValue: 'Recent interactions' })}>
-      <div className="border-b border-[rgb(var(--color-border-200))] p-4" data-list-toolbar>
+      <div className="border-b border-[rgb(var(--color-border-200))] p-tile" data-list-toolbar>
         <ListFilterToolbar
           controller={list}
           end={
@@ -517,13 +517,13 @@ export default function OverallInteractionsFeed({
         />
       </div>
 
-      {loadError ? <p className="m-4 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{loadError}</p> : null}
+      {loadError ? <p className="m-card-x rounded border border-red-200 bg-red-50 p-tile text-sm text-red-700" role="alert">{loadError}</p> : null}
       {isLoading ? (
-        <p className="p-6 text-sm text-[rgb(var(--color-text-500))]" id="overall-interactions-loading">{t('interactions.overall.loading', { defaultValue: 'Loading interactions…' })}</p>
+        <p className="p-card text-sm text-[rgb(var(--color-text-500))]" id="overall-interactions-loading">{t('interactions.overall.loading', { defaultValue: 'Loading interactions…' })}</p>
       ) : (
         <>
           {tableData.length === 0 ? (
-            <p className="p-6 text-sm text-[rgb(var(--color-text-500))]" id="overall-interactions-empty">
+            <p className="p-card text-sm text-[rgb(var(--color-text-500))]" id="overall-interactions-empty">
               {hasMore
                 ? t('interactions.overall.incompleteEmpty', { defaultValue: 'More interactions remain to search.' })
                 : t('interactions.overall.empty', { defaultValue: 'No interactions match these filters.' })}

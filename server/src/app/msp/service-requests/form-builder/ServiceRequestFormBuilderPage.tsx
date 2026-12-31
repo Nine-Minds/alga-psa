@@ -78,7 +78,7 @@ export default function ServiceRequestFormBuilderPage(): React.ReactElement {
 
   if (error) {
     return (
-      <Alert id="service-request-form-builder-error" variant="destructive" className="m-4">
+      <Alert id="service-request-form-builder-error" variant="destructive">
         <AlertTitle>{t('formBuilder.messages.loadFailedTitle')}</AlertTitle>
         <AlertDescription>{error}</AlertDescription>
       </Alert>
@@ -87,7 +87,7 @@ export default function ServiceRequestFormBuilderPage(): React.ReactElement {
 
   if (!data) {
     return (
-      <p id="service-request-form-builder-loading" className="p-6 text-sm text-[rgb(var(--color-text-600))]">
+      <p id="service-request-form-builder-loading" className="text-sm text-[rgb(var(--color-text-600))]">
         {t('formBuilder.messages.loading')}
       </p>
     );
@@ -99,6 +99,7 @@ export default function ServiceRequestFormBuilderPage(): React.ReactElement {
       focused={focus.isFocused}
       onFocusedChange={focus.setFocused}
       className="flex min-h-0 flex-1 flex-col"
+      focusedClassName="p-card"
     >
       <ServiceRequestFormBuilder
         definitionId={data.definitionId}

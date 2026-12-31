@@ -309,7 +309,7 @@ export function AccountingMappingModuleView({
           }
           if (record.externalTargetMissing && module.externalTarget) {
             return (
-              <div className="space-y-1" data-testid={`${module.id}-invalid-target-${record.id}`}>
+              <div className="space-y-fact" data-testid={`${module.id}-invalid-target-${record.id}`}>
                 <span>{name}</span>
                 <p className="text-xs text-[rgb(var(--badge-warning-text))]">
                   {module.externalTarget.invalidNotice}
@@ -352,7 +352,7 @@ export function AccountingMappingModuleView({
                 <Button
                   id={`${module.id}-actions-${record.id}`}
                   variant="ghost"
-                  className="h-8 w-8 p-0"
+                  className="h-control w-control p-0"
                   onClick={(event) => event.stopPropagation()}
                 >
                   <span className="sr-only">{t('integrations.accounting.moduleView.openMenu', { defaultValue: 'Open menu' })}</span>
@@ -410,7 +410,7 @@ export function AccountingMappingModuleView({
     module.elements?.deleteDialogPrefix ?? `${module.id}-delete-dialog`;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-block">
       {module.labels.description && (
         <p className="text-sm text-muted-foreground">{module.labels.description}</p>
       )}
@@ -448,7 +448,7 @@ export function AccountingMappingModuleView({
             onSave={handleBulkSave}
           />
         ) : mappings.length === 0 ? (
-          <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
+          <div className="rounded-md border border-dashed p-empty text-center text-sm text-muted-foreground">
             {t('integrations.accounting.moduleView.noMappings', { defaultValue: 'No mappings found.' })}
           </div>
         ) : (

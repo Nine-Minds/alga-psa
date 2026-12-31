@@ -185,7 +185,7 @@ export const ExpressionEditorField: React.FC<ExpressionEditorFieldProps> = ({
     <div className={`space-y-2 ${className}`}>
       {/* Header with label and field picker */}
       {(label || showFieldPicker || canExpand) && (
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-toolbar">
           {label && (
             <Label htmlFor={`${idPrefix}-expr`}>{label}</Label>
           )}
@@ -264,7 +264,7 @@ export const ExpressionEditorField: React.FC<ExpressionEditorFieldProps> = ({
           )}
         >
           <DialogContent>
-            <div className="space-y-3">
+            <div className="space-y-field">
               {showFieldPicker && (
                 <div className="flex justify-end">
                   <div className="w-64">

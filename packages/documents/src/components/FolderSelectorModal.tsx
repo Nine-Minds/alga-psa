@@ -221,7 +221,7 @@ export default function FolderSelectorModal({
           }`}
           style={{ paddingLeft: `${(depth + 1) * 12 + 12}px` }}
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Folder className="w-4 h-4 flex-shrink-0" />
             <span className="truncate">{folderName}</span>
             <span className="text-xs text-gray-400 ml-auto">{folder}</span>
@@ -232,7 +232,7 @@ export default function FolderSelectorModal({
   };
 
   const footer = (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       <Button
         id="folder-selector-cancel-btn"
         variant="outline"
@@ -259,9 +259,9 @@ export default function FolderSelectorModal({
 
         {/* New Folder Creation Section */}
         {showNewFolderInput ? (
-          <div className="border border-[rgb(var(--color-primary-200))] dark:border-[rgb(var(--color-border-200))] rounded-md p-4 bg-[rgb(var(--color-primary-50))] dark:bg-[rgb(var(--color-border-50))] space-y-3">
+          <div className="border border-[rgb(var(--color-primary-200))] dark:border-[rgb(var(--color-border-200))] rounded-md p-tile bg-[rgb(var(--color-primary-50))] dark:bg-[rgb(var(--color-border-50))] space-y-block">
             <div className="flex items-center justify-between">
-              <h4 className="text-sm font-medium text-gray-900 dark:text-[rgb(var(--color-text-900))] flex items-center gap-2">
+              <h4 className="text-sm font-medium text-gray-900 dark:text-[rgb(var(--color-text-900))] flex items-center gap-toolbar">
                 <FolderPlus className="w-4 h-4 text-[rgb(var(--color-primary-600))]" />
                 {tDoc('folderSelector.createTitle', 'Create new folder')}
               </h4>
@@ -277,7 +277,7 @@ export default function FolderSelectorModal({
             </div>
 
             <div>
-              <label className="block text-sm text-gray-600 mb-1">
+              <label className="block text-sm text-gray-600 mb-label">
                 {tDoc('folderSelector.parentLabel', {
                   folder: newFolderParent || tDoc('folderSelector.rootLabel', '/ (Root)'),
                   defaultValue: `Parent folder: ${newFolderParent || '/ (Root)'}`
@@ -308,7 +308,7 @@ export default function FolderSelectorModal({
               )}
             </div>
 
-            <div className="flex gap-2 justify-end">
+            <div className="flex gap-toolbar justify-end">
               <Button
                 id="cancel-folder-creation-btn"
                 type="button"
@@ -367,7 +367,7 @@ export default function FolderSelectorModal({
 
         <div className="flex-1 overflow-y-auto border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-md p-2 space-y-1">
           {loading ? (
-            <div className="text-center py-8 text-gray-500">
+            <div className="text-center py-empty text-gray-500">
               {tDoc('folderSelector.loading', 'Loading folders...')}
             </div>
           ) : (
@@ -381,7 +381,7 @@ export default function FolderSelectorModal({
                     selectedFolder === null ? 'bg-[rgb(var(--color-primary-50))] dark:bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-primary-700))] dark:text-[rgb(var(--color-primary-700))] font-medium border-l-2 border-[rgb(var(--color-primary-500))]' : 'text-gray-700 dark:text-[rgb(var(--color-text-400))]'
                   }`}
                 >
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-toolbar">
                     <Home className="w-4 h-4" />
                     <span>{tDoc('folderSelector.rootOption', 'Root (no folder)')}</span>
                   </div>
@@ -392,7 +392,7 @@ export default function FolderSelectorModal({
               {folders.length > 0 ? (
                 renderFolderTree(folders)
               ) : (
-                <div className="text-center py-4 text-sm text-gray-500">
+                <div className="text-center py-empty text-sm text-gray-500">
                   {tDoc(
                     'folderSelector.empty',
                     'No folders available. Documents will be saved to root.'

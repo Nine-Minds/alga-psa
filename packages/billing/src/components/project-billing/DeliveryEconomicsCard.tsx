@@ -25,17 +25,17 @@ export default function DeliveryEconomicsCard({ economics, currency, billingMode
   const marginPositive = marginPct != null && marginPct >= 0;
 
   return (
-    <Card id="project-billing-economics-card" className="p-4">
+    <Card id="project-billing-economics-card" className="p-card">
       <h3 className="text-sm font-bold text-[rgb(var(--color-text-900))]">
         {t('billing.economics.title', 'Delivery economics')}
       </h3>
-      <p className="mt-0.5 text-xs text-[rgb(var(--color-text-500))]">
+      <p className="mt-title text-xs text-[rgb(var(--color-text-500))]">
         {billingModel === 'fixed_price'
           ? t('billing.economics.fixedHint', 'Time on fixed-price projects is tracked at cost — never billed.')
           : t('billing.economics.tmHint', 'Cost basis for the project, shown alongside billed time.')}
       </p>
 
-      <dl className="mt-3">
+      <dl className="mt-block">
         <div className="flex items-center justify-between border-b border-dashed border-[rgb(var(--color-border-100))] py-1.5 text-[13px]">
           <dt className="text-[rgb(var(--color-text-500))]">{t('billing.economics.hours', 'Hours logged')}</dt>
           <dd className="font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
@@ -71,7 +71,7 @@ export default function DeliveryEconomicsCard({ economics, currency, billingMode
         </p>
       )}
       {economics.uncosted_hours > 0 && (
-        <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">
+        <p className="mt-fact text-xs text-amber-700 dark:text-amber-300">
           {t(
             'billing.economics.uncostedHours',
             '{{hours}} logged hours have no effective employee or default cost rate and contribute nothing to labor cost.',

@@ -20,7 +20,7 @@ import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { TimePicker } from '@alga-psa/ui/components/TimePicker';
 import TimezonePicker from '@alga-psa/ui/components/TimezonePicker';
-import GenericDialog from '@alga-psa/ui/components/GenericDialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -468,7 +468,7 @@ export function BusinessHoursSettings() {
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               id={`schedule-actions-${record.schedule_id}`}
               onClick={(e) => e.stopPropagation()}
             >
@@ -551,7 +551,7 @@ export function BusinessHoursSettings() {
       render: (_: unknown, record: IHoliday) => (
         <Button
           variant="ghost"
-          className="h-8 w-8 p-0 text-red-600 hover:text-red-700"
+          className="h-control w-control p-0 text-red-600 hover:text-red-700"
           id={`delete-holiday-${record.holiday_id}`}
           onClick={(e) => {
             e.stopPropagation();
@@ -571,7 +571,7 @@ export function BusinessHoursSettings() {
 
   if (loading && schedules.length === 0) {
     return (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator
           layout="stacked"
           text={t('sla.businessHours.loading', { defaultValue: 'Loading business hours schedules...' })}
@@ -605,7 +605,7 @@ export function BusinessHoursSettings() {
                 id="create-default-schedule"
                 onClick={handleCreateDefaultSchedule}
               >
-                <Star className="h-4 w-4 mr-2" />
+                <Star className="h-4 w-4 mr-toolbar" />
                 {t('sla.businessHours.actions.createDefault', { defaultValue: 'Create default schedule' })}
               </Button>
               <CreateButton
@@ -714,14 +714,35 @@ export function BusinessHoursSettings() {
       )}
 
       {/* Schedule Dialog */}
-      <GenericDialog
+      <Dialog
         isOpen={isScheduleDialogOpen}
         onClose={handleCloseScheduleDialog}
         title={editingScheduleId ? t('sla.businessHours.dialog.editTitle', { defaultValue: 'Edit schedule' }) : t('sla.businessHours.dialog.createTitle', { defaultValue: 'Create schedule' })}
-        id="schedule-dialog"
-        maxWidth="max-w-2xl"
+        id="schedule"
+        className="max-w-2xl"
+        footer={
+          <>
+            <Button
+              variant="outline"
+              onClick={handleCloseScheduleDialog}
+              disabled={isSavingSchedule}
+              id="schedule-dialog-cancel"
+            >
+              {t('sla.businessHours.actions.cancel', { defaultValue: 'Cancel' })}
+            </Button>
+            <Button
+              onClick={handleSaveSchedule}
+              disabled={isSavingSchedule}
+              id="schedule-dialog-save"
+            >
+              {isSavingSchedule
+                ? t('common:actions.saving')
+                : (editingScheduleId ? t('sla.businessHours.actions.update', { defaultValue: 'Update' }) : t('sla.businessHours.actions.create', { defaultValue: 'Create' }))}
+            </Button>
+          </>
+        }
       >
-        <div className="space-y-4 py-4 max-h-[70vh] overflow-y-auto px-1 -mx-1">
+        <div className="space-y-field">
           {error && (
             <Alert variant="destructive">
               <AlertDescription>{error}</AlertDescription>
@@ -729,7 +750,7 @@ export function BusinessHoursSettings() {
           )}
 
           {/* Schedule Name */}
-          <div className="space-y-1">
+          <div className="space-y-label">
             <Label htmlFor="schedule-name-field">{t('sla.businessHours.fields.scheduleName', { defaultValue: 'Schedule name *' })}</Label>
             <Input
               id="schedule-name-field"
@@ -741,7 +762,7 @@ export function BusinessHoursSettings() {
           </div>
 
           {/* Timezone */}
-          <div className="space-y-1">
+          <div className="space-y-label">
             <Label>{t('sla.businessHours.fields.timezone', { defaultValue: 'Timezone *' })}</Label>
             <TimezonePicker
               value={scheduleFormData.timezone}
@@ -750,7 +771,7 @@ export function BusinessHoursSettings() {
           </div>
 
           {/* Is 24/7 */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Switch
               id="schedule-is-24x7-field"
               checked={scheduleFormData.is_24x7}
@@ -761,7 +782,7 @@ export function BusinessHoursSettings() {
           </div>
 
           {/* Is Default */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Switch
               id="schedule-is-default-field"
               checked={scheduleFormData.is_default}
@@ -773,7 +794,7 @@ export function BusinessHoursSettings() {
 
           {/* Daily hours grid */}
           {!scheduleFormData.is_24x7 && (
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label>{t('sla.businessHours.dailyHours', { defaultValue: 'Daily hours' })}</Label>
               <div className="border border-border rounded-lg overflow-hidden">
                 <div className="bg-muted px-3 py-2 grid gap-2 text-xs font-medium text-muted-foreground border-b" style={{ gridTemplateColumns: '80px 50px 1fr 1fr' }}>
@@ -818,81 +839,18 @@ export function BusinessHoursSettings() {
               </div>
             </div>
           )}
-
-          {/* Dialog actions */}
-          <div className="flex justify-end gap-2 pt-4 border-t">
-            <Button
-              variant="outline"
-              onClick={handleCloseScheduleDialog}
-              disabled={isSavingSchedule}
-              id="schedule-dialog-cancel"
-            >
-              {t('sla.businessHours.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              onClick={handleSaveSchedule}
-              disabled={isSavingSchedule}
-              id="schedule-dialog-save"
-            >
-              {isSavingSchedule
-                ? t('common:actions.saving')
-                : (editingScheduleId ? t('sla.businessHours.actions.update', { defaultValue: 'Update' }) : t('sla.businessHours.actions.create', { defaultValue: 'Create' }))}
-            </Button>
-          </div>
         </div>
-      </GenericDialog>
+      </Dialog>
 
       {/* Holiday Dialog */}
-      <GenericDialog
+      <Dialog
         isOpen={isHolidayDialogOpen}
         onClose={handleCloseHolidayDialog}
         title={t('sla.businessHours.actions.addHoliday', { defaultValue: 'Add holiday' })}
-        id="holiday-dialog"
-      >
-        <div className="space-y-4 py-4">
-          {/* Holiday Name */}
-          <div className="space-y-1">
-            <Label htmlFor="holiday-name-field">{t('sla.businessHours.fields.holidayName', { defaultValue: 'Holiday name *' })}</Label>
-            <Input
-              id="holiday-name-field"
-              value={holidayFormData.holiday_name}
-              onChange={(e) => setHolidayFormData(prev => ({ ...prev, holiday_name: e.target.value }))}
-              placeholder={t('sla.businessHours.fields.holidayNamePlaceholder', { defaultValue: 'e.g., Christmas Day' })}
-              disabled={isSavingHoliday}
-            />
-          </div>
-
-          {/* Holiday Date */}
-          <div className="space-y-1">
-            <Label htmlFor="holiday-date-field">{t('sla.businessHours.fields.holidayDate', { defaultValue: 'Date *' })}</Label>
-            <DatePicker
-              id="holiday-date-field"
-              value={toCalendarDisplayDate(holidayFormData.holiday_date) ?? undefined}
-              onChange={(date) => {
-                const dateStr = toCalendarDateString(date) ?? '';
-                setHolidayFormData(prev => ({ ...prev, holiday_date: dateStr }));
-              }}
-              placeholder={t('sla.businessHours.fields.holidayDatePlaceholder', { defaultValue: 'Select date' })}
-              disabled={isSavingHoliday}
-            />
-          </div>
-
-          {/* Is Recurring */}
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id="holiday-is-recurring-field"
-              checked={holidayFormData.is_recurring}
-              onChange={(e) => setHolidayFormData(prev => ({
-                ...prev,
-                is_recurring: (e.target as HTMLInputElement).checked
-              }))}
-              disabled={isSavingHoliday}
-            />
-            <Label htmlFor="holiday-is-recurring-field">{t('sla.businessHours.fields.isRecurring', { defaultValue: 'Repeats annually' })}</Label>
-          </div>
-
-          {/* Dialog actions */}
-          <div className="flex justify-end gap-2 pt-4 border-t">
+        id="holiday"
+        className="max-w-md"
+        footer={
+          <>
             <Button
               variant="outline"
               onClick={handleCloseHolidayDialog}
@@ -908,9 +866,52 @@ export function BusinessHoursSettings() {
             >
               {isSavingHoliday ? t('sla.businessHours.actions.adding', { defaultValue: 'Adding...' }) : t('sla.businessHours.actions.addHoliday', { defaultValue: 'Add holiday' })}
             </Button>
+          </>
+        }
+      >
+        <div className="space-y-field">
+          {/* Holiday Name */}
+          <div className="space-y-label">
+            <Label htmlFor="holiday-name-field">{t('sla.businessHours.fields.holidayName', { defaultValue: 'Holiday name *' })}</Label>
+            <Input
+              id="holiday-name-field"
+              value={holidayFormData.holiday_name}
+              onChange={(e) => setHolidayFormData(prev => ({ ...prev, holiday_name: e.target.value }))}
+              placeholder={t('sla.businessHours.fields.holidayNamePlaceholder', { defaultValue: 'e.g., Christmas Day' })}
+              disabled={isSavingHoliday}
+            />
+          </div>
+
+          {/* Holiday Date */}
+          <div className="space-y-label">
+            <Label htmlFor="holiday-date-field">{t('sla.businessHours.fields.holidayDate', { defaultValue: 'Date *' })}</Label>
+            <DatePicker
+              id="holiday-date-field"
+              value={toCalendarDisplayDate(holidayFormData.holiday_date) ?? undefined}
+              onChange={(date) => {
+                const dateStr = toCalendarDateString(date) ?? '';
+                setHolidayFormData(prev => ({ ...prev, holiday_date: dateStr }));
+              }}
+              placeholder={t('sla.businessHours.fields.holidayDatePlaceholder', { defaultValue: 'Select date' })}
+              disabled={isSavingHoliday}
+            />
+          </div>
+
+          {/* Is Recurring */}
+          <div className="flex items-center gap-toolbar">
+            <Checkbox
+              id="holiday-is-recurring-field"
+              checked={holidayFormData.is_recurring}
+              onChange={(e) => setHolidayFormData(prev => ({
+                ...prev,
+                is_recurring: (e.target as HTMLInputElement).checked
+              }))}
+              disabled={isSavingHoliday}
+            />
+            <Label htmlFor="holiday-is-recurring-field">{t('sla.businessHours.fields.isRecurring', { defaultValue: 'Repeats annually' })}</Label>
           </div>
         </div>
-      </GenericDialog>
+      </Dialog>
 
       {/* Delete Schedule Confirmation */}
       <ConfirmationDialog

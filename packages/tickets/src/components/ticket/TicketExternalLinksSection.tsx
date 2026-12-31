@@ -431,7 +431,7 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
   );
 
   const dialogFooter = (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       <Button
         id={`${id}-dialog-cancel`}
         type="button"
@@ -447,7 +447,7 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
         onClick={() => void handleSave()}
         disabled={saving}
       >
-        {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+        {saving ? <Loader2 className="mr-toolbar h-4 w-4 animate-spin" /> : null}
         {editingLink
           ? t('common:actions.saveChanges')
           : t('externalLinks.actions.add', 'Add link')}
@@ -481,7 +481,7 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
         ) : null}
 
         {isLoading ? (
-          <p className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-500))]">
+          <p className="flex items-center gap-toolbar text-sm text-[rgb(var(--color-text-500))]">
             <Loader2 className="h-4 w-4 animate-spin" />
             {t('externalLinks.loading', 'Loading external links...')}
           </p>
@@ -490,7 +490,7 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
             {t('externalLinks.empty', 'No external links')}
           </p>
         ) : (
-          <div className="space-y-1">
+          <div className="space-y-fact">
             {ticketLevelLinks.map((link) => {
               const systemLabel = link.system === 'psa_import' ? t('externalLinks.previousPsa', 'Previous PSA') : link.display.label;
               const labelText = externalRecordReference(link);
@@ -498,10 +498,10 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
                 <div
                   key={link.link_id}
                   id={`${id}-row-${link.link_id}`}
-                  className="group flex items-center gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-[rgb(var(--color-border-50))]"
+                  className="group flex items-center gap-toolbar rounded-md px-2 py-1.5 transition-colors hover:bg-[rgb(var(--color-border-50))]"
                 >
                   <ExternalSystemIcon iconName={link.display.icon} />
-                  <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+                  <div className="flex min-w-0 flex-1 flex-col items-start gap-fact">
                     {link.display.href ? (
                       <a
                         id={`${id}-link-${link.link_id}`}
@@ -612,7 +612,7 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
         <DialogContent>
           <form
             id={`${id}-form`}
-            className="space-y-4"
+            className="space-y-field"
             onSubmit={(event) => {
               event.preventDefault();
               void handleSave();
@@ -637,7 +637,7 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
               lockIdentity={editingLink !== null}
             />
 
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor={`${id}-visibility`}>
                 {t('externalLinks.visibility.label', 'Visibility')}
               </Label>
@@ -655,7 +655,7 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
               </p>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor={`${id}-relationship`}>
                 {t('externalLinks.fields.relationship', 'Relationship')}
               </Label>
@@ -675,18 +675,18 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
               </p>
             </div>
 
-            <details className="rounded-md border border-[rgb(var(--color-border-200))] p-3">
+            <details className="rounded-md border border-[rgb(var(--color-border-200))] p-tile">
               <summary className="cursor-pointer text-sm text-[rgb(var(--color-text-600))]">
                 {t('externalLinks.fields.actorGroup', 'Person or account (optional)')}
               </summary>
-              <div className="mt-3 space-y-3">
+              <div className="mt-field space-y-field">
                 <p className="text-xs text-[rgb(var(--color-text-500))]">
                   {t(
                     'externalLinks.fields.actorHint',
                     'The person or account associated with the linked record in the external system.',
                   )}
                 </p>
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <Label htmlFor={`${id}-actor-handle`}>
                     {t('externalLinks.fields.actorHandle', 'Username or handle')}
                   </Label>
@@ -696,7 +696,7 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
                     onChange={(event) => setForm((prev) => ({ ...prev, actorHandle: event.target.value }))}
                   />
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <Label htmlFor={`${id}-actor-display`}>
                     {t('externalLinks.fields.actorDisplay', 'Display name')}
                   </Label>

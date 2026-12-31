@@ -98,7 +98,7 @@ function RemoteAccessButtonControl({ asset, variant = 'default', size = 'sm', cl
     <div className="relative">
       <DropdownMenu onOpenChange={(open) => { if (open) void loadOptions(); }}>
         <DropdownMenuTrigger asChild>
-          <Button id={`remote-access-button-${surface}-${asset.asset_id}`} data-asset-id={asset.asset_id} aria-label={iconOnly ? t('remoteAccess.remoteAccess') : undefined} title={iconOnly ? t('remoteAccess.remoteAccess') : undefined} variant={variant} size={size} className={`${iconOnly ? 'px-2' : 'gap-2'} ${className}`} disabled={isPending}>
+          <Button id={`remote-access-button-${surface}-${asset.asset_id}`} data-asset-id={asset.asset_id} aria-label={iconOnly ? t('remoteAccess.remoteAccess') : undefined} title={iconOnly ? t('remoteAccess.remoteAccess') : undefined} variant={variant} size={size} className={`${iconOnly ? 'px-2' : 'gap-toolbar'} ${className}`} disabled={isPending}>
             {isPending || isLoadingOptions ? <Loader2 className="h-4 w-4 animate-spin" /> : <Monitor className="h-4 w-4" />}
             {!iconOnly && t('remoteAccess.remoteAccess')}
           </Button>

@@ -187,7 +187,7 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
               {t('managerDashboard.access.title', { defaultValue: 'Team lead access required' })}
             </CardTitle>
           </CardHeader>
-          <CardContent className="p-0">
+          <CardContent>
             <p className="text-[rgb(var(--color-text-700))] mb-block">
               {t('managerDashboard.access.description', {
                 defaultValue: 'To approve time sheets for your team members, you need to be a team lead.'
@@ -315,7 +315,7 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
             minWidth: '250px',
             sortable: false, // Non-data column, sorting disabled
             render: (_, record) => (
-              <div className="flex gap-2">
+              <div className="flex gap-toolbar">
                 {/* Unique IDs for UI reflection system */}
                 <Button
                   id={`view-timesheet-${record.id}-btn`}

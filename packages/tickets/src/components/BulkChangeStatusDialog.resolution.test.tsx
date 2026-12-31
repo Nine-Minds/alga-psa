@@ -29,6 +29,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  DialogFooter: ({ children }: any) => <div>{children}</div>,
   Dialog: ({ children, hasUnsavedChanges }: { children: React.ReactNode; hasUnsavedChanges?: boolean }) => (
     <div data-testid="dialog" data-has-unsaved-changes={String(!!hasUnsavedChanges)}>{children}</div>
   ),

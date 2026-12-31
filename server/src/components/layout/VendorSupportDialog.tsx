@@ -133,7 +133,7 @@ export const VendorSupportDialog: React.FC<VendorSupportDialogProps> = ({
                 })}
           </p>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-field">
             <p className="text-sm text-[rgb(var(--color-text-500))]">
               {t('header.supportDialog.intro', {
                 defaultValue: 'Nine Minds support receives this as a ticket and replies by email.',
@@ -178,14 +178,14 @@ export const VendorSupportDialog: React.FC<VendorSupportDialogProps> = ({
           </div>
         )}
         {errorLabel ? (
-          <div className="mt-4 rounded-md border border-destructive bg-alert-destructive-bg p-3 text-sm text-[rgb(var(--color-text-800))]">
+          <div className="mt-block rounded-md border border-destructive bg-alert-destructive-bg p-tile text-sm text-[rgb(var(--color-text-800))]">
             <p>{t(errorLabel.key, { defaultValue: errorLabel.defaultValue })}</p>
             <a
               id="vendor-support-fallback-link"
               href={VENDOR_SUPPORT_FALLBACK_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-1 inline-block underline"
+              className="mt-fact inline-block underline"
             >
               {t('header.supportDialog.fallbackLink', { defaultValue: 'Contact support on nineminds.com' })}
             </a>

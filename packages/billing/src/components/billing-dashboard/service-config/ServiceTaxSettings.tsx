@@ -120,7 +120,7 @@ export function ServiceTaxSettings({ service, onUpdate }: ServiceTaxSettingsProp
           {t('serviceTaxSettings.title', { defaultValue: 'Tax settings' })}
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-field">
         {/* Replace Switch and Region Select with Tax Rate Select */}
         <div>
           <CustomSelect
@@ -141,7 +141,7 @@ export function ServiceTaxSettings({ service, onUpdate }: ServiceTaxSettingsProp
               disabled={isSaving || isLoadingTaxRates} // Disable while saving or loading
               allowClear={false} // Don't allow clearing, use 'Non-Taxable' option instead
           />
-          <p className="text-xs text-muted-foreground mt-1">
+          <p className="text-xs text-muted-foreground mt-help">
             {t('serviceTaxSettings.fields.taxRate.help', {
               defaultValue: "Select 'Non-taxable' if this service should not be taxed.",
             })}

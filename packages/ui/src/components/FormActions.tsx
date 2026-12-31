@@ -55,8 +55,8 @@ export function FormActions({
   const { t } = useTranslation('common');
 
   return (
-    <div className={cn('flex flex-wrap justify-end gap-2', className)} data-form-actions>
-      {extra ? <div className="mr-auto flex flex-wrap gap-2">{extra}</div> : null}
+    <div className={cn('flex flex-wrap justify-end gap-toolbar', className)} data-form-actions>
+      {extra ? <div className="mr-auto flex flex-wrap gap-toolbar">{extra}</div> : null}
       {children}
       {onCancel ? (
         <Button id={cancelId} variant="outline" size={size} disabled={isSaving} onClick={onCancel}>

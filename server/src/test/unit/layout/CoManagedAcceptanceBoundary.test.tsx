@@ -19,7 +19,7 @@ vi.mock('@/lib/actions/coManagedAcceptanceActions', () => ({
 }));
 vi.mock('@alga-psa/users/components/settings/PasswordChangeForm', () => ({ default: () => <div>Set password</div> }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: (key: string, opts?: { defaultValue?: string }) => opts?.defaultValue ?? key }) }));
-vi.mock('@alga-psa/ui/components/Dialog', () => ({ Dialog: () => null }));
+vi.mock('@alga-psa/ui/components/Dialog', () => ({ DialogFooter: ({ children }: any) => <div>{children}</div>, Dialog: () => null }));
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 

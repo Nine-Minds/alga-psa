@@ -132,7 +132,7 @@ export function TemplatePricingSection({ templateId, reloadToken }: TemplatePric
       <CardHeader>
         <CardTitle>{t('templateDetail.pricing.title', { defaultValue: 'Pricing by currency' })}</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-field">
         {error && (
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
@@ -147,8 +147,8 @@ export function TemplatePricingSection({ templateId, reloadToken }: TemplatePric
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left">
-                  <th className="pr-4 py-2 font-medium">&nbsp;</th>
-                  <th className="px-2 py-2 font-medium">
+                  <th className="pr-4 py-list-row font-medium">&nbsp;</th>
+                  <th className="px-2 py-list-row font-medium">
                     {pricing.base_currency}{' '}
                     <span className="text-xs text-muted-foreground">
                       {t('templateDetail.pricing.baseCurrency', { defaultValue: '(base)' })}
@@ -157,8 +157,8 @@ export function TemplatePricingSection({ templateId, reloadToken }: TemplatePric
                   {currencies.map((currency) => {
                     const set = pricing.sets.find((s) => s.currency_code === currency);
                     return (
-                      <th key={currency} className="px-2 py-2 font-medium">
-                        <div className="flex items-center gap-2">
+                      <th key={currency} className="px-2 py-list-row font-medium">
+                        <div className="flex items-center gap-toolbar">
                           <span>{currency}</span>
                           {canEdit && (
                             <>
@@ -199,10 +199,10 @@ export function TemplatePricingSection({ templateId, reloadToken }: TemplatePric
               <tbody>
                 {rows.map((slot) => (
                   <tr key={slot.slot_key} className="border-t">
-                    <td className="pr-4 py-2">{slot.label}</td>
-                    <td className="px-2 py-2 text-muted-foreground">{baseMoney(slot.base_amount)}</td>
+                    <td className="pr-4 py-list-row">{slot.label}</td>
+                    <td className="px-2 py-list-row text-muted-foreground">{baseMoney(slot.base_amount)}</td>
                     {currencies.map((currency) => (
-                      <td key={currency} className="px-2 py-2">
+                      <td key={currency} className="px-2 py-list-row">
                         <CurrencyInput
                           id={`template-pricing-${currency}-${slot.slot_key}`}
                           currencyCode={currency}
@@ -225,7 +225,7 @@ export function TemplatePricingSection({ templateId, reloadToken }: TemplatePric
           </div>
         )}
         {canEdit && (
-          <div className="flex items-end gap-2">
+          <div className="flex items-end gap-toolbar">
             <div className="w-48">
               <CurrencyPicker
                 id="template-pricing-add-currency"

@@ -16,12 +16,12 @@ export default function TaskInboxExample() {
   const [view, setView] = useState<'full' | 'embedded'>('full');
   
   return (
-    <div className="container mx-auto py-8">
-      <h1 className="text-3xl font-bold mb-8">Task Inbox System</h1>
+    <div>
+      <h1 className="text-3xl font-bold mb-head">Task Inbox System</h1>
       
-      <Card className="p-6 mb-8">
-        <h2 className="text-xl font-semibold mb-4">View Options</h2>
-        <div className="flex space-x-4">
+      <Card className="p-card mb-block">
+        <h2 className="text-xl font-semibold mb-head">View Options</h2>
+        <div className="flex space-x-toolbar">
           <Button
             id="view-full-inbox"
             variant={view === 'full' ? 'default' : 'outline'}
@@ -43,8 +43,8 @@ export default function TaskInboxExample() {
         <TaskInbox />
       ) : (
         <div className="max-w-2xl">
-          <h2 className="text-xl font-semibold mb-4">User Activities Dashboard</h2>
-          <p className="text-gray-600 mb-6">
+          <h2 className="text-xl font-semibold mb-title">User Activities Dashboard</h2>
+          <p className="text-gray-600 mb-block">
             This demonstrates how the Task Inbox can be embedded in the user activities screen.
           </p>
           
@@ -58,12 +58,12 @@ export default function TaskInboxExample() {
               <EmbeddedTaskInbox />
             </TabsContent>
             <TabsContent value="notifications">
-              <Card className="p-4">
+              <Card className="p-card">
                 <p className="text-gray-500">No new notifications</p>
               </Card>
             </TabsContent>
             <TabsContent value="messages">
-              <Card className="p-4">
+              <Card className="p-card">
                 <p className="text-gray-500">No new messages</p>
               </Card>
             </TabsContent>

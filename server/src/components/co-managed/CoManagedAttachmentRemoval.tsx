@@ -34,13 +34,13 @@ export default function CoManagedAttachmentRemoval({ resource, attachment, onClo
     finally { inFlight.current = false; if (mounted.current) setBusy(false); }
   }
   return <Dialog id={id} isOpen onClose={close} hideCloseButton={busy || uncertain} title={t('coManaged.attachments.removeTitle')}
-    footer={<div className="flex justify-end gap-2">
+    footer={<div className="flex justify-end gap-toolbar">
       <Button id={`${id}-cancel`} variant="outline" disabled={busy || uncertain} onClick={close}>{t('coManaged.ticket.cancel')}</Button>
       <Button id={`${id}-confirm`} variant="destructive" disabled={busy || Boolean(rejected)} onClick={() => void remove()}>
         {t(busy ? 'coManaged.attachments.removing' : uncertain ? 'coManaged.ticket.retry' : 'coManaged.attachments.remove')}</Button>
     </div>}>
     <DialogContent><p className="break-words">{t('coManaged.attachments.removeHelp', { name: attachment.fileName })}</p>
-      {error && <p role="alert" className="mt-2 text-destructive">{t(uncertain ? 'coManaged.attachments.removeUnknownOutcome' : `coManaged.editor.errors.${error}`)}</p>}
+      {error && <p role="alert" className="mt-text text-destructive">{t(uncertain ? 'coManaged.attachments.removeUnknownOutcome' : `coManaged.editor.errors.${error}`)}</p>}
     </DialogContent>
   </Dialog>;
 }

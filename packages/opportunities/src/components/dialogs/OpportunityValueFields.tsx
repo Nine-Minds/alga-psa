@@ -67,7 +67,7 @@ export function OpportunityValueFields({
   const set = (patch: OpportunityValueAmounts) => onAmountsChange({ ...amounts, ...patch });
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-field">
       {onCurrencyChange ? (
         <CurrencyPicker
           id={`${idPrefix}-currency`}
@@ -81,7 +81,7 @@ export function OpportunityValueFields({
           {t('opportunities.valuesDialog.currencyFixed', 'Currency: {{code}}', { code: currencyCode })}
         </p>
       )}
-      <div className={columns === 3 ? 'grid grid-cols-1 gap-3 sm:grid-cols-3' : 'space-y-3'}>
+      <div className={columns === 3 ? 'grid grid-cols-1 gap-field sm:grid-cols-3' : 'space-y-field'}>
         <CurrencyInput
           id={`${idPrefix}-mrr`}
           label={withSymbol(t('opportunities.valuesDialog.mrr', 'Recurring (monthly)'))}

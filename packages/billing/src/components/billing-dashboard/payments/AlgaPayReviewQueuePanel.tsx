@@ -196,7 +196,7 @@ export function AlgaPayReviewQueuePanel({
   };
 
   return (
-    <div id="algapay-review-queue-panel" className="space-y-4">
+    <div id="algapay-review-queue-panel" className="space-y-block">
       {feedback ? (
         <Alert
           id="algapay-review-queue-feedback-alert"
@@ -207,8 +207,8 @@ export function AlgaPayReviewQueuePanel({
       ) : null}
 
       <Card id="algapay-review-queue-card">
-        <CardHeader className="p-4 pb-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-toolbar">
             <div>
               <CardTitle className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
                 {t('payments.reviewQueue.title', { defaultValue: 'Manual review queue' })}
@@ -222,14 +222,14 @@ export function AlgaPayReviewQueuePanel({
             </div>
           </div>
 
-          <ListFilterToolbar controller={list} className="mt-3" />
+          <ListFilterToolbar controller={list} className="mt-block" />
         </CardHeader>
 
-        <CardContent className="space-y-3 p-4 pt-0">
+        <CardContent className="space-y-block pt-0">
           {list.rows.length === 0 ? (
             <div
               id="algapay-review-queue-empty"
-              className="rounded-md border border-dashed border-[rgb(var(--color-border-200))] p-6 text-center text-xs text-[rgb(var(--color-text-500))]"
+              className="rounded-md border border-dashed border-[rgb(var(--color-border-200))] p-empty text-center text-xs text-[rgb(var(--color-text-500))]"
             >
               {t('payments.reviewQueue.empty', {
                 defaultValue: 'No reconciliation conflicts match the selected filters.',
@@ -240,10 +240,10 @@ export function AlgaPayReviewQueuePanel({
               <div
                 key={item.discrepancyId}
                 id={`algapay-review-item-${idx}`}
-                className="space-y-2.5 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-3.5"
+                className="space-y-2.5 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile"
               >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="space-y-1">
+                <div className="flex flex-wrap items-start justify-between gap-toolbar">
+                  <div className="space-y-fact">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge variant={conflictKindVariant(item.conflictKind)} size="sm">
                         {conflictKindLabel(item.conflictKind, t)}
@@ -294,7 +294,7 @@ export function AlgaPayReviewQueuePanel({
                   const expectedCurrency = item.expectedCurrency ?? item.actualCurrency;
                   const actualCurrency = item.actualCurrency ?? item.expectedCurrency;
                   return (
-                    <div className="flex flex-wrap gap-4 rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-xs text-[rgb(var(--color-text-700))]">
+                    <div className="flex flex-wrap gap-block rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-xs text-[rgb(var(--color-text-700))]">
                       <span>
                         {t('payments.reviewQueue.expected', { defaultValue: 'Expected:' })}{' '}
                         <strong>
@@ -320,7 +320,7 @@ export function AlgaPayReviewQueuePanel({
                     <div className="text-[11px] font-semibold uppercase tracking-wide text-[rgb(var(--color-text-500))]">
                       {t('payments.reviewQueue.historyTitle', { defaultValue: 'Resolution history' })}
                     </div>
-                    <ul className="space-y-1">
+                    <ul className="space-y-fact">
                       {item.history.map((entry, hIdx) => (
                         <li
                           key={`${entry.at}:${hIdx}`}
@@ -354,7 +354,7 @@ export function AlgaPayReviewQueuePanel({
         })}
         className="max-w-md"
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="algapay-review-resolve-cancel"
               type="button"
@@ -378,7 +378,7 @@ export function AlgaPayReviewQueuePanel({
         }
       >
         <DialogContent>
-          <div className="mt-2 space-y-3">
+          <div className="space-y-field">
             {resolveTarget ? (
               <p className="text-xs text-[rgb(var(--color-text-700))]">
                 <strong>{conflictKindLabel(resolveTarget.conflictKind, t)}</strong>

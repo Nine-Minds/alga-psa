@@ -179,7 +179,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
                 <Button
                   id={`quote-row-actions-${record.quote_id}`}
                   variant="ghost"
-                  className="h-8 w-8 p-0"
+                  className="h-control w-control p-0"
                   aria-label={t('quotesTab.actions.quoteActions', { defaultValue: 'Quote actions' })}
                 >
                   <MoreVertical className="h-4 w-4" />
@@ -188,7 +188,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
               <DropdownMenuContent align="end">
                 <DropdownMenuItem
                   onClick={() => onEdit(record.quote_id)}
-                  className="flex items-center gap-2"
+                  className="flex items-center gap-toolbar"
                   id={`open-quote-${record.quote_id}-menu-item`}
                 >
                   <FileText className="h-4 w-4" />
@@ -197,7 +197,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
                 {['draft', 'approved'].includes(status) && (
                   <DropdownMenuItem
                     onClick={() => onSend(record)}
-                    className="flex items-center gap-2"
+                    className="flex items-center gap-toolbar"
                     id={`send-quote-${record.quote_id}-menu-item`}
                   >
                     <Send className="h-4 w-4" />
@@ -207,7 +207,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
                 {status === 'sent' && (
                   <DropdownMenuItem
                     onClick={() => void onResend(record.quote_id)}
-                    className="flex items-center gap-2"
+                    className="flex items-center gap-toolbar"
                     id={`resend-quote-${record.quote_id}-menu-item`}
                   >
                     <RefreshCw className="h-4 w-4" />
@@ -217,7 +217,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
                 {status === 'sent' && (
                   <DropdownMenuItem
                     onClick={() => void onSendReminder(record.quote_id)}
-                    className="flex items-center gap-2"
+                    className="flex items-center gap-toolbar"
                     id={`remind-quote-${record.quote_id}-menu-item`}
                   >
                     <Bell className="h-4 w-4" />
@@ -226,7 +226,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
                 )}
                 <DropdownMenuItem
                   onClick={() => void onDownloadPdf(record.quote_id)}
-                  className="flex items-center gap-2"
+                  className="flex items-center gap-toolbar"
                   id={`download-quote-${record.quote_id}-menu-item`}
                 >
                   <Download className="h-4 w-4" />
@@ -234,7 +234,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => void onDuplicate(record.quote_id)}
-                  className="flex items-center gap-2"
+                  className="flex items-center gap-toolbar"
                   id={`duplicate-quote-${record.quote_id}-menu-item`}
                 >
                   <Copy className="h-4 w-4" />
@@ -243,7 +243,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
                 {REVISABLE_QUOTE_STATUSES.includes(status) && (
                   <DropdownMenuItem
                     onClick={() => void onRevise(record.quote_id)}
-                    className="flex items-center gap-2"
+                    className="flex items-center gap-toolbar"
                     id={`revise-quote-${record.quote_id}-menu-item`}
                   >
                     <FilePenLine className="h-4 w-4" />
@@ -253,7 +253,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
                 {status === 'draft' && (
                   <DropdownMenuItem
                     onClick={() => onDelete(record.quote_id)}
-                    className="flex items-center gap-2 text-destructive focus:text-destructive"
+                    className="flex items-center gap-toolbar text-destructive focus:text-destructive"
                     id={`delete-quote-${record.quote_id}-menu-item`}
                   >
                     <Trash2 className="h-4 w-4" />

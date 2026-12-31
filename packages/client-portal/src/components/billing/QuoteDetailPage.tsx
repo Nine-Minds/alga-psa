@@ -22,6 +22,7 @@ import {
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { QuoteDocumentView, UNASSIGNED_KEY } from './QuoteDocumentView';
+import { RecordPage } from '@alga-psa/ui/components/RecordPage';
 
 const isBillingActionError = (
   value: unknown
@@ -257,7 +258,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
 
   if (isLoading) {
     return (
-      <div className="py-12">
+      <div className="py-empty">
         <LoadingIndicator
           className="text-muted-foreground"
           layout="stacked"
@@ -271,17 +272,15 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
 
   if (error || !quote) {
     return (
-      <div className="py-4">
-        <Card className="flex items-center gap-3 p-6">
-          <BackNav id="quote-detail-back" href="/client-portal/billing?tab=quotes" backTo="portalQuotes" />
-          <p className="text-destructive">{error || t('quotes.detail.notFound', { defaultValue: 'Quote not found' })}</p>
-        </Card>
-      </div>
+      <Card className="flex items-center gap-block p-card">
+        <BackNav id="quote-detail-back" href="/client-portal/billing?tab=quotes" backTo="portalQuotes" />
+        <p className="text-destructive">{error || t('quotes.detail.notFound', { defaultValue: 'Quote not found' })}</p>
+      </Card>
     );
   }
 
   return (
-    <div className="space-y-6 py-4">
+    <RecordPage edge="shell">
       <QuoteDocumentView
         back={<BackNav id="quote-detail-back" href="/client-portal/billing?tab=quotes" backTo="portalQuotes" />}
         actions={
@@ -291,7 +290,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
             onClick={() => void handleDownloadPdf()}
             disabled={isDownloadingPdf}
           >
-            <Download className="mr-2 h-4 w-4" />
+            <Download className="mr-toolbar h-4 w-4" />
             {isDownloadingPdf
               ? t('quotes.detail.downloading', { defaultValue: 'Downloading...' })
               : t('quotes.detail.downloadPdf', { defaultValue: 'Download PDF' })}
@@ -320,8 +319,8 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
           <>
           {/* Accept / Reject actions */}
           {quote.status === 'sent' && (
-            <div className="space-y-4 rounded-lg border border-primary/20 bg-primary/5 px-4 py-4">
-              <div className="sm:flex sm:items-center sm:justify-between sm:gap-4">
+            <div className="space-y-block rounded-lg border border-primary/20 bg-primary/5 px-tile-x py-tile-y">
+              <div className="sm:flex sm:items-center sm:justify-between sm:gap-field">
                 <div>
                   <p className="text-sm font-medium">{t('quotes.detail.readyToRespond', { defaultValue: 'Ready to respond?' })}</p>
                   <p className="text-sm text-muted-foreground">
@@ -340,7 +339,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
                 </Button>
               </div>
 
-              <div className="space-y-2 rounded-md border bg-background/70 p-3">
+              <div className="space-y-2 rounded-md border bg-background/70 p-tile">
                 <p className="text-sm text-muted-foreground">
                   {t('quotes.detail.rejectPrompt', { defaultValue: "If this quote doesn't work for you, leave a comment so the MSP can revise it." })}
                 </p>
@@ -373,7 +372,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
           )}
 
           {quote.status === 'accepted' && (
-            <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm">
+            <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-tile-x py-tile-y text-sm">
               {hasOptionalItems
                 ? t('quotes.detail.acceptedBannerOptional', { defaultValue: 'Quote accepted. Your selected optional items have been shared with the MSP.' })
                 : t('quotes.detail.acceptedBanner', { defaultValue: 'Quote accepted.' })}
@@ -381,7 +380,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
           )}
 
           {quote.status === 'rejected' && (
-            <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm">
+            <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 px-tile-x py-tile-y text-sm">
               {quote.rejection_reason
                 ? t('quotes.detail.rejectedBannerWithReason', { defaultValue: 'Quote rejected: {{reason}}', reason: quote.rejection_reason })
                 : t('quotes.detail.rejectedBanner', { defaultValue: 'Quote rejected.' })}
@@ -401,7 +400,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
           ? t('quotes.detail.acceptQuote', { defaultValue: 'Accept quote' })
           : t('quotes.detail.rejectQuote', { defaultValue: 'Reject quote' })}
         footer={
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="quote-confirm-cancel"
               variant="outline"
@@ -434,7 +433,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
           </DialogDescription>
         </DialogContent>
       </Dialog>
-    </div>
+    </RecordPage>
   );
 };
 

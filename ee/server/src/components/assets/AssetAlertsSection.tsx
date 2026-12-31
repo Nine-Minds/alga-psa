@@ -203,7 +203,7 @@ export function AssetAlertsSection({ asset, className = '' }: AssetAlertsSection
       <div
         role="button"
         tabIndex={0}
-        className="w-full flex items-center justify-between p-4 text-left hover:bg-gray-50 cursor-pointer"
+        className="w-full flex items-center justify-between p-card text-left hover:bg-gray-50 cursor-pointer"
         onClick={() => setIsExpanded(!isExpanded)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
@@ -212,7 +212,7 @@ export function AssetAlertsSection({ asset, className = '' }: AssetAlertsSection
           }
         }}
       >
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <AlertTriangle className={`h-5 w-5 ${hasAlerts ? 'text-amber-500' : 'text-gray-400'}`} />
           <span className="font-medium">{t('alerts.activeAlerts')}</span>
           {hasAlerts && (
@@ -221,7 +221,7 @@ export function AssetAlertsSection({ asset, className = '' }: AssetAlertsSection
             </span>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Button
             id="refresh-alerts-btn"
             variant="ghost"
@@ -246,22 +246,22 @@ export function AssetAlertsSection({ asset, className = '' }: AssetAlertsSection
       {isExpanded && (
         <div className="border-t border-gray-200">
           {isLoading && alerts.length === 0 ? (
-            <div className="p-4 text-center text-gray-500">
-              <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2" />
+            <div className="p-empty text-center text-gray-500">
+              <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-head" />
               {t('alerts.loading', { defaultValue: 'Loading alerts...' })}
             </div>
           ) : !hasAlerts ? (
-            <div className="p-4 text-center text-gray-500">
-              <Check className="h-5 w-5 mx-auto mb-2 text-green-500" />
+            <div className="p-empty text-center text-gray-500">
+              <Check className="h-5 w-5 mx-auto mb-head text-green-500" />
               {t('alerts.empty', { defaultValue: 'No active alerts' })}
             </div>
           ) : (
             <div className="divide-y divide-gray-100">
               {activeAlerts.map((alert) => (
-                <div key={alert.alert_id} className="p-4">
-                  <div className="flex items-start justify-between gap-3">
+                <div key={alert.alert_id} className="p-card">
+                  <div className="flex items-start justify-between gap-toolbar">
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1">
+                      <div className="flex items-center gap-toolbar mb-fact">
                         <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded border ${getSeverityClasses(alert.severity)}`}>
                           {getSeverityLabel(alert.severity, t)}
                         </span>
@@ -281,11 +281,11 @@ export function AssetAlertsSection({ asset, className = '' }: AssetAlertsSection
                         {getActivityTypeLabel(alert.activity_type, t)}
                       </p>
                       {alert.message && (
-                        <p className="text-sm text-gray-600 mt-1 line-clamp-2">
+                        <p className="text-sm text-gray-600 mt-fact line-clamp-2">
                           {alert.message}
                         </p>
                       )}
-                      <p className="text-xs text-gray-400 mt-1">
+                      <p className="text-xs text-gray-400 mt-fact">
                         {formatRelativeTime(alert.triggered_at, t, formatDate)}
                       </p>
                     </div>

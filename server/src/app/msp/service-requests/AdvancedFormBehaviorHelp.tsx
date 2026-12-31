@@ -30,7 +30,7 @@ export function AdvancedFormBehaviorHelp() {
   return (
     <div
       id="service-request-form-behavior-help"
-      className="space-y-3 text-xs text-[rgb(var(--color-text-700))]"
+      className="space-y-block text-xs text-[rgb(var(--color-text-700))]"
     >
       <p>{t(k('whatItIs'))}</p>
 
@@ -72,23 +72,23 @@ export function AdvancedFormBehaviorHelp() {
         </ul>
       </section>
 
-      <section className="space-y-1">
+      <section className="space-y-fact">
         <div className={H}>{t(k('timingTitle'))}</div>
         <p>{t(k('timing'))}</p>
       </section>
 
-      <section className="space-y-1">
+      <section className="space-y-fact">
         <div className={H}>{t(k('editionTitle'))}</div>
         <p>{t(k('edition'))}</p>
       </section>
 
-      <section className="space-y-2">
+      <section className="space-y-head">
         <div className={H}>{t(k('examplesTitle'))}</div>
         {ADVANCED_FORM_BEHAVIOR_EXAMPLES.map((example) => {
           const json = JSON.stringify(example.config, null, 2);
           return (
-            <div key={example.id} id={`service-request-form-behavior-example-${example.id}`} className="space-y-1">
-              <div className="flex items-center justify-between gap-2">
+            <div key={example.id} id={`service-request-form-behavior-example-${example.id}`} className="space-y-fact">
+              <div className="flex items-center justify-between gap-toolbar">
                 <span>{t(k(`examples.${example.id}.title`))}</span>
                 <Button
                   id={`service-request-form-behavior-example-${example.id}-copy`}

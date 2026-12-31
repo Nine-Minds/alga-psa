@@ -19,7 +19,7 @@ export function LessonStrip({ lesson }: { lesson: IQueueLesson }) {
   return (
     <div
       id="opportunities-queue-lesson"
-      className="mb-6 flex items-center gap-3 rounded-xl border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-4 py-3.5 dark:bg-[rgb(var(--color-primary-400)/0.12)]"
+      className="mb-block flex items-center gap-toolbar rounded-xl border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-tile-x py-tile-y dark:bg-[rgb(var(--color-primary-400)/0.12)]"
     >
       <Sparkles className="h-4 w-4 flex-none text-[rgb(var(--color-primary-500))]" aria-hidden />
       <p className="flex-1 text-[13px] leading-relaxed text-[rgb(var(--color-text-700))]">

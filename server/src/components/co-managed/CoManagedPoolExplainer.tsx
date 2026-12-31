@@ -13,11 +13,11 @@ const STEPS = ['buy', 'enable', 'signIn'] as const;
 export default function CoManagedPoolExplainer() {
   const { t } = useTranslation('msp/licensing');
   return (
-    <div id="co-managed-seat-explainer" className="space-y-4">
+    <div id="co-managed-seat-explainer" className="space-y-block">
       <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">{t('coManaged.howItWorks.title')}</h3>
-      <ol className="space-y-4">
+      <ol className="space-y-block">
         {STEPS.map((step, index) => (
-          <li key={step} className="flex gap-3">
+          <li key={step} className="flex gap-toolbar">
             <span aria-hidden="true" className="flex h-7 w-7 flex-none items-center justify-center rounded-full chip-primary text-sm font-semibold">{index + 1}</span>
             <div>
               <p className="font-semibold text-[rgb(var(--color-text-900))]">{t(`coManaged.howItWorks.${step}.title`)}</p>
@@ -26,7 +26,7 @@ export default function CoManagedPoolExplainer() {
           </li>
         ))}
       </ol>
-      <p className="border-t border-[rgb(var(--color-border-100))] pt-4 text-sm text-[rgb(var(--color-text-600))]">
+      <p className="border-t border-[rgb(var(--color-border-100))] pt-block text-sm text-[rgb(var(--color-text-600))]">
         <strong className="font-semibold text-[rgb(var(--color-text-900))]">{t('coManaged.whoNeedsSeat.label')}</strong>{' '}
         {t('coManaged.whoNeedsSeat.answer')}
       </p>

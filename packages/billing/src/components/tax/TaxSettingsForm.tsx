@@ -323,7 +323,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator 
           layout="stacked" 
           text={t('clientTaxSettings.loading', { defaultValue: 'Loading tax settings...' })}
@@ -337,12 +337,12 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
   const ErrorMessage = () => {
     if (!error) return null;
     return (
-      <Alert variant="destructive" className="mb-4">
+      <Alert variant="destructive" className="mb-block">
         <AlertDescription className="flex items-start justify-between">
           <p>{error}</p>
           <button
             onClick={dismissError}
-            className="ml-4 opacity-70 hover:opacity-100"
+            className="ml-toolbar opacity-70 hover:opacity-100"
             aria-label={t('clientTaxSettings.alerts.dismissError', { defaultValue: 'Dismiss error' })}
           >
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
@@ -358,12 +358,12 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
   const SuccessMessage = () => {
     if (!successMessage) return null;
     return (
-      <Alert variant="success" className="mb-4">
+      <Alert variant="success" className="mb-block">
         <AlertDescription className="flex items-start justify-between">
           <p>{successMessage}</p>
           <button
             onClick={dismissSuccess}
-            className="ml-4 opacity-70 hover:opacity-100"
+            className="ml-toolbar opacity-70 hover:opacity-100"
             aria-label={t('clientTaxSettings.alerts.dismissSuccess', {
               defaultValue: 'Dismiss success message'
             })}
@@ -380,7 +380,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
     return (
       <div className="text-center">
         <ErrorMessage />
-        <p className="mb-4">
+        <p className="mb-block">
           {t('clientTaxSettings.noSettingsFound', {
             defaultValue: 'No tax settings found for this client.'
           })}
@@ -401,7 +401,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
  // Removed taxRateOptions as the select dropdown is removed
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-block">
       <h2 className="text-2xl font-bold">
         {t('clientTaxSettings.title', { defaultValue: 'Client tax settings' })}
       </h2>
@@ -411,7 +411,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
       {/* Tax Exempt Status Card */}
       <Card id="tax-exempt-card">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
+          <CardTitle className="flex items-center gap-toolbar">
             {isTaxExempt ? (
               <ShieldOff className="h-5 w-5 text-amber-500" />
             ) : (
@@ -425,9 +425,9 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
             })}
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-field">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <span className="text-sm font-medium">
                 {t('clientTaxSettings.taxExempt.label', { defaultValue: 'Tax exempt' })}
               </span>
@@ -437,7 +437,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
                 <Info className="h-4 w-4 text-muted-foreground cursor-help" />
               </Tooltip>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <span className="text-sm text-muted-foreground">
                 {isTaxExempt
                   ? t('clientTaxSettings.taxExempt.status.exempt', { defaultValue: 'Exempt' })
@@ -452,7 +452,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
           </div>
 
           {isTaxExempt && (
-            <div className="space-y-2">
+            <div className="space-y-label">
               <label htmlFor="tax-exemption-certificate" className="text-sm font-medium">
                 {t('clientTaxSettings.taxExempt.certificate.label', {
                   defaultValue: 'Tax exemption certificate number'
@@ -482,7 +482,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
                 <p className="font-medium">
                   {t('clientTaxSettings.taxExempt.alert.title', { defaultValue: 'Tax exempt client' })}
                 </p>
-                <p className="text-sm mt-1">
+                <p className="text-sm mt-fact">
                   {t('clientTaxSettings.taxExempt.alert.description', {
                     defaultValue: 'This client will not be charged any taxes on invoices. Make sure to keep their exemption certificate on file.'
                   })}
@@ -492,7 +492,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
           )}
 
           {hasTaxExemptChanges && (
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex justify-end gap-toolbar pt-2">
               <Button
                 id="cancel-tax-exempt-changes-button"
                 type="button"
@@ -523,7 +523,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
       </Card>
 
       {/* Existing Tax Settings Form */}
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} className="space-y-block">
         <Card id="reverse-charge-card">
           <CardHeader>
             <CardTitle>
@@ -535,10 +535,10 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
               })}
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="space-y-4">
+          <CardContent className="space-y-field">
+            <div className="space-y-block">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   <span className="text-sm font-medium">
                     {t('clientTaxSettings.advanced.reverseCharge.label', {
                       defaultValue: 'Apply reverse charge'
@@ -550,7 +550,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
                     <Info className="h-4 w-4 text-muted-foreground cursor-help" />
                   </Tooltip>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   <span className="text-sm text-muted-foreground">
                     {taxSettings.is_reverse_charge_applicable
                       ? t('common.statuses.enabled', { defaultValue: 'Enabled' })
@@ -568,9 +568,9 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
               </div>
             </div>
 
-            <div className="border-t border-gray-200 pt-6">
+            <div className="border-t border-gray-200 pt-field">
               <div className="space-y-2">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   <label htmlFor="tax-source-override" className="text-sm font-medium">
                     {t('clientTaxSettings.advanced.taxSourceOverride.label', {
                       defaultValue: 'Tax source override'

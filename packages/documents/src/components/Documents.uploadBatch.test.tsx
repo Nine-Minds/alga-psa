@@ -99,6 +99,8 @@ vi.mock('./DocumentViewer', () => ({ DocumentViewer: () => <div data-testid="vie
 vi.mock('@alga-psa/ui/components/Drawer', () => ({
   default: ({ isOpen, children }: { isOpen: boolean; children: React.ReactNode }) =>
     isOpen ? <div data-testid="drawer">{children}</div> : null,
+  DrawerHeader: ({ title, back, media, badges, actions }: any) => <div>{back}{media}{title}{badges}{actions}</div>,
+  DrawerFooter: ({ children }: any) => <div>{children}</div>,
 }));
 
 vi.mock('@alga-psa/ui/components/Button', () => ({

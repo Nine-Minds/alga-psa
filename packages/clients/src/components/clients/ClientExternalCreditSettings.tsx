@@ -79,19 +79,19 @@ const ClientExternalCreditSettings: React.FC<ClientExternalCreditSettingsProps> 
   };
 
   return (
-    <div className="mt-6">
+    <div className="mt-field">
       <div>
-        <div className="text-base mb-4 font-medium text-[rgb(var(--color-text-900))]">
+        <div className="text-base mb-block font-medium text-[rgb(var(--color-text-900))]">
           {t('clientExternalCreditSettings.title', { defaultValue: 'External credit on file' })}
         </div>
-        <div className="space-y-4">
-          <div className="flex items-center space-x-2">
+        <div className="space-y-field">
+          <div className="flex items-center space-x-toolbar">
             <Switch
               id="client-has-external-credit"
               checked={hasExternalCredit}
               onCheckedChange={handleFlagChange}
             />
-            <div className="space-y-1">
+            <div className="space-y-label">
               <Label htmlFor="client-has-external-credit">
                 {t('clientExternalCreditSettings.enable', { defaultValue: 'Customer holds credit in the accounting system' })}
               </Label>
@@ -105,11 +105,11 @@ const ClientExternalCreditSettings: React.FC<ClientExternalCreditSettingsProps> 
           </div>
 
           {hasExternalCredit && (
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="external-credit-note">
                 {t('clientExternalCreditSettings.note', { defaultValue: 'Note shown to the customer' })}
               </Label>
-              <div className="flex space-x-2 items-start">
+              <div className="flex space-x-toolbar items-start">
                 <Input
                   id="external-credit-note"
                   value={note}

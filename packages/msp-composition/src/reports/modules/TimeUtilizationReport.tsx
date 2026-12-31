@@ -78,28 +78,28 @@ export default function TimeUtilizationView({ range, onWindowLoaded }: { range: 
 
   return (
     <>
-      <div className="space-y-4">
+      <div className="space-y-block">
       <RosterScopeNote scope={report.rosterScope} t={t} />
-        <div className="grid gap-3 md:grid-cols-5">
+        <div className="grid gap-block md:grid-cols-5">
           <MetricCard label={t('reportsPage.metrics.totalHours', { defaultValue: 'Total hours' })} value={formatHours(report.summary.totalHours)} />
           <MetricCard label={t('reportsPage.metrics.billableHours', { defaultValue: 'Billable hours' })} value={formatHours(report.summary.billableHours)} />
           <MetricCard label={t('reportsPage.metrics.nonBillableHours', { defaultValue: 'Non-billable hours' })} value={formatHours(report.summary.nonBillableHours)} />
           <MetricCard label={t('reportsPage.metrics.billablePercent', { defaultValue: 'Billable %' })} value={`${report.summary.billablePercent}%`} />
           <MetricCard label={t('reportsPage.metrics.timeEntries', { defaultValue: 'Time entries' })} value={report.summary.entries} />
         </div>
-        <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
+        <div className="grid gap-block lg:grid-cols-[2fr_1fr]">
           <div className="rounded-md border border-[rgb(var(--color-border-200))]">
-            <div className="border-b border-[rgb(var(--color-border-200))] p-4">
+            <div className="border-b border-[rgb(var(--color-border-200))] p-tile">
               <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
                 {t('reportsPage.sections.timeByUser', { defaultValue: 'Time by user' })}
               </h3>
             </div>
             <div className="divide-y divide-[rgb(var(--color-border-200))]">
               {report.byUser.length === 0 ? (
-                <p className="p-4 text-sm text-[rgb(var(--color-text-500))]">{emptyText}</p>
+                <p className="p-card text-sm text-[rgb(var(--color-text-500))]">{emptyText}</p>
               ) : (
                 report.byUser.map((user) => (
-                  <div key={user.userId} className="grid gap-2 p-4 text-sm md:grid-cols-[1fr_110px_110px_80px]">
+                  <div key={user.userId} className="grid gap-2 p-card text-sm md:grid-cols-[1fr_110px_110px_80px]">
                     <span className="font-medium text-[rgb(var(--color-text-900))]">{reportPersonName(user, t)}</span>
                     <span className="text-[rgb(var(--color-text-700))]">{formatHours(user.totalHours)}</span>
                     <span className="text-[rgb(var(--color-text-700))]">{formatHours(user.billableHours)}</span>
@@ -109,7 +109,7 @@ export default function TimeUtilizationView({ range, onWindowLoaded }: { range: 
               )}
             </div>
           </div>
-          <div className="space-y-4">
+          <div className="space-y-block">
             <BucketList title={t('reportsPage.sections.billableHoursByService', { defaultValue: 'Billable hours by service' })} buckets={serviceBuckets} emptyText={emptyText} />
             <BucketList title={t('reportsPage.sections.entriesByWorkType', { defaultValue: 'Entries by work type' })} buckets={byWorkType} emptyText={emptyText} />
           </div>

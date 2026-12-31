@@ -88,7 +88,7 @@ export function AddRecurringClientsDialog({
       footer={footer}
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-field">
           <p className="text-sm text-[rgb(var(--color-text-600))]">
             {t('recurring.clients.addHelp', 'Pick a client to add it. The dialog stays open so you can add more.')}
           </p>

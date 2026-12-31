@@ -111,7 +111,7 @@ const ClientInvoicePreview: React.FC<ClientInvoicePreviewProps> = ({
 
   if (isLoading) {
     return (
-      <div className={`space-y-4 ${className}`}>
+      <div className={`space-y-block ${className}`}>
         <Skeleton className="h-[400px] w-full" />
       </div>
     );
@@ -119,7 +119,7 @@ const ClientInvoicePreview: React.FC<ClientInvoicePreviewProps> = ({
 
   if (error) {
     return (
-      <div className={`text-destructive p-4 border border-destructive/30 bg-destructive/10 rounded ${className}`}>
+      <div className={`text-destructive p-tile border border-destructive/30 bg-destructive/10 rounded ${className}`}>
         {error}
       </div>
     );
@@ -127,7 +127,7 @@ const ClientInvoicePreview: React.FC<ClientInvoicePreviewProps> = ({
 
   if (!invoiceData || !template) {
     return (
-      <div className={`text-gray-500 p-4 border border-gray-200 bg-gray-50 rounded ${className}`}>
+      <div className={`text-gray-500 p-tile border border-gray-200 bg-gray-50 rounded ${className}`}>
         {t('billing.invoicePreview.unavailable', { defaultValue: 'Unable to display invoice preview.' })}
       </div>
     );

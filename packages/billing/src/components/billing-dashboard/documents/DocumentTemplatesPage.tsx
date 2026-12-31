@@ -233,7 +233,7 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
       dataIndex: 'name',
       kind: 'name',
       render: (value: string | null | undefined, record: DocumentTemplateListItem) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           {record.source === 'standard' ? (
             <>
               <FileTextIcon className="w-4 h-4 shrink-0" /> {t('documentTemplates.values.nameWithStandardSuffix', {
@@ -299,7 +299,7 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
             <Button
               id="document-template-actions-menu"
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">{t('templates.actions.openMenu', { defaultValue: 'Open menu' })}</span>

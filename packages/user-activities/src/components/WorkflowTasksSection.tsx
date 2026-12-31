@@ -61,7 +61,7 @@ export function WorkflowTasksSection({ limit = 5, onViewAll, filters, targetUser
     <Card id="workflow-tasks-activities-card" className="col-span-1 md:col-span-2">
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <CardTitle>{t('sections.workflowTasks.title', { defaultValue: 'Workflow tasks' })}</CardTitle>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Button
             id="refresh-workflow-tasks-button"
             variant="outline"
@@ -96,7 +96,7 @@ export function WorkflowTasksSection({ limit = 5, onViewAll, filters, targetUser
             <p className="text-gray-500">{t('sections.workflowTasks.states.empty', { defaultValue: 'No workflow task activities found' })}</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-block">
             {activities.map(activity => (
               <WorkflowTaskCard
                 key={activity.id}

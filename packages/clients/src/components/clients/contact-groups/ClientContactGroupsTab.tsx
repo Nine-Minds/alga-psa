@@ -151,8 +151,8 @@ export default function ClientContactGroupsTab({ clientId, revision = 0, onChang
   ) : null;
 
   return (
-    <div id="client-contact-groups" className="space-y-4">
-      <div className="flex items-start justify-between gap-4">
+    <div id="client-contact-groups" className="space-y-block">
+      <div className="flex items-start justify-between gap-block">
         <div>
           <h3 className="text-lg font-semibold">{t('clientDetails.contactGroups.title')}</h3>
           <p className="text-sm text-muted-foreground">{t('clientDetails.contactGroups.description')}</p>
@@ -179,9 +179,9 @@ export default function ClientContactGroupsTab({ clientId, revision = 0, onChang
       {groups?.map((group) => {
         const isExpanded = expandedIds.includes(group.group_id);
         return (
-          <div key={group.group_id} className="space-y-3 rounded-lg border border-[rgb(var(--color-border-200))] p-4">
-            <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0 space-y-1">
+          <div key={group.group_id} className="space-y-field rounded-lg border border-[rgb(var(--color-border-200))] p-tile">
+            <div className="flex items-start justify-between gap-block">
+              <div className="min-w-0 space-y-fact">
                 <div className="flex items-center gap-1">
                   <p className="font-medium">{group.name}</p>
                   {defaultStar(group)}
@@ -210,7 +210,7 @@ export default function ClientContactGroupsTab({ clientId, revision = 0, onChang
                   })}
                 </p>
               </div>
-              <div className="flex shrink-0 gap-2">
+              <div className="flex shrink-0 gap-toolbar">
                 <Button id={`client-contact-groups-tickets-${group.group_id}`} variant="ghost" size="sm" asChild>
                   <Link href={contactGroupTicketsHref(group.group_id)}>
                     {t('clientDetails.contactGroups.viewTickets')}

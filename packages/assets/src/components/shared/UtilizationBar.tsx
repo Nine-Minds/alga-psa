@@ -44,7 +44,7 @@ export const UtilizationBar: React.FC<UtilizationBarProps> = ({
   const content = (
     <div className="w-full">
       {showLabel && (
-        <div className="flex justify-between items-center mb-1">
+        <div className="flex justify-between items-center mb-fact">
           <span className="text-xs text-gray-500">{label}</span>
           <span className="text-xs font-medium text-gray-700">{Math.round(value)}%</span>
         </div>

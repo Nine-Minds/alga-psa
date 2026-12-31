@@ -235,7 +235,7 @@ export function MeetingAttendeesPicker({
         })}
       >
         <FormFieldBoundary>
-          <div className="space-y-3">
+          <div className="space-y-field">
             <Tabs value={mode} onValueChange={(value) => { setMode(value as AddMode); setError(''); }}>
               <TabsList className="gap-0">
                 <TabsTrigger value="contact" className="px-3 py-1 text-sm">
@@ -249,7 +249,7 @@ export function MeetingAttendeesPicker({
                 </TabsTrigger>
               </TabsList>
 
-              <div className="mt-2">
+              <div className="mt-head">
                 {mode === 'contact' && (
                   <MultiContactPicker
                     id={`${id}-contact-picker`}
@@ -273,7 +273,7 @@ export function MeetingAttendeesPicker({
                 )}
 
                 {mode === 'email' && (
-                  <div className="flex items-start gap-2">
+                  <div className="flex items-start gap-toolbar">
                     <Input
                       id={`${id}-custom-email-input`}
                       type="email"
@@ -310,11 +310,11 @@ export function MeetingAttendeesPicker({
                 {t('interactions.quickAdd.teams.attendees.empty', { defaultValue: 'No attendees added yet.' })}
               </p>
             ) : (
-              <div className="space-y-1">
+              <div className="space-y-fact">
                 {displayRows.map((row) => {
                   const badge = badgeFor(row.source);
                   return (
-                    <div key={row.key} className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-[rgb(var(--color-border-50))]">
+                    <div key={row.key} className="flex items-center gap-toolbar rounded-md px-2 py-1.5 hover:bg-[rgb(var(--color-border-50))]">
                       {renderAvatar(row)}
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">

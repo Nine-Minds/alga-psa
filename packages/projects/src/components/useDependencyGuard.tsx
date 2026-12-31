@@ -98,7 +98,7 @@ export function useDependencyGuard(input: DependencyGuardInput): {
         }
         message={
           <div className="space-y-2">
-            <ul className="list-disc space-y-1 pl-5">
+            <ul className="list-disc space-y-fact pl-5">
               {listed.map((warning, index) => (
                 <li key={index}>{describe(warning)}</li>
               ))}

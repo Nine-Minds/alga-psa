@@ -323,7 +323,7 @@ export function ClientBillingProfileSettings({
           ...options,
         ]}
       />
-      {hint ? <p className="mt-1 text-xs text-gray-500">{hint}</p> : null}
+      {hint ? <p className="mt-help text-xs text-gray-500">{hint}</p> : null}
     </div>
   );
 
@@ -351,8 +351,8 @@ export function ClientBillingProfileSettings({
     : t('clientBillingProfileSettings.noCardOnFile', { defaultValue: 'No card on file' });
 
   return (
-    <div className="space-y-4 rounded-md border border-gray-200 p-4">
-      <div className="flex items-start justify-between gap-4">
+    <div className="space-y-field rounded-md border border-gray-200 p-tile">
+      <div className="flex items-start justify-between gap-field">
         <div>
           <Label htmlFor="profile-bills-separately">
             {t('clientBillingProfileSettings.billsSeparately', {
@@ -373,7 +373,7 @@ export function ClientBillingProfileSettings({
         />
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-block md:grid-cols-2">
         {textField(
           'bill_to_name',
           t('clientBillingProfileSettings.billToName', { defaultValue: 'Bill-to name' }),
@@ -468,7 +468,7 @@ export function ClientBillingProfileSettings({
       </div>
 
       {copyRecipients && (
-        <div className="space-y-3">
+        <div className="space-y-field">
           {!noCopies && (
             <InvoiceCopyRecipientsField
               id={`profile-invoice-copies-${billingProfileId}`}
@@ -487,7 +487,7 @@ export function ClientBillingProfileSettings({
               })}
             />
           )}
-          <div className="flex items-start gap-2">
+          <div className="flex items-start gap-toolbar">
             <Switch
               id="profile-no-invoice-copies"
               checked={noCopies}
@@ -531,8 +531,8 @@ export function ClientBillingProfileSettings({
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between gap-field">
+        <div className="flex items-center gap-toolbar">
           <Switch
             id="profile-tax-exempt"
             checked={draft.is_tax_exempt === true}
@@ -574,7 +574,7 @@ export function ClientBillingProfileSettings({
         title={t('clientBillingSchedule.impact.title', { defaultValue: 'Review before you apply' })}
         confirmLabel={t('clientBillingSchedule.confirmSave', { defaultValue: 'Confirm & save' })}
         message={cadenceImpact ? (
-          <ul className="list-disc space-y-1 pl-5">
+          <ul className="list-disc space-y-fact pl-5">
             <LineCycleChangeItems change={cadenceImpact} />
             <li>
               {t('clientBillingSchedule.impact.billedPreserved', {

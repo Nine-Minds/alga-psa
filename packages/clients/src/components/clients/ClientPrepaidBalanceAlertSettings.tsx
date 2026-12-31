@@ -383,12 +383,12 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
 
   if (!settingsLoadedForClient) {
     return (
-      <div className="mt-6">
+      <div className="mt-block">
         <div>
-          <div className="text-base mb-4 font-medium text-[rgb(var(--color-text-900))]">
+          <div className="text-base mb-block font-medium text-[rgb(var(--color-text-900))]">
             {t('clientPrepaidBalanceAlertSettings.title', { defaultValue: 'Prepaid balance alerts' })}
           </div>
-          <div className="space-y-4">
+          <div className="space-y-field">
             <p className="text-sm text-muted-foreground">
               {t('clientPrepaidBalanceAlertSettings.scheduleHelp', {
                 defaultValue: 'Checks run daily at 09:00 UTC. Saving does not send anything immediately.',
@@ -415,12 +415,12 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
   }
 
   return (
-    <div className="mt-6">
+    <div className="mt-field">
       <div>
-        <div className="text-base mb-4 font-medium text-[rgb(var(--color-text-900))]">
+        <div className="text-base mb-block font-medium text-[rgb(var(--color-text-900))]">
           {t('clientPrepaidBalanceAlertSettings.title', { defaultValue: 'Prepaid balance alerts' })}
         </div>
-        <div className="space-y-4">
+        <div className="space-y-field">
           <p className="text-sm text-muted-foreground">
             {t('clientPrepaidBalanceAlertSettings.scheduleHelp', {
               defaultValue: 'Checks run daily at 09:00 UTC. Saving does not send anything immediately.',
@@ -428,7 +428,7 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
           </p>
 
           {/* Credit alert controls */}
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center space-x-toolbar">
             <Switch
               id="enable-prepaid-credit-alert"
               checked={creditEnabled}
@@ -437,7 +437,7 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
                 setFieldErrors((prev) => ({ ...prev, credit: undefined }));
               }}
             />
-            <div className="space-y-1">
+            <div className="space-y-label">
               <Label htmlFor="enable-prepaid-credit-alert">
                 {t('clientPrepaidBalanceAlertSettings.creditSwitch', { defaultValue: 'Prepaid credit alerts' })}
               </Label>
@@ -450,8 +450,8 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
           </div>
 
           {creditEnabled && (
-            <div className="ml-8 space-y-3">
-              <div className="space-y-2">
+            <div className="ml-8 space-y-field">
+              <div className="space-y-label">
                 <Label htmlFor="prepaid-credit-threshold">
                   {t('clientPrepaidBalanceAlertSettings.creditThreshold', { defaultValue: 'Credit threshold' })}
                 </Label>
@@ -479,7 +479,7 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
                   </p>
                 )}
               </div>
-              <div className="space-y-2">
+              <div className="space-y-field">
                 <CurrencyPicker
                   id="prepaid-credit-currency"
                   label={t('clientPrepaidBalanceAlertSettings.creditCurrency', { defaultValue: 'Currency' })}
@@ -491,7 +491,7 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
           )}
 
           {/* Bucket alert controls */}
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center space-x-toolbar">
             <Switch
               id="enable-prepaid-bucket-alert"
               checked={bucketEnabled}
@@ -500,7 +500,7 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
                 setFieldErrors((prev) => ({ ...prev, bucket: undefined }));
               }}
             />
-            <div className="space-y-1">
+            <div className="space-y-label">
               <Label htmlFor="enable-prepaid-bucket-alert">
                 {t('clientPrepaidBalanceAlertSettings.bucketSwitch', { defaultValue: 'Bucket usage alerts' })}
               </Label>
@@ -513,7 +513,7 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
           </div>
 
           {bucketEnabled && (
-            <div className="ml-8 space-y-2">
+            <div className="ml-8 space-y-label">
               <Label htmlFor="prepaid-bucket-percent">
                 {t('clientPrepaidBalanceAlertSettings.bucketPercent', { defaultValue: 'Consumption threshold (%)' })}
               </Label>
@@ -546,7 +546,7 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
 
           {/* Replenishment action controls share the alert episode and scan. */}
           {anyAlertEnabled && (
-            <div className="ml-8 space-y-3 rounded-md border p-3">
+            <div className="ml-8 space-y-field rounded-md border p-tile">
               <CustomSelect
                 id="prepaid-replenishment-tier"
                 label={t('clientPrepaidBalanceAlertSettings.replenishmentTier', { defaultValue: 'When an alert fires' })}
@@ -561,7 +561,7 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
               {replenishmentTier !== 'notify' && (
                 <>
                   {creditEnabled && (
-                    <div className="space-y-2">
+                    <div className="space-y-label">
                     <Label htmlFor="prepaid-replenishment-amount">
                       {t('clientPrepaidBalanceAlertSettings.replenishmentAmount', { defaultValue: 'Credit top-up amount' })}
                     </Label>
@@ -581,7 +581,7 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
                     </div>
                   )}
                   {bucketEnabled && (
-                    <div className="space-y-2">
+                    <div className="space-y-label">
                       <Label htmlFor="prepaid-bucket-replenishment-minutes">
                         {t('clientPrepaidBalanceAlertSettings.replenishmentMinutes', { defaultValue: 'Bucket top-up minutes' })}
                       </Label>
@@ -595,7 +595,7 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
                       />
                     </div>
                   )}
-                  <div className="space-y-2">
+                  <div className="space-y-label">
                     <Label htmlFor="prepaid-replenishment-horizon">
                       {t('clientPrepaidBalanceAlertSettings.replenishmentHorizon', { defaultValue: 'Skip top-ups within this many days of contract end' })}
                     </Label>
@@ -615,7 +615,7 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
           )}
 
           {bucketEnabled && contractOverrides.length > 0 && (
-            <div className="ml-8 space-y-3 rounded-md border p-3">
+            <div className="ml-8 space-y-field rounded-md border p-tile">
               <div className="text-sm font-medium">
                 {t('clientPrepaidBalanceAlertSettings.contractOverrideTitle', { defaultValue: 'Contract replenishment override' })}
               </div>
@@ -664,14 +664,14 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
           )}
 
           {/* Client routing opt-in */}
-          <div className={anyAlertEnabled ? 'flex items-center space-x-2' : 'flex items-center space-x-2 opacity-50 pointer-events-none'}>
+          <div className={anyAlertEnabled ? 'flex items-center space-x-toolbar' : 'flex items-center space-x-toolbar opacity-50 pointer-events-none'}>
             <Switch
               id="prepaid-alert-notify-client"
               checked={notifyClient && anyAlertEnabled}
               onCheckedChange={setNotifyClient}
               disabled={!anyAlertEnabled}
             />
-            <div className="space-y-1">
+            <div className="space-y-label">
               <Label htmlFor="prepaid-alert-notify-client">
                 {t('clientPrepaidBalanceAlertSettings.notifyClient', { defaultValue: 'Also email the client billing recipient' })}
               </Label>

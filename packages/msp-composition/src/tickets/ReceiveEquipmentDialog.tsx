@@ -8,7 +8,7 @@ import type { Asset } from '@alga-psa/types';
 import { Alert } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -249,7 +249,7 @@ export function ReceiveEquipmentDialog({ ticket }: { ticket: ReceiveEquipmentTic
             </div>
           </Alert>
         ) : null}
-        <div className="flex gap-2">
+        <div className="flex gap-toolbar">
           <Button
             id={`${id}-mode-existing`}
             type="button"
@@ -271,12 +271,12 @@ export function ReceiveEquipmentDialog({ ticket }: { ticket: ReceiveEquipmentTic
         </div>
 
         {mode === 'existing' ? (
-          <div className="space-y-2">
+          <div className="space-y-field">
             <div>
               <Label htmlFor={`${id}-search`}>{t('custody.receiveEquipment.search', { defaultValue: 'Search client assets' })}</Label>
               <SearchInput id={`${id}-search`} value={search} onChange={(e) => setSearch(e.target.value)}
                 onClear={() => setSearch('')}
-                className="w-full h-9 text-sm"
+                className="w-full text-sm"
               />
             </div>
             <div>
@@ -293,7 +293,7 @@ export function ReceiveEquipmentDialog({ ticket }: { ticket: ReceiveEquipmentTic
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-field sm:grid-cols-2">
             {(
               [
                 ['name', t('custody.receiveEquipment.fields.name', { defaultValue: 'Name' })],
@@ -352,7 +352,7 @@ export function ReceiveEquipmentDialog({ ticket }: { ticket: ReceiveEquipmentTic
         className="max-w-md"
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-block">
             <p className="text-sm">
               {t('custody.receiveEquipment.doneBody', {
                 defaultValue: '{{name}} ({{tag}}) is now in MSP custody.',
@@ -360,7 +360,7 @@ export function ReceiveEquipmentDialog({ ticket }: { ticket: ReceiveEquipmentTic
                 tag: result?.asset.asset_tag ?? '',
               })}
             </p>
-            <div className="flex flex-wrap justify-end gap-2">
+            <DialogFooter>
               <Button id={`${id}-print-label`} type="button" variant="outline" onClick={() => setPrintOpen(true)}>
                 {t('custody.receiveEquipment.printLabel', { defaultValue: 'Print asset label' })}
               </Button>
@@ -375,7 +375,7 @@ export function ReceiveEquipmentDialog({ ticket }: { ticket: ReceiveEquipmentTic
               <Button id={`${id}-close`} type="button" onClick={() => setIsOpen(false)}>
                 {t('custody.receiveEquipment.close', { defaultValue: 'Close' })}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         </DialogContent>
       </Dialog>

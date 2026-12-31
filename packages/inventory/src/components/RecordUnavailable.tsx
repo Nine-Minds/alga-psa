@@ -11,7 +11,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 export function RecordUnavailable({ id = 'record-unavailable' }: { id?: string }) {
   const { t } = useTranslation('features/inventory');
   return (
-    <p id={id} className="p-4 text-sm text-gray-600" role="alert">
+    <p id={id} className="p-card text-sm text-gray-600" role="alert">
       {t('common.recordUnavailable', "Not found, or you don't have access")}
     </p>
   );

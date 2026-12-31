@@ -14,6 +14,7 @@ import type { SupportedLocale } from '@alga-psa/core/i18n/config';
 import { QuoteDocumentView, type QuoteDocumentItem, type QuoteDocumentLocation, type QuoteDocumentQuote } from './QuoteDocumentView';
 import { computePublicQuotePreview } from './publicQuotePreview';
 import QuoteLinkDecisionPanel, { type QuoteLinkAgreement, type QuoteLinkCommittedSnapshot, type QuoteLinkSettledOutcome } from './QuoteLinkDecisionPanel';
+import { PublicPage } from '@alga-psa/ui/components/PublicPage';
 
 export type PublicQuoteReviewItem = Omit<QuoteDocumentItem, 'quote_item_id' | 'location_id' | 'publicRef' | 'locationRef'> & {
   publicRef: string;
@@ -141,9 +142,9 @@ function Inner({ quote, items, locations, images, branding, pdfHref, decidedNoti
   );
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 px-4 py-8">
+    <PublicPage width="text" align="top">
       {(branding.name || branding.logoUrl) && (
-        <div className="flex items-center gap-3" data-testid="public-quote-branding">
+        <div className="flex items-center gap-block" data-testid="public-quote-branding">
           {branding.logoUrl && (
             <img src={branding.logoUrl} alt={branding.name ?? ''} className="h-10 w-auto" />
           )}
@@ -169,7 +170,7 @@ function Inner({ quote, items, locations, images, branding, pdfHref, decidedNoti
           noticeText ? (
             <div
               id="public-quote-notice"
-              className="rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm"
+              className="rounded-lg border border-border bg-muted/40 px-tile-x py-tile-y text-sm"
             >
               {noticeText}
             </div>
@@ -190,7 +191,7 @@ function Inner({ quote, items, locations, images, branding, pdfHref, decidedNoti
           ) : null
         }
       />
-    </div>
+    </PublicPage>
   );
 }
 

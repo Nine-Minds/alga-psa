@@ -4,7 +4,7 @@ import { Card } from "@alga-psa/ui/components/Card";
 import { Badge } from "@alga-psa/ui/components/Badge";
 import { Table } from "@alga-psa/ui/components/Table";
 import { Button } from "@alga-psa/ui/components/Button";
-import { Dialog, DialogContent } from "@alga-psa/ui/components/Dialog";
+import { Dialog, DialogContent, DialogFooter } from "@alga-psa/ui/components/Dialog";
 import { useState, useEffect } from 'react';
 import {
   getActiveServices,
@@ -130,22 +130,22 @@ export default function ServicesSection() {
   };
 
   if (isLoading) {
-    return <div className="text-center py-8">{tAccountServices('loading', 'Loading services...')}</div>;
+    return <div className="text-center py-empty">{tAccountServices('loading', 'Loading services...')}</div>;
   }
 
   if (error) {
     return (
-      <div className="text-center py-8 text-red-500">
+      <div className="text-center py-empty text-red-500">
         {error}
       </div>
     );
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-block">
       {/* Active Services */}
       <section>
-        <h3 className="text-lg font-medium mb-4">{tAccountServices('activeTitle', 'Active services')}</h3>
+        <h3 className="text-lg font-medium mb-head">{tAccountServices('activeTitle', 'Active services')}</h3>
         <Table>
           <thead>
             <tr>
@@ -160,7 +160,7 @@ export default function ServicesSection() {
           <tbody>
             {services.length === 0 ? (
               <tr>
-                <td colSpan={6} className="text-center py-4 text-gray-500">
+                <td colSpan={6} className="text-center py-list-row text-gray-500">
                   {tAccountServices('empty', 'No active services found')}
                 </td>
               </tr>
@@ -213,7 +213,7 @@ export default function ServicesSection() {
         setActionError('');
       }}>
         <DialogContent>
-          <div className="space-y-6">
+          <div className="space-y-block">
             <h3 className="text-lg font-medium">
               {tAccountServices('manageTitle', {
                 defaultValue: 'Manage {{service}}',
@@ -222,7 +222,7 @@ export default function ServicesSection() {
             </h3>
 
             <div>
-              <h4 className="text-sm font-medium mb-2">{tAccountServices('currentContractLine', 'Current contract line')}</h4>
+              <h4 className="text-sm font-medium mb-title">{tAccountServices('currentContractLine', 'Current contract line')}</h4>
               <div className="text-sm text-gray-600">
                 {selectedService && billingLabel(selectedService)}
                 {selectedService?.rate && (
@@ -232,15 +232,15 @@ export default function ServicesSection() {
             </div>
 
             <div>
-              <h4 className="text-sm font-medium mb-4">{tAccountServices('availableContractLines', 'Available contract lines')}</h4>
-              <div className="space-y-4">
+              <h4 className="text-sm font-medium mb-head">{tAccountServices('availableContractLines', 'Available contract lines')}</h4>
+              <div className="space-y-block">
                 {availableContractLines.map((contractLine): React.JSX.Element => (
-                  <Card key={contractLine.id} className="p-4">
+                  <Card key={contractLine.id} className="p-card">
                     <div className="flex justify-between items-start">
                       <div>
                         <h5 className="font-medium">{contractLine.name}</h5>
-                        <p className="text-sm text-gray-600 mt-1">{contractLine.description}</p>
-                        <div className="mt-2">
+                        <p className="text-sm text-gray-600 mt-title">{contractLine.description}</p>
+                        <div className="mt-fact">
                           <span className="text-sm font-medium">{contractLine.rate.displayAmount}</span>
                         </div>
                       </div>
@@ -275,7 +275,7 @@ export default function ServicesSection() {
               <p className="text-sm text-red-500">{actionError}</p>
             )}
 
-            <div className="flex justify-end">
+            <DialogFooter>
               <Button
                 id="close-service-dialog-button"
                 variant="ghost"
@@ -289,19 +289,19 @@ export default function ServicesSection() {
               >
                 {tCommon('common.close', 'Close')}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         </DialogContent>
       </Dialog>
 
       {/* Available Services */}
       <section>
-        <h3 className="text-lg font-medium mb-4">{tAccountServices('catalog.title', 'Available services')}</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          <Card className="p-6 hover:shadow-lg transition-shadow duration-200">
+        <h3 className="text-lg font-medium mb-head">{tAccountServices('catalog.title', 'Available services')}</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-block">
+          <Card className="p-card hover:shadow-lg transition-shadow duration-200">
             <div className="flex flex-col h-full">
-              <h4 className="text-lg font-medium mb-2">{tAccountServices('catalog.managedIt.title', 'Managed IT support')}</h4>
-              <p className="text-sm text-gray-600 mb-4 flex-grow">
+              <h4 className="text-lg font-medium mb-title">{tAccountServices('catalog.managedIt.title', 'Managed IT support')}</h4>
+              <p className="text-sm text-gray-600 mb-block flex-grow">
                 {tAccountServices('catalog.managedIt.description', '24/7 IT support and monitoring for your business. Includes proactive maintenance, security updates, and dedicated technical support.')}
               </p>
               <div className="flex justify-between items-center mt-auto">
@@ -317,10 +317,10 @@ export default function ServicesSection() {
             </div>
           </Card>
 
-          <Card className="p-6 hover:shadow-lg transition-shadow duration-200">
+          <Card className="p-card hover:shadow-lg transition-shadow duration-200">
             <div className="flex flex-col h-full">
-              <h4 className="text-lg font-medium mb-2">{tAccountServices('catalog.cloudBackup.title', 'Cloud backup')}</h4>
-              <p className="text-sm text-gray-600 mb-4 flex-grow">
+              <h4 className="text-lg font-medium mb-title">{tAccountServices('catalog.cloudBackup.title', 'Cloud backup')}</h4>
+              <p className="text-sm text-gray-600 mb-block flex-grow">
                 {tAccountServices('catalog.cloudBackup.description', 'Secure cloud backup and disaster recovery solutions. Automated backups, quick recovery options, and data encryption included.')}
               </p>
               <div className="flex justify-between items-center mt-auto">
@@ -336,10 +336,10 @@ export default function ServicesSection() {
             </div>
           </Card>
 
-          <Card className="p-6 hover:shadow-lg transition-shadow duration-200">
+          <Card className="p-card hover:shadow-lg transition-shadow duration-200">
             <div className="flex flex-col h-full">
-              <h4 className="text-lg font-medium mb-2">{tAccountServices('catalog.cybersecurity.title', 'Cybersecurity')}</h4>
-              <p className="text-sm text-gray-600 mb-4 flex-grow">
+              <h4 className="text-lg font-medium mb-title">{tAccountServices('catalog.cybersecurity.title', 'Cybersecurity')}</h4>
+              <p className="text-sm text-gray-600 mb-block flex-grow">
                 {tAccountServices('catalog.cybersecurity.description', 'Advanced security monitoring and threat prevention. Includes firewall management, endpoint protection, and regular security assessments.')}
               </p>
               <div className="flex justify-between items-center mt-auto">

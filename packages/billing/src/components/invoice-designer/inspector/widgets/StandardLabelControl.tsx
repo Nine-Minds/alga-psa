@@ -44,7 +44,7 @@ export const StandardLabelControl: React.FC<Props> = ({ domId, translation, onUs
   if (translation) {
     return (
       <div
-        className="mt-1 flex items-center justify-between gap-2 rounded border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-900/30 px-2 py-1 text-[11px] text-sky-700 dark:text-sky-300"
+        className="mt-1 flex items-center justify-between gap-toolbar rounded border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-900/30 px-2 py-1 text-[11px] text-sky-700 dark:text-sky-300"
         data-automation-id={`${domId}-translated`}
       >
         <span className="inline-flex items-center gap-1">
@@ -112,7 +112,7 @@ export const StandardLabelControl: React.FC<Props> = ({ domId, translation, onUs
               role="option"
               aria-selected={false}
               id={`${domId}-option-${label.i18nKey.replace(/[^a-zA-Z0-9]+/g, '-')}`}
-              className="flex w-full items-baseline justify-between gap-2 rounded px-1.5 py-1 text-left text-xs hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="flex w-full items-baseline justify-between gap-toolbar rounded px-1.5 py-1 text-left text-xs hover:bg-slate-100 dark:hover:bg-slate-800"
               onClick={() => {
                 setIsPicking(false);
                 setQuery('');

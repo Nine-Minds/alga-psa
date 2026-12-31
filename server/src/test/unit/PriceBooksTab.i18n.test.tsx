@@ -37,6 +37,7 @@ function lookupTranslation(locale: keyof typeof ALL_LOCALES, key: string, option
 
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  DialogFooter: ({ children }: any) => <div>{children}</div>,
   Dialog: ({ isOpen, title, children }: any) => isOpen ? <div><h2>{title}</h2>{children}</div> : null,
 }));
 vi.mock('@alga-psa/ui/components/Button', () => ({

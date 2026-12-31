@@ -530,7 +530,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
               <Button
                 id={`finalized-row-actions-${record.invoice_id}`}
                 variant="ghost"
-                className="h-8 w-8 p-0"
+                className="h-control w-control p-0"
                 aria-label={t('common.actions.openMenu', { defaultValue: 'Open menu' })}
               >
                 <MoreVertical className="h-4 w-4" />
@@ -550,7 +550,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
                     }));
                   }
                 }}
-                className="flex items-center gap-2"
+                className="flex items-center gap-toolbar"
               >
                 <Download className="h-4 w-4" />
                 {t('finalizedTab.actions.downloadPdf', { defaultValue: 'Download PDF' })}
@@ -560,7 +560,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
                   setEmailDialogInvoiceIds([record.invoice_id]);
                   setEmailDialogOpen(true);
                 }}
-                className="flex items-center gap-2"
+                className="flex items-center gap-toolbar"
               >
                 <Mail className="h-4 w-4" />
                 {t('finalizedTab.actions.sendEmail', { defaultValue: 'Send email' })}
@@ -569,7 +569,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
                 <DropdownMenuItem
                   id={`finalized-record-payment-${record.invoice_id}`}
                   onClick={() => openRecordPaymentDialog(record)}
-                  className="flex items-center gap-2"
+                  className="flex items-center gap-toolbar"
                 >
                   <Banknote className="h-4 w-4" />
                   {t('finalizedTab.actions.recordPayment', { defaultValue: 'Record payment' })}
@@ -578,7 +578,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
               <DropdownMenuItem
                 id={`finalized-view-payments-${record.invoice_id}`}
                 onClick={() => openPaymentsDialog(record)}
-                className="flex items-center gap-2"
+                className="flex items-center gap-toolbar"
               >
                 <Receipt className="h-4 w-4" />
                 {t('finalizedTab.actions.viewPayments', { defaultValue: 'Payments' })}
@@ -598,7 +598,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
                     setError(getErrorMessage(error));
                   }
                 }}
-                className="flex items-center gap-2"
+                className="flex items-center gap-toolbar"
               >
                 <RotateCcw className="h-4 w-4" />
                 {t('finalizedTab.actions.unfinalize', { defaultValue: 'Unfinalize' })}
@@ -611,7 +611,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-block">
       <ListFilterToolbar controller={list} />
 
       <BulkActionBar
@@ -647,7 +647,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
       />
 
       {error && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className="mb-block">
           <AlertDescription>
             {error}
             {explainBlockUsage && (
@@ -668,7 +668,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
 
       {isLoading ? (
         <Card>
-          <div className="p-12 flex items-center justify-center">
+          <div className="p-empty flex items-center justify-center">
             <LoadingIndicator
               text={t('finalizedTab.loading', { defaultValue: 'Loading invoices...' })}
               spinnerProps={{ size: 'md' }}
@@ -679,17 +679,17 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
         </Card>
       ) : filteredInvoices.length === 0 ? (
         <Card>
-          <div className="p-12 text-center">
-            <CheckCircle className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-            <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))] mb-2">
+          <div className="p-empty text-center">
+            <CheckCircle className="h-12 w-12 mx-auto mb-head text-muted-foreground" />
+            <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))] mb-title">
               {t('finalizedTab.empty.title', { defaultValue: 'No finalized invoices' })}
             </h3>
-            <p className="text-muted-foreground mb-4">
+            <p className="text-muted-foreground mb-block">
               {t('finalizedTab.empty.description', {
                 defaultValue: "Finalize draft invoices to see them here.",
               })}
             </p>
-            <Button id="finalized-empty-view-drafts" onClick={() => router.push('/msp/billing?tab=invoicing&subtab=drafts')} className="flex items-center gap-2">
+            <Button id="finalized-empty-view-drafts" onClick={() => router.push('/msp/billing?tab=invoicing&subtab=drafts')} className="flex items-center gap-toolbar">
               {t('finalizedTab.empty.viewDrafts', { defaultValue: 'View drafts' })}
               <ArrowRight className="h-4 w-4" />
             </Button>

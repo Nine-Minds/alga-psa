@@ -385,7 +385,7 @@ const ContactPhoneRow: React.FC<ContactPhoneRowProps> = ({
       className="p-tile"
       data-testid={`${id}-row-${index}`}
     >
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+      <div className="grid gap-block lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
         <div>
           <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">
             {t('contactPhoneNumbersEditor.row.title', {
@@ -403,7 +403,7 @@ const ContactPhoneRow: React.FC<ContactPhoneRowProps> = ({
               })}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+        <div className="flex flex-wrap items-center gap-toolbar lg:justify-end">
           {showReorderControls && (
             <RadioGroup
               id={`${id}-default-${index}`}
@@ -493,7 +493,7 @@ const ContactPhoneRow: React.FC<ContactPhoneRowProps> = ({
           />
           <FieldWarnings warnings={phoneWarnings} />
         </div>
-        <div className="space-y-1">
+        <div className="space-y-label">
           <Label
             htmlFor={`${id}-type-${index}`}
             className="block text-gray-700"
@@ -519,7 +519,7 @@ const ContactPhoneRow: React.FC<ContactPhoneRowProps> = ({
             className="rounded-md"
           />
           {typeValue === 'custom' && (
-            <div className="space-y-1">
+            <div className="space-y-label">
               <Label
                 htmlFor={`${id}-custom-type-${index}`}
                 className="block text-[rgb(var(--color-text-700))]"
@@ -782,7 +782,7 @@ const ContactPhoneNumbersEditor: React.FC<ContactPhoneNumbersEditorProps> = ({
 
   return (
     <div className="space-y-head" data-testid={id}>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-field">
         <div>
           <Label className="text-sm font-medium text-gray-900">
             {t('contactPhoneNumbersEditor.title', { defaultValue: 'Phone numbers' })}
@@ -805,11 +805,11 @@ const ContactPhoneNumbersEditor: React.FC<ContactPhoneNumbersEditorProps> = ({
       </div>
 
       {draftRows.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-gray-300 bg-white p-4 text-sm text-gray-500">
+        <div className="rounded-lg border border-dashed border-gray-300 bg-white p-tile text-sm text-gray-500">
           {t('contactPhoneNumbersEditor.empty', { defaultValue: 'No phone numbers yet.' })}
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-block">
           {draftRows.map((row, index) => (
             <ContactPhoneRow
               key={row.contact_phone_number_id ?? row._localId ?? `${index}`}
@@ -837,7 +837,7 @@ const ContactPhoneNumbersEditor: React.FC<ContactPhoneNumbersEditorProps> = ({
       {displayedErrors.length > 0 && (
         <Alert variant="destructive" className="py-3">
           <AlertDescription>
-            <ul className="list-disc space-y-1 pl-5">
+            <ul className="list-disc space-y-fact pl-5">
               {displayedErrors.map((error) => (
                 <li key={error}>{error}</li>
               ))}

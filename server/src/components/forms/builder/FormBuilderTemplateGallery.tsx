@@ -29,14 +29,14 @@ export function FormBuilderTemplateGallery({
   const { t } = useFormBuilderTranslation();
 
   return (
-    <div id="service-request-form-template-gallery" className="mx-auto w-full max-w-2xl space-y-4 p-6">
-      <div className="space-y-1 text-center">
+    <div id="service-request-form-template-gallery" className="mx-auto w-full max-w-2xl space-y-block p-card">
+      <div className="space-y-title text-center">
         <h2 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
           {t('formBuilder.gallery.title')}
         </h2>
         <p className="text-sm text-[rgb(var(--color-text-600))]">{t('formBuilder.gallery.subtitle')}</p>
       </div>
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-block sm:grid-cols-2">
         {templates.map((template) => {
           const Icon = TEMPLATE_ICON_MAP[template.icon] ?? FileText;
           return (
@@ -45,7 +45,7 @@ export function FormBuilderTemplateGallery({
                 id={`service-request-form-template-${template.id}`}
                 type="button"
                 onClick={() => onChoose(template)}
-                className="flex h-full w-full flex-col items-start gap-1 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3 text-left transition-colors hover:border-[rgb(var(--color-primary-300))] hover:bg-[rgb(var(--color-border-100))] focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--color-primary-400))]"
+                className="flex h-full w-full flex-col items-start gap-fact rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile text-left transition-colors hover:border-[rgb(var(--color-primary-300))] hover:bg-[rgb(var(--color-border-100))] focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--color-primary-400))]"
               >
                 <Icon className="h-5 w-5 text-[rgb(var(--color-primary-500))]" />
                 <span className="text-sm font-medium text-[rgb(var(--color-text-900))]">

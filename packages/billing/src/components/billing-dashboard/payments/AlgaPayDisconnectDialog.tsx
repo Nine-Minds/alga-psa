@@ -23,7 +23,7 @@ export function AlgaPayDisconnectDialog({
   const { t } = useTranslation('msp/billing');
 
   const footer = (
-    <div className="flex justify-end gap-2">
+    <div className="flex justify-end gap-toolbar">
       <Button
         id="algapay-disconnect-cancel-btn"
         variant="ghost"
@@ -55,7 +55,7 @@ export function AlgaPayDisconnectDialog({
       footer={footer}
     >
       <DialogContent>
-        <div className="space-y-3 text-sm text-[rgb(var(--color-text-700))]">
+        <div className="space-y-block text-sm text-[rgb(var(--color-text-700))]">
           <DialogDescription className="text-sm text-[rgb(var(--color-text-700))]">
             {merchantName
               ? t('payments.disconnectDialog.descriptionNamed', {

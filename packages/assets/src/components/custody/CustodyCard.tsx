@@ -98,8 +98,8 @@ export function CustodyCard({ id, assetId }: { id: string; assetId: string }) {
       }
     >
       {open ? (
-        <div className="space-y-3">
-          <div className="space-y-1.5 text-sm">
+        <div className="space-y-block">
+          <div className="space-y-fact text-sm">
             <BentoLabelValue label={t('custody.card.location', { defaultValue: 'Location' })} value={place} />
             {open.state === 'in_office' ? (
               <BentoLabelValue label={t('custody.card.holder', { defaultValue: 'Holder' })} value={open.holder_name} />
@@ -163,7 +163,7 @@ export function CustodyCard({ id, assetId }: { id: string; assetId: string }) {
           ) : null}
 
           {canUpdate ? (
-            <div className="flex flex-wrap gap-2 border-t border-[rgb(var(--color-border-100))] pt-3">
+            <div className="flex flex-wrap gap-toolbar border-t border-[rgb(var(--color-border-100))] pt-block">
               {open.state === 'in_office' ? (
                 <>
                   <Button id={`${id}-move`} size="xs" variant="outline" onClick={() => setDialog('move')}>
@@ -197,7 +197,7 @@ export function CustodyCard({ id, assetId }: { id: string; assetId: string }) {
           ) : null}
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-field">
           <BentoTileEmpty id={`${id}-empty`}>
             {t('custody.card.notInCustody', { defaultValue: 'Not currently in MSP custody.' })}
           </BentoTileEmpty>
@@ -211,7 +211,7 @@ export function CustodyCard({ id, assetId }: { id: string; assetId: string }) {
       )}
 
       {open || pastEpisodes.length > 0 ? (
-        <div className="mt-3 border-t border-[rgb(var(--color-border-100))] pt-2">
+        <div className="mt-block border-t border-[rgb(var(--color-border-100))] pt-2">
           <button
             id={`${id}-toggle-history`}
             type="button"
@@ -271,7 +271,7 @@ function CustodyEventList({ id, assetId, lang }: { id: string; assetId: string; 
     );
   }
   return (
-    <ul id={id} className="mt-2 space-y-1.5">
+    <ul id={id} className="mt-2 space-y-fact">
       {rows.map(({ event, description, documentIds }) => (
         <li key={event.event_id} className="text-xs">
           <div className="font-medium text-[rgb(var(--color-text-800))]">{description?.title ?? event.event_type}</div>

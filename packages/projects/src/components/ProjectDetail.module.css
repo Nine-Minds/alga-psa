@@ -264,7 +264,7 @@
 
 .kanbanStatusStripTrack {
   display: flex;
-  gap: 1rem;
+  gap: var(--ui-space-block);
   min-width: min-content;
 }
 
@@ -370,7 +370,7 @@
 .kanbanBoard {
   display: flex;
   flex: 1 0 auto;
-  gap: 1rem;
+  gap: var(--ui-space-block);
   min-width: min-content;
   padding-bottom: 0.5rem; /* Space for scrollbar */
 }

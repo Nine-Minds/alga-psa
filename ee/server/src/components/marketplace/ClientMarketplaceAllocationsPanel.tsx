@@ -191,7 +191,7 @@ export default function ClientMarketplaceAllocationsPanel({
 
   return (
     <Card id="client-marketplace-allocations-panel">
-      <CardHeader className="flex flex-row items-start justify-between gap-4">
+      <CardHeader className="flex flex-row items-start justify-between gap-block">
         <div>
           <CardTitle>
             {t('marketplaceAllocations.title', {
@@ -217,7 +217,7 @@ export default function ClientMarketplaceAllocationsPanel({
           {t('common:actions.refresh', { defaultValue: 'Refresh' })}
         </Button>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-block">
         {error && (
           <Alert id="client-marketplace-allocations-error" variant="destructive">
             <AlertDescription>{error}</AlertDescription>
@@ -227,7 +227,7 @@ export default function ClientMarketplaceAllocationsPanel({
         {loading ? (
           <LoadingIndicator
             layout="stacked"
-            className="py-6"
+            className="py-empty"
             text={t('marketplaceAllocations.loading', {
               defaultValue: 'Loading client subscriptions and allocations...',
             })}
@@ -237,7 +237,7 @@ export default function ClientMarketplaceAllocationsPanel({
           <>
             {data.hasAnyHeldConflicts && (
               <Alert id="client-marketplace-held-conflicts-alert" variant="warning">
-                <AlertDescription className="flex items-center gap-2">
+                <AlertDescription className="flex items-center gap-toolbar">
                   <AlertTriangle className="h-4 w-4 shrink-0" />
                   <span>
                     {t('marketplaceAllocations.heldConflictsNotice', {
@@ -272,7 +272,7 @@ export default function ClientMarketplaceAllocationsPanel({
               )}
             </div>
 
-            <div className="space-y-2 border-t border-[rgb(var(--color-border-200))] pt-4">
+            <div className="space-y-2 border-t border-[rgb(var(--color-border-200))] pt-block">
               <h4 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
                 {t('marketplaceAllocations.subscriptionsHeading', {
                   defaultValue: 'Attributed subscriptions',

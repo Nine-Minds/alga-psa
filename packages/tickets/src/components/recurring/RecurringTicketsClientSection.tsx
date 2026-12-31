@@ -200,15 +200,15 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
   }, [t, i18n.language, permissions.update]);
 
   if (loading) {
-    return <p id="recurring-client-tab-loading" className="p-4 text-sm text-[rgb(var(--color-text-500))]">{t('recurring.loading', 'Loading…')}</p>;
+    return <p id="recurring-client-tab-loading" className="p-card text-sm text-[rgb(var(--color-text-500))]">{t('recurring.loading', 'Loading…')}</p>;
   }
 
   return (
-    <div id="recurring-client-tab" className="space-y-4 p-4">
+    <div id="recurring-client-tab" className="space-y-field p-card">
       {error && <Alert id="recurring-client-tab-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
 
       {!error && permissions.update && (
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-wrap items-end gap-toolbar">
           <div className="w-72">
             <CustomSelect
               id="recurring-client-tab-add-definition"

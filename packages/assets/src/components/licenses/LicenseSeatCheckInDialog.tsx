@@ -59,7 +59,7 @@ export function LicenseSeatCheckInDialog({
   };
 
   const footer = (
-    <div className="flex justify-end gap-2">
+    <div className="flex justify-end gap-toolbar">
       <Button id={`${id}-cancel`} type="button" variant="ghost" disabled={saving} onClick={close}>
         {t('licenses.actions.cancel', { defaultValue: 'Cancel' })}
       </Button>
@@ -81,7 +81,7 @@ export function LicenseSeatCheckInDialog({
       footer={footer}
     >
       <DialogContent>
-        <div className="mt-2 space-y-4">
+        <div className="space-y-field">
           <p id={`${id}-summary`} className="text-sm text-[rgb(var(--color-text-700))]">
             {holderName
               ? t('licenses.checkIn.summaryWithHolder', {

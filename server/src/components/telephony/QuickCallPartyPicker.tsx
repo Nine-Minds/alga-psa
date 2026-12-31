@@ -138,22 +138,22 @@ export function QuickCallPartyPicker({
   };
 
   return (
-    <Card id="quick-call-party-picker" className="mx-auto mt-6 w-full max-w-2xl p-6">
+    <Card id="quick-call-party-picker" className="mx-auto mt-block w-full max-w-2xl p-card">
       <h1 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
         {t('telephony.quickCall.heading', { defaultValue: 'Log this call' })}
       </h1>
       {/* The number is shown back as text only, never as markup or a link. */}
       {number && (
-        <p id="quick-call-picker-number" className="mt-1 text-sm text-[rgb(var(--color-text-700))]">
+        <p id="quick-call-picker-number" className="mt-title text-sm text-[rgb(var(--color-text-700))]">
           {number}
         </p>
       )}
-      <p id="quick-call-picker-reason" className="mt-2 text-sm text-[rgb(var(--color-text-600))]">
+      <p id="quick-call-picker-reason" className="mt-fact text-sm text-[rgb(var(--color-text-600))]">
         {reasonMessage()}
       </p>
 
       {candidates.length > 0 && (
-        <ul id="quick-call-candidates" className="mt-4 space-y-2">
+        <ul id="quick-call-candidates" className="mt-block space-y-2">
           {candidates.map((candidate, index) => (
             <li key={`${candidate.contactId ?? candidate.clientId ?? index}`}>
               <Button
@@ -175,8 +175,8 @@ export function QuickCallPartyPicker({
         </ul>
       )}
 
-      <div className="mt-4">
-        <label htmlFor="quick-call-search" className="mb-1 block text-sm font-medium">
+      <div className="mt-field">
+        <label htmlFor="quick-call-search" className="mb-label block text-sm font-medium">
           {t('telephony.quickCall.searchLabel', { defaultValue: 'Find a contact or client' })}
         </label>
         <Input
@@ -195,7 +195,7 @@ export function QuickCallPartyPicker({
               })}
         </p>
         {hits.length > 0 && (
-          <ul id="quick-call-search-results" className="mt-2 space-y-2">
+          <ul id="quick-call-search-results" className="mt-head space-y-2">
             {hits.map((hit) => (
               <li key={`${hit.type}-${hit.id}`}>
                 <Button

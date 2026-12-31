@@ -454,7 +454,7 @@ export function LabelPrintDialog({
       }
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-field">
           <p className="text-sm text-[rgb(var(--color-text-600))]">
             {t('labels.dialog.count', { defaultValue: '{{count}} selected', count: ids.length })}
           </p>

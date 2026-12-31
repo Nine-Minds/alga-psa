@@ -1117,7 +1117,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
       keep: 7,
       title: t('assetDashboardClient.table.type', { defaultValue: 'Type' }),
       render: (value: string) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <div className="p-1.5 bg-gray-50 rounded-lg border border-gray-100">
             {getAssetTypeIcon(value)}
           </div>
@@ -1363,7 +1363,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
               id={`asset-${record.asset_id}-actions-menu`}
               variant="ghost"
               size="icon"
-              className="h-8 w-8"
+              className="h-control w-control"
               aria-label={t('assetDashboardClient.actions.openActionsForAsset', {
                 defaultValue: 'Open actions for asset {{name}}',
                 name: record.name
@@ -1726,7 +1726,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
         className="max-w-md"
         disableFocusTrap
         footer={(
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button id="bulk-status-cancel" variant="outline" onClick={() => setIsBulkStatusOpen(false)}>
               {t('common.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
@@ -1739,7 +1739,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
         )}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-field">
             <p className="text-sm text-gray-600">
               {t('assetDashboardClient.bulk.statusDialog.description', {
                 defaultValue: 'Update {{count}} selected asset(s).',
@@ -1764,7 +1764,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
         className="max-w-lg"
         disableFocusTrap
         footer={(
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button id="bulk-location-cancel" variant="outline" onClick={() => setIsBulkLocationOpen(false)}>
               {t('common.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
@@ -1785,7 +1785,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
         )}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-field">
             <p className="text-sm text-gray-600">
               {t('assetDashboardClient.bulk.locationDialog.description', {
                 defaultValue: 'Update {{count}} selected asset(s).',
@@ -1858,7 +1858,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
         title={t('assetDashboardClient.bulk.deleteDialog.title', { defaultValue: 'Delete selected assets' })}
         className="max-w-md"
         footer={(
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button id="bulk-delete-cancel" variant="outline" onClick={() => setIsBulkDeleteOpen(false)}>
               {t('common.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
@@ -1886,7 +1886,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
         title={t('assetDashboardClient.bulk.assignDialog.title', { defaultValue: 'Assign to contact' })}
         className="max-w-lg"
         footer={(
-          <div className="flex justify-between gap-2">
+          <div className="flex justify-between gap-toolbar">
             <Button
               id="bulk-assign-unassign"
               variant="outline"
@@ -1902,7 +1902,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
         )}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-field">
             <p className="text-sm text-gray-600">
               {t('assetDashboardClient.bulk.assignDialog.description', {
                 defaultValue: 'Assign {{count}} selected asset(s) to one of this client\u2019s contacts.',
@@ -1974,7 +1974,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
         )}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-field">
             <p className="text-sm text-gray-600">
               {t('assetDashboardClient.bulk.groupDialog.description', {
                 defaultValue: 'Add {{count}} selected asset(s) to one of this client\u2019s groups, or create a new one.',
@@ -1991,7 +1991,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
               ]}
             />
             {!bulkGroupId ? (
-              <div className="space-y-2">
+              <div className="space-y-field">
                 <label className="block text-sm font-medium" htmlFor="bulk-group-name">
                   {t('assetGroups.fields.name', { defaultValue: 'Name' })}
                   <Input id="bulk-group-name" value={newGroupName} onChange={(event) => setNewGroupName(event.target.value)} />
@@ -2008,7 +2008,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
                       { value: 'bundle', label: t('assetGroups.kinds.bundle', { defaultValue: 'Bundle' }) },
                       { value: 'shared_workspace', label: t('assetGroups.kinds.shared_workspace', { defaultValue: 'Shared workspace' }) },
                     ]}
-                    className="mt-1"
+                    className="mt-label"
                   />
                 </div>
               </div>

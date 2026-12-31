@@ -175,7 +175,7 @@ console.log('[DynamicForm] Received contextData:', contextData);
   return (
     <div>
       {error && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className="mb-block">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}

@@ -57,7 +57,7 @@ const SingleTimeEntryForm = memo(function SingleTimeEntryForm({
   initialEligibleContractLines,
 }: SingleTimeEntryFormProps) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-block">
       <TimeEntryEditForm
         id={id}
         entry={entry}

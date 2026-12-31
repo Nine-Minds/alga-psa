@@ -340,12 +340,12 @@ export function FixedPlanConfiguration({
 
 
   if (planLoading && !plan) {
-    return <div className="flex justify-center items-center p-8"><Spinner size="sm" /></div>;
+    return <div className="flex justify-center items-center p-empty"><Spinner size="sm" /></div>;
   }
 
   if (error) {
     return (
-      <Alert variant="destructive" className={`m-4 ${className}`}>
+      <Alert variant="destructive" className={className}>
         <AlertCircle className="h-4 w-4" />
         <AlertDescription>{error}</AlertDescription>
       </Alert>
@@ -354,7 +354,7 @@ export function FixedPlanConfiguration({
 
   if (!plan) {
       return (
-        <div className="p-4">
+        <div className="p-card">
           {t('configuration.fixed.errors.contractLineNotFoundOrInvalidType', {
             defaultValue: 'Contract line not found or invalid type.',
           })}
@@ -363,7 +363,7 @@ export function FixedPlanConfiguration({
   }
 
   return (
-    <div className={`space-y-6 ${className}`}>
+    <div className={`space-y-block ${className}`}>
       <Card>
         <CardHeader>
           <CardTitle>
@@ -373,16 +373,16 @@ export function FixedPlanConfiguration({
             })}
           </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-6">
+        <CardContent className="space-y-field">
           {validationErrors.length > 0 && (
             <Alert variant="destructive">
               <AlertDescription>
-                <p className="font-medium mb-2">
+                <p className="font-medium mb-head">
                   {t('common.validation.prefix', {
                     defaultValue: 'Please correct the following:',
                   })}
                 </p>
-                <ul className="list-disc list-inside space-y-1">
+                <ul className="list-disc list-inside space-y-fact">
                   {validationErrors.map((err, idx) => (
                     <li key={idx}>{err}</li>
                   ))}
@@ -391,7 +391,7 @@ export function FixedPlanConfiguration({
             </Alert>
           )}
 
-          <section className="space-y-4">
+          <section className="space-y-field">
             <div>
               <h3 className="text-lg font-semibold">
                 {t('configuration.fixed.basics.heading', { defaultValue: 'Contract line basics' })}
@@ -402,7 +402,7 @@ export function FixedPlanConfiguration({
                 })}
               </p>
             </div>
-            <div className="space-y-3">
+            <div className="space-y-field">
               <div>
                 <Label htmlFor="name">
                   {t('configuration.fixed.basics.nameLabel', { defaultValue: 'Contract line name *' })}
@@ -437,7 +437,7 @@ export function FixedPlanConfiguration({
                     defaultValue: 'e.g. Monthly phone system maintenance per 2019 agreement',
                   })}
                 />
-                <p className="text-sm text-muted-foreground mt-1">
+                <p className="text-sm text-muted-foreground mt-help">
                   {t('configuration.fixed.basics.invoiceLineDescriptionHelp', {
                     defaultValue:
                       'Used verbatim as the invoice line text for this fixed fee. Leave empty to use the contract line name.',
@@ -459,7 +459,7 @@ export function FixedPlanConfiguration({
                     defaultValue: 'e.g. Managed endpoint and backup services',
                   })}
                 />
-                <p className="text-sm text-muted-foreground mt-1">
+                <p className="text-sm text-muted-foreground mt-help">
                   {t('configuration.fixed.basics.invoiceLineSubtitleHelp', {
                     defaultValue: 'Shown as a muted second line under the title when this fixed line appears on an invoice.',
                   })}
@@ -501,18 +501,18 @@ export function FixedPlanConfiguration({
                     defaultValue: 'Select billing timing',
                   })}
                 />
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-help">
                   {t('configuration.fixed.basics.billingTimingHelp', {
                     defaultValue: 'Advance billing invoices the upcoming period at the start of each cycle.',
                   })}
                 </p>
               </div>
-              <div className="border border-[rgb(var(--color-border-200))] rounded-md p-4 bg-card space-y-3">
+              <div className="border border-[rgb(var(--color-border-200))] rounded-md p-tile bg-card space-y-field">
                 <div>
                   <Label className="text-sm font-medium text-[rgb(var(--color-text-900))]">
                     {t('configuration.fixed.basics.cadenceOwner.label', { defaultValue: 'Cadence owner' })}
                   </Label>
-                  <p className="text-xs text-muted-foreground mt-1">
+                  <p className="text-xs text-muted-foreground mt-label">
                     {t('configuration.fixed.basics.cadenceOwner.description', {
                       defaultValue: "Choose which schedule defines this recurring line's service periods.",
                     })}
@@ -536,7 +536,7 @@ export function FixedPlanConfiguration({
             </div>
           </section>
 
-          <section className="space-y-4">
+          <section className="space-y-field">
             <div>
               <h3 className="text-lg font-semibold">
                 {t('configuration.fixed.settings.heading', { defaultValue: 'Fixed fee settings' })}
@@ -548,7 +548,7 @@ export function FixedPlanConfiguration({
                 })}
               </p>
             </div>
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid gap-field md:grid-cols-2">
               <div>
                 <Label htmlFor="base-rate">
                   {t('configuration.fixed.settings.baseRateLabel', { defaultValue: 'Recurring base rate *' })}
@@ -570,13 +570,13 @@ export function FixedPlanConfiguration({
                     markDirty();
                   }}
                 />
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-help">
                   {t('configuration.fixed.settings.baseRateHelp', {
                     defaultValue: 'The total recurring fee for all fixed services combined',
                   })}
                 </p>
               </div>
-              <div className="border border-[rgb(var(--color-border-200))] rounded-md p-4 bg-card space-y-3">
+              <div className="border border-[rgb(var(--color-border-200))] rounded-md p-tile bg-card space-y-field">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="enable-proration" className="font-medium text-[rgb(var(--color-text-800))]">
                     {t('configuration.fixed.settings.adjustForPartialPeriodsLabel', {
@@ -634,7 +634,7 @@ export function FixedPlanConfiguration({
             isSaving={isSaving}
             saveDisabled={!isDirty}
             onSave={handleSave}
-            className="pt-4 border-t"
+            className="pt-block border-t"
           >
             <Button
               id="reset-plan-basics"

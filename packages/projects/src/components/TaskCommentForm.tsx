@@ -116,7 +116,7 @@ export function TaskCommentForm({
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-field">
       <TextEditor
         id="task-comment-editor"
         editorRef={editorRef}
@@ -132,7 +132,7 @@ export function TaskCommentForm({
         onChange: setAudience,
         disabled: isSubmitting,
       })}
-      <div className="flex justify-end gap-2">
+      <div className="flex justify-end gap-toolbar">
         {parentCommentId ? (
           <Button id="add-task-comment-button" {...submitProps}>
             {isSubmitting ? t('comments.submitting', 'Submitting...') : t('comments.reply', 'Reply')}

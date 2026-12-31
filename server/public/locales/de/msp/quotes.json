@@ -560,7 +560,6 @@
     }
   },
   "quoteLineItems": {
-    "title": "Werbebuchungen",
     "actions": {
       "addDiscount": "Rabatt hinzufügen",
       "collapse": "Zusammenbruch",

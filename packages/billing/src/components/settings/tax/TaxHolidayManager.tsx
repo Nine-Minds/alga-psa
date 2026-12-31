@@ -24,7 +24,7 @@ import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import GenericDialog from '@alga-psa/ui/components/GenericDialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -432,7 +432,7 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
       </SettingsPart>
 
       {/* Add/Edit Dialog */}
-      <GenericDialog
+      <Dialog
         isOpen={isDialogOpen}
         onClose={handleCloseDialog}
         title={
@@ -440,11 +440,23 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
             ? t('tax.holidays.dialog.editTitle', { defaultValue: 'Edit tax holiday' })
             : t('tax.holidays.dialog.addTitle', { defaultValue: 'Add tax holiday' })
         }
-        id="tax-holiday-dialog"
+        id="tax-holiday"
+        className="max-w-md"
+        footer={
+          <FormActions
+            id="tax-holiday-dialog"
+            cancelId="tax-holiday-dialog-cancel-button"
+            saveId="tax-holiday-dialog-save-button"
+            mode={editingHoliday ? 'edit' : 'create'}
+            isSaving={isSubmitting}
+            onCancel={handleCloseDialog}
+            form="tax-holiday-form"
+          />
+        }
       >
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4" id="tax-holiday-form">
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-field" id="tax-holiday-form">
+          <div className="grid grid-cols-2 gap-field">
+            <div className="space-y-label">
               <Label htmlFor="tax-holiday-start-date-field">
                 {t('tax.holidays.fields.startDate.label', { defaultValue: 'Start date *' })}
               </Label>
@@ -471,7 +483,7 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
               )}
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-label">
               <Label htmlFor="tax-holiday-end-date-field">
                 {t('tax.holidays.fields.endDate.label', { defaultValue: 'End date *' })}
               </Label>
@@ -499,7 +511,7 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
             </div>
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-label">
             <Label htmlFor="tax-holiday-description-field">
               {t('tax.holidays.fields.description.label', {
                 defaultValue: 'Description (optional)'
@@ -520,35 +532,18 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
               </p>
             )}
           </div>
-
-          <FormActions
-            id="tax-holiday-dialog"
-            cancelId="tax-holiday-dialog-cancel-button"
-            saveId="tax-holiday-dialog-save-button"
-            mode={editingHoliday ? 'edit' : 'create'}
-            isSaving={isSubmitting}
-            onCancel={handleCloseDialog}
-            className="pt-4"
-          />
         </form>
-      </GenericDialog>
+      </Dialog>
 
       {/* Delete Confirmation Dialog */}
-      <GenericDialog
+      <Dialog
         isOpen={isDeleteDialogOpen}
         onClose={handleCloseDeleteDialog}
         title={t('tax.holidays.dialog.deleteTitle', { defaultValue: 'Delete tax holiday' })}
-        id="tax-holiday-delete-dialog"
-      >
-        <div className="py-4">
-          <p className="text-sm text-muted-foreground">
-            {t('tax.holidays.delete.message', {
-              description: holidayToDelete?.description || t('tax.holidays.delete.untitled', { defaultValue: 'Untitled' }),
-              dateRange: `${formatDate(holidayToDelete?.start_date || '')} - ${formatDate(holidayToDelete?.end_date || '')}`,
-              defaultValue: 'Are you sure you want to delete the holiday "{{description}}" ({{dateRange}})? This action cannot be undone.'
-            })}
-          </p>
-          <div className="flex justify-end space-x-2 pt-4">
+        id="tax-holiday-delete"
+        className="max-w-md"
+        footer={
+          <>
             <Button type="button" variant="outline" onClick={handleCloseDeleteDialog} id="cancel-delete-tax-holiday-button">
               {t('tax.holidays.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
@@ -563,9 +558,17 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
                 ? t('tax.holidays.actions.deleting', { defaultValue: 'Deleting...' })
                 : t('tax.holidays.actions.delete', { defaultValue: 'Delete' })}
             </Button>
-          </div>
-        </div>
-      </GenericDialog>
+          </>
+        }
+      >
+        <p className="text-sm text-muted-foreground">
+          {t('tax.holidays.delete.message', {
+            description: holidayToDelete?.description || t('tax.holidays.delete.untitled', { defaultValue: 'Untitled' }),
+            dateRange: `${formatDate(holidayToDelete?.start_date || '')} - ${formatDate(holidayToDelete?.end_date || '')}`,
+            defaultValue: 'Are you sure you want to delete the holiday "{{description}}" ({{dateRange}})? This action cannot be undone.'
+          })}
+        </p>
+      </Dialog>
     </div>
   );
 }

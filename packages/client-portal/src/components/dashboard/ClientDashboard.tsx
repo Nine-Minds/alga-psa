@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
-import { Card, CardHeader, CardTitle, CardContent } from '@alga-psa/ui/components/Card';
+import { Card, CardContent } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import {
@@ -46,6 +46,7 @@ import { useBranding } from '@alga-psa/tenancy/components';
 import type { PortalHeroGradient } from '@alga-psa/tenancy/actions';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { portalAssetStatusLabel, portalAssetStatusVariant } from '../assets/portalAssetStatus';
+import { BentoTile } from '@alga-psa/ui/components/bento';
 
 type TranslateFn = ReturnType<typeof useTranslation>['t'];
 
@@ -330,9 +331,9 @@ export function ClientDashboard({
 
   if (error) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-block">
         <Card>
-          <CardContent className="pt-card-y">
+          <CardContent className="p-empty">
             <div className="text-center text-[rgb(var(--color-text-700))]">
               <p>{errorMessage || t('dashboard.error')}</p>
             </div>
@@ -344,9 +345,9 @@ export function ClientDashboard({
 
   if (!metrics) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-block">
         <Card>
-          <CardContent className="pt-card-y">
+          <CardContent className="p-empty">
             <div className="text-center text-[rgb(var(--color-text-700))]">
               <p>{t('dashboard.loading')}</p>
             </div>
@@ -458,12 +459,12 @@ export function ClientDashboard({
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-field">
       {/* Welcome Hero */}
       {/* Text color is computed from the gradient's luminance (see
           useHeroTextColor) so it tracks the actual background, not the theme. */}
       <div
-        className="relative overflow-hidden rounded-2xl px-8 py-7 shadow-sm"
+        className="relative overflow-hidden rounded-2xl px-tile-x py-tile-y shadow-sm"
         style={{
           background: `linear-gradient(90deg, rgb(var(--color-primary-500)), rgb(var(${heroGradientEnd})))`,
         }}
@@ -472,10 +473,10 @@ export function ClientDashboard({
           <div className={`text-xs font-medium uppercase tracking-wider ${heroTextMutedClass}`}>
             {t('dashboard.welcomeBack', 'Welcome back')}
           </div>
-          <h2 className={`mt-1 text-2xl font-semibold ${heroTextClass}`} style={{ color: heroTextColor }}>
+          <h2 className={`mt-label text-2xl font-semibold ${heroTextClass}`} style={{ color: heroTextColor }}>
             {greeting}{firstName ? `, ${firstName}` : ''}! <span aria-hidden>👋</span>
           </h2>
-          <p className={`mt-2 text-sm ${heroTextSubtleClass}`}>
+          <p className={`mt-head text-sm ${heroTextSubtleClass}`}>
             {t('dashboard.heroSubtitle', "Here's a snapshot of your IT support activity. Our team is standing by to help you stay productive.")}
           </p>
         </div>
@@ -484,40 +485,42 @@ export function ClientDashboard({
       {/* KPI Cards */}
       <div className={
         isAlgaDeskPortal
-          ? 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3'
+          ? 'grid grid-cols-1 gap-block sm:grid-cols-2 lg:grid-cols-3'
           : appointmentsEnabled
-            ? 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5'
-            : 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4'
+            ? 'grid grid-cols-1 gap-block sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5'
+            : 'grid grid-cols-1 gap-block sm:grid-cols-2 lg:grid-cols-4'
       }>
         {kpiCards.map((card) => {
           const Icon = card.icon;
           return (
-            <div
+            <BentoTile
               key={card.id}
-              className="group flex flex-col rounded-xl border border-[rgb(var(--color-border-100))] bg-[rgb(var(--color-card))] p-5 transition-shadow card-elevated card-elevated-hover"
+              id={`kpi-${card.id}`}
+              className="group"
+              surfaceClassName="border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] transition-shadow card-elevated-hover"
             >
               {/* Link wraps just the metric area so clicks on the action Button below
                   don't bubble up and trigger the card's navigation. */}
               <Link href={card.href} className="flex-1 block">
-                <div className="flex items-start justify-between">
-                  <div className="text-sm font-medium text-[rgb(var(--color-text-600))]">
+                <div className="mb-tile-head flex min-h-5 items-center justify-between gap-toolbar">
+                  <div className="truncate text-sm font-semibold text-[rgb(var(--color-text-800))]">
                     {card.label}
                   </div>
-                  <Icon className="h-4 w-4 text-[rgb(var(--color-text-500))] group-hover:text-[rgb(var(--color-primary-500))]" />
+                  <Icon className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-text-500))] group-hover:text-[rgb(var(--color-primary-500))]" />
                 </div>
-                <div className="mt-3 text-3xl font-semibold text-[rgb(var(--color-text-900))]">
+                <div className="text-3xl font-semibold text-[rgb(var(--color-text-900))]">
                   {card.value}
                 </div>
-                <div className="mt-2 text-xs font-medium text-[rgb(var(--color-text-500))]">
+                <div className="mt-fact text-xs font-medium text-[rgb(var(--color-text-500))]">
                   {card.hint}
                 </div>
-                <p className="mt-1 text-xs leading-snug text-[rgb(var(--color-text-500))]">
+                <p className="mt-fact text-xs leading-snug text-[rgb(var(--color-text-500))]">
                   {card.description}
                 </p>
               </Link>
 
               {card.action && (
-                <div className="mt-4 pt-3 border-t border-[rgb(var(--color-border-100))]">
+                <div className="mt-block border-t pt-block border-[rgb(var(--color-border-100))]">
                   {card.action.create ? (
                     <CreateButton
                       id={card.action.id}
@@ -534,13 +537,13 @@ export function ClientDashboard({
                       className="w-full"
                       onClick={card.action.onClick}
                     >
-                      <PlusCircle className="mr-2 h-4 w-4" />
+                      <PlusCircle className="mr-toolbar h-4 w-4" />
                       {card.action.label}
                     </Button>
                   )}
                 </div>
               )}
-            </div>
+            </BentoTile>
           );
         })}
       </div>
@@ -549,215 +552,196 @@ export function ClientDashboard({
       {!isAlgaDeskPortal && <PrepaidHoursCard />}
 
       {/* Activity + side rail (Schedule + Devices) */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-block lg:grid-cols-4">
         {/* Recent activity timeline */}
-        <Card className={isAlgaDeskPortal ? 'bg-[rgb(var(--color-card))] lg:col-span-4' : 'bg-[rgb(var(--color-card))] lg:col-span-3'}>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="flex items-center gap-2">
-                  <ActivityIcon className="h-4 w-4 text-[rgb(var(--color-primary-500))]" />
-                  <CardTitle>{t('dashboard.activity.title', 'Recent activity')}</CardTitle>
-                </div>
-                <div className="mt-0.5 text-xs text-[rgb(var(--color-text-500))]">
-                  {activities.length > 0
-                    ? t('dashboard.activity.subtitle', 'Latest updates across your account')
-                    : t('dashboard.activity.empty', 'No recent activity yet')}
-                </div>
-              </div>
-              <Link
-                href="/client-portal/tickets"
-                className="inline-flex items-center gap-1 text-xs font-medium text-[rgb(var(--color-primary-500))] hover:text-[rgb(var(--color-primary-600))]"
-              >
-                {t('dashboard.activity.viewTickets', 'View all tickets')}
-                <ArrowRight className="h-3 w-3" />
-              </Link>
+        <BentoTile
+          id="dashboard-activity"
+          className={isAlgaDeskPortal ? 'lg:col-span-4' : 'lg:col-span-3'}
+          title={t('dashboard.activity.title', 'Recent activity')}
+          icon={<ActivityIcon className="h-4 w-4" />}
+          subtitle={activities.length > 0
+            ? t('dashboard.activity.subtitle', 'Latest updates across your account')
+            : t('dashboard.activity.empty', 'No recent activity yet')}
+          action={(
+            <Link
+              href="/client-portal/tickets"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[rgb(var(--color-primary-500))] hover:text-[rgb(var(--color-primary-600))]"
+            >
+              {t('dashboard.activity.viewTickets', 'View all tickets')}
+              <ArrowRight className="h-3 w-3" />
+            </Link>
+          )}
+        >
+          {activities.length === 0 ? (
+            <div className="text-sm text-[rgb(var(--color-text-500))]">
+              {isAlgaDeskPortal
+                ? t('dashboard.activity.algadeskEmptyHint', 'When tickets are updated, you will see them here.')
+                : t('dashboard.activity.emptyHint', 'When tickets are updated or invoices arrive, you will see them here.')}
             </div>
-          </CardHeader>
-          <CardContent className="p-0">
-            {activities.length === 0 ? (
-              <div className="px-6 pb-6 text-sm text-[rgb(var(--color-text-500))]">
-                {isAlgaDeskPortal
-                  ? t('dashboard.activity.algadeskEmptyHint', 'When tickets are updated, you will see them here.')
-                  : t('dashboard.activity.emptyHint', 'When tickets are updated or invoices arrive, you will see them here.')}
-              </div>
-            ) : (
-              <ol className="relative space-y-0">
-                {activities.map((activity, idx) => {
-                  const visuals = activityVisuals(activity.type);
-                  const Icon = visuals.Icon;
-                  return (
-                    <li
-                      key={`${activity.type}-${idx}`}
-                      className="flex gap-3 px-6 py-3 border-b border-[rgb(var(--color-border-100))] last:border-0"
-                    >
-                      <div className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full ${visuals.iconBg}`}>
-                        <Icon className={`h-4 w-4 ${visuals.iconText}`} />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-baseline justify-between gap-2">
-                          <div className="text-sm font-medium text-[rgb(var(--color-text-900))] truncate">
-                            <DashboardActivityTitle activity={activity} t={t} />
-                          </div>
-                          <div className="text-xs text-[rgb(var(--color-text-500))] flex-shrink-0">
-                            {timeAgo(activity.timestamp, t, formatDate)}
-                          </div>
+          ) : (
+            <ol className="relative space-y-0">
+              {activities.map((activity, idx) => {
+                const visuals = activityVisuals(activity.type);
+                const Icon = visuals.Icon;
+                return (
+                  <li
+                    key={`${activity.type}-${idx}`}
+                    className="flex gap-toolbar py-list-row border-b border-[rgb(var(--color-border-100))] last:border-0"
+                  >
+                    <div className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full ${visuals.iconBg}`}>
+                      <Icon className={`h-4 w-4 ${visuals.iconText}`} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-baseline justify-between gap-toolbar">
+                        <div className="text-sm font-medium text-[rgb(var(--color-text-900))] truncate">
+                          <DashboardActivityTitle activity={activity} t={t} />
                         </div>
-                        {(() => {
-                          const description =
-                            activity.description ||
-                            t(activityDescriptionKey(activity), { defaultValue: '' });
-                          return description ? (
-                            <div className="mt-0.5 text-xs text-[rgb(var(--color-text-600))] line-clamp-2">
-                              {description}
-                            </div>
-                          ) : null;
-                        })()}
+                        <div className="text-xs text-[rgb(var(--color-text-500))] flex-shrink-0">
+                          {timeAgo(activity.timestamp, t, formatDate)}
+                        </div>
                       </div>
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-          </CardContent>
-        </Card>
+                      {(() => {
+                        const description =
+                          activity.description ||
+                          t(activityDescriptionKey(activity), { defaultValue: '' });
+                        return description ? (
+                          <div className="mt-0.5 text-xs text-[rgb(var(--color-text-600))] line-clamp-2">
+                            {description}
+                          </div>
+                        ) : null;
+                      })()}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </BentoTile>
 
         {/* Side rail: Schedule + Devices stacked */}
         {!isAlgaDeskPortal && (
-        <div className="lg:col-span-1 space-y-4">
+        <div className="lg:col-span-1 space-y-block">
         {appointmentsEnabled && (
-        <Card className="bg-[rgb(var(--color-card))]">
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <Calendar className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-              <CardTitle>{t('dashboard.appointments.title')}</CardTitle>
-            </div>
-            <div className="mt-0.5 text-xs text-[rgb(var(--color-text-500))]">
-              {upcomingAppointments.length > 0
-                ? t('dashboard.appointments.countLabel', { defaultValue: '{{count}} upcoming', count: upcomingAppointments.length })
-                : t('dashboard.appointments.noUpcomingShort', 'Nothing on the calendar')}
-            </div>
-          </CardHeader>
-          <CardContent>
-            {upcomingAppointments.length === 0 ? (
-              <p className="text-xs text-[rgb(var(--color-text-600))]">
-                {t('dashboard.appointments.noUpcoming')}
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {upcomingAppointments.slice(0, DASHBOARD_PREVIEW_APPOINTMENTS).map((appointment) => {
-                  const dt = toBrowserDate(
-                    appointment.requested_date,
-                    appointment.requested_time,
-                    appointment.requester_timezone,
-                  );
-                  return (
-                    <div
-                      key={appointment.appointment_request_id}
-                      className="flex gap-2 rounded-md border border-[rgb(var(--color-border-100))] p-2 hover:border-[rgb(var(--color-primary-300))] transition-colors"
-                    >
-                      <div className="chip-primary flex w-12 flex-col items-center justify-center rounded py-1.5">
-                        <div className="text-[11px] font-semibold uppercase tracking-wider">
-                          {dt ? dt.toLocaleDateString(locale, { month: 'short' }) : '—'}
-                        </div>
-                        <div className="text-lg font-semibold leading-none">
-                          {dt ? dt.getDate() : '—'}
-                        </div>
+        <BentoTile
+          id="dashboard-appointments"
+          title={t('dashboard.appointments.title')}
+          icon={<Calendar className="h-4 w-4" />}
+          subtitle={upcomingAppointments.length > 0
+            ? t('dashboard.appointments.countLabel', { defaultValue: '{{count}} upcoming', count: upcomingAppointments.length })
+            : t('dashboard.appointments.noUpcomingShort', 'Nothing on the calendar')}
+        >
+          {upcomingAppointments.length === 0 ? (
+            <p className="text-xs text-[rgb(var(--color-text-600))]">
+              {t('dashboard.appointments.noUpcoming')}
+            </p>
+          ) : (
+            <div className="space-y-board-card">
+              {upcomingAppointments.slice(0, DASHBOARD_PREVIEW_APPOINTMENTS).map((appointment) => {
+                const dt = toBrowserDate(
+                  appointment.requested_date,
+                  appointment.requested_time,
+                  appointment.requester_timezone,
+                );
+                return (
+                  <div
+                    key={appointment.appointment_request_id}
+                    className="flex gap-toolbar rounded-md border border-[rgb(var(--color-border-100))] p-2 hover:border-[rgb(var(--color-primary-300))] transition-colors"
+                  >
+                    <div className="chip-primary flex w-12 flex-col items-center justify-center rounded py-1.5">
+                      <div className="text-[11px] font-semibold uppercase tracking-wider">
+                        {dt ? dt.toLocaleDateString(locale, { month: 'short' }) : '—'}
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-medium text-[rgb(var(--color-text-900))]">
-                          {appointment.service_name}
-                        </div>
-                        <div className="mt-1 flex items-center gap-1 text-xs text-[rgb(var(--color-text-600))]">
-                          <Clock className="h-3 w-3" />
-                          {dt
-                            ? formatDate(dt, { hour: '2-digit', minute: '2-digit' })
-                            : t('account.notAvailable', { defaultValue: 'N/A' })}
-                          <span>· {appointment.requested_duration}m</span>
-                        </div>
+                      <div className="text-lg font-semibold leading-none">
+                        {dt ? dt.getDate() : '—'}
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-            )}
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-medium text-[rgb(var(--color-text-900))]">
+                        {appointment.service_name}
+                      </div>
+                      <div className="mt-fact flex items-center gap-1 text-xs text-[rgb(var(--color-text-600))]">
+                        <Clock className="h-3 w-3" />
+                        {dt
+                          ? formatDate(dt, { hour: '2-digit', minute: '2-digit' })
+                          : t('account.notAvailable', { defaultValue: 'N/A' })}
+                        <span>· {appointment.requested_duration}m</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
-            {upcomingAppointments.length > 0 && (
-              <div className="mt-3">
-                <Link
-                  href="/client-portal/appointments"
-                  className="block text-center text-xs font-medium text-[rgb(var(--color-primary-500))] hover:text-[rgb(var(--color-primary-600))]"
-                >
-                  {t('dashboard.appointments.viewAll')}
-                </Link>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+          {upcomingAppointments.length > 0 && (
+            <div className="mt-block">
+              <Link
+                href="/client-portal/appointments"
+                className="block text-center text-xs font-medium text-[rgb(var(--color-primary-500))] hover:text-[rgb(var(--color-primary-600))]"
+              >
+                {t('dashboard.appointments.viewAll')}
+              </Link>
+            </div>
+          )}
+        </BentoTile>
         )}
 
         {/* Devices preview */}
-        <Card className="bg-[rgb(var(--color-card))]">
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Monitor className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-                <CardTitle>{t('dashboard.devices.title', 'Your devices')}</CardTitle>
-              </div>
-              <Link
-                href="/client-portal/devices"
-                className="text-xs font-medium text-[rgb(var(--color-primary-500))] hover:text-[rgb(var(--color-primary-600))]"
-              >
-                {t('dashboard.devices.viewAll', 'View all')}
-              </Link>
-            </div>
-            <div className="mt-0.5 text-xs text-[rgb(var(--color-text-500))]">
-              {deviceTotal > 0
-                ? t('dashboard.devices.countLabel', { defaultValue: '{{count}} managed', count: deviceTotal })
-                : t('dashboard.devices.emptyShort', 'No devices yet')}
-            </div>
-          </CardHeader>
-          <CardContent>
-            {devices.length === 0 ? (
-              <p className="text-xs text-[rgb(var(--color-text-600))]">
-                {t('dashboard.devices.emptyBody', 'Devices your provider manages will appear here.')}
-              </p>
-            ) : (
-              <ul className="space-y-2">
-                {devices.slice(0, DASHBOARD_PREVIEW_DEVICES).map((d) => {
-                  const statusRow = d.status ? deviceStatuses.get(d.status) : undefined;
-                  const Icon = deviceIcon(d.asset_type);
-                  return (
-                    <li
-                      key={d.asset_id}
-                      className="flex items-center gap-2 rounded-md border border-[rgb(var(--color-border-100))] p-2"
-                    >
-                      <Icon className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-text-500))]" />
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-medium text-[rgb(var(--color-text-900))]">
-                          {d.name}
-                        </div>
-                        {d.serial_number && (
-                          <div className="truncate text-xs text-[rgb(var(--color-text-500))]">
-                            {d.serial_number}
-                          </div>
-                        )}
+        <BentoTile
+          id="dashboard-devices"
+          title={t('dashboard.devices.title', 'Your devices')}
+          icon={<Monitor className="h-4 w-4" />}
+          subtitle={deviceTotal > 0
+            ? t('dashboard.devices.countLabel', { defaultValue: '{{count}} managed', count: deviceTotal })
+            : t('dashboard.devices.emptyShort', 'No devices yet')}
+          action={(
+            <Link
+              href="/client-portal/devices"
+              className="text-xs font-medium text-[rgb(var(--color-primary-500))] hover:text-[rgb(var(--color-primary-600))]"
+            >
+              {t('dashboard.devices.viewAll', 'View all')}
+            </Link>
+          )}
+        >
+          {devices.length === 0 ? (
+            <p className="text-xs text-[rgb(var(--color-text-600))]">
+              {t('dashboard.devices.emptyBody', 'Devices your provider manages will appear here.')}
+            </p>
+          ) : (
+            <ul className="space-y-board-card">
+              {devices.slice(0, DASHBOARD_PREVIEW_DEVICES).map((d) => {
+                const statusRow = d.status ? deviceStatuses.get(d.status) : undefined;
+                const Icon = deviceIcon(d.asset_type);
+                return (
+                  <li
+                    key={d.asset_id}
+                    className="flex items-center gap-toolbar rounded-md border border-[rgb(var(--color-border-100))] p-2"
+                  >
+                    <Icon className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-text-500))]" />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-medium text-[rgb(var(--color-text-900))]">
+                        {d.name}
                       </div>
-                      {/* F021: the widget called every slug that was not
-                          `inactive` "Active", so a device the MSP put in a
-                          custom status contradicted its own details panel. It
-                          reads the slug through the same helper as the device
-                          list now. */}
-                      <Badge variant={portalAssetStatusVariant(d.status, statusRow?.kind)}>
-                        {portalAssetStatusLabel(t, d.status, statusRow?.label)}
-                      </Badge>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+                      {d.serial_number && (
+                        <div className="truncate text-xs text-[rgb(var(--color-text-500))]">
+                          {d.serial_number}
+                        </div>
+                      )}
+                    </div>
+                    {/* F021: the widget called every slug that was not
+                        `inactive` "Active", so a device the MSP put in a
+                        custom status contradicted its own details panel. It
+                        reads the slug through the same helper as the device
+                        list now. */}
+                    <Badge variant={portalAssetStatusVariant(d.status, statusRow?.kind)}>
+                      {portalAssetStatusLabel(t, d.status, statusRow?.label)}
+                    </Badge>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </BentoTile>
         </div>
         )}
       </div>

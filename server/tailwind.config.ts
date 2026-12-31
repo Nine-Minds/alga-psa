@@ -26,6 +26,7 @@ const config: Config = {
     "../packages/scheduling/src/components/technician-dispatch/utils.ts",
     "../packages/tickets/src/actions/optimizedTicketActions.ts",
     "../packages/core/src/lib/projectBillingStatus.ts",
+    "../packages/ui/src/components/overlayFrame.ts",
   ],
   theme: {
     extend: {

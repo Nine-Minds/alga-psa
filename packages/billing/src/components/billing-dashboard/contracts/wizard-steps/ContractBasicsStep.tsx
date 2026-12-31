@@ -209,8 +209,8 @@ export function ContractBasicsStep({
     updateData(overrideRenewalDefaults(data, { notice_period_days: days }));
 
   return (
-    <div className="space-y-6" data-automation-id="contract-basics-step">
-      <div className="mb-6 space-y-3">
+    <div className="space-y-field" data-automation-id="contract-basics-step">
+      <div className="mb-block space-y-title">
         <h3 className="text-lg font-semibold">
           {t('wizardBasics.heading', { defaultValue: 'Contract basics' })}
         </h3>
@@ -221,8 +221,8 @@ export function ContractBasicsStep({
         </p>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="contract-template" className="flex items-center gap-2">
+      <div className="space-y-label">
+        <Label htmlFor="contract-template" className="flex items-center gap-toolbar">
           <Sparkles className="h-4 w-4 text-[rgb(var(--color-primary-500))]" />
           {t('wizardBasics.template.startFromTemplate', { defaultValue: 'Start from template' })}
         </Label>
@@ -251,7 +251,7 @@ export function ContractBasicsStep({
           <p className="text-xs text-red-600">{templateError}</p>
         )}
         {selectedTemplate && (
-          <div className="text-xs text-[rgb(var(--color-text-700))] border border-[rgb(var(--color-primary-100))] bg-[rgb(var(--color-primary-50))] rounded-md p-3 mt-2 space-y-1">
+          <div className="text-xs text-[rgb(var(--color-text-700))] border border-[rgb(var(--color-primary-100))] bg-[rgb(var(--color-primary-50))] rounded-md p-tile mt-head space-y-fact">
             <p>
               <span className="font-semibold text-[rgb(var(--color-primary-700))]">
                 {t('wizardBasics.template.preview.templateLabel', { defaultValue: 'Template:' })}
@@ -281,8 +281,8 @@ export function ContractBasicsStep({
         )}
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="client" className="flex items-center gap-2">
+      <div className="space-y-label">
+        <Label htmlFor="client" className="flex items-center gap-toolbar">
           <Building2 className="h-4 w-4" />
           {t('wizardBasics.client.clientLabel', { defaultValue: 'Client' })} *
         </Label>
@@ -353,8 +353,8 @@ export function ContractBasicsStep({
         className="space-y-2"
       />
 
-      <div className="space-y-2">
-        <Label htmlFor="contract_name" className="flex items-center gap-2">
+      <div className="space-y-label">
+        <Label htmlFor="contract_name" className="flex items-center gap-toolbar">
           <FileText className="h-4 w-4" />
           {t('wizardBasics.contractName.label', { defaultValue: 'Contract name' })} *
         </Label>
@@ -380,8 +380,8 @@ export function ContractBasicsStep({
           automationId="contract-basics-client-cadence-frequency"
         />
       ) : (
-        <div className="space-y-2">
-          <Label htmlFor="billing-frequency" className="flex items-center gap-2">
+        <div className="space-y-label">
+          <Label htmlFor="billing-frequency" className="flex items-center gap-toolbar">
             <Repeat className="h-4 w-4" />
             {t('wizardBasics.billingFrequency.label', { defaultValue: 'Billing frequency' })} *
           </Label>
@@ -410,7 +410,7 @@ export function ContractBasicsStep({
         </p>
       ) : (
         <div className="space-y-2">
-          <Label htmlFor="contract-basics-billing-timing" className="flex items-center gap-2">
+          <Label htmlFor="contract-basics-billing-timing" className="flex items-center gap-toolbar">
             <Repeat className="h-4 w-4" />
             {t('wizardBasics.billingTiming.label', { defaultValue: 'Billing timing' })}
           </Label>
@@ -430,12 +430,12 @@ export function ContractBasicsStep({
         </div>
       )}
 
-      <div className="space-y-3 border border-[rgb(var(--color-border-200))] rounded-md p-4 bg-[rgb(var(--color-border-50))]">
+      <div className="space-y-field border border-[rgb(var(--color-border-200))] rounded-md p-tile bg-[rgb(var(--color-border-50))]">
         <div>
           <Label className="text-sm font-medium">
             {t('wizardBasics.cadenceOwner.label', { defaultValue: 'Recurring cadence default' })}
           </Label>
-          <p className="text-xs text-[rgb(var(--color-text-400))] mt-1">
+          <p className="text-xs text-[rgb(var(--color-text-400))] mt-label">
             {t('wizardBasics.cadenceOwner.description', {
               defaultValue: 'Sets the default cadence owner applied to recurring lines created in this wizard.',
             })}
@@ -480,8 +480,8 @@ export function ContractBasicsStep({
         ) : null}
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="currency" className="flex items-center gap-2">
+      <div className="space-y-label">
+        <Label htmlFor="currency" className="flex items-center gap-toolbar">
           <Coins className="h-4 w-4" />
           {t('wizardBasics.currency.label', { defaultValue: 'Currency' })} *
         </Label>
@@ -499,8 +499,8 @@ export function ContractBasicsStep({
         </p>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="start_date" className="flex items-center gap-2">
+      <div className="space-y-label">
+        <Label htmlFor="start_date" className="flex items-center gap-toolbar">
           <Calendar className="h-4 w-4" />
           {t('wizardBasics.dates.startDateLabel', { defaultValue: 'Start date' })} *
         </Label>
@@ -519,8 +519,8 @@ export function ContractBasicsStep({
       </div>
 
       <div className="space-y-2">
-        <div className="flex items-center gap-2">
-          <Label htmlFor="end_date" className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
+          <Label htmlFor="end_date" className="flex items-center gap-toolbar">
             <Calendar className="h-4 w-4" />
             {t('wizardBasics.dates.endDateLabel', { defaultValue: 'End date (optional)' })}
           </Label>
@@ -557,10 +557,10 @@ export function ContractBasicsStep({
 
       {data.end_date && (
         <div
-          className="border border-[rgb(var(--color-border-200))] rounded-md p-4 space-y-2 bg-[rgb(var(--color-border-50))]"
+          className="border border-[rgb(var(--color-border-200))] rounded-md p-tile space-y-field bg-[rgb(var(--color-border-50))]"
           data-automation-id="renewal-settings-fixed-term-card"
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Repeat className="h-4 w-4 text-[rgb(var(--color-primary-600))]" />
             <h4 className="text-sm font-semibold">
               {t('wizardBasics.renewal.fixedTerm.title', { defaultValue: 'Renewal settings' })}
@@ -571,8 +571,8 @@ export function ContractBasicsStep({
               defaultValue: 'This contract has a fixed end date. Configure renewal behavior and notice timing.',
             })}
           </p>
-          <div className="flex items-center justify-between rounded-md border border-[rgb(var(--color-border-200))] p-3">
-            <div className="space-y-1">
+          <div className="flex items-center justify-between rounded-md border border-[rgb(var(--color-border-200))] p-tile">
+            <div className="space-y-label">
               <Label htmlFor="use-tenant-renewal-defaults-fixed" className="text-xs font-medium">
                 {t('wizardBasics.renewal.useTenantDefaultsLabel', { defaultValue: 'Use tenant renewal defaults' })}
               </Label>
@@ -588,7 +588,7 @@ export function ContractBasicsStep({
               onCheckedChange={setUseTenantRenewalDefaults}
             />
           </div>
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor="renewal-mode-fixed" className="text-xs font-medium">
               {t('wizardBasics.renewal.modeLabel', { defaultValue: 'Renewal mode' })}
             </Label>
@@ -602,7 +602,7 @@ export function ContractBasicsStep({
             />
           </div>
           {isRenewalEnabled && (
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="notice-period-fixed" className="text-xs font-medium">
                 {t('wizardBasics.renewal.noticePeriodLabel', { defaultValue: 'Notice period (days)' })}
               </Label>
@@ -617,7 +617,7 @@ export function ContractBasicsStep({
             </div>
           )}
           {isAutoRenew && (
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="renewal-term-fixed" className="text-xs font-medium">
                 {t('wizardBasics.renewal.termLabel', { defaultValue: 'Renewal term (months)' })}
               </Label>
@@ -636,10 +636,10 @@ export function ContractBasicsStep({
 
       {!data.end_date && (
         <div
-          className="border border-[rgb(var(--color-border-200))] rounded-md p-4 space-y-2 bg-[rgb(var(--color-border-50))]"
+          className="border border-[rgb(var(--color-border-200))] rounded-md p-tile space-y-field bg-[rgb(var(--color-border-50))]"
           data-automation-id="renewal-settings-evergreen-card"
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Repeat className="h-4 w-4 text-[rgb(var(--color-primary-600))]" />
             <h4 className="text-sm font-semibold">
               {t('wizardBasics.renewal.evergreen.title', { defaultValue: 'Evergreen review settings' })}
@@ -650,8 +650,8 @@ export function ContractBasicsStep({
               defaultValue: 'This contract is ongoing. Configure annual review cadence and notice timing.',
             })}
           </p>
-          <div className="flex items-center justify-between rounded-md border border-[rgb(var(--color-border-200))] p-3">
-            <div className="space-y-1">
+          <div className="flex items-center justify-between rounded-md border border-[rgb(var(--color-border-200))] p-tile">
+            <div className="space-y-label">
               <Label htmlFor="use-tenant-renewal-defaults-evergreen" className="text-xs font-medium">
                 {t('wizardBasics.renewal.useTenantDefaultsLabel', { defaultValue: 'Use tenant renewal defaults' })}
               </Label>
@@ -667,7 +667,7 @@ export function ContractBasicsStep({
               onCheckedChange={setUseTenantRenewalDefaults}
             />
           </div>
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor="renewal-mode-evergreen" className="text-xs font-medium">
               {t('wizardBasics.renewal.modeLabel', { defaultValue: 'Renewal mode' })}
             </Label>
@@ -681,7 +681,7 @@ export function ContractBasicsStep({
             />
           </div>
           {isRenewalEnabled && (
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="notice-period-evergreen" className="text-xs font-medium">
                 {t('wizardBasics.renewal.noticePeriodLabel', { defaultValue: 'Notice period (days)' })}
               </Label>
@@ -696,7 +696,7 @@ export function ContractBasicsStep({
             </div>
           )}
           {isAutoRenew && (
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="renewal-term-evergreen" className="text-xs font-medium">
                 {t('wizardBasics.renewal.termLabel', { defaultValue: 'Renewal term (months)' })}
               </Label>
@@ -713,7 +713,7 @@ export function ContractBasicsStep({
         </div>
       )}
 
-      <div className="space-y-2">
+      <div className="space-y-label">
         <Label htmlFor="description">
           {t('wizardBasics.additionalDescription.label', { defaultValue: 'Description (optional)' })}
         </Label>
@@ -731,8 +731,8 @@ export function ContractBasicsStep({
         </p>
       </div>
 
-      <div className="border-t pt-6 space-y-4">
-        <div className="flex items-center gap-2 mb-4">
+      <div className="border-t pt-block space-y-field">
+        <div className="flex items-center gap-toolbar mb-head">
           <FileCheck className="h-5 w-5 text-[rgb(var(--color-text-600))]" />
           <h4 className="text-base font-semibold">
             {t('wizardBasics.po.title', { defaultValue: 'Purchase order (optional)' })}
@@ -741,8 +741,8 @@ export function ContractBasicsStep({
 
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <div className="space-y-1 flex-1">
-              <div className="flex items-center gap-2">
+            <div className="space-y-fact flex-1">
+              <div className="flex items-center gap-toolbar">
                 <Label htmlFor="po_required" className="text-sm font-medium">
                   {t('wizardBasics.po.requireForInvoicing', { defaultValue: 'Require purchase order for invoicing' })}
                 </Label>
@@ -777,8 +777,8 @@ export function ContractBasicsStep({
         </div>
 
         {data.po_required && (
-          <div className="space-y-4 pl-4 border-l-2 border-blue-200">
-            <div className="space-y-2">
+          <div className="space-y-field pl-4 border-l-2 border-blue-200">
+            <div className="space-y-label">
               <Label htmlFor="po_number">
                 {t('wizardBasics.po.numberLabel', { defaultValue: 'PO number' })} *
               </Label>
@@ -795,7 +795,7 @@ export function ContractBasicsStep({
               </p>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="po_amount">{t('wizardBasics.po.amountLabel', { defaultValue: 'PO amount' })}</Label>
               <CurrencyInput
                 id="po_amount"
@@ -815,12 +815,12 @@ export function ContractBasicsStep({
       </div>
 
       {data.client_id && data.contract_name && data.start_date && (
-        <Alert variant="info" className="mt-6">
+        <Alert variant="info" className="mt-block">
           <AlertDescription>
-            <h4 className="text-sm font-semibold mb-2">
+            <h4 className="text-sm font-semibold mb-head">
               {t('wizardBasics.summary.title', { defaultValue: 'Contract summary' })}
             </h4>
-            <div className="text-sm space-y-1">
+            <div className="text-sm space-y-fact">
               <p>
                 <strong>{t('wizardBasics.summary.labels.client', { defaultValue: 'Client:' })}</strong>{' '}
                 {summaryClient?.client_name

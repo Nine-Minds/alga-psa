@@ -2,7 +2,7 @@
 
 import React from 'react';
 import dynamic from 'next/dynamic';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -585,11 +585,11 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
 
   return (
     <Dialog id="price-book-import-dialog" isOpen={isOpen} onClose={close} title={t('priceBooks.import.title', { defaultValue: 'New price book from CSV' })} className="max-w-5xl">
-      <div className="space-y-4">
+      <div className="space-y-field">
         {error && <div className="space-y-2"><Alert id="price-book-import-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>{jobId && <Button id="price-book-check-saved-status" variant="outline" onClick={() => recover(jobId)} disabled={busy}>{t('priceBooks.import.recovery.checkStatus', { defaultValue: 'Check saved import status' })}</Button>}</div>}
 
         {step === 'upload' && (
-          <div className="space-y-4">
+          <div className="space-y-field">
             <div>
               <Label htmlFor="price-book-import-file">{t('priceBooks.import.upload.file', { defaultValue: 'CSV or XLSX file' })}</Label>
               <Input id="price-book-import-file" type="file" accept=".csv,.xlsx" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
@@ -598,7 +598,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
               <Label htmlFor="price-book-import-name">{t('priceBooks.import.upload.name', { defaultValue: 'Price book name' })}</Label>
               <Input id="price-book-import-name" value={name} onChange={(event) => setName(event.target.value)} placeholder={t('priceBooks.import.upload.namePlaceholder', { defaultValue: 'e.g. 2025' })} />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-field">
               <div>
                 <Label htmlFor="price-book-effective-date">{t('priceBooks.import.upload.effectiveDate', { defaultValue: 'Effective date' })}</Label>
                 <DatePicker id="price-book-effective-date" value={effectiveDate} onChange={setEffectiveDate} />
@@ -608,15 +608,15 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
                 <CurrencyPicker id="price-book-import-currency" value={currency || tenantCurrency} onValueChange={setCurrency} />
               </div>
             </div>
-            <div className="flex justify-end gap-2">
+            <DialogFooter>
               <Button id="price-book-import-cancel" variant="outline" onClick={close}>{t('priceBooks.import.cancel', { defaultValue: 'Cancel' })}</Button>
               <Button id="price-book-import-inspect" onClick={() => inspect()} disabled={!file || !hasName || busy}>{t('priceBooks.import.next', { defaultValue: 'Next' })}</Button>
-            </div>
+            </DialogFooter>
           </div>
         )}
 
         {step === 'map' && (
-          <div className="space-y-4">
+          <div className="space-y-block">
             <p className="text-sm text-muted-foreground">{t('priceBooks.import.map.help', { defaultValue: 'Check which column holds what. Columns set to "Ignore" are not imported.' })}</p>
             {csvFormat && (
               <CsvFileFormatControls
@@ -642,17 +642,17 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
             {(!hasMonetaryColumn || !hasKeyColumn) && (
               <Alert id="price-book-import-map-warning" variant="warning"><AlertDescription>{t('priceBooks.import.map.required', { defaultValue: 'Map a price column and at least one of SKU, name or item ref.' })}</AlertDescription></Alert>
             )}
-            <div className="flex justify-between">
+            <DialogFooter className="justify-between">
               <Button id="price-book-import-back-upload" variant="outline" onClick={() => setStep('upload')}>{t('priceBooks.import.back', { defaultValue: 'Back' })}</Button>
               <Button id="price-book-import-upload" onClick={upload} disabled={busy || !hasMonetaryColumn || !hasKeyColumn}>{t('priceBooks.import.map.preview', { defaultValue: 'Preview' })}</Button>
-            </div>
+            </DialogFooter>
           </div>
         )}
 
         {step === 'preview' && preview && (
-          <div className="space-y-4">
+          <div className="space-y-field">
             <Alert id="price-book-preview-no-writes" variant="info"><AlertDescription>{t('priceBooks.import.preview.noWrites', { defaultValue: 'This is a preview. Nothing has been written to the catalog yet.' })}</AlertDescription></Alert>
-            <div id="price-book-preview-counts" className="flex flex-wrap gap-2">
+            <div id="price-book-preview-counts" className="flex flex-wrap gap-toolbar">
               {OUTCOMES.map((outcome) => (
                 <Badge key={outcome} variant={OUTCOME_VARIANT[outcome]}>{t(`priceBooks.import.outcome.${outcome}`, { defaultValue: outcome })}: {preview.counts[outcome]}</Badge>
               ))}
@@ -661,7 +661,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
               <Alert id="price-book-job-blockers" variant="destructive"><AlertDescription><ul className="list-disc pl-4">{blockerMessages.map((message) => <li key={message}>{message}</li>)}</ul></AlertDescription></Alert>
             )}
             {needsServiceConfig && (
-              <div className="grid grid-cols-3 items-end gap-4">
+              <div className="grid grid-cols-3 items-end gap-field">
                 <div>
                   <Label htmlFor="price-book-service-type">{t('priceBooks.import.config.serviceType', { defaultValue: 'Service type for new items' })}</Label>
                   <CustomSelect
@@ -702,7 +702,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
             </div>
             <DataTable id="price-book-preview-grid" data={visibleRows} columns={rowColumns} pagination pageSize={10} />
 
-            <div id="price-book-contract-impact" className="space-y-3">
+            <div id="price-book-contract-impact" className="space-y-block">
               <h3 className="text-base font-semibold">{t('priceBooks.import.impact.title', { defaultValue: 'Contract impact' })}</h3>
               {impactSections.map(({ key, label }) => (
                 <details key={key} id={`price-book-impact-${key}`} className="rounded border p-2">
@@ -730,7 +730,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
               />
             )}
 
-            <div className="flex justify-between">
+            <DialogFooter className="justify-between">
               <Button id="price-book-import-back-map" variant="outline" onClick={() => setStep('map')}>{t('priceBooks.import.back', { defaultValue: 'Back' })}</Button>
               <Button
                 id="price-book-apply"
@@ -743,27 +743,27 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
               >
                 {t('priceBooks.import.apply', { defaultValue: 'Apply price book' })}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         )}
 
         {step === 'applying' && <p id="price-book-applying" className="text-sm">{t('priceBooks.import.applying', { defaultValue: 'Applying the price book…' })}</p>}
 
         {step === 'result' && report && (
-          <div className="space-y-4">
+          <div className="space-y-field">
             {report.publicationMessage && <Alert id="price-book-publication-status" variant="warning"><AlertDescription>{report.publicationMessage}</AlertDescription></Alert>}
             {!report.publicationMessage && report.bookStatus !== 'scheduled' && report.bookStatus !== 'superseded' && <Alert id="price-book-publication-status" variant="warning"><AlertDescription>{t('priceBooks.import.result.notPublished', { defaultValue: 'Import state: {{jobState}}; price book state: {{bookStatus}}. Reopen this job or retry after resolving the reported issue.', jobState: report.jobState, bookStatus: report.bookStatus })}</AlertDescription></Alert>}
             {(['failed', 'cancelled'].includes(report.jobState)
               || (report.jobState === 'completed_with_errors' && !report.revisionPublished && report.rows.some((row) => !row.result.startsWith('blocked:'))))
               && report.bookStatus !== 'discarded'
               && <Button id="price-book-resume-import" variant="outline" onClick={() => { if (jobId) void loadPreview(jobId, true); }} disabled={busy}>{t('priceBooks.import.resume', { defaultValue: 'Review and resume saved import' })}</Button>}
-            <div id="price-book-result-counts" className="flex flex-wrap gap-2">
+            <div id="price-book-result-counts" className="flex flex-wrap gap-toolbar">
               {Object.entries(report.counts).map(([key, count]) => <Badge key={key} variant="secondary">{t(`priceBooks.import.result.${key}`, { defaultValue: key })}: {count}</Badge>)}
             </div>
-            <div className="flex justify-between">
+            <DialogFooter className="justify-between">
               <Button id="price-book-download-report" variant="outline" onClick={downloadReport}>{t('priceBooks.import.result.download', { defaultValue: 'Download report' })}</Button>
               <Button id="price-book-import-done" onClick={close}>{t('priceBooks.import.result.done', { defaultValue: 'Done' })}</Button>
-            </div>
+            </DialogFooter>
           </div>
         )}
       </div>

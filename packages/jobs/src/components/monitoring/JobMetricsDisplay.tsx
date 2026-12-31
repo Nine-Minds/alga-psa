@@ -42,10 +42,10 @@ export default function JobMetricsDisplay({ metrics }: JobMetricsDisplayProps) {
   const hasFailures = metrics.failed > 0;
 
   return (
-    <Card id="job-metrics-strip" className="px-5 py-3">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+    <Card id="job-metrics-strip" className="p-tile">
+      <div className="flex flex-wrap items-center gap-x-block gap-y-head text-sm">
         {segments.map(({ key, label, value, icon: Icon }) => (
-          <div key={key} id={`${key}-jobs-metric`} className="flex items-center gap-2">
+          <div key={key} id={`${key}-jobs-metric`} className="flex items-center gap-toolbar">
             <Icon className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
             <span className="font-semibold tabular-nums text-[rgb(var(--color-text-900))]">{value}</span>
             <span className="text-[rgb(var(--color-text-500))]">{label}</span>
@@ -54,7 +54,7 @@ export default function JobMetricsDisplay({ metrics }: JobMetricsDisplayProps) {
 
         <div
           id="failed-jobs-metric"
-          className={`flex items-center gap-2 rounded px-2 py-0.5 ${hasFailures ? 'bg-[rgb(var(--color-accent-50))]' : ''}`}
+          className={`flex items-center gap-toolbar rounded px-2 py-0.5 ${hasFailures ? 'bg-[rgb(var(--color-accent-50))]' : ''}`}
         >
           <XCircle className={`h-4 w-4 ${hasFailures ? 'text-[rgb(var(--color-accent-500))]' : 'text-[rgb(var(--color-text-400))]'}`} />
           <span className={`font-semibold tabular-nums ${hasFailures ? 'text-[rgb(var(--color-accent-600))]' : 'text-[rgb(var(--color-text-900))]'}`}>
@@ -65,7 +65,7 @@ export default function JobMetricsDisplay({ metrics }: JobMetricsDisplayProps) {
           </span>
         </div>
 
-        <div className="ml-auto flex items-center gap-4 text-[rgb(var(--color-text-600))]">
+        <div className="ml-auto flex items-center gap-block text-[rgb(var(--color-text-600))]">
           {isMixedRunners && (
             <span className="text-[rgb(var(--color-text-500))]">
               <span className="font-semibold tabular-nums text-[rgb(var(--color-text-700))]">{metrics.byRunner.pgboss}</span>

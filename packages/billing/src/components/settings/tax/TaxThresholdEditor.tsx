@@ -22,7 +22,7 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Label } from '@alga-psa/ui/components/Label';
-import GenericDialog from '@alga-psa/ui/components/GenericDialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import {
   DropdownMenu,
@@ -499,7 +499,7 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
       )}
 
       {/* Add/Edit Dialog */}
-      <GenericDialog
+      <Dialog
         isOpen={isDialogOpen}
         onClose={handleCloseDialog}
         title={
@@ -507,11 +507,23 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
             ? t('tax.thresholds.dialog.editTitle', { defaultValue: 'Edit tax bracket' })
             : t('tax.thresholds.dialog.addTitle', { defaultValue: 'Add tax bracket' })
         }
-        id="tax-threshold-dialog"
+        id="tax-threshold"
+        className="max-w-md"
+        footer={
+          <FormActions
+            id="tax-threshold-dialog"
+            cancelId="tax-threshold-dialog-cancel-button"
+            saveId="tax-threshold-dialog-save-button"
+            mode={editingThreshold ? 'edit' : 'create'}
+            isSaving={isSubmitting}
+            onCancel={handleCloseDialog}
+            form="tax-threshold-form"
+          />
+        }
       >
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4" id="tax-threshold-form">
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-field" id="tax-threshold-form">
+          <div className="grid grid-cols-2 gap-field">
+            <div className="space-y-label">
               <Label htmlFor="tax-threshold-min-field">
                 {t('tax.thresholds.fields.minAmount.label', { defaultValue: 'Min amount *' })}
               </Label>
@@ -537,7 +549,7 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
               )}
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-label">
               <Label htmlFor="tax-threshold-max-field">
                 {t('tax.thresholds.fields.maxAmount.label', {
                   defaultValue: 'Max amount (leave empty for no limit)'
@@ -567,7 +579,7 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
             </div>
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-label">
             <Label htmlFor="tax-threshold-rate-field">
               {t('tax.thresholds.fields.rate.label', { defaultValue: 'Rate (%) *' })}
             </Label>
@@ -593,48 +605,18 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
               </p>
             )}
           </div>
-
-          <FormActions
-            id="tax-threshold-dialog"
-            cancelId="tax-threshold-dialog-cancel-button"
-            saveId="tax-threshold-dialog-save-button"
-            mode={editingThreshold ? 'edit' : 'create'}
-            isSaving={isSubmitting}
-            onCancel={handleCloseDialog}
-            className="pt-4"
-          />
         </form>
-      </GenericDialog>
+      </Dialog>
 
       {/* Delete Confirmation Dialog */}
-      <GenericDialog
+      <Dialog
         isOpen={isDeleteDialogOpen}
         onClose={handleCloseDeleteDialog}
         title={t('tax.thresholds.dialog.deleteTitle', { defaultValue: 'Delete tax bracket' })}
-        id="tax-threshold-delete-dialog"
-      >
-        <div className="py-4">
-          <p className="text-sm text-muted-foreground">
-            {t('tax.thresholds.delete.message', {
-              range: `${formatCurrency(thresholdToDelete?.min_amount ?? 0)} - ${
-                thresholdToDelete?.max_amount
-                  ? formatCurrency(thresholdToDelete.max_amount)
-                  : t('tax.thresholds.noLimit', { defaultValue: 'No limit' })
-              }`,
-              defaultValue: 'Are you sure you want to delete the bracket {{range}}? This action cannot be undone.'
-            })}
-          </p>
-          {thresholds.length <= 1 && (
-            <Alert variant="destructive" showIcon={false} className="mt-4">
-              <AlertTriangle className="h-4 w-4 absolute left-4 top-4" />
-              <AlertDescription>
-                {t('tax.thresholds.delete.lastWarning', {
-                  defaultValue: 'Warning: This is the last bracket. Deleting it will disable progressive taxation for this rate.'
-                })}
-              </AlertDescription>
-            </Alert>
-          )}
-          <div className="flex justify-end space-x-2 pt-4">
+        id="tax-threshold-delete"
+        className="max-w-md"
+        footer={
+          <>
             <Button type="button" variant="outline" onClick={handleCloseDeleteDialog} id="cancel-delete-tax-threshold-button">
               {t('tax.thresholds.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
@@ -649,9 +631,32 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
                 ? t('tax.thresholds.actions.deleting', { defaultValue: 'Deleting...' })
                 : t('tax.thresholds.actions.delete', { defaultValue: 'Delete' })}
             </Button>
-          </div>
+          </>
+        }
+      >
+        <div>
+          <p className="text-sm text-muted-foreground">
+            {t('tax.thresholds.delete.message', {
+              range: `${formatCurrency(thresholdToDelete?.min_amount ?? 0)} - ${
+                thresholdToDelete?.max_amount
+                  ? formatCurrency(thresholdToDelete.max_amount)
+                  : t('tax.thresholds.noLimit', { defaultValue: 'No limit' })
+              }`,
+              defaultValue: 'Are you sure you want to delete the bracket {{range}}? This action cannot be undone.'
+            })}
+          </p>
+          {thresholds.length <= 1 && (
+            <Alert variant="destructive" showIcon={false} className="mt-block">
+              <AlertTriangle className="h-4 w-4 absolute left-4 top-4" />
+              <AlertDescription>
+                {t('tax.thresholds.delete.lastWarning', {
+                  defaultValue: 'Warning: This is the last bracket. Deleting it will disable progressive taxation for this rate.'
+                })}
+              </AlertDescription>
+            </Alert>
+          )}
         </div>
-      </GenericDialog>
+      </Dialog>
     </div>
   );
 }

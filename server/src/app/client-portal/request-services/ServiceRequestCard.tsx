@@ -21,8 +21,8 @@ export function ServiceRequestCard({
   noDescription,
 }: ServiceRequestCardProps) {
   return (
-    <div className="group h-full rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4 card-elevated card-elevated-hover transition-all hover:border-[rgb(var(--color-primary-300))]">
-      <div className="mb-1 flex items-center gap-2 text-[rgb(var(--color-text-500))]">
+    <div className="group h-full rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-card card-elevated card-elevated-hover transition-all hover:border-[rgb(var(--color-primary-300))]">
+      <div className="mb-label flex items-center gap-toolbar text-[rgb(var(--color-text-500))]">
         <ServiceRequestIcon iconName={icon} className="h-4 w-4" />
         <span className="text-xs uppercase tracking-wide">
           {categoryLabel ?? fallbackCategory}
@@ -31,7 +31,7 @@ export function ServiceRequestCard({
       <div className="text-base font-semibold text-[rgb(var(--color-text-900))] group-hover:text-[rgb(var(--color-primary-600))]">
         {title}
       </div>
-      <p className="mt-1 text-sm text-[rgb(var(--color-text-700))]">
+      <p className="mt-title text-sm text-[rgb(var(--color-text-700))]">
         {description ?? noDescription}
       </p>
     </div>

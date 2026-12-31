@@ -97,7 +97,7 @@ export function ActionButton({
           title={t('actionButton.confirmTitle', { defaultValue: 'Confirm action' })}
         >
           <DialogContent>
-            <div className="py-4">
+            <div>
               {action.confirmationMessage}
             </div>
             <DialogFooter>

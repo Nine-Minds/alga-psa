@@ -629,7 +629,7 @@ export function ContractDialog({
                       currencyCode={resolvedContractCurrency}
                       typeFilterId="contract-line-preset-type-filter"
                       resetFiltersId="clear-preset-filters-button"
-                      filtersClassName="flex flex-wrap items-center gap-2 mb-3"
+                      filtersClassName="flex flex-wrap items-center gap-toolbar mb-head"
                       listClassName="max-h-64 overflow-y-auto border rounded-md p-2 space-y-1"
                       labels={{
                         searchPlaceholder: t('contractDialog.presets.searchPlaceholder', {
@@ -685,7 +685,7 @@ export function ContractDialog({
                   automationId="contract-dialog-client-cadence-frequency"
                 />
                 {selectedContractCadencePresetCount > 0 ? (
-                  <p className="mt-1 text-xs text-[rgb(var(--color-text-400))]">
+                  <p className="mt-help text-xs text-[rgb(var(--color-text-400))]">
                     {t('contractDialog.form.contractCadencePresetsKeepFrequency', {
                       defaultValue:
                         'Selected lines on the contract\'s own schedule ({{lineCount}}) keep their own frequency.',

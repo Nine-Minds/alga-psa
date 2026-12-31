@@ -14,9 +14,9 @@ import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 /** The MSP hub's `LoadingReport`, in the portal's own chrome: tiles, then the table. */
 export function PortalReportLoading({ id, metrics = 4 }: { id?: string; metrics?: number }) {
   return (
-    <div id={id} className="space-y-4">
+    <div id={id} className="space-y-block">
       {metrics > 0 ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-block sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: metrics }).map((_, index) => (
             <Skeleton key={index} className="h-20" />
           ))}
@@ -48,14 +48,14 @@ export interface PortalReportMetric {
 export function PortalReportMetrics({ metrics }: { metrics: PortalReportMetric[] }) {
   if (metrics.length === 0) return null;
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid gap-block sm:grid-cols-2 lg:grid-cols-4">
       {metrics.map((metric) => (
         <div
           key={metric.label}
-          className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3"
+          className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile"
         >
           <p className="text-xs font-medium text-[rgb(var(--color-text-500))]">{metric.label}</p>
-          <p className="mt-1 text-2xl font-semibold text-[rgb(var(--color-text-900))]">{metric.value}</p>
+          <p className="mt-label text-2xl font-semibold text-[rgb(var(--color-text-900))]">{metric.value}</p>
         </div>
       ))}
     </div>

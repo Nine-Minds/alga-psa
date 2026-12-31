@@ -16,7 +16,7 @@ export function SectionLoadError({ id, message, retryLabel, onRetry }: {
 }) {
   return (
     <Alert variant="destructive">
-      <AlertDescription className="flex items-center justify-between gap-4">
+      <AlertDescription className="flex items-center justify-between gap-block">
         <span>{message}</span>
         <Button id={id} variant="outline" size="sm" onClick={onRetry}>
           {retryLabel}

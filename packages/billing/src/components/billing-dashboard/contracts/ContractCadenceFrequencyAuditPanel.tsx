@@ -122,7 +122,7 @@ export function ContractCadenceFrequencyAuditPanel() {
               "{{count}} contract line(s) invoice on their client's billing schedule but state a different billing frequency. Each bills its full rate once per billing period while it is active. The period is the client's, or the billing profile's if it sets its own cycle. Open the contract line and either bill it on the contract's own schedule or confirm the rate per billing period.",
           })}
         </p>
-        <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm">
+        <ul className="mt-fact list-disc space-y-0.5 pl-5 text-sm">
           {rows.map((row) => (
             <li key={row.contractLineId}>
               <Link href={`/msp/billing?tab=contracts&contractId=${encodeURIComponent(row.contractId)}`} className="underline">

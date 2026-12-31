@@ -3,7 +3,8 @@
 /**
  * The drawer-only "Open full ticket in new tab" button is the first item of the header action row,
  * opens /msp/tickets/<id> in a new tab, and is absent on the full ticket page.
- * The row holds no title and scrolls away: the top bar names the ticket.
+ * On the page the row holds no title and scrolls away: the top bar names the ticket. In a drawer the
+ * drawer's title bar holds the number and the buttons.
  *
  * TicketDetails is a ~4.8k-line container, so every child component, server action and context
  * hook is replaced with an inert stub (see `autoMock`); only the print button + dialog wiring and
@@ -108,7 +109,9 @@ vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
   DropdownMenuSeparator: () => <hr />,
 }));
 vi.mock('@alga-psa/ui/components/Dialog', h.autoMock());
-vi.mock('@alga-psa/ui/components/Drawer', h.autoMock());
+vi.mock('@alga-psa/ui/components/Drawer', h.autoMock({
+  DrawerHeader: ({ title, badges, actions }: any) => <header><h2>{title}</h2>{badges}<div>{actions}</div></header>,
+}));
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', h.autoMock());
 vi.mock('@alga-psa/ui/components/DeleteEntityDialog', h.autoMock());
 vi.mock('@alga-psa/ui/components/TextArea', h.autoMock());
@@ -210,8 +213,8 @@ describe('TicketDetails drawer popout button', () => {
 describe('TicketDetails first row', () => {
   afterEach(() => { cleanup(); });
 
-  it.each([['page', false], ['drawer', true]])('on the %s: scrolls away and does not repeat the title', async (_where, isInDrawer) => {
-    renderDetails({ isInDrawer });
+  it('on the page: scrolls away and does not repeat the title', async () => {
+    renderDetails({ isInDrawer: false });
     await waitFor(() => expect(document.getElementById('td-print-work-tag-button')).not.toBeNull());
 
     // The title stands in the card alone, as the one heading of the page.
@@ -220,6 +223,16 @@ describe('TicketDetails first row', () => {
     const row = document.getElementById('td-print-work-tag-button')!.closest('.pb-page-head')!;
     expect(row.contains(title)).toBe(false);
     expect(row.className).not.toContain('sticky');
+  });
+
+  it('in a drawer: is the title bar of the drawer, with the number and without the title', async () => {
+    renderDetails({ isInDrawer: true });
+    await waitFor(() => expect(document.getElementById('td-print-work-tag-button')).not.toBeNull());
+
+    const bar = document.getElementById('td-print-work-tag-button')!.closest('header')!;
+    expect(bar.querySelector('h2')!.textContent).toBe('#T-42');
+    expect(bar.contains(screen.getByText('Screen is cracked'))).toBe(false);
+    expect(document.querySelector('.pb-page-head')).toBeNull();
   });
 
   it('names the ticket in the top bar by its number and its title', () => {

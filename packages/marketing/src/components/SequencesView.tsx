@@ -331,7 +331,7 @@ export function SequencesView({
                             <div className="truncate text-sm font-semibold text-[rgb(var(--color-text-800))]">
                               {step.subject}
                             </div>
-                            <p className="mt-0.5 line-clamp-2 text-xs text-[rgb(var(--color-text-500))]">
+                            <p className="mt-title line-clamp-2 text-xs text-[rgb(var(--color-text-500))]">
                               {step.body_template}
                             </p>
                             <div className="mt-head flex items-center gap-toolbar text-[10px] text-[rgb(var(--color-text-500))]">

@@ -125,14 +125,14 @@ export const RelatedAssetsTab: React.FC<RelatedAssetsTabProps> = ({ asset }) => 
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+      <CardHeader className="flex flex-row items-center justify-between space-y-0">
         <CardTitle className="text-base font-semibold">
           {t('relatedAssetsTab.title', {
             defaultValue: 'Related assets ({{count}})',
             count: relsToRender.length
           })}
         </CardTitle>
-        <Button id="link-asset-btn" variant="outline" size="xs" className="flex items-center gap-2" onClick={openLinkDialog}>
+        <Button id="link-asset-btn" variant="outline" size="xs" className="flex items-center gap-toolbar" onClick={openLinkDialog}>
           <LinkIcon size={14} />
           {t('relatedAssetsTab.actions.linkAsset', { defaultValue: 'Link asset' })}
         </Button>
@@ -159,7 +159,7 @@ export const RelatedAssetsTab: React.FC<RelatedAssetsTabProps> = ({ asset }) => 
                 relsToRender.map((rel, index) => (
                   <TableRow key={`${rel.child_asset_id}-${index}`}>
                     <TableCell className="font-medium">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-toolbar">
                         <Network size={16} className="text-gray-400" />
                         <span className="text-gray-900">{rel.name}</span>
                       </div>
@@ -213,7 +213,7 @@ export const RelatedAssetsTab: React.FC<RelatedAssetsTabProps> = ({ asset }) => 
         isOpen={isLinkDialogOpen}
         onClose={() => setIsLinkDialogOpen(false)}
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="cancel-link-related-asset"
               variant="ghost"
@@ -237,8 +237,8 @@ export const RelatedAssetsTab: React.FC<RelatedAssetsTabProps> = ({ asset }) => 
           </div>
         )}
       >
-        <div className="space-y-4">
-          <div className="space-y-2">
+        <div className="space-y-field">
+          <div className="space-y-label">
             <label className="text-sm font-medium text-gray-700">
               {t('relatedAssetsTab.dialog.search.label', { defaultValue: 'Search assets' })}
             </label>
@@ -252,7 +252,7 @@ export const RelatedAssetsTab: React.FC<RelatedAssetsTabProps> = ({ asset }) => 
             />
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-label">
             <label className="text-sm font-medium text-gray-700">
               {t('relatedAssetsTab.dialog.relationshipType.label', {
                 defaultValue: 'Relationship type'

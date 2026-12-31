@@ -93,7 +93,7 @@ export function OpportunityBoard({
         onDragLeave={() => setDropTarget((cur) => (cur === column ? null : cur))}
         onDrop={() => handleDrop(column)}
       >
-        <div className="mb-2 px-1">
+        <div className="mb-head px-1">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[rgb(var(--color-text-500))]">
               {label}
@@ -102,13 +102,13 @@ export function OpportunityBoard({
           </div>
           <ColumnSubtotal id={`opportunity-board-subtotal-${column}`} items={columnItems} />
         </div>
-        <div className="min-h-16 flex-1 overflow-y-auto">{children}</div>
+        <div className="min-h-16 flex-1 space-y-board-card overflow-y-auto">{children}</div>
       </div>
     );
   };
 
   return (
-    <div id="opportunities-board" className="flex gap-3 overflow-x-auto pb-2">
+    <div id="opportunities-board" className="flex gap-block overflow-x-auto pb-2">
       {OPEN_COLUMNS.map((stage) => {
         const label = OPPORTUNITY_STAGE_LABELS[stage];
         const columnItems = byStage.get(stage) ?? [];

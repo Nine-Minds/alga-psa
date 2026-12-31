@@ -359,17 +359,17 @@ export function QuickCallTicketForm({
   const number = prefill.number ?? prefill.numberE164 ?? null;
 
   return (
-    <Card id="quick-call-ticket" className="mx-auto mt-6 w-full max-w-2xl p-6">
+    <Card id="quick-call-ticket" className="mx-auto mt-block w-full max-w-2xl p-card">
       <h1 id="quick-call-heading" className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
         {t('telephony.quickCall.heading', { defaultValue: 'Log this call' })}
       </h1>
-      <p id="quick-call-caller" className="mt-1 text-sm text-[rgb(var(--color-text-700))]">
+      <p id="quick-call-caller" className="mt-title text-sm text-[rgb(var(--color-text-700))]">
         {[prefill.callerName, prefill.clientName, number].filter(Boolean).join(' · ')
           || t('telephony.quickCall.unknownCaller', { defaultValue: 'Unknown caller' })}
       </p>
 
       {error && (
-        <p id="quick-call-error" role="alert" className="mt-3 text-sm text-[rgb(var(--color-accent-600))]">
+        <p id="quick-call-error" role="alert" className="mt-block text-sm text-[rgb(var(--color-accent-600))]">
           {error}
           {ticket ? ` (${t('telephony.quickCall.ticketExists', {
             defaultValue: 'Ticket {{number}} is saved — press Save to finish the rest.',
@@ -378,9 +378,9 @@ export function QuickCallTicketForm({
         </p>
       )}
 
-      <div className="mt-4 space-y-4">
+      <div className="mt-field space-y-field">
         <div>
-          <label htmlFor="quick-call-title" className="mb-1 block text-sm font-medium">
+          <label htmlFor="quick-call-title" className="mb-label block text-sm font-medium">
             {t('telephony.quickCall.title', { defaultValue: 'Title' })}
           </label>
           <Input
@@ -395,7 +395,7 @@ export function QuickCallTicketForm({
         </div>
 
         <div>
-          <label htmlFor="quick-call-description" className="mb-1 block text-sm font-medium">
+          <label htmlFor="quick-call-description" className="mb-label block text-sm font-medium">
             {t('telephony.quickCall.description', { defaultValue: 'What happened on the call' })}
           </label>
           <TextArea
@@ -409,7 +409,7 @@ export function QuickCallTicketForm({
           />
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-field sm:grid-cols-3">
           <CustomSelect
             id="quick-call-board"
             label={t('telephony.quickCall.board', { defaultValue: 'Board' })}
@@ -445,7 +445,7 @@ export function QuickCallTicketForm({
           />
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-field sm:grid-cols-2">
           <CustomSelect
             id="quick-call-assigned-to"
             label={t('telephony.quickCall.assignedTo', { defaultValue: 'Assigned to' })}
@@ -461,7 +461,7 @@ export function QuickCallTicketForm({
           />
           {canLogTime && (
             <div>
-              <label htmlFor="quick-call-time-minutes" className="mb-1 block text-sm font-medium">
+              <label htmlFor="quick-call-time-minutes" className="mb-label block text-sm font-medium">
                 {t('telephony.quickCall.timeMinutes', { defaultValue: 'Time to log (minutes)' })}
               </label>
               <NumericInput
@@ -474,7 +474,7 @@ export function QuickCallTicketForm({
                   setTimeMinutes(value);
                 }}
               />
-              <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+              <p className="mt-help text-xs text-[rgb(var(--color-text-500))]">
                 {t('telephony.quickCall.timeFromCall', {
                   defaultValue: 'Prefilled from the call. Set 0 to log nothing.',
                 })}
@@ -503,7 +503,7 @@ export function QuickCallTicketForm({
         saveDisabled={!title.trim()}
         onCancel={() => void cancel()}
         onSave={() => void save(false)}
-        className="mt-6"
+        className="mt-block"
       >
         <Button
           id="quick-call-save-and-close"

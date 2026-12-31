@@ -394,7 +394,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
         className="max-w-lg max-w-[90vw]"
         id="priority-dialog"
         footer={
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="cancel-priority-dialog"
               type="button"
@@ -474,9 +474,9 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
               }
             }
           }}>
-            <div className="space-y-4">
+            <div className="space-y-field">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-label">
                   {t('ticketing.priorities.fields.priorityName.label')}
                 </label>
                 <Input
@@ -488,7 +488,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-label">
                   {t('ticketing.priorities.fields.orderNumber.label')}
                 </label>
                 <PriorityOrderField
@@ -501,10 +501,10 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
                     return Math.min(maxOrder + 1, 100);
                   })()}
                 />
-                <p className="text-xs text-gray-500 mt-1">
+                <p className="text-xs text-gray-500 mt-help">
                   {t('ticketing.priorities.fields.orderNumber.help')}
                 </p>
-                <p className="text-xs text-gray-500 mt-1">
+                <p className="text-xs text-gray-500 mt-fact">
                   {(() => {
                     const prioritiesOfType = priorities.filter(p =>
                       'item_type' in p && p.item_type === selectedPriorityType
@@ -523,10 +523,10 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-label">
                   {t('ticketing.priorities.fields.color.label')}
                 </label>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   <div
                     className="w-10 h-10 rounded border border-gray-300"
                     style={{ backgroundColor: priorityColor }}
@@ -548,7 +548,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="flex items-center gap-2">
+                        className="flex items-center gap-toolbar">
                         <Palette className="h-4 w-4" />
                         <span>{t('ticketing.priorities.fields.color.chooseButton')}</span>
                       </Button>
@@ -570,7 +570,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
         className="max-w-lg"
         id="import-priorities-dialog"
         footer={
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="cancel-import-dialog"
               variant="outline"
@@ -594,18 +594,18 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
       >
         <DialogContent>
           {availableReferencePriorities.length === 0 ? (
-            <div className="text-center py-8">
+            <div className="text-center py-empty">
               <p className="text-gray-500">{selectedPriorityType === 'ticket' ? t('ticketing.priorities.import.allImportedTicket') : t('ticketing.priorities.import.allImportedProjectTask')}</p>
             </div>
           ) : (
             <div>
-              <p className="text-sm text-gray-600 mb-4">
+              <p className="text-sm text-gray-600 mb-block">
                 {t('ticketing.priorities.import.instructions')}
               </p>
 
               <div className="border rounded-md">
                 {/* Table Header */}
-                <div className="flex items-center space-x-2 p-2 bg-muted/50 font-medium text-sm border-b">
+                <div className="flex items-center space-x-toolbar p-2 bg-muted/50 font-medium text-sm border-b">
                   <div className="w-8">
                     <Checkbox
                       id="select-all-priorities"
@@ -628,7 +628,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
                   {availableReferencePriorities.map((priority) => (
                     <label
                       key={priority.priority_id}
-                      className="flex items-center space-x-2 p-2 hover:bg-muted/50 border-b last:border-b-0 cursor-pointer"
+                      className="flex items-center space-x-toolbar p-2 hover:bg-muted/50 border-b last:border-b-0 cursor-pointer"
                     >
                       <div className="w-8">
                         <Checkbox

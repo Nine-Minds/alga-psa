@@ -15,7 +15,10 @@ import uiListSpacing from './ui-list-spacing.js';
 import uiListFilter from './ui-list-filter.js';
 import uiListViewControl from './ui-list-view-control.js';
 import uiNativeDate from './ui-native-date.js';
+import uiOverlaySpacing from './ui-overlay-spacing.js';
+import uiPaddingName, { PADDING_NAMES } from './ui-padding-name.js';
 import uiPageHeading from './ui-page-heading.js';
+import uiPageSpacing from './ui-page-spacing.js';
 import uiRawButton from './ui-raw-button.js';
 import uiRawLabel from './ui-raw-label.js';
 import uiRawNumberField from './ui-raw-number-field.js';
@@ -52,7 +55,9 @@ for (const { name, rule, fixture, count, occurrence, dir = '.' } of [
   { name: 'ui-list-filter', rule: uiListFilter, fixture: 'list-filter', count: 7, occurrence: '<SearchInput />' },
   { name: 'ui-list-view-control', rule: uiListViewControl, fixture: 'list-view-control', count: 6, occurrence: '<ViewDensityControl />' },
   { name: 'ui-native-date', rule: uiNativeDate, fixture: 'native-date', count: 6, occurrence: '<input type="date" />' },
+  { name: 'ui-overlay-spacing', rule: uiOverlaySpacing, fixture: 'overlay-spacing', count: 8, occurrence: '<Dialog className="p-6" />' },
   { name: 'ui-page-heading', rule: uiPageHeading, fixture: 'page-heading', count: 2, occurrence: '<h1>Extra</h1>' },
+  { name: 'ui-page-spacing', rule: uiPageSpacing, fixture: 'page-spacing', count: 6, occurrence: '<div className="p-6" />' },
   { name: 'ui-raw-button', rule: uiRawButton, fixture: 'raw-button', count: 2, occurrence: '<button>Extra</button>' },
   { name: 'ui-raw-label', rule: uiRawLabel, fixture: 'raw-label', count: 3, occurrence: '<label>Extra</label>' },
   { name: 'ui-record-spacing', rule: uiRecordSpacing, fixture: 'record-spacing', count: 6, occurrence: '<BentoBoard className="p-6" />' },
@@ -127,6 +132,27 @@ ruleTester.run('ui-raw-number-field has no baseline', uiRawNumberField, {
   ],
 });
 
+ruleTester.run('ui-padding-name has no baseline', uiPaddingName, {
+  valid: [{ name: 'shared controls and look-alikes', ...fixtureCase('clean') }],
+  invalid: [
+    {
+      name: 'reports every occurrence',
+      ...fixtureCase('padding-name'),
+      errors: ['pt-card', 'gap-tile', 'sm:py-card-header', '-mx-card', '!space-y-card', 'pb-tile'].map((className, i) => ({
+        messageId: 'found',
+        data: { className },
+        line: i + 3,
+      })),
+    },
+  ],
+});
+
+it('ui-padding-name knows every whole-box name', () => {
+  const sizes = fs.readFileSync(path.join(FIXTURES, '../../../packages/ui/src/lib/uiSizes.ts'), 'utf8');
+  const body = sizes.match(/UI_PADDINGS = \{([^}]*)\}/)[1];
+  assert.deepEqual([...body.matchAll(/^\s*'?([\w-]+)'?:/gm)].map(([, name]) => name), PADDING_NAMES);
+});
+
 for (const [name, rule, lines] of [
   ['ui-table-column-kind', uiTableColumnKind, [4, 13, 14]],
   ['ui-table-column-percent', uiTableColumnPercent, [5, 6, 7, 8, 14]],
@@ -173,6 +199,33 @@ ruleTester.run('ui-record-spacing scope', uiRecordSpacing, {
     options,
     errors: [{ messageId: 'overCeiling', data: { count: 1, ceiling: 0 } }],
   })),
+});
+
+// Every raw class is judged by one rule, never by two and never by none.
+for (const [name, jsx, judge] of [
+  ['a plain screen', '<div className="p-6" />', uiPageSpacing],
+  ['a dialog', '<Dialog><div className="p-6" /></Dialog>', uiOverlaySpacing],
+  ['a drawer on a record page', '<RecordPage><Drawer><div className="p-6" /></Drawer></RecordPage>', uiOverlaySpacing],
+  ['a dialog in a settings group', '<SettingsSection><Dialog><div className="p-6" /></Dialog></SettingsSection>', uiOverlaySpacing],
+  ['a dialog on a list page', '<ListPage><Dialog><div className="p-6" /></Dialog></ListPage>', uiListSpacing],
+  ['a list page', '<ListPage><div className="p-6" /></ListPage>', uiListSpacing],
+  ['a record page', '<RecordPage><div className="p-6" /></RecordPage>', uiRecordSpacing],
+  ['a message on a record page', '<RecordPage><Alert className="mb-4" /></RecordPage>', uiPageSpacing],
+  ['a settings group', '<SettingsSection><div className="p-6" /></SettingsSection>', uiSettingsSpacing],
+  ['a message in a settings group', '<SettingsSection><Alert className="mb-4" /></SettingsSection>', uiPageSpacing],
+]) {
+  const test = { name, code: `const a = ${jsx};`, options };
+  for (const rule of [uiListSpacing, uiOverlaySpacing, uiPageSpacing, uiRecordSpacing, uiSettingsSpacing]) {
+    ruleTester.run(`${rule.meta.docs.description}: ${name}`, rule, {
+      valid: rule === judge ? [] : [test],
+      invalid: rule === judge ? [{ ...test, errors: [{ messageId: 'overCeiling', data: { count: 1, ceiling: 0 } }] }] : [],
+    });
+  }
+}
+
+ruleTester.run('ui-page-spacing on the UI kit test page', uiPageSpacing, {
+  valid: [{ name: 'raw sizes shown on purpose', code: 'const a = <div className="p-6" />;', filename: '/repo/server/src/app/msp/test/ui-kit/page.tsx', options }],
+  invalid: [],
 });
 
 ruleTester.run('ui-settings-spacing scope', uiSettingsSpacing, {
@@ -309,6 +362,7 @@ it('the failure message links to the guideline section of the rule', () => {
   const link = ({ meta: { messages } }) => (messages.overCeiling ?? messages.found).match(/design_guidelines\.md#[\w-]+/)[0];
   assert.equal(link(uiRawButton), 'design_guidelines.md#page-chrome');
   assert.equal(link(uiRawNumberField), 'design_guidelines.md#number-fields');
+  assert.equal(link(uiPaddingName), 'design_guidelines.md#spacing-rules');
   assert.equal(link(uiListViewControl), 'design_guidelines.md#list-view-control');
   for (const rule of [uiTableColumnFixedWidth, uiTableColumnKind, uiTableColumnPercent]) {
     assert.equal(link(rule), 'design_guidelines.md#tables-column-widths');

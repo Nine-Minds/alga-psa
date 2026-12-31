@@ -9,6 +9,7 @@ import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button, Alert, AlertDescription, CustomSelect } from '@alga-psa/ui/components';
+import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
 import { SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { Shield } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -286,8 +287,8 @@ export function GmailProviderForm({
       {hasAttemptedSubmit && Object.keys(form.formState.errors).length > 0 && (
         <Alert variant="destructive">
           <AlertDescription>
-            <p className="font-medium mb-2">{t('gmailForm.validation.requiredFieldsTitle')}</p>
-            <ul className="list-disc list-inside space-y-1">
+            <p className="font-medium mb-head">{t('gmailForm.validation.requiredFieldsTitle')}</p>
+            <ul className="list-disc list-inside space-y-fact">
               {form.formState.errors.providerName && <li>{t('gmailForm.validation.providerName')}</li>}
               {form.formState.errors.mailbox && <li>{t('gmailForm.validation.mailbox')}</li>}
             </ul>
@@ -304,8 +305,8 @@ export function GmailProviderForm({
       {setupWarnings.length > 0 && (
         <Alert variant="warning">
           <AlertDescription>
-            <p className="font-medium mb-2">{t('gmailForm.warnings.setupWarningsTitle')}</p>
-            <ul className="list-disc list-inside space-y-1">
+            <p className="font-medium mb-head">{t('gmailForm.warnings.setupWarningsTitle')}</p>
+            <ul className="list-disc list-inside space-y-fact">
               {setupWarnings.map((warning, idx) => (
                 <li key={idx}>{warning}</li>
               ))}
@@ -413,7 +414,7 @@ export function GmailProviderForm({
       )}
 
       {/* Form Actions */}
-      <div className="flex items-center justify-end gap-toolbar">
+      <DrawerFooter>
         <Button id="gmail-cancel-btn" type="button" variant="outline" onClick={onCancel}>
           {t('gmailForm.buttons.cancel')}
         </Button>
@@ -427,7 +428,7 @@ export function GmailProviderForm({
         >
           {loading ? (
             <>
-              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-toolbar"></div>
               {t('gmailForm.buttons.settingUp')}
             </>
           ) : (
@@ -437,7 +438,7 @@ export function GmailProviderForm({
             </>
           )}
         </Button>
-      </div>
+      </DrawerFooter>
     </form>
   );
 }

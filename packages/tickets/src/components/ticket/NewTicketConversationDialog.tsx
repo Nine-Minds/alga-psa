@@ -82,7 +82,7 @@ export function NewTicketConversationDialog({ id, ticketId, audiences, createCon
       }
     >
       <DialogContent>
-        <form id={`${id}-form`} ref={form} onSubmit={submit} className="mt-2 space-y-field">
+        <form id={`${id}-form`} ref={form} onSubmit={submit} className="space-y-field">
           <div className="space-y-label">
             <Label htmlFor={`${id}-name`}>{t('navigator.name')}</Label>
             <Input

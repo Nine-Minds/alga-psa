@@ -38,7 +38,7 @@ function FunnelStrip({ funnel }: { funnel: IMarketingCampaignFunnel }): React.Re
     { key: 'suggestions_accepted', label: t('marketing.campaigns.funnel.suggestionsAccepted', 'Accepted'), value: funnel.suggestions_accepted },
   ];
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+    <div className="grid grid-cols-2 gap-block sm:grid-cols-4 lg:grid-cols-7">
       {stats.map((stat) => (
         <div
           key={stat.key}

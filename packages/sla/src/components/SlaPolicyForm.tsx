@@ -263,7 +263,7 @@ function MultiSelectPanel({ id, placeholder, searchPlaceholder, items, selectedI
         </div>
 
         {/* Select all / Deselect all */}
-        <div className="flex items-center gap-3 px-3 py-1.5 border-b border-gray-200 dark:border-[rgb(var(--color-border-200))] text-xs text-gray-500">
+        <div className="flex items-center gap-toolbar px-3 py-1.5 border-b border-gray-200 dark:border-[rgb(var(--color-border-200))] text-xs text-gray-500">
           <button id={`${id}-select-all`} type="button" onClick={handleSelectAll} className="hover:text-gray-900 underline">
             {search
               ? t('sla.policyForm.multiSelect.selectAllVisible', { defaultValue: 'Select all visible' })
@@ -298,7 +298,7 @@ function MultiSelectPanel({ id, placeholder, searchPlaceholder, items, selectedI
           }}
         >
           {filtered.length === 0 ? (
-            <div className="px-3 py-4 text-sm text-gray-500 text-center">
+            <div className="px-3 py-empty text-sm text-gray-500 text-center">
               {search
                 ? t('sla.policyForm.multiSelect.noResults', { defaultValue: 'No results found' })
                 : t('sla.policyForm.multiSelect.noItems', { defaultValue: 'No items available' })}
@@ -308,7 +308,7 @@ function MultiSelectPanel({ id, placeholder, searchPlaceholder, items, selectedI
               <div
                 key={item.id}
                 id={`${id}-option-${item.id}`}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded cursor-pointer hover:bg-gray-100 dark:hover:bg-[rgb(var(--color-border-100))] ${
+                className={`flex items-center gap-toolbar px-3 py-1.5 rounded cursor-pointer hover:bg-gray-100 dark:hover:bg-[rgb(var(--color-border-100))] ${
                   selectedIds.includes(item.id) ? 'bg-gray-50 dark:bg-[rgb(var(--color-border-50))]' : ''
                 }`}
                 onClick={() => handleToggle(item.id)}
@@ -343,7 +343,7 @@ function MultiSelectPanel({ id, placeholder, searchPlaceholder, items, selectedI
         <span className={selectedItems.length === 0 ? 'text-gray-500' : ''}>
           {triggerLabel}
         </span>
-        <ChevronDown className={`h-4 w-4 text-gray-500 ml-2 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`h-4 w-4 text-gray-500 ml-toolbar shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
       </Button>
       {isOpen && typeof document !== 'undefined' && createPortal(dropdownContent, document.body)}
     </div>

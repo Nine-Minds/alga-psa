@@ -95,7 +95,7 @@ export function CustomTypeFieldsPanel({
   };
 
   return (
-    <div id={`${idPrefix}-fields`} className="space-y-4">
+    <div id={`${idPrefix}-fields`} className="space-y-field">
       {fields.map((field) => {
         const fieldId = `${idPrefix}-field-${field.key}`;
         const error = errors[field.key];

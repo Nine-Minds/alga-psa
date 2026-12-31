@@ -303,7 +303,7 @@ export function TimeSheetTable({
                 <thead>
                     <tr className="bg-gray-50">
                         <th
-                            className="px-4 py-3 sticky left-0 z-20 bg-gray-50 min-w-[160px]"
+                            className="px-tile-x py-list-row sticky left-0 z-20 bg-gray-50 min-w-[160px]"
                             style={{ boxShadow: 'inset -1px 0 0 #e5e7eb, inset 0 -1px 0 #e5e7eb' }}
                         >
                             <CreateButton
@@ -321,7 +321,7 @@ export function TimeSheetTable({
                             return (
                                 <th
                                     key={date.toISOString()}
-                                    className={`px-4 py-3 text-center min-w-[120px] bg-gray-50 ${
+                                    className={`px-tile-x py-list-row text-center min-w-[120px] bg-gray-50 ${
                                         isTodayDate ? 'text-[rgb(var(--color-primary-500))]' : 'text-gray-500'
                                     }`}
                                     style={{
@@ -337,7 +337,7 @@ export function TimeSheetTable({
                                         {format(date, 'M/d')}
                                     </div>
                                     {isTodayDate && (
-                                        <div className="flex justify-center mt-1">
+                                        <div className="flex justify-center mt-fact">
                                             <div className="w-1.5 h-1.5 rounded-full bg-[rgb(var(--color-primary-500))]"></div>
                                         </div>
                                     )}
@@ -350,7 +350,7 @@ export function TimeSheetTable({
                     {isLoading ? (
                         Array.from({ length: 3 }).map((_, rowIndex) => (
                             <tr key={`skeleton-${rowIndex}`} className="border-b border-[rgb(var(--color-border-200))]">
-                                <td className="px-4 py-3 border-b border-r border-[rgb(var(--color-border-200))] sticky left-0 z-10 bg-[rgb(var(--color-card))] min-w-[160px]">
+                                <td className="px-tile-x py-list-row border-b border-r border-[rgb(var(--color-border-200))] sticky left-0 z-10 bg-[rgb(var(--color-card))] min-w-[160px]">
                                     <div className="animate-pulse space-y-2 pr-6">
                                         <div className="h-3 w-28 skeleton-fill rounded" />
                                         <div className="h-3 w-20 skeleton-fill rounded" />
@@ -360,7 +360,7 @@ export function TimeSheetTable({
                                 {visibleDates.map((date): React.JSX.Element => (
                                     <td
                                         key={`skeleton-${rowIndex}-${date.toISOString()}`}
-                                        className="px-3 py-3 border-b border-r border-[rgb(var(--color-border-200))] last:border-r-0 h-20"
+                                        className="px-3 py-list-row border-b border-r border-[rgb(var(--color-border-200))] last:border-r-0 h-20"
                                     >
                                         <div className="h-full w-full flex items-center justify-center">
                                             <div className="animate-pulse w-12 h-12 skeleton-fill rounded-lg" />
@@ -375,15 +375,15 @@ export function TimeSheetTable({
                                 colSpan={visibleDates.length + 1}
                                 className="bg-white h-64"
                             >
-                                <div className="flex w-full h-full items-center justify-center py-16 px-4">
+                                <div className="flex w-full h-full items-center justify-center p-empty">
                                     <div className="flex flex-col items-center justify-center text-center max-w-md">
-                                        <div className="w-16 h-16 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center mb-4">
+                                        <div className="w-16 h-16 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center mb-head">
                                             <ClipboardList className="w-8 h-8 text-gray-400" />
                                         </div>
-                                        <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                                        <h3 className="text-lg font-semibold text-gray-900 mb-title">
                                             {t('timeSheetTable.empty.title', { defaultValue: 'No work items on your time sheet' })}
                                         </h3>
-                                        <p className="text-gray-500 text-sm mb-4">
+                                        <p className="text-gray-500 text-sm mb-block">
                                             {t('timeSheetTable.empty.description', { defaultValue: 'Add a new work item to get started tracking your time for this week.' })}
                                         </p>
                                         <Button
@@ -410,7 +410,7 @@ export function TimeSheetTable({
                                             className={isLastWorkItemRow ? '' : 'border-b border-gray-200'}
                                         >
                                     <td
-                                        className={`px-4 py-3 text-sm font-medium text-gray-900 border-r border-gray-200 sticky left-0 z-10 bg-white min-w-[160px] cursor-pointer hover:bg-gray-50 relative ${
+                                        className={`px-tile-x py-list-row text-sm font-medium text-gray-900 border-r border-gray-200 sticky left-0 z-10 bg-white min-w-[160px] cursor-pointer hover:bg-gray-50 relative ${
                                             isLastWorkItemRow ? '' : 'border-b border-gray-200'
                                         }`}
                                         onClick={() => onWorkItemClick(workItem)}
@@ -435,7 +435,7 @@ export function TimeSheetTable({
                                                     {workItem.contact_name && ` • ${workItem.contact_name}`}
                                                 </div>
                                             )}
-                                            <div className="flex flex-wrap items-center gap-1 mt-1">
+                                            <div className="flex flex-wrap items-center gap-1 mt-fact">
                                                 <span className={`inline-flex w-max items-center px-2 py-0.5 rounded-full text-xs font-medium ${
                                                     workItem.type === 'ticket'
                                                         ? 'chip-primary'
@@ -523,7 +523,7 @@ export function TimeSheetTable({
 	                                            return (
 	                                                <td
 	                                                    key={formatISO(date)}
-	                                                    className={`px-3 py-3 text-sm text-gray-500 border-r border-gray-200 transition-all relative h-20 ${
+	                                                    className={`px-3 py-list-row text-sm text-gray-500 border-r border-gray-200 transition-all relative h-20 ${
                                                             canOpenCell ? 'cursor-pointer' : 'cursor-default'
                                                         } ${
 	                                                        (isHovered || isQuickAddActive) && isEditable ? 'bg-gray-50' : ''
@@ -693,7 +693,7 @@ export function TimeSheetTable({
 
                 <tfoot>
                     <tr className="bg-gray-100 dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700">
-                        <td className="px-4 py-3 text-sm font-semibold text-gray-900 dark:text-gray-100 border-t border-r border-gray-200 dark:border-gray-700 sticky left-0 z-10 bg-gray-100 dark:bg-gray-800">
+                        <td className="px-tile-x py-list-row text-sm font-semibold text-gray-900 dark:text-gray-100 border-t border-r border-gray-200 dark:border-gray-700 sticky left-0 z-10 bg-gray-100 dark:bg-gray-800">
                             {t('timeSheetTable.weeklyTotal', { defaultValue: 'Weekly total' })}
                         </td>
                         {visibleDates.map((date): React.JSX.Element => {
@@ -713,7 +713,7 @@ export function TimeSheetTable({
                             return (
                                 <td
                                     key={formatISO(date)}
-                                    className={`px-3 py-3 text-center border-t border-r border-gray-200 last:border-r-0 ${
+                                    className={`px-3 py-list-row text-center border-t border-r border-gray-200 last:border-r-0 ${
                                         isTodayDate ? 'text-[rgb(var(--color-primary-500))]' : 'text-gray-500'
                                     }`}
                                 >
@@ -729,7 +729,7 @@ export function TimeSheetTable({
             </div>
         </div>
 
-        <BillableLegend className="mt-6" />
+        <BillableLegend className="mt-block" />
             </React.Fragment>
         </ReflectionContainer>
         </div>

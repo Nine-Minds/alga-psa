@@ -31,7 +31,7 @@ const DocumentDownload: React.FC<DocumentDownloadProps> = ({ document, className
                 size="sm"
                 className={`text-gray-600 hover:text-gray-900 ${className || ''}`}
             >
-                <Download className="w-4 h-4 mr-2" />
+                <Download className="w-4 h-4 mr-toolbar" />
                 {t('download', { defaultValue: 'Download' })}
             </Button>
         </a>

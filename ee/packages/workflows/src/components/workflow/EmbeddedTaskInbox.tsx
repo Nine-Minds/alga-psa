@@ -44,9 +44,9 @@ export function EmbeddedTaskInbox({
   };
   
   return (
-    <Card className={`p-4 ${className}`}>
-      <div className="flex justify-between items-center mb-4">
-        <div className="flex items-center gap-3">
+    <Card className={`p-card ${className}`}>
+      <div className="flex justify-between items-center mb-head">
+        <div className="flex items-center gap-block">
           {selectedTaskId && (
             <BackNav id="back-to-task-list" onBack={() => setSelectedTaskId(null)} backTo="tasks" />
           )}

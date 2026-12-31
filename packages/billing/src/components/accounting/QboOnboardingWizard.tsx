@@ -27,6 +27,7 @@ import {
   getOnboardingWizardState,
   type HistMatch,
 } from '../../actions/qboOnboardingActions';
+import { WizardProgress } from '@alga-psa/ui/components/onboarding/WizardProgress';
 
 // ─── Stepper ──────────────────────────────────────────────────────────────────
 
@@ -45,33 +46,6 @@ function useWizardSteps(): StepKey[] {
 }
 
 type Step = number;
-
-function StepIndicator({ step, current, label }: { step: number; current: Step; label: string }) {
-  const isCompleted = step < current;
-  const isCurrent = step === current;
-  return (
-    <div className="flex items-center gap-2">
-      <div
-        className={[
-          'flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold',
-          isCompleted ? 'bg-primary text-primary-foreground' : '',
-          isCurrent ? 'ring-2 ring-primary bg-primary/10 text-primary' : '',
-          !isCompleted && !isCurrent ? 'bg-muted text-muted-foreground' : '',
-        ].join(' ')}
-      >
-        {step + 1}
-      </div>
-      <span
-        className={[
-          'text-sm',
-          isCurrent ? 'font-semibold text-foreground' : 'text-muted-foreground',
-        ].join(' ')}
-      >
-        {label}
-      </span>
-    </div>
-  );
-}
 
 // ─── Step 1: Customers ────────────────────────────────────────────────────────
 
@@ -221,7 +195,7 @@ function StepHistory() {
       )}
 
       {matches !== null && (
-        <div className="space-y-4">
+        <div className="space-y-block">
           <SettingsPart
             title={t('integrations.qbo.onboardingWizard.history.confidentTitle', {
               count: matches.confident.length,
@@ -266,7 +240,7 @@ function StepHistory() {
             )}
 
             {matches.confident.length > 0 && linked === null && (
-              <div className="flex items-center gap-2 pt-1">
+              <div className="flex items-center gap-toolbar pt-1">
                 <Checkbox
                   id="qbo-history-backfill"
                   checked={backfill}
@@ -483,7 +457,7 @@ function StepGoLive({ onDone }: StepGoLiveProps) {
 /** The back control stands before the group, as it stands before a page title. */
 function WizardFrame({ back, children }: { back?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="flex items-start gap-3">
+    <div className="flex items-start gap-toolbar">
       {back}
       <div className="min-w-0 flex-1">{children}</div>
     </div>
@@ -539,17 +513,14 @@ export function QboOnboardingWizard({ back }: { back?: React.ReactNode }) {
           defaultValue: 'Map customers, link historical invoices, and set your go-live cutoff.',
         })}
       >
-        {/* Stepper */}
-        <div className="flex flex-wrap items-center gap-4 border-b pb-4">
-          {steps.map((stepKey, i) => (
-            <React.Fragment key={stepKey}>
-              <StepIndicator step={i} current={currentStep} label={stepLabels[stepKey]} />
-              {i < steps.length - 1 && (
-                <div className="hidden h-px flex-1 bg-border sm:block" />
-              )}
-            </React.Fragment>
-          ))}
-        </div>
+        <WizardProgress
+          id="qbo-wizard-progress"
+          steps={steps.map((stepKey) => stepLabels[stepKey])}
+          currentStep={currentStep}
+          completedSteps={new Set(steps.map((_, i) => i).filter((i) => i < currentStep))}
+          canNavigateToStep={(i) => i <= currentStep}
+          onStepClick={setStep}
+        />
 
         {/* Step content */}
         {currentKey === 'customers' && <StepCustomers />}

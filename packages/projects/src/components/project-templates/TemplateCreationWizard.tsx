@@ -397,8 +397,8 @@ export function TemplateCreationWizard({
       className="max-w-4xl max-h-[90vh]"
       footer={footer}
     >
-      <div className="flex flex-col h-full">
-        <div className="flex-shrink-0 px-6 pt-6">
+      <div>
+        <div className="mb-block">
           <WizardProgress
             steps={steps}
             currentStep={currentStep}
@@ -407,11 +407,11 @@ export function TemplateCreationWizard({
           />
         </div>
 
-        <div className="flex-1 overflow-y-auto px-6 py-6">
-          <div className="mb-4">{renderStep()}</div>
+        <div>
+          <div className="mb-block">{renderStep()}</div>
 
           {errors[currentStep] && (
-            <Alert variant="destructive" className="mb-4">
+            <Alert variant="destructive" className="mb-block">
               <AlertDescription>{errors[currentStep]}</AlertDescription>
             </Alert>
           )}

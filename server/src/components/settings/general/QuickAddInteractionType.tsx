@@ -130,7 +130,7 @@ export const QuickAddInteractionType: React.FC<QuickAddInteractionTypeProps> = (
   const SelectedIconComponent = selectedIcon ? getIconComponent(selectedIcon) : null;
 
   const footer = (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       <Button
         id="cancel-interaction-type"
         variant="outline"
@@ -162,7 +162,7 @@ export const QuickAddInteractionType: React.FC<QuickAddInteractionTypeProps> = (
       className="max-w-xl"
       footer={footer}
     >
-      <div className="space-y-6">
+      <div className="space-y-field">
         {/* Error Alert */}
         {error && (
           <Alert variant="destructive">
@@ -171,7 +171,7 @@ export const QuickAddInteractionType: React.FC<QuickAddInteractionTypeProps> = (
         )}
 
         {/* Type Name */}
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor="type-name" className="text-sm font-medium">
             {t('interactions.quickAdd.fields.name.label')}
           </Label>
@@ -185,7 +185,7 @@ export const QuickAddInteractionType: React.FC<QuickAddInteractionTypeProps> = (
         </div>
 
         {/* Display Order */}
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor="display-order" className="text-sm font-medium">
             {t('interactions.quickAdd.fields.displayOrder.label')}
           </Label>
@@ -200,7 +200,7 @@ export const QuickAddInteractionType: React.FC<QuickAddInteractionTypeProps> = (
         </div>
 
         {/* Icon Selection */}
-        <div className="space-y-3">
+        <div className="space-y-label">
           <Label className="text-sm font-medium">
             {t('interactions.quickAdd.fields.icon.label')}
           </Label>
@@ -212,9 +212,9 @@ export const QuickAddInteractionType: React.FC<QuickAddInteractionTypeProps> = (
         </div>
 
         {/* Preview */}
-        <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
-          <h4 className="font-medium text-sm mb-3 text-gray-700">{t('interactions.quickAdd.preview.title')}</h4>
-          <div className="flex items-center gap-2">
+        <div className="bg-gray-50 border border-gray-200 rounded-lg p-tile">
+          <h4 className="font-medium text-sm mb-head text-gray-700">{t('interactions.quickAdd.preview.title')}</h4>
+          <div className="flex items-center gap-toolbar">
             {selectedIcon && SelectedIconComponent && (
               <SelectedIconComponent className="h-4 w-4 text-gray-600" />
             )}

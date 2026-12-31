@@ -70,7 +70,7 @@ export default function CoManagedSeatContactField({ clientId, idPrefix, value, o
   };
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-help">
       <ContactPicker
         id={`${idPrefix}-technician-contact`}
         label={t('coManaged.seat.contact.label', { defaultValue: 'Technician' })}

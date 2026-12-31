@@ -39,8 +39,8 @@ export function ClientContactStep({ data, updateData }: StepProps) {
 
   if (!hasClientInfo) {
     return (
-      <div className="space-y-6">
-        <div className="space-y-2">
+      <div className="space-y-block">
+        <div className="space-y-title">
           <h2 className="text-xl font-semibold">
             {t('clientContactStep.empty.title', {
               defaultValue: 'Client contact'
@@ -57,8 +57,8 @@ export function ClientContactStep({ data, updateData }: StepProps) {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
+    <div className="space-y-field">
+      <div className="space-y-title">
         <h2 className="text-xl font-semibold">
           {t('clientContactStep.header.title', {
             defaultValue: 'Add contact for {{clientName}}',
@@ -82,7 +82,7 @@ export function ClientContactStep({ data, updateData }: StepProps) {
                 defaultValue: 'Contact created successfully!'
               })}
             </p>
-            <p className="text-sm mt-1">
+            <p className="text-sm mt-fact">
               {t('clientContactStep.created.description', {
                 defaultValue: '{{contactName}} has been added to {{clientName}}.',
                 contactName: data.contactName || t('clientContactStep.created.contactFallback', {
@@ -97,8 +97,8 @@ export function ClientContactStep({ data, updateData }: StepProps) {
         </Alert>
       )}
 
-      <div className="space-y-4">
-        <div className="space-y-2">
+      <div className="space-y-field">
+        <div className="space-y-label">
           <Label htmlFor="contactName">
             {t('clientContactStep.fields.contactName.label', {
               defaultValue: 'Contact name'
@@ -114,7 +114,7 @@ export function ClientContactStep({ data, updateData }: StepProps) {
           />
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor="contactEmail">
             {t('clientContactStep.fields.contactEmail.label', {
               defaultValue: 'Contact email'
@@ -145,7 +145,7 @@ export function ClientContactStep({ data, updateData }: StepProps) {
           )}
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor="contactRole">
             {t('clientContactStep.fields.contactRole.label', {
               defaultValue: 'Role/title'

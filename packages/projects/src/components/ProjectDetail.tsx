@@ -708,7 +708,7 @@ export default function ProjectDetail({
         // F139 — deep link into the billing view and highlight the freshly ready entry.
         toast.success(
           (toastRef) => (
-            <span className="flex items-center gap-2">
+            <span className="flex items-center gap-toolbar">
               {t('phases.completeReadyToast', '{{description}} is ready to bill', { description: readyEntry.description })}
               <button
                 type="button"
@@ -3608,7 +3608,7 @@ export default function ProjectDetail({
               >
                 {selectedPhase.phase_name}
               </h3>
-              <div className="ml-auto flex items-center gap-2">
+              <div className="ml-auto flex items-center gap-toolbar">
                 <DonutChart
                   percentage={completionPercentage}
                   tooltipContent={t(
@@ -3783,7 +3783,7 @@ export default function ProjectDetail({
       return (
         <div className="flex items-center justify-center h-64 bg-gray-100 rounded-lg">
           <div className="text-center">
-            <p className="text-xl text-gray-600 flex items-center justify-center gap-2">
+            <p className="text-xl text-gray-600 flex items-center justify-center gap-toolbar">
               {t('projectDetail.selectPhaseToViewKanban', 'Please select or create a phase to view the Kanban board.')}
               <Tooltip content={t('projectDetail.phaseHelp', 'A phase is a distinct stage or milestone in your project timeline. Each phase can contain multiple tasks and helps organize work into manageable sections.')}>
                 <HelpCircle className="w-5 h-5 text-gray-500 cursor-help" />
@@ -3804,14 +3804,14 @@ export default function ProjectDetail({
           // surface an explicit "show all" affordance here.
           <div
             id="kanban-all-columns-hidden"
-            className="flex flex-col items-center justify-center gap-3 py-16 text-center"
+            className="flex flex-col items-center justify-center gap-field py-empty text-center"
           >
             <EyeOff className="h-8 w-8 text-gray-300" />
             <div>
               <p className="text-sm font-medium text-[rgb(var(--color-text-900))]">
                 {t('projectDetail.allColumnsHidden', 'All columns are hidden')}
               </p>
-              <p className="mt-1 text-sm text-gray-500">
+              <p className="mt-fact text-sm text-gray-500">
                 {t('projectDetail.allColumnsHiddenHint', 'Show one or more columns to see your tasks.')}
               </p>
             </div>

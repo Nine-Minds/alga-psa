@@ -344,8 +344,8 @@ export function CredentialFormDialog({
   );
 
   const body = (
-        <div className="space-y-4">
-          <div className="space-y-1">
+        <div className="space-y-field">
+          <div className="space-y-label">
             <Label htmlFor="credential-form-name">{t('credentials.form.name')}</Label>
             <Input
               id="credential-form-name"
@@ -356,7 +356,7 @@ export function CredentialFormDialog({
           </div>
 
           {!defaultClientId && (
-            <div className="space-y-1">
+            <div className="space-y-label">
               <Label htmlFor="credential-form-client">{t('credentials.form.client')}</Label>
               <ClientPicker
                 id="credential-form-client"
@@ -368,7 +368,7 @@ export function CredentialFormDialog({
             </div>
           )}
 
-          <div className="space-y-1">
+          <div className="space-y-label">
             <Label htmlFor="credential-form-username">{t('credentials.form.username')}</Label>
             <Input
               id="credential-form-username"
@@ -380,7 +380,7 @@ export function CredentialFormDialog({
 
           <div className="space-y-1">
             <Label htmlFor="credential-form-password">{t('credentials.form.password')}</Label>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <Input
                 id="credential-form-password"
                 type={passwordVisible ? 'text' : 'password'}
@@ -406,7 +406,7 @@ export function CredentialFormDialog({
               </Button>
             </div>
             {generatorOpen && (
-              <div id="credential-form-generator" className="mt-2 space-y-2 rounded border p-3">
+              <div id="credential-form-generator" className="mt-head space-y-field rounded border p-tile">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="credential-form-generator-length">
                     {t('credentials.form.passwordGeneratorLength')}
@@ -439,7 +439,7 @@ export function CredentialFormDialog({
             )}
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-label">
             <Label htmlFor="credential-form-otp">{t('credentials.form.otpSecret')}</Label>
             <Input
               id="credential-form-otp"
@@ -450,12 +450,12 @@ export function CredentialFormDialog({
             <p className="text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpLeadIn')}</p>
             <p className="text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpSecretHelp')}</p>
             {otpError && <p id="credential-form-otp-error" className="text-xs text-[rgb(var(--badge-error-text))]">{t(`credentials.form.${otpError === 'unsupportedParams' ? 'otpUnsupportedParams' : 'otpInvalid'}`)}</p>}
-            {otpPreview && <div className="pt-2"><p className="mb-1 text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpPreviewHint')}</p><TotpCode {...otpPreview} idPrefix="credential-form-otp" onCopy={() => void navigator.clipboard?.writeText(otpPreview.code)} /></div>}
-            {editing?.hasOtp && !otpSecret.trim() && !otpCleared && <div className="flex items-center gap-2 pt-1"><p id="credential-form-otp-saved" className="text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpSaved')}</p><Button id="credential-form-otp-remove" type="button" variant="ghost" size="sm" onClick={() => setOtpCleared(true)}>{t('credentials.form.otpRemove')}</Button></div>}
+            {otpPreview && <div className="pt-2"><p className="mb-label text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpPreviewHint')}</p><TotpCode {...otpPreview} idPrefix="credential-form-otp" onCopy={() => void navigator.clipboard?.writeText(otpPreview.code)} /></div>}
+            {editing?.hasOtp && !otpSecret.trim() && !otpCleared && <div className="flex items-center gap-toolbar pt-1"><p id="credential-form-otp-saved" className="text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpSaved')}</p><Button id="credential-form-otp-remove" type="button" variant="ghost" size="sm" onClick={() => setOtpCleared(true)}>{t('credentials.form.otpRemove')}</Button></div>}
             {otpCleared && <p id="credential-form-otp-removed" className="text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpRemoved')}</p>}
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-label">
             <Label htmlFor="credential-form-url">{t('credentials.form.url')}</Label>
             <Input
               id="credential-form-url"
@@ -465,7 +465,7 @@ export function CredentialFormDialog({
             />
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-label">
             <Label htmlFor="credential-form-description">{t('credentials.form.description')}</Label>
             <TextArea
               id="credential-form-description"
@@ -476,11 +476,11 @@ export function CredentialFormDialog({
           </div>
 
           {!editing && (
-            <div className="space-y-1">
+            <div className="space-y-label">
               <Label>{t('credentials.form.destination')}</Label>
               {canUseHudu && (
                 <>
-                  <div className="flex gap-2">
+                  <div className="flex gap-toolbar">
                     <Button
                       id="credential-form-destination-alga"
                       type="button"
@@ -512,7 +512,7 @@ export function CredentialFormDialog({
           )}
 
           {editing ? (
-            <div className="space-y-1">
+            <div className="space-y-label">
               <Label>{t('credentials.form.associations')}</Label>
               <p id="credential-form-associations-summary" className="text-xs text-gray-600">
                 {attachments.length > 0
@@ -524,7 +524,7 @@ export function CredentialFormDialog({
           ) : (
             entityType &&
             entityId && (
-              <div className="space-y-1">
+              <div className="space-y-label">
                 <Label>{t('credentials.form.preAttached')}</Label>
                 <p id="credential-form-pre-attach" className="text-xs text-gray-600">
                   {t('credentials.form.preAttachedHelp', { entity: t(`credentials.form.entity.${entityType}`) })}
@@ -549,7 +549,7 @@ export function CredentialFormDialog({
     return (
       <div id="credential-form-inline">
         {body}
-        <div className="mt-4">{actions}</div>
+        <div className="mt-block">{actions}</div>
         <ConfirmationDialog id="credential-form-discard" isOpen={discardOpen} onClose={() => setDiscardOpen(false)} onConfirm={() => { setDiscardOpen(false); onClose(); }} title={t('credentials.form.discardTitle')} message={t('credentials.form.discardMessage')} confirmLabel={t('credentials.form.discardConfirm')} cancelLabel={t('credentials.form.keepEditing')} />
       </div>
     );

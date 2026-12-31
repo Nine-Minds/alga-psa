@@ -13,17 +13,17 @@ export default function JobStepHistory({ steps }: JobStepHistoryProps) {
   const { formatDate } = useFormatters();
 
   return (
-    <Card className="p-6">
-      <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))] mb-6">
+    <Card className="p-card">
+      <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))] mb-head">
         {t('stepHistory.title', { defaultValue: 'Job steps' })}
       </h3>
-      <div className="space-y-4">
+      <div className="space-y-block">
         {steps.map((step) => (
           <div 
             key={step.id} 
-            className="p-4 bg-[rgb(var(--color-border-50))] rounded-lg border border-[rgb(var(--color-border-200))]"
+            className="p-tile bg-[rgb(var(--color-border-50))] rounded-lg border border-[rgb(var(--color-border-200))]"
           >
-            <div className="flex justify-between items-center mb-2">
+            <div className="flex justify-between items-center mb-head">
               <div className="font-medium text-[rgb(var(--color-text-900))]">
                 {step.stepName}
               </div>
@@ -38,7 +38,7 @@ export default function JobStepHistory({ steps }: JobStepHistoryProps) {
               </div>
             </div>
             {step.processedAt && (
-              <div className="text-sm text-[rgb(var(--color-text-600))] mb-1">
+              <div className="text-sm text-[rgb(var(--color-text-600))] mb-fact">
                 <span className="font-medium">{t('stepHistory.labels.processed', { defaultValue: 'Processed:' })}</span> {formatDate(step.processedAt)}
               </div>
             )}
