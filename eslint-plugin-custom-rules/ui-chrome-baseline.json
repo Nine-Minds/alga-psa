@@ -164,7 +164,7 @@
     "ui-list-spacing": 3
   },
   "ee/server/src/components/credentials/CredentialFormDialog.tsx": {
-    "ui-page-spacing": 5
+    "ui-page-spacing": 2
   },
   "ee/server/src/components/credentials/CredentialLinkDialog.tsx": {
     "ui-dialog-footer": 1,
