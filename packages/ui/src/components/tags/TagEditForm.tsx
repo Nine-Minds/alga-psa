@@ -193,7 +193,7 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
         draggable={true}
         title={t('tags.editTitle', 'Edit tag')}
       >
-        <div className="space-y-4">
+        <div className="space-y-field">
           {/* Show warning if no permissions */}
           {!allowColorEdit && !allowTextEdit && (
             <Alert variant="warning">

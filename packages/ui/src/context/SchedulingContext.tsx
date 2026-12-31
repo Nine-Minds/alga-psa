@@ -97,7 +97,7 @@ export interface SchedulingCallbacks {
 function AgentScheduleFallback({ agentId }: { agentId: string }) {
   const { t } = useTranslation('msp/schedule');
   return (
-    <div className="p-4">
+    <div>
       <Alert>
         <AlertDescription>
           {t('fallback.agentSchedule', { agentId, defaultValue: `Agent schedule view is now owned by Scheduling. (agentId: ${agentId})` })}

@@ -157,11 +157,11 @@ const GenericDialog = ({
         >
           <div 
             data-drag-handle
-            className={`${draggable ? 'cursor-move' : ''} p-6 pb-2`}
+            className={`${draggable ? 'cursor-move' : ''} px-dialog-x pt-dialog-y pb-head`}
           >
             <Dialog.Title className="text-xl font-semibold select-none">{title}</Dialog.Title>
           </div>
-          <div className="px-6 pb-6">
+          <div className="px-dialog-x pb-dialog-y">
             <ReflectionContainer id={`${id}-content`} label={title}>
               {children}
             </ReflectionContainer>

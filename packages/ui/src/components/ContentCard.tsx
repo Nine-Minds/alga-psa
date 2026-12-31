@@ -132,7 +132,7 @@ export function ContentCard({
   ) : null;
   const resolvedVariant = variant ?? contextVariant;
   const isBento = resolvedVariant === 'bento';
-  const shellClass = isBento ? BENTO_SHELL : `${styles['card']} p-6 space-y-4`;
+  const shellClass = isBento ? BENTO_SHELL : `${styles['card']} p-card space-y-field`;
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   // A collapsible card with nothing in it counts as an empty board section.
   useReportBoardSlotEmpty(collapsible && count === 0);

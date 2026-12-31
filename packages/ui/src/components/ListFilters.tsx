@@ -447,7 +447,7 @@ export function multiSelectFilter<const K extends string>({ key, name, options, 
                 id={`${id}-${option.value}`}
                 role="menuitemcheckbox"
                 aria-checked={checked}
-                className="justify-between gap-4"
+                className="justify-between gap-block"
                 // The menu stays open, so that several can be chosen in one go.
                 onSelect={(event) => {
                   event.preventDefault();

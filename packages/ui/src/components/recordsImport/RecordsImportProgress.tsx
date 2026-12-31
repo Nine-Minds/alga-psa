@@ -61,7 +61,7 @@ function ActiveImport({ idPrefix, run }: { idPrefix: string; run: RecordsImportR
           ? t('recordsImport.queued', { defaultValue: 'Waiting to start: {{total}} rows', total })
           : t('recordsImport.running', { defaultValue: 'Importing: {{done}} of {{total}} rows', done, total });
   return (
-    <div id={`${idPrefix}-import-progress`} className="space-y-4 py-4">
+    <div id={`${idPrefix}-import-progress`} className="space-y-block">
       <div className="flex justify-between text-sm">
         <span aria-live="polite">{label}</span>
         {measured && <span>{percent}%</span>}
@@ -234,7 +234,7 @@ export function RecordsImportProgress({ idPrefix, run, name, detail, skippedHint
   }[status.failureCode];
 
   return (
-    <div id={`${idPrefix}-import-summary`} className="space-y-4">
+    <div id={`${idPrefix}-import-summary`} className="space-y-block">
       <div className="text-center space-y-2">
         {clean
           ? <Check className="h-12 w-12 text-success mx-auto" />

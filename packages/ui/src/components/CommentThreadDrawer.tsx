@@ -71,7 +71,7 @@ export function CommentThreadDrawer<TComment>({
 
   return (
     <Drawer id={id} isOpen={isOpen} onClose={onClose} width="480px">
-      <div className="comment-thread-drawer flex min-h-[calc(100vh-3rem)] flex-col gap-4">
+      <div className="comment-thread-drawer flex min-h-full flex-col gap-comment">
         <div className="comment-thread-drawer-content flex-1">
           {group && rootCommentId && (
             <HybridThreadNode
@@ -83,7 +83,7 @@ export function CommentThreadDrawer<TComment>({
           )}
         </div>
         {canReply && composerParentId && (
-          <div className="comment-thread-drawer-composer border-t border-gray-200 pt-4">
+          <div className="comment-thread-drawer-composer border-t border-gray-200 pt-block">
             <InlineReplyComposer
               id={`${id}-composer`}
               parentCommentId={composerParentId}

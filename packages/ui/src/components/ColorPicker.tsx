@@ -185,7 +185,7 @@ const ColorPicker = ({
     >
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       <PopoverContent
-        className="w-80 p-4 bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))] rounded-lg shadow-lg z-50"
+        className="w-80 p-card bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))] rounded-lg shadow-lg z-50"
         sideOffset={5}
         onInteractOutside={(e) => {
           // Prevent closing when clicking inside the popover
@@ -195,7 +195,7 @@ const ColorPicker = ({
           }
         }}
       >
-        <div className="space-y-4">
+        <div className="space-y-field">
           <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
             {showTextColor
               ? t('colorPicker.customizeTagColors', 'Customize tag colors')

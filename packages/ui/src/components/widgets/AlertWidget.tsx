@@ -21,7 +21,7 @@ const AlertWidget = ({ value, options, id }: CustomAlertWidgetProps) => {
 
   // Basic styling based on alertType.
   // These classes are examples and should be adapted to your project's styling system (e.g., Tailwind CSS).
-  let alertClasses = 'p-4 mb-4 text-sm rounded-lg';
+  let alertClasses = 'p-tile mb-block text-sm rounded-lg';
   switch (alertType) {
     case 'success':
       alertClasses += ' bg-success/15 text-success';
