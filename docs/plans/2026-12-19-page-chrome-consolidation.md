@@ -968,6 +968,7 @@ workflow designer, the full-size document view and the community edition's reduc
 
 `ProviderSetupWizardDialog` has no `WizardProgress`: its first step is the choice of the mail provider and
 its second the form of that provider, so there are no steps to name. It uses the shared dialog frame.
+`BillingSetupWizard` has no `WizardProgress` either: it is a dialog with a single step, on the shared dialog frame.
 
 ### Settings screens and tabs
 

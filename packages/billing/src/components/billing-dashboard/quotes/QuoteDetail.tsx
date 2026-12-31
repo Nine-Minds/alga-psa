@@ -1029,6 +1029,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
   const formatSummaryAmount = (minorUnits: number | null | undefined): string =>
     formatCurrency((Number(minorUnits) || 0) / 100, quote.currency_code || 'USD');
 
+  // Shown on /msp/quote-approvals only, whose layout gives no page edge: the page keeps its own bottom edge.
   return (
     <RecordPage>
       <RecordHeading
