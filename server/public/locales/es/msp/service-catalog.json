@@ -29,7 +29,6 @@
       "edit": "Editar",
       "delete": "Borrar",
       "advancedSettings": "Configuración avanzada",
-      "addNew": "Agregar nueva tasa impositiva",
       "add": "Agregar tasa impositiva",
       "update": "Actualizar tasa impositiva",
       "cancel": "Cancelar"
@@ -45,8 +44,7 @@
       },
       "placeholders": {
         "loadingRegions": "Cargando regiones...",
-        "selectRegion": "Seleccionar región fiscal",
-        "percentage": "Introduzca el porcentaje"
+        "selectRegion": "Seleccionar región fiscal"
       },
       "addTitle": "Agregar nueva tasa impositiva",
       "editTitle": "Editar tasa impositiva",
@@ -128,7 +126,6 @@
       "enableCompositeMessage": "Para utilizar componentes impositivos, marque esta tasa como compuesta al editarla."
     },
     "brackets": {
-      "intro": "Los tramos impositivos progresivos aplican diferentes tasas a diferentes partes de un monto.",
       "precedence": "Cuando se definen tramos, tienen prioridad sobre la tasa porcentual fija."
     }
   },
@@ -248,13 +245,11 @@
     "fields": {
       "quantity": {
         "label": "Cantidad",
-        "placeholder": "Introduce la cantidad",
         "help": "Número de unidades de este servicio",
         "errorNegative": "La cantidad no puede ser negativa."
       },
       "customRate": {
         "label": "Tarifa personalizada",
-        "placeholder": "Introducir tarifa",
         "placeholderDefault": "Predeterminado: {{rate}}",
         "helpCustom": "Tarifa personalizada para este servicio",
         "helpUseDefault": "Déjelo en blanco para usar la tasa predeterminada ({{rate}})",
@@ -289,13 +284,11 @@
   "hourlyConfig": {
     "fields": {
       "minimumBillableTime": {
-        "placeholder": "15",
         "label": "Tiempo mínimo facturable (minutos)",
         "help": "Tiempo mínimo para facturar (por ejemplo, 15 minutos)",
         "errorNegative": "El tiempo mínimo facturable no puede ser negativo"
       },
       "roundUpToNearest": {
-        "placeholder": "15",
         "label": "Redondear al más cercano (minutos)",
         "help": "Redondear entradas de tiempo hasta el incremento más cercano",
         "errorNegative": "El valor redondeado no puede ser negativo"
@@ -306,7 +299,6 @@
       },
       "newUserTypeRate": {
         "label": "Tarifa",
-        "placeholder": "Introducir tarifa",
         "errorNegative": "La tasa de tipo de usuario no puede ser negativa"
       }
     },
@@ -320,7 +312,7 @@
         "technician": "Técnico",
         "engineer": "ingeniero",
         "consultant": "Consultor",
-        "project_manager": "Gerente de Proyecto",
+        "project_manager": "Gerente de proyecto",
         "admin": "Administrador"
       },
       "actions": {
@@ -341,7 +333,6 @@
         "help": "La unidad utilizada para medir el uso (por ejemplo, GB, Usuario, Dispositivo)"
       },
       "minimumUsage": {
-        "placeholder": "0",
         "label": "Umbral de uso mínimo",
         "help": "Mínimo aplicado al uso registrado (0 para sin mínimo). Solo se aplica cuando el período tiene un registro de uso — incluso un cero explícito — y nunca genera un cargo por sí solo.",
         "errorNegative": "El uso mínimo no puede ser negativo",
@@ -442,7 +433,6 @@
       },
       "unitRate": {
         "label": "Tarifa unitaria",
-        "placeholder": "0,00",
         "help": "Tarifa facturada por cada puesto/unidad en cada periodo de servicio."
       }
     },
@@ -470,7 +460,6 @@
     "fields": {
       "totalMinutes": {
         "label": "Minutos totales",
-        "placeholder": "Ingrese el total de horas",
         "help": "El número total de minutos incluidos en esta línea de contrato de segmento",
         "errorPositive": "El total de minutos debe ser mayor que cero."
       },
@@ -483,7 +472,6 @@
       },
       "overageRate": {
         "label": "Tarifa excedente",
-        "placeholder": "Introduzca la tasa de excedente",
         "help": "La tarifa por hora que se cobra por las horas utilizadas más allá del límite del depósito.",
         "errorNegative": "La tasa de excedente no puede ser negativa"
       },

@@ -1,5 +1,6 @@
 import { EmailProviderAdapter } from '../../../../interfaces/emailProvider.interface';
 import { EmailProviderConfig, EmailMessageDetails } from '../../../../interfaces/inbound-email.interfaces';
+import { describeErrorForLog } from '../../emailLogRedaction';
 
 /**
  * Connection-test outcome with structured failure metadata so callers can
@@ -11,6 +12,27 @@ export interface AdapterConnectionTestResult {
   status?: number;
   code?: string;
   responseBody?: unknown;
+}
+
+/** Errors and HTTP client failures can carry the request, including its credentials. */
+function isErrorLike(value: unknown): boolean {
+  if (value instanceof Error) return true;
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as { isAxiosError?: unknown; response?: { config?: unknown } };
+  return (
+    candidate.isAxiosError === true ||
+    ('config' in value && ('request' in value || 'response' in value)) ||
+    Boolean(candidate.response?.config)
+  );
+}
+
+/** Project errors passed as log data, directly or as a direct property value. */
+function toLoggableData(data: any): any {
+  if (isErrorLike(data)) return describeErrorForLog(data);
+  if (!data || typeof data !== 'object' || !Object.values(data).some(isErrorLike)) return data;
+  return Object.fromEntries(
+    Object.entries(data).map(([key, value]) => [key, isErrorLike(value) ? describeErrorForLog(value) : value])
+  );
 }
 
 /**
@@ -78,7 +100,7 @@ export abstract class BaseEmailAdapter implements EmailProviderAdapter {
     const logMessage = `[${this.config.provider_type.toUpperCase()}] ${message}`;
     
     if (data) {
-      console[level](logMessage, data);
+      console[level](logMessage, toLoggableData(data));
     } else {
       console[level](logMessage);
     }
@@ -101,7 +123,7 @@ export abstract class BaseEmailAdapter implements EmailProviderAdapter {
     }
 
     const errorMessage = `Error in ${context}: ${error.message || error}${details}`;
-    this.log('error', errorMessage, error);
+    this.log('error', errorMessage, describeErrorForLog(error));
     const wrapped = new Error(errorMessage);
     // Propagate metadata for outer catch blocks. Already-sanitized errors
     // (thrown by token refresh paths) carry status/code/responseBody at the

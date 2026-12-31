@@ -51,6 +51,29 @@ vi.mock('../../../../ee/server/src/lib/actions/applianceLicenseActions', () => (
   }),
 }));
 
+
+function clientReadScope(tenant: string, clientId: string): any {
+  return {
+    tenant,
+    subject: null,
+    rules: [],
+    requestCache: null,
+    contactVisibility: {
+      ticketScope: 'client',
+      effectiveTicketScope: 'client',
+      isClientAdmin: false,
+      contactId: 'test-contact',
+      clientId,
+      visibilityGroupIds: [],
+      visibleBoardIds: null,
+      grantedTicketProfileIds: [],
+      defaultBillingProfileId: null,
+      serviceRequestScope: 'client',
+      effectiveServiceRequestScope: 'client',
+    },
+  };
+}
+
 type ColumnInfoMap = Record<string, unknown>;
 
 interface WorkflowFixture {
@@ -668,7 +691,7 @@ describe('service request workflow execution providers', () => {
     const clientDetail = await getClientServiceRequestSubmissionDetail(
       db,
       fixture.tenant,
-      fixture.clientId,
+      clientReadScope(fixture.tenant, fixture.clientId),
       result.submissionId
     );
     // The client DTO deliberately carries no internal workflow reference.

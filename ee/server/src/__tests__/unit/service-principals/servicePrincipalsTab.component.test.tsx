@@ -43,6 +43,7 @@ const stableT = vi.hoisted(() => ({ t: (key: string, options?: { defaultValue?: 
   return String(options?.defaultValue ?? shared).replace(/\{\{(\w+)\}\}/g, (_m, n) => String(options?.[n] ?? ''));
 } }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => stableT,
   useFormatters: () => ({ formatDate: (d: Date) => d.toISOString().slice(0, 10) }),
 }));
@@ -160,7 +161,7 @@ describe('T036 below Pro', () => {
     render(<ServicePrincipalsSettingsTab />);
     expect(await screen.findByText(/requires Pro/i)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'New service principal' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'View Plans' }).getAttribute('href')).toBe('/msp/account');
+    expect(screen.getByRole('link', { name: 'View plans' }).getAttribute('href')).toBe('/msp/account');
   });
 
   it('keeps blocked principals visible with only deactivate and delete actions', async () => {
@@ -168,7 +169,7 @@ describe('T036 below Pro', () => {
     await screen.findByText('Billing sync');
     expect(screen.getByTestId('service-principal-blocked-notice').textContent).toMatch(/access.*blocked immediately below Pro/i);
     expect(screen.getByText('Service principals requires Pro')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'View Plans' }).getAttribute('href')).toBe('/msp/account');
+    expect(screen.getByRole('link', { name: 'View plans' }).getAttribute('href')).toBe('/msp/account');
     expect(screen.queryByRole('button', { name: 'New service principal' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Keys' })).toBeNull();
@@ -191,7 +192,7 @@ describe('T036 below Pro', () => {
     );
     expect(await screen.findByText('Existing agent list')).toBeTruthy();
     expect(await screen.findByText('Service principals requires Pro')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'View Plans' }).getAttribute('href')).toBe('/msp/account');
+    expect(screen.getByRole('link', { name: 'View plans' }).getAttribute('href')).toBe('/msp/account');
     expect(screen.queryByRole('button', { name: 'Add agent' })).toBeNull();
     const sharedUsage = await screen.findByTestId('mcp-shared-limit');
     expect(sharedUsage.textContent).toContain('2 of 5');

@@ -103,7 +103,10 @@ vi.mock('@alga-psa/db', async () => {
     releaseSeatTicketOnMove: vi.fn(async () => ({ assigneeCleared: false })),
   };
 });
-vi.mock('@alga-psa/core/capability', () => ({ isCapabilityServed: async () => true }));
+vi.mock('@alga-psa/core/capability', async importOriginal => ({
+  ...await importOriginal<typeof import('@alga-psa/core/capability')>(),
+  isCapabilityServed: async () => true,
+}));
 vi.mock('../../../db/src/lib/tenantDb', () => ({ tenantDb: (conn: any) => ({ table: conn }) }));
 vi.mock('@alga-psa/auth', async () => {
   const { localizeActionError } = await import('../../../auth/src/lib/localizeActionError');

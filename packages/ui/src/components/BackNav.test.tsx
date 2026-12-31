@@ -3,6 +3,7 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { UnsavedChangesContext } from '../context/UnsavedChangesContext';
@@ -40,6 +41,9 @@ const withGuard = (children: React.ReactNode) => (
   </UnsavedChangesContext.Provider>
 );
 
+// The tooltip measures itself with ResizeObserver, which jsdom lacks.
+vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+
 describe('BackNav', () => {
   beforeEach(() => {
     search = '';
@@ -47,13 +51,29 @@ describe('BackNav', () => {
   });
   afterEach(cleanup);
 
-  it('names the destination and draws exactly one arrow', () => {
+  it('names the destination without showing it, and draws exactly one arrow', () => {
     const { container } = render(<BackNav href="/msp/billing?tab=quotes" backTo="quoteTemplates" />);
-    const button = screen.getByRole('button', { name: 'Back to Quote templates' });
+    const button = screen.getByRole('button', { name: 'Back to quote templates' });
     expect(button.id).toBe('back-navigation-button');
     expect(button.hasAttribute('data-back-nav')).toBe(true);
     expect(container.querySelectorAll('svg')).toHaveLength(1);
+    expect(button.textContent).toBe('');
+    expect(button.className).toMatch(/\bh-control\b.*\bw-control\b/); // square, the height of a control
     expect(button.className).toContain('bg-[rgb(var(--color-primary-500)/0.18)]'); // the soft variant
+  });
+
+  it('shows the full label in a tooltip on hover and on keyboard focus', async () => {
+    const user = userEvent.setup();
+    render(<BackNav href="/msp/tickets" backTo="tickets" />);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+
+    await user.hover(screen.getByRole('button', { name: 'Back to tickets' }));
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Back to tickets');
+    cleanup();
+
+    render(<BackNav href="/msp/tickets" backTo="tickets" />);
+    await user.tab();
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Back to tickets');
   });
 
   it('pushes the href through the unsaved-changes guard', () => {
@@ -71,6 +91,16 @@ describe('BackNav', () => {
     expect(push).toHaveBeenCalledWith('/msp/tickets?statusId=open&page=2');
   });
 
+  it('restores the state of any other list, beside what its address already says', () => {
+    search = `returnFilters=${encodeURIComponent(encodeURIComponent('search=A%26B&page=2'))}`;
+    const { rerender } = render(<BackNav href="/msp/clients" backTo="clients" />);
+    fireEvent.click(screen.getByRole('button'));
+    expect(push).toHaveBeenLastCalledWith('/msp/clients?search=A%26B&page=2');
+    rerender(<BackNav href="/msp/settings?tab=billing" backTo="clients" />);
+    fireEvent.click(screen.getByRole('button'));
+    expect(push).toHaveBeenLastCalledWith('/msp/settings?tab=billing&search=A%26B&page=2');
+  });
+
   it('calls onBack directly, leaving the guard to the caller', () => {
     const onBack = vi.fn();
     render(withGuard(<BackNav onBack={onBack} backTo="quotes" />));
@@ -84,6 +114,12 @@ describe('BackNav', () => {
     render(<BackNav backTo="previous" />);
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  it('hands the button to the caller through ref', () => {
+    const ref = React.createRef<HTMLButtonElement>();
+    render(<BackNav ref={ref} href="/msp/tickets" backTo="tickets" />);
+    expect(ref.current).toBe(screen.getByRole('button'));
   });
 
   it('has one common:backTo string per key', () => {

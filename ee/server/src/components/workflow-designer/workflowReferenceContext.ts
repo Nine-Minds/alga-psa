@@ -1,5 +1,10 @@
 import type { ExpressionContext } from './expression-editor';
-import { WORKFLOW_CAUGHT_ERROR_SCHEMA } from '@alga-psa/workflows/authoring';
+import type { TFunction } from 'i18next';
+import {
+  englishText,
+  getWorkflowCaughtErrorSchema,
+  getWorkflowMetaDescriptions,
+} from './expression-editor/workflowMetaDescriptions';
 import { inferTypeFromJsonSchema } from './mapping/typeCompatibility';
 import type { WorkflowDataContext } from './mapping/MappingPanel';
 import { isAssignedVarStepId, type JsonSchema } from './workflowDataContext';
@@ -51,8 +56,10 @@ export const buildWorkflowReferenceSourceTypeLookup = (
 };
 
 export const buildWorkflowReferenceExpressionContext = (
-  ctx: WorkflowDataContext
+  ctx: WorkflowDataContext,
+  t: TFunction = englishText
 ): ExpressionContext => {
+  const metaDescriptions = getWorkflowMetaDescriptions(t);
   const varsProperties: Record<string, JsonSchema> = {};
   for (const stepOutput of ctx.steps) {
     varsProperties[stepOutput.saveAs] = stepOutput.outputSchema as JsonSchema;
@@ -66,16 +73,14 @@ export const buildWorkflowReferenceExpressionContext = (
   const metaSchema: JsonSchema = {
     type: 'object',
     properties: {
-      state: { type: 'string', description: 'Workflow state' },
-      traceId: { type: 'string', description: 'Trace ID' },
-      tags: { type: 'object', description: 'Workflow tags' },
+      state: { type: 'string', description: metaDescriptions.state },
+      traceId: { type: 'string', description: metaDescriptions.traceId },
+      tags: { type: 'object', description: metaDescriptions.tags },
     },
   };
 
   const errorSchema: JsonSchema | undefined = ctx.inCatchBlock
-    ? {
-        ...(WORKFLOW_CAUGHT_ERROR_SCHEMA as unknown as JsonSchema),
-      }
+    ? (getWorkflowCaughtErrorSchema(t) as unknown as JsonSchema)
     : undefined;
 
   return {

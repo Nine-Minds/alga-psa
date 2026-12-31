@@ -12,6 +12,7 @@ import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Popover, PopoverContent, PopoverTrigger } from '@alga-psa/ui/components/Popover';
 import { DesignerFocusSurface, DesignerFocusToggle } from '@alga-psa/ui/components/designer';
 import { useDesignerFocusPreference } from '@alga-psa/user-composition/hooks/useDesignerFocusPreference';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { AsyncSearchableSelect } from '@alga-psa/ui/components/AsyncSearchableSelect';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
@@ -471,8 +472,6 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
       id="document-template-editor-surface"
       focused={focus.isFocused}
       onFocusedChange={focus.setFocused}
-      // The page margin the type's list view also uses; focus mode takes the window instead.
-      className="p-6"
     >
     <Card
       id="document-template-editor-page"
@@ -484,9 +483,9 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
           <BackNav id="document-template-editor-back" onBack={onCancel} backTo={documentLayoutsBackTo(documentType)} />
           <h2 className="min-w-0 max-w-[20rem] truncate text-lg font-semibold">
             {isNewTemplate
-              ? t('documentTemplates.editor.titles.create', { defaultValue: 'New {{type}} Layout', type: typeLabel })
+              ? t('documentTemplates.editor.titles.create', { defaultValue: 'New {{type}} layout', type: typeLabel })
               : t('documentTemplates.editor.titles.edit', {
-                defaultValue: 'Edit Layout: {{name}}',
+                defaultValue: 'Edit layout: {{name}}',
                 name: template.name || typeLabel,
               })}
           </h2>
@@ -495,14 +494,14 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
               htmlFor="document-template-name-input"
               className="whitespace-nowrap text-sm font-medium text-[rgb(var(--color-text-700))]"
             >
-              {t('templateEditor.fields.templateName', { defaultValue: 'Template Name' })}
+              {t('templateEditor.fields.templateName', { defaultValue: 'Template name' })}
             </label>
             <Input
               id="document-template-name-input"
               value={template.name || ''}
               onChange={(event) => setTemplate((current) => ({ ...current, name: event.target.value }))}
               placeholder={t('documentTemplates.editor.placeholders.templateName', {
-                defaultValue: '{{type}} Template',
+                defaultValue: '{{type}} template',
                 type: typeLabel,
               })}
               containerClassName="flex-1"
@@ -515,16 +514,13 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
             >
               {t('documentTemplates.editor.fields.version', { defaultValue: 'Version' })}
             </label>
-            <Input
+            <NumericInput
               id="document-template-version-input"
-              type="number"
-              min="1"
-              step="1"
-              value={String(template.version || 1)}
-              onChange={(event) =>
-                setTemplate((current) => ({ ...current, version: Math.max(1, Number(event.target.value) || 1) }))
-              }
               containerClassName="w-20"
+              maxDecimals={0}
+              min={1}
+              value={template.version || 1}
+              onChange={(version) => setTemplate((current) => ({ ...current, version: version || 1 }))}
             />
           </div>
           {isLabelTemplate ? (
@@ -639,7 +635,7 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
             <Button id="document-template-editor-save" onClick={() => void handleSave()} disabled={isSaving}>
               {isSaving
                 ? t('common:actions.saving')
-                : t('documentTemplates.editor.actions.save', { defaultValue: 'Save Layout' })}
+                : t('documentTemplates.editor.actions.save', { defaultValue: 'Save layout' })}
             </Button>
           </div>
         </div>
@@ -766,7 +762,7 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
                         })}
                         dropdownMode="overlay"
                         label={t('documentTemplates.editor.preview.selectDocument', {
-                          defaultValue: 'Select Sales Order',
+                          defaultValue: 'Select sales order',
                         })}
                       />
                     </div>

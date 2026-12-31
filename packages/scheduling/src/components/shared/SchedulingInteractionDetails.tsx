@@ -55,7 +55,7 @@ export function SchedulingInteractionDetails({
   return (
     <div className="h-full bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
       <div className="flex flex-col gap-4">
-        <h2 className="text-2xl font-semibold">{t('interactionDetails.title', { defaultValue: 'Interaction Details' })}</h2>
+        <h2 className="text-2xl font-semibold">{t('interactionDetails.title', { defaultValue: 'Interaction details' })}</h2>
 
         <div>
           <span className="text-sm font-bold">{t('interactionDetails.fields.title', { defaultValue: 'Title' })}</span>
@@ -92,12 +92,12 @@ export function SchedulingInteractionDetails({
         </div>
 
         <div>
-          <span className="text-sm font-bold">{t('interactionDetails.fields.startTime', { defaultValue: 'Start Time' })}</span>
+          <span className="text-sm font-bold">{t('interactionDetails.fields.startTime', { defaultValue: 'Start time' })}</span>
           <span className="text-sm block mt-1">{formatDateTime(interaction.start_time, t)}</span>
         </div>
 
         <div>
-          <span className="text-sm font-bold">{t('interactionDetails.fields.endTime', { defaultValue: 'End Time' })}</span>
+          <span className="text-sm font-bold">{t('interactionDetails.fields.endTime', { defaultValue: 'End time' })}</span>
           <span className="text-sm block mt-1">{formatDateTime(interaction.end_time, t)}</span>
         </div>
 

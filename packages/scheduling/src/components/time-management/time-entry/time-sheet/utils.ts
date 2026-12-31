@@ -107,7 +107,7 @@ export function getSameDayDurationLimit(startTime: Date): number {
 export function clampDurationToSameDay(startTime: Date, requestedDurationMinutes: number) {
   const maxDurationMinutes = getSameDayDurationLimit(startTime);
   const normalizedDurationMinutes = Number.isFinite(requestedDurationMinutes)
-    ? Math.max(1, Math.floor(requestedDurationMinutes))
+    ? Math.max(0, Math.floor(requestedDurationMinutes))
     : Number.POSITIVE_INFINITY;
 
   if (maxDurationMinutes < 1) {
@@ -144,7 +144,7 @@ export function clampDurationToZonedSameDay(
   const latestEndTime = endOfZonedDay(subjectDay, timeZone);
   const maxDurationMinutes = Math.max(0, calculateDuration(startTime, latestEndTime));
   const normalizedDurationMinutes = Number.isFinite(requestedDurationMinutes)
-    ? Math.max(1, Math.floor(requestedDurationMinutes))
+    ? Math.max(0, Math.floor(requestedDurationMinutes))
     : Number.POSITIVE_INFINITY;
 
   if (maxDurationMinutes < 1) {

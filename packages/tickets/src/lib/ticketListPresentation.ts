@@ -97,14 +97,14 @@ export function formatCategoryLabel(
   const resolveAlias = (id: string) => aliases[id] ?? id;
   const categoryId = record.category_id ? resolveAlias(record.category_id) : null;
   const subcategoryId = record.subcategory_id ? resolveAlias(record.subcategory_id) : null;
-  if (!categoryId && !subcategoryId) return 'No Category';
+  if (!categoryId && !subcategoryId) return 'No category';
   if (subcategoryId) {
     const subcategory = categories.find(c => c.category_id === subcategoryId);
-    if (!subcategory) return 'Unknown Category';
+    if (!subcategory) return 'Unknown category';
     const parent = categories.find(c => c.category_id === subcategory.parent_category);
     return parent ? `${parent.category_name} → ${subcategory.category_name}` : subcategory.category_name;
   }
   const category = categories.find(c => c.category_id === categoryId);
-  if (!category) return 'Unknown Category';
+  if (!category) return 'Unknown category';
   return category.category_name;
 }

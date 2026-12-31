@@ -34,6 +34,7 @@ import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Card } from '@alga-psa/ui/components/Card';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import MspTicketDetailsContainerClient from '@alga-psa/msp-composition/tickets/MspTicketDetailsContainerClient';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -358,7 +359,7 @@ export default function ServiceRequestDefinitionEditorPage() {
     description: '',
     icon: '',
     categoryId: '',
-    sortOrder: '0',
+    sortOrder: 0,
   });
   const [formBehaviorProviderInput, setFormBehaviorProviderInput] = useState('basic');
   // Unsaved edits to the Advanced (JSON) panel; null shows the saved config. Saved only by
@@ -652,7 +653,7 @@ export default function ServiceRequestDefinitionEditorPage() {
       description: data.basics.description ?? '',
       icon: data.basics.icon ?? '',
       categoryId: data.basics.categoryId ?? '',
-      sortOrder: String(data.basics.sortOrder ?? 0),
+      sortOrder: data.basics.sortOrder ?? 0,
     });
   }, [data]);
 
@@ -841,7 +842,7 @@ export default function ServiceRequestDefinitionEditorPage() {
         icon: basicsInput.icon.trim().length > 0 ? basicsInput.icon : null,
         categoryId:
           basicsInput.categoryId.trim().length > 0 ? basicsInput.categoryId : null,
-        sortOrder: Number.parseInt(basicsInput.sortOrder, 10) || 0,
+        sortOrder: basicsInput.sortOrder,
       });
     } catch (error) {
       console.error('Save all: basics failed', error);
@@ -1069,18 +1070,13 @@ export default function ServiceRequestDefinitionEditorPage() {
               }))
             }
           />
-          <Input
+          <NumericInput
             id="service-request-basics-sort-order"
             label={t('editor.basics.sortOrder')}
             containerClassName="mb-0"
-            type="number"
+            maxDecimals={0}
             value={basicsInput.sortOrder}
-            onChange={(event) =>
-              setBasicsInput((previous) => ({
-                ...previous,
-                sortOrder: event.target.value,
-              }))
-            }
+            onChange={(sortOrder) => setBasicsInput((previous) => ({ ...previous, sortOrder: sortOrder ?? 0 }))}
           />
         </div>
         <div>
@@ -1099,7 +1095,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                     basicsInput.categoryId.trim().length > 0
                       ? basicsInput.categoryId
                       : null,
-                  sortOrder: Number.parseInt(basicsInput.sortOrder, 10) || 0,
+                  sortOrder: basicsInput.sortOrder,
                 });
                 await reloadDefinitionEditorState(data.definitionId);
                 toast.success(t('messages.success.basicsUpdated'));
@@ -1120,7 +1116,7 @@ export default function ServiceRequestDefinitionEditorPage() {
         <div className="flex gap-2">
           <input
             id="service-request-linked-service-search"
-            className="border rounded px-3 py-2 text-sm flex-1"
+            className="border rounded px-3 h-control text-sm flex-1"
             placeholder={t('editor.linkage.searchPlaceholder')}
             value={linkedServiceQuery}
             onChange={(event) => setLinkedServiceQuery(event.target.value)}

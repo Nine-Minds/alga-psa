@@ -23,6 +23,7 @@ const hoisted = vi.hoisted(() => ({
   scheduleJob: vi.fn(async () => ({ jobId: 'runner-job-1' })),
 }));
 
+vi.mock('@/lib/migrations/migrationActions', () => ({ saveMigrationMappingProfile: vi.fn() }));
 vi.mock('@alga-psa/core/secrets', () => ({
   getSecretProviderInstance: vi.fn(async () => ({ getAppSecret: vi.fn(async () => null) })),
 }));
@@ -274,6 +275,81 @@ describe('migration job creation endpoint', () => {
     expect(unknownSource.status).toBe(400);
     expect((await unknownSource.json()).error).toBe('AMP_SPREADSHEET_INVALID');
     expect(hoisted.inserted).toHaveLength(0);
+  });
+
+  describe('with the mapping the user confirmed', () => {
+    const create = async (body: Record<string, unknown>) => {
+      hoisted.sessions.set(FILE_IDS[0], { file_id: FILE_IDS[0], file_name: 'kunden.csv', declared_size: 512 });
+      const { POST } = await import('@/app/api/migrations/jobs/route');
+      return POST(post({ fileIds: [FILE_IDS[0]], sourceType: 'generic', entityType: 'contacts', ...body }));
+    };
+
+    it('stores it with the job, and stores none when the request has none', async () => {
+      const columnMapping = { 'Spalte 1': 'full_name', 'Spalte 2': 'email' };
+      expect((await create({ columnMapping })).status).toBe(201);
+      expect(JSON.parse(hoisted.inserted[0].column_mapping as string)).toEqual(columnMapping);
+      expect((await create({})).status).toBe(201);
+      expect(hoisted.inserted[1]).not.toHaveProperty('column_mapping');
+    });
+
+    it('accepts older display-only confirmations without saving an ambiguous profile', async () => {
+      const { saveMigrationMappingProfile } = await import('@/lib/migrations/migrationActions');
+      vi.mocked(saveMigrationMappingProfile).mockClear();
+      const response = await create({
+        columnMapping: { Name: 'full_name', Email: 'email' },
+        spreadsheetHeaders: ['Name', 'Email'],
+      });
+      expect(response.status).toBe(201);
+      expect(saveMigrationMappingProfile).not.toHaveBeenCalled();
+    });
+
+    it('rejects source labels that cannot align with the display headers', async () => {
+      const response = await create({
+        columnMapping: { Name: 'full_name', Email: 'email' },
+        spreadsheetHeaders: ['Name', 'Email'],
+        spreadsheetSourceHeaders: ['Name', ''],
+      });
+      expect(response.status).toBe(400);
+      expect(hoisted.inserted).toHaveLength(0);
+    });
+
+    it('does not remember a mapping for a job that could not be scheduled', async () => {
+      const { saveMigrationMappingProfile } = await import('@/lib/migrations/migrationActions');
+      vi.mocked(saveMigrationMappingProfile).mockClear();
+      hoisted.scheduleJob.mockRejectedValueOnce(new Error('runner unavailable'));
+      const response = await create({
+        columnMapping: { Name: 'full_name', Email: 'email' },
+        spreadsheetHeaders: ['Name', 'Email', 'Unused'],
+        spreadsheetSourceHeaders: ['Name', '', 'Email', 'Unused'],
+      });
+      expect(response.status).toBe(400);
+      expect(saveMigrationMappingProfile).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['a field of another record type', { A: 'full_name', B: 'email', C: 'serial_number' }],
+      ['a field the converter fills', { A: 'full_name', B: 'email', C: 'package_record_id' }],
+      ['a missing required field', { A: 'full_name' }],
+      ['none of the names', { B: 'email' }],
+      ['no columns at all', {}],
+      ['a target that is not text', { A: 'full_name', B: 'email', C: 1 }],
+      ['a list', ['full_name', 'email']],
+      ['null', null],
+    ])('refuses %s before it creates a job', async (_case, columnMapping) => {
+      const response = await create({ columnMapping });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: 'AMP_SPREADSHEET_MAPPING_INVALID' });
+      expect(hoisted.inserted).toHaveLength(0);
+      expect(hoisted.scheduleJob).not.toHaveBeenCalled();
+    });
+
+    it('refuses it on an import that has its own columns', async () => {
+      const fileIds = await connectWiseSet();
+      const { POST } = await import('@/app/api/migrations/jobs/route');
+      const response = await POST(post({ fileIds, sourceType: 'connectwise-psa-csv', columnMapping: { A: 'name' } }));
+      expect(await response.json()).toEqual({ error: 'AMP_SPREADSHEET_MAPPING_INVALID' });
+      expect(hoisted.inserted).toHaveLength(0);
+    });
   });
 
   it('requires a recognized entity type for a generic spreadsheet and none for an .amp package', async () => {

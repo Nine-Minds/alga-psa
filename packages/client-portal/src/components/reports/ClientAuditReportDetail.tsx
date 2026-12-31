@@ -161,6 +161,7 @@ export function ClientAuditReportDetail({
       {
         title: t('reports.warranty.columns.device', { defaultValue: 'Device' }),
         dataIndex: 'asset_id',
+        kind: 'name',
         // The id is a uuid, so sorting it would shuffle the list rather than order it by name.
         sortable: false,
         render: (_value: string | null, row: ClientSharedAuditItem) =>
@@ -175,6 +176,8 @@ export function ClientAuditReportDetail({
       {
         title: t('devices.columns.type', { defaultValue: 'Type' }),
         dataIndex: 'device',
+        kind: 'text',
+        keep: 2,
         id: 'device_type',
         sortable: false,
         render: (_value: unknown, row: ClientSharedAuditItem) =>
@@ -183,6 +186,8 @@ export function ClientAuditReportDetail({
       {
         title: t('reports.warranty.columns.serial', { defaultValue: 'Serial / tag' }),
         dataIndex: 'device',
+        kind: 'identifier',
+        keep: 1,
         id: 'device_serial',
         sortable: false,
         render: (_value: unknown, row: ClientSharedAuditItem) => serialOf(row) || '—',
@@ -190,6 +195,8 @@ export function ClientAuditReportDetail({
       {
         title: t('devices.columns.location', { defaultValue: 'Location' }),
         dataIndex: 'device',
+        kind: 'text',
+        keep: 3,
         id: 'device_location',
         sortable: false,
         render: (_value: unknown, row: ClientSharedAuditItem) => (row.device ? row.device.location || '—' : '—'),
@@ -218,11 +225,11 @@ export function ClientAuditReportDetail({
 
   if (missing) {
     return (
-      <div className="space-y-4">
+      <div className="flex items-start gap-3">
         <BackNav id={`${id}-back-button`} href="/client-portal/reports/audits" backTo="siteAudits" />
         <div
           id={`${id}-unavailable`}
-          className="rounded-md border border-[rgb(var(--color-border-200))] py-10 text-center"
+          className="min-w-0 flex-1 rounded-md border border-[rgb(var(--color-border-200))] py-10 text-center"
         >
           <p className="text-sm text-[rgb(var(--color-text-600))]">
             {t('reports.audits.unavailable', { defaultValue: 'This site audit is no longer available.' })}
@@ -258,12 +265,14 @@ export function ClientAuditReportDetail({
 
   return (
     <div id={id} className="space-y-4">
-      <BackNav id={`${id}-list-button`} href="/client-portal/reports/audits" backTo="siteAudits" />
-      <div>
-        <p className="text-sm font-medium text-[rgb(var(--color-text-900))]">{location}</p>
-        <p className="text-sm text-[rgb(var(--color-text-500))]">
-          {t('reports.audits.auditedOn', { defaultValue: 'Audited {{date}}', date: auditDate })}
-        </p>
+      <div className="flex items-center gap-3">
+        <BackNav id={`${id}-list-button`} href="/client-portal/reports/audits" backTo="siteAudits" />
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-[rgb(var(--color-text-900))]">{location}</p>
+          <p className="text-sm text-[rgb(var(--color-text-500))]">
+            {t('reports.audits.auditedOn', { defaultValue: 'Audited {{date}}', date: auditDate })}
+          </p>
+        </div>
       </div>
 
       <PortalReportMetrics metrics={metrics} />

@@ -26,7 +26,7 @@ export const ARTICLE_STATUS_VALUES: ReadonlyArray<ArticleStatus> = [
 ] as const;
 
 export const ARTICLE_TYPE_LABEL_DEFAULTS: Record<ArticleType, string> = {
-  how_to: 'How-To',
+  how_to: 'How-to',
   faq: 'FAQ',
   troubleshooting: 'Troubleshooting',
   reference: 'Reference',
@@ -40,7 +40,7 @@ export const ARTICLE_AUDIENCE_LABEL_DEFAULTS: Record<ArticleAudience, string> = 
 
 export const ARTICLE_STATUS_LABEL_DEFAULTS: Record<ArticleStatus, string> = {
   draft: 'Draft',
-  review: 'In Review',
+  review: 'In review',
   published: 'Published',
   archived: 'Archived',
 };

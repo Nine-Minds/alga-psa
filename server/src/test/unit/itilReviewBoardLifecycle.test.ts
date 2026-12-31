@@ -19,7 +19,7 @@ beforeEach(async () => {
       is_default integer, is_inactive integer, category_type text, priority_type text, default_priority_id text,
       default_assigned_to text, default_assigned_team_id text, manager_user_id text, sla_policy_id text,
       inbound_reply_reopen_enabled integer, inbound_reply_reopen_cutoff_hours integer, inbound_reply_reopen_status_id text,
-      inbound_reply_ai_ack_suppression_enabled integer, client_portal_visible integer, is_pinned integer);
+      inbound_reply_ai_ack_suppression_enabled integer, client_portal_visible integer, use_client_default_contact_group integer, is_pinned integer);
     CREATE TABLE priorities (tenant text, priority_id text, priority_name text, item_type text, is_from_itil_standard integer, itil_priority_level integer, order_number integer);
     CREATE TABLE ticket_templates (tenant text, template_id text, board_id text, priority_id text);
     CREATE TABLE recurring_ticket_definitions (tenant text, definition_id text, ticket_template_id text, board_id text, priority_id text, overrides text);

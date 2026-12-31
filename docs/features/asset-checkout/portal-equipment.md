@@ -41,7 +41,7 @@ Client administrators, and other contacts whose access is set to client scope, a
 
 ![The portal Checkouts page listing products, license seats and assets with who holds each and its status](./images/portal-checkouts-ledger.png)
 
-It lists open, overdue and closed checkouts of assets, license seats and stock items, including equipment you lent to the company's people. Filter by status and type, and select **Show all** to see every column. It shows item names and holders only; your staff appear as **Provider staff**, and other clients' checkouts never appear. Contacts on contact scope do not see the **Checkouts** menu item.
+It lists open, overdue and closed checkouts of assets, license seats and stock items, including equipment you lent to the company's people. Filter by status and type, and select the button with the number of hidden columns, such as **+3**, at the right end of the header row to see every column. It shows item names and holders only; your staff appear as **Provider staff**, and other clients' checkouts never appear. Contacts on contact scope do not see the **Checkouts** menu item.
 
 ## Request equipment
 
@@ -68,7 +68,7 @@ If nothing qualifies, the list says *Nothing is available to request.*
 
 Administrators build the form in **Service Requests**.
 
-1. Select **Create Blank**, name the request, and select **Open form builder**.
+1. Select **New service request**, name the request, and select **Open form builder**.
 2. Add an **Equipment** question from the palette. It offers the signed-in requester's own company's requestable items. Set the question text and, if you like, make it required.
 
    ![The form builder with an Equipment question titled Which equipment do you need?](./images/service-request-equipment-builder.png)

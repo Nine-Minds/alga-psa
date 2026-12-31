@@ -91,7 +91,9 @@
       "views": {
         "month": "Maand",
         "week": "Week",
-        "day": "Dag"
+        "day": "Dag",
+        "agenda": "Agenda",
+        "work_week": "Werkweek"
       }
     },
     "event": {
@@ -143,7 +145,8 @@
       "title": "Besig",
       "close": "Sluit",
       "timeRange": "{{start}} – {{end}}"
-    }
+    },
+    "loadMore": "Laai meer skedule-inskrywings"
   },
   "weeklyEvent": {
     "actions": {
@@ -173,14 +176,14 @@
       "teamsMeetingGenerated": "Microsoft Teams-vergadering geskep"
     },
     "filters": {
-      "statusLabel": "Filtreer volgens status",
       "statusOptions": {
         "all": "Alles",
         "pending": "Hangende",
         "approved": "Goedgekeur",
         "declined": "Afgewys",
         "cancelled": "Gekanselleer"
-      }
+      },
+      "status": "Status"
     },
     "fallbacks": {
       "invalidDateTime": "Ongeldige datum/tyd"
@@ -369,8 +372,7 @@
           "placeholder": "Laat leeg om die diens se verstekwaarde te gebruik"
         },
         "bufferAfter": {
-          "label": "Buffertyd tussen afsprake (minute)",
-          "placeholder": "15"
+          "label": "Buffertyd tussen afsprake (minute)"
         },
         "defaultApprover": {
           "label": "Goedkeurders",
@@ -418,7 +420,8 @@
         "saveSuccess": "Gebruikersure gestoor",
         "saveError": "Die gebruikersure kon nie gestoor word nie.",
         "deleteSuccess": "Gebruiker se beskikbaarheid geskrap",
-        "deleteError": "Die gebruiker se beskikbaarheid kon nie geskrap word nie."
+        "deleteError": "Die gebruiker se beskikbaarheid kon nie geskrap word nie.",
+        "loadError": "Die gebruikersure kon nie gelaai word nie."
       },
       "deleteDialog": {
         "title": "Skrap gebruiker se beskikbaarheid",

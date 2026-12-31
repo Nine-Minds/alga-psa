@@ -710,7 +710,8 @@
       "closing": "Eindstand",
       "currencyHeading": "Valuta",
       "noClients": "Geen klanten met vooruitbetaalde saldi deze maand.",
-      "tenantTotal": "Tenanttotaal"
+      "tenantTotal": "Tenanttotaal",
+      "sectionLabel": "Rollforward in {{currency}}"
     },
     "detail": {
       "credits": "Kredietsaldi",
@@ -750,7 +751,11 @@
       "client": "Klant",
       "currency": "Valuta"
     },
-    "month": "Maand"
+    "month": "Maand",
+    "printColumns": {
+      "credits": "Kredieten: {{column}}",
+      "hours": "Uren: {{column}}"
+    }
   },
   "errors": {
     "report": {

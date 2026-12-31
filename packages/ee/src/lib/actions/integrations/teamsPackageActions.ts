@@ -96,6 +96,7 @@ interface TeamsAppPackageStatusResponse {
     botId: string;
     manifestVersion: string;
     packageVersion: string;
+    brandingRevision: number;
     fileName: string;
     baseUrl: string;
     validDomains: string[];

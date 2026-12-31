@@ -65,12 +65,12 @@ describe('contract wizard cadence_owner wiring', () => {
     expect(contractBasicsSource).toContain(
       'Sets the default cadence owner applied to recurring lines created in this wizard.'
     );
-    expect(contractBasicsSource).toContain('Recurring Cadence Default');
+    expect(contractBasicsSource).toContain('Recurring cadence default');
     expect(contractBasicsSource).toContain(
       "const cadenceOwner = value as ContractWizardData['cadence_owner'];"
     );
     expect(fixedFeeStepSource).toContain("import { getRecurringAuthoringPreview } from '../recurringAuthoringPreview';");
-    expect(fixedFeeStepSource).toContain('Recurring Preview Before Save');
+    expect(fixedFeeStepSource).toContain('Recurring preview before save');
     expect(fixedFeeStepSource).toContain('billingFrequency: effectiveFrequency');
     // Under client cadence the engine bills one CLIENT period at a time and
     // never reads the line's frequency, so the preview follows the client's

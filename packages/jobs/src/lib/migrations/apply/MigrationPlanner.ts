@@ -5,7 +5,7 @@ import { predictHistoryIssues } from './historyPlanning';
 import { validateTicketBoardConfiguration } from './ticketBoardConfiguration';
 import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
-import { AMP_BILLING_TABLES, type AmpEntityType } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES, AMP_CORE_DETAIL_FIELDS, type AmpEntityType } from '@alga-psa/migration-spec';
 import { getAssetTypeBySlug } from '@alga-psa/assets/lib/assetTypeRegistry';
 import { coerceAttributeValue, isBuiltinAssetTypeSlug } from '@alga-psa/assets/lib/assetTypeAttributes';
 import { isLicensedUserType } from '@alga-psa/types';
@@ -138,17 +138,21 @@ export class MigrationPlanner {
         .update({ planned_outcome: 'skipped' });
       if (deferred) issues.push({
         severity: 'warning', code: 'CATALOG_PRICES_DEFERRED', entityType: 'catalog_prices', recordCount: Number(deferred),
-        message: 'Download the staged prices and import them through Price Books to review their effective date. This job skips price changes.',
+        message: 'Download the staged prices and import them through Price books to review their effective date. This job skips price changes.',
       });
     } else if (!migrationTargetPolicies(job) && ((stagedCounts.services ?? 0) > 0 || (stagedCounts.catalog_prices ?? 0) > 0)) {
       const priceChecks = await this.checkCatalogPriceConfiguration(migrationJobId, configuration, stagedCounts);
       issues.push(...priceChecks.issues);
       serviceMatched = priceChecks.servicesMatched;
     }
+    const inspection = await db.table('migration_reports')
+      .where({ migration_job_id: migrationJobId, report_type: 'inspection' }).first('summary');
+    const summary = typeof inspection?.summary === 'string' ? JSON.parse(inspection.summary) : inspection?.summary;
+    if (summary?.protectedFileCount) issues.push({
+      severity: 'warning', code: 'PROTECTED_FILES_HELD_BACK', recordCount: summary.protectedFileCount,
+      message: 'Files from named ticket conversations are held back. Their conversations are not part of the package, so they are not imported.',
+    });
     if (isExternalPsaSource(job.source_system)) {
-      const inspection = await db.table('migration_reports')
-        .where({ migration_job_id: migrationJobId, report_type: 'inspection' }).first('summary');
-      const summary = typeof inspection?.summary === 'string' ? JSON.parse(inspection.summary) : inspection?.summary;
       // Older jobs only stored the inline list.
       const omitted = summary?.attachmentExclusionCount
         ?? summary?.exclusions?.filter((item: { reason: string }) => item.reason === 'attachment_unreadable').length;
@@ -246,6 +250,7 @@ export class MigrationPlanner {
       return transfer ? entry : carryBillingEntity(entry);
     });
     issues.push(...carriedNotAppliedIssues(plan, Boolean(migrationTargetPolicies(job))));
+    if (!transfer) issues.push(...await this.checkCoreDetails(migrationJobId));
 
     const drafts = plan.find(entry => entry.entityType === 'contracts')?.toCreate;
     if (drafts) issues.push({
@@ -395,6 +400,22 @@ export class MigrationPlanner {
       .select('entity_type')
       .count({ count: '*' });
     return Object.fromEntries(rows.map((row) => [row.entity_type, Number(row.count)]));
+  }
+
+  /** Only a full transfer writes the details AMP 2.10 added to the core records. */
+  private async checkCoreDetails(migrationJobId: string): Promise<PreflightIssue[]> {
+    const issues: PreflightIssue[] = [];
+    for (const [entityType, fields] of Object.entries(AMP_CORE_DETAIL_FIELDS)) {
+      const row = await tenantDb(this.knex, this.tenant).table('migration_staged_records')
+        .where({ migration_job_id: migrationJobId, entity_type: entityType })
+        .whereRaw('jsonb_exists_any(jsonb_strip_nulls(payload), ?::text[])', [Object.keys(fields)]).count({ count: '*' }).first();
+      const recordCount = Number(row?.count ?? 0);
+      if (recordCount) issues.push({
+        severity: 'warning', code: 'DETAILS_CARRIED_NOT_APPLIED', entityType: entityType as AmpEntityType, recordCount,
+        message: `${recordCount} ${entityType} carry details that only a full workspace import applies. The records are imported without them.`,
+      });
+    }
+    return issues;
   }
 
   private async resetRecordBlocks(migrationJobId: string): Promise<void> {

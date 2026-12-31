@@ -21,7 +21,7 @@ import {
   type AlgapayReconciliationDiscrepancyRow,
   type AlgapayTransactionIdentityRow,
 } from '@alga-psa/db';
-import { OpaqueReferenceSchema, PositiveMinorUnitAmountSchema } from '@alga-psa/shared/lib/algapay';
+import { CreateRefundRequestSchema, OpaqueReferenceSchema, PositiveMinorUnitAmountSchema } from '@alga-psa/shared/lib/algapay';
 import type { IUserWithRoles } from '@alga-psa/types';
 import {
   actionError,
@@ -29,6 +29,8 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { readAlgaPayLegacyRefundCapacity } from '../services/algapay/adjustmentQuote';
+import { AdjustmentQuoteError } from '../services/algapay/adjustmentQuoteCalculation';
 import {
   ALGAPAY_FEATURE_FLAG,
   isAlgaPayConfigured,
@@ -53,12 +55,11 @@ import { AlgaPayPublishGate } from '../services/algapay/publishGate';
 import {
   ALGAPAY_OPERATION_REFUND_CREATE,
   buildAlgaPayRefundIdempotencyKey,
-  buildReconciledRefundIndex,
-  isRefundCommandAwaitingIngestion,
 } from '../services/algapay/refundHandlers';
+import { assertDelegationMatchesMapping } from '../services/algapay/routing';
 import { sanitizeSyncDetail } from '../services/algapay/syncPolicy';
-import { createKnexAlgaPaySyncTx } from '../services/algapay/syncStore';
-import { isAlgaPayConnectionUsable } from '../services/algapay/types';
+import { createKnexAlgaPaySyncTx, lockAlgaPayConnectionSync } from '../services/algapay/syncStore';
+import { AlgaPayPublishGateError, isAlgaPayConnectionUsable } from '../services/algapay/types';
 
 /**
  * Billing staff operational server actions for AlgaPay
@@ -109,7 +110,6 @@ export interface AlgaPayRefundActionResult {
 }
 
 const KEY_PREFIX = 'msp/billing:payments.errors';
-const REVERSAL_KINDS = new Set(['refund', 'payment_return', 'dispute_lost']);
 
 const DISCREPANCY_CONFLICT_KINDS = [
   'currency',
@@ -252,12 +252,6 @@ async function bestEffortRefreshPayouts(
   }
 }
 
-function asMeta(raw: unknown): Record<string, unknown> {
-  return raw && typeof raw === 'object' && !Array.isArray(raw)
-    ? (raw as Record<string, unknown>)
-    : {};
-}
-
 function normalizeHistory(raw: unknown): AlgapayDiscrepancyHistoryEntry[] {
   if (!Array.isArray(raw)) return [];
   return raw.filter(
@@ -293,7 +287,7 @@ export const getAlgaPayOperationsOverviewAction = withAuth(
 
     const parsed = overviewInputSchema.safeParse(input ?? {});
     if (!parsed.success) {
-      return actionError('Invalid operations query parameters.', `${KEY_PREFIX}.invalidInput`);
+      return actionError('Invalid operations query parameters.', `${KEY_PREFIX}.invalidQuery`);
     }
 
     const { knex } = await createTenantKnex();
@@ -336,13 +330,13 @@ export const getAlgaPayInvoiceTimelineAction = withAuth(
     if (!perms.canReadOperations) {
       return permissionError(
         'Permission denied: invoice or billing read access is required.',
-        `${KEY_PREFIX}.permissionDenied`,
+        `${KEY_PREFIX}.readPermissionDenied`,
       );
     }
 
     const parsedId = invoiceIdSchema.safeParse(invoiceId);
     if (!parsedId.success) {
-      return actionError('Invalid invoice identifier.', `${KEY_PREFIX}.invalidInput`);
+      return actionError('Invalid invoice identifier.', `${KEY_PREFIX}.invalidInvoice`);
     }
 
     const { knex } = await createTenantKnex();
@@ -405,7 +399,7 @@ export const resolveAlgaPayReviewDiscrepancyAction = withAuth(
     if (!parsed.success) {
       return actionError(
         'Provide a resolution note before resolving this discrepancy.',
-        `${KEY_PREFIX}.invalidInput`,
+        `${KEY_PREFIX}.resolutionNoteRequired`,
       );
     }
 
@@ -428,7 +422,7 @@ export const resolveAlgaPayReviewDiscrepancyAction = withAuth(
         .first();
 
       if (!existing) {
-        errorResult = actionError('Reconciliation discrepancy not found.', `${KEY_PREFIX}.notFound`);
+        errorResult = actionError('Reconciliation discrepancy not found.', `${KEY_PREFIX}.discrepancyNotFound`);
         return;
       }
 
@@ -462,7 +456,7 @@ export const resolveAlgaPayReviewDiscrepancyAction = withAuth(
           if (narrowing.narrowed) {
             errorResult = permissionError(
               'Permission denied: you do not have access to this discrepancy.',
-              `${KEY_PREFIX}.clientScopeDenied`,
+              `${KEY_PREFIX}.discrepancyAccessDenied`,
             );
             return;
           }
@@ -472,7 +466,7 @@ export const resolveAlgaPayReviewDiscrepancyAction = withAuth(
         if (narrowing.narrowed) {
           errorResult = permissionError(
             'Permission denied: you do not have access to tenant-wide discrepancies.',
-            `${KEY_PREFIX}.clientScopeDenied`,
+            `${KEY_PREFIX}.tenantDiscrepancyAccessDenied`,
           );
           return;
         }
@@ -537,7 +531,7 @@ export const resolveAlgaPayReviewDiscrepancyAction = withAuth(
 
     if (errorResult) return errorResult;
     if (!resolvedRow) {
-      return actionError('Failed to resolve reconciliation discrepancy.', `${KEY_PREFIX}.failed`);
+      return actionError('Failed to resolve reconciliation discrepancy.', `${KEY_PREFIX}.resolveFailed`);
     }
 
     const row = resolvedRow as AlgapayReconciliationDiscrepancyRow;
@@ -587,7 +581,7 @@ export const resolveAlgaPayReviewDiscrepancyAction = withAuth(
  *  2. Non-client MSP actor
  *  3. `algapay:refund` RBAC permission
  *  4. Zod input validation
- *  5. Tenant-scoped transaction locking `invoices` (`FOR UPDATE`) -> `algapay_invoice_delegations` (`FOR UPDATE`)
+ *  5. Connection sync lock, then invoice, delegation, payment and allocation locks
  *  6. `createClientScopeContext` client-boundary check
  *  7. Connection usability, `refunds` capability + `refunds:write` grant, settled payment match,
  *     currency match, no open dispute, and `amountMinor <= remainingRefundableMinor`
@@ -612,27 +606,36 @@ export const refundAlgaPayPaymentAction = withAuth(
       );
     }
 
+    const refreshRequired = actionError(
+      'Refresh the invoice and select the settled payment again. If the refund is still unavailable, review its AlgaPay history before retrying.',
+      `${KEY_PREFIX}.refundRefreshRequired`,
+    );
     const parsed = refundInputSchema.safeParse(input);
     if (!parsed.success) {
+      if (parsed.error.issues.some(issue => issue.code === 'unrecognized_keys')) return refreshRequired;
       return actionError(
         'Provide a valid positive refund amount and reason.',
         `${KEY_PREFIX}.invalidRefundInput`,
       );
     }
 
-    const { invoiceId, paymentId, amountMinor, reason } = parsed.data;
+    const { paymentId, amountMinor, reason } = parsed.data;
+    const invoiceId = parsed.data.invoiceId.toLowerCase();
     const { knex } = await createTenantKnex();
-    const now = new Date();
     const sanitizedReason = sanitizeSyncDetail(reason, 500);
     const initiatorRef = deriveAlgaPayInitiatorRef(user.user_id);
 
-    let connectionIdToDispatch: string | null = null;
-    let errorResult: AlgaPayOperationsActionError | null = null;
-    let refundResult: AlgaPayRefundActionResult | null = null;
-
-    await withTransaction(knex, async (trx) => {
-      // Lock invoices -> algapay_invoice_delegations in canonical lock order.
-      const invoice = await tenantDb(trx, tenant)
+    const result = await knex.transaction<AlgaPayOperationsActionError | {
+      connectionId: string;
+      refund: AlgaPayRefundActionResult;
+    }>(async (trx) => {
+      const pay = algapayTables(trx, tenant);
+      const db = tenantDb(trx, tenant);
+      const hint = await pay.invoiceDelegations().where({ invoice_id: invoiceId }).first();
+      // The hint selects the lock only. Re-read the route after waiting,
+      // then read capacity in a later read-committed snapshot.
+      if (hint) await lockAlgaPayConnectionSync(trx, tenant, hint.connection_id);
+      const invoice = await db
         .table('invoices')
         .where({ invoice_id: invoiceId })
         .forUpdate()
@@ -643,103 +646,91 @@ export const refundAlgaPayPaymentAction = withAuth(
           currency_code: string | null;
         }>('invoice_id', 'client_id', 'invoice_number', 'currency_code');
 
-      if (!invoice) {
-        errorResult = actionError('Invoice not found.', `${KEY_PREFIX}.notFound`);
-        return;
+      if (!invoice) return actionError('Invoice not found.', `${KEY_PREFIX}.invoiceNotFound`);
+
+      if (!(await hasPermission(user, 'algapay', 'refund', trx))) {
+        return permissionError(
+          'Permission denied: algapay:refund is required to issue AlgaPay refunds.',
+          `${KEY_PREFIX}.refundPermissionDenied`,
+        );
       }
-
-      const delegation = await algapayTables(trx, tenant)
-        .invoiceDelegations()
-        .where({ invoice_id: invoiceId })
-        .forUpdate()
-        .first();
-
       const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
       if (!(await clientScope.permits('client', invoice.client_id))) {
-        errorResult = permissionError(
+        return permissionError(
           'Permission denied: you do not have access to this client.',
           `${KEY_PREFIX}.clientScopeDenied`,
         );
-        return;
       }
 
+      const delegation = await pay.invoiceDelegations().where({ invoice_id: invoiceId }).forUpdate().first();
+      if (hint?.connection_id !== delegation?.connection_id || hint?.delegation_id !== delegation?.delegation_id) {
+        return refreshRequired;
+      }
       if (!delegation) {
-        errorResult = actionError(
-          'This invoice is not delegated to AlgaPay.',
-          `${KEY_PREFIX}.notDelegated`,
-        );
-        return;
+        return actionError('This invoice is not delegated to AlgaPay.', `${KEY_PREFIX}.notDelegated`);
       }
 
-      const connection = await algapayTables(trx, tenant)
-        .connections()
+      const connection = await pay.connections()
         .where({ connection_id: delegation.connection_id })
         .first();
 
-      if (
-        !connection ||
-        !isAlgaPayConnectionUsable(connection) ||
-        connection.capabilities?.remote_revoke_pending ||
-        connection.capabilities?.writer_fenced
-      ) {
-        errorResult = actionError(
-          'The AlgaPay connection is unavailable for refunds right now.',
-          `${KEY_PREFIX}.connectionUnavailable`,
-        );
-        return;
+      const connectionUnavailable = actionError(
+        'The AlgaPay connection is unavailable for refunds right now.',
+        `${KEY_PREFIX}.connectionUnavailable`,
+      );
+      if (!connection || !isAlgaPayConnectionUsable(connection)
+        || connection.capabilities?.remote_revoke_pending || connection.capabilities?.writer_fenced) {
+        return connectionUnavailable;
       }
 
       if (connection.capabilities?.enabled?.refunds !== true) {
-        errorResult = actionError(
+        return actionError(
           'Refunds are not enabled for this AlgaPay merchant connection.',
           `${KEY_PREFIX}.refundsDisabled`,
         );
-        return;
       }
 
       const granted = connection.grants?.granted;
-      if (Array.isArray(granted) && !granted.includes('refunds:write')) {
-        errorResult = actionError(
+      if (!Array.isArray(granted) || !granted.includes('refunds:write')) {
+        return actionError(
           'The AlgaPay connection does not hold the refunds:write grant.',
           `${KEY_PREFIX}.missingRefundGrant`,
         );
-        return;
       }
 
-      const delegationTxns = await algapayTables(trx, tenant)
-        .transactionIdentities()
-        .where({
-          connection_id: delegation.connection_id,
-          delegation_id: delegation.delegation_id,
-        })
-        .select('*');
-
-      const targetPayment = delegationTxns.find((t) => {
-        if (t.transaction_kind !== 'payment' || !t.applied_at) return false;
-        const meta = asMeta(t.metadata);
-        return meta.payment_id === paymentId;
-      });
-
-      if (!targetPayment) {
-        errorResult = actionError(
-          'No settled AlgaPay payment matching that reference was found on this invoice.',
-          `${KEY_PREFIX}.paymentNotFound`,
-        );
-        return;
+      const mapping = await pay.merchantMappings().where({
+        connection_id: delegation.connection_id, mapping_id: delegation.mapping_id, status: 'active',
+      }).first();
+      const generation = connection.capabilities?.writer_generation;
+      if (!mapping || mapping.writer_generation !== delegation.writer_generation
+        || (generation != null && generation !== mapping.writer_generation)) return connectionUnavailable;
+      try {
+        assertDelegationMatchesMapping(delegation, mapping);
+      } catch (error) {
+        if (error instanceof AlgaPayPublishGateError) return connectionUnavailable;
+        throw error;
       }
+
+      const targets = await pay.transactionIdentities().where({
+        connection_id: delegation.connection_id,
+        delegation_id: delegation.delegation_id,
+        transaction_kind: 'payment',
+      }).whereNotNull('applied_at').whereRaw("metadata->>'payment_id' = ?", [paymentId]);
+      if (targets.length !== 1) return refreshRequired;
+      const [targetPayment] = targets;
+      const method = targetPayment.metadata?.method;
+      if (method !== 'card' && method !== 'ach_debit') return refreshRequired;
 
       const paymentCurrency = (targetPayment.currency_code || '').trim().toUpperCase();
       const invoiceCurrency = (invoice.currency_code || paymentCurrency).trim().toUpperCase();
       if (!paymentCurrency || paymentCurrency !== invoiceCurrency) {
-        errorResult = actionError(
+        return actionError(
           'Payment currency does not match the invoice currency and requires manual review.',
           `${KEY_PREFIX}.currencyMismatch`,
         );
-        return;
       }
 
-      const openDispute = await algapayTables(trx, tenant)
-        .disputes()
+      const openDispute = await pay.disputes()
         .where({
           connection_id: delegation.connection_id,
           payment_id: paymentId,
@@ -748,53 +739,61 @@ export const refundAlgaPayPaymentAction = withAuth(
         .first();
 
       if (openDispute) {
-        errorResult = actionError(
+        return actionError(
           'Cannot refund a payment while an open dispute is active.',
           `${KEY_PREFIX}.openDisputeBlocksRefund`,
         );
-        return;
       }
 
-      // Compute remaining refundable balance from settled reversals + pending/in-flight/unreconciled-succeeded refund commands.
-      const grossMinor = parseMinorAmount(targetPayment.amount_minor) ?? 0;
-      const alreadyReversedMinor = delegationTxns
-        .filter(
-          (t) =>
-            t.original_transaction_id === targetPayment.transaction_id &&
-            Boolean(t.applied_at) &&
-            REVERSAL_KINDS.has(t.transaction_kind),
-        )
-        .reduce((acc, t) => acc + (parseMinorAmount(t.amount_minor) ?? 0), 0);
+      const [allocation, duplicateAllocation] = await pay.allocationIdentities().where({
+        connection_id: delegation.connection_id,
+        transaction_id: targetPayment.transaction_id,
+        invoice_id: invoiceId,
+      }).whereNotNull('applied_at').limit(2);
+      if (!allocation?.alga_payment_id || duplicateAllocation) return refreshRequired;
+      const payment = await db.table('invoice_payments').where({
+        invoice_id: invoiceId,
+        payment_id: allocation.alga_payment_id,
+      }).forShare().first('payment_id');
+      if (!payment) return refreshRequired;
+      const lockedAllocation = await pay.allocationIdentities().where({
+        connection_id: delegation.connection_id,
+        allocation_id: allocation.allocation_id,
+        invoice_id: invoiceId,
+        alga_payment_id: payment.payment_id,
+        transaction_id: targetPayment.transaction_id,
+      }).forShare().first('allocation_id');
+      if (!lockedAllocation) return refreshRequired;
 
-      const reconciledRefunds = buildReconciledRefundIndex(delegationTxns);
-      const activeRefundCommands = await algapayTables(trx, tenant)
-        .commandOutbox()
-        .where({
-          connection_id: delegation.connection_id,
-          delegation_id: delegation.delegation_id,
-          operation: ALGAPAY_OPERATION_REFUND_CREATE,
-        })
-        .whereIn('status', ['pending', 'in_flight', 'succeeded'])
-        .forUpdate();
+      let remainingBefore: number;
+      try {
+        const { source, remaining } = await readAlgaPayLegacyRefundCapacity(trx, tenant, {
+          invoiceId,
+          connectionId: delegation.connection_id,
+          paymentId: payment.payment_id,
+          allocationId: lockedAllocation.allocation_id,
+        });
+        if (source.transactionId !== targetPayment.transaction_id || source.remotePaymentId !== paymentId
+          || source.delegationId !== delegation.delegation_id || source.currency !== paymentCurrency) return refreshRequired;
+        remainingBefore = remaining;
+      } catch (error) {
+        if (error instanceof AdjustmentQuoteError) return refreshRequired;
+        throw error;
+      }
 
-      const pendingRefundMinor = activeRefundCommands
-        .filter((cmd) => {
-          if (!isRefundCommandAwaitingIngestion(cmd, reconciledRefunds)) return false;
-          const p = asMeta(cmd.payload);
-          return (
-            p.payment_id === paymentId ||
-            p.original_transaction_id === targetPayment.transaction_id
-          );
-        })
-        .reduce((acc, cmd) => acc + (parseMinorAmount(asMeta(cmd.payload).amount as number | string | null) ?? 0), 0);
-
-      const remainingBefore = Math.max(0, grossMinor - alreadyReversedMinor - pendingRefundMinor);
       if (amountMinor > remainingBefore) {
-        errorResult = actionError(
+        return actionError(
           'Refund amount exceeds the remaining refundable balance for this payment.',
           `${KEY_PREFIX}.refundExceedsRemaining`,
         );
-        return;
+      }
+
+      const request = CreateRefundRequestSchema.safeParse({
+        payment_id: paymentId, amount: amountMinor, currency: paymentCurrency, reason: sanitizedReason,
+        ...(initiatorRef ? { initiator_reference: initiatorRef } : {}),
+      });
+      if (!request.success) {
+        return actionError('Provide a valid positive refund amount and reason.', `${KEY_PREFIX}.invalidRefundInput`);
       }
 
       const idempotencyKey = buildAlgaPayRefundIdempotencyKey(
@@ -803,6 +802,7 @@ export const refundAlgaPayPaymentAction = withAuth(
         randomUUID(),
       );
 
+      const now = new Date();
       const syncTx = createKnexAlgaPaySyncTx(trx, () => now);
       const { command } = await syncTx.insertCommand(tenant, {
         connectionId: delegation.connection_id,
@@ -812,12 +812,8 @@ export const refundAlgaPayPaymentAction = withAuth(
         payload: {
           version: 1,
           invoice_id: invoiceId,
-          payment_id: paymentId,
           original_transaction_id: targetPayment.transaction_id,
-          amount: amountMinor,
-          currency: paymentCurrency,
-          reason: sanitizedReason,
-          ...(initiatorRef ? { initiator_reference: initiatorRef } : {}),
+          ...request.data,
         },
         nextAttemptAt: now,
       });
@@ -836,6 +832,9 @@ export const refundAlgaPayPaymentAction = withAuth(
         },
         details: {
           action: 'algapay.refund_requested',
+          // This command-linked marker is local to PSA. Older workers still
+          // validate the exact v1 payload and can dispatch the command.
+          intent: 'legacy_refund',
           invoice_id: invoiceId,
           invoice_number: invoice.invoice_number ?? null,
           payment_id: paymentId,
@@ -848,27 +847,22 @@ export const refundAlgaPayPaymentAction = withAuth(
         },
       });
 
-      connectionIdToDispatch = delegation.connection_id;
-      refundResult = {
-        commandId: command.command_id,
-        idempotencyKey,
-        invoiceId,
-        paymentId,
-        amountMinor,
-        currencyCode: paymentCurrency,
-        remainingRefundableMinor: Math.max(0, remainingBefore - amountMinor),
+      return {
+        connectionId: delegation.connection_id,
+        refund: {
+          commandId: command.command_id,
+          idempotencyKey,
+          invoiceId,
+          paymentId,
+          amountMinor,
+          currencyCode: paymentCurrency,
+          remainingRefundableMinor: remainingBefore - amountMinor,
+        },
       };
-    });
+    }, { isolationLevel: 'read committed', readOnly: false });
 
-    if (errorResult) return errorResult;
-    if (!refundResult) {
-      return actionError('Refund could not be queued.', `${KEY_PREFIX}.failed`);
-    }
-
-    if (connectionIdToDispatch) {
-      await bestEffortDispatch(tenant, connectionIdToDispatch);
-    }
-
-    return refundResult;
+    if (!('refund' in result)) return result;
+    await bestEffortDispatch(tenant, result.connectionId);
+    return result.refund;
   },
 );

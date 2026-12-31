@@ -2,7 +2,7 @@
   "namedTerms": {
     "title": "Condiciones de pago personalizadas",
     "help": "Los cambios se aplican a futuras facturas. Las condiciones archivadas se mantienen donde ya se asignaron. Puede reutilizar un nombre archivado.",
-    "add": "Añadir condición",
+    "add": "Nueva condición de pago",
     "name": "Nombre",
     "rule": "Regla de vencimiento",
     "days": "Días después de la factura",
@@ -63,7 +63,6 @@
       "subtotal": "Subtotal de ubicación",
       "unassigned": "Elementos sin ubicación",
       "pickerPlaceholder": "Seleccione una ubicación",
-      "addLocationButton": "+ Agregar ubicación",
       "removeGroup": "Quitar ubicación",
       "emptyGroup": "Aún no hay elementos para esta ubicación.",
       "needMoreLocations": "Este cliente solo tiene una ubicación activa. Agregue una segunda ubicación en la configuración del cliente para habilitar la facturación multisitio.",
@@ -136,7 +135,12 @@
       "adjustment": "Ajuste",
       "prorated": "Prorrateado",
       "proratedDays": "Prorrateado · {{coveredDays}}/{{periodDays}} días"
-    }
+    },
+    "creditAppliedAmount": "Crédito aplicado: {{amount}}",
+    "sending": "Enviando...",
+    "preparing": "Preparando...",
+    "productBadge": "Producto",
+    "sendEmailShort": "Enviar correo electrónico"
   },
   "frequency": {
     "monthly": "Mensual",
@@ -225,7 +229,6 @@
       "notSet": "Ninguna ubicación seleccionada",
       "groupHeading": "Ubicación",
       "pickerPlaceholder": "Seleccione una ubicación",
-      "addLocationButton": "+ Agregar ubicación",
       "removeGroup": "Quitar ubicación",
       "needMoreLocations": "Este cliente solo tiene una ubicación activa. Agregue una segunda ubicación en la configuración del cliente para habilitar la creación de cotizaciones para varias ubicaciones.",
       "emptyGroup": "Aún no hay elementos para esta ubicación.",
@@ -287,7 +290,10 @@
       "tax": "Impuesto",
       "termsAndConditions": "Términos y condiciones",
       "total": "Total",
-      "validUntil": "Válido hasta"
+      "validUntil": "Válido hasta",
+      "loadFailed": "No se pudieron cargar los detalles de la cotización. Es posible que no tenga acceso a esta cotización.",
+      "acceptFailed": "No se pudo aceptar la cotización. Inténtelo de nuevo.",
+      "rejectFailed": "No se pudo rechazar la cotización. Inténtelo de nuevo."
     },
     "publicDecision": {
       "accepted": {
@@ -305,7 +311,7 @@
       },
       "changed": {
         "title": "Esta cotización ha cambiado",
-        "body": "Esta cotización ha cambiado desde que la abrió. Póngase en contacto con nosotros."
+        "body": "Esta cotización ha cambiado desde que la abrió. Vuelva a cargar la página para ver el total actualizado."
       },
       "optionalItems": "Elementos opcionales",
       "optionalHint": "Elija los elementos opcionales que desea. Su selección se envía al aceptar.",
@@ -361,6 +367,10 @@
         "signIn": "Iniciar sesión en el portal de clientes",
         "signInHint": "¿Ya tiene una cuenta en el portal de clientes?"
       }
+    },
+    "document": {
+      "notAvailable": "N/D",
+      "invalidDate": "Fecha no válida"
     }
   },
   "enums": {
@@ -490,7 +500,7 @@
       "title": "Esenciales",
       "subtitle": "Se muestra al cliente en el documento de la cotización.",
       "titleField": "Título",
-      "descriptionField": "Descripción / Alcance",
+      "descriptionField": "Descripción / alcance",
       "descriptionHelp": "Un breve párrafo que aparece justo debajo del título en el PDF.",
       "client": "Cliente",
       "clientPlaceholder": "Seleccionar cliente",
@@ -509,7 +519,6 @@
       "mixBoth": "recurrente y único",
       "mixRecurring": "recurrente",
       "mixOneTime": "único",
-      "addLocation": "+ Añadir ubicación",
       "fromTemplate": "+ Desde plantilla"
     },
     "clientFacing": {
@@ -612,5 +621,11 @@
       "creditCard": "Tarjeta de crédito"
     },
     "tenantDefault": "Predeterminado del inquilino ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "N/D",
+    "invalidDate": "Fecha no válida",
+    "unknownStart": "Inicio desconocido",
+    "unknownEnd": "Fin desconocido"
   }
 }

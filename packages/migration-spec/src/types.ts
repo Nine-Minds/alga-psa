@@ -1,4 +1,4 @@
-import type { AmpWorkspaceEntity } from './workspace';
+import type { AMP_CORE_DETAIL_FIELDS, AmpCoreDetailEntity, AmpWorkspaceEntity } from './workspace';
 import type { AmpEntityType } from './tables';
 
 /** The single row of `amp_manifest`. */
@@ -27,13 +27,19 @@ export interface AmpEntityRecordBase {
   extension_json?: string | null;
 }
 
-export interface AmpOrganizationRecord extends AmpEntityRecordBase {
+/** The fields 2.10 added to a core record, typed as they travel. */
+type AmpCoreDetails<Entity extends AmpCoreDetailEntity> = {
+  [Column in keyof (typeof AMP_CORE_DETAIL_FIELDS)[Entity]]?:
+    ((typeof AMP_CORE_DETAIL_FIELDS)[Entity][Column] extends { kind: 'flag' | 'integer' | 'number' | 'money' } ? number : string) | null;
+};
+
+export interface AmpOrganizationRecord extends AmpEntityRecordBase, AmpCoreDetails<'organizations'> {
   name: string;
   website?: string | null;
   phone?: string | null;
 }
 
-export interface AmpLocationRecord extends AmpEntityRecordBase {
+export interface AmpLocationRecord extends AmpEntityRecordBase, AmpCoreDetails<'locations'> {
   organization_package_record_id: string;
   name: string;
   address_line1?: string | null;
@@ -45,7 +51,7 @@ export interface AmpLocationRecord extends AmpEntityRecordBase {
   phone?: string | null;
 }
 
-export interface AmpContactRecord extends AmpEntityRecordBase {
+export interface AmpContactRecord extends AmpEntityRecordBase, AmpCoreDetails<'contacts'> {
   organization_package_record_id?: string | null;
   location_package_record_id?: string | null;
   first_name?: string | null;
@@ -55,7 +61,7 @@ export interface AmpContactRecord extends AmpEntityRecordBase {
   title?: string | null;
 }
 
-export interface AmpTicketRecord extends AmpEntityRecordBase {
+export interface AmpTicketRecord extends AmpEntityRecordBase, AmpCoreDetails<'tickets'> {
   board_package_record_id?: string | null;
   status_package_record_id?: string | null;
   priority_package_record_id?: string | null;
@@ -80,7 +86,7 @@ export interface AmpTicketRecord extends AmpEntityRecordBase {
   source_ticket_number?: string | null;
 }
 
-export interface AmpTicketCommentRecord extends AmpEntityRecordBase {
+export interface AmpTicketCommentRecord extends AmpEntityRecordBase, AmpCoreDetails<'ticket_comments'> {
   ticket_package_record_id: string;
   author_package_record_id?: string | null;
   body: string;
@@ -96,7 +102,7 @@ export interface AmpTicketCommentRecord extends AmpEntityRecordBase {
   is_internal?: number | null;
 }
 
-export interface AmpAssetRecord extends AmpEntityRecordBase {
+export interface AmpAssetRecord extends AmpEntityRecordBase, AmpCoreDetails<'assets'> {
   tag?: string | null;
   /** Physical asset tag preserved verbatim on import (FR-K K6); supersedes legacy `tag`. */
   asset_tag?: string | null;
@@ -301,6 +307,26 @@ export interface AmpAttachmentRecord {
   file_name?: string | null;
 }
 
+/**
+ * A published file of a named conversation. Its bytes are stored like an attachment's, but it has no
+ * owning entity: the package carries neither the conversation nor its message. An importer must not
+ * make it readable by anyone unless it can prove that conversation's audience at the destination.
+ */
+export interface AmpProtectedFileRecord {
+  /** `protected-file:<file id>`. */
+  package_record_id: string;
+  file_id: string;
+  conversation_id: string;
+  audience: 'organization_private' | 'shared_it';
+  ticket_source_record_id: string;
+  ticket_package_record_id?: string | null;
+  message_source_record_id?: string | null;
+  file_name: string;
+  media_type: string;
+  sha256: string;
+  size: number;
+}
+
 /** The canonical exclusion reason codes; the JSON schema enum and the reference docs must list exactly these. */
 export const AMP_EXCLUSION_REASONS = ['msp_private', 'commercial', 'secret', 'deferred', 'attachment_unreadable'] as const;
 export type AmpExclusionReason = (typeof AMP_EXCLUSION_REASONS)[number];
@@ -351,6 +377,7 @@ export interface AmpAuxiliaryRows {
   package_diagnostics?: ReadonlyArray<AmpPackageDiagnosticRecord>;
   attachments?: ReadonlyArray<AmpAttachmentRecord>;
   exclusions?: ReadonlyArray<AmpExclusionRecord>;
+  protected_files?: ReadonlyArray<AmpProtectedFileRecord>;
 }
 
 export type AmpPackageRows = AmpEntityRows & AmpAuxiliaryRows;

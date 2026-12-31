@@ -38,11 +38,23 @@ else that changes tenant-wide taxonomy.
 
 ## CSV/XLSX mapping profiles
 
-The CSV converter maps spreadsheet headers onto canonical columns using a
-mapping profile scoped to an entity type and a source signature (the ordered
-header set). Profiles are saved per tenant so a repeat import of the same
-shape needs no re-mapping. Canonical AMP packages get no mapping UI by
-design — mapping exists only where the source is not already canonical.
+When you confirm a mapping and start a spreadsheet import in **Settings →
+Imports & Exports**, Alga remembers the mapping. A later upload proposes the
+latest confirmed mapping for the same tenant, record type, and ordered list of
+headers. Header matching ignores case and surrounding whitespace. Adding,
+removing, or reordering columns changes the match, including blank columns and
+columns you left unmapped. Repeated headers match by position. For example,
+`Name, Name, Email` and `Name, name, Email` share a mapping, while a file
+with a literal `Name_1` in the second column has its own mapping.
+
+The mapping step labels the proposal **Saved mapping**. Select **Reset to
+automatic** to restore the mapping inferred from the current spreadsheet.
+Starting that import remembers the mapping you confirm. Files that skip the
+mapping step use automatic mapping and leave saved mappings intact.
+
+Repeated Excel headers get the same suffixes as repeated CSV headers. For
+example, `Name, Name, Email` appears as `Name, Name_1, Email`. You can map the
+two name columns separately.
 
 ## Placement rules
 

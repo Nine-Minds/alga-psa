@@ -20,6 +20,10 @@ vi.mock('@alga-psa/auth', async (importOriginal) => ({
   ...await importOriginal<typeof import('@alga-psa/auth')>(),
   withAuth: (action: any) => (...args: any[]) => action(state.user, { tenant: state.user.tenant }, ...args),
 }));
+vi.mock('@alga-psa/formatting/avatarUtils', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/formatting/avatarUtils')>(),
+  getClientLogoUrl: async () => null,
+}));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
 vi.mock('@alga-psa/authorization/subject', () => ({ resolveAuthorizationSubject: async () => ({}) }));
 vi.mock('@alga-psa/authorization/kernel', async (importOriginal) => ({
@@ -61,7 +65,16 @@ describe('T290: ticket responses derive ITIL level from the tenant priority', ()
     const execute = (fixture.db.client as any)._query;
     (fixture.db.client as any)._query = (connection: unknown, query: any) => {
       query.sql = query.sql.replace(/::int\b/g, '').replace(/distinct on \([^)]+\)/gi, 'distinct');
-      return execute(connection, query);
+      query.sql = query.sql.replace(/\bjson_build_object\(/gi, 'json_object(');
+      return execute(connection, query).then((result: any) => {
+        // pg decodes JSON columns automatically. SQLite returns JSON text.
+        for (const row of result.response.rows) {
+          for (const column of ['location_address_parts', 'attributes']) {
+            if (typeof row[column] === 'string') row[column] = JSON.parse(row[column]);
+          }
+        }
+        return result;
+      });
     };
     (fixture.db.client.constructor as any).prototype._query = (fixture.db.client as any)._query;
     fixture.sqlite.function('GREATEST', { varargs: true }, (...values: any[]) =>
@@ -72,10 +85,11 @@ describe('T290: ticket responses derive ITIL level from the tenant priority', ()
         board_id text, client_id text, contact_name_id text, status_id text, category_id text,
         subcategory_id text, master_ticket_id text, entered_by text, assigned_to text,
         assigned_team_id text, location_id text, entered_at text, updated_at text,
-        duplicated_from_ticket_id text, created_from_template_id text);
+        duplicated_from_ticket_id text, created_from_template_id text, contact_group_id text);
       CREATE TABLE priorities (tenant text, priority_id text, priority_name text, itil_priority_level integer);
       CREATE TABLE clients (tenant text, client_id text, client_name text);
       CREATE TABLE contacts (tenant text, contact_name_id text, full_name text, email text);
+      CREATE TABLE client_portal_visibility_groups (tenant text, group_id text, name text);
       CREATE TABLE statuses (tenant text, status_id text, name text, is_closed integer);
       CREATE TABLE categories (tenant text, category_id text, category_name text);
       CREATE TABLE boards (tenant text, board_id text, board_name text);
@@ -86,9 +100,10 @@ describe('T290: ticket responses derive ITIL level from the tenant priority', ()
         is_google_user integer, reports_to text, last_login_at text, last_login_method text);
       CREATE TABLE ticket_templates (tenant text, template_id text, name text);
       CREATE TABLE ticket_resources (tenant text, ticket_id text);
-      CREATE TABLE comments (tenant text, ticket_id text, created_at text, deleted_at text, publish_state text);
+      CREATE TABLE comments (tenant text, ticket_id text, thread_id text, created_at text, deleted_at text, publish_state text);
+      CREATE TABLE comment_threads (tenant text, thread_id text, conversation_id text);
       CREATE TABLE client_locations (tenant text, client_id text, location_id text, is_default integer,
-        location_name text, address_line1 text, address_line2 text, city text, state_province text,
+        location_name text, address_line1 text, address_line2 text, address_line3 text, city text, state_province text,
         postal_code text, country_name text, email text, phone text);
       CREATE TABLE contact_phone_numbers (tenant text, contact_name_id text, phone_number text,
         is_default integer, updated_at text, created_at text, contact_phone_number_id text);
@@ -126,6 +141,29 @@ describe('T290: ticket responses derive ITIL level from the tenant priority', ()
     expect(result.data).toHaveLength(1);
     return result.data[0];
   };
+
+  it('returns formatted location and description without exposing intermediate address fields', async () => {
+    fixture.sqlite.exec('ALTER TABLE tickets ADD COLUMN attributes text');
+    const clientId = randomUUID();
+    const locationId = randomUUID();
+    await fixture.db('clients').insert({ tenant, client_id: clientId, client_name: 'Address review' });
+    await fixture.db('client_locations').insert({
+      tenant, client_id: clientId, location_id: locationId,
+      address_line1: '2315 W Ayleen St', address_line2: '\t\n',
+      address_line3: ' Suite 4 ', city: 'Tampa', country_name: 'United States',
+    });
+    await fixture.db('tickets').where({ tenant, ticket_id: ticketId }).update({
+      client_id: clientId, location_id: locationId,
+      attributes: JSON.stringify({ description: 'Address review' }),
+    });
+
+    const ticket = await read('REST detail');
+    expect(ticket).toMatchObject({
+      location_address: '2315 W Ayleen St, Suite 4, Tampa, United States',
+      description_html: '<p>Address review</p>',
+    });
+    expect(ticket).not.toHaveProperty('location_address_parts');
+  });
 
   describe.each(['REST list', 'REST detail', 'action detail'])('%s', surface => {
     it.each([

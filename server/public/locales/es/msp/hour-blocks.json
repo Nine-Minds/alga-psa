@@ -1,7 +1,7 @@
 {
   "section": {
     "title": "Bloques de horas",
-    "description": "Bloques de horas de prepago puntuales. Solo reciben el tiempo que no cubre ninguna línea de contrato. Los bloques emitidos por una línea de contrato de Bloque prepagado solo se descuentan con el tiempo de esa misma línea.",
+    "description": "Bloques de horas de prepago puntuales. Solo reciben el tiempo que no cubre ninguna línea de contrato. Los bloques emitidos por una línea de contrato de bloque prepagado solo se descuentan con el tiempo de esa misma línea.",
     "availableBalance": "{{hours}} h disponibles",
     "noBlocks": "Aún no hay bloques de horas. Venda un bloque a este cliente u otorgue horas de cortesía.",
     "loadFailed": "No se pudieron cargar los bloques de horas. Inténtelo de nuevo."
@@ -30,7 +30,8 @@
     "expiration": "Vencimiento",
     "source": "Origen",
     "actions": "Acciones",
-    "validFrom": "Válido desde {{date}}"
+    "validFrom": "Válido desde {{date}}",
+    "remainingOfTotal": "{{remaining}} / {{total}} h"
   },
   "status": {
     "pending": "Pendiente",
@@ -44,7 +45,6 @@
   "sell": {
     "expirationLabel": "Vencimiento (opcional)",
     "hoursLabel": "Horas",
-    "hoursPlaceholder": "p. ej., 10",
     "hoursRequired": "Introduce el número de horas.",
     "invoiceError": "No se pudo crear la factura de compra del bloque.",
     "noServices": "No hay servicios disponibles",
@@ -131,7 +131,8 @@
     "unknownUser": "Sistema",
     "sourceContract": "Contrato: {{contract}}",
     "remainingValue": "Valor de las horas restantes: {{value}}",
-    "validFrom": "Válido desde {{date}}"
+    "validFrom": "Válido desde {{date}}",
+    "hours": "{{hours}} h"
   },
   "expire": {
     "error": "No se pudo caducar el bloque de horas.",

@@ -195,6 +195,8 @@ describe('contractReportActions shared contract results', () => {
       // Pricing schedules and recurring contract discounts are part of the
       // shared valuation; neither applies to these fixtures.
       if (table === 'contract_pricing_schedules') return buildThenableQuery([]);
+      // No billing profile sets its own cycle in these fixtures.
+      if (table === 'client_billing_profiles') return buildThenableQuery([]);
       if (table === 'client_contracts') return buildThenableQuery([]);
       throw new Error(`Unexpected table ${table}`);
     });

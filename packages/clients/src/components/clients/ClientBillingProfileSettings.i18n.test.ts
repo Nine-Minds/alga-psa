@@ -73,3 +73,18 @@ describe('billing profile payment terms inherit option', () => {
     expect(en.inheritFromClient.replace('{{value}}', 'Net 15')).toBe('Inherit from client (Net 15)');
   });
 });
+
+describe.each(['af', 'de', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv', 'xx', 'yy'])(
+  'stopped saved card warning (%s)',
+  (locale) => {
+    const read = (name: string) => JSON.parse(readFileSync(resolve(
+      __dirname, `../../../../../server/public/locales/${name}/msp/clients.json`,
+    ), 'utf8')).clientBillingProfileSettings.cardOnFileStopped;
+
+    it('is translated', () => {
+      expect(read(locale)).toEqual(expect.any(String));
+      expect(read(locale).trim()).not.toBe('');
+      if (locale !== 'en') expect(read(locale)).not.toBe(read('en'));
+    });
+  },
+);

@@ -3117,6 +3117,32 @@
   },
   {
     "edition": "CE",
+    "route_path": "/api/v1/clients/{id}/billing-profiles",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "route_file": "server/src/app/api/v1/clients/[id]/billing-profiles/route.ts",
+    "controller": "ApiClientController",
+    "controller_import": "@/lib/api/controllers/ApiClientController",
+    "controller_file": "server/src/lib/api/controllers/ApiClientController.ts"
+  },
+  {
+    "edition": "CE",
+    "route_path": "/api/v1/clients/{id}/billing-profiles/{profileId}",
+    "methods": [
+      "DELETE",
+      "GET",
+      "PATCH",
+      "PUT"
+    ],
+    "route_file": "server/src/app/api/v1/clients/[id]/billing-profiles/[profileId]/route.ts",
+    "controller": "ApiClientController",
+    "controller_import": "@/lib/api/controllers/ApiClientController",
+    "controller_file": "server/src/lib/api/controllers/ApiClientController.ts"
+  },
+  {
+    "edition": "CE",
     "route_path": "/api/v1/clients/{id}/billing-profiles/{profileId}/contacts",
     "methods": [
       "GET",
@@ -3129,11 +3155,84 @@
   },
   {
     "edition": "CE",
+    "route_path": "/api/v1/clients/{id}/contact-groups",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "route_file": "server/src/app/api/v1/clients/[id]/contact-groups/route.ts",
+    "controller": "ApiContactGroupController",
+    "controller_import": "@/lib/api/controllers/ApiContactGroupController",
+    "controller_file": "server/src/lib/api/controllers/ApiContactGroupController.ts"
+  },
+  {
+    "edition": "CE",
+    "route_path": "/api/v1/clients/{id}/contact-groups/{groupId}",
+    "methods": [
+      "DELETE",
+      "GET",
+      "PUT"
+    ],
+    "route_file": "server/src/app/api/v1/clients/[id]/contact-groups/[groupId]/route.ts",
+    "controller": "ApiContactGroupController",
+    "controller_import": "@/lib/api/controllers/ApiContactGroupController",
+    "controller_file": "server/src/lib/api/controllers/ApiContactGroupController.ts"
+  },
+  {
+    "edition": "CE",
+    "route_path": "/api/v1/clients/{id}/contact-groups/{groupId}/members",
+    "methods": [
+      "GET",
+      "POST",
+      "PUT"
+    ],
+    "route_file": "server/src/app/api/v1/clients/[id]/contact-groups/[groupId]/members/route.ts",
+    "controller": "ApiContactGroupController",
+    "controller_import": "@/lib/api/controllers/ApiContactGroupController",
+    "controller_file": "server/src/lib/api/controllers/ApiContactGroupController.ts"
+  },
+  {
+    "edition": "CE",
+    "route_path": "/api/v1/clients/{id}/contact-groups/{groupId}/members/{contactId}",
+    "methods": [
+      "DELETE"
+    ],
+    "route_file": "server/src/app/api/v1/clients/[id]/contact-groups/[groupId]/members/[contactId]/route.ts",
+    "controller": "ApiContactGroupController",
+    "controller_import": "@/lib/api/controllers/ApiContactGroupController",
+    "controller_file": "server/src/lib/api/controllers/ApiContactGroupController.ts"
+  },
+  {
+    "edition": "CE",
+    "route_path": "/api/v1/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients",
+    "methods": [
+      "GET",
+      "PUT"
+    ],
+    "route_file": "server/src/app/api/v1/clients/[id]/billing-profiles/[profileId]/invoice-copy-recipients/route.ts",
+    "controller": "ApiClientController",
+    "controller_import": "@/lib/api/controllers/ApiClientController",
+    "controller_file": "server/src/lib/api/controllers/ApiClientController.ts"
+  },
+  {
+    "edition": "CE",
     "route_path": "/api/v1/clients/{id}/contacts",
     "methods": [
       "GET"
     ],
     "route_file": "server/src/app/api/v1/clients/[id]/contacts/route.ts",
+    "controller": "ApiClientController",
+    "controller_import": "@/lib/api/controllers/ApiClientController",
+    "controller_file": "server/src/lib/api/controllers/ApiClientController.ts"
+  },
+  {
+    "edition": "CE",
+    "route_path": "/api/v1/clients/{id}/invoice-copy-recipients",
+    "methods": [
+      "GET",
+      "PUT"
+    ],
+    "route_file": "server/src/app/api/v1/clients/[id]/invoice-copy-recipients/route.ts",
     "controller": "ApiClientController",
     "controller_import": "@/lib/api/controllers/ApiClientController",
     "controller_file": "server/src/lib/api/controllers/ApiClientController.ts"
@@ -3300,6 +3399,18 @@
     "controller": "ApiContactController",
     "controller_import": "server/src/lib/api/controllers/ApiContactController",
     "controller_file": "server/src/lib/api/controllers/ApiContactController.ts"
+  },
+  {
+    "edition": "CE",
+    "route_path": "/api/v1/contacts/{id}/contact-groups",
+    "methods": [
+      "GET",
+      "PUT"
+    ],
+    "route_file": "server/src/app/api/v1/contacts/[id]/contact-groups/route.ts",
+    "controller": "ApiContactGroupController",
+    "controller_import": "@/lib/api/controllers/ApiContactGroupController",
+    "controller_file": "server/src/lib/api/controllers/ApiContactGroupController.ts"
   },
   {
     "edition": "CE",
@@ -3547,6 +3658,17 @@
       "PUT"
     ],
     "route_file": "server/src/app/api/v1/contracts/[contractId]/assignments/[clientContractId]/route.ts",
+    "controller": "ApiContractLineController",
+    "controller_import": "@/lib/api/controllers/ApiContractLineController",
+    "controller_file": "server/src/lib/api/controllers/ApiContractLineController.ts"
+  },
+  {
+    "edition": "CE",
+    "route_path": "/api/v1/contracts/{contractId}/billing-trace",
+    "methods": [
+      "GET"
+    ],
+    "route_file": "server/src/app/api/v1/contracts/[contractId]/billing-trace/route.ts",
     "controller": "ApiContractLineController",
     "controller_import": "@/lib/api/controllers/ApiContractLineController",
     "controller_file": "server/src/lib/api/controllers/ApiContractLineController.ts"
@@ -4670,6 +4792,17 @@
       "GET"
     ],
     "route_file": "server/src/app/api/v1/invoices/analytics/route.ts",
+    "controller": "ApiInvoiceController",
+    "controller_import": "server/src/lib/api/controllers/ApiInvoiceController",
+    "controller_file": "server/src/lib/api/controllers/ApiInvoiceController.ts"
+  },
+  {
+    "edition": "CE",
+    "route_path": "/api/v1/invoices/billable-periods",
+    "methods": [
+      "GET"
+    ],
+    "route_file": "server/src/app/api/v1/invoices/billable-periods/route.ts",
     "controller": "ApiInvoiceController",
     "controller_import": "server/src/lib/api/controllers/ApiInvoiceController",
     "controller_file": "server/src/lib/api/controllers/ApiInvoiceController.ts"
@@ -7614,6 +7747,7 @@
     "route_path": "/api/v1/teams/{id}/hierarchy",
     "methods": [
       "DELETE",
+      "GET",
       "POST"
     ],
     "route_file": "server/src/app/api/v1/teams/[id]/hierarchy/route.ts",

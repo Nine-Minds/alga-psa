@@ -1,21 +1,27 @@
 'use server';
 
-import type { ClientListViewFilters } from '@alga-psa/list-views';
+import { addressedListView, type ClientListViewFilters } from '@alga-psa/list-views';
+import { readListAddress } from '@alga-psa/ui/lib/listAddress';
 import { getAllClientsPaginated, type ClientPaginationParams } from './clientActions';
 import { getClientOpenTicketCounts } from './clientTicketStatsActions';
-import { loadInitialListView } from '../lib/loadInitialListView';
+import { loadInitialListView } from '@alga-psa/list-views/lib/loadInitialListView';
 import { loadListTagMappings, loadListTagPermissions } from '../lib/listTagSeed';
-import { createClientListViewAdapter, DEFAULT_CLIENT_LIST_FILTERS, DEFAULT_CLIENT_LIST_SORT, type ClientListLiveState } from '../lib/clientListViewAdapters';
+import { CLIENT_LIST_ADDRESS, CLIENT_LIST_PARAMS, openClientList, toClientListState } from '../lib/clientListAddress';
+import { DEFAULT_CLIENT_LIST_SORT } from '../lib/clientListViewAdapters';
 import {
   COMPANY_VIEW_MODE_SETTING,
   CLIENTS_GRID_PAGE_SIZE_SETTING,
   CLIENTS_LIST_PAGE_SIZE_SETTING,
   DEFAULT_CLIENTS_GRID_PAGE_SIZE,
-  DEFAULT_CLIENTS_LIST_PAGE_SIZE,
+  toClientsGridPageSize,
 } from '../lib/clientListPreferences';
 import { getCurrentUserAsync } from '../lib/usersHelpers';
 
-export async function loadClientsPage(requestedView?: string) {
+/** `address` is the query of the page: the saved view, and the filters, sort and page the list keeps there. */
+export async function loadClientsPage(address?: string) {
+  const params = new URLSearchParams(address);
+  const requestedView = addressedListView(params, CLIENT_LIST_PARAMS, CLIENT_LIST_ADDRESS);
+
   // Wave 1: identity, preferences and list views are independent. The preference read resolves the
   // caller inside its own authenticated action, so it no longer waits for the user lookup.
   const tagPermissions = loadListTagPermissions('client');
@@ -32,7 +38,7 @@ export async function loadClientsPage(requestedView?: string) {
   userRequest.catch(() => undefined); // surfaced where it is awaited below
   const [preferences, listViews] = await Promise.all([
     preferencesRequest,
-    loadInitialListView<ClientListViewFilters>('clients', requestedView),
+    loadInitialListView<ClientListViewFilters>('clients', requestedView ?? undefined, requestedView === undefined),
   ]);
   const mode = preferences[COMPANY_VIEW_MODE_SETTING];
   const viewMode = mode === 'grid' || mode === 'list' ? mode : null;
@@ -40,28 +46,23 @@ export async function loadClientsPage(requestedView?: string) {
     const value: unknown = preferences[key];
     return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : null;
   };
-  const gridPageSize = pageSizePreference(CLIENTS_GRID_PAGE_SIZE_SETTING);
+  const storedGridPageSize = pageSizePreference(CLIENTS_GRID_PAGE_SIZE_SETTING);
+  const gridPageSize = storedGridPageSize === null ? null : toClientsGridPageSize(storedGridPageSize);
   const listPageSize = pageSizePreference(CLIENTS_LIST_PAGE_SIZE_SETTING);
-  const adapter = createClientListViewAdapter({ defaultPageSize: DEFAULT_CLIENTS_LIST_PAGE_SIZE });
-  const baseline = {
-    filters: DEFAULT_CLIENT_LIST_FILTERS,
-    sort: DEFAULT_CLIENT_LIST_SORT,
-    pageSize: listPageSize ?? DEFAULT_CLIENTS_LIST_PAGE_SIZE,
-  };
-  const live: ClientListLiveState = listViews.view
-    ? adapter.apply(adapter.sanitize(listViews.view.settings).settings, baseline)
-    : baseline;
-  const pageSize = viewMode === 'list' ? live.pageSize : gridPageSize ?? DEFAULT_CLIENTS_GRID_PAGE_SIZE;
+  const live = openClientList(listViews.view, listPageSize);
+  const shown = readListAddress(params, CLIENT_LIST_PARAMS, toClientListState(live), CLIENT_LIST_ADDRESS);
+  const sort = shown.sort ?? DEFAULT_CLIENT_LIST_SORT;
   const query = {
-    page: 1,
-    pageSize,
-    statusFilter: live.filters.status ?? 'active',
-    clientTypeFilter: live.filters.clientType ?? 'all',
-    lifecycleFilter: live.filters.lifecycle ?? 'active',
-    selectedTags: live.filters.tags ?? [],
-    sortBy: live.sort.by,
-    sortDirection: live.sort.direction,
-  } as const;
+    page: shown.page,
+    pageSize: viewMode === 'list' ? live.pageSize : gridPageSize ?? DEFAULT_CLIENTS_GRID_PAGE_SIZE,
+    statusFilter: shown.values.status,
+    clientTypeFilter: shown.values.clientType,
+    lifecycleFilter: shown.values.lifecycle,
+    selectedTags: shown.values.tags,
+    sortBy: sort.by,
+    sortDirection: sort.direction,
+    searchTerm: shown.search || undefined,
+  };
   const pageRequest = loadClientListPage(query, viewMode !== 'list').catch((error) => {
     console.error('Error loading initial clients page:', error);
     return undefined;
