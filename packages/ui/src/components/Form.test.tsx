@@ -160,6 +160,34 @@ describe('A failed save', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
+  it('leaves the person alone after a save the server refused, until the next save', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    const { rerender } = render(<Sample onSubmit={onSubmit} />);
+    const name = screen.getByRole('textbox', { name: 'Name' });
+    await user.type(name, 'Acme');
+    await user.click(save());
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    rerender(<Sample onSubmit={onSubmit} error="This name is taken." />);
+
+    await user.clear(name);
+    expect(links()).toEqual([]);
+    expect(name).toHaveFocus();
+    await user.type(name, 'Emerald');
+    expect(name).toHaveValue('Emerald');
+
+    // A required field that comes later says nothing before it was left.
+    rerender(<Sample onSubmit={onSubmit} error="This name is taken." withPhone />);
+    expect(links()).toEqual([]);
+    expect(messages()).toEqual([]);
+    expect(name).toHaveFocus();
+
+    await user.click(save());
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(links()).toEqual(['Phone']);
+    expect(document.activeElement).toHaveTextContent('Phone');
+  });
+
   it('shows an error that belongs to no field in the same place, without any attempt', () => {
     render(<Sample error="You cannot add clients." />);
     expect(within(box()!).getByRole('alert')).toHaveTextContent('You cannot add clients.');

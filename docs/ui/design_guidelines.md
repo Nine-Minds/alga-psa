@@ -1214,6 +1214,8 @@ by itself.
   a state. `Form` decides when it shows, and `onSubmit` runs only when no field has one.
 - **A button that saves in another way**, such as "Save as draft", asks the form first:
   `formRef.current?.check()`. It returns true when every field is right and otherwise shows the box.
+- **An error of a field that only the server finds** opens the box in the same way: put it on the
+  field, inside `flushSync`, then call `check()`. An error that belongs to no field goes into `error`.
 - **A control that is not in `@alga-psa/ui`**, or a group of controls with labels of their own,
   goes into a `FormFieldBoundary` inside the field. The frame then names it as a group.
 - **A form inside another form** takes `nested`, because HTML allows no form in a form.

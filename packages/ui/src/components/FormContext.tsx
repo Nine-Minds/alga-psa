@@ -11,7 +11,7 @@ export interface FormFieldEntry {
 }
 
 export interface FormContextValue {
-  /** A save was tried and not every field was right since. Every error shows. */
+  /** The last save failed on its fields and not every one was put right since. Every error shows. */
   attempted: boolean;
   /** Counts the times the last field in error was put right after a failed save. */
   settledAt: number;

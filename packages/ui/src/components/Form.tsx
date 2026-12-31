@@ -7,7 +7,8 @@ import { FormErrorSummary } from './FormErrorSummary';
 export interface FormHandle {
   /**
    * For a button that saves in another way than the form's own submit ("Save as draft"). True when
-   * every field is right. If not, it shows what a failed save shows.
+   * every field is right. If not, it shows what a failed save shows. Also for errors of fields that
+   * the server found: call it once they are on the form.
    */
   check: () => boolean;
 }
@@ -49,9 +50,12 @@ export function Form({ id, onSubmit, error, nested = false, children, ref }: For
   }, []);
 
   const check = useCallback(() => {
-    setAttempted(true);
-    setAttempt((current) => current + 1);
-    return !Array.from(fieldsRef.current.values()).some((field) => field.hasError);
+    const isRight = !Array.from(fieldsRef.current.values()).some((field) => field.hasError);
+    // A save that went through the check is over for the fields, also when the server refuses it:
+    // what becomes wrong later was not part of it and must not open the box or take the focus.
+    setAttempted(!isRight);
+    if (!isRight) setAttempt((current) => current + 1);
+    return isRight;
   }, []);
   useImperativeHandle(ref, () => ({ check }), [check]);
 

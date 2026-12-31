@@ -74,6 +74,9 @@ describe('SecretDialog', () => {
     save();
 
     expect((await screen.findAllByText('This name is taken.')).length).toBeGreaterThan(0);
+    const link = document.querySelector('[data-form-error-summary] [data-field-link]');
+    expect(link).toHaveTextContent('Name');
+    expect(link).toHaveFocus();
     expect(actions.createSecret).not.toHaveBeenCalled();
   });
 

@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useRef, useState, useEffect } from 'react';
+import { flushSync } from 'react-dom';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Form } from '@alga-psa/ui/components/Form';
+import { Form, type FormHandle } from '@alga-psa/ui/components/Form';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -49,6 +50,7 @@ export default function SecretDialog({
   const [saving, setSaving] = useState(false);
   const [nameErrors, setNameErrors] = useState<string[]>([]);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const formRef = useRef<FormHandle>(null);
 
   // Reset form when dialog opens/closes or secret changes
   useEffect(() => {
@@ -111,7 +113,9 @@ export default function SecretDialog({
         // Save may come before the check that follows the typing.
         const { errors } = await validateSecretName(name);
         if (errors.length > 0) {
-          setNameErrors(errors);
+          // The form finds the errors on its fields, so they have to be there before it looks.
+          flushSync(() => setNameErrors(errors));
+          formRef.current?.check();
           return;
         }
         const result = await createSecret({
@@ -158,7 +162,7 @@ export default function SecretDialog({
         />
       }
     >
-      <Form id="secret-dialog-form" onSubmit={() => void handleSubmit()} error={saveError}>
+      <Form id="secret-dialog-form" ref={formRef} onSubmit={() => void handleSubmit()} error={saveError}>
         <FormField
           label={t('secrets.dialog.fields.name.label')}
           required={!isEditing}
