@@ -1467,7 +1467,7 @@ export class XeroAdapter implements AccountingExportAdapter {
       knex,
       tenantId,
       invoice,
-      classifyInvoiceCreditHandling(invoice)
+      classifyInvoiceCreditHandling({ ...invoice, total_amount: Number(invoice.total_amount ?? 0) })
     );
     if (resolved !== 'pending_external') {
       return invoice;
