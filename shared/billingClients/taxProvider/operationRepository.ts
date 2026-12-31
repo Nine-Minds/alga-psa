@@ -149,6 +149,8 @@ export async function listTaxProviderOperationsForInvoice(
 export type TaxProviderOperationTransition = {
   lastError?: string | null;
   nextAttemptAt?: Date;
+  /** Sets `nextAttemptAt` this long from now by the database's clock, which is what claims compare against. */
+  retryDelayMs?: number;
 } & (
   | { from: 'pending'; to: 'running' | 'cancelled' }
   // `attempts` is the value returned by the claim. It stops a worker whose
@@ -156,6 +158,142 @@ export type TaxProviderOperationTransition = {
   | { from: 'running'; to: 'succeeded' | 'pending' | 'needs_attention'; attempts: number }
   | { from: 'needs_attention'; to: 'pending' | 'cancelled' }
 );
+
+const fromNow = (knex: Knex | Knex.Transaction, ms: number) =>
+  knex.raw("now() + ? * interval '1 millisecond'", [Math.ceil(ms)]);
+
+const UNFINISHED_EXCLUDES = [TAX_PROVIDER_OPERATION_STATUS.succeeded, TAX_PROVIDER_OPERATION_STATUS.cancelled];
+
+/**
+ * Due operations that are next in line for their invoice: every earlier one is
+ * succeeded or cancelled. That cannot stop being true, because those states are
+ * final and new operations are only added at the end, so claiming one of these
+ * needs no lock beyond the claim itself.
+ */
+export async function listClaimableTaxProviderOperations(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  input: { operations: readonly TaxProviderOperationType[]; limit: number },
+): Promise<TaxProviderOperation[]> {
+  const db = tenantDb(knex, tenant);
+  const earlier = db.subquery(`${TABLE} as earlier`)
+    .select(knex.raw('1'))
+    .whereRaw('earlier.invoice_id = op.invoice_id')
+    .whereRaw('earlier.sequence_number < op.sequence_number')
+    .whereNotIn('earlier.status', UNFINISHED_EXCLUDES);
+  db.tenantWhereColumn(earlier, 'earlier.tenant', 'op.tenant');
+
+  const rows = await db.table(`${TABLE} as op`)
+    .select('op.*')
+    .where('op.status', TAX_PROVIDER_OPERATION_STATUS.pending)
+    .whereIn('op.operation', [...input.operations])
+    .where('op.next_attempt_at', '<=', knex.fn.now())
+    .whereNotExists(earlier)
+    .orderBy([{ column: 'op.next_attempt_at' }, { column: 'op.created_at' }])
+    .limit(input.limit);
+  return rows.map(toOperation);
+}
+
+/**
+ * Claims an operation as listed. Returns null if another worker got there first,
+ * including one that has already run it and put it back to wait.
+ */
+export async function claimTaxProviderOperation(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  operation: Pick<TaxProviderOperation, 'operationId' | 'attempts'>,
+): Promise<TaxProviderOperation | null> {
+  const [row] = await tenantDb(knex, tenant).table(TABLE)
+    .where({
+      operation_id: operation.operationId,
+      status: TAX_PROVIDER_OPERATION_STATUS.pending,
+      attempts: operation.attempts,
+    })
+    .where('next_attempt_at', '<=', knex.fn.now())
+    .update({
+      status: TAX_PROVIDER_OPERATION_STATUS.running,
+      attempts: knex.raw('attempts + 1'),
+      updated_at: knex.fn.now(),
+    })
+    .returning('*');
+  return row ? toOperation(row) : null;
+}
+
+/** A running worker's sign of life. False means the claim is no longer its own. */
+export async function renewTaxProviderOperationClaim(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  operationId: string,
+  attempts: number,
+): Promise<boolean> {
+  const updated = await tenantDb(knex, tenant).table(TABLE)
+    .where({ operation_id: operationId, status: TAX_PROVIDER_OPERATION_STATUS.running, attempts })
+    .update({ updated_at: knex.fn.now() });
+  return updated > 0;
+}
+
+/** Puts back operations whose worker has shown no sign of life for `staleAfterMs`, to be run again. */
+export async function requeueAbandonedTaxProviderOperations(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  staleAfterMs: number,
+): Promise<TaxProviderOperation[]> {
+  const rows = await tenantDb(knex, tenant).table(TABLE)
+    .where({ status: TAX_PROVIDER_OPERATION_STATUS.running })
+    .where('updated_at', '<', fromNow(knex, -staleAfterMs))
+    .update({
+      status: TAX_PROVIDER_OPERATION_STATUS.pending,
+      next_attempt_at: knex.fn.now(),
+      last_error: 'The worker running this operation stopped before recording an outcome.',
+      updated_at: knex.fn.now(),
+    })
+    .returning('*');
+  return rows.map(toOperation);
+}
+
+export async function countRunningTaxProviderOperations(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+): Promise<number> {
+  const row = await tenantDb(knex, tenant).table(TABLE)
+    .where({ status: TAX_PROVIDER_OPERATION_STATUS.running })
+    .count('* as count')
+    .first();
+  return Number(row?.count ?? 0);
+}
+
+/**
+ * Cancels a stopped `calculate` when the next operation for its invoice is a
+ * newer `calculate`, which reads the current invoice and so does all its work.
+ * Nothing else is ever skipped: with a commit, void, reopen or refund next, the
+ * stopped calculation keeps blocking it.
+ */
+export async function cancelSupersededTaxCalculations(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+): Promise<number> {
+  const db = tenantDb(knex, tenant);
+  const stopped = (await db.table(TABLE)
+    .where({ status: TAX_PROVIDER_OPERATION_STATUS.needsAttention, operation: 'calculate' })
+    .select('*')).map(toOperation);
+
+  let cancelled = 0;
+  for (const operation of stopped) {
+    const next = await db.table(TABLE)
+      .where({ invoice_id: operation.invoiceId })
+      .where('sequence_number', '>', operation.sequenceNumber)
+      .whereNot({ status: TAX_PROVIDER_OPERATION_STATUS.cancelled })
+      .orderBy('sequence_number', 'asc')
+      .first('operation');
+    if (next?.operation !== 'calculate') continue;
+    const done = await transitionTaxProviderOperation(knex, tenant, operation.operationId, {
+      from: 'needs_attention',
+      to: 'cancelled',
+    });
+    if (done) cancelled += 1;
+  }
+  return cancelled;
+}
 
 /**
  * Changes status only if the operation is still in `from`. Returns the updated
@@ -180,6 +318,7 @@ export async function transitionTaxProviderOperation(
   if (change.to === 'running') values.attempts = knex.raw('attempts + 1');
   if (change.lastError !== undefined) values.last_error = change.lastError;
   if (change.nextAttemptAt !== undefined) values.next_attempt_at = change.nextAttemptAt;
+  if (change.retryDelayMs !== undefined) values.next_attempt_at = fromNow(knex, change.retryDelayMs);
 
   const [row] = await query.update(values).returning('*');
   return row ? toOperation(row) : null;
