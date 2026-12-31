@@ -1,4 +1,4 @@
-FROM node:20.19-alpine AS builder
+FROM node:22-alpine AS builder
 
 RUN apk add --no-cache \
     postgresql-client \
@@ -20,6 +20,16 @@ COPY server/package.json ./server/
 COPY packages/conversations/package.json ./packages/conversations/
 COPY packages/core/package.json ./packages/core/
 COPY packages/db/package.json ./packages/db/
+COPY packages/auth/package.json ./packages/auth/
+COPY packages/authorization/package.json ./packages/authorization/
+COPY packages/email/package.json ./packages/email/
+COPY packages/licensing/package.json ./packages/licensing/
+COPY packages/tags/package.json ./packages/tags/
+COPY packages/tenancy/package.json ./packages/tenancy/
+COPY packages/ui/package.json ./packages/ui/
+COPY packages/user-composition/package.json ./packages/user-composition/
+COPY packages/validation/package.json ./packages/validation/
+COPY packages/workflow-streams/package.json ./packages/workflow-streams/
 COPY packages/ee/package.json ./packages/ee/
 COPY packages/event-bus/package.json ./packages/event-bus/
 COPY packages/event-schemas/package.json ./packages/event-schemas/
@@ -28,13 +38,14 @@ COPY packages/predicates/package.json ./packages/predicates/
 COPY packages/storage/package.json ./packages/storage/
 COPY packages/types/package.json ./packages/types/
 
-RUN npm config set legacy-peer-deps true && npm install --include-workspace-root \
+RUN --mount=type=cache,target=/root/.npm npm config set legacy-peer-deps true && PUPPETEER_SKIP_DOWNLOAD=true npm ci --include-workspace-root \
   --workspace=@alga-psa/shared \
   --workspace=email-service \
   --workspace=server \
   --workspace=@alga-psa/core \
   --workspace=@alga-psa/db \
   --workspace=@alga-psa/ee-stubs \
+  --workspace=@alga-psa/email \
   --workspace=@alga-psa/event-bus \
   --workspace=@alga-psa/event-schemas \
   --workspace=@alga-psa/formatting \
@@ -48,6 +59,9 @@ COPY packages/ ./packages/
 
 # Predicates must build first: types and shared import it via dist/.
 WORKDIR /app/packages/predicates
+RUN npm run build
+
+WORKDIR /app/packages/types
 RUN npm run build
 
 WORKDIR /app/packages/core
@@ -71,6 +85,19 @@ RUN npm run build
 WORKDIR /app/packages/storage
 RUN npm run build
 
+# Compile the installed workspace export from source. The EE mailbox code
+# resolves it through the package's exports in the built worker.
+WORKDIR /app/packages/email
+RUN npm run build
+
+# EE compiles the runtime together with the worker and its shared registry.
+# The CE build context can omit ee/ entirely.
+ARG INCLUDE_EE=false
+RUN --mount=type=bind,target=/source \
+    if [ "$INCLUDE_EE" = true ]; then \
+      mkdir -p /app/ee/packages && cp -R /source/ee/packages/email-conversations /app/ee/packages/; \
+    fi
+
 WORKDIR /app/services/email-service
 COPY services/email-service/ ./
 RUN npm run build
@@ -88,7 +115,7 @@ RUN rm -rf /app/server /app/node_modules/server \
 # Runtime stage: clean image with only the runtime tree (drops intermediate
 # build layers + server/ source).
 # ---------------------------------------------------------------------------
-FROM node:20.19-alpine AS runtime
+FROM node:22-alpine AS runtime
 
 RUN apk add --no-cache \
     postgresql-client \
