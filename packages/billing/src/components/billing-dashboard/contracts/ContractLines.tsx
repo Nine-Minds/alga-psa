@@ -584,10 +584,11 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
     return locationSelectOptions.filter((opt) => !usedIds.has(opt.value));
   }, [contractLines, locationSelectOptions, pendingLocationIds]);
 
-  const fetchData = async () => {
+  /** `keepMounted` reloads behind the current screen; the loading state would unmount an open dialog. */
+  const fetchData = async ({ keepMounted = false } = {}) => {
     if (!contract.contract_id) return;
 
-    setIsLoading(true);
+    if (!keepMounted) setIsLoading(true);
     setError(null);
 
     try {
@@ -783,8 +784,9 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
     if (!contract.contract_id) return;
 
     try {
-      // Refresh the contract lines after presets are added
-      await fetchData();
+      // The add dialog refreshes this list after a refusal too, and must stay
+      // open to show why.
+      await fetchData({ keepMounted: true });
       onContractLinesChanged?.();
     } catch (err) {
       console.error('Error refreshing contract lines:', err);

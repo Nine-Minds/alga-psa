@@ -22,6 +22,7 @@ import {
   ScenarioChargeSource,
   createScenarioRunState,
 } from "@ee/lib/billing/simulator/scenarioChargeSource";
+import { simulateLineDiagnostics } from "@ee/lib/billing/simulator/loadSimulationCalculationInput";
 
 const NO_TAX: ChargeComputeTaxContext = {
   getTaxInfoFromService: () => ({ taxRegion: null, isTaxable: false }),
@@ -465,5 +466,50 @@ describe("the missing-price warning for a per-unit service without saved revisio
     const result = await bill(member, "2027-01", "cc-1", {}, 50_000);
     expect(result.total).toBe(50_000);
     expect(result.diagnostics).toEqual([]);
+  });
+});
+
+describe.each([
+  ["product", false, "contractSimulator.diagnostics.missingProductPrice"],
+  ["license", true, "contractSimulator.diagnostics.missingLicensePrice"],
+] as const)("the line warning for a %s with no price", (chargeType, isLicense, messageKey) => {
+  const unpriced = service("product", pricing([]), {
+    is_license: isLicense,
+    custom_rate: null,
+    default_rate: null,
+    unit_pricing: undefined,
+  });
+  const lineWarnings = (member: ScenarioLineService) => {
+    const diagnostics: SimulationDiagnostic[] = [];
+    simulateLineDiagnostics(
+      {
+        key: "line",
+        cadence_owner: "client",
+        billing_frequency: "monthly",
+        services: [member],
+      } as unknown as ScenarioLine,
+      diagnostics,
+      "USD",
+    );
+    return diagnostics;
+  };
+
+  it("names the item and currency under its own message key", () => {
+    expect(lineWarnings(unpriced)).toEqual([{
+      severity: "warning",
+      line_key: "line",
+      service_id: "svc",
+      service_name: "Managed seat",
+      message: `Managed seat has no USD ${chargeType} price. Add a catalog or service rate to include it.`,
+      message_key: messageKey,
+      message_params: { serviceName: "Managed seat", currencyCode: "USD" },
+    }]);
+  });
+
+  it.each([
+    ["a price", { default_rate: 100 }],
+    ["saved unit pricing", { unit_pricing: pricing([]) }],
+  ])("stays quiet for an item with %s", (_label, overrides) => {
+    expect(lineWarnings({ ...unpriced, ...overrides })).toEqual([]);
   });
 });

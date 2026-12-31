@@ -642,6 +642,13 @@
       "allLocationsInUse": "Todas las ubicaciones activas de este cliente ya tienen un grupo en esta cotización.",
       "emptyGroup": "Aún no hay elementos para esta ubicación."
     },
+    "productDescription": {
+      "edited": "Editada para esta cotización",
+      "label": "Descripción del producto",
+      "matchesProduct": "Coincide con el producto",
+      "productGone": "El producto ya no está en el catálogo",
+      "useCurrent": "Usar la descripción actual del producto"
+    },
     "taxUnresolved": {
       "badge": "Sin tipo impositivo para {{region}}",
       "badgeNoRegion": "Tasa de impuesto predeterminada no disponible",

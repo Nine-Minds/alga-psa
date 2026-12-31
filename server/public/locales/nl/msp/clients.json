@@ -2190,6 +2190,7 @@
     "cardOnFileLabel": "Opgeslagen kaart",
     "cardOnFileHint": "De klant beheert opgeslagen kaarten in het klantenportaal.",
     "noCardOnFile": "Geen kaart opgeslagen",
+    "cardOnFileStopped": "Deze kaart kan niet worden belast. De klant moet deze kaart opnieuw toevoegen of een andere gebruiken in het klantenportaal.",
     "cardType": {
       "card": "Kaart",
       "bankAccount": "Bankrekening"
