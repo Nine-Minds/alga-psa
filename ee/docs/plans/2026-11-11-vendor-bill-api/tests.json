@@ -1,0 +1,80 @@
+[
+  {
+    "id": "T001",
+    "description": "DB-backed: create a bill with two lines; total is the sum in minor units and get returns the lines",
+    "featureIds": [
+      "F001",
+      "F004",
+      "F005",
+      "F006"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T002",
+    "description": "DB-backed: receive part of a purchase order, bill it; lines equal received quantities. Billing an unreceived order is refused with 409",
+    "featureIds": [
+      "F007",
+      "F008"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T003",
+    "description": "DB-backed: draft to open to paid succeeds; paid to draft and void to open are refused with 409 and the row is unchanged",
+    "featureIds": [
+      "F009"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T004",
+    "description": "Auto-export fires once on the same status move from the REST service as from the action",
+    "featureIds": [
+      "F010"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T005",
+    "description": "DB-backed guards: unknown vendor, unknown po_id, zero quantity and negative unit cost are refused and write nothing",
+    "featureIds": [
+      "F005",
+      "F013"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T006",
+    "description": "List filters by status, vendor and purchase order; aging buckets match the action's output for the same data",
+    "featureIds": [
+      "F003",
+      "F011"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T007",
+    "description": "Permission: a key without vendor_bill read, create or update gets 403 on the matching routes",
+    "featureIds": [
+      "F012"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T008",
+    "description": "Existing vendor bill action tests, including autoExport, still pass against the extracted cores",
+    "featureIds": [
+      "F002"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T009",
+    "description": "OpenAPI registry contains the six routes with body schemas",
+    "featureIds": [
+      "F014"
+    ],
+    "implemented": true
+  }
+]

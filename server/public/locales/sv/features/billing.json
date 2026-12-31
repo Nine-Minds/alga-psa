@@ -2,7 +2,7 @@
   "namedTerms": {
     "title": "Namngivna betalningsvillkor",
     "help": "Ändringar gäller framtida fakturor. Arkiverade villkor gäller fortfarande där de redan har tilldelats. Du kan återanvända ett arkiverat namn.",
-    "add": "Lägg till villkor",
+    "add": "Nytt betalningsvillkor",
     "name": "Namn",
     "rule": "Förfalloregel",
     "days": "Dagar efter fakturadatum",
@@ -123,7 +123,12 @@
       "adjustment": "Justering",
       "prorated": "Proportionellt",
       "proratedDays": "Proportionellt · {{coveredDays}}/{{periodDays}} dagar"
-    }
+    },
+    "creditAppliedAmount": "Använt tillgodohavande: {{amount}}",
+    "sending": "Skickar…",
+    "preparing": "Förbereder…",
+    "productBadge": "Produkt",
+    "sendEmailShort": "Skicka e-post"
   },
   "invoices": {
     "locations": {
@@ -131,7 +136,6 @@
       "subtotal": "Delsumma för platsen",
       "unassigned": "Rader utan plats",
       "pickerPlaceholder": "Välj en plats",
-      "addLocationButton": "+ Lägg till plats",
       "removeGroup": "Ta bort plats",
       "emptyGroup": "Inga rader för den här platsen ännu.",
       "needMoreLocations": "Den här kunden har bara en aktiv plats. Lägg till en andra plats i kundinställningarna för att kunna fakturera för flera platser.",
@@ -225,7 +229,6 @@
       "notSet": "Ingen plats vald",
       "groupHeading": "Plats",
       "pickerPlaceholder": "Välj en plats",
-      "addLocationButton": "+ Lägg till plats",
       "removeGroup": "Ta bort plats",
       "needMoreLocations": "Den här kunden har bara en aktiv plats. Lägg till en andra plats i kundinställningarna för att kunna skapa offerter för flera platser.",
       "emptyGroup": "Inga rader för den här platsen ännu.",
@@ -287,7 +290,10 @@
       "tax": "Moms",
       "termsAndConditions": "Allmänna villkor",
       "total": "Totalt",
-      "validUntil": "Giltig till"
+      "validUntil": "Giltig till",
+      "loadFailed": "Det gick inte att läsa in offertuppgifterna. Du kanske inte har åtkomst till offerten.",
+      "acceptFailed": "Det gick inte att godkänna offerten. Försök igen.",
+      "rejectFailed": "Det gick inte att avböja offerten. Försök igen."
     },
     "publicDecision": {
       "accepted": {
@@ -305,7 +311,7 @@
       },
       "changed": {
         "title": "Den här offerten har ändrats",
-        "body": "Den här offerten har ändrats sedan du öppnade den. Kontakta oss."
+        "body": "Den här offerten har ändrats sedan du öppnade den. Ladda om sidan för att se den uppdaterade totalsumman."
       },
       "optionalItems": "Valfria poster",
       "optionalHint": "Välj de valfria poster du vill ha. Ditt val skickas när du godkänner.",
@@ -361,6 +367,10 @@
         "signIn": "Logga in på kundportalen",
         "signInHint": "Har du redan ett konto i kundportalen?"
       }
+    },
+    "document": {
+      "notAvailable": "Ej tillgängligt",
+      "invalidDate": "Ogiltigt datum"
     }
   },
   "quoteForm": {
@@ -439,7 +449,6 @@
       "mixBoth": "återkommande och engångsdebiteringar",
       "mixRecurring": "återkommande debiteringar",
       "mixOneTime": "engångsdebiteringar",
-      "addLocation": "+ Lägg till plats",
       "fromTemplate": "+ Från mall"
     },
     "clientFacing": {
@@ -612,5 +621,11 @@
       "creditCard": "Kreditkort"
     },
     "tenantDefault": "Hyresgästens standard ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "Saknas",
+    "invalidDate": "Ogiltigt datum",
+    "unknownStart": "Okänd start",
+    "unknownEnd": "Okänt slut"
   }
 }

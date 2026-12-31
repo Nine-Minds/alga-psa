@@ -424,7 +424,7 @@ export const PrepaidBlockPanel: React.FC<PrepaidBlockPanelProps> = ({
             type="button"
             variant="outline"
             size="sm"
-            disabled={busy || hasOpenFollowOn || summary.assignment_ended}
+            disabled={busy || hasOpenFollowOn || summary.assignment_ended || !summary.line_is_active}
             onClick={issueNext}
           >
             {t('prepaidBlock.actions.issueNext', { defaultValue: 'Issue next block' })}

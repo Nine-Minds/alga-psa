@@ -127,6 +127,7 @@ function makeBuilder(table: string) {
     },
     whereNot: () => builder,
     whereNull: () => builder,
+    whereRaw: () => builder,
     andWhere: () => builder,
     // The builder is itself thenable, so it works both when awaited directly
     // and when knex-style terminators are chained after it.

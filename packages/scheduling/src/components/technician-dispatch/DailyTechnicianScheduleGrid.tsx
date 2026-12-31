@@ -165,7 +165,7 @@ const DailyTechnicianScheduleGrid: React.FC<DailyTechnicianScheduleGridProps> = 
         success: false,
         canDelete: false,
         code: 'VALIDATION_FAILED',
-        message: 'Delete action is unavailable.',
+        message: t('events.errors.deleteUnavailable', { defaultValue: 'Delete action is unavailable.' }),
         dependencies: [],
         alternatives: []
       });

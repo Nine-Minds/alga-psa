@@ -3,7 +3,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -261,7 +262,11 @@ export function AlgaPayRefundDialog({
               onValueChange={handleSelectPayment}
               options={eligiblePayments.map((p) => ({
                 value: p.paymentId,
-                label: `${p.paymentId} — ${formatMinorAmount(p.remainingRefundableMinor, p.currencyCode, locale)} remaining`,
+                label: t('payments.refund.paymentOption', {
+                  paymentId: p.paymentId,
+                  amount: formatMinorAmount(p.remainingRefundableMinor, p.currencyCode, locale),
+                  defaultValue: '{{paymentId}} — {{amount}} remaining',
+                }),
               }))}
             />
           ) : null}
@@ -270,19 +275,20 @@ export function AlgaPayRefundDialog({
             <div className="space-y-1">
               <div className="flex items-end gap-2">
                 <div className="flex-1">
-                  <Input
+                  <CurrencyInput
                     id={`${idPrefix}-amount-input`}
                     label={t('payments.refund.amountLabel', {
                       currency: selectedPayment.currencyCode,
                       defaultValue: `Refund amount (${selectedPayment.currencyCode})`,
                     })}
-                    value={amountInput}
-                    onChange={(e) => {
-                      setAmountInput(e.target.value);
+                    required
+                    currencyCode={selectedPayment.currencyCode}
+                    min={0}
+                    value={textToNumber(amountInput)}
+                    onChange={(amount) => {
+                      setAmountInput(numberToText(amount));
                       setErrorText(null);
                     }}
-                    inputMode="decimal"
-                    required
                   />
                 </div>
                 <Button

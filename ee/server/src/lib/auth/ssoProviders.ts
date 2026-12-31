@@ -821,6 +821,21 @@ async function validateMicrosoftSignInEvidence(params: {
   });
 
   if (!canonicalEvaluation.ok) {
+    if (canonicalEvaluation.reason === 'pending_reconciliation') {
+      logger.warn(
+        '[auth] Client portal Microsoft sign-in denied while Entra transition is pending reconciliation',
+        {
+          email: normalizedEmail,
+          tenant: tenantId,
+          userId: user.user_id,
+          resolvedClientId,
+          resolvedContactId,
+          linkId: canonicalEvaluation.linkId ?? null,
+        },
+      );
+      return { ok: false, code: 'inactive_user' };
+    }
+
     if (canonicalEvaluation.reason === 'ambiguous') {
       logger.warn('[auth] Ambiguous active Entra contact links for Microsoft sign-in without tid', {
         email: normalizedEmail,
@@ -925,7 +940,7 @@ async function validateMicrosoftSignInEvidence(params: {
 interface CanonicalEntraLinkEvaluation {
   ok: boolean;
   hasVerifiedCanonicalContactLink: boolean;
-  reason?: 'ambiguous' | 'identity_mismatch' | 'contact_mismatch';
+  reason?: 'ambiguous' | 'identity_mismatch' | 'contact_mismatch' | 'pending_reconciliation';
   ambiguousLinkCount?: number;
   firstEntraTenantId?: string;
   linkId?: string;
@@ -961,20 +976,50 @@ async function evaluateCanonicalEntraContactLink(params: {
   if (microsoftTenantId) {
     activeIdentityLink = await tenantDb(knex, tenantId)
       .table('entra_contact_links')
-      .where({ is_active: true })
+      .whereRaw("(is_active = true OR link_status = 'pending_reconciliation')")
       .andWhereRaw('lower(entra_tenant_id) = ?', [microsoftTenantId])
       .andWhereRaw('lower(entra_object_id) = ?', [microsoftObjectId])
-      .select(['link_id', 'client_id', 'contact_name_id', 'entra_tenant_id', 'entra_object_id'])
+      .select([
+        'link_id',
+        'client_id',
+        'contact_name_id',
+        'entra_tenant_id',
+        'entra_object_id',
+        'is_active',
+        'link_status',
+      ])
       .first();
   } else {
     const linkQuery = tenantDb(knex, tenantId)
       .table('entra_contact_links')
-      .where({ is_active: true })
+      .whereRaw("(is_active = true OR link_status = 'pending_reconciliation')")
       .andWhereRaw('lower(entra_object_id) = ?', [microsoftObjectId])
-      .select(['link_id', 'client_id', 'contact_name_id', 'entra_tenant_id', 'entra_object_id']);
+      .select([
+        'link_id',
+        'client_id',
+        'contact_name_id',
+        'entra_tenant_id',
+        'entra_object_id',
+        'is_active',
+        'link_status',
+      ]);
 
     if (typeof (linkQuery as any).limit === 'function') {
       const rows = (await (linkQuery as any).limit(2)) as Array<Record<string, unknown>>;
+      const pendingRow = Array.isArray(rows)
+        ? rows.find((row) => row?.link_status === 'pending_reconciliation')
+        : undefined;
+      if (pendingRow) {
+        return {
+          ok: false,
+          hasVerifiedCanonicalContactLink: false,
+          reason: 'pending_reconciliation',
+          linkId: coerceString(pendingRow.link_id),
+          linkClientId: coerceString(pendingRow.client_id),
+          linkContactId: coerceString(pendingRow.contact_name_id),
+          linkEntraTenantId: normalizeEntraIdentifier(pendingRow.entra_tenant_id),
+        };
+      }
       if (Array.isArray(rows) && rows.length > 1) {
         return {
           ok: false,
@@ -991,6 +1036,18 @@ async function evaluateCanonicalEntraContactLink(params: {
   }
 
   if (activeIdentityLink) {
+    if (activeIdentityLink.link_status === 'pending_reconciliation') {
+      return {
+        ok: false,
+        hasVerifiedCanonicalContactLink: false,
+        reason: 'pending_reconciliation',
+        linkId: coerceString(activeIdentityLink.link_id),
+        linkClientId: coerceString(activeIdentityLink.client_id),
+        linkContactId: coerceString(activeIdentityLink.contact_name_id),
+        linkEntraTenantId: normalizeEntraIdentifier(activeIdentityLink.entra_tenant_id),
+      };
+    }
+
     const linkObjectId = normalizeEntraIdentifier(activeIdentityLink.entra_object_id);
     const linkClientId = coerceString(activeIdentityLink.client_id);
     const linkContactId = coerceString(activeIdentityLink.contact_name_id);
@@ -1030,12 +1087,32 @@ async function evaluateCanonicalEntraContactLink(params: {
       .table('entra_contact_links')
       .where({
         contact_name_id: resolvedContactId,
-        is_active: true,
       })
-      .select(['link_id', 'client_id', 'contact_name_id', 'entra_tenant_id', 'entra_object_id'])
+      .whereRaw("(is_active = true OR link_status = 'pending_reconciliation')")
+      .select([
+        'link_id',
+        'client_id',
+        'contact_name_id',
+        'entra_tenant_id',
+        'entra_object_id',
+        'is_active',
+        'link_status',
+      ])
       .first();
 
     if (activeContactLink) {
+      if (activeContactLink.link_status === 'pending_reconciliation') {
+        return {
+          ok: false,
+          hasVerifiedCanonicalContactLink: false,
+          reason: 'pending_reconciliation',
+          linkId: coerceString(activeContactLink.link_id),
+          linkClientId: coerceString(activeContactLink.client_id),
+          linkContactId: coerceString(activeContactLink.contact_name_id),
+          linkEntraTenantId: normalizeEntraIdentifier(activeContactLink.entra_tenant_id),
+        };
+      }
+
       const linkObjectId = normalizeEntraIdentifier(activeContactLink.entra_object_id);
       const linkEntraTenantId = normalizeEntraIdentifier(activeContactLink.entra_tenant_id);
       const linkClientId = coerceString(activeContactLink.client_id);

@@ -1,3 +1,4 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import type { Knex } from 'knex';
 import { withAdminTransaction, tenantDb } from '@alga-psa/db';
 import { claimDelivery, finishDelivery, flagStaleSendingDeliveries, CO_MANAGED_LEDGER } from '@alga-psa/shared/lib/deliveryLedger';
@@ -65,7 +66,8 @@ async function loadSharedTicket(trx: Knex.Transaction, tenant: string, ticketId:
 }
 
 async function threadForComment(trx: Knex.Transaction, tenant: string, commentId: string) {
-  const comment = await tenantDb(trx, tenant).table('comments').where({ comment_id: commentId }).first('thread_id', 'is_internal');
+  const comment = await tenantDb(trx, tenant).table('comments').where({ comment_id: commentId })
+    .whereRaw('?', [mainStreamCommentSql(trx, 'comments')]).first('thread_id', 'is_internal');
   if (!comment) return null;
   const thread = comment.thread_id ? await tenantDb(trx, tenant).table('comment_threads').where({ thread_id: comment.thread_id }).first('collaboration_audience', 'is_internal') : null;
   return { threadId: (comment.thread_id as string | null) ?? null, audience: resolveCommentAudience(thread ?? { is_internal: comment.is_internal }) };
@@ -255,10 +257,13 @@ export function createCoManagedDeliveryProvider(): CoManagedDeliveryProvider {
         // Use the unauthenticated admission denial before resolving any audience participant.
         if (isReplyTokenExpired(record?.expires_at)) return { admitted: false, reason: 'sender_unauthenticated', acknowledge: false };
         const thread = parsed.threadId
-          ? await tenantDb(trx, tenant).table('comment_threads').where({ thread_id: parsed.threadId, ticket_id: ticketId }).first('collaboration_audience', 'is_internal')
+          ? await tenantDb(trx, tenant).table('comment_threads').where({ thread_id: parsed.threadId, ticket_id: ticketId }).first('collaboration_audience', 'is_internal', 'conversation_id')
           : null;
         // A token's conversation must belong to its persisted ticket in this tenant.
         if (parsed.threadId && !thread) return { admitted: false, reason: 'not_participant', acknowledge: true };
+        // Mail never writes into a named conversation through a native token. The caller quarantines
+        // this, and nothing is mailed to the sender. (`not_served` would leave the token inert instead.)
+        if (thread?.conversation_id) return { admitted: false, reason: 'not_participant', acknowledge: false };
         if (record?.comment_id) {
           const parent = await tenantDb(trx, tenant).table('comments')
             .where({ comment_id: record.comment_id, ticket_id: ticketId, thread_id: parsed.threadId }).first('comment_id');

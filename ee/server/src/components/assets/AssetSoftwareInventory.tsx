@@ -9,7 +9,9 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { Package, Search, ChevronDown, ChevronUp } from 'lucide-react';
+import { Package, ChevronDown, ChevronUp } from 'lucide-react';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { isTileActionError } from '@alga-psa/ui/components/bento';
 import { getAssetSoftware } from '@alga-psa/assets/actions/softwareActions';
@@ -23,7 +25,6 @@ interface AssetSoftwareInventoryProps {
 
 /** Rows fetched per query; the list scrolls and reports "showing N of total". */
 export const ASSET_SOFTWARE_DRAWER_LIMIT = 100;
-const SEARCH_DEBOUNCE_MS = 300;
 
 const isInventoryAsset = (asset: Asset): boolean =>
   Boolean(asset.rmm_provider && asset.rmm_device_id)
@@ -45,8 +46,12 @@ async function loadSoftware(assetId: string, search: string): Promise<AssetSoftw
 export function AssetSoftwareInventory({ asset, className = '' }: AssetSoftwareInventoryProps) {
   const { t } = useTranslation('msp/assets');
   const [isExpanded, setIsExpanded] = useState(false);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [search, setSearch] = useState('');
+  const list = useListController({
+    id: 'asset-software-inventory',
+    search: { placeholder: t('assetSoftwareInventory.searchPlaceholder') },
+    filters: [],
+  });
+  const search = list.query.search.trim();
   // Unfiltered inventory drives visibility, the count chip and the preview.
   const [inventory, setInventory] = useState<AssetSoftwareListResponse | null>(null);
   const [matches, setMatches] = useState<AssetSoftwareListResponse | null>(null);
@@ -60,11 +65,6 @@ export function AssetSoftwareInventory({ asset, className = '' }: AssetSoftwareI
       .catch((err: unknown) => console.error('Failed to load asset software:', err));
     return () => { cancelled = true; };
   }, [asset.asset_id, enabled]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setSearch(searchTerm.trim()), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [searchTerm]);
 
   useEffect(() => {
     if (!enabled || !search) {
@@ -113,16 +113,7 @@ export function AssetSoftwareInventory({ asset, className = '' }: AssetSoftwareI
         <div className="border-t border-gray-200">
           {/* Search */}
           <div className="p-3 border-b border-gray-100">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-              <input
-                type="text"
-                placeholder={t('assetSoftwareInventory.searchPlaceholder')}
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-              />
-            </div>
+            <ListFilterToolbar controller={list} />
           </div>
 
           {/* Software List */}

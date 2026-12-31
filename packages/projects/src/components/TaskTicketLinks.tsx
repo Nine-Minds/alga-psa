@@ -14,8 +14,9 @@ import { useDrawer } from "@alga-psa/ui";
 import { ITicketListItem, ITicket, ITicketCategory, IStatus } from '@alga-psa/types';
 import { IProjectTicketLinkWithDetails } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
-import { Link, Lock, Plus, ExternalLink, Trash2, Wallet, X } from 'lucide-react';
+import { Link, Lock, ExternalLink, Trash2, Wallet, X } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import {
   getErrorMessage,
@@ -669,16 +670,13 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
             <Link className="h-4 w-4 mr-1" />
             {linkT('linkTicket', 'Link ticket')}
           </Button>
-          <Button
+          <CreateButton
             id="show-create-dialog-button"
             type="button"
             variant="soft"
             onClick={handleCreateTicket}
-            className="flex items-center"
-          >
-            <Plus className="h-4 w-4 mr-1" />
-            {linkT('createTicket', 'Create ticket')}
-          </Button>
+            label={linkT('createTicket', 'Add ticket')}
+          />
         </div>
       </div>
 

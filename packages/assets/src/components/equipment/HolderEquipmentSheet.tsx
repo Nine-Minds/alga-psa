@@ -15,6 +15,7 @@ import { PrintableSummary, type PrintableSummaryMetric } from '@alga-psa/ui/comp
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useAssetStatusRegistry } from '../shared/useAssetStatusOptions';
+import { useAssetTypeLabel } from '../shared/useAssetTypeOptions';
 import { assetStatusLabel } from '../../lib/assetStatus';
 import { formatLicenseDate } from '../licenses/licenseUiUtils';
 import {
@@ -32,6 +33,7 @@ export function HolderEquipmentSheet({ equipment, backHref }: HolderEquipmentShe
   const { statuses: assetStatuses } = useAssetStatusRegistry();
 
   const { holder, summary, assets, license_seats: licenseSeats, accessories, components } = equipment;
+  const typeLabel = useAssetTypeLabel(assets.map((row) => row.asset_type));
 
   const holderKindLabel = useMemo(() => {
     switch (holder.holder_kind) {
@@ -120,7 +122,7 @@ export function HolderEquipmentSheet({ equipment, backHref }: HolderEquipmentShe
     {
       key: 'asset_type',
       header: t('holderEquipment.sheet.columns.type', { defaultValue: 'Type' }),
-      render: (row) => row.asset_type || dash,
+      render: (row) => typeLabel(row.asset_type) || dash,
     },
     {
       key: 'serial_number',
@@ -154,7 +156,7 @@ export function HolderEquipmentSheet({ equipment, backHref }: HolderEquipmentShe
       header: t('holderEquipment.sheet.columns.notes', { defaultValue: 'Notes' }),
       render: (row) => row.checkout_note || dash,
     },
-  ], [assetStatuses, t]);
+  ], [assetStatuses, t, typeLabel]);
 
   const licenseColumns: PrintableTableColumn<HolderHeldLicenseSeat>[] = useMemo(() => [
     {

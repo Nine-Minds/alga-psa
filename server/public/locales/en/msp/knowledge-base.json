@@ -1,7 +1,6 @@
 {
   "page": {
     "title": "Knowledge base",
-    "subtitle": "Create and manage knowledge base articles",
     "actions": {
       "import": "Import",
       "newArticle": "New article"
@@ -13,7 +12,8 @@
     "feedback": {
       "loadError": "Failed to load articles",
       "createError": "Failed to create article",
-      "userLoadError": "Failed to load user. Article editing is unavailable."
+      "userLoadError": "Failed to load user. Article editing is unavailable.",
+      "categoryLoadError": "Failed to load categories"
     },
     "newArticleTitle": "New article"
   },
@@ -48,11 +48,9 @@
     }
   },
   "list": {
-    "title": "Knowledge base articles",
     "countSummary": "{{count}} article(s)",
     "itemLabel": "articles",
     "empty": "No articles found",
-    "createFirst": "Create your first article",
     "table": {
       "title": "Title",
       "type": "Type",
@@ -157,7 +155,10 @@
       "submitForReviewSuccess": "Article submitted for review",
       "archiveSuccess": "Article archived",
       "deleteError": "Failed to delete article",
-      "deleteSuccess": "Article deleted permanently"
+      "deleteSuccess": "Article deleted permanently",
+      "snapshotSyncFailed": "Snapshot sync failed",
+      "contentSaveSuccess": "Article content saved",
+      "contentSaveError": "Failed to save article content"
     },
     "dialogs": {
       "delete": {

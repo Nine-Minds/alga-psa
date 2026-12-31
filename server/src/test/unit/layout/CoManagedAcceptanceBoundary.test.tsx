@@ -6,7 +6,7 @@ import Boundary from '@/components/co-managed/CoManagedAcceptanceBoundary';
 import CustomerShell from '@/components/co-managed/CoManagedCustomerShell';
 
 const mocks = vi.hoisted(() => ({ read: vi.fn(), accept: vi.fn(), password: vi.fn(), replace: vi.fn() }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: mocks.replace }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: mocks.replace }), usePathname: () => '/msp/tickets' }));
 vi.mock('next-auth/react', () => ({ signOut: vi.fn() }));
 vi.mock('@alga-psa/ui', () => ({ DrawerProvider: ({ children }: any) => children, DrawerOutlet: () => null }));
 vi.mock('@alga-psa/scheduling/providers/StopwatchProvider', () => ({ StopwatchProvider: ({ children }: any) => children }));

@@ -1,4 +1,5 @@
 import React from 'react';
+import type { Metadata } from 'next';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 
@@ -18,7 +19,11 @@ export default async function ExtensionSettingsPage() {
   );
 }
 
-export const metadata = {
-  title: 'Extension settings',
-  description: 'Configure extension settings',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerTranslation(undefined, 'msp/extensions');
+
+  return {
+    title: t('settingsPage.metadata.title', { defaultValue: 'Extension settings' }),
+    description: t('settingsPage.metadata.description', { defaultValue: 'Configure extension settings' }),
+  };
+}

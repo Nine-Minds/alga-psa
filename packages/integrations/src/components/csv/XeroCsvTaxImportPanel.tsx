@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useCallback, useRef } from 'react';
+import { decodeCsvBytes } from '@alga-psa/core/csvFile';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -44,7 +45,8 @@ export function XeroCsvTaxImportPanel({ onImportComplete }: XeroCsvTaxImportPane
       setImportResult(null);
       setError(null);
       try {
-        const content = await selectedFile.text();
+        // LEVERAGE: Adopt decodeSpreadsheetBytes from @alga-psa/core/csvFile for automatic encoding detection.
+        const content = decodeCsvBytes(await selectedFile.arrayBuffer()).text;
         setCsvContent(content);
       } catch (err) {
         setError(t('integrations.csv.taxImport.errors.readFile', { defaultValue: 'Failed to read file' }));
@@ -62,7 +64,8 @@ export function XeroCsvTaxImportPanel({ onImportComplete }: XeroCsvTaxImportPane
       setImportResult(null);
       setError(null);
       try {
-        const content = await droppedFile.text();
+        // LEVERAGE: Adopt decodeSpreadsheetBytes from @alga-psa/core/csvFile for automatic encoding detection.
+        const content = decodeCsvBytes(await droppedFile.arrayBuffer()).text;
         setCsvContent(content);
       } catch (err) {
         setError(t('integrations.csv.taxImport.errors.readFile', { defaultValue: 'Failed to read file' }));

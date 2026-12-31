@@ -40,7 +40,7 @@ export default function CoManagedAssignmentField({ resource, refreshKey, onSaved
     return () => { cancelled = true; mounted.current = false; };
   }, [refreshKey, reloads]);
 
-  if (!state) return <div id="co-ticket-assignment-loading" role="status" aria-label={t('coManaged.ticket.loading')} className="h-8 animate-pulse rounded-md bg-[rgb(var(--color-border-100))]" />;
+  if (!state) return <div id="co-ticket-assignment-loading" role="status" aria-label={t('coManaged.ticket.loading')} className="h-control animate-pulse rounded-md bg-[rgb(var(--color-border-100))]" />;
   const assignment = state.mspAssignment;
   const known = state.revision !== undefined;
   const summary = !known ? ('hasAssignment' in state

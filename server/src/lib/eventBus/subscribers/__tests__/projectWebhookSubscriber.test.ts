@@ -344,4 +344,85 @@ describe('projectWebhookSubscriber', () => {
     expect(tagState.getByEntityMock).not.toHaveBeenCalled();
     expect(queueState.enqueueMock.mock.calls.map((c) => c[0].webhookId)).toEqual(['tag-match']);
   });
+
+  it('delivers checklist events, with the item ids alone to a thin subscriber', async () => {
+    webhookModelState.listForEventTypeMock.mockResolvedValue([
+      { webhookId: 'ids', eventFilter: null, payloadFields: null, payloadMode: 'ids_only' },
+      { webhookId: 'full', eventFilter: null, payloadFields: null },
+      { webhookId: 'picked', eventFilter: null, payloadFields: { project: ['checklist_items'] } },
+    ]);
+    const checklist = { added: [], changed: ['item-1'], completed: ['item-1'], removed: [] };
+    const checklist_items = [{ checklist_item_id: 'item-1', item_name: 'Buy paint', completed: true }];
+    const body = { project_id: 'project-1', task_id: 'task-1', task_name: 'Draft plan', checklist, checklist_items };
+    payloadState.buildProjectTaskWebhookPayloadMock.mockResolvedValue(body);
+
+    const [handler] = Array.from(eventBusState.handlers.get('PROJECT_TASK_CHECKLIST_UPDATED')!);
+    await handler({
+      id: 'event-checklist-1',
+      timestamp: '2026-05-15T13:00:00.000Z',
+      eventType: 'PROJECT_TASK_CHECKLIST_UPDATED',
+      payload: { tenantId: TENANT, projectId: 'project-1', taskId: 'task-1', checklist },
+    });
+
+    expect(webhookModelState.listForEventTypeMock).toHaveBeenCalledWith(TENANT, 'project.task.checklist.updated');
+    expect(queueState.enqueueMock.mock.calls.map(([job]) => job.payload)).toEqual([
+      { task_id: 'task-1', checklist },
+      body,
+      { project_id: 'project-1', task_id: 'task-1', checklist_items },
+    ]);
+  });
+
+  it('delivers the origin of a task change to every kind of subscriber', async () => {
+    webhookModelState.listForEventTypeMock.mockResolvedValue([
+      { webhookId: 'ids', eventFilter: null, payloadFields: null, payloadMode: 'ids_only' },
+      { webhookId: 'full', eventFilter: null, payloadFields: null },
+      { webhookId: 'picked', eventFilter: null, payloadFields: { project: ['task_name'] } },
+    ]);
+    const origin = { kind: 'inbound_webhook', id: 'hook-1' };
+    const body = { project_id: 'project-1', task_id: 'task-1', task_name: 'Draft plan', client_name: 'Acme', origin };
+    payloadState.buildProjectTaskWebhookPayloadMock.mockResolvedValue(body);
+
+    const [handler] = Array.from(eventBusState.handlers.get('PROJECT_TASK_UPDATED')!);
+    await handler({
+      id: 'event-origin-1',
+      timestamp: '2026-05-15T13:00:00.000Z',
+      eventType: 'PROJECT_TASK_UPDATED',
+      payload: { tenantId: TENANT, projectId: 'project-1', taskId: 'task-1', origin },
+    });
+
+    expect(queueState.enqueueMock.mock.calls.map(([job]) => job.payload)).toEqual([
+      { task_id: 'task-1', origin },
+      body,
+      { project_id: 'project-1', task_id: 'task-1', task_name: 'Draft plan', origin },
+    ]);
+  });
+
+  it('delivers comment events with the comment id and nothing for a payload that is held back', async () => {
+    webhookModelState.listForEventTypeMock.mockResolvedValue([
+      { webhookId: 'ids', eventFilter: null, payloadFields: null, payloadMode: 'ids_only' },
+      { webhookId: 'full', eventFilter: { entity_ids: ['task-1'] }, payloadFields: { project: ['comment'] } },
+    ]);
+    const [handler] = Array.from(eventBusState.handlers.get('PROJECT_TASK_COMMENT_CREATED')!);
+    const event = {
+      id: 'event-comment-1',
+      timestamp: '2026-05-15T13:00:00.000Z',
+      eventType: 'PROJECT_TASK_COMMENT_CREATED',
+      payload: { tenantId: TENANT, projectId: 'project-1', taskId: 'task-1', taskCommentId: 'comment-1' },
+    };
+    const comment = { comment_id: 'comment-1', text: 'Looks good' };
+    payloadState.buildProjectTaskWebhookPayloadMock.mockResolvedValue({ project_id: 'project-1', task_id: 'task-1', comment_id: 'comment-1', comment });
+
+    await handler(event);
+
+    expect(webhookModelState.listForEventTypeMock).toHaveBeenCalledWith(TENANT, 'project.task.comment.added');
+    expect(queueState.enqueueMock.mock.calls.map(([job]) => job.payload)).toEqual([
+      { task_id: 'task-1', comment_id: 'comment-1' },
+      { project_id: 'project-1', task_id: 'task-1', comment },
+    ]);
+
+    queueState.enqueueMock.mockClear();
+    payloadState.buildProjectTaskWebhookPayloadMock.mockResolvedValue(null);
+    await handler(event);
+    expect(queueState.enqueueMock).not.toHaveBeenCalled();
+  });
 });

@@ -73,21 +73,28 @@ const QuotesTab: React.FC<QuotesTabProps> = React.memo(({ formatCurrency }) => {
     {
       title: t('billing.quotes.columns.quoteNumber', { defaultValue: 'Quote #' }),
       dataIndex: 'quote_number',
+      kind: 'identifier',
       render: (value, record) =>
         value || t('billing.quotes.draftQuote', { defaultValue: 'Draft {{quoteId}}', quoteId: record.quote_id }),
     },
     {
       title: t('billing.quotes.columns.title', { defaultValue: 'Title' }),
       dataIndex: 'title',
+      kind: 'name',
+      keep: 3,
     },
     {
       title: t('billing.quotes.columns.amount', { defaultValue: 'Amount' }),
       dataIndex: 'total_amount',
+      kind: 'number',
+      keep: 1,
       render: (value, record) => formatCurrency(Number(value) || 0, record.currency_code),
     },
     {
       title: t('billing.quotes.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
+      keep: 2,
       render: (value) => {
         const status = (value || 'draft') as QuoteStatus;
         return (
@@ -100,6 +107,8 @@ const QuotesTab: React.FC<QuotesTabProps> = React.memo(({ formatCurrency }) => {
     {
       title: t('billing.quotes.columns.date', { defaultValue: 'Date' }),
       dataIndex: 'quote_date',
+      kind: 'date',
+      keep: 4,
       render: (value) => (value ? formatCalendarDate(value) : '—'),
     },
   ], [formatCurrency, formatCalendarDate, formatQuoteStatus, t]);
@@ -118,8 +127,8 @@ const QuotesTab: React.FC<QuotesTabProps> = React.memo(({ formatCurrency }) => {
   }
 
   return (
-    <div id="client-quotes-tab" className="py-4">
-      {error && <div className="mb-4 text-red-500">{error}</div>}
+    <div id="client-quotes-tab">
+      {error && <div className="mb-block text-red-500">{error}</div>}
       <DataTable
         id="client-portal-quotes"
         data={quotes}
@@ -135,7 +144,7 @@ const QuotesTab: React.FC<QuotesTabProps> = React.memo(({ formatCurrency }) => {
         onRowClick={(quote) => router.push(`/client-portal/billing/quotes/${quote.quote_id}`)}
       />
       {quotes.length === 0 && (
-        <div className="py-10 text-center">
+        <div className="p-card text-center">
           <p className="text-gray-500">{t('billing.quotes.empty', { defaultValue: 'No quotes found' })}</p>
         </div>
       )}

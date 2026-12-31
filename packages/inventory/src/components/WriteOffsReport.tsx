@@ -13,7 +13,13 @@ import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { PrintableDetailHeader } from '@alga-psa/ui/components/PrintableDetailHeader';
 import { PrintableSummary } from '@alga-psa/ui/components/PrintableSummary';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import {
+  ListCard,
+  ListPage,
+  ListPageHeading,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { toast } from 'react-hot-toast';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -106,21 +112,27 @@ export function WriteOffsReport({
   );
 
   const userColumns: ColumnDefinition<WriteOffByUser>[] = [
-    { title: t('writeOffs.columns.user', 'User'), dataIndex: 'name', render: (v: any, rec) => v || rec.user_id || t('common.unknown', 'Unknown') },
-    { title: t('writeOffs.columns.events', 'Events'), dataIndex: 'events' },
+    { title: t('writeOffs.columns.user', 'User'), dataIndex: 'name', kind: 'name', render: (v: any, rec) => v || rec.user_id || t('common.unknown', 'Unknown') },
+    { title: t('writeOffs.columns.events', 'Events'), dataIndex: 'events', kind: 'number', keep: 4 },
     {
       title: t('writeOffs.columns.writtenOff', 'Written off'),
       dataIndex: 'losses_cents',
+      kind: 'number',
+      keep: 2,
       render: (v: any) => <span className="text-red-700 tabular-nums">{money(Number(v), currencyCode)}</span>,
     },
     {
       title: t('writeOffs.columns.foundAdded', 'Found / added'),
       dataIndex: 'gains_cents',
+      kind: 'number',
+      keep: 3,
       render: (v: any) => <span className="text-green-700 tabular-nums">{money(Number(v), currencyCode)}</span>,
     },
     {
       title: t('writeOffs.columns.net', 'Net'),
       dataIndex: 'net_cents',
+      kind: 'number',
+      keep: 1,
       render: (v: any) => (
         <span className={`tabular-nums ${Number(v) < 0 ? 'text-red-700' : 'text-gray-700'}`}>{money(Number(v), currencyCode)}</span>
       ),
@@ -138,11 +150,14 @@ export function WriteOffsReport({
     {
       title: t('writeOffs.columns.when', 'When'),
       dataIndex: 'created_at',
+      kind: 'date',
       render: (v: any) => new Date(v).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
     },
     {
       title: t('writeOffs.columns.product', 'Product'),
       dataIndex: 'service_name',
+      kind: 'name',
+      keep: 1,
       render: (v: any, rec) => (
         <div>
           <div>{v || t('common.emptyValue', '—')}</div>
@@ -150,10 +165,12 @@ export function WriteOffsReport({
         </div>
       ),
     },
-    { title: t('writeOffs.columns.location', 'Location'), dataIndex: 'location_name', render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('writeOffs.columns.location', 'Location'), dataIndex: 'location_name', kind: 'text', keep: 5, render: (v: any) => v || t('common.emptyValue', '—') },
     {
       title: t('writeOffs.columns.type', 'Type'),
       dataIndex: 'movement_type',
+      kind: 'status',
+      keep: 4,
       render: (v: any, rec) => (
         <Badge
           variant={rec.count_session_id ? 'warning' : v === 'retire' ? 'error' : 'secondary'}
@@ -166,6 +183,8 @@ export function WriteOffsReport({
     {
       title: t('writeOffs.columns.qty', 'Qty'),
       dataIndex: 'quantity_delta',
+      kind: 'number',
+      keep: 2,
       render: (v: any) => (
         <span className={`tabular-nums ${Number(v) < 0 ? 'text-red-700' : 'text-green-700'}`}>
           {Number(v) > 0 ? `+${v}` : String(v)}
@@ -175,12 +194,14 @@ export function WriteOffsReport({
     {
       title: t('writeOffs.columns.value', 'Value'),
       dataIndex: 'value_cents',
+      kind: 'number',
+      keep: 3,
       render: (v: any) => (
         <span className={`tabular-nums ${Number(v) < 0 ? 'text-red-700' : 'text-green-700'}`}>{money(Number(v), currencyCode)}</span>
       ),
     },
-    { title: t('writeOffs.columns.reason', 'Reason'), dataIndex: 'reason', render: (v: any) => <span className="text-xs">{v || t('common.emptyValue', '—')}</span> },
-    { title: t('writeOffs.columns.by', 'By'), dataIndex: 'performed_by_name', render: (v: any, rec) => v || rec.performed_by || t('common.emptyValue', '—') },
+    { title: t('writeOffs.columns.reason', 'Reason'), dataIndex: 'reason', kind: 'longText', keep: 6, render: (v: any) => <span className="text-xs">{v || t('common.emptyValue', '—')}</span> },
+    { title: t('writeOffs.columns.by', 'By'), dataIndex: 'performed_by_name', kind: 'person', keep: 7, render: (v: any, rec) => v || rec.performed_by || t('common.emptyValue', '—') },
   ];
 
   const printUserColumns: PrintableTableColumn<WriteOffByUser>[] = [
@@ -212,69 +233,76 @@ export function WriteOffsReport({
 
   if (noAccess) {
     return (
-      <div className={hosted ? '' : 'p-6'} id="write-offs-page">
+      <div id="write-offs-page">
         <InventoryReportNoAccess id="write-offs-no-access" message={noAccess} />
       </div>
     );
   }
 
   return (
-    <div className={hosted ? 'space-y-4' : 'p-6 space-y-4'} id="write-offs-page">
+    <ListPage edge="shell" id="write-offs-page">
       {hosted ? null : (
-      <PageHeader
+      <ListPageHeading
         title={t('writeOffs.title', 'Write-offs & adjustments')}
         subtitle={t('writeOffs.subtitle', 'Every stock write-down, retirement, and count correction — with the name that signed it. Ledger-backed; nothing here can be edited after the fact.')}
-        actions={
-          <div className="flex flex-wrap items-end gap-2">
-            <div>
-              <Label className="block mb-1" htmlFor="write-offs-from">{t('common.from', 'From')}</Label>
-              <DatePicker id="write-offs-from" label={t('common.from', 'From')} placeholder={t('common.from', 'From')} clearable className="w-40" value={dateFromString(ownFrom)} onChange={(date) => setOwnFrom(dateToString(date))} />
-            </div>
-            <div>
-              <Label className="block mb-1" htmlFor="write-offs-to">{t('common.to', 'To')}</Label>
-              <DatePicker id="write-offs-to" label={t('common.to', 'To')} placeholder={t('common.to', 'To')} clearable className="w-40" value={dateFromString(ownTo)} onChange={(date) => setOwnTo(dateToString(date))} />
-            </div>
-            <PrintButton id="write-offs-print" variant="outline" disabled={!data || loading} />
-            <Button id="write-offs-run" onClick={run} disabled={loading}>
-              {loading ? t('common.running', 'Running…') : t('common.run', 'Run')}
-            </Button>
-          </div>
-        }
+        actions={<PrintButton id="write-offs-print" variant="outline" disabled={!data || loading} />}
       />
+      )}
+
+      {hosted ? null : (
+        <ListCard className="mb-block">
+          <ListToolbarSurface>
+            <ListToolbarRow className="items-end">
+              <div>
+                <Label className="block mb-label" htmlFor="write-offs-from">{t('common.from', 'From')}</Label>
+                <DatePicker id="write-offs-from" label={t('common.from', 'From')} placeholder={t('common.from', 'From')} clearable className="w-40" value={dateFromString(ownFrom)} onChange={(date) => setOwnFrom(dateToString(date))} />
+              </div>
+              <div>
+                <Label className="block mb-label" htmlFor="write-offs-to">{t('common.to', 'To')}</Label>
+                <DatePicker id="write-offs-to" label={t('common.to', 'To')} placeholder={t('common.to', 'To')} clearable className="w-40" value={dateFromString(ownTo)} onChange={(date) => setOwnTo(dateToString(date))} />
+              </div>
+              <Button id="write-offs-run" onClick={run} disabled={loading}>
+                {loading ? t('common.running', 'Running…') : t('common.run', 'Run')}
+              </Button>
+            </ListToolbarRow>
+          </ListToolbarSurface>
+        </ListCard>
       )}
 
       {data && (
         <>
-          <div className="flex gap-6 text-sm" id="write-offs-totals">
-            <div>
-              <span className="text-gray-500">{t('writeOffs.totals.writtenOff', 'Written off: ')}</span>
-              <span className="font-semibold text-red-700 tabular-nums">{money(data.total_losses_cents, currencyCode)}</span>
+          <div className="space-y-block">
+            <div className="flex gap-block text-sm" id="write-offs-totals">
+              <div>
+                <span className="text-gray-500">{t('writeOffs.totals.writtenOff', 'Written off: ')}</span>
+                <span className="font-semibold text-red-700 tabular-nums">{money(data.total_losses_cents, currencyCode)}</span>
+              </div>
+              <div>
+                <span className="text-gray-500">{t('writeOffs.totals.foundAdded', 'Found / added: ')}</span>
+                <span className="font-semibold text-green-700 tabular-nums">{money(data.total_gains_cents, currencyCode)}</span>
+              </div>
+              <div>
+                <span className="text-gray-500">{t('writeOffs.totals.net', 'Net: ')}</span>
+                <span className={`font-semibold tabular-nums ${data.net_cents < 0 ? 'text-red-700' : 'text-gray-800'}`}>
+                  {money(data.net_cents, currencyCode)}
+                </span>
+              </div>
             </div>
-            <div>
-              <span className="text-gray-500">{t('writeOffs.totals.foundAdded', 'Found / added: ')}</span>
-              <span className="font-semibold text-green-700 tabular-nums">{money(data.total_gains_cents, currencyCode)}</span>
-            </div>
-            <div>
-              <span className="text-gray-500">{t('writeOffs.totals.net', 'Net: ')}</span>
-              <span className={`font-semibold tabular-nums ${data.net_cents < 0 ? 'text-red-700' : 'text-gray-800'}`}>
-                {money(data.net_cents, currencyCode)}
-              </span>
-            </div>
-          </div>
 
-          <div>
-            <h2 className="text-sm font-semibold text-gray-700 mb-1">{t('writeOffs.byUser', 'By user')}</h2>
-            <DataTable id="write-offs-by-user-table" data={data.by_user} columns={userColumns} />
-          </div>
+            <div>
+              <h2 className="text-sm font-semibold text-gray-700 mb-label">{t('writeOffs.byUser', 'By user')}</h2>
+              <DataTable id="write-offs-by-user-table" data={data.by_user} columns={userColumns} />
+            </div>
 
-          <div>
-            <h2 className="text-sm font-semibold text-gray-700 mb-1">{t('writeOffs.eventsTitle', 'Events')}</h2>
-            {data.truncated && (
-              <p className="text-xs text-amber-700 mb-1">
-                {t('writeOffs.truncatedNotice', 'Showing the most recent {{count}} events — the totals above still cover the whole period. Narrow the date range to see everything itemized.', { count: data.rows.length })}
-              </p>
-            )}
-            <DataTable id="write-offs-events-table" data={data.rows} columns={rowColumns} />
+            <div>
+              <h2 className="text-sm font-semibold text-gray-700 mb-label">{t('writeOffs.eventsTitle', 'Events')}</h2>
+              {data.truncated && (
+                <p className="text-xs text-amber-700 mb-label">
+                  {t('writeOffs.truncatedNotice', 'Showing the most recent {{count}} events — the totals above still cover the whole period. Narrow the date range to see everything itemized.', { count: data.rows.length })}
+                </p>
+              )}
+              <DataTable id="write-offs-events-table" data={data.rows} columns={rowColumns} />
+            </div>
           </div>
 
           <div className="app-print-root app-print-only" id="write-offs-print-region">
@@ -313,6 +341,6 @@ export function WriteOffsReport({
           </div>
         </>
       )}
-    </div>
+    </ListPage>
   );
 }

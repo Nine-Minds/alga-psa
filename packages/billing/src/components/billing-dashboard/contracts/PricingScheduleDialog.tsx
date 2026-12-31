@@ -4,7 +4,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Label } from '@alga-psa/ui/components/Label';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -65,7 +67,7 @@ export function PricingScheduleDialog({
   onSave
 }: PricingScheduleDialogProps) {
   const { t } = useTranslation('msp/contracts');
-  const { symbol, fractionDigits, money } = useCurrencyFormat();
+  const { fractionDigits, money } = useCurrencyFormat();
   const rateFractionDigits = fractionDigits(currencyCode);
   const rateMinorUnitFactor = 10 ** rateFractionDigits;
   const [effectiveDate, setEffectiveDate] = useState<Date | undefined>(
@@ -391,14 +393,12 @@ export function PricingScheduleDialog({
                 <Label htmlFor="duration-value">
                   {t('pricingSchedules.dialog.fields.duration', { defaultValue: 'Duration' })} *
                 </Label>
-                <Input
+                <NumericInput
                   id="duration-value"
-                  type="number"
-                  min="1"
-                  value={durationValue}
-                  onChange={(e) => setDurationValue(e.target.value)}
-                  placeholder={t('pricingSchedules.dialog.fields.durationPlaceholder', { defaultValue: 'e.g., 6' })}
-                  className="[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  maxDecimals={0}
+                  min={1}
+                  value={textToNumber(durationValue)}
+                  onChange={(value) => setDurationValue(numberToText(value))}
                 />
               </div>
               <div>
@@ -495,24 +495,17 @@ export function PricingScheduleDialog({
                       defaultValue: 'What this line bills in every billing period the schedule covers, replacing its usual fee.',
                     })}
               </p>
-              <div className="relative mt-1">
-                <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground">
-                  {symbol(currencyCode)}
-                </span>
-                <Input
-                  id="custom-rate"
-                  type="number"
-                  min="0"
-                  step={String(1 / rateMinorUnitFactor)}
-                  value={customRate}
-                  onChange={(e) => {
-                    userEditedRateRef.current = true;
-                    setCustomRate(e.target.value);
-                  }}
-                  className="pl-10 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                  placeholder={(0).toFixed(rateFractionDigits)}
-                />
-              </div>
+              <CurrencyInput
+                id="custom-rate"
+                currencyCode={currencyCode}
+                min={0}
+                containerClassName="mt-1"
+                value={textToNumber(customRate)}
+                onChange={(rate) => {
+                  userEditedRateRef.current = true;
+                  setCustomRate(numberToText(rate));
+                }}
+              />
             </div>
           )}
 

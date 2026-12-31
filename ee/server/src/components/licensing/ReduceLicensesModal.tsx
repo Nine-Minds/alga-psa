@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { toast } from 'react-hot-toast';
@@ -32,7 +32,8 @@ export default function ReduceLicensesModal({
   const { t } = useTranslation('msp/licensing');
   const { t: tCommon } = useTranslation('common');
   const { formatCurrency, formatDate } = useFormatters();
-  const [newQuantity, setNewQuantity] = useState<number>(currentLicenseCount - 1);
+  const [typedQuantity, setTypedQuantity] = useState<number | undefined>(currentLicenseCount - 1);
+  const newQuantity = typedQuantity ?? 0;
   const [loading, setLoading] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [needsDeactivation, setNeedsDeactivation] = useState(false);
@@ -196,7 +197,7 @@ export default function ReduceLicensesModal({
 
   const handleClose = () => {
     // Reset state when closing
-    setNewQuantity(currentLicenseCount - 1);
+    setTypedQuantity(currentLicenseCount - 1);
     setValidationError(null);
     setNeedsDeactivation(false);
     setShowConfirmation(false);
@@ -278,14 +279,14 @@ export default function ReduceLicensesModal({
             <Label htmlFor="new-quantity">
               {t('removalModal.fields.newLicenseCount', { defaultValue: 'New license count' })}
             </Label>
-            <Input
+            <NumericInput
               id="new-quantity"
-              type="number"
+              className={validationError ? 'border-destructive' : ''}
+              maxDecimals={0}
               min={1}
               max={currentLicenseCount - 1}
-              value={newQuantity}
-              onChange={(e) => setNewQuantity(parseInt(e.target.value) || 0)}
-              className={validationError ? 'border-destructive' : ''}
+              value={typedQuantity}
+              onChange={setTypedQuantity}
             />
             <p className="text-xs text-muted-foreground">
               {t('removalModal.fields.minimum', {

@@ -63,6 +63,7 @@ export function isApplianceNodeTest(file) {
 // Nx test targets. Keep runtime requirements explicit during reconciliation.
 export function isAdditionalWorkspaceTest(file, lane) {
   // LEVERAGE: pattern lane-membership-twice — temporal-database membership is also listed in ee/temporal-workflows/vitest.database.config.ts; a new test must be added to both.
+  if (lane === 'temporal-database' && /^ee\/temporal-workflows\/src\/schedules\/__tests__\/(retireLegacyMaintenanceTrackers|setupSchedules\.retirement)\.db\.test\.ts$/.test(file)) return true;
   if (lane === 'temporal-database') return file === 'ee/temporal-workflows/src/__tests__/e2e/tenant-creation-workflow.e2e.test.ts' || file === 'ee/temporal-workflows/src/db/__tests__/database-connection.integration.test.ts' || file === 'ee/temporal-workflows/src/activities/__tests__/user-activities-simple.test.ts' || file === 'ee/temporal-workflows/src/activities/__tests__/tenant-activities.test.ts' || file === 'ee/temporal-workflows/src/activities/__tests__/managedSeatRoleTenantDeletion.integration.test.ts' || file === 'ee/temporal-workflows/src/activities/__tests__/stripeCustomerTenantDeletion.integration.test.ts' || /^ee\/temporal-workflows\/src\/db\/__tests__\/(product-upgrade-operations|tenant-setup-idempotency)\.integration\.test\.ts$/.test(file);
   // LEVERAGE: pattern lane-membership-twice — temporal-engine membership is also listed in ee/temporal-workflows/vitest.engine.config.ts; a new test must be added to both.
   if (lane === 'temporal-engine') {
@@ -95,6 +96,7 @@ export function isAdditionalWorkspaceTest(file, lane) {
     if (file === 'ee/temporal-workflows/src/__tests__/temporal-worker-direct-database.helm.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/__tests__/worker-queue-ownership.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/__tests__/worker-health.test.ts') return true;
+    if (file === 'ee/temporal-workflows/src/__tests__/worker.scheduleStartup.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/__tests__/worker.capabilityBoot.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/__tests__/worker.billingCatalogLoader.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/workflows/__tests__/tenant-deletion-workflow.behavior.test.ts') return true;
@@ -106,6 +108,7 @@ export function isAdditionalWorkspaceTest(file, lane) {
     if (file === 'ee/temporal-workflows/src/activities/__tests__/email-activities.temporal.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/activities/__tests__/quote-acceptance-finalization-forwarding.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/activities/__tests__/checkout-acceptance-receipt-forwarding.test.ts') return true;
+    if (file === 'ee/temporal-workflows/src/activities/__tests__/tenant-export-invoice-pdfs.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/activities/__tests__/maintenance-fanout-activities.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/activities/__tests__/portal-domain-reconcile.integration.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/scripts/__tests__/upgrade-tenant-product.test.ts') return true;
@@ -115,7 +118,7 @@ export function isAdditionalWorkspaceTest(file, lane) {
       || file === 'ee/temporal-workflows/src/workflows/__tests__/generic-job-workflow.temporal.test.ts'
       || /^ee\/temporal-workflows\/src\/workflows\/__tests__\/workflow-runtime-v2-(interpreter|run-workflow|simulator-contract)\.test\.ts$/.test(file)
       || /^ee\/temporal-workflows\/src\/workflows\/__tests__\/(marketing-fanout-workflow|ninjaone-token-refresh-workflow|entra-directory-sync-workflows)\.test\.ts$/.test(file)
-      || /^ee\/temporal-workflows\/src\/schedules\/__tests__\/.*\.test\.ts$/.test(file)
+      || (/^ee\/temporal-workflows\/src\/schedules\/__tests__\/.*\.test\.ts$/.test(file) && !/\.(db|live)\.test\.ts$/.test(file))
       || file === 'ee/temporal-workflows/src/db/__tests__/tenant-operations.email-settings.test.ts'
       || file === 'ee/temporal-workflows/src/db/__tests__/product-bootstrap-resolver.test.ts'
       || file === 'ee/temporal-workflows/src/db/__tests__/permission-catalog-packaging.test.ts'

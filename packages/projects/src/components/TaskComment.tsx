@@ -312,7 +312,7 @@ const TaskComment: React.FC<TaskCommentProps> = ({
               {...withDataAutomationId({ id: `${commentId}-content` })}
               className="mt-1 text-sm text-gray-500 opacity-70"
             >
-              [deleted]
+              {taskT('comments.deletedPlaceholder', '[deleted]')}
             </div>
           ) : isEditing ? (
             <div className="mt-2">

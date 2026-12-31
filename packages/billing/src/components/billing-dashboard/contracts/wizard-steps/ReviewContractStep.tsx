@@ -658,6 +658,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                     billingFrequency={line.billing_frequency ?? data.billing_frequency}
                     startDate={data.start_date}
                     clientId={data.client_id}
+                    billingProfileId={data.billing_profile_id}
                     className="space-y-1"
                   />
                   <p>{partialPeriodSummaryFor(line.enable_proration)}</p>
@@ -758,6 +759,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                     billingFrequency={product.billing_frequency ?? data.billing_frequency}
                     startDate={data.start_date}
                     clientId={data.client_id}
+                    billingProfileId={data.billing_profile_id}
                     className="space-y-1 text-sm text-muted-foreground mt-2"
                   />
                 )}
@@ -776,6 +778,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
               billingFrequency={data.billing_frequency}
               startDate={data.start_date}
               clientId={data.client_id}
+              billingProfileId={data.billing_profile_id}
               className="space-y-1 text-sm text-[rgb(var(--color-text-500))] mt-2"
             />
           )}

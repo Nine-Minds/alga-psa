@@ -85,7 +85,9 @@ vi.mock('react-hot-toast', () => {
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, fallback?: string, values?: Record<string, unknown>) =>
     (typeof fallback === 'string' ? fallback : key).replace(/\{\{(\w+)\}\}/g, (_m, n) => String(values?.[n] ?? ''));
-  return { useTranslation: () => ({ t }), useOptionalI18n: () => null };
+  return {
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useTranslation: () => ({ t }), useOptionalI18n: () => null };
 });
 vi.mock('@alga-psa/ui/lib', () => ({
   useCurrencyFormat: () => ({ money: (n: number) => `$${n}` }),
@@ -259,9 +261,9 @@ describe('StockOverview product labels', () => {
     fireEvent.click(document.getElementById(`stock-select-${PRODUCT_B}`)!);
     expect(document.getElementById('stock-bulk-action-bar')).toBeTruthy();
     // Both products are in stock, so the needs-attention filter hides every selected row.
-    fireEvent.click(document.getElementById('stock-overview-low-filter')!);
+    fireEvent.click(document.getElementById('stock-overview-filter-attention')!);
     expect(document.getElementById('stock-bulk-action-bar')).toBeNull();
-    fireEvent.click(document.getElementById('stock-overview-low-filter')!);
+    fireEvent.click(document.getElementById('stock-overview-filter-attention')!);
     expect(document.getElementById('stock-bulk-action-bar')).toBeNull();
   });
 
@@ -270,7 +272,7 @@ describe('StockOverview product labels', () => {
     const hidden = product(PRODUCT_B, 'PoE injector', 'FTS-00065', 3);
     const alsoOut = { ...product(PRODUCT_C, 'Patch panel', 'FTS-00066', 0), any_out: true };
     render(<StockOverview initialProducts={[out, hidden, alsoOut] as never} />);
-    fireEvent.click(document.getElementById('stock-overview-low-filter')!);
+    fireEvent.click(document.getElementById('stock-overview-filter-attention')!);
     fireEvent.click(document.getElementById(`stock-select-${PRODUCT_A}`)!);
     fireEvent.click(document.getElementById(`stock-select-${PRODUCT_C}`)!, { shiftKey: true });
     fireEvent.click(document.getElementById('stock-bulk-action-bar-print-labels')!);

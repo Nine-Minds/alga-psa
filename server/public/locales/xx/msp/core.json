@@ -488,7 +488,9 @@
     "collapseSection": "⟦Ƈȯŀŀȧƥşḗ {{section}}⟧",
     "expandSection": "⟦Ḗẋƥȧƞḓ {{section}}⟧",
     "appLogoAlt": "⟦{{appName}} ŀȯɠȯ⟧",
-    "poweredBy": "⟦Ƥȯẇḗřḗḓ ƀẏ⟧"
+    "poweredBy": "⟦Ƥȯẇḗřḗḓ ƀẏ⟧",
+    "version": "⟦Ṽḗřşīȯƞ {{version}}⟧",
+    "poweredByVersion": "⟦Ƥȯẇḗřḗḓ ƀẏ ȦŀɠȧƤŞȦ ṽ{{version}}⟧"
   },
   "settings": {
     "sections": {
@@ -632,8 +634,10 @@
       "dashboard": "⟦Ḓȧşħƀȯȧřḓ⟧",
       "home": "⟦Ħȯḿḗ⟧"
     },
-    "tenantBadge": {
-      "ariaLabel": "⟦Ȧƈŧīṽḗ ŧḗƞȧƞŧ {{tenant}}⟧"
+    "tenantId": {
+      "label": "⟦Ŧḗƞȧƞŧ ĪḒ⟧",
+      "copyAriaLabel": "⟦Ƈȯƥẏ ŧḗƞȧƞŧ ĪḒ⟧",
+      "copied": "⟦Ƈȯƥīḗḓ⟧"
     },
     "themeToggle": {
       "ariaLabel": "⟦Ŧħḗḿḗ ŧȯɠɠŀḗ⟧",
@@ -731,7 +735,8 @@
       "opportunity": "⟦Ƞḗẇ ȯƥƥȯřŧŭƞīŧẏ⟧",
       "project": "⟦Ȧḓḓ ƞḗẇ ƥřȯĵḗƈŧ⟧",
       "service": "⟦Ȧḓḓ ƞḗẇ şḗřṽīƈḗ⟧"
-    }
+    },
+    "contactFallbackName": "⟦Ƈȯƞŧȧƈŧ⟧"
   },
   "rightSidebar": {
     "title": "⟦Ƈħȧŧ⟧",
@@ -760,6 +765,7 @@
     "emptyBroadenQuery": "⟦Ŧřẏ ȧ ƀřȯȧḓḗř ʠŭḗřẏ.⟧",
     "emptyRemoveFilter": "⟦Ŧřẏ řḗḿȯṽīƞɠ ŧħḗ ŧẏƥḗ ƒīŀŧḗř.⟧",
     "error": "⟦Şḗȧřƈħ ƒȧīŀḗḓ. Ŧřẏ ȧɠȧīƞ.⟧",
+    "unnamedRequest": "⟦Ŭƞƞȧḿḗḓ řḗʠŭḗşŧ⟧",
     "filters": {
       "all": "⟦Ȧŀŀ⟧",
       "client": "⟦Ƈŀīḗƞŧş⟧",
@@ -907,7 +913,7 @@
       "openContact": "⟦Ȯƥḗƞ ƈȯƞŧȧƈŧ⟧",
       "openClient": "⟦Ȯƥḗƞ ƈŀīḗƞŧ⟧",
       "newTicket": "⟦Ƞḗẇ ŧīƈķḗŧ⟧",
-      "createContact": "⟦Ƈřḗȧŧḗ ƈȯƞŧȧƈŧ⟧",
+      "createContact": "⟦Ƞḗẇ ƈȯƞŧȧƈŧ⟧",
       "dismiss": "⟦Ḓīşḿīşş⟧",
       "answer": "⟦Ȧƞşẇḗř⟧",
       "answerFailed": "⟦Ŧħḗ ƤƁẊ ƈȯŭŀḓ ƞȯŧ ȧƞşẇḗř ŧħḗ ƈȧŀŀ⟧",

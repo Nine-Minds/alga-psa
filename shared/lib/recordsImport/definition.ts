@@ -24,8 +24,10 @@ export interface RecordsImportRowImporter {
 /** Everything the engine needs to know about one kind of record. */
 export interface RecordsImportDefinition {
   recordType: string;
-  /** Permission resource. Importing takes `create`, and `update` too when existing records are updated. */
+  /** Permission resource. Importing takes `importAction` on it, and `update` too when existing records are updated. */
   resource: string;
+  /** `create` unless set. For records without a permission of their own, such as project tasks, which take `project:update`. */
+  importAction?: 'create' | 'update';
   /** Table the records live in, stored with each outcome. */
   targetEntityType: string;
   fields: RecordsImportFields;

@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { ITimeSheetComment, TimeSheetStatus } from '@alga-psa/types';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 
 interface TimeSheetCommentsProps {
@@ -100,17 +101,26 @@ export function TimeSheetComments({
                     className={timeSheetStatus === 'CHANGES_REQUESTED' ? 
                         'border-orange-200 focus:border-orange-500' : ''}
                 />
-                <Button
-                    id="add-comment-button"
-                    onClick={handleAddComment}
-                    disabled={isAddingComment}
-                    className={`mt-2 ${timeSheetStatus === 'CHANGES_REQUESTED' ? 
-                        'bg-orange-500 hover:bg-orange-600' : ''}`}
-                >
-                    {isAddingComment ? t('common.actions.adding', { defaultValue: 'Adding...' }) : 
-                        timeSheetStatus === 'CHANGES_REQUESTED' ? 
-                        t('comments.respondToChanges', { defaultValue: 'Respond to changes' }) : t('common.actions.addComment', { defaultValue: 'Add comment' })}
-                </Button>
+                {timeSheetStatus === 'CHANGES_REQUESTED' ? (
+                    <Button
+                        id="add-comment-button"
+                        onClick={handleAddComment}
+                        disabled={isAddingComment}
+                        className="mt-2 bg-orange-500 hover:bg-orange-600"
+                    >
+                        {isAddingComment
+                            ? t('common.actions.adding', { defaultValue: 'Adding...' })
+                            : t('comments.respondToChanges', { defaultValue: 'Respond to changes' })}
+                    </Button>
+                ) : (
+                    <CreateButton
+                        id="add-comment-button"
+                        onClick={handleAddComment}
+                        busy={isAddingComment}
+                        className="mt-2"
+                        label={t('common.actions.addComment', { defaultValue: 'Add comment' })}
+                    />
+                )}
             </div>
         </div>
     );

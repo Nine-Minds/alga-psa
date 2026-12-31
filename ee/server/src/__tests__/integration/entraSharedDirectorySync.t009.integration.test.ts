@@ -49,6 +49,7 @@ import {
   ENTRA_OWNERSHIP_CONFLICT_REASON,
   ENTRA_OWNERSHIP_RESOLVED_ACTION,
   clearResolvedEntraOwnershipConflictsWithDb,
+  listOpenEntraReconciliationQueue,
   queueEntraOwnershipConflictWithDb,
 } from '@ee/lib/integrations/entra/reconciliationQueueService';
 import type {
@@ -392,6 +393,19 @@ describe('Entra shared directory sync planning & overlap hold (S6 — T009, F021
 
     const overlapSnapshot = buildSnapshot(managedTenantId, entraTenantId, [aliceUser, bobUser], {
       requestedGroupIds: ['grp-overlap'],
+      groups: {
+        status: 'known',
+        pages: 1,
+        groups: [
+          {
+            id: 'grp-overlap',
+            displayName: 'Beta Overlap Group',
+            securityEnabled: true,
+            groupTypes: [],
+            kind: 'security',
+          },
+        ],
+      },
       groupMemberships: {
         'grp-overlap': {
           status: 'known',
@@ -427,6 +441,40 @@ describe('Entra shared directory sync planning & overlap hold (S6 — T009, F021
     expect(needsDecisionBucket?.samples[0]).toMatchObject({
       entraObjectId: 'obj-alice',
       reason: 'ownership_conflict',
+    });
+
+    // S15 (F041): Grouped directory preview exposes both clients with readable names,
+    // competing client names, group display names, and prior owner without writing anything.
+    expect(preflightA.directoryPreview.isSharedDirectory).toBe(true);
+    expect(preflightA.directoryPreview.clients.map((c) => c.clientName)).toEqual([
+      'Client Alpha',
+      'Client Beta',
+    ]);
+    const betaPreviewGroup = preflightA.directoryPreview.clients.find((c) => c.clientId === clientB);
+    expect(betaPreviewGroup?.joins.count).toBe(1);
+    expect(betaPreviewGroup?.joins.samples[0]).toMatchObject({
+      entraObjectId: 'obj-bob',
+      action: 'create',
+    });
+    expect(preflightA.directoryPreview.ownershipConflicts.count).toBe(1);
+    expect(preflightA.directoryPreview.ownershipConflicts.samples[0]).toMatchObject({
+      entraObjectId: 'obj-alice',
+      priorOwnerClientId: clientA,
+      priorOwnerClientName: 'Client Alpha',
+      competingOwners: expect.arrayContaining([
+        expect.objectContaining({
+          clientId: clientA,
+          clientName: 'Client Alpha',
+          matchedCriteria: expect.objectContaining({ mailDomains: ['shared.test'] }),
+        }),
+        expect.objectContaining({
+          clientId: clientB,
+          clientName: 'Client Beta',
+          matchedCriteria: expect.objectContaining({
+            groups: [{ id: 'grp-overlap', displayName: 'Beta Overlap Group' }],
+          }),
+        }),
+      ]),
     });
 
     // Compare DB state BEFORE and AFTER preview — ZERO domain/queue writes!
@@ -505,6 +553,35 @@ describe('Entra shared directory sync planning & overlap hold (S6 — T009, F021
       .map((o) => o.clientId)
       .sort();
     expect(competingClientIds).toEqual([clientA, clientB].sort());
+
+    // S15 (F042): Read-side queue reader enriches conflict rows with readable directory name,
+    // prior owner client name, competing client names, and group display names.
+    const enrichedOpenQueue = await listOpenEntraReconciliationQueue(tenantId, 50);
+    expect(enrichedOpenQueue).toHaveLength(1);
+    expect(enrichedOpenQueue[0]).toMatchObject({
+      queueItemId: queueAfterOverlap[0].queue_item_id,
+      reason: ENTRA_OWNERSHIP_CONFLICT_REASON,
+      directoryDisplayName: 'Shared Corp T009',
+      priorOwner: {
+        clientId: clientA,
+        clientName: 'Client Alpha',
+        isActive: true,
+      },
+      competingOwners: expect.arrayContaining([
+        expect.objectContaining({
+          clientId: clientA,
+          clientName: 'Client Alpha',
+          matchedCriteria: expect.objectContaining({ mailDomains: ['shared.test'] }),
+        }),
+        expect.objectContaining({
+          clientId: clientB,
+          clientName: 'Client Beta',
+          matchedCriteria: expect.objectContaining({
+            groups: [{ id: 'grp-overlap', displayName: 'Beta Overlap Group' }],
+          }),
+        }),
+      ]),
+    });
 
     // -------------------------------------------------------------------------
     // 3. Incomplete snapshot (missing page & unknown group read): defers with
@@ -588,6 +665,7 @@ describe('Entra shared directory sync planning & overlap hold (S6 — T009, F021
       reason: ENTRA_OWNERSHIP_CONFLICT_REASON,
       resolvedOutcome: 'owned',
     });
+    expect(await listOpenEntraReconciliationQueue(tenantId, 50)).toEqual([]);
 
     // Alice converged cleanly as same_owner in clientA and Bob in clientB.
     expect(resolvedRun.resultsByClient[clientA].counters).toMatchObject({

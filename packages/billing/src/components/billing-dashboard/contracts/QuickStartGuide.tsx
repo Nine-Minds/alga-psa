@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import {
   Coins,
@@ -12,8 +13,7 @@ import {
   Activity,
   CheckCircle,
   PlayCircle,
-  X,
-  ChevronRight
+  X
 } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -236,15 +236,12 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
         {/* Action Button */}
         {onCreateContract && (
           <div className="mt-6 pt-4 border-t border-blue-200">
-            <Button
+            <CreateButton
               id="quickstart-create-contract"
               onClick={onCreateContract}
               className="w-full bg-blue-600 hover:bg-blue-700"
-            >
-              <FileText className="h-4 w-4 mr-2" />
-              {t('quickStart.actions.createFirstContract', { defaultValue: 'Create your first contract' })}
-              <ChevronRight className="h-4 w-4 ml-2" />
-            </Button>
+              label={t('contractsList.actions.createContract', { defaultValue: 'New contract' })}
+            />
           </div>
         )}
       </div>

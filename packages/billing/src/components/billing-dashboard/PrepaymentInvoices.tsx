@@ -129,7 +129,6 @@ const PrepaymentInvoices: React.FC<PrepaymentInvoicesProps> = ({ onGenerateSucce
               value={amount}
               onChange={setAmount}
               currencyCode={currencyCode}
-              placeholder={t('prepayment.placeholders.amount', { defaultValue: 'Enter amount' })}
               className="w-full"
             />
           </div>

@@ -57,8 +57,8 @@ function isReturnedActionError(value: unknown): value is { actionError: string }
   return isActionMessageError(value) || isActionPermissionError(value);
 }
 
-function mappingName(mapping: IProjectStatusMapping): string {
-  return mapping.custom_name || mapping.status_name || mapping.name || 'Unnamed status';
+function mappingName(mapping: IProjectStatusMapping, unnamed: string): string {
+  return mapping.custom_name || mapping.status_name || mapping.name || unnamed;
 }
 
 function omitKey<T>(source: Record<string, T>, key: string): Record<string, T> {
@@ -72,6 +72,7 @@ export const ProjectTaskStatusSettings = forwardRef<
   ProjectTaskStatusSettingsProps
 >(function ProjectTaskStatusSettings({ projectId, initialPhaseId, onPendingChangesChange }, ref) {
   const { t } = useTranslation(['features/projects', 'common']);
+  const unnamedStatus = t('settings.statuses.unnamed', 'Unnamed status');
   const [defaultStatuses, setDefaultStatuses] = useState<IProjectStatusMapping[]>([]);
   const [phaseStatuses, setPhaseStatuses] = useState<IProjectStatusMapping[]>([]);
   const [phases, setPhases] = useState<IProjectPhase[]>([]);
@@ -179,10 +180,10 @@ export const ProjectTaskStatusSettings = forwardRef<
   const items = useMemo(
     () => statuses.map((status) => ({
       id: status.project_status_mapping_id,
-      name: mappingName(status),
+      name: mappingName(status, unnamedStatus),
       isClosed: Boolean(status.is_closed),
     })),
-    [statuses]
+    [statuses, unnamedStatus]
   );
 
   const usedStatusIds = useMemo(
@@ -543,7 +544,7 @@ export const ProjectTaskStatusSettings = forwardRef<
           .filter((status) => status.project_status_mapping_id !== deleteRequest?.id)
           .map((status) => ({
             id: status.project_status_mapping_id,
-            name: mappingName(status),
+            name: mappingName(status, unnamedStatus),
             isClosed: Boolean(status.is_closed),
           }))}
         isDeleting={isMutating}

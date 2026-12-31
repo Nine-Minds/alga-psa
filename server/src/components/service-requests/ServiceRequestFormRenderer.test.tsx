@@ -62,7 +62,7 @@ describe('ServiceRequestFormRenderer input types', () => {
 
     expect(screen.getByRole('textbox', { name: 'Full name *' })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Summary' })).toBeInTheDocument();
-    expect(screen.getByRole('spinbutton', { name: 'Quantity' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Quantity' })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Contact email' })).toHaveAttribute('type', 'email');
     expect(screen.getByRole('textbox', { name: 'Mobile' })).toHaveAttribute('type', 'tel');
     expect(screen.getByRole('textbox', { name: 'Documentation' })).toHaveAttribute('type', 'url');

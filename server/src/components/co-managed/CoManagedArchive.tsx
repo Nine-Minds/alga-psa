@@ -12,7 +12,7 @@ import { Card, CardContent } from '@alga-psa/ui/components/Card';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { getCoManagedArchive, listCoManagedArchiveSummaries } from '@/lib/actions/coManagedArchiveActions';
@@ -115,12 +115,12 @@ export default function CoManagedArchive() {
   const clientName = (name: string | null) => name ?? t('archive.unknownClient', { defaultValue: 'Unnamed client' });
 
   const columns: ColumnDefinition<CoManagedArchiveSummary>[] = [
-    { title: t('archive.columns.client', { defaultValue: 'Client' }), dataIndex: 'clientName', id: 'client',
+    { title: t('archive.columns.client', { defaultValue: 'Client' }), dataIndex: 'clientName', kind: 'name', id: 'client',
       render: (_v, row) => <span className="font-semibold text-[rgb(var(--color-text-900))]">{clientName(row.clientName)}</span> },
-    { title: t('archive.columns.sealed', { defaultValue: 'Archived' }), dataIndex: 'sealedAt', id: 'sealed', width: '12rem', render: (_v, row) => date(row.sealedAt) },
-    { title: t('archive.columns.evidence', { defaultValue: 'Records' }), dataIndex: 'evidenceCount', id: 'evidence', width: '8rem' },
-    { title: t('archive.columns.files', { defaultValue: 'Files' }), dataIndex: 'fileCount', id: 'files', width: '8rem' },
-    { title: t('archive.columns.actions', { defaultValue: 'Actions' }), dataIndex: 'operationId', id: 'actions', sortable: false, width: '9rem',
+    { title: t('archive.columns.sealed', { defaultValue: 'Archived' }), dataIndex: 'sealedAt', kind: 'date', keep: 1, id: 'sealed', render: (_v, row) => date(row.sealedAt) },
+    { title: t('archive.columns.evidence', { defaultValue: 'Records' }), dataIndex: 'evidenceCount', kind: 'number', keep: 2, id: 'evidence' },
+    { title: t('archive.columns.files', { defaultValue: 'Files' }), dataIndex: 'fileCount', kind: 'number', keep: 3, id: 'files' },
+    { title: t('archive.columns.actions', { defaultValue: 'Actions' }), dataIndex: 'operationId', kind: 'actions', id: 'actions', sortable: false,
       render: (_v, row) => <Button id={`co-managed-archive-open-${row.operationId}`} variant="outline" size="xs"
         disabled={opening !== null} aria-busy={opening === row.operationId}
         onClick={(event) => { event.stopPropagation(); openRecord(row.operationId); }}>
@@ -153,7 +153,7 @@ export default function CoManagedArchive() {
         <div aria-hidden className="space-y-2"><div className="h-8 w-64 animate-pulse rounded bg-[rgb(var(--color-border-200))]" />
           <div className="h-4 w-80 animate-pulse rounded bg-[rgb(var(--color-border-100))]" /></div>
       </div>
-    : <PageHeader
+    : <ListPageHeading
         back={back}
         title={recordName ?? t('archive.title', { defaultValue: 'Co-managed archive' })}
         crumb={recordName}
@@ -236,17 +236,17 @@ export default function CoManagedArchive() {
     </>}
   </div>;
 
-  return <div id="co-managed-archive" className="min-w-0 space-y-5">
+  return <ListPage id="co-managed-archive">
     {header}
     {!items ? loading(t('archive.loading', { defaultValue: 'Loading archives…' }))
     : items.length ? <div className={opening ? 'pointer-events-none opacity-60 transition-opacity' : 'transition-opacity'} aria-busy={opening !== null}>
         <DataTable id="co-managed-archives" data={items} columns={columns} pagination={false}
           onRowClick={(row) => { if (!opening) openRecord(row.operationId); }} />
-        {nextPage !== null && <Button id="co-managed-archive-list-more" className="mt-3" variant="outline" disabled={listLoading} onClick={() => void loadList(nextPage)}>
+        {nextPage !== null && <Button id="co-managed-archive-list-more" className="mt-block" variant="outline" disabled={listLoading} onClick={() => void loadList(nextPage)}>
           {listLoading ? t('archive.loadingMore', { defaultValue: 'Loading…' }) : t('archive.more', { defaultValue: 'Load more' })}</Button>}
       </div>
     : <Card id="co-managed-archive-empty"><EmptyState icon={<Archive className="h-6 w-6" />}
         title={t('archive.emptyTitle', { defaultValue: 'No archives yet' })}
         description={t('archive.empty', { defaultValue: 'No archives yet. One is created when a relationship ends.' })} /></Card>}
-  </div>;
+  </ListPage>;
 }

@@ -147,3 +147,16 @@ describe('SmartSearchResults run scope', () => {
     expect(hydrateRows).toHaveBeenCalledWith({ id: 'a' }, ['x']);
   });
 });
+
+describe('SmartSearchResults errors', () => {
+  it.each([
+    ['INTERNAL_ERROR', 'Smart search failed to start', 'Smart search failed'],
+    ['STREAM_ENDED_EARLY', null, 'The search ended before everything was scored'],
+    ['STREAM_INTERRUPTED', null, 'The connection closed before the search finished'],
+    ['FORBIDDEN', 'You cannot search tickets', 'You cannot search tickets'],
+  ])('explains %s', (code, message, text) => {
+    harness.state = doneState('a', { status: 'error', error: { code, message } });
+    const { getByText } = render(element({ id: 'a' }));
+    expect(getByText(text)).toBeTruthy();
+  });
+});

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 let thrown: unknown;
 
 vi.mock('@alga-psa/auth', () => ({
+  getApiKeyUserOverride: () => undefined,
   withAuth: (fn: any) => (...args: any[]) => fn({ user_id: 'u1' }, { tenant: 'tenant_1' }, ...args),
   hasPermission: vi.fn(async () => true),
 }));
@@ -10,7 +11,11 @@ vi.mock('@alga-psa/auth', () => ({
 vi.mock('@alga-psa/db', () => {
   const q: any = {};
   q.where = () => q;
+  q.whereIn = () => q;
+  q.orderBy = () => q;
+  q.select = async () => [];
   q.first = async () => ({
+    client_id: 'client_1',
     asset_type: 'workstation',
     name: 'dt-1',
     rmm_provider: 'datto',
@@ -24,6 +29,12 @@ vi.mock('@alga-psa/db', () => {
     tenantDb: () => ({ table: () => q }),
   };
 });
+
+// The record decision runs for real; these two stand in for the stored subject facts and bundle rows.
+vi.mock('@alga-psa/authorization/subject/resolver', async () => ({
+  resolveAuthorizationSubject: (await import('../../../../../../../server/test-utils/authorizationSubjectFixture')).resolveFixtureAuthorizationSubject,
+}));
+vi.mock('@alga-psa/authorization/bundles/service', () => ({ resolveBundleNarrowingRulesForEvaluation: vi.fn(async () => []) }));
 
 vi.mock('@alga-psa/integrations/lib/rmm/assetDeviceActions', () => ({
   resolveRmmAssetDeviceActions: vi.fn(async () => ({

@@ -449,7 +449,12 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
           {/* Display View */}
           <div className="flex flex-col w-full min-w-0">
             <div className="flex items-start justify-between gap-2">
-              <span className="text-lg font-bold text-gray-900 dark:text-gray-100 min-w-0 break-words">{phase.phase_name}</span>
+              <span
+                className="text-lg font-bold text-gray-900 dark:text-gray-100 min-w-0 break-words line-clamp-3"
+                title={phase.phase_name}
+              >
+                {phase.phase_name}
+              </span>
               <div className="flex shrink-0 items-center gap-1.5">
                 {isBillingView && billingBadge && (
                   <Tooltip content={billingBadge.overdue ? (

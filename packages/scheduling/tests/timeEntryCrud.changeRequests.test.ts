@@ -41,6 +41,7 @@ vi.mock('@alga-psa/auth', () => ({
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: createTenantKnexMock,
+  withTransaction: (knex: any, callback: (trx: any) => unknown) => knex.transaction(callback),
   resolveUserTimeZone: (...args: any[]) => resolveUserTimeZoneMock(...args),
   computeWorkDateFields: (...args: any[]) => computeWorkDateFieldsMock(...args),
   truncateToMinute: (value: string | Date) =>

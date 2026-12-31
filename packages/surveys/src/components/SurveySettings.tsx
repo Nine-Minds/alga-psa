@@ -206,7 +206,7 @@ const SurveySettings = (): React.JSX.Element => {
         onTabChange={handleTabChange}
         tabStyles={{
           root: 'w-full',
-          list: 'overflow-x-auto pb-2',
+          list: 'pb-2',
           trigger: 'whitespace-nowrap',
           content: 'pt-4',
         }}

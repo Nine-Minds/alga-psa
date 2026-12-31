@@ -12,6 +12,7 @@ import { IWorkItem, IExtendedWorkItem, WorkItemWithStatus, WorkItemType } from '
 import { ITimePeriodView } from '@alga-psa/types';
 import { searchPickerWorkItems, createWorkItem, getWorkItemPickerOptions } from '@alga-psa/scheduling/actions';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -308,14 +309,13 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
       <div className="flex-none bg-white pb-4 overflow-visible">
         <div className="flex justify-between items-center mb-4">
           {!offered.canCreateAdHoc ? null : !showAdHocForm ? (
-            <Button
+            <CreateButton
               onClick={() => setShowAdHocForm(true)}
               variant="outline"
               className="text-sm"
               id="create-adhoc-entry-btn"
-            >
-              {t('workItemPicker.actions.createAdHocEntry', { defaultValue: 'Create ad-hoc entry' })}
-            </Button>
+              label={t('workItemPicker.actions.createAdHocEntry', { defaultValue: 'Add ad-hoc entry' })}
+            />
           ) : (
             <div className="flex items-center gap-2">
               <div className="flex flex-col gap-2 w-full">

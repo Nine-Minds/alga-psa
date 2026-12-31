@@ -243,6 +243,7 @@
     "subtitle": "Bestuur die funksievlak van hierdie toestel wat u self huisves.",
     "notSelfHost": {
       "title": "Lisensie",
+      "sectionDescription": "Die lisensie bepaal watter funksies ’n installasie het wat u self huisves.",
       "description": "Lisensiebestuur is slegs beskikbaar vir installasies wat u self huisves."
     },
     "tiers": {
@@ -253,7 +254,6 @@
     },
     "status": {
       "trial": {
-        "eyebrow": "Pro-proeftydperk",
         "title": "U Pro-proeftydperk is aktief",
         "description_one": "U het nog {{count}} dag om al die Pro-funksies te gebruik.",
         "description_other": "U het nog {{count}} dae om al die Pro-funksies te gebruik.",
@@ -263,7 +263,6 @@
         "description_many": "U het nog {{count}} dae om al die Pro-funksies te gebruik."
       },
       "licensed": {
-        "eyebrow": "Betaalde lisensie",
         "title": "{{tier}} is aktief",
         "description": "U betaalde lisensie is op hierdie toestel aktief.",
         "descriptionWithExpiry": "U lisensie is tot en met {{date}} aktief.",
@@ -274,31 +273,26 @@
         "descriptionPaymentFailedEnded": "U Pro-intekening het weens ’n mislukte betaling geëindig. Pro bly tot en met {{date}} aktief."
       },
       "licenseExpired": {
-        "eyebrow": "Lisensie verg aandag",
         "title": "U lisensie het verval",
         "description": "Die toestel gebruik die Essentials-funksies totdat u ’n nuwe lisensiesleutel of opeisingskode aktiveer.",
         "badge": "Verval"
       },
       "licenseWrongTenant": {
-        "eyebrow": "Lisensie verg aandag",
         "title": "Hierdie lisensie is nie hier geldig nie",
         "description": "Die gestoorde lisensie is vir ’n ander huurder as dié van hierdie toestel uitgereik. Aktiveer die regte lisensie om toegang tot die betaalde funksies te kry.",
         "badge": "Verkeerde installasie"
       },
       "trialExpired": {
-        "eyebrow": "Essentials",
         "title": "U gebruik Essentials",
         "description": "U Pro-proeftydperk het geëindig. Essentials bly aktief en bied steeds die kernfunksies van die PSA.",
         "badge": "Essentials aktief"
       },
       "essentials": {
-        "eyebrow": "Essentials",
         "title": "U gebruik Essentials",
         "description": "Essentials is op hierdie toestel aktief. Hou aan om die kernfunksies te gebruik of probeer Pro eenmalig vir 15 dae.",
         "badge": "Essentials aktief"
       },
       "subscriptionLapsed": {
-        "eyebrow": "Intekening beëindig",
         "title": "U gebruik nou die gratis uitgawe",
         "description": "U Pro-intekening het geëindig. U data word behou en die Pro-funksies word weer geaktiveer wanneer u opnuut inteken.",
         "badge": "Gratis uitgawe"
@@ -329,6 +323,7 @@
     },
     "advanced": {
       "summary": "Het u ’n lisensiekode of -sleutel?",
+      "description": "Aktiveer hierdie installasie met ’n opeisingskode, of met ’n lisensiesleutel wanneer dit nie aan die internet gekoppel is nie.",
       "introPrefix": "Voer die aktiveringskode of vanlyn sleutel in wat u van die",
       "introLink": "lisensieportaal",
       "introSuffix": "of van Nine Minds se ondersteuningspan ontvang het.",
@@ -662,7 +657,6 @@
       "client": "Kliënt",
       "empty": "Geen kliënte met gesamentlike IT-bestuur pas by hierdie soektog nie.",
       "loadError": "Die kliënte met gesamentlike IT-bestuur kon nie gelaai word nie.",
-      "search": "Soek kliënte",
       "seats": "Gebruikersplekke",
       "status": "Status",
       "unnamed": "Kliënt",
@@ -870,7 +864,15 @@
       "target": "Rekord",
       "technician": "Tegnikus",
       "unavailable": "Nie meer beskikbaar nie",
-      "userProfile": "Gebruikersprofiel"
+      "userProfile": "Gebruikersprofiel",
+      "fields": {
+        "board_name": "Bordnaam",
+        "description": "Beskrywing",
+        "enable_live_ticket_timer": "Regstreekse tydhouer vir ondersteuningskaartjies",
+        "first_name": "Voornaam",
+        "last_name": "Van",
+        "timezone": "Tydsone"
+      }
     },
     "policy": {
       "access": "Toegang",
@@ -929,7 +931,21 @@
       "viewOnly": "Slegs bekyk",
       "visibility": "Sigbaarheid van ondersteuningskaartjies",
       "whyTitle": "Waarom kan iemand dit nie sien nie?",
-      "readOnly": "U kan hierdie opstelling bekyk, maar nie verander nie."
+      "readOnly": "U kan hierdie opstelling bekyk, maar nie verander nie.",
+      "reasons": {
+        "relationship_not_active": "Die verhouding is nie aktief nie.",
+        "workspace_unavailable": "Een van die werkruimtes is nie beskikbaar nie.",
+        "no_staff_assignment": "Hierdie persoon is nie aan die kliënt toegewys nie.",
+        "no_customer_grant": "Die kliënt het nie hierdie bord gedeel nie.",
+        "grant_dormant_escalation_only": "Die kliënt deel slegs individuele ondersteuningskaartjies wat hulle eskaleer. Bordtoegang is tans sonder uitwerking.",
+        "home_permission_denied": "Hierdie persoon het nie die nodige toestemming vir ondersteuningskaartjies in u werkruimte nie."
+      },
+      "layers": {
+        "lifecycle": "Verhouding",
+        "staff": "Toewysing",
+        "grant": "Toegang deur kliënt verleen",
+        "home": "U toestemmings"
+      }
     },
     "sharedTasks": {
       "link": "Gedeelde take",
@@ -1063,7 +1079,6 @@
       "direction": "Volgorde",
       "asc": "Oplopend",
       "desc": "Aflopend",
-      "search": "Soek ondersteuningskaartjies",
       "loadError": "Die ondersteuningskaartjies kon nie gelaai word nie. Verfris om u huidige toegang na te gaan.",
       "counts_one": "{{count}} ondersteuningskaartjie · {{open}} oop · {{closed}} gesluit",
       "counts_other": "{{count}} ondersteuningskaartjies · {{open}} oop · {{closed}} gesluit",
@@ -1113,7 +1128,11 @@
       "searchPlaceholder": "Soek volgens nommer of titel",
       "mspAlsoAssigned": "MSP ook toegewys",
       "unavailableWorkspace": "Onbeskikbare werkruimte",
-      "reset": "Stel terug"
+      "signals": {
+        "escalatedUnassigned": "Geëskaleer, nie toegewys nie",
+        "awaitingReply": "Wag op u antwoord"
+      },
+      "client": "Kliënt"
     },
     "projects": {
       "assignment": {

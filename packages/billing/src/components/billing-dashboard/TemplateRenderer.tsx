@@ -123,7 +123,7 @@ export function TemplateRenderer({
 
       } catch (err) {
         console.error("Error rendering invoice template:", err);
-        setError('Failed to render template using Wasm.');
+        setError(t('templateRenderer.renderFailed', { defaultValue: 'Failed to render template using Wasm.' }));
         setRenderedHtml(null); // Clear on error
         setRenderedCss(null);
       } finally {

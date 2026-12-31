@@ -97,6 +97,7 @@ const ContactPickerDialog = ({
     {
       title: t('dialogs.contactPicker.columns.name'),
       dataIndex: 'full_name',
+      kind: 'name',
       render: (value, record) => (
         <div className="flex items-center">
           <ContactAvatar
@@ -113,15 +114,21 @@ const ContactPickerDialog = ({
     {
       title: t('dialogs.contactPicker.columns.email'),
       dataIndex: 'email',
+      kind: 'text',
+      keep: 1,
     },
     {
       title: t('dialogs.contactPicker.columns.phone'),
       dataIndex: 'default_phone_number',
+      kind: 'identifier',
+      keep: 2,
       render: (_, record) => getDefaultPhoneNumber(record),
     },
     {
       title: t('dialogs.contactPicker.columns.action'),
       dataIndex: 'contact_name_id',
+      kind: 'actions',
+      keep: 'always',
       render: (_, record) => (
         <Button
           onClick={() => {

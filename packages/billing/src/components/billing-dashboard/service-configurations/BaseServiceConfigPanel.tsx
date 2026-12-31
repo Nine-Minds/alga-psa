@@ -3,7 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Label } from '@alga-psa/ui/components/Label';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { AlertCircle } from 'lucide-react';
 import { IContractLineServiceConfiguration } from '@alga-psa/types';
@@ -63,16 +64,6 @@ export function BaseServiceConfigPanel({
 
     setValidationErrors(errors);
   }, [configuration.custom_rate, configuration.quantity, t]);
-
-  const handleCustomRateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value === '' ? null : Number(e.target.value); // Handle as decimal
-    onConfigurationChange({ custom_rate: value });
-  };
-
-  const handleQuantityChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value === '' ? undefined : Number(e.target.value);
-    onConfigurationChange({ quantity: value });
-  };
 
   const handleTypeChange = (type: 'Fixed' | 'Hourly' | 'Usage' | 'Bucket') => {
     if (onTypeChange) {
@@ -174,18 +165,14 @@ export function BaseServiceConfigPanel({
               <Label htmlFor="service-quantity">
                 {t('serviceConfig.fields.quantity.label', { defaultValue: 'Quantity' })}
               </Label>
-              <Input
+              <NumericInput
                 id="service-quantity"
-                type="number"
-                value={configuration.quantity?.toString() || ''}
-                onChange={handleQuantityChange}
-                placeholder={t('serviceConfig.fields.quantity.placeholder', {
-                  defaultValue: 'Enter quantity',
-                })}
                 disabled={disabled}
-                min={0}
-                step={1}
                 className={validationErrors.quantity ? 'border-red-500' : ''}
+                maxDecimals={0}
+                min={0}
+                value={configuration.quantity}
+                onChange={(quantity) => onConfigurationChange({ quantity })}
               />
               {validationErrors.quantity ? (
                 <p className="text-sm text-red-500 mt-1">{validationErrors.quantity}</p>
@@ -205,25 +192,21 @@ export function BaseServiceConfigPanel({
                 defaultValue: 'Custom rate',
               })}
             </Label>
-            <Input
+            <CurrencyInput
               id="service-custom-rate"
-              type="number"
-              value={configuration.custom_rate == null ? '' : configuration.custom_rate.toString()} // Display as decimal
-              onChange={handleCustomRateChange}
               placeholder={
                 service?.default_rate != null
                   ? t('serviceConfig.fields.customRate.placeholderDefault', {
                       rate: service.default_rate.toFixed(2),
                       defaultValue: 'Default: {{rate}}',
                     })
-                  : t('serviceConfig.fields.customRate.placeholder', {
-                      defaultValue: 'Enter rate',
-                    })
+                  : undefined
               } // Display default as decimal
               disabled={disabled}
-              min={0}
-              step={0.01}
               className={validationErrors.custom_rate ? 'border-red-500' : ''}
+              min={0}
+              value={configuration.custom_rate}
+              onChange={(rate) => onConfigurationChange({ custom_rate: rate ?? null })}
             />
             {validationErrors.custom_rate ? (
               <p className="text-sm text-red-500 mt-1">{validationErrors.custom_rate}</p>

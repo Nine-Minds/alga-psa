@@ -145,6 +145,7 @@ export interface QboInvoice {
   ApplyTaxAfterDiscount?: boolean;
   TxnTaxDetail?: QboTxnTaxDetail; // Maps from Alga tax details
   BillEmail?: QboEmailAddr; // Maps from Alga Client billing_email
+  BillEmailCc?: QboEmailAddr; // Invoice copy recipients, comma-separated in one Address
   BillAddr?: QboAddress; // Maps from Alga Client address
   ShipAddr?: QboAddress; // Maps from Alga Client address (if different)
   SalesTermRef?: QboRef; // Maps from Alga Client payment_terms via lookup

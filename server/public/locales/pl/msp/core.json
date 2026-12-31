@@ -137,7 +137,9 @@
     "collapseSection": "Zwiń {{section}}",
     "expandSection": "Rozwiń {{section}}",
     "appLogoAlt": "Logo {{appName}}",
-    "poweredBy": "Obsługiwane przez"
+    "poweredBy": "Obsługiwane przez",
+    "version": "Wersja {{version}}",
+    "poweredByVersion": "Obsługiwane przez AlgaPSA v{{version}}"
   },
   "settings": {
     "sections": {
@@ -276,8 +278,10 @@
       "dashboard": "Panel",
       "home": "Strona główna"
     },
-    "tenantBadge": {
-      "ariaLabel": "Aktywny tenant {{tenant}}"
+    "tenantId": {
+      "label": "Identyfikator organizacji",
+      "copyAriaLabel": "Kopiuj identyfikator organizacji",
+      "copied": "Skopiowano"
     },
     "themeToggle": {
       "ariaLabel": "Przelacz motyw",
@@ -380,7 +384,8 @@
       "opportunity": "Nowa możliwość",
       "project": "Dodaj nowy projekt",
       "service": "Dodaj nową usługę"
-    }
+    },
+    "contactFallbackName": "Kontakt"
   },
   "rightSidebar": {
     "title": "Czat",
@@ -409,6 +414,7 @@
     "emptyBroadenQuery": "Spróbuj użyć bardziej ogólnego zapytania.",
     "emptyRemoveFilter": "Spróbuj usunąć filtr typu.",
     "error": "Wyszukiwanie nie powiodło się. Spróbuj ponownie.",
+    "unnamedRequest": "Zgłoszenie bez nazwy",
     "filters": {
       "all": "Wszystko",
       "client": "Klienci",
@@ -907,7 +913,7 @@
       "openContact": "Otwórz kontakt",
       "openClient": "Otwórz klienta",
       "newTicket": "Nowe zgłoszenie",
-      "createContact": "Utwórz kontakt",
+      "createContact": "Nowy kontakt",
       "dismiss": "Zamknij",
       "answer": "Odbierz",
       "answerFailed": "Centrala nie mogła odebrać połączenia",

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
-import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ClientLifecycleStatus, IOpportunityListItem } from '@alga-psa/types';
@@ -73,9 +73,7 @@ export function ClientOpportunitiesTab({
   return (
     <div id={`client-opportunities-tab-${clientId}`}>
       <div className="mb-3 flex justify-end">
-        <Button id="client-opportunities-new" size="sm" onClick={() => setCreateOpen(true)}>
-          {t('opportunities.new', 'New opportunity')}
-        </Button>
+        <CreateButton id="client-opportunities-new" size="sm" onClick={() => setCreateOpen(true)} label={t('opportunities.add', 'Add opportunity')} />
       </div>
       {loaded && items.length === 0 ? (
         <EmptyState

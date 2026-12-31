@@ -38,8 +38,19 @@ vi.mock('next-auth/react', () => ({
   useSession: () => ({ data: { user: { id: 'user-1' } } }),
 }));
 
+const warningToast = vi.hoisted(() => vi.fn());
+const served = vi.hoisted(() => ({ enabled: false }));
+
+vi.mock('@alga-psa/ui/hooks/useCapability', () => ({
+  useCapability: () => ({ enabled: served.enabled, admitted: false, resolved: true }),
+}));
+
+vi.mock('../../../actions/ticketConversationActions', () => ({
+  listTicketConversations: vi.fn().mockResolvedValue([]),
+}));
+
 vi.mock('react-hot-toast', () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
+  toast: Object.assign(warningToast, { success: vi.fn(), error: vi.fn() }),
 }));
 
 vi.mock('@alga-psa/core', () => ({
@@ -170,6 +181,10 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   }),
   useTranslation: () => ({
     t: (_key: string, fallback?: string | Record<string, unknown>) => {
+      if (_key === 'navigator.openEmailWarning' && typeof fallback === 'object') {
+        const count = fallback.count;
+        return count === 1 ? '1 email conversation is still open.' : `${count} email conversations are still open.`;
+      }
       if (fallback && typeof fallback === 'object') {
         fallback = typeof fallback.defaultValue === 'string' ? fallback.defaultValue : undefined;
       }
@@ -389,6 +404,8 @@ describe('TicketDetails edit-to-resolution close prompt', () => {
 
   afterEach(() => {
     cleanup();
+    served.enabled = false;
+    vi.unstubAllGlobals();
     consoleErrorSpy.mockClear();
     consoleLogSpy.mockClear();
   });
@@ -431,6 +448,37 @@ describe('TicketDetails edit-to-resolution close prompt', () => {
       expect(document.getElementById('ticket-details-resolution-close-prompt')).toBeNull();
     });
   });
+
+  it.each(['one', 'many', 'zero', 'failed', 'unresolved', 'unserved'])(
+    'closes with a nonblocking dialog warning lookup (%s)',
+    async (scenario) => {
+      served.enabled = scenario !== 'unserved';
+      const fetchCount = vi.fn(async () => {
+        if (scenario === 'failed') throw new Error('lookup failed');
+        if (scenario === 'unresolved') return new Promise<Response>(() => {});
+        return Response.json({ count: scenario === 'one' ? 1 : scenario === 'many' ? 2 : 0 });
+      });
+      vi.stubGlobal('fetch', fetchCount);
+      renderDetails();
+      expect(fetchCount).not.toHaveBeenCalled();
+      await flagCommentAsResolution();
+      const confirm = await waitFor(() => {
+        const button = document.getElementById('ticket-details-resolution-close-prompt-confirm');
+        if (!button) throw new Error('close prompt confirm not rendered');
+        return button;
+      });
+      if (scenario === 'one' || scenario === 'many') {
+        const message = scenario === 'one' ? '1 email conversation is still open.' : '2 email conversations are still open.';
+        expect(await screen.findByText(message)).toBeVisible();
+      } else {
+        expect(screen.queryByText(/email conversations? .*still open/)).toBeNull();
+      }
+      fireEvent.click(confirm);
+      await waitFor(() => expect(updateTicketMock).toHaveBeenCalledWith('ticket-1', { status_id: 'status-closed' }));
+      expect(fetchCount).toHaveBeenCalledTimes(scenario === 'unserved' ? 0 : 1);
+      expect(warningToast).not.toHaveBeenCalled();
+    },
+  );
 
   it('leaves the status untouched when the close is declined', async () => {
     renderDetails();

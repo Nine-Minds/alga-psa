@@ -4,11 +4,11 @@
 import React, { useState } from 'react';
 import { ActivityFilters, ScheduleActivity, ActivityType } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { ScheduleCard } from './ActivityCard';
 import { createAdHocActivity } from '@alga-psa/user-activities/actions';
-import { Plus } from 'lucide-react';
 import { useActivityDrawer } from './ActivityDrawerProvider';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useActivitySectionFeed } from '../hooks/useActivitySectionFeed';
@@ -85,16 +85,14 @@ export function ScheduleSection({ limit = 5, onViewAll, noCard = false, filters,
         className="h-9 max-w-sm text-sm"
         disabled={isAddingAdHoc}
       />
-      <Button
+      <CreateButton
         id="schedule-add-adhoc-button"
         variant="default"
         size="sm"
         onClick={() => void handleAddAdHoc()}
         disabled={isAddingAdHoc || adHocTitle.trim().length === 0}
-      >
-        <Plus className="h-4 w-4 mr-1" />
-        {t('table.adHoc.addButton', { defaultValue: 'Add' })}
-      </Button>
+        label={t('table.adHoc.addButton', { defaultValue: 'Add activity' })}
+      />
     </div>
   );
 

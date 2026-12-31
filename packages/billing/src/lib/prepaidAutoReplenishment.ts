@@ -2,7 +2,7 @@ import type { Knex } from 'knex';
 import { SharedNumberingService } from '@alga-psa/shared/services/numberingService';
 import { tenantDb, resolveTenantToday } from '@alga-psa/db';
 import { createPrepaymentInvoiceInternal } from '../actions/creditActions';
-import { createHourBlockPurchaseInvoiceInternal } from '../actions/hourBlockActions';
+import { createHourBlockPurchaseInvoiceInternal } from '../services/hourBlockPurchaseInvoice';
 import { createPrepaidBlockFollowOnInvoice } from '../services/prepaidBlockFollowOnInvoice';
 
 export type PrepaidReplenishmentSubject = 'credit' | 'bucket' | 'prepaid_block';

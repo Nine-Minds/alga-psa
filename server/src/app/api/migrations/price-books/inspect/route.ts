@@ -11,6 +11,8 @@ import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { hasPermission } from '@alga-psa/auth';
 import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBookFlag';
 import { MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/marketplaceFlag';
+import { csvReadFailure } from '@alga-psa/jobs/lib/migrations/migrationUploadErrors';
+import { readCsvFormatHeader } from '@/lib/migrations/csvFormatHeader';
 import { MAX_PRICE_BOOK_UPLOAD_BYTES } from '@/lib/migrations/priceBookUploadLimits';
 
 export const runtime = 'nodejs';
@@ -38,6 +40,13 @@ export async function POST(request: Request) {
   const name = encodedName ? decodeURIComponent(encodedName) : '';
   if (!request.body || !name || !/\.(csv|xlsx)$/i.test(name)) return NextResponse.json({ error: 'AMP_SPREADSHEET_INVALID' }, { status: 400 });
 
+  let format: ReturnType<typeof readCsvFormatHeader>;
+  try {
+    format = readCsvFormatHeader(request);
+  } catch {
+    return NextResponse.json({ error: 'AMP_SPREADSHEET_INVALID' }, { status: 400 });
+  }
+
   const directory = await mkdtemp(join(tmpdir(), 'amp-inspect-'));
   const inputPath = join(directory, name.toLowerCase().endsWith('.xlsx') ? 'source.xlsx' : 'source.csv');
   let bytes = 0;
@@ -48,6 +57,7 @@ export async function POST(request: Request) {
       const { inspectSpreadsheet } = await import('@alga-psa/migration-connectors/csv');
       const inspection = await inspectSpreadsheet(inputPath, {
         sampleRows: 5,
+        format,
         includeMarketplace: marketplaceSubscriptionsEnabled,
       });
       return NextResponse.json(
@@ -58,8 +68,8 @@ export async function POST(request: Request) {
         { status: 200 }
       );
     });
-  } catch {
-    return NextResponse.json({ error: 'AMP_SPREADSHEET_FAILED' }, { status: 400 });
+  } catch (error) {
+    return NextResponse.json(csvReadFailure(error) ?? { error: 'AMP_SPREADSHEET_FAILED' }, { status: 400 });
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

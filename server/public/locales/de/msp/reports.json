@@ -710,7 +710,8 @@
       "closing": "Endbestand",
       "currencyHeading": "Währung",
       "noClients": "Keine Kunden mit vorausbezahlten Salden in diesem Monat.",
-      "tenantTotal": "Mandantensumme"
+      "tenantTotal": "Mandantensumme",
+      "sectionLabel": "Fortschreibung {{currency}}"
     },
     "detail": {
       "credits": "Gutschriftensalden",
@@ -750,7 +751,11 @@
       "client": "Kunde",
       "currency": "Währung"
     },
-    "month": "Monat"
+    "month": "Monat",
+    "printColumns": {
+      "credits": "Gutschriften: {{column}}",
+      "hours": "Stunden: {{column}}"
+    }
   },
   "errors": {
     "report": {

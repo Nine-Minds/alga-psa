@@ -4,7 +4,8 @@ import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Trash, Plus, Check, X, ClipboardList, ArrowRight } from 'lucide-react';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { Trash, Check, X, ClipboardList, ArrowRight } from 'lucide-react';
 import { ITimeEntryWithWorkItemString } from '@alga-psa/types';
 import { IExtendedWorkItem } from '@alga-psa/types';
 import { formatISO, parseISO, format, isToday } from 'date-fns';
@@ -305,16 +306,14 @@ export function TimeSheetTable({
                             className="px-4 py-3 sticky left-0 z-20 bg-gray-50 min-w-[160px]"
                             style={{ boxShadow: 'inset -1px 0 0 #e5e7eb, inset 0 -1px 0 #e5e7eb' }}
                         >
-                            <Button
+                            <CreateButton
                                 id="add-work-item-button"
                                 variant="dashed"
                                 size="sm"
                                 onClick={() => onAddWorkItem()}
                                 disabled={!isEditable}
-                            >
-                                <Plus className="h-4 w-4 mr-1.5" />
-                                {t('common.actions.addItem', { defaultValue: 'Add item' })}
-                            </Button>
+                                label={t('common.actions.addItem', { defaultValue: 'Add item' })}
+                            />
                         </th>
                         {visibleDates.map((date, index): React.JSX.Element => {
                             const isTodayDate = isToday(date);

@@ -36,7 +36,8 @@ function consoleDir(): string {
  */
 export function buildControlApp(host: EmulatorHost): express.Express {
   const app = express();
-  app.use(express.json());
+  // Uploads travel as base64 (the Teams app package).
+  app.use(express.json({ limit: '10mb' }));
   app.use(express.static(consoleDir()));
 
   app.get('/control/catalog', route((_req, res) => {

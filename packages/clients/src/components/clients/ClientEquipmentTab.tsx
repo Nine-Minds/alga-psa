@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { Card } from '@alga-psa/ui/components/Card';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
@@ -99,6 +100,7 @@ export const ClientEquipmentTab: React.FC<ClientEquipmentTabProps> = ({ clientId
     {
       title: t('clientEquipmentTab.orderNumber', { defaultValue: 'Order number' }),
       dataIndex: 'so_number',
+      kind: 'identifier',
       render: (v: string) => (
         <Link href={SALES_ORDERS_HREF} className="text-primary-600 hover:underline font-medium tabular-nums">
           {v}
@@ -108,49 +110,62 @@ export const ClientEquipmentTab: React.FC<ClientEquipmentTabProps> = ({ clientId
     {
       title: t('clientEquipmentTab.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
+      keep: 1,
       render: (v: string) => <Badge variant="secondary" size="sm">{capitalizeStatus(v, emptyValue)}</Badge>,
     },
     {
       title: t('clientEquipmentTab.ordered', { defaultValue: 'Ordered' }),
       dataIndex: 'order_date',
+      kind: 'date',
+      keep: 3,
       render: (v: string | null) => shortDate(v, emptyValue),
     },
     {
       title: t('clientEquipmentTab.amount', { defaultValue: 'Amount' }),
       dataIndex: 'total_amount',
+      kind: 'number',
+      keep: 2,
       render: (_v: number, rec) => <span className="tabular-nums">{money(rec.total_amount, rec.currency_code)}</span>,
     },
   ];
 
   // The Asset link is the point of this table (unit → managed record), so it
-  // carries an explicit width — width-bearing columns survive narrow
-  // containers first (computeColumnFit). MAC was dropped: dead for most
-  // categories while it cost the truncated Product column its space.
+  // is never hidden. MAC was dropped: dead for most categories while it cost
+  // the truncated Product column its space.
   const equipmentColumns: ColumnDefinition<ClientEquipmentRow>[] = [
     {
       title: t('clientEquipmentTab.product', { defaultValue: 'Product' }),
       dataIndex: 'service_name',
+      kind: 'name',
       render: (v: string) => v || emptyValue,
     },
     {
       title: t('clientEquipmentTab.sku', { defaultValue: 'SKU' }),
       dataIndex: 'sku',
+      kind: 'identifier',
+      keep: 3,
       render: (v: string | null) => v || emptyValue,
     },
     {
       title: t('clientEquipmentTab.serialNumber', { defaultValue: 'Serial number' }),
       dataIndex: 'serial_number',
+      kind: 'identifier',
+      keep: 1,
       render: (v: string | null) => v || emptyValue,
     },
     {
       title: t('clientEquipmentTab.delivered', { defaultValue: 'Delivered' }),
       dataIndex: 'delivered_at',
+      kind: 'date',
+      keep: 2,
       render: (v: string | null) => shortDate(v, emptyValue),
     },
     {
       title: t('clientEquipmentTab.asset', { defaultValue: 'Asset' }),
       dataIndex: 'asset_id',
-      width: '110px',
+      keep: 'always',
+      kind: 'actions',
       render: (v: string | null) =>
         v ? (
           <Link href={`/msp/assets/${v}`} className="text-primary-600 hover:underline">
@@ -166,32 +181,41 @@ export const ClientEquipmentTab: React.FC<ClientEquipmentTabProps> = ({ clientId
     {
       title: t('clientEquipmentTab.rmaNumber', { defaultValue: 'RMA number' }),
       dataIndex: 'rma_number',
+      kind: 'identifier',
       render: (v: string | null) => v || emptyValue,
     },
     {
       title: t('clientEquipmentTab.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
+      keep: 1,
       render: (v: string) => <Badge variant="secondary" size="sm">{capitalizeStatus(v, emptyValue)}</Badge>,
     },
     {
       title: t('clientEquipmentTab.product', { defaultValue: 'Product' }),
       dataIndex: 'service_name',
+      kind: 'name',
+      keep: 2,
       render: (v: string | null) => v || emptyValue,
     },
     {
       title: t('clientEquipmentTab.serialNumber', { defaultValue: 'Serial number' }),
       dataIndex: 'serial_number',
+      kind: 'identifier',
+      keep: 3,
       render: (v: string | null) => v || emptyValue,
     },
     {
       title: t('clientEquipmentTab.opened', { defaultValue: 'Opened' }),
       dataIndex: 'created_at',
+      kind: 'date',
+      keep: 4,
       render: (v: string) => shortDate(v, emptyValue),
     },
   ];
 
   return (
-    <div className="bg-white p-6 rounded-lg shadow-sm space-y-8" id="client-equipment-tab">
+    <Card className="p-6 space-y-8" id="client-equipment-tab">
       <section className="space-y-2" id="client-equipment-sales-orders">
         <h3 className="text-lg font-medium">
           {t('clientEquipmentTab.salesOrders', { defaultValue: 'Sales orders' })}
@@ -251,7 +275,7 @@ export const ClientEquipmentTab: React.FC<ClientEquipmentTabProps> = ({ clientId
           <DataTable id="client-rmas-table" data={rmas} columns={rmaColumns} />
         )}
       </section>
-    </div>
+    </Card>
   );
 };
 

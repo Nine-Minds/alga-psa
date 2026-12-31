@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useCallback, useRef } from 'react';
+import { decodeCsvBytes } from '@alga-psa/core/csvFile';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { StringDateRangePicker } from '@alga-psa/ui/components/DateRangePicker';
@@ -92,7 +93,8 @@ export function CSVTaxImportPanel({ onImportComplete }: CSVTaxImportPanelProps) 
     setError(null);
 
     try {
-      const csvContent = await file.text();
+      // LEVERAGE: Adopt decodeSpreadsheetBytes from @alga-psa/core/csvFile for automatic encoding detection.
+      const csvContent = decodeCsvBytes(await file.arrayBuffer()).text;
 
       const response = await fetch('/api/accounting/csv/import/tax', {
         method: 'POST',
@@ -138,7 +140,8 @@ export function CSVTaxImportPanel({ onImportComplete }: CSVTaxImportPanelProps) 
     setError(null);
 
     try {
-      const csvContent = await file.text();
+      // LEVERAGE: Adopt decodeSpreadsheetBytes from @alga-psa/core/csvFile for automatic encoding detection.
+      const csvContent = decodeCsvBytes(await file.arrayBuffer()).text;
 
       const response = await fetch('/api/accounting/csv/import/tax', {
         method: 'POST',

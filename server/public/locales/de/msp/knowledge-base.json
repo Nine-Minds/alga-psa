@@ -1,7 +1,6 @@
 {
   "page": {
     "title": "Wissensdatenbank",
-    "subtitle": "Erstellen und verwalten Sie Wissensdatenbankartikel",
     "actions": {
       "import": "Importieren",
       "newArticle": "Neuer Artikel"
@@ -13,7 +12,8 @@
     "feedback": {
       "loadError": "Artikel konnten nicht geladen werden",
       "createError": "Artikel konnte nicht erstellt werden",
-      "userLoadError": "Benutzer konnte nicht geladen werden. Die Artikelbearbeitung ist nicht verfügbar."
+      "userLoadError": "Benutzer konnte nicht geladen werden. Die Artikelbearbeitung ist nicht verfügbar.",
+      "categoryLoadError": "Kategorien konnten nicht geladen werden"
     },
     "newArticleTitle": "Neuer Artikel"
   },
@@ -48,11 +48,9 @@
     }
   },
   "list": {
-    "title": "Artikel der Wissensdatenbank",
     "countSummary": "{{count}} Artikel(s)",
     "itemLabel": "Artikel",
     "empty": "Keine Artikel gefunden",
-    "createFirst": "Erstellen Sie Ihren ersten Artikel",
     "table": {
       "title": "Titel",
       "type": "Typ",
@@ -157,7 +155,10 @@
       "submitForReviewSuccess": "Artikel zur Überprüfung eingereicht",
       "archiveSuccess": "Artikel archiviert",
       "deleteError": "Artikel konnte nicht gelöscht werden",
-      "deleteSuccess": "Artikel endgültig gelöscht"
+      "deleteSuccess": "Artikel endgültig gelöscht",
+      "snapshotSyncFailed": "Snapshot-Synchronisierung fehlgeschlagen",
+      "contentSaveSuccess": "Artikelinhalt gespeichert",
+      "contentSaveError": "Artikelinhalt konnte nicht gespeichert werden"
     },
     "badges": {
       "reviewOverdue": "Überprüfung überfällig"

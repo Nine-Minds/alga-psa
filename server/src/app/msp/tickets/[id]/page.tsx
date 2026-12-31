@@ -231,6 +231,7 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
           order: 'asc',
           includeTimeEntries: true,
           includeAlerts: true,
+          includeSlaEvents: true,
         })
           .then((entries) => isReturnedActionError(entries) ? [] : entries.filter((entry) => entry.type !== 'comment'))
           .catch(() => []),
@@ -321,9 +322,13 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
     );
   } catch (error) {
     console.error(`Error fetching ticket with id ${id}:`, error);
+    const { t } = await getServerTranslation(undefined, 'common');
     return (
       <div id="ticket-error-message">
-        Error: {error instanceof Error ? error.message : String(error)}
+        {t('pages.errors.withMessage', {
+          defaultValue: 'Error: {{message}}',
+          message: error instanceof Error ? error.message : String(error),
+        })}
       </div>
     );
   }

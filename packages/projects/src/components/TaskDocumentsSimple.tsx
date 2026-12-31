@@ -7,6 +7,7 @@ import type { IDocument } from '@alga-psa/types';
 import { useDocumentsCrossFeature } from '@alga-psa/core/context/DocumentsCrossFeatureContext';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import Drawer from '@alga-psa/ui/components/Drawer';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -493,17 +494,14 @@ export default function TaskDocumentsSimple({
             )}
           </button>
           <div className="flex gap-2">
-            <Button
+            <CreateButton
               id="task-documents-create-new-btn"
-              type="button"
               size="sm"
               variant="ghost"
               onClick={handleCreateNew}
-              title={docT('createNew', 'Create new document')}
-            >
-              <FileText className="h-4 w-4 mr-1" />
-              <span className="text-xs">{docT('newButton', 'New')}</span>
-            </Button>
+              className="text-xs"
+              label={docT('createNew', 'Add document')}
+            />
             <Button
               id="task-documents-upload-btn"
               type="button"

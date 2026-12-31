@@ -278,7 +278,7 @@ export function TemplateReviewStep({ data, availableStatuses }: TemplateReviewSt
                                                 <span>{Number(task.estimated_hours) / 60}h</span>
                                               )}
                                               {taskChecklists.length > 0 && (
-                                                <span>{taskChecklists.length} items</span>
+                                                <span>{t('templates.wizard.review.itemCount', '{{count}} items', { count: taskChecklists.length })}</span>
                                               )}
                                             </div>
                                           )}

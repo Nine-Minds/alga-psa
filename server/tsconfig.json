@@ -225,6 +225,12 @@
       "@alga-psa/ee-threecx/*": [
         "../ee/packages/threecx/src/*"
       ],
+      "@alga-psa/ee-avalara": [
+        "../ee/packages/avalara/src/index.ts"
+      ],
+      "@alga-psa/ee-avalara/*": [
+        "../ee/packages/avalara/src/*"
+      ],
       "@alga-psa/ee-salesbuildr": [
         "../ee/packages/salesbuildr/src/index.ts"
       ],

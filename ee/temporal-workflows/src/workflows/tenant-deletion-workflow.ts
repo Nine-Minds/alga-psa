@@ -66,6 +66,18 @@ const {
   },
 });
 
+// Outlasts a storage outage of a few hours. The activity keeps its progress between attempts.
+const { removeTenantConversationFileObjects } = proxyActivities<typeof activities>({
+  startToCloseTimeout: '30 minutes',
+  retry: {
+    maximumAttempts: 24,
+    backoffCoefficient: 2.0,
+    initialInterval: '10 seconds',
+    maximumInterval: '15 minutes',
+    nonRetryableErrorTypes: ['ValidationError'],
+  },
+});
+
 const { endTenantCoManagedSponsorships } = proxyActivities<typeof coManagedDeletionActivities>({
   startToCloseTimeout: '10 minutes',
   retry: {
@@ -516,6 +528,19 @@ export async function tenantDeletionWorkflow(
         log.info('Co-managed sponsorships ended', { tenantId: input.tenantId, ...coManaged });
       } catch (coManagedError) {
         const error = `Could not end co-managed sponsorships: ${coManagedError instanceof Error ? coManagedError.message : 'Unknown error'}`;
+        state.status = 'failed';
+        state.error = error;
+        await updateDeletionStatus({ deletionId, status: 'failed', error });
+        throw new Error(error);
+      }
+    }
+    if (patched('tenant-deletion-conversation-files-v1')) {
+      // Must succeed: the rows deleted next are the only record of these objects.
+      try {
+        await removeTenantConversationFileObjects(input.tenantId);
+      } catch (fileError) {
+        const cause = fileError instanceof Error ? (fileError.cause as Error | undefined)?.message ?? fileError.message : 'Unknown error';
+        const error = `Could not remove stored conversation files: ${cause}`;
         state.status = 'failed';
         state.error = error;
         await updateDeletionStatus({ deletionId, status: 'failed', error });

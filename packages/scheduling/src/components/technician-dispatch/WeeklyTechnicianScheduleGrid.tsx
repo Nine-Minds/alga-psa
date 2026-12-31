@@ -179,6 +179,7 @@ const WeeklyTechnicianScheduleGrid: React.FC<WeeklyTechnicianScheduleGridProps> 
   onSelectAll,
   canEdit,
 }) => {
+  const { t } = useTranslation('msp/dispatch');
   const [hoveredEventId, setHoveredEventId] = useState<string | null>(null);
   const calendarRef = useRef<HTMLDivElement>(null);
   const [hasScrolled, setHasScrolled] = useState(false);
@@ -584,7 +585,7 @@ const WeeklyTechnicianScheduleGrid: React.FC<WeeklyTechnicianScheduleGridProps> 
           }}
           titleAccessor={(event: any) => {
             const scheduleEvent = event as IScheduleEntry;
-            return scheduleEvent?.title || 'Untitled event';
+            return scheduleEvent?.title || t('events.fallbacks.untitledEvent', { defaultValue: 'Untitled event' });
           }}
           view="week"
           views={["week"]}

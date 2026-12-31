@@ -40,6 +40,7 @@
     "edit": "Edytuj",
     "expire": "Wygasz",
     "addCredit": "Dodaj kredyt",
+    "newCredit": "Nowy kredyt",
     "cancel": "Anuluj",
     "viewAllCredits": "Zobacz wszystkie kredyty",
     "running": "Trwa...",
@@ -180,7 +181,6 @@
       "expirationDate": "Data wygaśnięcia (opcjonalnie)"
     },
     "placeholders": {
-      "amount": "Wprowadź kwotę",
       "description": "Powód przyznania kredytu",
       "expirationDate": "Wybierz datę wygaśnięcia"
     },

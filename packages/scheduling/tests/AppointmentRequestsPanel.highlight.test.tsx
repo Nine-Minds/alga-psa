@@ -59,6 +59,7 @@ vi.mock('../src/actions/ticketLookupActions', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({
     t: (_key: string, fallback?: string | { defaultValue?: string }) =>
       typeof fallback === 'string' ? fallback : fallback?.defaultValue ?? _key,

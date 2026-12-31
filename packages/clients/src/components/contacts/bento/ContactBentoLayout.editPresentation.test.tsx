@@ -165,7 +165,7 @@ describe('ContactBentoLayout edit presentation and fail-closed permissions', () 
     vi.useRealTimers();
   });
 
-  it('renders the hero header in one row on the full page when authorized', () => {
+  it('renders the first row on the full page when authorized', () => {
     render(
       <ContactBentoLayout
         contact={baseContact}
@@ -180,47 +180,31 @@ describe('ContactBentoLayout edit presentation and fail-closed permissions', () 
     expect(backNav).toHaveAttribute('href', '/msp/contacts');
     expect(backNav).toHaveAttribute('data-back-to', 'contacts');
 
-    // Left cluster: BackNav -> ContactAvatarUpload -> vertical divider -> h1 + Edit contact
+    // Back arrow, photo, name, edit: all in the first row.
+    const row = document.querySelector('[data-page-header]') as HTMLElement;
+    expect(row).toContainElement(backNav);
+
     const avatar = screen.getByTestId('contact-avatar-upload');
     expect(avatar).toHaveAttribute('data-can-modify', 'true');
-    expect(avatar).toHaveAttribute('data-size', 'md');
+    expect(avatar).toHaveAttribute('data-size', 'sm');
     expect(avatar).toHaveAttribute('data-avatar-url', 'https://cdn.example.com/ada.png');
-
-    const divider = avatar.nextElementSibling as HTMLElement | null;
-    expect(divider).not.toBeNull();
-    expect(divider).toHaveAttribute('aria-hidden', 'true');
-    expect(divider?.className).toContain('w-px');
-
-    const identityCluster = avatar.parentElement as HTMLElement;
-    expect(identityCluster.className).toContain('flex-wrap');
-    expect(identityCluster.firstElementChild).toContainElement(backNav);
-    const nameBlock = divider?.nextElementSibling as HTMLElement | null;
-    expect(nameBlock?.className).toContain('min-w-[min(100%,14rem)]');
+    expect(row).toContainElement(avatar);
 
     const heading = screen.getByRole('heading', { level: 1, name: 'Ada Lovelace' });
-    expect(heading).toHaveAttribute('title', 'Ada Lovelace');
-    expect(heading.className).toContain('truncate');
+    expect(row).toContainElement(heading);
 
     const editButton = document.querySelector('#contact-bento-edit-contact') as HTMLElement;
-    expect(editButton).toBeInTheDocument();
-    expect(editButton).toHaveAttribute('data-variant', 'default');
-    expect(editButton).toHaveAttribute('data-size', 'sm');
+    expect(row).toContainElement(editButton);
     expect(editButton).toHaveTextContent('Edit contact');
 
-    // Right cluster: Submit service request ghost sm inside data-contact-header-actions
-    const actionsContainer = document.querySelector('[data-contact-header-actions]');
-    expect(actionsContainer).toBeInTheDocument();
     const submitSrButton = document.querySelector('#contact-bento-submit-service-request') as HTMLElement;
-    expect(submitSrButton).toBeInTheDocument();
-    expect(submitSrButton).toHaveAttribute('data-variant', 'ghost');
-    expect(submitSrButton).toHaveAttribute('data-size', 'sm');
-    expect(actionsContainer).toContainElement(submitSrButton);
+    expect(row).toContainElement(submitSrButton);
 
     // Page shortcut enabled
     expect(hoisted.usePageCreateShortcut).toHaveBeenCalledWith(expect.any(Function), { enabled: true });
   });
 
-  it('omits BackNav, preserves avatar upload and Edit contact, and adds pr-8 clearance in quickView', () => {
+  it('omits BackNav, keeps avatar upload and Edit contact, and adds pr-8 clearance in quickView', () => {
     render(
       <ContactBentoLayout
         contact={baseContact}
@@ -234,8 +218,8 @@ describe('ContactBentoLayout edit presentation and fail-closed permissions', () 
     expect(screen.getByTestId('contact-avatar-upload')).toHaveAttribute('data-can-modify', 'true');
     expect(document.querySelector('#contact-bento-edit-contact')).toBeInTheDocument();
 
-    const heroTile = document.querySelector('#contact-bento-hero') as HTMLElement;
-    expect(heroTile.querySelector('.pr-8')).toBeInTheDocument();
+    const row = document.querySelector('[data-page-header]') as HTMLElement;
+    expect(row.closest('.pr-8')).toBeInTheDocument();
   });
 
   it('preserves avatarUrl when saving contact details from ContactDetailsEdit without avatarUrl in response', () => {

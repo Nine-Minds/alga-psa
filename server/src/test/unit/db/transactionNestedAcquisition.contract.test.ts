@@ -19,6 +19,7 @@ const helperAcquirers = [
   'getTenantDefaultLocale',
   'resolveEmailLocale',
   'getJobStatus',
+  'getPortalDomainForTenant',
   'getPortalDomainStatusForTenant',
   'getTenantPortalBaseUrl',
   'buildTenantPortalUrl',

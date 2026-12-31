@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ getAssetGroup: vi.fn(), toastError: vi.fn() }));
 
+vi.mock('../../actions/assetTypeRegistryActions', () => ({ getAssetTypes: vi.fn(async () => []) }));
 vi.mock('react-hot-toast', () => ({ toast: { error: h.toastError } }));
 vi.mock('swr', () => ({ useSWRConfig: () => ({ mutate: vi.fn() }) }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({

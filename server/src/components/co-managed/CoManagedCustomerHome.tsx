@@ -22,11 +22,11 @@ export default function CoManagedCustomerHome() {
     return () => { live = false; };
   }, []);
 
-  if (failed) return <div role="alert" className="p-6">{t('coManaged.workspace.error', { defaultValue: 'Co-managed IT could not be loaded.' })}</div>;
-  if (!state) return <div role="status" className="p-6">{t('coManaged.workspace.loading', { defaultValue: 'Loading…' })}</div>;
+  if (failed) return <div role="alert">{t('coManaged.workspace.error', { defaultValue: 'Co-managed IT could not be loaded.' })}</div>;
+  if (!state) return <div role="status">{t('coManaged.workspace.loading', { defaultValue: 'Loading…' })}</div>;
 
   return (
-    <div id="co-managed-customer-home" className="mx-auto max-w-4xl space-y-4 p-6">
+    <div id="co-managed-customer-home" className="mx-auto max-w-4xl space-y-4 pb-page-edge">
       {/* Customer side only (this component is the co_managed home); renders nothing unless the capability serves. */}
       <CoManagedAmpExportEntry />
       {/* Customer side only (this component is the co_managed home); renders nothing unless the capability serves. */}

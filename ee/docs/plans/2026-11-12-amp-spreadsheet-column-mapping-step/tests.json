@@ -1,0 +1,7 @@
+[
+  { "id": "T001", "description": "Signature is equal for headers differing only in case or surrounding whitespace, and differs when a header is added or the order changes", "implemented": false, "featureIds": ["F001"] },
+  { "id": "T002", "description": "Database: a confirmed mapping is saved on import start, replaced by a later confirmation, and proposed by inspect only for the same tenant, record type and signature", "implemented": false, "featureIds": ["F002", "F003"] },
+  { "id": "T003", "description": "Inspect drops saved entries whose header or field is no longer valid and falls back to the inferred mapping when none remain", "implemented": false, "featureIds": ["F003"] },
+  { "id": "T004", "description": "Mapping step: a saved proposal is labelled, and Reset to automatic restores the inferred mapping", "implemented": false, "featureIds": ["F004"] },
+  { "id": "T005", "description": "A workbook with two columns of the same name keeps both columns and both values through inspection and conversion", "implemented": false, "featureIds": ["F005"] }
+]

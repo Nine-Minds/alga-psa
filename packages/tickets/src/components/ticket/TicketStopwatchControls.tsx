@@ -38,6 +38,9 @@ export interface TicketStopwatchControlsProps {
   onTimeEntryLogged?: () => void;
 }
 
+// Buttons stand inside the chip's own frame.
+const CHIP_BUTTON = 'h-[calc(var(--ui-control-height)-4px)] px-2';
+
 /**
  * The stopwatch on a ticket: presentational, driven by the server session in StopwatchContext
  * (plan D9). Used by BOTH the Grid layout time tile and the classic Time Entry card.
@@ -179,7 +182,7 @@ export function TicketStopwatchControls({
       return (
         <div
           id={`${id}-stopwatch-elsewhere`}
-          className="inline-flex items-center gap-1.5 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] pl-2.5 pr-0.5 h-8 text-xs text-[rgb(var(--color-text-600))] max-w-[16rem]"
+          className="inline-flex items-center gap-1.5 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] pl-2.5 pr-0.5 h-control text-xs text-[rgb(var(--color-text-600))] max-w-[16rem]"
           title={elsewhereLabel}
         >
           {/* Short form in the header; the full sentence is the tooltip. */}
@@ -192,7 +195,7 @@ export function TicketStopwatchControls({
             {...withDataAutomationId({ id: `${id}-stopwatch-switch` })}
             variant="soft"
             size="sm"
-            className="h-7 flex-shrink-0"
+            className={`${CHIP_BUTTON} flex-shrink-0`}
             disabled={busy}
             onClick={handleStart}
           >
@@ -204,7 +207,7 @@ export function TicketStopwatchControls({
     return (
       <div
         id={`${id}-stopwatch`}
-        className={`inline-flex items-center gap-1 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] pl-2.5 pr-0.5 h-8 font-mono text-sm text-[rgb(var(--color-text-800))] ${isPaused ? 'opacity-70' : ''}`}
+        className={`inline-flex items-center gap-1 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] pl-2.5 pr-0.5 h-control font-mono text-sm text-[rgb(var(--color-text-800))] ${isPaused ? 'opacity-70' : ''}`}
         title={t('stopwatch.title', 'Stopwatch')}
       >
         {/* The clock opens the work description: one control for the whole
@@ -239,6 +242,7 @@ export function TicketStopwatchControls({
               {...withDataAutomationId({ id: `${id}-stopwatch-start` })}
               variant="ghost"
               size="sm"
+              className={CHIP_BUTTON}
               disabled={busy}
               onClick={handleStart}
               aria-label={t('stopwatch.start', 'Start stopwatch')}
@@ -251,6 +255,7 @@ export function TicketStopwatchControls({
               {...withDataAutomationId({ id: `${id}-stopwatch-resume` })}
               variant="ghost"
               size="sm"
+              className={CHIP_BUTTON}
               disabled={busy}
               onClick={() => run(() => stopwatch.resume())}
               aria-label={t('stopwatch.resume', 'Resume stopwatch')}
@@ -263,6 +268,7 @@ export function TicketStopwatchControls({
               {...withDataAutomationId({ id: `${id}-stopwatch-pause` })}
               variant="ghost"
               size="sm"
+              className={CHIP_BUTTON}
               disabled={busy}
               onClick={() => run(() => stopwatch.pause())}
               aria-label={t('stopwatch.pause', 'Pause stopwatch')}
@@ -277,6 +283,7 @@ export function TicketStopwatchControls({
                 {...withDataAutomationId({ id: `${id}-stopwatch-stop` })}
                 variant="ghost"
                 size="sm"
+                className={CHIP_BUTTON}
                 disabled={busy}
                 onClick={handleStop}
                 aria-label={t('stopwatch.stop', 'Stop and log time')}
@@ -288,6 +295,7 @@ export function TicketStopwatchControls({
                 {...withDataAutomationId({ id: `${id}-stopwatch-discard` })}
                 variant="ghost"
                 size="sm"
+                className={CHIP_BUTTON}
                 disabled={busy}
                 onClick={() => run(() => stopwatch.requestDiscard())}
                 aria-label={t('stopwatch.discard', 'Discard stopwatch')}

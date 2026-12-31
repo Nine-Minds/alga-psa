@@ -8,23 +8,23 @@
  * a raw id.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { linkFilter, selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import {
   QUARANTINE_REASONS,
   QUARANTINE_STATUSES,
-  type QuarantineReason,
-  type QuarantineStatus,
 } from '@alga-psa/shared/services/email/inboundQuarantineConstants';
 import {
   dismissInboundQuarantine,
@@ -33,57 +33,85 @@ import {
   type InboundQuarantineRow,
 } from '../../../actions/email-actions/inboundQuarantineActions';
 
-const ALL = '__all__';
 const DEFAULT_PAGE_SIZE = 25;
 
-export interface InboundQuarantineQueueProps {
-  /** Pre-filter to one ticket (the ticket banner links here). */
-  initialTicketId?: string;
-  initialStatus?: QuarantineStatus;
-}
+// Conversation reasons stay out of the filter until the feature rolls out.
+const FILTER_REASONS = QUARANTINE_REASONS.filter(
+  (value) => value !== 'reply_to_named_conversation' && value !== 'conversation_reply_unserved',
+);
 
-export function InboundQuarantineQueue({ initialTicketId, initialStatus = 'open' }: InboundQuarantineQueueProps) {
+export function InboundQuarantineQueue() {
   const { t } = useTranslation('msp/email-providers');
   const { formatDate } = useFormatters();
-  const [data, setData] = useState<InboundQuarantineListResult | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [mailboxes, setMailboxes] = useState<InboundQuarantineListResult['mailboxes']>([]);
   const [error, setError] = useState<string | null>(null);
-  const [providerId, setProviderId] = useState<string>(ALL);
-  const [reason, setReason] = useState<string>(ALL);
-  const [status, setStatus] = useState<string>(initialStatus);
-  const [ticketId, setTicketId] = useState<string | undefined>(initialTicketId);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await listInboundQuarantine({
-        providerId: providerId === ALL ? undefined : providerId,
-        reason: reason === ALL ? undefined : (reason as QuarantineReason),
-        status: status === ALL ? undefined : (status as QuarantineStatus),
-        ticketId,
-        page,
-        pageSize,
-      });
-      if (isActionPermissionError(result) || isActionMessageError(result)) {
-        setError(getErrorMessage(result));
-        setData(null);
-      } else {
-        setData(result as InboundQuarantineListResult);
-      }
-    } catch (err) {
-      setError(getErrorMessage(err) || t('quarantine.loadError', { defaultValue: 'Failed to load quarantined email' }));
-    } finally {
-      setLoading(false);
-    }
-  }, [providerId, reason, status, ticketId, page, pageSize, t]);
+  const reasonLabel = useCallback(
+    (value: string) => t(`quarantine.reasons.${value}`, { defaultValue: value }),
+    [t]
+  );
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const list = useListController({
+    id: 'inbound-quarantine',
+    filters: [
+      selectFilter({
+        key: 'mailbox',
+        name: t('quarantine.filters.mailbox', { defaultValue: 'Mailbox' }),
+        options: [
+          { value: 'all', label: t('quarantine.filters.allMailboxes', { defaultValue: 'All mailboxes' }) },
+          ...mailboxes.map((m) => ({ value: m.providerId, label: m.mailbox || m.providerId })),
+        ],
+        all: 'all',
+        optionsLoadLater: true,
+      }),
+      selectFilter({
+        key: 'reason',
+        name: t('quarantine.filters.reason', { defaultValue: 'Reason' }),
+        options: [
+          { value: 'all', label: t('quarantine.filters.allReasons', { defaultValue: 'All reasons' }) },
+          ...FILTER_REASONS.map((value) => ({ value, label: reasonLabel(value) })),
+        ],
+        all: 'all',
+      }),
+      selectFilter({
+        key: 'status',
+        name: t('quarantine.filters.status', { defaultValue: 'Status' }),
+        options: [
+          { value: 'all', label: t('quarantine.filters.allStatuses', { defaultValue: 'All statuses' }) },
+          ...QUARANTINE_STATUSES.map((value) => ({ value, label: t(`quarantine.status.${value}`, { defaultValue: value }) })),
+        ],
+        defaultValue: 'open',
+      }),
+      // The ticket banner and the notifications link here with `?ticketId=`.
+      linkFilter({ key: 'ticketId', text: t('quarantine.filters.ticket', { defaultValue: 'Filtered to one ticket' }) }),
+    ],
+    pageSize: DEFAULT_PAGE_SIZE,
+    fetch: async ({ values, page, pageSize }, { signal }) => {
+      try {
+        const result = await listInboundQuarantine({
+          providerId: values.mailbox === 'all' ? undefined : values.mailbox,
+          reason: values.reason === 'all' ? undefined : values.reason,
+          status: values.status === 'all' ? undefined : values.status,
+          ticketId: values.ticketId || undefined,
+          page,
+          pageSize,
+        });
+        if (isActionPermissionError(result) || isActionMessageError(result)) throw result;
+        if (!signal.aborted) {
+          setMailboxes(result.mailboxes);
+          setError(null);
+        }
+        return result;
+      } catch (err) {
+        if (!signal.aborted) {
+          setError(getErrorMessage(err) || t('quarantine.loadError', { defaultValue: 'Failed to load quarantined email' }));
+        }
+        return { rows: [], total: 0 };
+      }
+    },
+  });
+  const { refresh } = list;
 
   const dismiss = useCallback(async (row: InboundQuarantineRow) => {
     setBusyId(row.id);
@@ -94,50 +122,38 @@ export function InboundQuarantineQueue({ initialTicketId, initialStatus = 'open'
         return;
       }
       toast.success(t('quarantine.dismissed', { defaultValue: 'Entry dismissed' }));
-      await load();
+      refresh();
     } catch (err) {
       toast.error(getErrorMessage(err) || t('quarantine.dismissError', { defaultValue: 'Failed to dismiss entry' }));
     } finally {
       setBusyId(null);
     }
-  }, [load, t]);
-
-  const reasonLabel = useCallback(
-    (value: string) => t(`quarantine.reasons.${value}`, { defaultValue: value }),
-    [t]
-  );
-
-  const mailboxOptions = useMemo(() => [
-    { value: ALL, label: t('quarantine.filters.allMailboxes', { defaultValue: 'All mailboxes' }) },
-    ...(data?.mailboxes ?? []).map((m) => ({ value: m.providerId, label: m.mailbox || m.providerId })),
-  ], [data?.mailboxes, t]);
-  const reasonOptions = useMemo(() => [
-    { value: ALL, label: t('quarantine.filters.allReasons', { defaultValue: 'All reasons' }) },
-    ...QUARANTINE_REASONS.map((value) => ({ value, label: reasonLabel(value) })),
-  ], [reasonLabel, t]);
-  const statusOptions = useMemo(() => [
-    { value: ALL, label: t('quarantine.filters.allStatuses', { defaultValue: 'All statuses' }) },
-    ...QUARANTINE_STATUSES.map((value) => ({ value, label: t(`quarantine.status.${value}`, { defaultValue: value }) })),
-  ], [t]);
+  }, [refresh, t]);
 
   const columns = useMemo((): ColumnDefinition<InboundQuarantineRow>[] => [
-    { title: t('quarantine.columns.mailbox', { defaultValue: 'Mailbox' }), dataIndex: 'mailbox', sortable: false },
-    { title: t('quarantine.columns.sender', { defaultValue: 'Sender' }), dataIndex: 'sender', sortable: false },
+    { title: t('quarantine.columns.mailbox', { defaultValue: 'Mailbox' }), dataIndex: 'mailbox', kind: 'text', keep: 5, sortable: false },
+    { title: t('quarantine.columns.sender', { defaultValue: 'Sender' }), dataIndex: 'sender', kind: 'text', keep: 1, sortable: false },
     {
       title: t('quarantine.columns.subject', { defaultValue: 'Subject' }),
       dataIndex: 'subject',
+      kind: 'name',
+      keep: 'always',
       sortable: false,
       render: (value: string) => value || t('quarantine.noSubject', { defaultValue: '(no subject)' }),
     },
     {
       title: t('quarantine.columns.reason', { defaultValue: 'Reason' }),
       dataIndex: 'reason',
+      kind: 'status',
+      keep: 2,
       sortable: false,
       render: (value: string) => <Badge variant="warning">{reasonLabel(value)}</Badge>,
     },
     {
       title: t('quarantine.columns.ticket', { defaultValue: 'Ticket' }),
       dataIndex: 'ticketNumber',
+      kind: 'identifier',
+      keep: 6,
       sortable: false,
       render: (_value: unknown, row: InboundQuarantineRow) => row.ticketId && row.ticketNumber
         ? <Link href={`/msp/tickets/${row.ticketId}`} className="text-[rgb(var(--color-primary-600))] hover:underline">{row.ticketNumber}</Link>
@@ -146,12 +162,16 @@ export function InboundQuarantineQueue({ initialTicketId, initialStatus = 'open'
     {
       title: t('quarantine.columns.received', { defaultValue: 'Received' }),
       dataIndex: 'receivedAt',
+      kind: 'date',
+      keep: 3,
       sortable: false,
       render: (value: string) => formatDate(value, { dateStyle: 'medium', timeStyle: 'short' }),
     },
     {
       title: t('quarantine.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
+      keep: 4,
       sortable: false,
       render: (value: string) => (
         <Badge variant={value === 'open' ? 'error' : 'secondary'}>{t(`quarantine.status.${value}`, { defaultValue: value })}</Badge>
@@ -160,6 +180,8 @@ export function InboundQuarantineQueue({ initialTicketId, initialStatus = 'open'
     {
       title: t('quarantine.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'id',
+      kind: 'actions',
+      keep: 'always',
       sortable: false,
       render: (_value: unknown, row: InboundQuarantineRow) => row.status === 'open' ? (
         <Button
@@ -175,77 +197,33 @@ export function InboundQuarantineQueue({ initialTicketId, initialStatus = 'open'
     },
   ], [busyId, dismiss, formatDate, reasonLabel, t]);
 
-  const onFilter = (setter: (v: string) => void) => (value: string) => {
-    setter(value);
-    setPage(1);
-  };
-
   return (
-    <Card id="inbound-quarantine-queue">
-      <CardHeader>
-        <CardTitle>{t('quarantine.title', { defaultValue: 'Quarantined inbound email' })}</CardTitle>
-        <CardDescription>
-          {t('quarantine.description', {
-            defaultValue: 'Inbound messages that were refused instead of being added to a ticket. Review them and dismiss what you have handled.',
-          })}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="flex flex-wrap items-end gap-3">
-          <CustomSelect
-            id="inbound-quarantine-filter-mailbox"
-            label={t('quarantine.filters.mailbox', { defaultValue: 'Mailbox' })}
-            options={mailboxOptions}
-            value={providerId}
-            onValueChange={onFilter(setProviderId)}
-          />
-          <CustomSelect
-            id="inbound-quarantine-filter-reason"
-            label={t('quarantine.filters.reason', { defaultValue: 'Reason' })}
-            options={reasonOptions}
-            value={reason}
-            onValueChange={onFilter(setReason)}
-          />
-          <CustomSelect
-            id="inbound-quarantine-filter-status"
-            label={t('quarantine.filters.status', { defaultValue: 'Status' })}
-            options={statusOptions}
-            value={status}
-            onValueChange={onFilter(setStatus)}
-          />
-          {ticketId ? (
-            <Button
-              id="inbound-quarantine-clear-ticket"
-              variant="outline"
-              onClick={() => { setTicketId(undefined); setPage(1); }}
-            >
-              {t('quarantine.filters.clearTicket', { defaultValue: 'Show all tickets' })}
-            </Button>
-          ) : null}
-        </div>
+    <SettingsSection
+      id="inbound-quarantine-queue"
+      wide
+      title={t('quarantine.title', { defaultValue: 'Quarantined inbound email' })}
+      description={t('quarantine.description', {
+        defaultValue: 'Inbound messages that were refused instead of being added to a ticket. Review them and dismiss what you have handled.',
+      })}
+    >
+      <ListFilterToolbar controller={list} />
 
-        {error ? (
-          <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>
-        ) : null}
+      {error ? (
+        <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>
+      ) : null}
 
-        <DataTable
-          id="inbound-quarantine-table"
-          data={data?.rows ?? []}
-          columns={columns}
-          pagination
-          currentPage={page}
-          pageSize={pageSize}
-          totalItems={data?.total ?? 0}
-          onPageChange={setPage}
-          onItemsPerPageChange={(size) => { setPageSize(size); setPage(1); }}
-        />
-        {!loading && !error && (data?.rows.length ?? 0) === 0 ? (
-          <p className="text-sm text-[rgb(var(--color-text-500))]">
-            {t('quarantine.empty', { defaultValue: 'No quarantined email match these filters.' })}
-          </p>
-        ) : null}
-      </CardContent>
-    </Card>
+      <DataTable
+        id="inbound-quarantine-table"
+        columns={columns}
+        pagination
+        {...list.table}
+      />
+      {!list.loading && !error && list.rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {t('quarantine.empty', { defaultValue: 'No quarantined email match these filters.' })}
+        </p>
+      ) : null}
+    </SettingsSection>
   );
 }
 

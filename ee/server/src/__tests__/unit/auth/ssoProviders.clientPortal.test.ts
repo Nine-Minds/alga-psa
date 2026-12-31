@@ -1458,4 +1458,79 @@ describe('OAuth profile mapping user boundaries', () => {
       })
     ).resolves.toBe(false);
   });
+
+  it('S10: denies Microsoft client-portal sign-in while canonical entra_contact_links is in pending_reconciliation without queueing a permanent conflict', async () => {
+    const {
+      hasVerifiedCanonicalEntraContactLink,
+      isOAuthMappingFailure,
+      mapOAuthProfileToExtendedUser,
+    } = await import('../../../lib/auth/ssoProviders');
+
+    const tenantId = '11111111-1111-4111-8111-111111111111';
+    const pendingUser = {
+      user_id: 'portal-pending-transfer-1',
+      email: 'alice.pending@shared.test',
+      username: 'alice.pending@shared.test',
+      user_type: 'client',
+      tenant: tenantId,
+      is_inactive: false,
+      contact_id: 'contact-a-1',
+      client_portal_entra_metadata: {
+        managed: true,
+        clientId: 'client-a',
+        entraTenantId: 'entra-dir-s10',
+        entraObjectId: 'obj-pending-alice',
+      },
+    };
+    findUserByEmailTenantAndTypeMock.mockResolvedValue(pendingUser);
+    dbState.userByIdRow = pendingUser;
+    dbState.contactsRow = {
+      contact_name_id: 'contact-a-1',
+      client_id: 'client-a',
+      is_inactive: false,
+    };
+    dbState.clientUsersByEmailRows = [{ user_id: 'portal-pending-transfer-1' }];
+    dbState.authAccountByProviderRow = undefined;
+    dbState.authAccountByUserRow = {
+      user_id: 'portal-pending-transfer-1',
+      provider_account_id: 'obj-pending-alice',
+    };
+    dbState.entraLinkByIdentityRows = [
+      {
+        link_id: 'link-pending-1',
+        client_id: 'client-b',
+        contact_name_id: 'contact-b-1',
+        entra_tenant_id: 'entra-dir-s10',
+        entra_object_id: 'obj-pending-alice',
+        is_active: false,
+        link_status: 'pending_reconciliation',
+      },
+    ];
+    dbState.entraLinkByContactRow = undefined;
+
+    const mapped = await mapOAuthProfileToExtendedUser({
+      provider: 'microsoft',
+      email: 'alice.pending@shared.test',
+      profile: {
+        oid: 'obj-pending-alice',
+        tid: 'entra-dir-s10',
+        preferred_username: 'alice.pending@shared.test',
+      },
+      tenantHint: tenantId,
+      userTypeHint: 'client',
+    });
+
+    expect(isOAuthMappingFailure(mapped)).toBe(true);
+    expect(mapped.authFailure?.code).toBe('inactive_user');
+    expect(queueEntraPortalConflictWithDbMock).not.toHaveBeenCalled();
+
+    await expect(
+      hasVerifiedCanonicalEntraContactLink({
+        tenant: tenantId,
+        userId: 'portal-pending-transfer-1',
+        microsoftObjectId: 'obj-pending-alice',
+        microsoftTenantId: 'entra-dir-s10',
+      })
+    ).resolves.toBe(false);
+  });
 });

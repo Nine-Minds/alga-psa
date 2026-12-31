@@ -24,6 +24,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { Activity, ActivityType } from '@alga-psa/types';
 import { useUserPreference } from '@alga-psa/user-composition/hooks';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Input } from '@alga-psa/ui/components/Input';
 import {
@@ -34,7 +35,6 @@ import {
 } from '@alga-psa/ui/components/DropdownMenu';
 import { toast } from 'react-hot-toast';
 import {
-  Plus,
   Trash2,
   ChevronDown,
   ChevronRight,
@@ -101,40 +101,22 @@ function DroppableContainer({
 
 type TFn = (key: string, options?: Record<string, unknown>) => string;
 
-export function getActivityTypeLabel(type: ActivityType, t?: TFn): string {
-  if (t) {
-    switch (type) {
-      case ActivityType.SCHEDULE:
-        return t('table.activityTypes.schedule', { defaultValue: 'Schedule' });
-      case ActivityType.PROJECT_TASK:
-        return t('table.activityTypes.projectTask', { defaultValue: 'Project task' });
-      case ActivityType.TICKET:
-        return t('table.activityTypes.ticket', { defaultValue: 'Ticket' });
-      case ActivityType.WORKFLOW_TASK:
-        return t('table.activityTypes.workflowTask', { defaultValue: 'Workflow task' });
-      case ActivityType.TIME_ENTRY:
-        return t('table.activityTypes.timeEntry', { defaultValue: 'Time entry' });
-      case ActivityType.NOTIFICATION:
-        return t('table.activityTypes.notification', { defaultValue: 'Notification' });
-      default:
-        return t('table.activityTypes.activity', { defaultValue: 'Activity' });
-    }
-  }
+export function getActivityTypeLabel(type: ActivityType, t: TFn): string {
   switch (type) {
     case ActivityType.SCHEDULE:
-      return 'Schedule';
+      return t('table.activityTypes.schedule', { defaultValue: 'Schedule' });
     case ActivityType.PROJECT_TASK:
-      return 'Project task';
+      return t('table.activityTypes.projectTask', { defaultValue: 'Project task' });
     case ActivityType.TICKET:
-      return 'Ticket';
+      return t('table.activityTypes.ticket', { defaultValue: 'Ticket' });
     case ActivityType.WORKFLOW_TASK:
-      return 'Workflow task';
+      return t('table.activityTypes.workflowTask', { defaultValue: 'Workflow task' });
     case ActivityType.TIME_ENTRY:
-      return 'Time entry';
+      return t('table.activityTypes.timeEntry', { defaultValue: 'Time entry' });
     case ActivityType.NOTIFICATION:
-      return 'Notification';
+      return t('table.activityTypes.notification', { defaultValue: 'Notification' });
     default:
-      return 'Activity';
+      return t('table.activityTypes.activity', { defaultValue: 'Activity' });
   }
 }
 
@@ -852,15 +834,13 @@ export function GroupedActivitiesView({
               </Button>
             </div>
           ) : (
-            <Button
+            <CreateButton
               id="add-group"
               size="sm"
               variant="outline"
               onClick={() => setShowNewGroupInput(true)}
-            >
-              <Plus className="h-4 w-4 mr-1" />
-              {t('groupedView.addGroup', { defaultValue: 'Add group' })}
-            </Button>
+              label={t('groupedView.addGroup', { defaultValue: 'Add group' })}
+            />
           )}
         </div>
         )}

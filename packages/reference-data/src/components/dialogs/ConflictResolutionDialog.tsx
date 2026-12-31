@@ -4,6 +4,7 @@ import React from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import type { ImportConflict } from '@alga-psa/reference-data/actions';
 import { AlertCircle } from 'lucide-react';
@@ -194,12 +195,11 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
                           </label>
                           {resolution.action === 'reorder' && (
                             <div className="ml-6">
-                              <Input
-                                type="number"
-                                value={resolution.newOrder || existingOrder + 1}
-                                onChange={(e) => handleOrderChange(index, parseInt(e.target.value) || 0)}
-                                placeholder={t('importConflicts.newOrderPlaceholder', 'Enter new order')}
+                              <NumericInput
                                 className="max-w-xs"
+                                maxDecimals={0}
+                                value={resolution.newOrder || existingOrder + 1}
+                                onChange={(value) => handleOrderChange(index, value ?? existingOrder + 1)}
                               />
                             </div>
                           )}

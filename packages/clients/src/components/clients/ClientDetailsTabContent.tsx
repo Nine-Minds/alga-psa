@@ -8,6 +8,7 @@ import { TagManager } from '@alga-psa/tags/components';
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
 import { translateFieldValidation, validateAnnualRevenueField, validateClientNameField, validateCompanySizeField, validateIndustryField, validateWebsiteUrlField, type FieldValidation } from '@alga-psa/validation';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
@@ -23,6 +24,7 @@ import { useAutomationIdAndRegister } from '@alga-psa/ui/ui-reflection/useAutoma
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { clientSinceInputValue } from '../../lib/clientSince';
 import { ClientLanguagePreference } from './ClientLanguagePreference';
+import ClientDefaultContactGroupField from './contact-groups/ClientDefaultContactGroupField';
 
 const ClientLocations = dynamic(() => import('./ClientLocations'), {
   loading: () => <div className="h-24 animate-pulse rounded-md bg-[rgb(var(--color-border-100))]" aria-hidden="true" />,
@@ -206,6 +208,9 @@ export interface ClientDetailsTabContentProps {
   onTagsChange: (updatedTags: ITag[]) => void;
   onManageLocations: () => void;
   onSave: () => void | Promise<void>;
+  contactGroupsRevision?: number;
+  onContactGroupsChanged?: () => void;
+  onOpenContactGroups?: () => void;
   onAddTicket: () => void;
   renderSurveySummaryCard: (props: { summary: SurveyClientSatisfactionSummary | null }) => React.ReactNode;
 }
@@ -249,6 +254,9 @@ export function ClientDetailsTabContent({
   onTagsChange,
   onManageLocations,
   onSave,
+  contactGroupsRevision,
+  onContactGroupsChanged,
+  onOpenContactGroups,
   onAddTicket,
   renderSurveySummaryCard,
 }: ClientDetailsTabContentProps) {
@@ -274,7 +282,7 @@ export function ClientDetailsTabContent({
             label={t('clientDetails.accountManager', { defaultValue: 'Account manager' })}
             fieldType="select"
             value={editedClient.account_manager_full_name || ''}
-            helperText="Select the account manager for this client"
+            helperText={t('clientDetails.accountManagerHelp', { defaultValue: 'Select the account manager for this client' })}
             automationId="account-manager-field"
           >
             <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">
@@ -297,7 +305,7 @@ export function ClientDetailsTabContent({
             label={t('clientDetails.defaultContact', { defaultValue: 'Default contact' })}
             fieldType="select"
             value={editedClient.properties?.primary_contact_id || ''}
-            helperText="Used when inbound email sender is not a known contact but matches this client by configured inbound email domain."
+            helperText={t('clientDetails.defaultContactMatchHelp', { defaultValue: 'Used when inbound email sender is not a known contact but matches this client by configured inbound email domain.' })}
             automationId="default-contact-field"
           >
             <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">
@@ -336,6 +344,13 @@ export function ClientDetailsTabContent({
             />
             )}
           </FieldContainer>
+
+          <ClientDefaultContactGroupField
+            clientId={editedClient.client_id}
+            revision={contactGroupsRevision}
+            onChanged={onContactGroupsChanged}
+            onOpenGroupsTab={onOpenContactGroups}
+          />
 
           <FieldContainer
             label={t('clientDetails.inboundTicketDestination', { defaultValue: 'Inbound ticket destination' })}
@@ -442,7 +457,7 @@ export function ClientDetailsTabContent({
             label={t('clientDetails.nameAliases', { defaultValue: 'Matching aliases' })}
             fieldType="textField"
             value={clientNameAliases.map((a) => a.alias).join(', ')}
-            helperText="Alternate names for this client as they appear in third-party emails (e.g. monitoring alert subjects). Used by inbound email rules; aliases must be unique across clients."
+            helperText={t('clientDetails.nameAliasesHelp', { defaultValue: 'Alternate names for this client as they appear in third-party emails (e.g. monitoring alert subjects). Used by inbound email rules; aliases must be unique across clients.' })}
             automationId="client-name-aliases-field"
           >
             <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">
@@ -455,7 +470,7 @@ export function ClientDetailsTabContent({
                   type="text"
                   value={aliasDraft}
                   onChange={(e) => setAliasDraft(e.target.value)}
-                  placeholder="ACME Corp"
+                  placeholder={t('clientDetails.nameAliasPlaceholder', { defaultValue: 'ACME Corp' })}
                   className="flex-1"
                   autoComplete="off"
                   data-bwignore
@@ -505,7 +520,7 @@ export function ClientDetailsTabContent({
             label={t('clientDetails.slaPolicy', { defaultValue: 'SLA policy' })}
             fieldType="select"
             value={slaPolicies.find(p => p.sla_policy_id === editedClient.sla_policy_id)?.policy_name || ''}
-            helperText="Select the SLA policy for this client"
+            helperText={t('clientDetails.slaPolicyHelp', { defaultValue: 'Select the SLA policy for this client' })}
             automationId="sla-policy-field"
           >
             <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">
@@ -659,7 +674,9 @@ export function ClientDetailsTabContent({
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">Tags</label>
+            <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">{t('clientDetails.tags', {
+              defaultValue: 'Tags',
+            })}</label>
             <TagManager
               id={`${id}-tags`}
               entityId={editedClient.client_id}
@@ -710,13 +727,12 @@ export function ClientDetailsTabContent({
           isSaving={isSaving}
           onSave={onSave}
         />
-        <Button
+        <CreateButton
           id="add-ticket-btn"
           onClick={onAddTicket}
           variant="default"
-        >
-          {t('clientDetails.addTicket', { defaultValue: 'Add ticket' })}
-        </Button>
+          label={t('clientDetails.addTicket', { defaultValue: 'Add ticket' })}
+        />
       </DrawerFooter>
     </div>
   );

@@ -90,7 +90,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
     }
     return result;
   };
-  return { useTranslation: () => ({ t }) };
+  return { useOptionalI18n: () => undefined, useTranslation: () => ({ t }) };
 });
 
 vi.mock('@alga-psa/ui/components/Card', () => ({
@@ -210,7 +210,7 @@ describe('AssetForm make & purchase fields', () => {
     expect((screen.getByLabelText('asset-model-input') as HTMLInputElement).value).toBe('ThinkCentre M70q');
     expect((screen.getByLabelText('asset-vendor-select') as HTMLSelectElement).value).toBe(VENDOR_ID);
     // 123456 minor units render as the editable decimal amount.
-    expect((screen.getByLabelText('asset-purchase-cost-input') as HTMLInputElement).value).toBe('1234.56');
+    expect((screen.getByLabelText('asset-purchase-cost-input') as HTMLInputElement).value).toBe('1,234.56');
     expect((screen.getByLabelText('asset-order-number-input') as HTMLInputElement).value).toBe('PO-4471');
   });
 

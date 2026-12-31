@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import type { TFunction } from 'i18next';
 import * as z from 'zod';
 import toast from 'react-hot-toast';
 import {
@@ -20,19 +21,23 @@ import { ITaxRegion } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { createTaxRegion, updateTaxRegion } from '../../../actions/taxSettingsActions';
 
-const createSchema = z.object({
-  region_code: z.string().min(1, 'Region code is required').max(10, 'Region code max 10 chars'),
-  region_name: z.string().min(1, 'Region name is required').max(100, 'Region name max 100 chars'),
+const buildCreateSchema = (t: TFunction) => z.object({
+  region_code: z.string().min(1, t('tax.regions.validation.codeRequired', {
+    defaultValue: 'Region code is required',
+  })).max(10, t('tax.regions.validation.codeMax', { defaultValue: 'Region code max 10 chars' })),
+  region_name: z.string().min(1, t('tax.regions.validation.nameRequired', {
+    defaultValue: 'Region name is required',
+  })).max(100, t('tax.regions.validation.nameMax', { defaultValue: 'Region name max 100 chars' })),
   is_active: z.boolean().optional(),
 });
 
 // On edit the code is immutable and displayed as-is, so it is not validated:
 // existing codes (e.g. seeded DRAFT-<uuid> regions) may exceed the create-time cap.
-const editSchema = createSchema.extend({
+const buildEditSchema = (t: TFunction) => buildCreateSchema(t).extend({
   region_code: z.string(),
 });
 
-type TaxRegionFormData = z.infer<typeof createSchema>;
+type TaxRegionFormData = z.infer<ReturnType<typeof buildCreateSchema>>;
 
 export interface TaxRegionDialogProps {
   isOpen: boolean;
@@ -48,8 +53,9 @@ export function TaxRegionDialog({ isOpen, region, onClose, onSaved }: TaxRegionD
   const [isSubmitting, setIsSubmitting] = useState(false);
   const isEditing = region !== null;
 
+  const schema = useMemo(() => (isEditing ? buildEditSchema(t) : buildCreateSchema(t)), [isEditing, t]);
   const form = useForm<TaxRegionFormData>({
-    resolver: zodResolver(isEditing ? editSchema : createSchema),
+    resolver: zodResolver(schema),
     defaultValues: { region_code: '', region_name: '', is_active: true },
   });
 

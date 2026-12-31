@@ -4,7 +4,10 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -24,7 +27,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { ChevronDown, MoreHorizontal, RotateCcw, Trash2 } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
@@ -60,6 +63,9 @@ import {
   type FulfillAndInvoiceFn,
   type GenerateInvoiceFn,
 } from './SalesOrderDetail';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { linkFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 /**
  * The Sales Order document types a user can download. All three render from the same SO data;
@@ -231,8 +237,6 @@ export function SalesOrdersManager({
   const searchParams = useSearchParams();
   const { t } = useTranslation('features/inventory');
   const { renderQuickAddClient } = useQuickAddClient();
-  const attentionFilter = searchParams?.get('attention');
-  const showInvoiceableOnly = attentionFilter === 'invoiceable';
   const requestedServiceId = searchParams?.get('service_id') || null;
   const createRequested = searchParams?.get('create') === '1';
   const INVOICE_MODE_OPTIONS: { value: SalesOrderInvoiceMode; label: string }[] = [
@@ -299,9 +303,27 @@ export function SalesOrdersManager({
   // every action button disables while any mutation is pending.
   const [busy, setBusy] = useState<string | null>(null);
 
+  // Both filters are set by links alone. With `create` the service is what the new order starts with.
+  const list = useListController({
+    id: 'sales-orders',
+    filters: [
+      {
+        ...linkFilter({ key: 'attention', text: t('salesOrders.filters.invoiceable', 'Fulfilled, not invoiced') }),
+        parse: ([raw]) => (raw === 'invoiceable' ? raw : undefined),
+      },
+      ...(createRequested ? [] : [linkFilter({
+        key: 'service_id',
+        text: t('salesOrders.filters.kit', 'Kit: {{kit}}', { kit: requestedService?.service_name || requestedServiceId }),
+      })]),
+    ],
+    rows: sos,
+    match: (so, { values }) => !values.attention || asNumber(so.invoiceable_amount) > 0,
+  });
+  const listedServiceId = list.query.values.service_id || undefined;
+
   const reload = useCallback(async () => {
     try {
-      const result = await listSalesOrders({});
+      const result = await listSalesOrders({ serviceId: listedServiceId });
       if (isReturnedActionError(result)) {
         toast.error(getErrorMessage(result));
         return;
@@ -311,7 +333,15 @@ export function SalesOrdersManager({
       console.error(e);
       toast.error(t('salesOrders.loadError', 'Failed to load sales orders'));
     }
-  }, [t]);
+  }, [t, listedServiceId]);
+
+  // The page came with the orders of the service in its address.
+  const loadedServiceId = useRef(listedServiceId);
+  useEffect(() => {
+    if (loadedServiceId.current === listedServiceId) return;
+    loadedServiceId.current = listedServiceId;
+    void reload();
+  }, [listedServiceId, reload]);
 
   useEffect(() => {
     if (loadErrorMessage) {
@@ -569,19 +599,11 @@ export function SalesOrdersManager({
     }
   };
 
-  const visibleSos = React.useMemo(
-    () => sos.filter((so) => !showInvoiceableOnly || asNumber(so.invoiceable_amount) > 0),
-    [sos, showInvoiceableOnly],
-  );
-
-  const clearAttentionFilter = () => {
-    router.push('/msp/inventory/sales-orders');
-  };
-
   const columns: ColumnDefinition<ISalesOrder>[] = [
     {
       title: t('salesOrders.columns.soNumber', 'SO number'),
       dataIndex: 'so_number',
+      kind: 'identifier',
       render: (_: any, rec: ISalesOrder) => (
         <button
           id={`view-so-${rec.so_id}`}
@@ -596,11 +618,15 @@ export function SalesOrdersManager({
     {
       title: t('salesOrders.columns.client', 'Client'),
       dataIndex: 'client_name',
+      kind: 'text',
+      keep: 1,
       render: (_: any, rec: ISalesOrder) => rec.client_name?.trim() || rec.client_id,
     },
     {
       title: t('salesOrders.columns.amount', 'Amount'),
       dataIndex: 'total_amount',
+      kind: 'number',
+      keep: 3,
       headerClassName: NUM_HEADER,
       cellClassName: `${NUM_CELL} font-medium text-gray-900`,
       render: (_: any, rec: ISalesOrder) => money(rec.total_amount, rec.currency_code),
@@ -608,6 +634,8 @@ export function SalesOrdersManager({
     {
       title: t('salesOrders.columns.fulfillment', 'Fulfillment'),
       dataIndex: 'quantity_fulfilled_total',
+      kind: 'status',
+      keep: 4,
       headerClassName: NUM_HEADER,
       cellClassName: NUM_CELL,
       render: (_: any, rec: ISalesOrder) => {
@@ -629,6 +657,8 @@ export function SalesOrdersManager({
     {
       title: t('salesOrders.columns.invoiceable', 'Invoiceable'),
       dataIndex: 'invoiceable_amount',
+      kind: 'status',
+      keep: 5,
       headerClassName: NUM_HEADER,
       cellClassName: NUM_CELL,
       render: (_: any, rec: ISalesOrder) => {
@@ -647,6 +677,8 @@ export function SalesOrdersManager({
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
+      kind: 'status',
+      keep: 2,
       render: (value: any) => {
         const variant = STATUS_VARIANTS[value] ?? ('secondary' as BadgeVariant);
         return (
@@ -656,12 +688,15 @@ export function SalesOrdersManager({
         );
       },
     },
-    { title: t('salesOrders.columns.invoiceMode', 'Invoice mode'), dataIndex: 'invoice_mode' },
-    { title: t('salesOrders.columns.currency', 'Currency'), dataIndex: 'currency_code' },
+    { title: t('salesOrders.columns.invoiceMode', 'Invoice mode'), dataIndex: 'invoice_mode', kind: 'text', keep: 6 },
+    { title: t('salesOrders.columns.currency', 'Currency'), dataIndex: 'currency_code', kind: 'identifier', keep: 7 },
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'so_id',
-      width: '300px',
+      kind: 'actions',
+      keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '370px',
       render: (_: any, rec: ISalesOrder) => (
         <div className="flex gap-2">
           <Button
@@ -746,41 +781,17 @@ export function SalesOrdersManager({
   ];
 
   return (
-    <div className="p-6 space-y-4" id="sales-orders-page">
-      <PageHeader
+    <ListPage edge="shell" id="sales-orders-page">
+      <ListPageHeading
         title={t('salesOrders.title', 'Sales orders')}
         actions={
-          <Button id="sales-orders-add-button" onClick={openCreate}>
-            {t('salesOrders.addSalesOrder', 'Add sales order')}
-          </Button>
+          <CreateButton id="sales-orders-add-button" onClick={openCreate} label={t('salesOrders.newSalesOrder', 'New sales order')} />
         }
       />
 
-      {showInvoiceableOnly && (
-        <div className="flex items-center gap-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2">
-          <span className="text-sm text-amber-900">
-            {t('salesOrders.filters.invoiceableActive', 'Showing sales orders with fulfilled, uninvoiced items.')}
-          </span>
-          <Button id="sales-orders-clear-attention-filter" variant="link" size="sm" onClick={clearAttentionFilter}>
-            {t('common.clear', 'Clear')}
-          </Button>
-        </div>
-      )}
+      {list.isFiltered && <ListFilterToolbar controller={list} className="mb-block" />}
 
-      {requestedServiceId && !createRequested && (
-        <div className="flex items-center gap-3 rounded-md border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-3 py-2">
-          <span className="text-sm text-[rgb(var(--color-text-800))]">
-            {t('salesOrders.filters.kitUsageActive', 'Showing sales orders using {{kit}}.', {
-              kit: requestedService?.service_name || requestedServiceId,
-            })}
-          </span>
-          <Button id="sales-orders-clear-service-filter" variant="link" size="sm" onClick={clearAttentionFilter}>
-            {t('common.clear', 'Clear')}
-          </Button>
-        </div>
-      )}
-
-      <DataTable id="sales-orders-table" data={visibleSos} columns={columns} />
+      <DataTable id="sales-orders-table" data={list.rows} columns={columns} {...list.paging} />
 
       <Dialog
         isOpen={dialogOpen}
@@ -809,7 +820,7 @@ export function SalesOrdersManager({
               {/* Read-only: currency is a property of who you bill, derived on client select. */}
               <div
                 id="sales-order-currency"
-                className="h-10 flex items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-3 text-sm text-[rgb(var(--color-text-700))]"
+                className="h-control flex items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-3 text-sm text-[rgb(var(--color-text-700))]"
               >
                 {form.currency_code || t('salesOrders.currencyFromClient', 'Set from client')}
               </div>
@@ -843,9 +854,7 @@ export function SalesOrdersManager({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label className="block text-sm font-medium">{t('salesOrders.fields.items', 'Items')}</label>
-              <Button id="sales-order-add-line" variant="outline" size="sm" onClick={addLine}>
-                {t('salesOrders.actions.addLine', 'Add line')}
-              </Button>
+              <CreateButton id="sales-order-add-line" variant="outline" size="sm" onClick={addLine} label={t('salesOrders.actions.addLine', 'Add line')} />
             </div>
             {/* Column headers once, so each row carries inputs only. */}
             <div className="flex gap-2 items-center text-xs font-medium text-gray-600">
@@ -893,14 +902,13 @@ export function SalesOrdersManager({
                       />
                     </div>
                     <div className="w-20">
-                      <Input
+                      <NumericInput
                         id={`sales-order-line-qty-${idx}`}
-                        type="number"
-                        min="1"
-                        step="1"
                         className="text-right tabular-nums"
-                        value={line.quantity_ordered}
-                        onChange={(e) => setLine(idx, { quantity_ordered: e.target.value })}
+                        maxDecimals={0}
+                        min={1}
+                        value={textToNumber(line.quantity_ordered)}
+                        onChange={(value) => setLine(idx, { quantity_ordered: numberToText(value) })}
                       />
                       {badQty && (
                         <p className="mt-1 text-xs text-[rgb(var(--color-accent-500))]">
@@ -1103,6 +1111,6 @@ export function SalesOrdersManager({
         cancelLabel={t('common.cancel', 'Cancel')}
         isConfirming={emailing}
       />
-    </div>
+    </ListPage>
   );
 }

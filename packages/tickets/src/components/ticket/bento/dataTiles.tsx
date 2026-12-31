@@ -487,9 +487,9 @@ export function BillingSummary({
       {loading ? (
         <TileSkeleton id={`${id}-loading`} />
       ) : !rollup || rollup.entryCount === 0 ? (
-        <BentoTileEmptyScope><BentoTileEmpty id={`${id}-empty`}>{t('bento.tiles.nothingBillable', 'Nothing billable yet')}</BentoTileEmpty></BentoTileEmptyScope>
+        <BentoTileEmptyScope><BentoTileEmpty id={`${id}-empty`} flush>{t('bento.tiles.nothingBillable', 'Nothing billable yet')}</BentoTileEmpty></BentoTileEmptyScope>
       ) : (
-        <div className="text-sm space-y-1.5">
+        <div className="text-sm space-y-fact">
           <div className="flex justify-between">
             <span className="text-[rgb(var(--color-text-500))]">{t('bento.tiles.billable', 'Billable')}</span>
             <span className="font-medium text-[rgb(var(--color-text-800))]">{formatMinutes(rollup.billableMinutes)}</span>
@@ -515,7 +515,7 @@ export function BillingSummary({
           ) : null}
         </div>
       )}
-      {footer ? <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">{footer}</div> : null}
+      {footer ? <div className="mt-fact flex flex-wrap items-center gap-x-3 gap-y-1">{footer}</div> : null}
     </div>
   );
 }

@@ -9,10 +9,14 @@ import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
 import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
 import { productArtifactFileIds } from '@alga-psa/storage/productArtifacts';
 import { isTenantImportActiveError, unlessHeld } from '@alga-psa/jobs/lib/migrations/tenantHold';
-import { CORE_ENTITY_TABLES, withoutProducts } from '@alga-psa/jobs/lib/migrations/exportMemory';
+import { CORE_ENTITY_TABLES } from '@alga-psa/jobs/lib/migrations/exportMemory';
+import { ownRows } from '@alga-psa/jobs/lib/migrations/ownRows';
+import { carriedAuditRows } from '@alga-psa/jobs/lib/migrations/auditEntries';
+import { countInvoicePdfsToRender } from '@alga-psa/jobs/lib/migrations/invoicePdfs';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 import { TenantExportJobRepository, TenantExportSlotTakenError, reconcileTenantExportRunnerFailure, toTenantExportView } from '@alga-psa/jobs/lib/migrations/tenantExportJob';
 import {
+  STREAMED_EXPORT_ENTITIES,
   TENANT_EXPORT_JOB_NAME,
   summarizeTenantExportLimits,
   type TenantExportDetails,
@@ -68,7 +72,8 @@ export async function estimateTenantExport(): Promise<TenantExportEstimate> {
         // An installation that does not provision a domain is not an error here;
         // the export declares the same omission as an exclusion.
         if (!(await knex.schema.hasTable(table))) return { entity, count: 0 };
-        const row = await withoutProducts(db.table(table), db, entity).count({ count: '*' }).first();
+        const query = ownRows(db, table);
+        const row = await (entity === 'audit_entries' ? carriedAuditRows(query) : query).count({ count: '*' }).first();
         return { entity, count: Number(row?.count ?? 0) };
       })
     );
@@ -102,6 +107,8 @@ export async function estimateTenantExport(): Promise<TenantExportEstimate> {
   const fileBytes = Number(fileTotals?.bytes ?? 0);
   const oversizeFileCount = Number(oversizeFiles?.count ?? 0);
 
+  const invoicePdfsToRender = await countInvoicePdfsToRender(knex, tenant);
+
   // An artifact also has to be storable: the provider's own per-file ceiling
   // (STORAGE_*_MAX_FILE_SIZE, 500 MiB by default) can be lower than the AMP
   // package limit, and it is the one that would refuse the finished export.
@@ -112,15 +119,17 @@ export async function estimateTenantExport(): Promise<TenantExportEstimate> {
     totalRows,
     fileCount,
     fileBytes,
+    invoicePdfsToRender,
     ...summarizeTenantExportLimits({
       totalRows,
-      fileCount,
+      fileCount: fileCount + invoicePdfsToRender,
       fileBytes,
       oversizeFileCount,
       packageBytes,
       // The CSV bundle's own entries, which the AMP package does not have.
       entityCount: entities.length,
-      largestEntity: entities[0],
+      largestEntity: entities.find(item => !STREAMED_EXPORT_ENTITIES.has(item.entity)),
+      largestStreamedEntity: entities.find(item => STREAMED_EXPORT_ENTITIES.has(item.entity)),
     }),
   };
 }
@@ -199,7 +208,9 @@ export async function listTenantExports(): Promise<TenantExportList> {
     await reconcileTenantExportRunnerFailure(knex, tenant, active.exportJobId);
   }
 
-  const exports = (await repository.list()).map(toTenantExportView);
+  // The names in a statement can run to thousands and this list is polled; the details of one export keep them.
+  const exports = (await repository.list()).map(toTenantExportView)
+    .map(record => ({ ...record, exclusions: record.exclusions.map(({ names: _names, ...exclusion }) => exclusion) }));
   return {
     exports,
     active: exports.find(record => ['queued', 'running'].includes(record.state)) ?? null,

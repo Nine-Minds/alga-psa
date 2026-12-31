@@ -1,6 +1,6 @@
 import React from 'react';
-import { Switch } from "@alga-psa/ui/components/Switch";
-import { Label } from "@alga-psa/ui/components/Label";
+import { SettingsField, SettingsRow, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from "@alga-psa/ui/components/Input";
 import { Button } from "@alga-psa/ui/components/Button";
 import toast from 'react-hot-toast';
@@ -61,9 +61,8 @@ const CreditExpirationSettings = (): React.JSX.Element => {
     }
   };
 
-  const handleExpirationDaysChange = (value: string) => {
-    const days = parseInt(value);
-    if (!isNaN(days) && days >= 0) {
+  const handleExpirationDaysChange = (days: number | undefined) => {
+    if (days !== undefined) {
       setSettings({
         ...settings,
         creditExpirationDays: days
@@ -115,57 +114,49 @@ const CreditExpirationSettings = (): React.JSX.Element => {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center space-x-2">
-        <Switch
-          id="enable-credit-expiration"
-          checked={settings.enableCreditExpiration}
-          onCheckedChange={handleEnableChange}
-        />
-        <div className="space-y-1">
-          <Label htmlFor="enable-credit-expiration">
-            {t('general.creditExpiration.fields.enabled.label', {
-              defaultValue: 'Enable credit expiration'
-            })}
-          </Label>
-          <p className="text-sm text-muted-foreground">
-            {t('general.creditExpiration.fields.enabled.help', {
-              defaultValue: 'When enabled, credits will expire after the specified period'
-            })}
-          </p>
-        </div>
-      </div>
+    <div className="space-y-field">
+      <SettingsSwitchField
+        id="enable-credit-expiration"
+        checked={settings.enableCreditExpiration}
+        onCheckedChange={handleEnableChange}
+        label={t('general.creditExpiration.fields.enabled.label', {
+          defaultValue: 'Enable credit expiration'
+        })}
+        help={t('general.creditExpiration.fields.enabled.help', {
+          defaultValue: 'When enabled, credits will expire after the specified period'
+        })}
+      />
 
       {settings.enableCreditExpiration && (
         <>
-          <div className="space-y-2">
-            <Label htmlFor="expiration-days">
-              {t('general.creditExpiration.fields.expirationDays.label', {
-                defaultValue: 'Expiration period (days)'
-              })}
-            </Label>
-            <Input
+          <SettingsField
+            label={t('general.creditExpiration.fields.expirationDays.label', {
+              defaultValue: 'Expiration period (days)'
+            })}
+            htmlFor="expiration-days"
+            help={t('general.creditExpiration.fields.expirationDays.help', {
+              defaultValue: 'Number of days after which credits will expire'
+            })}
+          >
+            <NumericInput
               id="expiration-days"
-              type="number"
-              min="1"
-              value={settings.creditExpirationDays || ''}
-              onChange={(e) => handleExpirationDaysChange(e.target.value)}
-              className="max-w-xs"
+              maxDecimals={0}
+              min={0}
+              value={settings.creditExpirationDays || undefined}
+              onChange={handleExpirationDaysChange}
             />
-            <p className="text-sm text-muted-foreground">
-              {t('general.creditExpiration.fields.expirationDays.help', {
-                defaultValue: 'Number of days after which credits will expire'
-              })}
-            </p>
-          </div>
+          </SettingsField>
 
-          <div className="space-y-2">
-            <Label htmlFor="notification-days">
-              {t('general.creditExpiration.fields.notificationDays.label', {
-                defaultValue: 'Notification days'
-              })}
-            </Label>
-            <div className="flex space-x-2 items-start">
+          <SettingsField
+            label={t('general.creditExpiration.fields.notificationDays.label', {
+              defaultValue: 'Notification days'
+            })}
+            htmlFor="notification-days"
+            help={t('general.creditExpiration.fields.notificationDays.help', {
+              defaultValue: 'Days before expiration to send notifications (comma-separated)'
+            })}
+          >
+            <SettingsRow>
               <Input
                 id="notification-days"
                 value={notificationDays}
@@ -173,18 +164,13 @@ const CreditExpirationSettings = (): React.JSX.Element => {
                 placeholder={t('general.creditExpiration.fields.notificationDays.placeholder', {
                   defaultValue: 'e.g., 30, 7, 1'
                 })}
-                className="max-w-xs"
+                containerClassName="w-short-control"
               />
               <Button onClick={saveSettings} id="save-notification-days">
                 {t('common:actions.save')}
               </Button>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              {t('general.creditExpiration.fields.notificationDays.help', {
-                defaultValue: 'Days before expiration to send notifications (comma-separated)'
-              })}
-            </p>
-          </div>
+            </SettingsRow>
+          </SettingsField>
         </>
       )}
     </div>

@@ -1,7 +1,6 @@
 {
   "page": {
     "title": "Base de conhecimento",
-    "subtitle": "Criar e gerenciar artigos da base de conhecimento",
     "actions": {
       "import": "Importar",
       "newArticle": "Novo artigo"
@@ -13,7 +12,8 @@
     "feedback": {
       "loadError": "Falha ao carregar artigos",
       "createError": "Falha ao criar o artigo",
-      "userLoadError": "Falha ao carregar usuário. A edição do artigo não está disponível."
+      "userLoadError": "Falha ao carregar usuário. A edição do artigo não está disponível.",
+      "categoryLoadError": "Falha ao carregar categorias"
     },
     "newArticleTitle": "Novo artigo"
   },
@@ -48,11 +48,9 @@
     }
   },
   "list": {
-    "title": "Artigos da base de conhecimento",
     "countSummary": "Artigo(s) {{count}}",
     "itemLabel": "artigos",
     "empty": "Nenhum artigo encontrado",
-    "createFirst": "Crie seu primeiro artigo",
     "table": {
       "title": "Título",
       "type": "Tipo",
@@ -157,7 +155,10 @@
       "submitForReviewSuccess": "Artigo enviado para revisão",
       "archiveSuccess": "Artigo arquivado",
       "deleteError": "Falha ao excluir o artigo",
-      "deleteSuccess": "Artigo excluído permanentemente"
+      "deleteSuccess": "Artigo excluído permanentemente",
+      "snapshotSyncFailed": "Falha na sincronização do snapshot",
+      "contentSaveSuccess": "Conteúdo do artigo salvo",
+      "contentSaveError": "Falha ao salvar o conteúdo do artigo"
     },
     "dialogs": {
       "delete": {

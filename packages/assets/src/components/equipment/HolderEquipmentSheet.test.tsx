@@ -23,6 +23,7 @@ vi.mock('../shared/useAssetStatusOptions', () => ({
     ],
   }),
 }));
+vi.mock('../../actions/assetTypeRegistryActions', () => ({ getAssetTypes: vi.fn(async () => []) }));
 vi.mock('next/link', () => ({
   default: ({ href, children, ...props }: any) => <a href={href} {...props}>{children}</a>,
 }));
@@ -195,6 +196,9 @@ describe('HolderEquipmentSheet', () => {
     expect(screen.getByText('Thunderbolt 4 Dock')).toBeInTheDocument();
     expect(screen.getByText('Via ThinkPad X1 Carbon')).toBeInTheDocument();
     expect(screen.getByText('Issued at onboarding')).toBeInTheDocument();
+
+    expect(screen.getByText('Workstation')).toBeInTheDocument();
+    expect(screen.getByText('Peripheral')).toBeInTheDocument();
 
     // License seats
     expect(screen.getByText('Microsoft 365 Business Premium')).toBeInTheDocument();

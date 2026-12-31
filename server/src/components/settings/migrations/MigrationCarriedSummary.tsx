@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { SettingsFact, SettingsFacts, SettingsPart } from '@alga-psa/ui/components/SettingsSection';
 import type { PreflightCarriedSummary } from '@/lib/migrations/types';
 
 interface MigrationCarriedSummaryProps {
@@ -50,25 +51,21 @@ const MigrationCarriedSummary = ({ carried, retained = false }: MigrationCarried
   ];
 
   return (
-    <div className="space-y-2">
-      <h4 className="text-sm font-medium text-foreground">
-        {t(`importExport.migration.${section}.title`, { defaultValue: retained ? 'History retained' : 'History in the source package' })}
-      </h4>
-      <p className="text-sm text-muted-foreground">
-        {t(`importExport.migration.${section}.description`, {
-          defaultValue:
-            retained ? 'Counts verified against saved records for this import, including records reused on a re-run. Failed or discarded values are excluded.' : 'Source-package counts before applying. Invalid dates or conflicting numbers may not be retained; review the warnings and results.',
-        })}
-      </p>
-      <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <SettingsPart
+      title={t(`importExport.migration.${section}.title`, { defaultValue: retained ? 'History retained' : 'History in the source package' })}
+      help={t(`importExport.migration.${section}.description`, {
+        defaultValue:
+          retained ? 'Counts verified against saved records for this import, including records reused on a re-run. Failed or discarded values are excluded.' : 'Source-package counts before applying. Invalid dates or conflicting numbers may not be retained; review the warnings and results.',
+      })}
+    >
+      <SettingsFacts>
         {entries.map((entry) => (
-          <div key={entry.key} className="rounded-md border border-border bg-card p-3">
-            <dt className="text-xs uppercase tracking-wide text-muted-foreground">{entry.label}</dt>
-            <dd className="mt-1 text-lg font-semibold tabular-nums text-foreground">{entry.value}</dd>
-          </div>
+          <SettingsFact key={entry.key} label={entry.label}>
+            <span className="font-medium tabular-nums">{entry.value}</span>
+          </SettingsFact>
         ))}
-      </dl>
-    </div>
+      </SettingsFacts>
+    </SettingsPart>
   );
 };
 

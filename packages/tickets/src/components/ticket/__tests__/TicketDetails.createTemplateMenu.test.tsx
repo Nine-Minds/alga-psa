@@ -429,7 +429,7 @@ function renderDetails() {
   );
 }
 
-describe('TicketDetails "Create template from ticket" menu', () => {
+describe('TicketDetails "New template from ticket" menu', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     findBoardByIdMock.mockResolvedValue(board);
@@ -458,7 +458,7 @@ describe('TicketDetails "Create template from ticket" menu', () => {
       if (!el) throw new Error('menu item not rendered');
       return el;
     });
-    expect(item).toHaveTextContent('Create template from ticket');
+    expect(item).toHaveTextContent('New template from ticket');
 
     await userEvent.click(item);
     expect(pushMock).toHaveBeenCalledWith('/msp/tickets/templates/new?fromTicket=ticket-1');

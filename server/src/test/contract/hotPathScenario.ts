@@ -673,6 +673,7 @@ async function buildFixture(db: Knex, product: Product): Promise<Fixture> {
     provider_type: 'google',
     provider_name: 'Hot Path Inbound Provider',
     mailbox: inboundProviderMailbox,
+    conversation_reply_accepted_at: null,
     is_active: true,
     status: 'connected',
     inbound_ticket_defaults_id: defaultsId,
@@ -974,11 +975,14 @@ const STEPS: Record<StepName, StepFn> = {
           inReplyTo: fixture.inboundFirstMessageId,
           references: [fixture.inboundFirstMessageId],
           subject: 'Re: Scanner on fire',
-          body: { text: 'Update: the copier is smoking too.' },
+          body: {
+            text: 'Update: the copier is smoking too.',
+            html: '<p><strong>Update:</strong> the copier is smoking too.</p>',
+          },
         } as never,
       }),
     );
-    if (reply.outcome !== 'replied') {
+    if (reply.outcome !== 'replied' || reply.ticketId !== fixture.inboundTicketId) {
       throw new Error(`hot-path scenario: inbound reply was not threaded: ${JSON.stringify(reply)}`);
     }
   },

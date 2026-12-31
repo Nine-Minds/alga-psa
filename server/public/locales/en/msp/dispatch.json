@@ -77,7 +77,8 @@
       "failedToLoadAdHocEntryData": "Failed to load ad-hoc entry data",
       "failedToLoadInteractionData": "Failed to load interaction data",
       "failedToLoadAppointmentRequestData": "Failed to load appointment request data",
-      "failedToLoadOpportunityStepData": "Failed to load deal step data"
+      "failedToLoadOpportunityStepData": "Failed to load deal step data",
+      "scheduleResultsTruncated": "Schedule results are incomplete. Open the schedule to find this entry."
     },
     "errors": {
       "loadUsers": "Failed to load users. Please try refreshing the page.",
@@ -122,7 +123,10 @@
       "taskUpdated": "Task updated successfully",
       "scheduleEntryUpdated": "Schedule entry updated successfully",
       "scheduleEntryCreated": "Schedule entry created successfully"
-    }
+    },
+    "scheduleResultsTruncated": "More schedule entries are available. Load the next page to see them.",
+    "loadMore": "Load more",
+    "loading": "Loading…"
   },
   "events": {
     "actions": {
@@ -136,14 +140,16 @@
       "unassigned": "Unassigned",
       "unknownAgent": "Unknown agent",
       "untitled": "Untitled",
-      "thisScheduleEntry": "this schedule entry"
+      "thisScheduleEntry": "this schedule entry",
+      "untitledEvent": "Untitled event"
     },
     "tooltip": {
       "privateEvent": "Busy\nStart: {{start}}\nEnd: {{end}}",
       "eventDetails": "{{title}}\nAssigned to: {{assigned}}\nStart: {{start}}\nEnd: {{end}}"
     },
     "errors": {
-      "validateDeletion": "Failed to validate deletion. Please try again."
+      "validateDeletion": "Failed to validate deletion. Please try again.",
+      "deleteUnavailable": "Delete action is unavailable."
     }
   },
   "badges": {

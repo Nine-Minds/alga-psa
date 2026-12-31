@@ -8,6 +8,7 @@ import { AlertCircle, Package, Clock, Activity } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Label } from '@alga-psa/ui/components/Label';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -25,7 +26,6 @@ import { useBillingFrequencyOptions } from '@alga-psa/billing/hooks/useBillingEn
 import { useTenant } from '@alga-psa/ui/components/providers/TenantProvider';
 import { resolveBillingCycleAlignmentForCompatibility } from '@alga-psa/shared/billingClients/billingCycleAlignmentCompatibility';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import {
   getErrorMessage,
   isActionMessageError,
@@ -61,7 +61,6 @@ export function FixedPresetConfiguration({
   className = '',
 }: FixedPresetConfigurationProps) {
   const { t } = useTranslation('msp/contract-lines');
-  const { symbol } = useCurrencyFormat();
   const billingFrequencyOptions = useBillingFrequencyOptions();
   const [plan, setPlan] = useState<IContractLinePreset | null>(null);
   const [services, setServices] = useState<IService[]>([]);
@@ -75,7 +74,6 @@ export function FixedPresetConfiguration({
   const [billingFrequency, setBillingFrequency] = useState<string>('monthly');
   const [billingTiming, setBillingTiming] = useState<'arrears' | 'advance'>('arrears');
   const [baseRate, setBaseRate] = useState<number | undefined>(undefined);
-  const [baseRateInput, setBaseRateInput] = useState<string>('');
   const [enableProration, setEnableProration] = useState<boolean>(false);
   const [billingCycleAlignment, setBillingCycleAlignment] = useState<'start' | 'end' | 'prorated'>('start');
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
@@ -113,9 +111,6 @@ export function FixedPresetConfiguration({
           }
           if (cfg) {
             setBaseRate(cfg.base_rate ?? undefined);
-            if (cfg.base_rate !== undefined && cfg.base_rate !== null) {
-              setBaseRateInput((cfg.base_rate / 100).toFixed(2));
-            }
             setEnableProration(!!cfg.enable_proration);
             setBillingCycleAlignment(
               resolveBillingCycleAlignmentForCompatibility({
@@ -356,36 +351,15 @@ export function FixedPresetConfiguration({
                     defaultValue: 'Recurring base rate (optional)',
                   })}
                 </Label>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">{symbol()}</span>
-                  <Input
-                    id="base-rate"
-                    type="text"
-                    inputMode="decimal"
-                    value={baseRateInput}
-                    onChange={(e) => {
-                      const value = e.target.value.replace(/[^0-9.]/g, '');
-                      const decimalCount = (value.match(/\./g) || []).length;
-                      if (decimalCount <= 1) {
-                        setBaseRateInput(value);
-                        markDirty();
-                      }
-                    }}
-                    onBlur={() => {
-                      if (baseRateInput.trim() === '' || baseRateInput === '.') {
-                        setBaseRateInput('');
-                        setBaseRate(undefined);
-                      } else {
-                        const dollars = parseFloat(baseRateInput) || 0;
-                        const cents = Math.round(dollars * 100);
-                        setBaseRate(cents);
-                        setBaseRateInput((cents / 100).toFixed(2));
-                      }
-                    }}
-                    placeholder={t('common.moneyPlaceholder', { defaultValue: '0.00' })}
-                    className="pl-10"
-                  />
-                </div>
+                <CurrencyInput
+                  id="base-rate"
+                  min={0}
+                  value={baseRate == null ? undefined : baseRate / 100}
+                  onChange={(rate) => {
+                    setBaseRate(rate === undefined ? undefined : Math.round(rate * 100));
+                    markDirty();
+                  }}
+                />
                 <p className="text-xs text-muted-foreground mt-1">
                   {t('preset.fixed.settings.baseRateHelp', {
                     defaultValue:

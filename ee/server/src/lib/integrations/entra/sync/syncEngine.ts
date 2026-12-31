@@ -391,6 +391,31 @@ async function reconcilePortalAccessForContact(params: {
   }
 }
 
+function normalizeUserPortalEntitlementForInput(
+  input: ExecuteEntraSyncInput,
+  user: EntraSyncUser
+): EntraSyncUser {
+  if (!input.portalEntitlement) {
+    return user;
+  }
+  const normalizedInputGroupId = normalizeEntraId(input.portalEntitlement.groupId);
+  const normalizedUserGroupId = normalizeEntraId(user.clientPortalEntitlement?.groupId ?? null);
+  const inputMembershipMode = input.portalEntitlement.membershipMode;
+  const userMembershipMode = user.clientPortalEntitlement?.membershipMode ?? 'transitive';
+  const entitlementMatchesInput =
+    normalizedInputGroupId !== null &&
+    normalizedUserGroupId === normalizedInputGroupId &&
+    userMembershipMode === inputMembershipMode;
+  return {
+    ...user,
+    clientPortalEntitlement: {
+      groupId: input.portalEntitlement.groupId,
+      membershipMode: input.portalEntitlement.membershipMode,
+      isMember: entitlementMatchesInput ? (user.clientPortalEntitlement?.isMember ?? null) : null,
+    },
+  };
+}
+
 /**
  * Syncs one user. Throws on any failure; the caller records it and moves on.
  * `ctx.progress` tells the caller how far this user got before a throw.
@@ -411,25 +436,7 @@ async function syncOneEntraUser(
   }
 ): Promise<void> {
   const { dryRun, counters, preview, issues, userTransition, snapshotFreshness } = ctx;
-  let userWithEntitlement: EntraSyncUser = user;
-  if (input.portalEntitlement) {
-    const normalizedInputGroupId = normalizeEntraId(input.portalEntitlement.groupId);
-    const normalizedUserGroupId = normalizeEntraId(user.clientPortalEntitlement?.groupId ?? null);
-    const inputMembershipMode = input.portalEntitlement.membershipMode;
-    const userMembershipMode = user.clientPortalEntitlement?.membershipMode ?? 'transitive';
-    const entitlementMatchesInput =
-      normalizedInputGroupId !== null &&
-      normalizedUserGroupId === normalizedInputGroupId &&
-      userMembershipMode === inputMembershipMode;
-    userWithEntitlement = {
-      ...user,
-      clientPortalEntitlement: {
-        groupId: input.portalEntitlement.groupId,
-        membershipMode: input.portalEntitlement.membershipMode,
-        isMember: entitlementMatchesInput ? (user.clientPortalEntitlement?.isMember ?? null) : null,
-      },
-    };
-  }
+  const userWithEntitlement = normalizeUserPortalEntitlementForInput(input, user);
   ctx.progress.stage = 'match';
   const linkGuard: EntraContactLinkWriteGuard = {
     managedTenantId: input.managedTenantId,
@@ -819,6 +826,22 @@ export async function executeEntraSync(
         counters.increment('linked');
         if (applied.reactivated || applied.fieldsUpdated) {
           counters.increment('updated');
+        }
+        if (
+          !applied.preservedManualInactivity &&
+          applied.linkStatus === 'active' &&
+          input.portalEntitlement &&
+          input.portalEntitlement.provisioningMode !== 'disabled'
+        ) {
+          const returnUserWithEntitlement = normalizeUserPortalEntitlementForInput(input, user);
+          await reconcilePortalAccessForContact({
+            input,
+            userWithEntitlement: returnUserWithEntitlement,
+            contactNameId: applied.contactNameId,
+            stage: 'link',
+            counters,
+            issues: userIssues,
+          });
         }
       }
     } catch (error) {

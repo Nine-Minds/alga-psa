@@ -1,3 +1,4 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { resolveCoManagedCommentStep, audienceRecipients } from '../../notifications/coManagedCommentDelivery';
 import { projectCoManagedNotificationSnapshot } from '@alga-psa/co-managed/sharedWorkProjection';
 import { CO_MANAGED_LEDGER } from '@shared/lib/deliveryLedger';
@@ -1289,6 +1290,7 @@ async function handleProjectTaskAdditionalAgentAssigned(
 async function handleTicketUpdated(event: TicketUpdatedEvent, opts?: InternalNotificationHandlerOptions): Promise<void> {
   const { payload } = event;
   const { tenantId, ticketId, changes } = payload;
+  if (payload.contactGroupOnly) return;
   const suppression = resolveTicketNotificationSuppression(payload);
 
   try {
@@ -2144,6 +2146,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent, opts?: I
         ? await tenantScopedTable(db, 'comments', tenantId)
             .select('author_type')
             .where({ comment_id: comment.id })
+            .whereRaw('?', [mainStreamCommentSql(db, 'comments')])
             .first()
         : null;
       resolvedAuthorType = commentAuthorRow?.author_type

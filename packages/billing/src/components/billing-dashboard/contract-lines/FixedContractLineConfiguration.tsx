@@ -8,6 +8,7 @@ import { AlertCircle, Package, Clock, Activity } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Label } from '@alga-psa/ui/components/Label';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -26,7 +27,6 @@ import { useBillingFrequencyOptions } from '@alga-psa/billing/hooks/useBillingEn
 import { useTenant } from '@alga-psa/ui/components/providers/TenantProvider';
 import { resolveBillingCycleAlignmentForCompatibility } from '@alga-psa/shared/billingClients/billingCycleAlignmentCompatibility';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 
 interface FixedPlanConfigurationProps {
@@ -79,7 +79,6 @@ export function FixedPlanConfiguration({
   currencyCode,
 }: FixedPlanConfigurationProps) {
   const { t } = useTranslation('msp/contract-lines');
-  const { symbol } = useCurrencyFormat();
   const billingFrequencyOptions = useBillingFrequencyOptions();
   const [plan, setPlan] = useState<IContractLine | null>(null);
   const [services, setServices] = useState<IService[]>([]);
@@ -97,7 +96,6 @@ export function FixedPlanConfiguration({
   const [billingTiming, setBillingTiming] = useState<'arrears' | 'advance'>('arrears');
   const [cadenceOwner, setCadenceOwner] = useState<'client' | 'contract'>('client');
   const [baseRate, setBaseRate] = useState<number | undefined>(undefined);
-  const [baseRateInput, setBaseRateInput] = useState<string>('');
   const [enableProration, setEnableProration] = useState<boolean>(false);
   const [billingCycleAlignment, setBillingCycleAlignment] = useState<'start' | 'end' | 'prorated'>('start');
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
@@ -131,7 +129,6 @@ export function FixedPlanConfiguration({
     baseRateSeededRef.current = true;
     baseRateValueRef.current = totalCents;
     setBaseRate(totalCents);
-    setBaseRateInput((totalCents / 100).toFixed(2));
     setIsDirty(true);
   }, []);
 
@@ -191,9 +188,6 @@ export function FixedPlanConfiguration({
             if (!baseRateManualRef.current) {
               baseRateValueRef.current = cfg.base_rate ?? undefined;
               setBaseRate(cfg.base_rate ?? undefined);
-              if (cfg.base_rate !== undefined && cfg.base_rate !== null) {
-                setBaseRateInput((cfg.base_rate / 100).toFixed(2));
-              }
             }
             setEnableProration(!!cfg.enable_proration);
             setBillingCycleAlignment(
@@ -559,42 +553,22 @@ export function FixedPlanConfiguration({
                 <Label htmlFor="base-rate">
                   {t('configuration.fixed.settings.baseRateLabel', { defaultValue: 'Recurring base rate *' })}
                 </Label>
-                <Input
-                  leadingAdornment={symbol(currencyCode)}
+                <CurrencyInput
                   id="base-rate"
-                  type="text"
-                  inputMode="decimal"
-                  value={baseRateInput}
-                  onChange={(e) => {
-                    const value = e.target.value.replace(/[^0-9.]/g, '');
-                    const decimalCount = (value.match(/\./g) || []).length;
-                    if (decimalCount <= 1) {
-                      // Any edit is the author's own value; it must survive
-                      // later service-list refreshes and catalog seeds.
-                      baseRateManualRef.current = true;
-                      setBaseRateInput(value);
-                      markDirty();
-                    }
+                  currencyCode={currencyCode}
+                  min={0}
+                  value={baseRate === undefined ? undefined : baseRate / 100}
+                  onChange={(rate) => {
+                    // Any edit is the author's own value; it must survive later
+                    // service-list refreshes and catalog seeds. An explicit clear
+                    // releases it, so a later service total may seed the empty
+                    // field again.
+                    const cents = rate === undefined ? undefined : Math.round(rate * 100);
+                    baseRateManualRef.current = cents !== undefined;
+                    baseRateValueRef.current = cents;
+                    setBaseRate(cents);
+                    markDirty();
                   }}
-                  onBlur={() => {
-                    if (baseRateInput.trim() === '' || baseRateInput === '.') {
-                      // An explicit clear releases the manual override so a
-                      // later service total may seed the empty field again.
-                      baseRateManualRef.current = false;
-                      baseRateValueRef.current = undefined;
-                      setBaseRateInput('');
-                      setBaseRate(undefined);
-                    } else {
-                      const dollars = parseFloat(baseRateInput) || 0;
-                      const cents = Math.round(dollars * 100);
-                      baseRateManualRef.current = true;
-                      baseRateValueRef.current = cents;
-                      setBaseRate(cents);
-                      setBaseRateInput((cents / 100).toFixed(2));
-                    }
-                  }}
-                  placeholder={t('common.moneyPlaceholder', { defaultValue: '0.00' })}
-                  
                 />
                 <p className="text-xs text-muted-foreground mt-1">
                   {t('configuration.fixed.settings.baseRateHelp', {

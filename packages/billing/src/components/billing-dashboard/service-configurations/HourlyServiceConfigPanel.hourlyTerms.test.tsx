@@ -22,6 +22,7 @@ const stableT = vi.hoisted(() => (
 });
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({ t: stableT }),
 }));
 
@@ -40,7 +41,7 @@ const field = (container: HTMLElement, id: string) =>
 describe('HourlyServiceConfigPanel stored terms', () => {
   afterEach(() => cleanup());
 
-  it('keeps a stored 0 instead of showing the default', () => {
+  it('shows a stored 0 as a grey 0 instead of the default', () => {
     const { container } = render(
       <HourlyServiceConfigPanel
         configuration={{ minimum_billable_time: 0, round_up_to_nearest: 0 }}
@@ -48,8 +49,10 @@ describe('HourlyServiceConfigPanel stored terms', () => {
       />,
     );
 
-    expect(field(container, 'minimum-billable-time').value).toBe('0');
-    expect(field(container, 'round-up-to-nearest').value).toBe('0');
+    for (const id of ['minimum-billable-time', 'round-up-to-nearest']) {
+      expect(field(container, id).value).toBe('');
+      expect(field(container, id).placeholder).toBe('0');
+    }
   });
 
   it('starts an unset configuration on the shared default', () => {

@@ -29,6 +29,7 @@ export * from './receive';
 export * from './adjust';
 export * from './counts';
 export * from './purchaseOrders';
+export * from './vendorBills';
 export * from './transfers';
 export * from './unitQueries';
 export * from './stockQueries';

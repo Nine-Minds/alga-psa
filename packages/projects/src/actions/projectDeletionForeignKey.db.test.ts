@@ -13,7 +13,8 @@ const actionState = vi.hoisted(() => ({
 vi.mock('@alga-psa/db', async () => ({
   ...(await vi.importActual<typeof import('@alga-psa/db')>('@alga-psa/db')),
   createTenantKnex: vi.fn(async () => ({ knex: actionState.trx })),
-  withTransaction: vi.fn(async (_db: unknown, callback: (trx: Knex.Transaction) => Promise<unknown>) => actionState.trx.transaction(callback)),
+  // A nested call opens its savepoint inside the one it was given, like the real helper.
+  withTransaction: vi.fn(async (db: Knex.Transaction, callback: (trx: Knex.Transaction) => Promise<unknown>) => (db?.isTransaction ? db : actionState.trx).transaction(callback)),
 }));
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: any) => (...args: unknown[]) => fn(actionState.user, { tenant: actionState.tenant }, ...args),

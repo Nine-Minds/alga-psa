@@ -4,19 +4,20 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { Card, CardHeader, CardTitle, CardContent } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import {
   getDashboardMetrics,
   getMyAppointmentRequests,
   getRecentActivity,
   listClientAssets,
   type RecentActivity,
-  type RecentActivityType,
   type DashboardMetrics,
 } from '@alga-psa/client-portal/actions';
 import type { Asset, AssetStatusKind, ProductCode } from '@alga-psa/types';
 import { RequestAppointmentModal } from '../appointments/RequestAppointmentModal';
 import { ClientAddTicket } from '../tickets/ClientAddTicket';
 import { PrepaidHoursCard } from './PrepaidHoursCard';
+import { DashboardActivityTitle } from './DashboardActivityTitle';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import {
   Calendar,
@@ -115,31 +116,6 @@ function activityDescriptionKey(activity: RecentActivity): string {
   return `dashboard.activity.descriptions.${activity.type}.${activity.status}`;
 }
 
-/**
- * Resolve the i18n key for an activity row. Some types have status-specific
- * variants (`quote.accepted`, `appointment.declined`); fall back to the
- * type-only key when the status doesn't have a dedicated translation.
- *
- * For types with status variants the locale uses a nested object shape
- * (`titles.quote.{sent,accepted,…,_default}`); the type-only types
- * (`ticket`, `invoice`, `asset`, `project`) keep a flat string.
- */
-function activityTitleKey(activity: RecentActivity): string {
-  const validStatusByType: Partial<Record<RecentActivityType, ReadonlySet<string>>> = {
-    quote: new Set(['sent', 'accepted', 'rejected', 'expired']),
-    service_request: new Set(['pending', 'succeeded', 'failed', 'cancelled']),
-    appointment: new Set(['pending', 'approved', 'declined', 'cancelled']),
-  };
-  const allowed = validStatusByType[activity.type];
-  if (allowed) {
-    if (activity.status && allowed.has(activity.status)) {
-      return `dashboard.activity.titles.${activity.type}.${activity.status}`;
-    }
-    return `dashboard.activity.titles.${activity.type}._default`;
-  }
-  return `dashboard.activity.titles.${activity.type}`;
-}
-
 function deviceIcon(type: Asset['asset_type']): React.ComponentType<{ className?: string }> {
   switch (type) {
     case 'workstation':
@@ -233,7 +209,7 @@ export function ClientDashboard({
   productCode?: ProductCode;
   appointmentsEnabled?: boolean;
 } = {}) {
-  const { t, i18n } = useTranslation('client-portal');
+  const { t, i18n } = useTranslation(['client-portal', 'client-portal/service-requests']);
   const { branding } = useBranding();
   const portalHeroGradient = branding?.portalHeroGradient ?? 'primary-shades';
   const heroGradientEnd = portalHeroGradient === 'primary-secondary'
@@ -356,7 +332,7 @@ export function ClientDashboard({
     return (
       <div className="space-y-6">
         <Card>
-          <CardContent className="p-8 pt-8">
+          <CardContent className="pt-card-y">
             <div className="text-center text-[rgb(var(--color-text-700))]">
               <p>{errorMessage || t('dashboard.error')}</p>
             </div>
@@ -370,7 +346,7 @@ export function ClientDashboard({
     return (
       <div className="space-y-6">
         <Card>
-          <CardContent className="p-8 pt-8">
+          <CardContent className="pt-card-y">
             <div className="text-center text-[rgb(var(--color-text-700))]">
               <p>{t('dashboard.loading')}</p>
             </div>
@@ -394,6 +370,8 @@ export function ClientDashboard({
       id: string;
       label: string;
       onClick: () => void;
+      /** Starts a new record, so it is drawn as the shared create button. */
+      create?: true;
     };
   }
 
@@ -411,8 +389,9 @@ export function ClientDashboard({
       ),
       action: {
         id: 'kpi-open-tickets-create',
-        label: t('dashboard.quickActions.createTicket', 'Create ticket'),
+        label: t('dashboard.quickActions.createTicket', 'New ticket'),
         onClick: () => setIsTicketModalOpen(true),
+        create: true,
       },
     },
     ...(!isAlgaDeskPortal
@@ -539,16 +518,26 @@ export function ClientDashboard({
 
               {card.action && (
                 <div className="mt-4 pt-3 border-t border-[rgb(var(--color-border-100))]">
-                  <Button
-                    id={card.action.id}
-                    variant="default"
-                    size="sm"
-                    className="w-full"
-                    onClick={card.action.onClick}
-                  >
-                    <PlusCircle className="mr-2 h-4 w-4" />
-                    {card.action.label}
-                  </Button>
+                  {card.action.create ? (
+                    <CreateButton
+                      id={card.action.id}
+                      size="sm"
+                      className="w-full"
+                      onClick={card.action.onClick}
+                      label={card.action.label}
+                    />
+                  ) : (
+                    <Button
+                      id={card.action.id}
+                      variant="default"
+                      size="sm"
+                      className="w-full"
+                      onClick={card.action.onClick}
+                    >
+                      <PlusCircle className="mr-2 h-4 w-4" />
+                      {card.action.label}
+                    </Button>
+                  )}
                 </div>
               )}
             </div>
@@ -608,10 +597,7 @@ export function ClientDashboard({
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-baseline justify-between gap-2">
                           <div className="text-sm font-medium text-[rgb(var(--color-text-900))] truncate">
-                            {t(activityTitleKey(activity), {
-                              defaultValue: activity.title,
-                              name: activity.name ?? activity.title,
-                            })}
+                            <DashboardActivityTitle activity={activity} t={t} />
                           </div>
                           <div className="text-xs text-[rgb(var(--color-text-500))] flex-shrink-0">
                             {timeAgo(activity.timestamp, t, formatDate)}
@@ -686,7 +672,7 @@ export function ClientDashboard({
                           <Clock className="h-3 w-3" />
                           {dt
                             ? formatDate(dt, { hour: '2-digit', minute: '2-digit' })
-                            : 'N/A'}
+                            : t('account.notAvailable', { defaultValue: 'N/A' })}
                           <span>· {appointment.requested_duration}m</span>
                         </div>
                       </div>

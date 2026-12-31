@@ -38,6 +38,7 @@
     "edit": "Modifica",
     "expire": "Scade",
     "addCredit": "Aggiungi credito",
+    "newCredit": "Nuovo credito",
     "cancel": "Annulla",
     "viewAllCredits": "Vedi tutti i crediti",
     "running": "In esecuzione...",
@@ -178,7 +179,6 @@
       "expirationDate": "Data di scadenza (facoltativa)"
     },
     "placeholders": {
-      "amount": "Inserisci importo",
       "description": "Motivo del credito",
       "expirationDate": "Seleziona la data di scadenza"
     },

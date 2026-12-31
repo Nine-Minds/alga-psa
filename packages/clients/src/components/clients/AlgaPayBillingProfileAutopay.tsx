@@ -8,6 +8,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/component
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
@@ -322,17 +324,17 @@ export function AlgaPayBillingProfileAutopay({
                 ]}
               />
             </div>
-            <Input
+            <NumericInput
               id={`msp-algapay-notice-${billingProfileId}`}
-              type="number"
-              min={0}
-              max={30}
               label={t('clientAlgaPayAutopay.controls.noticeDays', {
                 defaultValue: 'Advance notice (days)',
               })}
-              value={advanceNoticeDays}
               disabled={busy}
-              onChange={(event) => setAdvanceNoticeDays(event.target.value)}
+              maxDecimals={0}
+              min={0}
+              max={30}
+              value={textToNumber(advanceNoticeDays)}
+              onChange={(value) => setAdvanceNoticeDays(numberToText(value))}
             />
           </div>
 

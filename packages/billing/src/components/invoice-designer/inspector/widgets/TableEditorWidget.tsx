@@ -3,6 +3,7 @@ import { humanizeCollectionBindingLabel } from '../../../../lib/invoice-template
 import React, { useCallback, useMemo, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -522,9 +523,13 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
           <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
             {t('invoiceDesigner.tableEditor.columns.title', { defaultValue: 'Table columns' })}
           </p>
-          <Button id="designer-add-column" variant="outline" size="xs" onClick={handleAddColumn}>
-            {t('invoiceDesigner.tableEditor.columns.add', { defaultValue: '+ Column' })}
-          </Button>
+          <CreateButton
+            id="designer-add-column"
+            variant="outline"
+            size="xs"
+            onClick={handleAddColumn}
+            label={t('invoiceDesigner.tableEditor.columns.add', { defaultValue: 'Add column' })}
+          />
         </div>
         {!isGroupedTransformsOutput && (
           <div className="flex flex-wrap items-center gap-1.5">
@@ -776,14 +781,15 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
                       {t('invoiceDesigner.tableEditor.columns.stackedLines', { defaultValue: 'Stacked lines' })}
                     </label>
                     <div className="flex items-center gap-1">
-                      <button
+                      <CreateButton
                         id={`add-stacked-line-${column.id}`}
                         type="button"
-                        className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] px-1.5 py-0.5 text-[10px] text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        variant="outline"
+                        size="xs"
+                        className="min-h-0 gap-1 rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] px-1.5 py-0.5 text-[10px] text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 [&_svg]:h-3 [&_svg]:w-3"
                         onClick={() => handleAddColumnLine(column.id)}
-                      >
-                        {t('invoiceDesigner.tableEditor.columns.addLine', { defaultValue: '+ Line' })}
-                      </button>
+                        label={t('invoiceDesigner.tableEditor.columns.addLine', { defaultValue: 'Add line' })}
+                      />
                       {hasLines && (
                         <button
                           id={`clear-stacked-lines-${column.id}`}

@@ -9,6 +9,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/component
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
@@ -157,7 +159,10 @@ export default function AlgaPayPaymentMethodsPanel({
       setProfiles([]);
       onAvailabilityChange?.({ resolved: true, available: false, coveredProfileIds: [] });
       setErrorMessage(
-        userFacingErrorMessage(error, 'Unable to load AlgaPay payment settings.'),
+        userFacingErrorMessage(
+          error,
+          t('account.billing.algapay.loadError', { defaultValue: 'Unable to load AlgaPay payment settings.' }),
+        ),
       );
     } finally {
       setLoading(false);
@@ -477,24 +482,20 @@ export default function AlgaPayPaymentMethodsPanel({
                 </div>
 
                 <div>
-                  <Input
+                  <NumericInput
                     id={`portal-algapay-notice-${profile.billingProfileId}`}
-                    type="number"
-                    min={0}
-                    max={30}
                     label={t('account.billing.algapay.controls.advanceNotice', {
                       defaultValue: 'Advance notice (days)',
                     })}
-                    value={draft.advanceNoticeDays}
                     disabled={isBusy}
-                    onChange={(event) =>
-                      setDrafts((prev) => ({
-                        ...prev,
-                        [profile.billingProfileId]: {
-                          ...draft,
-                          advanceNoticeDays: event.target.value,
-                        },
-                      }))
+                    maxDecimals={0}
+                    min={0}
+                    max={30}
+                    value={textToNumber(draft.advanceNoticeDays)}
+                    onChange={(value) => setDrafts((prev) => ({
+                      ...prev,
+                      [profile.billingProfileId]: { ...draft, advanceNoticeDays: numberToText(value) },
+                    }))
                     }
                   />
                 </div>
