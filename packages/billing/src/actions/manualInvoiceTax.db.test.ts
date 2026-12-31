@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
+import { createTenantKnex } from '@alga-psa/db';
 import { createTestDbConnection, wireLocalTestDbEnv } from './_dbTestUtils';
 
 // Tax calculation inside the manual-invoice save, against real Postgres with the
@@ -32,6 +33,7 @@ const { generateManualInvoice, updateManualInvoice } = await import('./manualInv
 const { createHourBlockPurchaseInvoice } = await import('./hourBlockActions');
 const { generateInvoiceForSalesOrder } = await import('./salesOrderInvoicingActions');
 const { updateInvoiceTaxSource } = await import('./taxSourceActions');
+const { updateInvoiceManualItems } = await import('./invoiceModification');
 const { TaxService } = await import('../services/taxService');
 
 let db: Knex;
@@ -191,6 +193,34 @@ describe('manual invoice tax (DB-backed)', () => {
     });
 
     expect(result).toMatchObject({ success: false, error: expect.stringContaining('No active tax rate') });
+    expect(await savedRows(clientId)).toEqual(before);
+  });
+
+  it('refuses to add an untaxable item to a draft and keeps its charges and totals', async () => {
+    const clientId = await seedClient();
+    const created = await generateManualInvoice(request(clientId, serviceId));
+    if (!created.success) throw new Error(created.message);
+    const before = await savedRows(clientId);
+    const insertedCharges: string[] = [];
+    const onQuery = ({ sql }: { sql: string }) => {
+      if (/^insert into "invoice_charges"/i.test(sql)) insertedCharges.push(sql);
+    };
+    const { knex } = await createTenantKnex(context.tenant);
+    knex.on('query', onQuery);
+
+    // The invoice editor's save: it inserts the item, then reprices the draft through
+    // BillingEngine.recalculateInvoice in its own transaction.
+    const result = await updateInvoiceManualItems(created.invoice.invoice_id, {
+      newItems: [line(unratedServiceId) as any],
+      updatedItems: [],
+      removedItemIds: [],
+    });
+    knex.removeListener('query', onQuery);
+
+    expect(result).toMatchObject({ success: false, code: 'NO_TAX_RATE' });
+    expect(JSON.stringify(result)).toContain('No active tax rate');
+    // The item was already inserted when tax was refused, and was rolled back.
+    expect(insertedCharges).toHaveLength(1);
     expect(await savedRows(clientId)).toEqual(before);
   });
 
