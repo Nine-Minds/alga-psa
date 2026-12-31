@@ -1,11 +1,13 @@
 'use client';
 
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSWRConfig } from 'swr';
 import { toast } from 'react-hot-toast';
 import type { CheckoutHolderKind, IClientLocation } from '@alga-psa/types';
 import type { CheckInResult } from '@alga-psa/shared/models/assetCheckoutModel';
-import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -205,27 +207,18 @@ export function CheckInDialog({
   };
 
   const footer = (
-    <div className="flex justify-end gap-toolbar">
-      <Button
-        id={`${id}-cancel`}
-        type="button"
-        variant="ghost"
-        disabled={saving}
-        onClick={handleClose}
-      >
-        {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-      </Button>
-      <Button
-        id={`${id}-submit`}
-        type="button"
-        disabled={saving}
-        onClick={() => (document.getElementById(formId) as HTMLFormElement | null)?.requestSubmit()}
-      >
-        {saving
+    <FormActions
+      id="check-in-dialog"
+      form={formId}
+      mode="create"
+      cancelId={`${id}-cancel`}
+      saveId={`${id}-submit`}
+      saveLabel={saving
           ? t('assetCheckouts.checkIn.submitting', { defaultValue: 'Checking in...' })
           : t('assetCheckouts.checkIn.submit', { defaultValue: 'Check in' })}
-      </Button>
-    </div>
+      onCancel={handleClose}
+      isSaving={saving}
+    />
   );
 
   return (
@@ -234,12 +227,11 @@ export function CheckInDialog({
       isOpen={isOpen}
       onClose={handleClose}
       title={t('assetCheckouts.checkIn.title', { defaultValue: 'Check in asset' })}
-      className="max-w-md"
       allowOverflow
       footer={footer}
     >
       <DialogContent>
-        <form id={formId} onSubmit={handleSubmit} className="space-y-field">
+        <Form id={formId} onSubmit={handleSubmit}>
           {holderSummary ? (
             <div
               id={`${id}-holder-summary`}
@@ -250,9 +242,9 @@ export function CheckInDialog({
           ) : null}
 
           <div className="space-y-fact">
-            <CustomSelect
+            <FormField label={t('assetCheckouts.checkIn.statusLabel', { defaultValue: 'Status after check-in' })}>
+              <CustomSelect
               id={`${id}-status`}
-              label={t('assetCheckouts.checkIn.statusLabel', { defaultValue: 'Status after check-in' })}
               options={statusOptions}
               value={status}
               onValueChange={(value) => {
@@ -262,14 +254,15 @@ export function CheckInDialog({
               }}
               disabled={saving}
             />
+            </FormField>
           </div>
 
           <div className="space-y-fact">
-            <CustomSelect
-              id={`${id}-location`}
-              label={t('assetCheckouts.checkIn.locationLabel', {
+            <FormField label={t('assetCheckouts.checkIn.locationLabel', {
                 defaultValue: 'Return location (optional)',
-              })}
+              })}>
+              <CustomSelect
+              id={`${id}-location`}
               options={locationOptions}
               value={locationChoice}
               onValueChange={(value) => {
@@ -278,12 +271,13 @@ export function CheckInDialog({
               }}
               disabled={saving}
             />
+            </FormField>
           </div>
 
           <div className="space-y-fact">
-            <TextArea
+            <FormField label={t('assetCheckouts.checkIn.noteLabel', { defaultValue: 'Condition note' })}>
+              <TextArea
               id={`${id}-note`}
-              label={t('assetCheckouts.checkIn.noteLabel', { defaultValue: 'Condition note' })}
               value={note}
               onChange={(event) => setNote(event.target.value)}
               placeholder={t('assetCheckouts.checkIn.placeholders.note', {
@@ -292,16 +286,18 @@ export function CheckInDialog({
               disabled={saving}
               rows={3}
             />
+            </FormField>
           </div>
 
           {canEmailHolder ? (
-            <Checkbox
+            <FormField layout="inline" label={t('assetCheckouts.checkIn.emailHolderLabel', { defaultValue: 'Email the holder' })}>
+              <Checkbox
               id={`${id}-email-holder`}
-              label={t('assetCheckouts.checkIn.emailHolderLabel', { defaultValue: 'Email the holder' })}
               checked={notifyHolder}
               onChange={(event) => setNotifyHolderChoice(event.target.checked)}
               disabled={saving}
             />
+            </FormField>
           ) : null}
 
           {errorMessage ? (
@@ -313,7 +309,7 @@ export function CheckInDialog({
               {errorMessage}
             </div>
           ) : null}
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );

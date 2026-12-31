@@ -149,7 +149,6 @@ export function AssetCommandPalette({
       onClose={handleClose}
       hideCloseButton
       draggable={false}
-      className="max-w-2xl"
       title={t('assetCommandPalette.title', { defaultValue: 'Command palette' })}
     >
       <div

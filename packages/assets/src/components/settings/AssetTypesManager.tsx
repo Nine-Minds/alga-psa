@@ -1,5 +1,8 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useCallback, useEffect, useState } from 'react';
 import { MoreVertical } from 'lucide-react';
 import { toast } from 'react-hot-toast';
@@ -429,21 +432,15 @@ const AssetTypesManager: React.FC = () => {
   }
 
   const dialogFooter = (
-    <div className="flex justify-end space-x-2">
-      <Button
-        id="assets-types-cancel-button"
-        variant="outline"
-        onClick={closeDialog}
-        disabled={isSaving}
-      >
-        {t('settings.assetTypes.actions.cancel', { defaultValue: 'Cancel' })}
-      </Button>
-      <Button id="assets-types-save-button" onClick={handleSave} disabled={isSaving}>
-        {editingType
-          ? t('common:actions.saveChanges')
-          : t('settings.assetTypes.actions.create', { defaultValue: 'Create' })}
-      </Button>
-    </div>
+    <FormActions
+      id="asset-types-manager"
+      form="asset-types-manager-form"
+      mode="edit"
+      cancelId="assets-types-cancel-button"
+      saveId="assets-types-save-button"
+      onCancel={closeDialog}
+      isSaving={isSaving}
+    />
   );
 
   return (
@@ -476,7 +473,6 @@ const AssetTypesManager: React.FC = () => {
         isOpen={isDialogOpen}
         onClose={closeDialog}
         id="assets-types-dialog"
-        className="max-w-2xl"
         title={
           editingType
             ? t('settings.assetTypes.dialog.editTitle', { defaultValue: 'Edit asset type' })
@@ -484,17 +480,14 @@ const AssetTypesManager: React.FC = () => {
         }
         footer={dialogFooter}
       >
-        <div className="space-y-field">
+        <Form id="asset-types-manager-form" onSubmit={() => void (handleSave)()}>
           {saveError && (
             <Alert variant="destructive" id="assets-types-save-error">
               <AlertDescription>{saveError}</AlertDescription>
             </Alert>
           )}
 
-          <div className="space-y-label">
-            <Label htmlFor="assets-types-name-input" className="text-sm font-medium">
-              {t('settings.assetTypes.dialog.nameLabel', { defaultValue: 'Name' })}
-            </Label>
+          <FormField label={t('settings.assetTypes.dialog.nameLabel', { defaultValue: 'Name' })}>
             <Input
               id="assets-types-name-input"
               value={name}
@@ -504,13 +497,10 @@ const AssetTypesManager: React.FC = () => {
               })}
               className="w-full"
             />
-          </div>
+          </FormField>
 
           {!editingType?.is_builtin && (
-            <div className="space-y-label">
-              <Label htmlFor="assets-types-display-order-input" className="text-sm font-medium">
-                {t('settings.assetTypes.dialog.displayOrderLabel', { defaultValue: 'Display order' })}
-              </Label>
+            <FormField label={t('settings.assetTypes.dialog.displayOrderLabel', { defaultValue: 'Display order' })}>
               <NumericInput
                 id="assets-types-display-order-input"
                 className="w-full"
@@ -519,7 +509,7 @@ const AssetTypesManager: React.FC = () => {
                 value={displayOrder}
                 onChange={(value) => setDisplayOrder(value ?? 0)}
               />
-            </div>
+            </FormField>
           )}
 
           <div className="space-y-label" id="assets-types-icon-picker">
@@ -550,7 +540,7 @@ const AssetTypesManager: React.FC = () => {
               issues={schemaIssues}
             />
           )}
-        </div>
+        </Form>
       </Dialog>
 
       <Dialog

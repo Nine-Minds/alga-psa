@@ -1,13 +1,15 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useMemo, useState } from 'react';
 import useSWR from 'swr';
 import type { IClientLocation } from '@alga-psa/types';
-import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -149,14 +151,26 @@ export function StartAuditDialog({
       isOpen={open}
       onClose={() => onOpenChange(false)}
       title={t('assetAudits.start.title', { defaultValue: 'Start site audit' })}
-      className="max-w-lg"
+      footer={
+        <FormActions
+          id="start-audit-dialog"
+          form="start-audit-dialog-form"
+          mode="create"
+          cancelId={`${id}-cancel-button`}
+          saveId={`${id}-submit-button`}
+          saveLabel={submitting
+              ? t('assetAudits.start.starting', { defaultValue: 'Starting…' })
+              : t('assetAudits.start.submit', { defaultValue: 'Start audit' })}
+          onCancel={() => onOpenChange(false)}
+          isSaving={submitting}
+
+        />
+      }
     >
       <DialogContent>
+        <Form id="start-audit-dialog-form" onSubmit={() => void submit()}>
         <div className="space-y-field">
-          <div className="space-y-label">
-            <Label htmlFor={`${id}-client`}>
-              {t('assetAudits.start.client', { defaultValue: 'Client' })}
-            </Label>
+          <FormField required error={!clientId ? t('common:form.missing.selectClient') : null} label={t('assetAudits.start.client', { defaultValue: 'Client' })}>
             <ClientPicker
               id={`${id}-client`}
               selectedClientId={clientId}
@@ -170,12 +184,11 @@ export function StartAuditDialog({
               onClientTypeFilterChange={setClientTypeFilter}
               placeholder={t('assetAudits.start.clientPlaceholder', { defaultValue: 'Select a client' })}
             />
-          </div>
+          </FormField>
 
-          <div className="space-y-label">
-            <Label htmlFor={`${id}-location`}>
-              {t('assetAudits.start.location', { defaultValue: 'Location' })}
-            </Label>
+          <FormField label={t('assetAudits.start.location', { defaultValue: 'Location' })} help={t('assetAudits.start.locationHint', {
+                defaultValue: '"No location" audits the client devices that have no location on record.',
+              })}>
             <CustomSelect
               id={`${id}-location`}
               value={locationValue}
@@ -192,12 +205,7 @@ export function StartAuditDialog({
                 })),
               ]}
             />
-            <p className="text-xs text-[rgb(var(--color-text-500))]">
-              {t('assetAudits.start.locationHint', {
-                defaultValue: '"No location" audits the client devices that have no location on record.',
-              })}
-            </p>
-          </div>
+          </FormField>
 
           <div className="space-y-1.5">
             <Label>{t('assetAudits.start.statuses', { defaultValue: 'Asset statuses in scope' })}</Label>
@@ -211,13 +219,13 @@ export function StartAuditDialog({
                 </p>
               ) : (
                 statusOptions.map((status) => (
-                  <Checkbox
-                    key={status.slug}
+                  <FormField key={status.slug} layout="inline" label={statusLabel(status.slug)}>
+                    <Checkbox
                     id={`${id}-status-${status.slug}`}
-                    label={statusLabel(status.slug)}
                     checked={chosenStatuses.includes(status.slug)}
                     onChange={() => toggleStatus(status.slug)}
                   />
+                  </FormField>
                 ))
               )}
             </div>
@@ -228,8 +236,7 @@ export function StartAuditDialog({
             </p>
           </div>
 
-          <div className="space-y-label">
-            <Label htmlFor={`${id}-notes`}>{t('assetAudits.start.notes', { defaultValue: 'Notes' })}</Label>
+          <FormField label={t('assetAudits.start.notes', { defaultValue: 'Notes' })}>
             <TextArea
               id={`${id}-notes`}
               value={notes}
@@ -239,7 +246,7 @@ export function StartAuditDialog({
                 defaultValue: 'What this walk is for (optional)',
               })}
             />
-          </div>
+          </FormField>
 
           <p id={`${id}-expected`} className="text-sm text-[rgb(var(--color-text-600))]">
             {!clientId
@@ -268,16 +275,7 @@ export function StartAuditDialog({
           ) : null}
         </div>
 
-        <DialogFooter>
-          <Button id={`${id}-cancel-button`} variant="outline" onClick={() => onOpenChange(false)}>
-            {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button id={`${id}-submit-button`} disabled={!clientId || submitting} onClick={() => void submit()}>
-            {submitting
-              ? t('assetAudits.start.starting', { defaultValue: 'Starting…' })
-              : t('assetAudits.start.submit', { defaultValue: 'Start audit' })}
-          </Button>
-        </DialogFooter>
+        </Form>
       </DialogContent>
     </Dialog>
   );

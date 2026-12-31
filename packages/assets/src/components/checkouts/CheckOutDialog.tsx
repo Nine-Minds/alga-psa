@@ -1,16 +1,17 @@
 'use client';
 
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSWRConfig } from 'swr';
 import { toast } from 'react-hot-toast';
 import type { CheckoutHolderKind } from '@alga-psa/types';
 import type { CheckOutResult, CheckoutHolderRef } from '@alga-psa/shared/models/assetCheckoutModel';
 import { toCalendarDateString } from '@alga-psa/core';
-import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Label } from '@alga-psa/ui/components/Label';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -296,31 +297,23 @@ export function CheckOutDialog({
     : t('assetCheckouts.checkOut.holderKindLabel', { defaultValue: 'Check out to' });
 
   const footer = (
-    <div className="flex justify-end gap-toolbar">
-      <Button
-        id={`${id}-cancel`}
-        type="button"
-        variant="ghost"
-        disabled={saving}
-        onClick={handleClose}
-      >
-        {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-      </Button>
-      <Button
-        id={`${id}-submit`}
-        type="button"
-        disabled={saving || !holderId.trim() || isSubmitDisabled}
-        onClick={() => (document.getElementById(formId) as HTMLFormElement | null)?.requestSubmit()}
-      >
-        {saving
+    <FormActions
+      id="check-out-dialog"
+      form={formId}
+      mode="create"
+      cancelId={`${id}-cancel`}
+      saveId={`${id}-submit`}
+      saveLabel={saving
           ? transfer
             ? t('assetCheckouts.checkOut.transferring', { defaultValue: 'Transferring...' })
             : (submittingLabel ?? t('assetCheckouts.checkOut.submitting', { defaultValue: 'Checking out...' }))
           : transfer
             ? t('assetCheckouts.checkOut.transferSubmit', { defaultValue: 'Transfer' })
             : (submitLabel ?? t('assetCheckouts.checkOut.submit', { defaultValue: 'Check out' }))}
-      </Button>
-    </div>
+      onCancel={handleClose}
+      isSaving={saving}
+      saveDisabled={isSubmitDisabled}
+    />
   );
 
   return (
@@ -329,12 +322,11 @@ export function CheckOutDialog({
       isOpen={isOpen}
       onClose={handleClose}
       title={dialogTitle}
-      className="max-w-lg"
       allowOverflow
       footer={footer}
     >
       <DialogContent className="max-h-[65vh] overflow-y-auto">
-        <form id={formId} onSubmit={handleSubmit} className="space-y-field">
+        <Form id={formId} onSubmit={handleSubmit}>
           {itemSummary ? (
             <div
               id={`${id}-item-summary`}
@@ -354,7 +346,9 @@ export function CheckOutDialog({
             </div>
           ) : null}
 
-          <HolderPicker
+          <FormField label={t('quickAddAsset.fields.assignedTo', { defaultValue: 'Assigned to' })} required
+            error={!holderId.trim() ? t('common:form.missing.selectOption') : null}>
+            <HolderPicker
             id={id}
             value={{ kind: holderKind, id: holderId }}
             onChange={(next) => {
@@ -374,19 +368,14 @@ export function CheckOutDialog({
             disabled={saving}
             active={isOpen}
           />
+          </FormField>
 
           {showExpectedCheckin ? (
-            <div className="space-y-label">
-              <Label htmlFor={`${id}-expected-checkin`}>
-                {t('assetCheckouts.checkOut.expectedCheckinLabel', {
+            <FormField label={t('assetCheckouts.checkOut.expectedCheckinLabel', {
                   defaultValue: 'Expected check-in date',
-                })}
-              </Label>
+                })}>
               <DatePicker
                 id={`${id}-expected-checkin`}
-                label={t('assetCheckouts.checkOut.expectedCheckinLabel', {
-                  defaultValue: 'Expected check-in date',
-                })}
                 value={expectedCheckinDate}
                 onChange={(nextDate) => {
                   expectedCheckinTouchedRef.current = true;
@@ -398,13 +387,13 @@ export function CheckOutDialog({
                   defaultValue: 'Optional return date',
                 })}
               />
-            </div>
+            </FormField>
           ) : null}
 
           <div className="space-y-fact">
-            <TextArea
+            <FormField label={t('assetCheckouts.checkOut.noteLabel', { defaultValue: 'Note' })}>
+              <TextArea
               id={`${id}-note`}
-              label={t('assetCheckouts.checkOut.noteLabel', { defaultValue: 'Note' })}
               value={note}
               onChange={(event) => setNote(event.target.value)}
               placeholder={t('assetCheckouts.checkOut.placeholders.note', {
@@ -413,30 +402,32 @@ export function CheckOutDialog({
               disabled={saving}
               rows={3}
             />
+            </FormField>
           </div>
 
           {canEmailHolder ? (
-            <Checkbox
+            <FormField layout="inline" label={t('assetCheckouts.checkOut.emailHolderLabel', { defaultValue: 'Email the holder' })}>
+              <Checkbox
               id={`${id}-email-holder`}
-              label={t('assetCheckouts.checkOut.emailHolderLabel', { defaultValue: 'Email the holder' })}
               checked={notifyHolder}
               onChange={(event) => setNotifyHolderChoice(event.target.checked)}
               disabled={saving}
             />
+            </FormField>
           ) : null}
 
           {canRequireAcceptance ? (
             <div className="space-y-fact">
-              <Switch
-                id={`${id}-requires-acceptance`}
-                className=""
-                label={t('assetCheckouts.acceptanceControls.requiresAcceptanceLabel', {
+              <FormField layout="inline" label={t('assetCheckouts.acceptanceControls.requiresAcceptanceLabel', {
                   defaultValue: 'Requires acceptance',
-                })}
+                })}>
+                <Switch
+                id={`${id}-requires-acceptance`}
                 checked={requiresAcceptance}
                 onCheckedChange={(checked) => setRequiresAcceptanceChoice(checked)}
                 disabled={saving}
               />
+              </FormField>
               <p className="text-xs text-[rgb(var(--color-text-500))]">
                 {t('assetCheckouts.acceptanceControls.requiresAcceptanceHint', {
                   defaultValue: 'The holder is asked to accept the checkout agreement.',
@@ -446,7 +437,7 @@ export function CheckOutDialog({
           ) : null}
 
           {extraFields}
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );

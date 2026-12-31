@@ -164,12 +164,11 @@ export function AssetAssigneeRow({
         </span>
       </div>
 
-      <Dialog
+      <Dialog width="small"
         id="asset-assign-dialog"
         isOpen={isOpen}
         onClose={() => setIsOpen(false)}
         title={t('assetBento.assignDialogTitle', { defaultValue: 'Assign this asset' })}
-        className="max-w-md"
         footer={(
           <div className="flex justify-between gap-toolbar">
             <Button

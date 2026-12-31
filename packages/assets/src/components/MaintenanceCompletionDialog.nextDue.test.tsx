@@ -20,6 +20,11 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
     }),
   };
 });
+vi.mock('@alga-psa/ui/components/DatePicker', () => ({
+  DatePicker: ({ id, onChange }: { id: string; onChange: (date: Date) => void }) => (
+    <input id={id} type="date" onChange={event => onChange(new Date(event.target.value + 'T00:00:00'))} />
+  ),
+}));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
   Dialog: ({ children }: any) => <div>{children}</div>,
   DialogContent: ({ children }: any) => <div>{children}</div>,

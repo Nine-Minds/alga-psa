@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
@@ -240,19 +241,9 @@ export const EditAssetSoftwareDialog: React.FC<EditAssetSoftwareDialogProps> = (
             </div>
           </div>
 
-          <div>
-            <Label htmlFor="asset-software-dialog-install-date">
-              {t('softwareInventoryTab.table.installDate', { defaultValue: 'Install date' })}
-            </Label>
-            {/*
-              The shared picker, as every other date field in this package has
-              it. It speaks `Date`, so the stored day crosses as local midnight
-              and is read back from local calendar parts, never shifting west of
-              UTC; `clearable` is the clear affordance, so no button of its own.
-            */}
+          <FormField label={t('softwareInventoryTab.table.installDate', { defaultValue: 'Install date' })}>
             <DatePicker
               id="asset-software-dialog-install-date"
-              label={t('softwareInventoryTab.table.installDate', { defaultValue: 'Install date' })}
               placeholder={t('softwareInventoryTab.dialog.installDatePlaceholder', { defaultValue: 'Select a date' })}
               clearable
               disabled={isSubmitting}
@@ -260,7 +251,7 @@ export const EditAssetSoftwareDialog: React.FC<EditAssetSoftwareDialogProps> = (
               value={calendarDateToLocalDate(installDate)}
               onChange={(date) => setInstallDate(date ? toCalendarDateString(date) ?? '' : '')}
             />
-          </div>
+          </FormField>
 
           <p className="text-xs text-[rgb(var(--color-text-500))]">
             {t('softwareInventoryTab.dialog.clearHint', {
@@ -269,10 +260,9 @@ export const EditAssetSoftwareDialog: React.FC<EditAssetSoftwareDialogProps> = (
           </p>
 
           {mode === 'edit' && (
-            <div>
-              <Label htmlFor="asset-software-dialog-category">
-                {t('softwareInventoryTab.dialog.categoryLabel', { defaultValue: 'Category' })}
-              </Label>
+            <FormField label={t('softwareInventoryTab.dialog.categoryLabel', { defaultValue: 'Category' })} help={t('softwareInventoryTab.dialog.categoryTenantWide', {
+                  defaultValue: 'Category belongs to the software itself: changing it applies to every device with this software.',
+                })}>
               <CustomSelect
                 id="asset-software-dialog-category"
                 options={categoryOptions}
@@ -280,12 +270,7 @@ export const EditAssetSoftwareDialog: React.FC<EditAssetSoftwareDialogProps> = (
                 onValueChange={setCategory}
                 className="w-full"
               />
-              <p className="mt-help text-xs text-[rgb(var(--color-text-500))]">
-                {t('softwareInventoryTab.dialog.categoryTenantWide', {
-                  defaultValue: 'Category belongs to the software itself: changing it applies to every device with this software.',
-                })}
-              </p>
-            </div>
+            </FormField>
           )}
 
           {error && (

@@ -1,3 +1,7 @@
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -237,31 +241,15 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
   };
 
   const footer = (
-    <div className="flex justify-end space-x-toolbar">
-      <Button
-        id="cancel-maintenance-schedule-btn"
-        type="button"
-        variant="secondary"
-        onClick={handleClose}
-        disabled={isSubmitting}
-      >
-        {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-      </Button>
-      <Button
-        id="submit-maintenance-schedule-btn"
-        type="button"
-        onClick={() => (document.getElementById('maintenance-schedule-form') as HTMLFormElement | null)?.requestSubmit()}
-        disabled={isSubmitting}
-      >
-        {isSubmitting
-          ? (isEditing
-              ? t('createMaintenanceScheduleDialog.actions.updating', { defaultValue: 'Updating...' })
-              : t('createMaintenanceScheduleDialog.actions.creating', { defaultValue: 'Creating...' }))
-          : (isEditing
-              ? t('createMaintenanceScheduleDialog.actions.update', { defaultValue: 'Update schedule' })
-              : t('createMaintenanceScheduleDialog.actions.create', { defaultValue: 'Create schedule' }))}
-      </Button>
-    </div>
+    <FormActions
+      id="create-maintenance-schedule-dialog"
+      form="maintenance-schedule-form"
+      mode="edit"
+      cancelId="cancel-maintenance-schedule-btn"
+      saveId="submit-maintenance-schedule-btn"
+      onCancel={handleClose}
+      isSaving={isSubmitting}
+    />
   );
 
   return (
@@ -275,17 +263,14 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
       footer={footer}
     >
       <DialogContent>
-        <form id="maintenance-schedule-form" onSubmit={handleSubmit} className="space-y-field">
+        <Form id="maintenance-schedule-form" onSubmit={handleSubmit}>
           {error && (
             <Alert variant="destructive">
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
 
-          <div>
-            <Label htmlFor="schedule-name">
-              {t('createMaintenanceScheduleDialog.fields.scheduleName', { defaultValue: 'Schedule name *' })}
-            </Label>
+          <FormField label={t('createMaintenanceScheduleDialog.fields.scheduleName', { defaultValue: 'Schedule name' })} required error={String((scheduleName) ?? '').trim() ? null : t('common:form.missing.enterName')}>
             <Input
               id="schedule-name"
               value={scheduleName}
@@ -293,15 +278,10 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
               placeholder={t('createMaintenanceScheduleDialog.placeholders.scheduleName', {
                 defaultValue: 'e.g., Monthly server maintenance'
               })}
-              className="mt-label"
-              required
             />
-          </div>
+          </FormField>
 
-          <div>
-            <Label htmlFor="description">
-              {t('createMaintenanceScheduleDialog.fields.description', { defaultValue: 'Description' })}
-            </Label>
+          <FormField label={t('createMaintenanceScheduleDialog.fields.description', { defaultValue: 'Description' })}>
             <TextArea
               id="description"
               value={description}
@@ -309,17 +289,13 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
               placeholder={t('createMaintenanceScheduleDialog.placeholders.description', {
                 defaultValue: 'Optional description...'
               })}
-              className="mt-label"
               rows={3}
             />
-          </div>
+          </FormField>
 
-          <div>
-            <Label htmlFor="maintenance-type">
-              {t('createMaintenanceScheduleDialog.fields.maintenanceType', {
-                defaultValue: 'Maintenance type *'
-              })}
-            </Label>
+          <FormField label={t('createMaintenanceScheduleDialog.fields.maintenanceType', {
+                defaultValue: 'Maintenance type'
+              })} required error={String((maintenanceType) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
             <CustomSelect
               id="maintenance-type"
               options={maintenanceTypeOptions}
@@ -328,16 +304,11 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
               placeholder={t('createMaintenanceScheduleDialog.placeholders.maintenanceType', {
                 defaultValue: 'Select maintenance type'
               })}
-              className="mt-label"
-              required
             />
-          </div>
+          </FormField>
 
-          <div className="grid grid-cols-2 gap-field">
-            <div>
-              <Label htmlFor="frequency">
-                {t('createMaintenanceScheduleDialog.fields.frequency', { defaultValue: 'Frequency *' })}
-              </Label>
+          <FormRow>
+            <FormField label={t('createMaintenanceScheduleDialog.fields.frequency', { defaultValue: 'Frequency' })} required error={String((frequency) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
               <CustomSelect
                 id="frequency"
                 options={frequencyOptions}
@@ -346,42 +317,30 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
                 placeholder={t('createMaintenanceScheduleDialog.placeholders.frequency', {
                   defaultValue: 'Select frequency'
                 })}
-                className="mt-label"
-                required
               />
-            </div>
+            </FormField>
 
-            <div>
-              <Label htmlFor="frequency-interval">
-                {t('createMaintenanceScheduleDialog.fields.interval', { defaultValue: 'Interval *' })}
-              </Label>
+            <FormField label={t('createMaintenanceScheduleDialog.fields.interval', { defaultValue: 'Interval' })} required help={cadencePreview}>
               <NumericInput
                 id="frequency-interval"
-                className="mt-label"
-                required
                 maxDecimals={0}
                 min={1}
                 value={textToNumber(frequencyInterval)}
                 onChange={(value) => setFrequencyInterval(numberToText(value))}
               />
-              <p className="text-xs text-[rgb(var(--color-text-500))] mt-help">{cadencePreview}</p>
-            </div>
-          </div>
+            </FormField>
+          </FormRow>
 
           {frequency === 'custom' && (
             <div className="space-y-field">
-              <div>
-                <Label htmlFor="recurrence-unit">
-                  {t('createMaintenanceScheduleDialog.fields.recurrenceUnit', { defaultValue: 'Unit *' })}
-                </Label>
+              <FormField label={t('createMaintenanceScheduleDialog.fields.recurrenceUnit', { defaultValue: 'Unit' })} required error={String((recurrenceUnit) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
                 <CustomSelect
                   id="recurrence-unit"
                   options={recurrenceUnitOptions}
                   value={recurrenceUnit}
                   onValueChange={(value) => setRecurrenceUnit(value as MaintenanceRecurrenceUnit)}
-                  className="mt-label"
                 />
-              </div>
+              </FormField>
 
               {recurrenceUnit === 'weeks' && (
                 <div>
@@ -415,36 +374,26 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
               )}
 
               {recurrenceUnit === 'months' && (
-                <div>
-                  <Label htmlFor="recurrence-day-of-month">
-                    {t('createMaintenanceScheduleDialog.fields.onDayOfMonth', { defaultValue: 'On day of the month (optional)' })}
-                  </Label>
+                <FormField label={t('createMaintenanceScheduleDialog.fields.onDayOfMonth', { defaultValue: 'On day of the month (optional)' })} help={t('createMaintenanceScheduleDialog.hints.selectors', {
+                      defaultValue: 'Leave unselected to repeat from the completion date.'
+                    })}>
                   <CustomSelect
                     id="recurrence-day-of-month"
                     options={dayOfMonthOptions}
                     value={daysOfMonth.join(',')}
                     onValueChange={(value) => setDaysOfMonth(value ? value.split(',').map((day) => parseInt(day, 10)) : [])}
-                    className="mt-label"
                     // "Any day" already stands for an empty rule; a disabled
                     // "Select..." row above it would just read as a second one.
                     showPlaceholderInDropdown={false}
                   />
-                  <p className="text-xs text-[rgb(var(--color-text-500))] mt-help">
-                    {t('createMaintenanceScheduleDialog.hints.selectors', {
-                      defaultValue: 'Leave unselected to repeat from the completion date.'
-                    })}
-                  </p>
-                </div>
+                </FormField>
               )}
             </div>
           )}
 
-          <div>
-            <Label htmlFor="next-maintenance">
-              {t('createMaintenanceScheduleDialog.fields.nextMaintenanceDate', {
-                defaultValue: 'Next maintenance date *'
-              })}
-            </Label>
+          <FormField label={t('createMaintenanceScheduleDialog.fields.nextMaintenanceDate', {
+                defaultValue: 'Next maintenance date'
+              })} required error={String((nextMaintenance) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
             <DatePicker
               id="next-maintenance"
               value={nextMaintenance}
@@ -453,9 +402,8 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
                 defaultValue: 'Select date'
               })}
               className="mt-label"
-              required
             />
-          </div>
+          </FormField>
 
           {isEditing && (
             <div>
@@ -466,7 +414,7 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
               />
             </div>
           )}
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );

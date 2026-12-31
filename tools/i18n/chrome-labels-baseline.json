@@ -56,7 +56,7 @@
     "cancel": 5,
     "back": 2,
     "createA": 2,
-    "requiredStar": 10
+    "requiredStar": 6
   },
   "msp/auth": {
     "arrow": 1,

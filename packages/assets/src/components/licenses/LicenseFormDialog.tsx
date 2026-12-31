@@ -1,5 +1,8 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import type {
@@ -18,7 +21,6 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { useCurrencyFormat } from '@alga-psa/ui/lib/currency/useCurrencyFormat';
 import { useOptionalI18n, useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -202,18 +204,15 @@ export function LicenseFormDialog({
   };
 
   const footer = (
-    <div className="flex justify-end gap-toolbar">
-      <Button id={`${id}-cancel`} type="button" variant="ghost" disabled={saving} onClick={onClose}>
-        {t('licenses.actions.cancel', { defaultValue: 'Cancel' })}
-      </Button>
-      <Button id={`${id}-submit`} type="button" disabled={saving} onClick={() => void handleSubmit()}>
-        {saving
-          ? t('common:actions.saving')
-          : isEdit
-            ? t('common:actions.saveChanges')
-            : t('licenses.form.create', { defaultValue: 'Create license' })}
-      </Button>
-    </div>
+    <FormActions
+      id="license-form-dialog"
+      form="license-form-dialog-form"
+      mode="edit"
+      cancelId={`${id}-cancel`}
+      saveId={`${id}-submit`}
+      onCancel={onClose}
+      isSaving={saving}
+    />
   );
 
   return (
@@ -224,26 +223,23 @@ export function LicenseFormDialog({
       title={isEdit
         ? t('licenses.form.editTitle', { defaultValue: 'Edit license' })
         : t('licenses.form.createTitle', { defaultValue: 'Create license' })}
-      className="max-w-2xl"
       allowOverflow
       footer={footer}
     >
       <DialogContent>
+        <Form id="license-form-dialog-form" onSubmit={() => void handleSubmit()}>
         <div className="grid grid-cols-1 gap-field md:grid-cols-2">
           <div className="md:col-span-2">
-            <Input
+            <FormField label={t('licenses.form.name', { defaultValue: 'License name' })} required error={String((name) ?? '').trim() ? null : t('common:form.missing.enterName')}>
+              <Input
               id={`${id}-name`}
-              label={t('licenses.form.name', { defaultValue: 'License name' })}
               value={name}
-              required
               onChange={(e) => setName(e.target.value)}
               disabled={saving}
             />
+            </FormField>
           </div>
-          <div>
-            <label className="mb-label block text-sm font-medium text-[rgb(var(--color-text-700))]">
-              {t('licenses.form.client', { defaultValue: 'Client' })}
-            </label>
+          <FormField label={t('licenses.form.client', { defaultValue: 'Client' })}>
             <ClientPicker
               id={`${id}-client`}
               selectedClientId={clientId}
@@ -252,104 +248,104 @@ export function LicenseFormDialog({
               disabled={saving}
               modal
             />
-          </div>
-          <NumericInput
+          </FormField>
+          <FormField label={t('licenses.form.seats', { defaultValue: 'Seats' })} required>
+            <NumericInput
             id={`${id}-seats`}
-            label={t('licenses.form.seats', { defaultValue: 'Seats' })}
-            required
             disabled={saving}
             maxDecimals={0}
             min={1}
             value={textToNumber(seats)}
             onChange={(value) => setSeats(numberToText(value))}
           />
-          <Input
+          </FormField>
+          <FormField label={t('licenses.form.manufacturer', { defaultValue: 'Manufacturer' })}>
+            <Input
             id={`${id}-manufacturer`}
-            label={t('licenses.form.manufacturer', { defaultValue: 'Manufacturer' })}
             value={manufacturer}
             onChange={(e) => setManufacturer(e.target.value)}
             disabled={saving}
           />
-          <CustomSelect
+          </FormField>
+          <FormField label={t('licenses.form.vendor', { defaultValue: 'Vendor' })}>
+            <CustomSelect
             id={`${id}-vendor`}
-            label={t('licenses.form.vendor', { defaultValue: 'Vendor' })}
             options={vendorOptions}
             value={vendorId}
             onValueChange={(v) => setVendorId(v || NO_VENDOR)}
             disabled={saving}
           />
-          <Input
+          </FormField>
+          <FormField label={t('licenses.form.licensedToName', { defaultValue: 'Licensed to (name)' })}>
+            <Input
             id={`${id}-licensed-to-name`}
-            label={t('licenses.form.licensedToName', { defaultValue: 'Licensed to (name)' })}
             value={licensedToName}
             onChange={(e) => setLicensedToName(e.target.value)}
             disabled={saving}
           />
-          <Input
+          </FormField>
+          <FormField label={t('licenses.form.licensedToEmail', { defaultValue: 'Licensed to (email)' })}>
+            <Input
             id={`${id}-licensed-to-email`}
-            label={t('licenses.form.licensedToEmail', { defaultValue: 'Licensed to (email)' })}
             type="email"
             value={licensedToEmail}
             onChange={(e) => setLicensedToEmail(e.target.value)}
             disabled={saving}
           />
-          <div>
-            <Label htmlFor={`${id}-purchase-date`} className="mb-label block">
-              {t('licenses.form.purchaseDate', { defaultValue: 'Purchase date' })}
-            </Label>
+          </FormField>
+          <FormField label={t('licenses.form.purchaseDate', { defaultValue: 'Purchase date' })}>
             <DatePicker
               id={`${id}-purchase-date`}
-              label={t('licenses.form.purchaseDate', { defaultValue: 'Purchase date' })}
               value={purchaseDate}
               onChange={setPurchaseDate}
               clearable
               disabled={saving}
             />
-          </div>
-          <Input
+          </FormField>
+          <FormField label={t('licenses.form.orderNumber', { defaultValue: 'Order number' })}>
+            <Input
             id={`${id}-order-number`}
-            label={t('licenses.form.orderNumber', { defaultValue: 'Order number' })}
             value={orderNumber}
             onChange={(e) => setOrderNumber(e.target.value)}
             disabled={saving}
           />
-          <CurrencyInput
+          </FormField>
+          <FormField label={t('licenses.form.purchaseCost', { defaultValue: 'Purchase cost' })}>
+            <CurrencyInput
             id={`${id}-purchase-cost`}
-            label={t('licenses.form.purchaseCost', { defaultValue: 'Purchase cost' })}
             value={costMajor}
             onChange={setCostMajor}
             currencyCode={currency}
             disabled={saving}
           />
-          <CustomSelect
+          </FormField>
+          <FormField label={t('licenses.form.currency', { defaultValue: 'Currency' })}>
+            <CustomSelect
             id={`${id}-currency`}
-            label={t('licenses.form.currency', { defaultValue: 'Currency' })}
             options={currencyOptions}
             value={currency}
             onValueChange={(v) => setCurrency(v || defaultCurrency)}
             disabled={saving}
           />
-          <div>
-            <Label htmlFor={`${id}-expiration-date`} className="mb-label block">
-              {t('licenses.form.expirationDate', { defaultValue: 'Expiration date' })}
-            </Label>
+          </FormField>
+          <FormField label={t('licenses.form.expirationDate', { defaultValue: 'Expiration date' })}>
             <DatePicker
               id={`${id}-expiration-date`}
-              label={t('licenses.form.expirationDate', { defaultValue: 'Expiration date' })}
               value={expirationDate}
               onChange={setExpirationDate}
               clearable
               disabled={saving}
             />
-          </div>
+          </FormField>
           <div className="flex items-end pb-2">
-            <Checkbox
+            <FormField layout="inline" label={t('licenses.form.reassignable', { defaultValue: 'Seats can be reassigned (checked in)' })}>
+              <Checkbox
               id={`${id}-reassignable`}
-              label={t('licenses.form.reassignable', { defaultValue: 'Seats can be reassigned (checked in)' })}
               checked={reassignable}
               onChange={(e) => setReassignable(e.target.checked)}
               disabled={saving}
             />
+            </FormField>
           </div>
 
           <div className="space-y-field md:col-span-2">
@@ -366,37 +362,40 @@ export function LicenseFormDialog({
                 ) : null}
               </div>
             ) : null}
-            <Input
-              id={`${id}-product-key`}
-              label={isEdit
+            <FormField label={isEdit
                 ? t('licenses.form.newProductKey', { defaultValue: 'Replace product key (leave blank to keep)' })
-                : t('licenses.form.productKey', { defaultValue: 'Product key' })}
+                : t('licenses.form.productKey', { defaultValue: 'Product key' })}>
+              <Input
+              id={`${id}-product-key`}
               type="password"
               autoComplete="off"
               value={productKey}
               onChange={(e) => setProductKey(e.target.value)}
               disabled={saving || removeKey}
             />
+            </FormField>
             {isEdit && license?.has_product_key ? (
-              <Checkbox
+              <FormField layout="inline" label={t('licenses.form.removeKey', { defaultValue: 'Remove the stored product key' })}>
+                <Checkbox
                 id={`${id}-remove-key`}
-                label={t('licenses.form.removeKey', { defaultValue: 'Remove the stored product key' })}
                 checked={removeKey}
                 onChange={(e) => setRemoveKey(e.target.checked)}
                 disabled={saving}
               />
+              </FormField>
             ) : null}
           </div>
 
           <div className="md:col-span-2">
-            <TextArea
+            <FormField label={t('licenses.form.notes', { defaultValue: 'Notes' })}>
+              <TextArea
               id={`${id}-notes`}
-              label={t('licenses.form.notes', { defaultValue: 'Notes' })}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={3}
               disabled={saving}
             />
+            </FormField>
           </div>
 
           {error ? (
@@ -409,6 +408,7 @@ export function LicenseFormDialog({
             </div>
           ) : null}
         </div>
+        </Form>
       </DialogContent>
     </Dialog>
   );

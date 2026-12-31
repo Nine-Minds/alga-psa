@@ -1,7 +1,9 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState } from 'react';
-import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -59,29 +61,30 @@ export function LicenseSeatCheckInDialog({
   };
 
   const footer = (
-    <div className="flex justify-end gap-toolbar">
-      <Button id={`${id}-cancel`} type="button" variant="ghost" disabled={saving} onClick={close}>
-        {t('licenses.actions.cancel', { defaultValue: 'Cancel' })}
-      </Button>
-      <Button id={`${id}-submit`} type="button" disabled={saving} onClick={() => void submit()}>
-        {saving
+    <FormActions
+      id="license-seat-check-in-dialog"
+      form="license-seat-check-in-dialog-form"
+      mode="create"
+      cancelId={`${id}-cancel`}
+      saveId={`${id}-submit`}
+      saveLabel={saving
           ? t('licenses.checkIn.submitting', { defaultValue: 'Checking in...' })
           : t('licenses.checkIn.submit', { defaultValue: 'Check in seat' })}
-      </Button>
-    </div>
+      onCancel={close}
+      isSaving={saving}
+    />
   );
 
   return (
-    <Dialog
+    <Dialog width="small"
       id={id}
       isOpen={isOpen}
       onClose={close}
       title={t('licenses.checkIn.title', { defaultValue: 'Check in seat' })}
-      className="max-w-md"
       footer={footer}
     >
       <DialogContent>
-        <div className="space-y-field">
+        <Form id="license-seat-check-in-dialog-form" onSubmit={() => void submit()}>
           <p id={`${id}-summary`} className="text-sm text-[rgb(var(--color-text-700))]">
             {holderName
               ? t('licenses.checkIn.summaryWithHolder', {
@@ -94,15 +97,16 @@ export function LicenseSeatCheckInDialog({
                   license: licenseName,
                 })}
           </p>
-          <TextArea
+          <FormField label={t('licenses.checkIn.noteLabel', { defaultValue: 'Note' })}>
+            <TextArea
             id={`${id}-note`}
-            label={t('licenses.checkIn.noteLabel', { defaultValue: 'Note' })}
             value={note}
             onChange={(event) => setNote(event.target.value)}
             placeholder={t('licenses.checkIn.notePlaceholder', { defaultValue: 'Optional return note' })}
             disabled={saving}
             rows={3}
           />
+          </FormField>
           {error ? (
             <div
               id={`${id}-error`}
@@ -112,7 +116,7 @@ export function LicenseSeatCheckInDialog({
               {error}
             </div>
           ) : null}
-        </div>
+        </Form>
       </DialogContent>
     </Dialog>
   );

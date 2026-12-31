@@ -1,11 +1,14 @@
 "use client";
 
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useMemo, useState } from "react";
-import { Button } from "@alga-psa/ui/components/Button";
 import { Checkbox } from "@alga-psa/ui/components/Checkbox";
 import { Dialog, DialogContent } from "@alga-psa/ui/components/Dialog";
 import { Input } from "@alga-psa/ui/components/Input";
-import { Label } from "@alga-psa/ui/components/Label";
 import { TextArea } from "@alga-psa/ui/components/TextArea";
 import { useFormatters, useTranslation } from "@alga-psa/ui/lib/i18n/client";
 import { getCurrentDateInUserTimeZone } from "@alga-psa/core";
@@ -150,38 +153,27 @@ export function MaintenanceCompletionDialog({
       title={t("maintenanceCommandCenter.actions.complete", { defaultValue: "Complete maintenance" })}
       id={`${idPrefix}-complete-maintenance-dialog`}
       footer={
-        <div className="flex justify-end gap-toolbar">
-          <Button
-            id={`${idPrefix}-cancel-maintenance-completion`}
-            variant="secondary"
-            onClick={onClose}
-            disabled={isSubmitting}
-          >
-            {t("common:actions.cancel", { defaultValue: "Cancel" })}
-          </Button>
-          <Button
-            id={`${idPrefix}-confirm-maintenance-completion`}
-            onClick={submit}
-            disabled={isSubmitting}
-          >
-            {t("maintenanceCompletionDialog.complete", { defaultValue: "Complete" })}
-          </Button>
-        </div>
+        <FormActions
+          id="maintenance-completion-dialog"
+          form="maintenance-completion-dialog-form"
+          mode="create"
+          cancelId={`${idPrefix}-cancel-maintenance-completion`}
+          saveId={`${idPrefix}-confirm-maintenance-completion`}
+          saveLabel={t("maintenanceCompletionDialog.complete", { defaultValue: "Complete" })}
+          onCancel={onClose}
+          isSaving={isSubmitting}
+        />
       }
     >
       <DialogContent>
-        <div className="space-y-field">
-          <div>
-            <Label htmlFor={`${idPrefix}-maintenance-performed-date`}>
-              {t("maintenanceCompletionDialog.performedDate", { defaultValue: "Performed date" })}
-            </Label>
-            <Input
+        <Form id="maintenance-completion-dialog-form" onSubmit={() => void (submit)()}>
+          <FormField label={t("maintenanceCompletionDialog.performedDate", { defaultValue: "Performed date" })}>
+            <DatePicker
               id={`${idPrefix}-maintenance-performed-date`}
-              type="date"
-              value={performedDate}
-              onChange={(event) => setPerformedDate(event.target.value)}
+              value={dateFromString(performedDate)}
+              onChange={(date) => setPerformedDate(dateToString(date))}
             />
-          </div>
+          </FormField>
           <p className="rounded-md bg-[rgb(var(--color-primary-50))] p-tile text-sm text-[rgb(var(--color-text-700))]">
             {nextDue ? (
               <>
@@ -201,10 +193,9 @@ export function MaintenanceCompletionDialog({
                 {t("maintenanceCompletionDialog.checklist", { defaultValue: "Checklist" })}
               </div>
               {items.map((item) => (
-                <Checkbox
-                  key={item.key}
+                <FormField key={item.key} layout="inline" label={item.label}>
+                  <Checkbox
                   id={`${idPrefix}-maintenance-checklist-${item.key}`}
-                  label={item.label}
                   checked={Boolean(completedChecklist[item.key])}
                   onChange={(event) =>
                     setCompletedChecklist((current) => ({
@@ -213,20 +204,18 @@ export function MaintenanceCompletionDialog({
                     }))
                   }
                 />
+                </FormField>
               ))}
             </div>
           )}
-          <div>
-            <Label htmlFor={`${idPrefix}-maintenance-completion-notes`}>
-              {t("maintenanceCompletionDialog.notes", { defaultValue: "Notes" })}
-            </Label>
+          <FormField label={t("maintenanceCompletionDialog.notes", { defaultValue: "Notes" })}>
             <TextArea
               id={`${idPrefix}-maintenance-completion-notes`}
               value={notes}
               onChange={(event) => setNotes(event.target.value)}
               rows={4}
             />
-          </div>
+          </FormField>
           {error && (
             <p
               role="alert"
@@ -235,7 +224,7 @@ export function MaintenanceCompletionDialog({
               {error}
             </p>
           )}
-        </div>
+        </Form>
       </DialogContent>
     </Dialog>
   );

@@ -127,11 +127,10 @@ export default function RemoteAccessLinksManager() {
         <CreateButton id="remote-access-link-add" onClick={() => openEditor()} label={t('remoteAccess.links.add')} />
       </SettingsRow>
 
-      <Dialog
+      <Dialog width="small"
         isOpen={isOpen}
         onClose={() => setIsOpen(false)}
         title={t(editing ? 'remoteAccess.links.editTitle' : 'remoteAccess.links.addTitle')}
-        className="max-w-xl"
         footer={(
           <FormActions
             id="remote-access-link"

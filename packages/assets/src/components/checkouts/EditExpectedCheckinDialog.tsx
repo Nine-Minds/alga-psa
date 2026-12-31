@@ -1,5 +1,7 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useState } from 'react';
 import { useSWRConfig } from 'swr';
 import { toast } from 'react-hot-toast';
@@ -111,17 +113,16 @@ export function EditExpectedCheckinDialog({
   );
 
   return (
-    <Dialog
+    <Dialog width="small"
       id={id}
       isOpen={isOpen}
       onClose={handleClose}
       title={t('assetCheckouts.editExpectedCheckin.title', { defaultValue: 'Edit expected check-in' })}
-      className="max-w-md"
       allowOverflow
       footer={footer}
     >
       <DialogContent>
-        <form id={formId} onSubmit={handleSubmit} className="space-y-field">
+        <Form id={formId} onSubmit={handleSubmit}>
           {holderSummary ? (
             <div
               id={`${id}-holder-summary`}
@@ -131,9 +132,9 @@ export function EditExpectedCheckinDialog({
             </div>
           ) : null}
 
-          <DatePicker
+          <FormField label={t('assetCheckouts.editExpectedCheckin.dateLabel', { defaultValue: 'Expected check-in date' })}>
+            <DatePicker
             id={`${id}-date`}
-            label={t('assetCheckouts.editExpectedCheckin.dateLabel', { defaultValue: 'Expected check-in date' })}
             value={date}
             onChange={(next) => {
               setDate(next);
@@ -141,6 +142,7 @@ export function EditExpectedCheckinDialog({
             }}
             disabled={saving}
           />
+          </FormField>
 
           {errorMessage ? (
             <div
@@ -151,7 +153,7 @@ export function EditExpectedCheckinDialog({
               {errorMessage}
             </div>
           ) : null}
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );

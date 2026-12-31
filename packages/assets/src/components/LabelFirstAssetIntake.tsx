@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
@@ -51,11 +52,12 @@ export default function LabelFirstAssetIntake({ isOpen, onClose }: { isOpen: boo
         {mode === 'resume' ? <AssetTagScanLookup onOpened={close} /> : <div className="space-y-field">
           <p className="text-sm text-[rgb(var(--color-text-600))]">{t('labelFirstIntake.help', { defaultValue: 'Create a minimal durable asset record, then print two copies of its tag. Scan either copy later to finish this same record.' })}</p>
           {error && <p role="alert" className="text-sm text-[rgb(var(--badge-danger-text))]">{error}</p>}
-          <div>
-            <label className="mb-label block text-sm font-medium">{t('labelFirstIntake.client', { defaultValue: 'Client' })}</label>
+          <FormField label={t('labelFirstIntake.client', { defaultValue: 'Client' })}>
             <ClientPicker id="label-first-intake-client" selectedClientId={clientId} onSelect={setClientId} filterState="active" onFilterStateChange={() => undefined} clientTypeFilter="all" onClientTypeFilterChange={() => undefined} />
-          </div>
-          <Input id="label-first-intake-name" label={t('labelFirstIntake.name', { defaultValue: 'Short description (optional)' })} value={name} onChange={(event) => setName(event.target.value)} />
+          </FormField>
+          <FormField label={t('labelFirstIntake.name', { defaultValue: 'Short description (optional)' })}>
+            <Input id="label-first-intake-name" value={name} onChange={(event) => setName(event.target.value)} />
+          </FormField>
           <DialogFooter>
             <Button id="label-first-intake-cancel" variant="outline" onClick={close}>{t('common.actions.cancel', { defaultValue: 'Cancel' })}</Button>
             <Button id="label-first-intake-create-print" onClick={() => void createAndPrint()} disabled={saving || !clientId}>

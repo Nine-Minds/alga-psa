@@ -1,8 +1,10 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect } from 'react';
 import type { Asset, IBoard, IPriority, IStatus } from '@alga-psa/types';
-import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
@@ -276,41 +278,31 @@ export default function CreateTicketFromAssetButton({ asset, defaultBoardId, var
                 onClose={() => setIsDialogOpen(false)}
                 title={t('createTicketFromAssetButton.title', { defaultValue: 'Create ticket from asset' })}
                 footer={(
-                    <div {...withDataAutomationId({ id: 'ticket-form-actions' })} className="flex justify-end space-x-toolbar">
-                        <Button
-                            {...withDataAutomationId({ id: 'cancel-ticket-button' })}
-                            variant="outline"
-                            onClick={() => setIsDialogOpen(false)}
-                            disabled={isSubmitting}
-                        >
-                            {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-                        </Button>
-                        <Button
-                            {...withDataAutomationId({ id: 'submit-ticket-button' })}
-                            onClick={handleSubmit}
-                            disabled={isSubmitting}
-                        >
-                            {isSubmitting
-                                ? t('createTicketFromAssetButton.actions.creating', { defaultValue: 'Creating...' })
-                                : t('createTicketFromAssetButton.actions.create', { defaultValue: 'Create ticket' })}
-                        </Button>
-                    </div>
+                    <FormActions
+                      id="create-ticket-from-asset-button"
+                      form="create-ticket-from-asset-button-form"
+                      mode="create"
+                      onCancel={() => setIsDialogOpen(false)}
+                      isSaving={isSubmitting}
+                    />
                 )}
             >
+              <Form id="create-ticket-from-asset-button-form" onSubmit={() => void (handleSubmit)()}>
                 <div {...withDataAutomationId({ id: 'create-ticket-form' })} className="space-y-field">
-                    <Input
+                    <FormField label={t('createTicketFromAssetButton.fields.title', { defaultValue: 'Title' })}>
+                      <Input
                         {...withDataAutomationId({ id: 'ticket-title-input' })}
-                        label={t('createTicketFromAssetButton.fields.title', { defaultValue: 'Title' })}
                         value={title}
                         onChange={(e) => setTitle(e.target.value)}
                         placeholder={t('createTicketFromAssetButton.placeholders.title', {
                             defaultValue: 'Enter ticket title'
                         })}
                     />
+                    </FormField>
 
-                    <TextArea
+                    <FormField label={t('createTicketFromAssetButton.fields.description', { defaultValue: 'Description' })}>
+                      <TextArea
                         {...withDataAutomationId({ id: 'ticket-description-input' })}
-                        label={t('createTicketFromAssetButton.fields.description', { defaultValue: 'Description' })}
                         value={description}
                         onChange={(e) => setDescription(e.target.value)}
                         placeholder={t('createTicketFromAssetButton.placeholders.description', {
@@ -318,11 +310,12 @@ export default function CreateTicketFromAssetButton({ asset, defaultBoardId, var
                         })}
                         rows={4}
                     />
+                    </FormField>
 
                     {contactSelectOptions.length > 0 ? (
-                        <CustomSelect
+                        <FormField label={t('createTicketFromAssetButton.fields.contact', { defaultValue: 'Contact' })}>
+                          <CustomSelect
                             {...withDataAutomationId({ id: 'ticket-contact-select' })}
-                            label={t('createTicketFromAssetButton.fields.contact', { defaultValue: 'Contact' })}
                             options={contactSelectOptions}
                             value={contact}
                             onValueChange={setContact}
@@ -330,11 +323,12 @@ export default function CreateTicketFromAssetButton({ asset, defaultBoardId, var
                                 defaultValue: 'Select contact...'
                             })}
                         />
+                        </FormField>
                     ) : null}
 
-                    <CustomSelect
+                    <FormField label={t('createTicketFromAssetButton.fields.board', { defaultValue: 'Board' })}>
+                      <CustomSelect
                         {...withDataAutomationId({ id: 'ticket-board-select' })}
-                        label={t('createTicketFromAssetButton.fields.board', { defaultValue: 'Board' })}
                         options={boardOptions}
                         value={board}
                         onValueChange={handleBoardChange}
@@ -343,10 +337,11 @@ export default function CreateTicketFromAssetButton({ asset, defaultBoardId, var
                             : t('createTicketFromAssetButton.placeholders.selectBoard', { defaultValue: 'Select board...' })}
                         disabled={isLoadingBoards}
                     />
+                    </FormField>
 
-                    <CustomSelect
+                    <FormField label={t('createTicketFromAssetButton.fields.status', { defaultValue: 'Status' })}>
+                      <CustomSelect
                         {...withDataAutomationId({ id: 'ticket-status-select' })}
-                        label={t('createTicketFromAssetButton.fields.status', { defaultValue: 'Status' })}
                         options={statusOptions}
                         value={status}
                         onValueChange={setStatus}
@@ -357,10 +352,11 @@ export default function CreateTicketFromAssetButton({ asset, defaultBoardId, var
                                 : t('createTicketFromAssetButton.placeholders.selectStatus', { defaultValue: 'Select status...' })}
                         disabled={isLoadingStatuses || !board}
                     />
+                    </FormField>
 
-                    <CustomSelect
+                    <FormField label={t('createTicketFromAssetButton.fields.priority', { defaultValue: 'Priority' })}>
+                      <CustomSelect
                         {...withDataAutomationId({ id: 'ticket-priority-select' })}
-                        label={t('createTicketFromAssetButton.fields.priority', { defaultValue: 'Priority' })}
                         options={priorityOptions}
                         value={priority}
                         onValueChange={setPriority}
@@ -369,7 +365,9 @@ export default function CreateTicketFromAssetButton({ asset, defaultBoardId, var
                             : t('createTicketFromAssetButton.placeholders.selectPriority', { defaultValue: 'Select priority...' })}
                         disabled={isLoadingPriorities}
                     />
+                    </FormField>
                 </div>
+              </Form>
             </Dialog>
         </>
     );

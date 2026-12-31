@@ -1,9 +1,11 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useState } from 'react';
 import { useSWRConfig } from 'swr';
 import { toast } from 'react-hot-toast';
-import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -90,29 +92,31 @@ export function MarkAcceptedDialog({
   };
 
   const footer = (
-    <div className="flex justify-end gap-toolbar">
-      <Button id={`${id}-cancel`} type="button" variant="ghost" disabled={saving} onClick={handleClose}>
-        {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-      </Button>
-      <Button id={`${id}-submit`} type="button" disabled={saving || !note.trim()} onClick={() => void handleSubmit()}>
-        {saving
+    <FormActions
+      id="mark-accepted-dialog"
+      form="mark-accepted-dialog-form"
+      mode="create"
+      cancelId={`${id}-cancel`}
+      saveId={`${id}-submit`}
+      saveLabel={saving
           ? t('common:actions.saving')
           : t('assetCheckouts.acceptanceControls.markAcceptedSubmit', { defaultValue: 'Mark accepted' })}
-      </Button>
-    </div>
+      onCancel={handleClose}
+      isSaving={saving}
+
+    />
   );
 
   return (
-    <Dialog
+    <Dialog width="small"
       id={id}
       isOpen={isOpen}
       onClose={handleClose}
       title={t('assetCheckouts.acceptanceControls.markAcceptedTitle', { defaultValue: 'Mark checkout accepted' })}
-      className="max-w-md"
       footer={footer}
     >
       <DialogContent>
-        <div className="space-y-field">
+        <Form id="mark-accepted-dialog-form" onSubmit={() => void handleSubmit()}>
           <p id={`${id}-description`} className="text-sm text-[rgb(var(--color-text-700))]">
             {t('assetCheckouts.acceptanceControls.markAcceptedDescription', {
               defaultValue:
@@ -131,9 +135,9 @@ export function MarkAcceptedDialog({
             </div>
           ) : null}
 
-          <TextArea
+          <FormField required error={!note.trim() ? t('common:form.missing.enterReason') : null} label={t('assetCheckouts.acceptanceControls.noteLabel', { defaultValue: 'Note' })}>
+            <TextArea
             id={`${id}-note`}
-            label={t('assetCheckouts.acceptanceControls.noteLabel', { defaultValue: 'Note' })}
             value={note}
             onChange={(event) => setNote(event.target.value)}
             placeholder={t('assetCheckouts.acceptanceControls.notePlaceholder', {
@@ -142,7 +146,8 @@ export function MarkAcceptedDialog({
             disabled={saving}
             rows={3}
           />
-        </div>
+          </FormField>
+        </Form>
       </DialogContent>
     </Dialog>
   );

@@ -1,5 +1,7 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import { toast } from 'react-hot-toast';
 import { GripVertical, MoreVertical } from 'lucide-react';
@@ -417,48 +419,41 @@ export default function AssetStatusesManager() {
         <CreateButton id="asset-status-add" onClick={() => openEditor()} label={t('assetStatusSettings.actions.add', { defaultValue: 'New status' })} />
       </SettingsRow>
 
-      <Dialog
+      <Dialog width="small"
         id="asset-status-editor"
         isOpen={isEditorOpen}
         onClose={() => setIsEditorOpen(false)}
         title={editing
           ? t('assetStatusSettings.editTitle', { defaultValue: 'Edit status' })
           : t('assetStatusSettings.addTitle', { defaultValue: 'Add status' })}
-        className="max-w-lg"
         footer={(
           <FormActions
             id="asset-status"
             mode={editing ? 'edit' : 'create'}
             isSaving={isSaving}
-            saveDisabled={!label.trim()}
             onCancel={() => setIsEditorOpen(false)}
-            onSave={() => void save()}
+            form="asset-status-form"
           />
         )}
       >
         <DialogContent>
-          <div className="space-y-field">
-            <label className="block text-sm font-medium" htmlFor="asset-status-label-input">
-              {t('assetStatusSettings.fields.label', { defaultValue: 'Label' })}
+          <Form id="asset-status-form" onSubmit={() => void save()}>
+            <FormField label={t('assetStatusSettings.fields.label', { defaultValue: 'Label' })} required error={!label.trim() ? t('common:form.missing.enterValue') : null}>
               <Input
                 id="asset-status-label-input"
                 value={label}
                 onChange={(event) => setLabel(event.target.value)}
               />
-            </label>
-            <div>
-              <label className="block text-sm font-medium" htmlFor="asset-status-kind-select">
-                {t('assetStatusSettings.fields.kind', { defaultValue: 'Lifecycle' })}
-              </label>
+            </FormField>
+            <FormField label={t('assetStatusSettings.fields.kind', { defaultValue: 'Lifecycle' })}>
               <CustomSelect
                 id="asset-status-kind-select"
                 value={kind}
                 onValueChange={(value) => setKind(value as AssetStatusKind)}
                 options={kindOptions}
-                className="mt-label"
               />
-            </div>
-          </div>
+            </FormField>
+          </Form>
         </DialogContent>
       </Dialog>
 

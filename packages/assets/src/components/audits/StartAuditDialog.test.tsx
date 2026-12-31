@@ -43,8 +43,8 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   }),
 }));
 vi.mock('@alga-psa/ui/components/Button', () => ({
-  Button: ({ id, children, onClick, disabled }: any) => (
-    <button id={id} type="button" onClick={onClick} disabled={disabled}>
+  Button: ({ id, children, onClick, disabled, type, form }: any) => (
+    <button id={id} type={type} form={form} onClick={onClick} disabled={disabled}>
       {children}
     </button>
   ),
@@ -76,11 +76,11 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   ),
 }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
-  Dialog: ({ id, isOpen, title, children }: any) =>
+  Dialog: ({ id, isOpen, title, children, footer }: any) =>
     isOpen ? (
       <div id={id} role="dialog">
         <h2>{title}</h2>
-        {children}
+        {children}{footer}
       </div>
     ) : null,
   DialogContent: ({ children }: any) => <div>{children}</div>,
@@ -172,7 +172,10 @@ describe('StartAuditDialog', () => {
   it('does nothing until a client is chosen', async () => {
     renderDialog(null);
 
-    expect(document.getElementById('start-audit-dialog-submit-button')).toBeDisabled();
+    const submit = document.getElementById('start-audit-dialog-submit-button')!;
+    expect(submit).toBeEnabled();
+    fireEvent.click(submit);
+    expect(h.startAssetAudit).not.toHaveBeenCalled();
     expect(document.getElementById('start-audit-dialog-expected')).toHaveTextContent(
       'Pick a client to see what is in scope.',
     );

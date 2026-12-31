@@ -1,5 +1,8 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState } from 'react';
 import { useSWRConfig } from 'swr';
 import { toast } from 'react-hot-toast';
@@ -143,39 +146,29 @@ export function RequestedCheckoutControls({
         </Button>
       </div>
 
-      <Dialog
+      <Dialog width="small"
         id={`${idPrefix}-reject-dialog`}
         isOpen={rejectOpen}
         onClose={closeReject}
         title={t('assetCheckouts.requests.rejectTitle', { defaultValue: 'Reject checkout request' })}
-        className="max-w-md"
         footer={
-          <div className="flex justify-end gap-toolbar">
-            <Button
-              id={`${idPrefix}-reject-cancel`}
-              type="button"
-              variant="ghost"
-              disabled={busy !== null}
-              onClick={closeReject}
-            >
-              {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id={`${idPrefix}-reject-confirm`}
-              type="button"
-              disabled={busy !== null}
-              onClick={() => void handleReject()}
-            >
-              {t('assetCheckouts.requests.rejectConfirm', { defaultValue: 'Reject request' })}
-            </Button>
-          </div>
+          <FormActions
+            id="checkout-request-controls"
+            form="checkout-request-controls-form"
+            mode="create"
+            cancelId={`${idPrefix}-reject-cancel`}
+            saveId={`${idPrefix}-reject-confirm`}
+            saveLabel={t('assetCheckouts.requests.rejectConfirm', { defaultValue: 'Reject request' })}
+            onCancel={closeReject}
+            isSaving={busy !== null}
+          />
         }
       >
         <DialogContent>
-          <div className="space-y-field">
-            <TextArea
+          <Form id="checkout-request-controls-form" onSubmit={() => void handleReject()}>
+            <FormField label={t('assetCheckouts.requests.rejectNoteLabel', { defaultValue: 'Reason for rejection' })}>
+              <TextArea
               id={`${idPrefix}-reject-note`}
-              label={t('assetCheckouts.requests.rejectNoteLabel', { defaultValue: 'Reason for rejection' })}
               value={rejectNote}
               onChange={(event) => {
                 setRejectNote(event.target.value);
@@ -184,6 +177,7 @@ export function RequestedCheckoutControls({
               disabled={busy !== null}
               rows={3}
             />
+            </FormField>
             {rejectError ? (
               <div
                 id={`${idPrefix}-reject-error`}
@@ -193,7 +187,7 @@ export function RequestedCheckoutControls({
                 {rejectError}
               </div>
             ) : null}
-          </div>
+          </Form>
         </DialogContent>
       </Dialog>
     </>

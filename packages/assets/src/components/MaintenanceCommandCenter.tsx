@@ -1,5 +1,8 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { parseCustomRecurrence } from '../lib/maintenanceRecurrence';
@@ -194,7 +197,7 @@ function NewMaintenancePlanAssetDialog({ isOpen, onClose, onSelect }: { isOpen: 
           {isLoading ? <div className="p-card text-sm text-[rgb(var(--color-text-500))]">{t('maintenanceCommandCenter.assetPicker.loading', { defaultValue: 'Loading assets…' })}</div>
             : error ? <div className="p-card text-sm text-[rgb(var(--badge-error-text))]">{error}</div>
             : assets.length === 0 ? <div className="p-card text-sm text-[rgb(var(--color-text-500))]">{t('maintenanceCommandCenter.assetPicker.empty', { defaultValue: 'No assets found.' })}</div>
-            : <><div className="divide-y divide-[rgb(var(--color-border-100))]">{assets.map((asset) => <Button key={asset.asset_id} id={`maintenance-plan-select-asset-${asset.asset_id}`} variant="ghost" className="h-auto w-full justify-start rounded-none px-tile-x py-list-row text-left" onClick={() => onSelect(asset.asset_id)}><span className="min-w-0"><span className="block truncate font-medium text-[rgb(var(--color-text-900))]">{asset.name}</span><span className="block truncate text-xs text-[rgb(var(--color-text-500))]">{[asset.asset_tag, asset.asset_type && assetTypeLabel(asset.asset_type), asset.client?.client_name].filter(Boolean).join(' · ')}</span></span></Button>)}</div>{assetTotal > assets.length && <p className="border-t border-[rgb(var(--color-border-100))] px-tile-x py-2 text-xs text-[rgb(var(--color-text-500))]">{t('maintenanceCommandCenter.assetPicker.showingFirst', { defaultValue: 'Showing first {{shown}} of {{total}} — refine your search.', shown: assets.length, total: assetTotal })}</p>}</>}
+            : <><div className="divide-y divide-[rgb(var(--color-border-100))]">{assets.map((asset) => <Button key={asset.asset_id} id={`maintenance-plan-select-asset-${asset.asset_id}`} variant="ghost" className="w-full justify-start rounded-none px-tile-x py-list-row text-left" onClick={() => onSelect(asset.asset_id)}><span className="min-w-0"><span className="block truncate font-medium text-[rgb(var(--color-text-900))]">{asset.name}</span><span className="block truncate text-xs text-[rgb(var(--color-text-500))]">{[asset.asset_tag, asset.asset_type && assetTypeLabel(asset.asset_type), asset.client?.client_name].filter(Boolean).join(' · ')}</span></span></Button>)}</div>{assetTotal > assets.length && <p className="border-t border-[rgb(var(--color-border-100))] px-tile-x py-2 text-xs text-[rgb(var(--color-text-500))]">{t('maintenanceCommandCenter.assetPicker.showingFirst', { defaultValue: 'Showing first {{shown}} of {{total}} — refine your search.', shown: assets.length, total: assetTotal })}</p>}</>}
         </div>
       </div>
     </DialogContent>
@@ -337,7 +340,20 @@ export function MaintenanceCommandCenter() {
     }} onTicket={() => setTicketTarget(selected)} onComplete={() => setCompleteTarget(selected)} onSkip={() => setSkipTarget(selected)} onPause={async () => { await unwrapAssetActionResult(await setSchedulePaused(selected.schedule_id, true)); await refresh(); }} /> : <div className="flex h-full min-h-[320px] flex-col items-center justify-center gap-2 text-center"><CalendarDays className="h-10 w-10 text-[rgb(var(--color-text-300))]" /><div className="text-sm font-medium text-[rgb(var(--color-text-700))]">{t('maintenanceCommandCenter.detail.noSelection', { defaultValue: 'No occurrence selected' })}</div><p className="max-w-[280px] text-sm text-[rgb(var(--color-text-500))]">{t('maintenanceCommandCenter.detail.noSelectionHint', { defaultValue: 'Select an occurrence from the queue to see its asset, plan, linked ticket, and execution actions — or clear the filters to see more work.' })}</p></div>}</CardContent></Card></div>
     {renderQuickAddTicket({ open: Boolean(ticketTarget), onOpenChange: (open) => !open && setTicketTarget(null), onTicketAdded: async (ticket) => { if (ticketTarget && ticket?.ticket_id) await unwrapAssetActionResult(await createOccurrenceTicket(ticketTarget.occurrence_id, ticket.ticket_id)); setTicketTarget(null); await refresh(); }, prefilledClient: ticketTarget?.client_id && ticketTarget.client_name ? { id: ticketTarget.client_id, name: ticketTarget.client_name } : undefined, assetId: ticketTarget?.asset_id, assetName: ticketTarget?.asset_name, prefilledTitle: ticketTarget ? t('maintenanceCommandCenter.ticket.title', { defaultValue: 'Maintenance: {{plan}}', plan: ticketTarget.schedule_name }) : undefined, prefilledDescription: ticketTarget ? t('maintenanceCommandCenter.ticket.description', { defaultValue: '{{type}} maintenance due {{date}}. Occurrence: {{occurrenceId}}', type: ticketTarget.maintenance_type && maintenanceTypeLabel(ticketTarget.maintenance_type, t), date: dateLabel(ticketTarget.due_date), occurrenceId: ticketTarget.occurrence_id }) : undefined, prefilledDueDate: ticketTarget?.due_date })}
     <MaintenanceCompletionDialog occurrence={completeTarget} isOpen={Boolean(completeTarget)} onClose={() => setCompleteTarget(null)} onComplete={complete} idPrefix="workspace" />
-    <Dialog isOpen={Boolean(skipTarget)} onClose={() => setSkipTarget(null)} title={t('maintenanceCommandCenter.skip.title', { defaultValue: 'Skip maintenance' })} id="skip-maintenance-dialog" footer={<div className="flex justify-end gap-toolbar"><Button id="cancel-maintenance-skip" variant="secondary" onClick={() => setSkipTarget(null)}>{t('maintenanceCommandCenter.actions.cancel', { defaultValue: 'Cancel' })}</Button><Button id="confirm-maintenance-skip" onClick={skip} disabled={!skipReason.trim()}>{t('maintenanceCommandCenter.actions.skip', { defaultValue: 'Skip' })}</Button></div>}><DialogContent><Label htmlFor="maintenance-skip-reason">{t('maintenanceCommandCenter.skip.reason', { defaultValue: 'Reason' })}</Label><TextArea id="maintenance-skip-reason" value={skipReason} onChange={(event) => setSkipReason(event.target.value)} rows={3} /></DialogContent></Dialog>
+    <Dialog isOpen={Boolean(skipTarget)} onClose={() => setSkipTarget(null)} title={t('maintenanceCommandCenter.skip.title', { defaultValue: 'Skip maintenance' })} id="skip-maintenance-dialog" footer={<FormActions
+              id="maintenance-command-center-2"
+              form="maintenance-command-center-2-form"
+              mode="create"
+              cancelId="cancel-maintenance-skip"
+              saveId="confirm-maintenance-skip"
+              saveLabel={t('maintenanceCommandCenter.actions.skip', { defaultValue: 'Skip' })}
+              onCancel={() => setSkipTarget(null)}
+
+              />}><DialogContent>
+              <Form id="maintenance-command-center-2-form" onSubmit={() => void (skip)()}><FormField required error={!skipReason.trim() ? t('common:form.missing.enterReason') : null} label={t('maintenanceCommandCenter.skip.reason', { defaultValue: 'Reason' })}>
+              <TextArea id="maintenance-skip-reason" value={skipReason} onChange={(event) => setSkipReason(event.target.value)} rows={3} />
+              </FormField>  </Form>
+              </DialogContent></Dialog>
     {newPlanOpen && <NewMaintenancePlanAssetDialog isOpen={newPlanOpen} onClose={() => setNewPlanOpen(false)} onSelect={(assetId) => { setNewPlanOpen(false); setNewPlanAssetId(assetId); }} />}
     {newPlanAssetId && <CreateMaintenanceScheduleDialog isOpen assetId={newPlanAssetId} schedule={undefined} onClose={() => setNewPlanAssetId(null)} onSuccess={refresh} />}
   </ListPage>;

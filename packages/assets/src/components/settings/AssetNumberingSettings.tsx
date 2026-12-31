@@ -1,5 +1,7 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { MoreVertical } from 'lucide-react';
@@ -167,28 +169,25 @@ export default function AssetNumberingSettings() {
       </SettingsRow>
     </SettingsSection>
 
-    <Dialog
+    <Dialog width="small"
       id="asset-prefix-editor"
       isOpen={Boolean(editor)}
       onClose={() => setEditor(null)}
       title={editor?.editing
         ? t('assets.numbering.editPrefixTitle', { defaultValue: 'Edit client prefix' })
         : t('assets.numbering.addPrefixTitle', { defaultValue: 'Add client prefix' })}
-      className="max-w-lg"
       footer={<FormActions
         id="asset-prefix"
         mode={editor?.editing ? 'edit' : 'create'}
         isSaving={saving}
-        saveDisabled={!editor?.clientId || !editor?.prefix.trim()}
         onCancel={() => setEditor(null)}
-        onSave={() => void savePrefix()}
+        form="asset-numbering-form"
       />}
     >
       <DialogContent>
-        {editor && <div className="space-y-field">
+        {editor && <Form id="asset-numbering-form" onSubmit={() => void savePrefix()}>
           {editorError && <Alert variant="destructive"><AlertDescription>{editorError}</AlertDescription></Alert>}
-          <div>
-            <label className="mb-label block text-sm font-medium">{t('assets.numbering.columns.client', { defaultValue: 'Client' })}</label>
+          <FormField required error={!editor?.clientId ? t('common:form.missing.enterValue') : null} label={t('assets.numbering.columns.client', { defaultValue: 'Client' })}>
             <ClientPicker
               id="asset-prefix-client"
               selectedClientId={editor.clientId}
@@ -201,16 +200,17 @@ export default function AssetNumberingSettings() {
               clientTypeFilter="all"
               onClientTypeFilterChange={() => undefined}
             />
-          </div>
-          <Input
+          </FormField>
+          <FormField required error={!editor?.prefix.trim() ? t('common:form.missing.enterValue') : null} label={t('assets.numbering.columns.prefix', { defaultValue: 'Prefix' })}>
+            <Input
             id="asset-prefix-input"
-            label={t('assets.numbering.columns.prefix', { defaultValue: 'Prefix' })}
             value={editor.prefix}
             maxLength={10}
             onChange={(event) => setEditor((current) => current && { ...current, prefix: event.target.value })}
           />
+          </FormField>
           <p className="text-xs text-[rgb(var(--color-text-500))]">{t('assets.numbering.prefixHelp', { defaultValue: 'Up to 10 letters, digits, or hyphens.' })}</p>
-        </div>}
+        </Form>}
       </DialogContent>
     </Dialog>
 

@@ -163,12 +163,11 @@ export function AssetSignedInUserRow({
         </span>
       </div>
 
-      <Dialog
+      <Dialog width="small"
         id="asset-rmm-user-map-dialog"
         isOpen={isPickerOpen}
         onClose={() => setIsPickerOpen(false)}
         title={t('assetBento.rmmUser.mapDialogTitle', { defaultValue: 'Map signed-in user to a contact' })}
-        className="max-w-md"
       >
         <DialogContent>
           <div className="space-y-field">

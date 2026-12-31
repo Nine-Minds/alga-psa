@@ -1,3 +1,6 @@
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
@@ -213,36 +216,24 @@ export const RelatedAssetsTab: React.FC<RelatedAssetsTabProps> = ({ asset }) => 
         isOpen={isLinkDialogOpen}
         onClose={() => setIsLinkDialogOpen(false)}
         footer={(
-          <div className="flex justify-end space-x-toolbar">
-            <Button
-              id="cancel-link-related-asset"
-              variant="ghost"
-              size="sm"
-              onClick={() => setIsLinkDialogOpen(false)}
-              disabled={isSaving}
-            >
-              {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id="confirm-link-related-asset"
-              variant="default"
-              size="sm"
-              onClick={handleCreateRelationship}
-              disabled={isSaving || !selectedAssetId}
-            >
-              {isSaving
+          <FormActions
+            id="related-assets-tab"
+            form="related-assets-tab-form"
+            mode="create"
+            cancelId="cancel-link-related-asset"
+            saveId="confirm-link-related-asset"
+            saveLabel={isSaving
                 ? t('relatedAssetsTab.dialog.actions.linking', { defaultValue: 'Linking...' })
                 : t('relatedAssetsTab.dialog.actions.confirm', { defaultValue: 'Link asset' })}
-            </Button>
-          </div>
+            onCancel={() => setIsLinkDialogOpen(false)}
+            isSaving={isSaving}
+          />
         )}
       >
-        <div className="space-y-field">
+        <Form id="related-assets-tab-form" onSubmit={() => void (handleCreateRelationship)()}>
           <div className="space-y-label">
-            <label className="text-sm font-medium text-gray-700">
-              {t('relatedAssetsTab.dialog.search.label', { defaultValue: 'Search assets' })}
-            </label>
-            <SearchInput
+            <FormField label={t('relatedAssetsTab.dialog.search.label', { defaultValue: 'Search assets' })} required error={!selectedAssetId ? t('common:form.missing.selectItem') : null}>
+              <SearchInput
               id="link-related-asset-search"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -250,14 +241,12 @@ export const RelatedAssetsTab: React.FC<RelatedAssetsTabProps> = ({ asset }) => 
                 defaultValue: 'Search by name, tag, serial...'
               })}
             />
+            </FormField>
           </div>
 
-          <div className="space-y-label">
-            <label className="text-sm font-medium text-gray-700">
-              {t('relatedAssetsTab.dialog.relationshipType.label', {
+          <FormField label={t('relatedAssetsTab.dialog.relationshipType.label', {
                 defaultValue: 'Relationship type'
-              })}
-            </label>
+              })}>
             <Input
               id="link-related-asset-relationship-type"
               value={relationshipType}
@@ -266,7 +255,7 @@ export const RelatedAssetsTab: React.FC<RelatedAssetsTabProps> = ({ asset }) => 
                 defaultValue: 'related'
               })}
             />
-          </div>
+          </FormField>
 
           <div className="rounded-md border border-gray-200">
             <div className="max-h-[260px] overflow-y-auto">
@@ -323,7 +312,7 @@ export const RelatedAssetsTab: React.FC<RelatedAssetsTabProps> = ({ asset }) => 
             </div>
           </div>
 
-        </div>
+        </Form>
       </Dialog>
     </Card>
   );

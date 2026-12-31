@@ -1,5 +1,7 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useAssetSurfaceControls } from '../context/AssetSurfaceAccessContext';
 import { useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from 'react';
 import { useAssetCrossFeature } from '../context/AssetCrossFeatureContext';
@@ -1718,28 +1720,29 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
           : t('actions.print', { defaultValue: 'Print' })
         }
       />
-      <Dialog
+      <Dialog width="small"
         id="bulk-status-assets"
         isOpen={isBulkStatusOpen}
         onClose={() => setIsBulkStatusOpen(false)}
         title={t('assetDashboardClient.bulk.statusDialog.title', { defaultValue: 'Set asset status' })}
-        className="max-w-md"
         disableFocusTrap
         footer={(
-          <div className="flex justify-end gap-toolbar">
-            <Button id="bulk-status-cancel" variant="outline" onClick={() => setIsBulkStatusOpen(false)}>
-              {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button id="bulk-status-apply" onClick={() => { void handleBulkStatusUpdate(); }} disabled={bulkActionLoading}>
-              {bulkActionLoading
+          <FormActions
+            id="asset-dashboard-client"
+            form="asset-dashboard-client-form"
+            mode="create"
+            cancelId="bulk-status-cancel"
+            saveId="bulk-status-apply"
+            saveLabel={bulkActionLoading
                 ? t('assetDashboardClient.bulk.actions.applying', { defaultValue: 'Applying...' })
                 : t('assetDashboardClient.bulk.actions.apply', { defaultValue: 'Apply' })}
-            </Button>
-          </div>
+            onCancel={() => setIsBulkStatusOpen(false)}
+            isSaving={bulkActionLoading}
+          />
         )}
       >
         <DialogContent>
-          <div className="space-y-field">
+          <Form id="asset-dashboard-client-form" onSubmit={() => { void handleBulkStatusUpdate(); }}>
             <p className="text-sm text-gray-600">
               {t('assetDashboardClient.bulk.statusDialog.description', {
                 defaultValue: 'Update {{count}} selected asset(s).',
@@ -1752,40 +1755,33 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
               onValueChange={setBulkStatusValue}
               options={statusFilterOptions}
             />
-          </div>
+          </Form>
         </DialogContent>
       </Dialog>
 
-      <Dialog
+      <Dialog width="small"
         id="bulk-location-assets"
         isOpen={isBulkLocationOpen}
         onClose={() => setIsBulkLocationOpen(false)}
         title={t('assetDashboardClient.bulk.locationDialog.title', { defaultValue: 'Set asset location' })}
-        className="max-w-lg"
         disableFocusTrap
         footer={(
-          <div className="flex justify-end gap-toolbar">
-            <Button id="bulk-location-cancel" variant="outline" onClick={() => setIsBulkLocationOpen(false)}>
-              {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id="bulk-location-apply"
-              onClick={() => { void handleBulkLocationUpdate(); }}
-              disabled={
-                bulkActionLoading ||
-                (bulkLocationMode === 'saved' && !bulkLocationId) ||
-                (bulkLocationMode === 'custom' && bulkCustomLocation.trim().length === 0)
-              }
-            >
-              {bulkActionLoading
+          <FormActions
+            id="asset-dashboard-client-2"
+            form="asset-dashboard-client-2-form"
+            mode="create"
+            cancelId="bulk-location-cancel"
+            saveId="bulk-location-apply"
+            saveLabel={bulkActionLoading
                 ? t('assetDashboardClient.bulk.actions.applying', { defaultValue: 'Applying...' })
                 : t('assetDashboardClient.bulk.actions.apply', { defaultValue: 'Apply' })}
-            </Button>
-          </div>
+            onCancel={() => setIsBulkLocationOpen(false)}
+            isSaving={bulkActionLoading}
+          />
         )}
       >
         <DialogContent>
-          <div className="space-y-field">
+          <Form id="asset-dashboard-client-2-form" onSubmit={() => { void handleBulkLocationUpdate(); }}>
             <p className="text-sm text-gray-600">
               {t('assetDashboardClient.bulk.locationDialog.description', {
                 defaultValue: 'Update {{count}} selected asset(s).',
@@ -1826,7 +1822,8 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
               </p>
             )}
             {bulkLocationMode === 'saved' && (
-              <CustomSelect
+              <FormField label={t('quickAddAsset.fields.location', { defaultValue: 'Location' })} required error={!bulkLocationId ? t('common:form.missing.enterValue') : null}>
+                <CustomSelect
                 id="bulk-location-select"
                 value={bulkLocationId}
                 onValueChange={setBulkLocationId}
@@ -1836,9 +1833,11 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
                   : t('assetDashboardClient.bulk.locationDialog.selectLocation', { defaultValue: 'Select location' })}
                 disabled={!canBulkAssignSavedLocation || bulkLocationsLoading}
               />
+              </FormField>
             )}
             {bulkLocationMode === 'custom' && (
-              <Input
+              <FormField label={t('quickAddAsset.fields.location', { defaultValue: 'Location' })} required error={!bulkCustomLocation.trim() ? t('common:form.missing.enterValue') : null}>
+                <Input
                 id="bulk-custom-location"
                 value={bulkCustomLocation}
                 onChange={(event) => setBulkCustomLocation(event.target.value)}
@@ -1846,8 +1845,9 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
                   defaultValue: 'Enter a custom location or area'
                 })}
               />
+              </FormField>
             )}
-          </div>
+          </Form>
         </DialogContent>
       </Dialog>
 
@@ -1856,7 +1856,6 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
         isOpen={isBulkDeleteOpen}
         onClose={() => setIsBulkDeleteOpen(false)}
         title={t('assetDashboardClient.bulk.deleteDialog.title', { defaultValue: 'Delete selected assets' })}
-        className="max-w-md"
         footer={(
           <div className="flex justify-end gap-toolbar">
             <Button id="bulk-delete-cancel" variant="outline" onClick={() => setIsBulkDeleteOpen(false)}>
@@ -1879,12 +1878,11 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
           </p>
         </DialogContent>
       </Dialog>
-      <Dialog
+      <Dialog width="small"
         id="bulk-assign-assets"
         isOpen={isBulkAssignOpen}
         onClose={() => setIsBulkAssignOpen(false)}
         title={t('assetDashboardClient.bulk.assignDialog.title', { defaultValue: 'Assign to contact' })}
-        className="max-w-lg"
         footer={(
           <div className="flex justify-between gap-toolbar">
             <Button
@@ -1954,12 +1952,11 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
           />
         </>
       ) : null}
-      <Dialog
+      <Dialog width="small"
         id="bulk-add-to-group"
         isOpen={isBulkGroupOpen}
         onClose={() => setIsBulkGroupOpen(false)}
         title={t('assetDashboardClient.bulk.groupDialog.title', { defaultValue: 'Add to group' })}
-        className="max-w-lg"
         footer={(
           <FormActions
             id="bulk-group"
@@ -1996,10 +1993,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
                   {t('assetGroups.fields.name', { defaultValue: 'Name' })}
                   <Input id="bulk-group-name" value={newGroupName} onChange={(event) => setNewGroupName(event.target.value)} />
                 </label>
-                <div>
-                  <label className="block text-sm font-medium" htmlFor="bulk-group-kind">
-                    {t('assetGroups.fields.kind', { defaultValue: 'Kind' })}
-                  </label>
+                <FormField label={t('assetGroups.fields.kind', { defaultValue: 'Kind' })}>
                   <CustomSelect
                     id="bulk-group-kind"
                     value={newGroupKind}
@@ -2008,9 +2002,8 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
                       { value: 'bundle', label: t('assetGroups.kinds.bundle', { defaultValue: 'Bundle' }) },
                       { value: 'shared_workspace', label: t('assetGroups.kinds.shared_workspace', { defaultValue: 'Shared workspace' }) },
                     ]}
-                    className="mt-label"
                   />
-                </div>
+                </FormField>
               </div>
             ) : null}
           </div>

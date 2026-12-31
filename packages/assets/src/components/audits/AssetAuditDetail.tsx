@@ -667,12 +667,11 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
           />
         )}
 
-        <Dialog
+        <Dialog width="small"
           id={`${id}-complete-dialog`}
           isOpen={confirmComplete}
           onClose={() => setConfirmComplete(false)}
           title={t('assetAudits.detail.complete', { defaultValue: 'Complete audit' })}
-          className="max-w-md"
         >
           <DialogContent>
             <p className="text-sm text-[rgb(var(--color-text-700))]">
@@ -711,12 +710,11 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
           </DialogContent>
         </Dialog>
 
-        <Dialog
+        <Dialog width="small"
           id={`${id}-cancel-dialog`}
           isOpen={confirmCancel}
           onClose={() => setConfirmCancel(false)}
           title={t('assetAudits.detail.cancelAudit', { defaultValue: 'Cancel audit' })}
-          className="max-w-md"
         >
           <DialogContent>
             <p className="text-sm text-[rgb(var(--color-text-700))]">
@@ -755,7 +753,6 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
           isOpen={addOpen}
           onClose={() => setAddOpen(false)}
           title={t('assetAudits.detail.addUnexpected', { defaultValue: 'Add unexpected asset' })}
-          className="max-w-xl"
           allowOverflow
         >
           <DialogContent>

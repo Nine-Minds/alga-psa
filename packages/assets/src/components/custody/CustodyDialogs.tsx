@@ -1,8 +1,9 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { CustodyEventType, IAssetCustodyDetail } from '@alga-psa/types';
-import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -133,20 +134,22 @@ export function DialogShell({
       isOpen={isOpen}
       onClose={onClose}
       title={title}
-      className="max-w-xl"
       footer={
-        <div className="flex justify-end gap-toolbar">
-          <Button id={`${id}-cancel`} type="button" variant="outline" onClick={onClose} disabled={busy}>
-            {t('custody.actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button id={`${id}-submit`} type="button" onClick={submit} disabled={busy || !canSubmit}>
-            {busy ? t('common:actions.saving') : submitLabel}
-          </Button>
-        </div>
+        <FormActions
+          id="custody-dialogs"
+          form={`${id}-form`}
+          mode="create"
+          cancelId={`${id}-cancel`}
+          saveId={`${id}-submit`}
+          onCancel={onClose}
+          isSaving={busy}
+          saveLabel={submitLabel}
+          saveDisabled={!canSubmit}
+        />
       }
     >
       <DialogContent>
-        <div className="space-y-block">
+        <Form id={`${id}-form`} onSubmit={() => void (submit)()}>
           {error ? (
             <div
               id={`${id}-error`}
@@ -160,7 +163,7 @@ export function DialogShell({
           ) : null}
           {description ? <p className="text-sm text-[rgb(var(--color-text-600))]">{description}</p> : null}
           {children}
-        </div>
+        </Form>
       </DialogContent>
     </Dialog>
   );

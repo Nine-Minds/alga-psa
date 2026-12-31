@@ -1,5 +1,8 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import useSWR, { unstable_serialize, useSWRConfig } from 'swr';
 import type { Asset, AssetAssociation, AssetListResponse } from '@alga-psa/types';
@@ -607,34 +610,22 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                     onClose={handleCloseDialog}
                     title={t('associatedAssets.dialog.title', { defaultValue: 'Add asset' })}
                     footer={(
-                        <div className="flex justify-end space-x-toolbar">
-                            <Button
-                                id='cancel-button'
-                                variant="outline"
-                                onClick={handleCloseDialog}
-                            >
-                                {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-                            </Button>
-                            <Button
-                                id='confirm-add-asset-button'
-                                onClick={handleAddAssets}
-                                disabled={selectedAssets.size === 0}
-                            >
-                                {t('associatedAssets.dialog.actions.addAssets', {
-                                    defaultValue: 'Add assets',
-                                    count: selectedAssets.size
-                                })}
-                            </Button>
-                        </div>
+                        <FormActions
+                          id="associated-assets"
+                          form="associated-assets-form"
+                          mode="create"
+                          cancelId='cancel-button'
+                          saveId='confirm-add-asset-button'
+                          onCancel={handleCloseDialog}
+                        />
                     )}
                 >
-                    <div className="space-y-field" style={{ minWidth: '700px' }}>
+                  <Form id="associated-assets-form" onSubmit={() => void (handleAddAssets)()}>
+                    <div className="space-y-field">
                         {/* Search input */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-label">
-                                {t('associatedAssets.dialog.search.label', { defaultValue: 'Search assets' })}
-                            </label>
-                            <SearchInput
+                            <FormField label={t('associatedAssets.dialog.search.label', { defaultValue: 'Search assets' })} required error={selectedAssets.size === 0 ? t('common:form.missing.selectItem') : null}>
+              <SearchInput
                                 id={`${id}-search`}
                                 value={searchTerm}
                                 onChange={handleSearchChange}
@@ -643,6 +634,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                                 })}
                                 className="w-full"
                             />
+            </FormField>
                         </div>
 
                         {/* Asset selection table */}
@@ -767,6 +759,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                         )}
 
                     </div>
+                  </Form>
                 </Dialog>
 
                 <AssetDetailDrawerClient
