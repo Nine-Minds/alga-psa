@@ -154,7 +154,9 @@ vi.mock('../../../actions/comment-actions/commentReactionActions', () => ({
 }));
 
 vi.mock('../CommentItem', () => ({
-  default: () => null,
+  default: ({ conversation }: { conversation?: { comment_id?: string } }) => (
+    <div data-testid={`row-${conversation?.comment_id}`} />
+  ),
 }));
 
 vi.mock('../TicketConversation', () => ({
@@ -220,11 +222,35 @@ describe('BentoTimelineTile opener comment counts', () => {
     expect(screen.getByTestId('thread-opener')).toBeInTheDocument();
   });
 
-  it('counts an opener with a reply as one reply thread', () => {
-    render(<BentoTimelineTile {...base} conversations={[opener, reply]} />);
-    expect(screen.getByText('Replies (1)')).toBeInTheDocument();
+  it('hides the opener under Replies and promotes its replies, flattened, into counted rows', () => {
+    const grandchild = {
+      comment_id: 'grandchild',
+      tenant: 't',
+      author_type: 'client',
+      note: 'x',
+      created_at: '2026-05-13T09:10:00.000Z',
+      parent_comment_id: 'reply',
+      thread_id: 'opener',
+    } as unknown as IComment;
+    render(<BentoTimelineTile {...base} conversations={[opener, reply, grandchild]} />);
     expect(screen.getByText('Everything (1)')).toBeInTheDocument();
+    expect(screen.getByText('Replies (2)')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Replies (2)'));
+    expect(screen.queryByTestId('thread-opener')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('row-opener')).not.toBeInTheDocument();
+    expect(screen.getByTestId('row-reply')).toBeInTheDocument();
+    expect(screen.getByTestId('row-grandchild')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Everything (1)'));
+    expect(screen.getByTestId('thread-opener')).toBeInTheDocument();
+  });
+
+  it('switches Replies to Everything when a deep link targets the opener', () => {
+    const { rerender } = render(<BentoTimelineTile {...base} conversations={[opener, reply]} />);
     fireEvent.click(screen.getByText('Replies (1)'));
+    expect(screen.queryByTestId('thread-opener')).not.toBeInTheDocument();
+    rerender(
+      <BentoTimelineTile {...base} conversations={[opener, reply]} focusComment={{ commentId: 'opener' }} />,
+    );
     expect(screen.getByTestId('thread-opener')).toBeInTheDocument();
   });
 });

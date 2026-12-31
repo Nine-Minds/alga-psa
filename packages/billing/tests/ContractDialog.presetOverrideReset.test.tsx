@@ -245,8 +245,8 @@ describe('ContractDialog preset override reset', () => {
     fireEvent.click(screen.getByTestId('client-picker'));
     fireEvent.click(screen.getAllByTestId('date-picker')[0]);
     await waitFor(() => expect(actionMocks.getClientByIdForBilling).toHaveBeenCalled());
-    expect((document.getElementById('save-contract-btn') as HTMLButtonElement).disabled).toBe(true);
     fireEvent.submit(document.getElementById('contract-dialog-form')!);
+    expect(await screen.findByText(/billing schedule could not be read/i)).toBeTruthy();
     expect(actionMocks.saveQuickAddContract).not.toHaveBeenCalled();
   });
 

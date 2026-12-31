@@ -5,12 +5,15 @@ import { FormFieldComponent, AutomationProps } from '../ui-reflection/types';
 import { useAutomationIdAndRegister } from '../ui-reflection/useAutomationIdAndRegister';
 import { CommonActions } from '../ui-reflection/actionBuilders';
 import { useTranslation } from '../lib/i18n/client';
+import { cn } from '../lib/utils';
+import { FIELD_LABEL_CLASS, FieldError, RequiredMark } from './FieldParts';
+import { useFormFieldControl } from './FormFieldContext';
 
 type InputSize = 'sm' | 'md' | 'lg';
 
 const inputSizeClasses: Record<InputSize, string> = {
   sm: 'px-2 text-xs h-control-sm',
-  md: 'px-3 text-sm h-control',
+  md: 'px-control-x text-sm h-control',
   lg: 'px-4 text-base h-control-lg',
 };
 
@@ -40,12 +43,12 @@ interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 
 }
 
 export function Input({
-  label,
+  label: ownLabel,
   className,
   containerClassName,
   preserveCursor = true,
   id,
-  required,
+  required: ownRequired,
   value,
   disabled,
   onChange,
@@ -64,6 +67,13 @@ export function Input({
   const cursorPositionRef = useRef<number | null>(null);
   const isComposing = useRef(false);
   const generatedId = useId();
+  // One id for both sides of the label association: the caller's id, else a
+  // React-generated one. Not the automation id: that may be a static
+  // data-automation-id shared by repeated rows, which would duplicate DOM ids.
+  const fieldId = id || generatedId;
+  const field = useFormFieldControl(fieldId);
+  const label = field.labelText ?? ownLabel;
+  const required = ownRequired || field.required || undefined;
 
   const mergedRef = useCallback(
     (element: HTMLInputElement | null) => {
@@ -99,11 +109,6 @@ export function Input({
 
   // Always use the generated automation props (which include our override ID if provided)
   const finalAutomationProps = textProps;
-
-  // One id for both sides of the label association: the caller's id, else a
-  // React-generated one. Not the automation id: that may be a static
-  // data-automation-id shared by repeated rows, which would duplicate DOM ids.
-  const fieldId = id || generatedId;
 
   // Update metadata when field props change
   useEffect(() => {
@@ -156,13 +161,14 @@ export function Input({
 
   const displayErrors = errors || (error ? [error] : []);
   const hasErrorState = hasError || displayErrors.length > 0;
+  const errorId = displayErrors.length > 0 ? `${fieldId}-error` : undefined;
 
   return (
     <div className={containerClassName !== undefined ? containerClassName : "mb-0"}>
-      {label && (
-        <label htmlFor={fieldId} className={`block text-sm font-medium mb-label ${hasErrorState ? 'text-destructive' : 'text-[rgb(var(--color-text-700))]'}`}>
+      {label && !field.inField && (
+        <label htmlFor={fieldId} className={cn(FIELD_LABEL_CLASS, 'mb-label', hasErrorState && 'text-destructive')}>
+          {required && <RequiredMark />}
           {label}
-          {required && <span className="text-[rgb(var(--color-text-500))] ml-0.5" aria-hidden="true">*</span>}
         </label>
       )}
       <div className="relative">
@@ -186,18 +192,13 @@ export function Input({
         onChange={handleChange}
         onCompositionStart={handleCompositionStart}
         onCompositionEnd={handleCompositionEnd}
+          {...field.aria}
+          aria-invalid={hasErrorState || field.invalid || undefined}
+          aria-describedby={[errorId, field.aria['aria-describedby']].filter(Boolean).join(' ') || undefined}
           {...props}
         />
       </div>
-      {displayErrors.length > 0 && (
-        <div className="mt-1">
-          {displayErrors.map((errorMsg, index) => (
-            <p key={index} className="text-sm text-destructive">
-              {errorMsg}
-            </p>
-          ))}
-        </div>
-      )}
+      <FieldError id={errorId} messages={displayErrors} />
     </div>
   );
 }
