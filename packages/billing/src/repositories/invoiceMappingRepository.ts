@@ -1,5 +1,6 @@
 import logger from '@alga-psa/core/logger';
 import { tenantDb } from '@alga-psa/db';
+import { algaMappingConflictTarget } from '@alga-psa/shared/externalMappings/algaMappingConflictTarget';
 import { Knex } from 'knex';
 import { AccountingAdapterType } from '../services/companySync/companySync.types';
 import { resolveXeroRealmAliases } from '../services/accountingSync/xeroRealmIdentity';
@@ -170,7 +171,7 @@ export class KnexInvoiceMappingRepository {
       })
       // Matches idx_unique_alga_mapping, which includes the realm expression —
       // the same invoice may be mapped once per realm.
-      .onConflict(this.knex.raw("(tenant, integration_type, alga_entity_type, alga_entity_id, COALESCE(external_realm_id, ''))"))
+      .onConflict(algaMappingConflictTarget(this.knex))
       .merge({
         external_entity_id: params.externalInvoiceId,
         external_realm_id: params.targetRealm ?? null,

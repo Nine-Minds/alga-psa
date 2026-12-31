@@ -19,15 +19,18 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   checkMultiplePermissions: async (_user: unknown, checks: { resource: string; action: string }[]) => checks.map(check =>
     ({ ...check, granted: routeSession.permitted && (check.resource !== 'document' || routeSession.documentsPermitted) })),
 }));
+vi.mock('@alga-psa/authorization/rbac', async () => import('@alga-psa/auth/rbac'));
 vi.mock('@/lib/auth/rbac', () => ({ hasPermission: async () => routeSession.permitted }));
+import { setContactGroups } from '../../../test-utils/contactGroups';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import {
   canReadCommentAttachment, canWriteAttachmentTicket, canAccessAttachmentTicket, reconcileCommentAttachments, expireCommentAttachmentDrafts,
-  listPublishedCommentAttachments, filterReadableCommentAttachments, dispatchCommentPublication, persistCommentPublication,
+  applyPublicCommentAttachmentFilter, resolvePortalUserBoardRestriction, listPublishedCommentAttachments, filterReadableCommentAttachments, dispatchCommentPublication, persistCommentPublication,
 } from '@shared/lib/ticketCommentAttachments';
 import { signAttachmentLink, verifyAttachmentLink } from '@shared/lib/ticketCommentAttachmentToken';
 import {
   prepareCommentAttachmentEmail, claimCommentEmailDelivery, finishCommentEmailDelivery, attachmentSigningSecret,
+  authorizedRecipientCommentDocument, recipientCanReceiveCommentFiles,
 } from '@/lib/notifications/ticketCommentAttachmentEmail';
 import { getAuthorizedDocumentById, getAuthorizedDocumentByFileId } from '@alga-psa/documents/actions/documentActions';
 import { TicketModel } from '@shared/models/ticketModel';
@@ -364,6 +367,11 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
       expect((await GET(request())).status).toBe(403);
       routeSession.user = null;
       expect(await (await GET(request())).text()).toContain('A portal account is not required');
+      // The page is written in the visitor's own language, out of the shipped locale pack, and says
+      // nothing about who the message was addressed to.
+      const german = await (await GET(new NextRequest(request().url, { headers: { 'accept-language': 'de-DE,de;q=0.9' } }))).text();
+      expect(german).toContain('lang="de"');
+      expect(german).not.toContain('A portal account is not required');
       expect(storage).toHaveBeenCalledTimes(1);
     } finally { connection.mockRestore(); storage.mockRestore(); }
   });
@@ -458,12 +466,15 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
       const group = randomUUID();
       await table('client_portal_visibility_groups').insert({tenant,group_id:group,client_id:client,name:'Restricted'});
       const u = await table('users').where({user_id:clientUser}).first();
-      await table('contacts').where({contact_name_id:u.contact_id}).update({portal_visibility_group_id:group});
+      await setContactGroups(trx, tenant, u.contact_id, group);
     }
     // A direct/shared association must never bypass the attachment policy.
     await table('document_associations').insert({tenant,document_id:hidden.document,entity_type:'client',entity_id:client});
     const normal = await upload('ordinary.pdf');
     await table('ticket_comment_attachments').where({document_id:normal.document}).delete();
+    // The visible control is client-shared, independent of the restricted ticket.
+    await table('document_associations').where({document_id:normal.document})
+      .update({entity_type:'client',entity_id:client});
     await table('documents').where({document_id:normal.document}).update({folder_path:'/ordinary'});
     routeSession.user = {...await table('users').where({user_id:clientUser}).first(),tenant};
     routeSession.permitted = true;
@@ -486,6 +497,196 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
     const prepared=await prepareCommentAttachmentEmail({db:trx,tenant,ticketId:ticket,commentId:comment,recipient,maxAttachmentBytes:3000000,supportsAttachments:true,baseUrl:'http://localhost',download});
     expect(download).not.toHaveBeenCalled(); expect(prepared.attachments).toEqual([]); expect(prepared.downloadLinks).toEqual([]);
   });
+  /** One public comment carrying a tracked PDF and a tracked inline image. */
+  async function attachPdfAndImage(id = comment) {
+    const pdf = await upload('watched.pdf');
+    const img = await upload('watched.png', 'image/png');
+    await table('comments').where({ comment_id: id }).update({ note: JSON.stringify([
+      { type: 'paragraph', content: [{ type: 'text', text: 'Please see the attached scan.' }] },
+      { type: 'file', props: { url: `/api/documents/download/${pdf.file}`, name: 'watched.pdf' } },
+      { type: 'image', props: { url: `/api/documents/view/${img.file}`, name: 'watched.png' } },
+    ]) });
+    await reconcileCommentAttachments(trx, tenant, id, actor);
+    return { pdf, img };
+  }
+  const setWatchList = (entries: Array<{ email: string; active?: boolean }>) =>
+    table('tickets').where({ ticket_id: ticket }).update({ attributes: JSON.stringify({
+      watch_list: entries.map(entry => ({ email: entry.email, active: entry.active !== false })),
+    }) });
+  const prepareFor = (to: string, overrides: Record<string, unknown> = {}) => prepareCommentAttachmentEmail({
+    db: trx, tenant, ticketId: ticket, commentId: comment, recipient: to, maxAttachmentBytes: 3000000,
+    supportsAttachments: true, baseUrl: 'http://localhost', signingSecret: 'audience-test-secret',
+    download: async () => ({ buffer: Buffer.from('%PDF-watched') }), ...overrides,
+  } as any);
+
+  // Being emailed a comment is the grant for its files: a watch-list recipient gets the PDF and
+  // the image without an agent having to Cc them by hand, whatever their portal standing is.
+  it.each(['bare-email', 'other-client-contact', 'restricted-visibility-contact', 'internal-user'])(
+    'sends the comment files to a %s watcher', async kind => {
+      await attachPdfAndImage();
+      let watcher = 'watcher-bare@example.test';
+      if (kind === 'other-client-contact') watcher = 'other@example.test';
+      if (kind === 'internal-user') watcher = 'agent@example.test';
+      if (kind === 'restricted-visibility-contact') {
+        watcher = 'restricted-watcher@example.test';
+        const group = randomUUID();
+        await table('client_portal_visibility_groups').insert({ tenant, group_id: group, client_id: client, name: 'No boards' });
+        const watcherContact = randomUUID();
+        await table('contacts').insert({ tenant, contact_name_id: watcherContact, client_id: client,
+          full_name: 'Restricted watcher', email: watcher });
+        await setContactGroups(trx, tenant, watcherContact, group);
+      }
+      await setWatchList([{ email: watcher }]);
+      const prepared = await prepareFor(watcher);
+      expect(prepared.attachments.map(attachment => attachment.filename).sort()).toEqual(['watched.pdf', 'watched.png']);
+      // The image rides as an inline part the body points at, not as a signed-in URL.
+      expect(prepared.html).toContain('cid:comment-');
+      expect(prepared.downloadLinks).toEqual([]);
+    });
+
+  it('sends nothing to a paused watcher, and withdraws a removed one from retries and sent links', async () => {
+    const { pdf } = await attachPdfAndImage();
+    const watcher = 'watcher-bare@example.test';
+    await setWatchList([{ email: watcher, active: false }]);
+    expect((await prepareFor(watcher)).attachments).toEqual([]);
+    expect(await authorizedRecipientCommentDocument(trx, tenant, ticket, comment, pdf.document, watcher)).toBeNull();
+
+    await setWatchList([{ email: watcher }]);
+    expect((await prepareFor(watcher)).attachments).toHaveLength(2);
+    // A delayed retry re-prepares from current rows, and the signed link is rechecked on
+    // redemption, so taking the watcher off the list withdraws both.
+    await setWatchList([]);
+    expect((await prepareFor(watcher)).attachments).toEqual([]);
+    expect(await authorizedRecipientCommentDocument(trx, tenant, ticket, comment, pdf.document, watcher)).toBeNull();
+  });
+
+  // The contact group on the ticket is emailed what the requester is emailed, bundled tickets included.
+  it.each(['the ticket', 'a bundled ticket'])('sends the comment files to a member of the contact group of %s, while they are one', async where => {
+    const { pdf } = await attachPdfAndImage();
+    const group = randomUUID(), member = randomUUID(), email = 'group-member@example.test';
+    await table('contacts').insert({ tenant, contact_name_id: member, client_id: client, full_name: 'Member', email });
+    await table('client_portal_visibility_groups').insert({ tenant, group_id: group, client_id: client, name: 'Approvers', limits_portal_visibility: false });
+    // A second group with no boards, so nothing but the email itself grants the files.
+    const noBoards = randomUUID();
+    await table('client_portal_visibility_groups').insert({ tenant, group_id: noBoards, client_id: client, name: 'No boards' });
+    await setContactGroups(trx, tenant, member, group, noBoards);
+    const files = async () => (await prepareFor(email)).attachments.length;
+    expect(await files()).toBe(0);
+
+    if (where === 'the ticket') await table('tickets').where({ ticket_id: ticket }).update({ contact_group_id: group });
+    else await table('tickets').insert({ tenant, ticket_id: randomUUID(), ticket_number: 'ATT-2', client_id: client, title: 'Bundled', master_ticket_id: ticket, contact_group_id: group });
+    expect(await files()).toBe(2);
+    expect(await authorizedRecipientCommentDocument(trx, tenant, ticket, comment, pdf.document, email)).toBeTruthy();
+
+    await table('comments').where({ comment_id: comment }).update({ is_internal: true });
+    expect(await files()).toBe(0);
+    await table('comments').where({ comment_id: comment }).update({ is_internal: false });
+    await setContactGroups(trx, tenant, member, noBoards);
+    expect(await files()).toBe(0);
+    expect(await authorizedRecipientCommentDocument(trx, tenant, ticket, comment, pdf.document, email)).toBeNull();
+  });
+
+  // A board notification rule addresses the message that quotes a client's reply, so its plain
+  // address is sent that comment's files — but only a rule that fires for this ticket and this kind
+  // of comment. A create-only rule addresses no message quoting it and grants nothing.
+  it('grants a board-rule address the files of the reply it is emailed, and nothing else', async () => {
+    const board = randomUUID();
+    await table('boards').insert({ tenant, board_id: board, board_name: 'Replies', is_inactive: false });
+    await table('tickets').where({ ticket_id: ticket }).update({ board_id: board });
+    const rule = async (flags: Record<string, unknown>, email: string) => {
+      const rule_id = randomUUID();
+      await table('board_notification_rules').insert({ tenant, rule_id, board_id: board, is_enabled: true, deliver_email: true,
+        notify_on_create: false, notify_on_unassigned_client_reply: false, notify_on_customer_reply: false, ...flags });
+      await table('board_notification_rule_recipients').insert({ tenant, rule_id, recipient_type: 'email', email });
+      return rule_id;
+    };
+    const replyRecipient = 'board-reply-list@example.test', createRecipient = 'board-create-list@example.test';
+    await rule({ notify_on_customer_reply: true }, replyRecipient);
+    await rule({ notify_on_create: true }, createRecipient);
+
+    const clientReply = await makeComment({ author_type: 'client', user_id: clientUser });
+    await attachPdfAndImage(clientReply);
+    const prepareReply = (to: string) => prepareFor(to, { commentId: clientReply });
+    expect((await prepareReply(replyRecipient)).attachments).toHaveLength(2);
+    expect((await prepareReply(createRecipient)).attachments).toEqual([]);
+
+    // The same rule address is not in the audience of an agent's own comment, which no board reply
+    // email quotes, and a disabled rule addresses nothing at all.
+    await attachPdfAndImage(comment);
+    expect((await prepareFor(replyRecipient)).attachments).toEqual([]);
+    await table('board_notification_rules').update({ is_enabled: false });
+    expect((await prepareReply(replyRecipient)).attachments).toEqual([]);
+  });
+
+  it('redeems an oversized-file link for a watcher and a copied address, and refuses an unrelated one', async () => {
+    const { TenantEmailService } = await import('@alga-psa/email');
+    const { POST } = await import('@/app/api/ticket-comment-attachments/download/route');
+    const large = await upload('oversized.pdf', 'application/pdf', 9000000); await attach(large.file);
+    const watcher = 'watcher-bare@example.test', copied = 'copied-reader@example.test', stranger = 'stranger@example.test';
+    await setWatchList([{ email: watcher }]);
+    await table('comments').where({ comment_id: comment }).update({ metadata: JSON.stringify({ email_recipients: { cc: [{ email: copied }] } }) });
+    await table('users').where({ user_id: clientUser }).delete();
+    routeSession.user = null;
+    const connection = vi.spyOn(dbModule, 'createTenantKnex').mockResolvedValue({ knex: trx, tenant } as any);
+    const storage = vi.spyOn(StorageService, 'downloadFile').mockResolvedValue({ buffer: Buffer.from('%PDF-oversized') } as any);
+    const codes = new Map<string, string>();
+    const send = vi.spyOn(TenantEmailService.getInstance(tenant), 'sendEmail').mockImplementation(async params => {
+      const rendered = await params.templateProcessor!.process({});
+      codes.set(String(params.to), rendered.text!.match(/code is (\d{6})/)![1]);
+      return { success: true };
+    });
+    try {
+      const secret = await attachmentSigningSecret();
+      // The link is addressed to the requester; everyone else in the audience verifies their own.
+      const token = signAttachmentLink({ tenant, ticketId: ticket, commentId: comment,
+        documentId: large.document, recipient, expiresAt: Date.now() + 3600000 }, secret);
+      const post = (action: string, email = '', code = '', cookie = '') => {
+        const body = new FormData();
+        body.set('token', token); body.set('action', action); body.set('code', code);
+        if (email) body.set('email', email);
+        return new NextRequest('http://localhost/api/ticket-comment-attachments/download',
+          { method: 'POST', body, headers: { origin: 'http://localhost', ...(cookie ? { cookie } : {}) } });
+      };
+      for (const address of [watcher, copied]) {
+        const challenge = await POST(post('send', address));
+        expect(challenge.status).toBe(200);
+        expect(codes.get(address)).toMatch(/^\d{6}$/);
+        const cookie = challenge.headers.get('set-cookie')!.split(';')[0];
+        const download = await POST(post('verify', address, codes.get(address)!, cookie));
+        expect(download.status).toBe(200);
+        expect(await download.text()).toBe('%PDF-oversized');
+      }
+      // An unknown address is answered exactly like a known one — same status, same page, same
+      // browser cookie — so Bcc membership stays secret. Only the audience is sent a code, and a
+      // stranger holding the cookie still redeems nothing.
+      const browserCookie = 'attachment-verification=nonce-this-browser-already-holds';
+      const known = await POST(post('send', recipient, '', browserCookie));
+      const refused = await POST(post('send', stranger, '', browserCookie));
+      // Nothing but the address the caller typed back differs: not the status, not the page, and
+      // not the cookie — a value rotated for an admitted address and kept for a stranger would
+      // answer "is this address on the message?" on its own. Both answers hand this browser its
+      // own nonce back untouched.
+      const page = (html: string) => html.replace(/name="email" value="[^"]*"/, 'name="email"');
+      const knownPage = await known.text();
+      expect(refused.status).toBe(known.status);
+      expect(page(await refused.text())).toBe(page(knownPage));
+      // A request the throttle turned away is answered by this same page, so the page itself has to
+      // say what to do when no code arrives: the only signal a recipient can be given without
+      // naming the address.
+      expect(knownPage).toContain('open the link from your email again to request another');
+      expect(refused.headers.get('set-cookie')).toBe(known.headers.get('set-cookie'));
+      expect(known.headers.get('set-cookie')).toContain(`${browserCookie};`);
+      expect(codes.has(stranger)).toBe(false);
+      // The stranger's probe left the code the audience was just sent redeemable.
+      const pending = await POST(post('verify', recipient, codes.get(recipient)!, browserCookie));
+      expect(pending.status).toBe(200);
+      const strangerCookie = refused.headers.get('set-cookie')!.split(';')[0];
+      expect((await POST(post('verify', stranger, '000000', strangerCookie))).status).toBe(403);
+      // Nor does a stranger's attempt let them in with a code the audience was sent.
+      expect((await POST(post('verify', stranger, codes.get(copied)!, strangerCookie))).status).toBe(403);
+    } finally { connection.mockRestore(); storage.mockRestore(); send.mockRestore(); }
+  });
+
   it('guest mailbox verification binds browser, expires, limits attempts and rechecks current access', async () => {
     const {issueAttachmentChallenge,redeemAttachmentChallenge} = await import('@/lib/notifications/ticketCommentAttachmentVerification');
     const {authorizedRecipientCommentDocument} = await import('@/lib/notifications/ticketCommentAttachmentEmail');
@@ -641,7 +842,7 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
         if (mode === 'blocked-child-board') {
           const group = randomUUID();
           await table('client_portal_visibility_groups').insert({ tenant, group_id: group, client_id: client, name: 'No boards' });
-          await table('contacts').where({ contact_name_id: childContact.contact_name_id }).update({ portal_visibility_group_id: group });
+          await setContactGroups(trx, tenant, childContact.contact_name_id, group);
         }
         if (mode === 'retry-revoked') {
           const reject = vi.spyOn(service, 'sendEmail').mockResolvedValueOnce({ success: false, error: 'Rate limited', providerId: 'bundle-test', providerType: 'smtp',
@@ -1322,7 +1523,7 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
       ]);
       await table('client_portal_visibility_groups').insert({tenant,group_id:group,client_id:client,name:'Own tickets',ticket_scope:'contact'});
       await table('client_portal_visibility_group_boards').insert({tenant,group_id:group,board_id:board});
-      await table('contacts').where({contact_name_id:ownContact}).update({portal_visibility_group_id:group});
+      await setContactGroups(trx, tenant, ownContact, group);
       ownUser = await mkUser(ownContact);
       ownTicket = await mkTicket(ownContact); siblingTicket = await mkTicket(siblingContact);
     });
@@ -1345,7 +1546,8 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
       // client-scoped contact sees the sibling ticket
       const clientScopedContact = randomUUID();
       await table('client_portal_visibility_groups').where({group_id:group}).update({ticket_scope:'client'});
-      await table('contacts').insert({tenant,contact_name_id:clientScopedContact,client_id:client,full_name:'CS',email:'cs@example.test',portal_visibility_group_id:group});
+      await table('contacts').insert({tenant,contact_name_id:clientScopedContact,client_id:client,full_name:'CS',email:'cs@example.test'});
+      await setContactGroups(trx, tenant, clientScopedContact, group);
       const csUser = await mkUser(clientScopedContact);
       expect(await canReadCommentAttachment(trx,tenant,csUser,sibling.document)).toBe(true);
       await table('client_portal_visibility_groups').where({group_id:group}).update({ticket_scope:'contact'});
@@ -1368,6 +1570,66 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
       expect(await canAccessAttachmentTicket(trx,tenant,ownUser,hidden)).toBe(false);
       expect(await canWriteAttachmentTicket(trx,tenant,ownUser,hidden)).toBe(false);
       expect(await canAccessAttachmentTicket(trx,tenant,ownUser,ownTicket)).toBe(true);
+    });
+
+    it('a contact-scoped member of the group on a ticket reads and adds files there, on its own boards only', async () => {
+      const { assertDocumentUploadAllowed } = await import('@alga-psa/documents/lib/documentUploadAuthorization');
+      const approvers = randomUUID(), other = randomUUID(), hidden = randomUUID();
+      await table('client_portal_visibility_groups').insert({tenant,group_id:approvers,client_id:client,name:'Approvers',limits_portal_visibility:false});
+      await table('boards').insert([{tenant,board_id:other,board_name:'Not on the group'},{tenant,board_id:hidden,board_name:'Hidden',client_portal_visible:false}]);
+      await table('client_portal_visibility_group_boards').insert({tenant,group_id:group,board_id:hidden});
+      const user = { ...await asClient(ownUser), tenant };
+      const check = async (ticketId: string, allowed: boolean) => {
+        const { document, file } = await publicAttachment(ticketId);
+        expect(await canReadCommentAttachment(trx,tenant,ownUser,document)).toBe(allowed);
+        expect(Boolean(await getAuthorizedDocumentById(trx,tenant,user,document))).toBe(allowed);
+        expect(Boolean(await getAuthorizedDocumentByFileId(trx,tenant,user,file))).toBe(allowed);
+
+        const upload = assertDocumentUploadAllowed(user,tenant,trx,{ticketId,commentAttachmentDraft:true} as any);
+        if (allowed) expect(await upload).toBeNull();
+        else await expect(upload).rejects.toThrow('Cannot attach files to this ticket');
+        const draft = randomUUID(), draftFile = randomUUID(), cid = randomUUID(), thread = randomUUID();
+        await table('external_files').insert({tenant,file_id:draftFile,file_name:'m.pdf',original_name:'m.pdf',mime_type:'application/pdf',file_size:1,storage_path:`/test/${draftFile}`,uploaded_by_id:ownUser});
+        await table('documents').insert({tenant,document_id:draft,file_id:draftFile,document_name:'m.pdf',mime_type:'application/pdf',file_size:1,user_id:ownUser,created_by:ownUser,is_client_visible:true});
+        await table('ticket_comment_attachments').insert({tenant,document_id:draft,ticket_id:ticketId,created_by:ownUser,expires_at:new Date(Date.now()+86400000)});
+        await table('comment_threads').insert({tenant,thread_id:thread,ticket_id:ticketId,root_comment_id:cid,is_internal:false,created_by:ownUser});
+        await table('comments').insert({tenant,comment_id:cid,thread_id:thread,ticket_id:ticketId,user_id:ownUser,author_type:'client',note:note(draftFile),is_internal:false,is_resolution:false});
+        const claim = reconcileCommentAttachments(trx,tenant,cid,ownUser);
+        if (allowed) await claim;
+        else await expect(claim).rejects.toThrow('Attachment ticket access denied');
+      };
+      const shared = { contact_group_id: approvers };
+      const onBoard = await mkTicket(siblingContact, shared);
+      const connection = vi.spyOn(dbModule, 'createTenantKnex').mockResolvedValue({ knex: trx, tenant } as any);
+      try {
+        await check(onBoard, false);
+        await setContactGroups(trx, tenant, ownContact, group, approvers);
+        await check(onBoard, true);
+        await check(siblingTicket, false);
+        await check(await mkTicket(siblingContact, { ...shared, board_id: other }), false);
+        await check(await mkTicket(siblingContact, { ...shared, board_id: hidden }), false);
+        await table('tickets').where({ticket_id:onBoard}).update({contact_group_id:null});
+        await check(onBoard, false);
+      } finally { connection.mockRestore(); }
+    });
+
+    it('a group that does not limit the portal gates neither the portal listing nor emailed files', async () => {
+      const other = randomUUID(), guest = randomUUID();
+      await table('boards').insert({tenant,board_id:other,board_name:'Not on the group'});
+      await table('contacts').insert({tenant,contact_name_id:guest,client_id:client,full_name:'Guest',email:'guest-group@example.test'});
+      await setContactGroups(trx, tenant, guest, group);
+      const offBoard = await publicAttachment(await mkTicket(ownContact, { board_id: other }));
+      const ticketId = (await table('ticket_comment_attachments').where({document_id:offBoard.document}).first()).ticket_id;
+      const listed = async () => (await applyPublicCommentAttachmentFilter(
+        table('documents as d').where('d.document_id', offBoard.document).select('d.document_id'), trx, tenant, ownUser,
+        await resolvePortalUserBoardRestriction(trx, tenant, ownUser))).length;
+
+      expect(await listed()).toBe(0);
+      expect(await recipientCanReceiveCommentFiles(trx,tenant,ticketId,'guest-group@example.test')).toBe(false);
+
+      await table('client_portal_visibility_groups').where({group_id:group}).update({limits_portal_visibility:false});
+      expect(await listed()).toBe(1);
+      expect(await recipientCanReceiveCommentFiles(trx,tenant,ticketId,'guest-group@example.test')).toBe(true);
     });
 
     it('record-restricted MSP users are denied; unrestricted internal users are allowed', async () => {

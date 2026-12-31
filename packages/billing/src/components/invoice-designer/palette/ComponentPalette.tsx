@@ -11,7 +11,7 @@ import { useInvoiceDesignerStore } from '../state/designerStore';
 import { resolveDesignerDocumentKind } from '../utils/documentKind';
 import { type InvoiceFieldCategory } from '../fields/fieldCatalog';
 import { buildDocumentExpressionPathOptions, describeBindingOption } from '../fields/documentBindingCatalog';
-import { designerFieldTranslationKey } from '../fields/fieldTranslationKey';
+import { designerLabelFallback, designerFieldTranslationKey } from '../fields/fieldTranslationKey';
 import { getNodeName } from '../utils/nodeProps';
 
 interface PaletteProps {
@@ -151,7 +151,7 @@ const TemplateVariableRow: React.FC<TemplateVariableRowProps> = ({ option, onIns
   const { t } = useTranslation('msp/invoicing');
   const token = `{{${option.path}}}`;
   const automationKey = option.path.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  const translatedLabel = t(designerFieldTranslationKey(option.path, 'label'), { defaultValue: option.label });
+  const translatedLabel = t(designerFieldTranslationKey(option.path, 'label'), { defaultValue: designerLabelFallback(option.label) });
   const translatedDescription = t(designerFieldTranslationKey(option.path, 'description'), { defaultValue: option.description, path: option.path });
   return (
     <button
@@ -259,7 +259,7 @@ export const ComponentPalette: React.FC<PaletteProps> = ({
     return Object.entries(templateVariableGroups).reduce<Record<string, TemplateVariableOption[]>>(
       (acc, [category, variables]) => {
         const filtered = variables.filter((option) => {
-          const label = t(designerFieldTranslationKey(option.path, 'label'), { defaultValue: option.label });
+          const label = t(designerFieldTranslationKey(option.path, 'label'), { defaultValue: designerLabelFallback(option.label) });
           const description = t(designerFieldTranslationKey(option.path, 'description'), { defaultValue: option.description, path: option.path });
           const haystack = `${label} ${option.path} ${description}`.toLowerCase();
           return haystack.includes(normalizedQuery);
@@ -394,7 +394,7 @@ export const ComponentPalette: React.FC<PaletteProps> = ({
           <div className="px-2 py-2">
             <div className="rounded-md border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-900/20 p-2 shadow-[inset_3px_0_0_0_rgb(59,130,246)]">
               <p className="mb-1 px-1 text-[10px] font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-400">
-                {t('designer.palette.presets.sectionTitle', { defaultValue: 'Macro Templates' })}
+                {t('designer.palette.presets.sectionTitle', { defaultValue: 'Macro templates' })}
               </p>
               <p className="mb-2 px-1 text-[11px] text-blue-700/80 dark:text-blue-400/80">{t('designer.palette.presets.sectionDescription', { defaultValue: 'Preset bundles for common invoice sections.' })}</p>
               <div className="space-y-1">
@@ -428,7 +428,7 @@ export const ComponentPalette: React.FC<PaletteProps> = ({
             {Object.entries(filteredTemplateVariableGroups).map(([category, variables]) => (
               <section key={category}>
                 <h4 className="px-1 pb-1 text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                  {t(`designer.palette.fields.categories.${category.toLowerCase().replace(/\s+/g, '-')}`, { defaultValue: category })}
+                  {t(`designer.palette.fields.categories.${category.toLowerCase().replace(/\s+/g, '-')}`, { defaultValue: designerLabelFallback(category) })}
                 </h4>
                 <div className="space-y-1">
                   {variables.map((option) => (

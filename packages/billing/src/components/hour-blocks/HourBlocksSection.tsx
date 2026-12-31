@@ -27,6 +27,7 @@ import VoidHourBlockDialog from './VoidHourBlockDialog';
 import ManuallyExpireHourBlockDialog from './ManuallyExpireHourBlockDialog';
 import HourBlockCoverageNotice from './HourBlockCoverageNotice';
 import HourBlockDetailDrawer from './HourBlockDetailDrawer';
+import { HOURS_FORMAT } from './hoursFormat';
 
 const EXPIRING_SOON_DAYS = 7;
 
@@ -67,7 +68,7 @@ function getStatusBadge(t: TranslateFn, block: IHourBlock) {
 
 export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: HourBlocksSectionProps) {
   const { t } = useTranslation('msp/hour-blocks');
-  const { locale } = useFormatters();
+  const { locale, formatNumber } = useFormatters();
 
   const [blocks, setBlocks] = useState<IHourBlock[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -108,6 +109,7 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
     {
       title: t('columns.block', { defaultValue: 'Block' }),
       dataIndex: 'service_name',
+      kind: 'name',
       render: (value: string | undefined, record) => (
         <div className="min-w-0">
           <p className="truncate text-sm font-medium text-[rgb(var(--color-text-900))]">
@@ -122,6 +124,8 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
     {
       title: t('columns.remaining', { defaultValue: 'Remaining' }),
       dataIndex: 'remaining_minutes',
+      kind: 'number',
+      keep: 1,
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
       render: (value: number, record) => {
@@ -131,7 +135,7 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
         return (
           <div className="flex flex-col items-end gap-1">
             <span className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
-              {(remaining / 60).toFixed(1)} / {(total / 60).toFixed(1)} hrs
+              {t('columns.remainingOfTotal', { remaining: formatNumber(remaining / 60, HOURS_FORMAT), total: formatNumber(total / 60, HOURS_FORMAT), defaultValue: '{{remaining}} / {{total}} hrs' })}
             </span>
             <div className="h-1.5 w-24 rounded-full bg-[rgb(var(--color-border-100))]">
               <div
@@ -146,6 +150,8 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
     {
       title: t('columns.value', { defaultValue: 'Value' }),
       dataIndex: 'remaining_value',
+      kind: 'number',
+      keep: 3,
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
       render: (value: number, record) => (
@@ -157,6 +163,8 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
     {
       title: t('columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
+      keep: 2,
       render: (_value: string, record) => (
         <div className="flex flex-wrap items-center gap-1.5">
           {getStatusBadge(t, record)}
@@ -174,6 +182,8 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
     {
       title: t('columns.expiration', { defaultValue: 'Expiration' }),
       dataIndex: 'expiration_date',
+      kind: 'date',
+      keep: 4,
       render: (value: string | null | undefined, record) => (
         <div className="min-w-0">
           {value ? (
@@ -192,6 +202,8 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
     {
       title: t('columns.source', { defaultValue: 'Source' }),
       dataIndex: 'source_invoice_id',
+      kind: 'text',
+      keep: 5,
       render: (value: string | null | undefined, record) => {
         if (isContractBlock(record)) {
           return (
@@ -204,7 +216,7 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
               </p>
               {record.invoice_number ? (
                 <p className="truncate text-xs text-[rgb(var(--color-text-500))]">
-                  {t('detail.sourceInvoice', { defaultValue: 'Invoice' })} #{record.invoice_number}
+                  {t('detail.sourceInvoice', { defaultValue: 'Source invoice' })} #{record.invoice_number}
                 </p>
               ) : null}
             </div>
@@ -213,7 +225,7 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
         if (record.invoice_number) {
           return (
             <span className="text-sm text-[rgb(var(--color-text-900))]">
-              {t('detail.sourceInvoice', { defaultValue: 'Invoice' })} #{record.invoice_number}
+              {t('detail.sourceInvoice', { defaultValue: 'Source invoice' })} #{record.invoice_number}
             </span>
           );
         }
@@ -234,7 +246,8 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
     {
       title: t('columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'block_id',
-      width: '5%',
+      kind: 'actions',
+      keep: 'always',
       render: (value: string, record) => {
         const actionable = record.status === 'active' || record.status === 'pending';
         return (
@@ -312,9 +325,9 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <CardTitle>{t('section.title', { defaultValue: 'Hour Blocks' })}</CardTitle>
+            <CardTitle>{t('section.title', { defaultValue: 'Hour blocks' })}</CardTitle>
             <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
-              {t('section.description', { defaultValue: 'Ad-hoc prepaid hour blocks. They catch only time that no contract line covers. Blocks issued by a Prepaid Block contract line are drawn only by that line\'s own time.' })}
+              {t('section.description', { defaultValue: 'Ad-hoc prepaid hour blocks. They catch only time that no contract line covers. Blocks issued by a prepaid block contract line are drawn only by that line\'s own time.' })}
             </p>
           </div>
           <div className="flex items-center gap-2">

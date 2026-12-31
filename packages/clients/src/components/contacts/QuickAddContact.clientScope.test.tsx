@@ -97,7 +97,7 @@ describe('QuickAddContact client scope', () => {
     hoisted.getContactFormContext.mockResolvedValue({ canCreateClient: true, fixedClient: null });
     render(<QuickAddContact isOpen onClose={vi.fn()} onContactAdded={vi.fn()} selectedClientId="acme" />);
 
-    expect(await screen.findByText('Client (Optional)')).toBeInTheDocument();
+    expect(await screen.findByText('Client (optional)')).toBeInTheDocument();
     await waitFor(() => expect(document.getElementById('picker-add-new')).toBeInTheDocument());
     expect(document.getElementById('quick-add-contact-client-fixed')).toBeNull();
     // A caller-supplied client still works.
@@ -108,7 +108,7 @@ describe('QuickAddContact client scope', () => {
     hoisted.getContactFormContext.mockResolvedValue({ canCreateClient: false, fixedClient: null });
     render(<QuickAddContact isOpen onClose={vi.fn()} onContactAdded={vi.fn()} />);
     await waitFor(() => expect(hoisted.getContactFormContext).toHaveBeenCalled());
-    await screen.findByText('Client (Optional)');
+    await screen.findByText('Client (optional)');
     expect(document.getElementById('picker-add-new')).toBeNull();
   });
 
@@ -129,7 +129,7 @@ describe('QuickAddContact client scope', () => {
     expect(fixed).toHaveValue('Acme Corp');
     expect(fixed).toHaveAttribute('readonly');
     expect(screen.getByText('Client *')).toBeInTheDocument();
-    expect(screen.queryByText('Client (Optional)')).toBeNull();
+    expect(screen.queryByText('Client (optional)')).toBeNull();
     expect(document.getElementById('quick-add-contact-client')).toBeNull();
     expect(document.getElementById('picker-add-new')).toBeNull();
 

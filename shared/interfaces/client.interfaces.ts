@@ -48,6 +48,7 @@ export interface CreateClientInput {
   state?: string;
   zip?: string;
   country?: string;
+  payment_terms?: string | null;
   default_currency_code?: string;
   notes?: string;
   /** Calendar date the relationship began ('YYYY-MM-DD'); null uses created_at. */
@@ -73,6 +74,7 @@ export interface UpdateClientInput {
   state?: string;
   zip?: string;
   country?: string;
+  payment_terms?: string | null;
   default_currency_code?: string;
   notes?: string;
   is_inactive?: boolean;

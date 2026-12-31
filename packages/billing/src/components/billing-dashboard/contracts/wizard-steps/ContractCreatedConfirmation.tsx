@@ -44,6 +44,7 @@ export function ContractCreatedConfirmation({ data }: ContractCreatedConfirmatio
             billingFrequency={group.billingFrequency}
             startDate={data.start_date}
             clientId={data.client_id}
+            billingProfileId={data.billing_profile_id}
             lineNames={group.names}
           />
         ))}

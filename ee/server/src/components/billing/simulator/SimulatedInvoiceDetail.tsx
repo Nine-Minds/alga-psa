@@ -3,6 +3,7 @@
 import React from "react";
 import { cn } from "@alga-psa/ui/lib/utils";
 import { useFormatters, useTranslation } from "@alga-psa/ui/lib/i18n/client";
+import { useFormatInvoiceStatus } from "@alga-psa/ui/hooks/useInvoiceEnumOptions";
 import type {
   SimulatedInvoiceLine,
   SimulatedPeriod,
@@ -12,6 +13,8 @@ import type {
 } from "@alga-psa/types";
 import { pairReplayLines } from "@ee/lib/billing/simulator/replayLineIdentity";
 import { TemplateRenderer } from "@alga-psa/billing/components/billing-dashboard/TemplateRenderer";
+import PaperInvoice from "@alga-psa/billing/components/billing-dashboard/PaperInvoice";
+import { chargeTypeLabel } from "./chargeTypeLabel";
 
 interface SimulatedInvoiceDetailProps {
   period: SimulatedPeriod;
@@ -21,24 +24,6 @@ interface SimulatedInvoiceDetailProps {
   template: IInvoiceTemplate | null;
   actualInvoice: ScenarioReplayInvoice | null;
   onExplainLine: (line: SimulatedInvoiceLine) => void;
-}
-
-function humanizeChargeType(chargeType: string): string {
-  const labels: Record<string, string> = {
-    fixed: "Fixed charge",
-    time: "Hourly charge",
-    hourly: "Hourly charge",
-    usage: "Usage charge",
-    bucket_overage: "Overage charge",
-    product: "Product charge",
-    license: "License charge",
-    discount: "Discount",
-    adjustment: "Adjustment",
-  };
-  return (
-    labels[chargeType] ??
-    `${chargeType.charAt(0).toUpperCase()}${chargeType.slice(1).replaceAll("_", " ")}`
-  );
 }
 
 const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
@@ -52,6 +37,7 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
 }) => {
   const { t } = useTranslation("msp/contracts");
   const { formatCurrency, formatDate } = useFormatters();
+  const formatInvoiceStatus = useFormatInvoiceStatus();
 
   const money = (cents: number) => formatCurrency(cents / 100, currencyCode);
   // A recurring charge's quantity is its billed period; it arrives as structure so
@@ -137,7 +123,7 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
                 <td className="border-b border-[rgb(var(--color-border-200))] px-4 py-2.5 text-xs font-medium text-[rgb(var(--color-text-800))]">
                   {line.service_name}
                   <div className="text-[10px] font-normal text-[rgb(var(--color-text-400))]">
-                    {humanizeChargeType(line.charge_type)}
+                    {chargeTypeLabel(line.charge_type, t)}
                     {line.billing_timing && (
                       <>
                         {" · "}
@@ -227,7 +213,7 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
                   {delta.service_name}
                   <div className="text-[10px] font-normal text-red-600 dark:text-red-400">
                     {t("contractSimulator.compare.removed", {
-                      defaultValue: "removed vs live",
+                      defaultValue: "Removed from current contract",
                     })}
                   </div>
                 </td>
@@ -289,10 +275,12 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
             })}
           </summary>
           <div className="px-4 pb-4">
-            <TemplateRenderer
-              template={template}
-              invoiceData={period.invoice_view_model}
-            />
+            <PaperInvoice templateAst={template.templateAst ?? null}>
+              <TemplateRenderer
+                template={template}
+                invoiceData={period.invoice_view_model}
+              />
+            </PaperInvoice>
           </div>
         </details>
       )}
@@ -307,7 +295,7 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
                 })}
               </div>
               <div className="text-[10px] text-[rgb(var(--color-text-400))]">
-                {actualInvoice.status}
+                {formatInvoiceStatus(actualInvoice.status)}
               </div>
             </div>
             <div className="text-right font-mono text-sm font-semibold text-[rgb(var(--color-text-900))]">
@@ -361,10 +349,12 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
                 })}
               </summary>
               <div className="mt-2">
-                <TemplateRenderer
-                  template={template}
-                  invoiceData={actualInvoice.invoice_view_model}
-                />
+                <PaperInvoice templateAst={template.templateAst ?? null}>
+                  <TemplateRenderer
+                    template={template}
+                    invoiceData={actualInvoice.invoice_view_model}
+                  />
+                </PaperInvoice>
               </div>
             </details>
           )}

@@ -298,15 +298,15 @@ const EntityImageUpload = ({
           }
 
           setIsEditing(false);
-          toast.success(result.message || `${entityType} image uploaded successfully.`);
+          toast.success(t('profile.imageUpload.uploadSuccess', 'Uploaded successfully.'));
         } else {
           // Clear the preview on error
           setPreviewUrl(null);
           setCurrentImageUrl(imageUrl);
-          throw new Error(result.error || `Failed to upload ${entityType} image.`);
+          throw new Error(result.error || t('profile.imageUpload.uploadError', 'Failed to upload. Please try again.'));
         }
       } catch (err: any) {
-        handleError(err, `Failed to upload ${entityType} image.`);
+        handleError(err, t('profile.imageUpload.uploadError', 'Failed to upload. Please try again.'));
         URL.revokeObjectURL(localImageUrl);
         setCurrentImageUrl(imageUrl);
         if (fileInputRef.current) fileInputRef.current.value = '';
@@ -320,7 +320,7 @@ const EntityImageUpload = ({
 
     // Client-side validation
     if (!file.type.startsWith('image/')) {
-      toast.error('Please select an image file.');
+      toast.error(t('profile.imageUpload.invalidType', 'Please select an image file.'));
       e.target.value = '';
       return;
     }
@@ -328,7 +328,7 @@ const EntityImageUpload = ({
     // Check file size (2MB limit)
     const maxSize = 2 * 1024 * 1024; // 2MB in bytes
     if (file.size > maxSize) {
-      toast.error('Image size must be less than 2MB.');
+      toast.error(t('profile.imageUpload.sizeLimit', 'Image size must be less than 2MB.'));
       e.target.value = '';
       return;
     }
@@ -370,7 +370,7 @@ const EntityImageUpload = ({
       try {
         const result = await recropAction(entityId, crop);
         if (!result.success || !result.imageUrl) {
-          throw new Error(result.error || result.message || `Failed to update ${entityType} image.`);
+          throw new Error(result.error || result.message || t('profile.imageUpload.recropError', 'Failed to update the mark.'));
         }
         const timestampedUrl = timestamped(result.imageUrl);
         setCurrentImageUrl(timestampedUrl);
@@ -398,17 +398,17 @@ const EntityImageUpload = ({
         if (result.success) {
           setCurrentImageUrl(null);
           setIsEditing(false);
-          toast.success(result.message || t('profile.imageUpload.deleteSuccess', `${entityType === 'client' ? 'Logo' : 'Avatar'} deleted successfully.`));
+          toast.success(t('profile.imageUpload.deleteSuccess', 'Deleted successfully.'));
 
           // Notify parent component if callback provided
           if (onImageChange) {
             onImageChange(null);
           }
         } else {
-          throw new Error(result.error || result.message || `Failed to delete ${entityType} image.`);
+          throw new Error(result.error || result.message || t('profile.imageUpload.deleteError', 'Failed to delete.'));
         }
       } catch (err: any) {
-        handleError(err, `Failed to delete ${entityType} image.`);
+        handleError(err, t('profile.imageUpload.deleteError', 'Failed to delete.'));
       } finally {
         setIsDeleteDialogOpen(false);
       }
@@ -443,13 +443,15 @@ const EntityImageUpload = ({
           setIsDocumentSelectorOpen(false);
 
           toast.success(
-            `${entityType === 'client' || entityType === 'tenant' ? 'Logo' : 'Avatar'} linked successfully`
+            entityType === 'client' || entityType === 'tenant'
+              ? t('profile.imageUpload.logoLinked', 'Logo linked successfully')
+              : t('profile.imageUpload.avatarLinked', 'Avatar linked successfully')
           );
         } else {
-          throw new Error(result.error || result.message || 'Failed to link document');
+          throw new Error(result.error || result.message || t('profile.imageUpload.linkError', 'Failed to link document'));
         }
       } catch (err: any) {
-        handleError(err, `Failed to link document as ${entityType} image.`);
+        handleError(err, t('profile.imageUpload.linkError', 'Failed to link document'));
       }
     });
   };
@@ -520,7 +522,7 @@ const EntityImageUpload = ({
 
   return (
     <div className={`flex flex-col ${className || ''}`}>
-      <div className="flex items-start space-x-4">
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
         {/* Avatar with Edit Button, and the stored file's name under it */}
         <div className="flex flex-col items-start">
           <div className="relative">
@@ -553,8 +555,8 @@ const EntityImageUpload = ({
 
         {/* Edit Controls */}
         {canModifyImage && isEditing && (
-          <div className="flex flex-col space-y-1">
-            <div className="flex flex-row space-x-2 items-center">
+          <div className="flex min-w-0 flex-col space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
               {/* Upload Button */}
               <Button
                 id={`upload-${entityType}-image-button`}
@@ -570,8 +572,8 @@ const EntityImageUpload = ({
                   <LoadingIndicator
                     spinnerProps={{ size: "sm" }}
                     text={(entityType === 'client' || entityType === 'tenant')
-                      ? t('profile.imageUpload.uploadingLogo', 'Uploading Logo...')
-                      : t('profile.imageUpload.uploadingAvatar', 'Uploading Avatar...')
+                      ? t('profile.imageUpload.uploadingLogo', 'Uploading logo...')
+                      : t('profile.imageUpload.uploadingAvatar', 'Uploading avatar...')
                     }
                     className="mr-2"
                   />
@@ -579,8 +581,8 @@ const EntityImageUpload = ({
                   <>
                     <Upload className="mr-2 h-4 w-4" />
                     {(entityType === 'client' || entityType === 'tenant')
-                      ? t('profile.imageUpload.uploadLogo', 'Upload Logo')
-                      : t('profile.imageUpload.uploadAvatar', 'Upload Avatar')
+                      ? t('profile.imageUpload.uploadLogo', 'Upload logo')
+                      : t('profile.imageUpload.uploadAvatar', 'Upload avatar')
                     }
                   </>
                 )}
@@ -607,7 +609,7 @@ const EntityImageUpload = ({
                   ) : (
                     <>
                       <Link className="mr-2 h-4 w-4" />
-                      {t('profile.imageUpload.linkDocument', 'Link Document')}
+                      {t('profile.imageUpload.linkDocument', 'Link document')}
                     </>
                   )}
                 </Button>
@@ -684,7 +686,7 @@ const EntityImageUpload = ({
             
             {/* Help Text */}
             <p className="text-xs text-gray-500 pl-1">
-              Max 2MB (PNG, JPG, GIF)
+              {t('profile.imageUpload.maxSize', 'Max 2MB (PNG, JPG, GIF)')}
             </p>
           </div>
         )}
@@ -697,12 +699,12 @@ const EntityImageUpload = ({
         onClose={() => setIsDeleteDialogOpen(false)}
         onConfirm={confirmDeleteImage}
         title={entityType === 'client'
-          ? t('profile.imageUpload.deleteLogo', 'Delete Client Logo')
-          : t('profile.imageUpload.deleteProfilePicture', 'Delete Profile Picture')
+          ? t('profile.imageUpload.deleteLogo', 'Delete client logo')
+          : t('profile.imageUpload.deleteProfilePicture', 'Delete profile picture')
         }
         message={entityType === 'client'
-          ? t('profile.imageUpload.deleteLogoConfirm', `Are you sure you want to delete the logo for "${entityName}"? This action cannot be undone.`)
-          : t('profile.imageUpload.deleteAvatarConfirm', `Are you sure you want to delete the profile picture for "${entityName}"? This action cannot be undone.`)
+          ? t('profile.imageUpload.deleteLogoConfirm', 'Are you sure you want to delete the logo? This action cannot be undone.')
+          : t('profile.imageUpload.deleteAvatarConfirm', 'Are you sure you want to delete the profile picture? This action cannot be undone.')
         }
         confirmLabel={tCore('common.delete', 'Delete')}
         cancelLabel={tCore('common.cancel', 'Cancel')}

@@ -11,7 +11,9 @@ import { ITicketResource } from '@alga-psa/types';
 import { ITag } from '@alga-psa/types';
 import { TagManager } from '@alga-psa/tags/components';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import Spinner from '@alga-psa/ui/components/Spinner';
+import { resolveTicketCallPhoneWithSource } from './bento/ticketCallPhone';
 import { CallLink } from '@alga-psa/ui/components/CallLink';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { BillingProfilePicker } from '@alga-psa/ui/components/BillingProfilePicker';
@@ -32,6 +34,7 @@ import type { PartyDisplayTags } from '../../lib/partyDisplayTags';
 import { getUserTimeZone } from '@alga-psa/core';
 import { formatTicketDateTime } from '../../lib/ticketDateTimeFormat';
 import { formatTicketLocationDisplay } from '../../lib/formatTicketLocation';
+import { TicketContactGroupField } from './TicketContactGroupField';
 import { contactLocationSuggestion, requesterLocationLine } from '../../lib/requesterLocation';
 import type { AddTicketWatcherInput } from '@shared/services/tickets/ticketWatcherService';
 import TicketMaterialsCard from './TicketMaterialsCard';
@@ -92,6 +95,8 @@ interface TicketPropertiesProps {
   onChangeContact: (contactId: string | null) => void;
   onChangeClient: (clientId: string) => void;
   onChangeLocation?: (locationId: string | null) => void;
+  /** Saves the ticket's contact group. The field renders itself away while the client has none. */
+  onChangeContactGroup?: (contactGroupId: string | null) => void;
   /**
    * Saves the ticket's billing profile. Rendered only when the client holds
    * more than one profile (decision D6) and never required (decision D3).
@@ -118,6 +123,7 @@ interface TicketPropertiesProps {
   timeEntriesRefreshKey?: number;
   onEditTimeEntry?: (entry: { entry_id: string }) => void;
   onDeleteTimeEntry?: (entry: { entry_id: string; user_name: string | null }) => void;
+  onOpenSourceComment?: (commentId: string) => void;
   hideTimeEntry?: boolean;
   /** Rendered next to the time summary: inside the Time Entry card, or in its own Time card when the native time panel is hidden (for example an effort split). */
   timeSummarySlot?: React.ReactNode;
@@ -175,6 +181,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
   onChangeContact,
   onChangeClient,
   onChangeLocation,
+  onChangeContactGroup,
   onChangeBillingProfile,
   onClientFilterStateChange,
   onClientTypeFilterChange,
@@ -196,6 +203,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
   timeEntriesRefreshKey = 0,
   onEditTimeEntry,
   onDeleteTimeEntry,
+  onOpenSourceComment,
   hideTimeEntry = false,
   timeSummarySlot = null,
   hideMaterials = false,
@@ -215,7 +223,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
   const canCreateContact = useContactCreatePermission(canCreateContactProp);
   const dataSource = useTicketDataSource();
   const { getScheduledHoursForTicket, getTicketAppointmentRequests } = dataSource.ticket;
-  const { getClientBillingProfiles, searchClientsForPicker } = dataSource.people;
+  const { getClientBillingProfiles, listTicketContactGroupOptions, searchClientsForPicker } = dataSource.people;
   const { getTeamAvatarUrlsBatchAction, getContactAvatarUrlAction, getUserAvatarUrlsBatchAction } = dataSource.avatars;
   const { getUserContactId, getTicketingDisplaySettings } = dataSource.viewer;
   // These read 'en-US' outright, so they stayed American in every locale.
@@ -384,7 +392,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
       case 'client_id':
         return client?.client_name || t('properties.notAvailable', 'N/A');
       case 'location_id': {
-        const unnamedLocationLabel = t('quickAdd.unnamedLocation', 'Unnamed Location');
+        const unnamedLocationLabel = t('quickAdd.unnamedLocation', 'Unnamed location');
         if (ticket.location) {
           return formatLocationDisplay(ticket.location, unnamedLocationLabel);
         }
@@ -569,7 +577,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
         id={`${id}-time-entry`}
         collapsible
         defaultExpanded
-        title={t('properties.timeEntry', 'Time Entry')}
+        title={t('properties.timeEntry', 'Time entry')}
         headerIcon={<Clock className="w-5 h-5" />}
       >
         <div className="space-y-4">
@@ -585,22 +593,14 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
               onTimeEntryLogged={onTimeEntryLogged}
             />
           )}
-          {dataSource.capabilities.timeEntryCreate && <Button
-            {...withDataAutomationId({ id: `${id}-add-time-entry-btn` })}
+          {dataSource.capabilities.timeEntryCreate && <CreateButton
+            id={`${id}-add-time-entry-btn`}
             type="button"
-            className={`w-full mt-4 flex items-center justify-center`}
+            className="w-full mt-4"
             onClick={onAddTimeEntry}
-            disabled={isLaunchingTimeEntry}
-          >
-            <span className="mr-2">{t('properties.addTimeEntry', 'Add Time Entry')}</span>
-            {isLaunchingTimeEntry ? (
-              <Spinner size="button" variant="inverted" />
-            ) : (
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="#D6BBFB">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-              </svg>
-            )}
-          </Button>}
+            busy={isLaunchingTimeEntry}
+            label={t('properties.addTimeEntry', 'Add time entry')}
+          />}
 
           {ticket.ticket_id && userId && (
             <TicketTimeEntries
@@ -611,6 +611,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
               refreshKey={timeEntriesRefreshKey}
               onEditEntry={onEditTimeEntry}
               onDeleteEntry={onDeleteTimeEntry}
+              onOpenSourceComment={onOpenSourceComment}
             />
           )}
 
@@ -624,7 +625,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
           id={`${id}-time-summary-card`}
           collapsible
           defaultExpanded
-          title={t('properties.timeEntry', 'Time Entry')}
+          title={t('properties.timeEntry', 'Time entry')}
           headerIcon={<Clock className="w-5 h-5" />}
         >
           {timeSummarySlot}
@@ -635,7 +636,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
         id={`${id}-contact-info`}
         collapsible
         defaultExpanded
-        title={t('properties.contactInfo', 'Contact Info')}
+        title={t('properties.contactInfo', 'Contact info')}
         headerIcon={<Building className="w-5 h-5" />}
       >
         <div className="space-y-2">
@@ -722,7 +723,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                       }}
                       disabled={isFieldFrozen('contact_name_id')}
                     >
-                      {t('actions.save', 'Save')}
+                      {t('common:actions.save')}
                     </Button>
                   </div>
                 </div>
@@ -777,7 +778,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
             selectedClientId: ticket.client_id || client?.client_id,
           })}
           <div>
-            <h5 className="font-bold">{t('properties.createdBy', 'Created By')}</h5>
+            <h5 className="font-bold">{t('properties.createdBy', 'Created by')}</h5>
             <p className="text-sm">
               {ticketCreatorName(createdByUser, ticket) ?? t('properties.notAvailable', 'N/A')}
             </p>
@@ -870,7 +871,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                       }}
                       disabled={isFieldFrozen('client_id')}
                     >
-                      {t('actions.save', 'Save')}
+                      {t('common:actions.save')}
                     </Button>
                   </div>
                 </div>
@@ -903,7 +904,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                 <div className={`flex items-center space-x-2 transition-opacity ${isFieldRemotelyEdited('location_id') ? 'opacity-60' : ''}`}>
                   <p className="text-sm">
                     {(() => {
-                      const unnamedLocationLabel = t('quickAdd.unnamedLocation', 'Unnamed Location');
+                      const unnamedLocationLabel = t('quickAdd.unnamedLocation', 'Unnamed location');
                       const defaultSuffix = t('properties.defaultSuffix', '(Default)');
                       // If ticket has a location, show it
                       if (ticket.location) {
@@ -941,7 +942,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                           value: location.location_id,
                           label: formatLocationDisplay(
                             location,
-                            t('quickAdd.unnamedLocation', 'Unnamed Location')
+                            t('quickAdd.unnamedLocation', 'Unnamed location')
                           ) + (location.is_default ? ` ${t('properties.defaultSuffix', '(Default)')}` : '')
                         }))
                       ]}
@@ -974,7 +975,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                         }}
                         disabled={isFieldFrozen('location_id')}
                       >
-                        {t('actions.save', 'Save')}
+                        {t('common:actions.save')}
                       </Button>
                     </div>
                   </div>
@@ -993,6 +994,19 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                 />
               ) : null}
             </div>
+          )}
+          {client && onChangeContactGroup && (
+            <TicketContactGroupField
+              id={`${id}-contact-group`}
+              clientId={ticket.client_id}
+              boardId={ticket.board_id}
+              value={ticket.contact_group_id}
+              valueName={ticket.contact_group_name}
+              onChange={onChangeContactGroup}
+              loadOptions={listTicketContactGroupOptions}
+              disabled={isFieldFrozen('contact_group_id')}
+              className={getFieldContainerClassName('contact_group_id')}
+            />
           )}
           {/*
             Billing profile (F047). Renders nothing while the client has a
@@ -1017,35 +1031,40 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
               className="mt-2"
             />
           )}
+          {(() => {
+            // Labelled by whose number it actually is: the contact's direct
+            // line and the client's switchboard are not interchangeable, and an
+            // unlabelled number does not say which one the technician is dialling.
+            const resolved = resolveTicketCallPhoneWithSource({
+              contact: contactInfo,
+              locationPhone: null,
+              clientPhone: client?.phone_no,
+            });
+            const heading = resolved?.source === 'contact'
+              ? t('properties.contactPhone', 'Contact phone')
+              : t('properties.clientPhone', 'Client phone');
+            return (
+              <div>
+                <h5 className="font-bold" id="ticket-contact-phone-label">{heading}</h5>
+                <p className="text-sm">
+                  {resolved
+                    ? (
+                        <CallLink
+                          id="ticket-contact-phone-call"
+                          phoneNumber={resolved.phone}
+                          callIntent={ticket.ticket_id ? { ticketId: ticket.ticket_id } : undefined}
+                        />
+                      )
+                    : t('properties.notAvailable', 'N/A')}
+                </p>
+              </div>
+            );
+          })()}
           <div>
             <h5 className="font-bold">
               {contactInfo
-                ? t('properties.contactPhone', 'Contact Phone')
-                : t('properties.clientPhone', 'Client Phone')}
-            </h5>
-            <p className="text-sm">
-              {(() => {
-                const ticketPhone = contactInfo?.default_phone_number
-                  || contactInfo?.phone_numbers?.find((phoneNumber: { is_default?: boolean; phone_number?: string }) => phoneNumber.is_default)?.phone_number
-                  || client?.phone_no
-                  || null;
-                return ticketPhone
-                  ? (
-                      <CallLink
-                        id="ticket-contact-phone-call"
-                        phoneNumber={ticketPhone}
-                        callIntent={ticket.ticket_id ? { ticketId: ticket.ticket_id } : undefined}
-                      />
-                    )
-                  : t('properties.notAvailable', 'N/A');
-              })()}
-            </p>
-          </div>
-          <div>
-            <h5 className="font-bold">
-              {contactInfo
-                ? t('properties.contactEmail', 'Contact Email')
-                : t('properties.clientEmail', 'Client Email')}
+                ? t('properties.contactEmail', 'Contact email')
+                : t('properties.clientEmail', 'Client email')}
             </h5>
             <p className="text-sm">
               {contactInfo?.email || client?.email || t('properties.notAvailable', 'N/A')}
@@ -1116,7 +1135,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                               setShowAppointmentTooltip(false);
                               openDrawer(
                                 <div className="p-6 space-y-4">
-                                  <h2 className="text-lg font-semibold">{t('properties.appointmentRequest', 'Appointment Request')}</h2>
+                                  <h2 className="text-lg font-semibold">{t('properties.appointmentRequest', 'Appointment request')}</h2>
                                   <div className="space-y-3">
                                     <div>
                                       <span className="text-sm text-gray-500">{t('properties.service', 'Service')}</span>
@@ -1127,7 +1146,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                                       <p><span className={`text-xs px-2 py-0.5 rounded ${statusColor}`}>{request.status}</span></p>
                                     </div>
                                     <div>
-                                      <span className="text-sm text-gray-500">{t('properties.requestedDateTime', 'Requested Date & Time')}</span>
+                                      <span className="text-sm text-gray-500">{t('properties.requestedDateTime', 'Requested date & time')}</span>
                                       <p className="text-sm font-medium">{displayDateTime}</p>
                                     </div>
                                     <div>
@@ -1148,7 +1167,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                                     )}
                                     {request.approved_at && (
                                       <div>
-                                        <span className="text-sm text-gray-500">{t('properties.approvedAt', 'Approved At')}</span>
+                                        <span className="text-sm text-gray-500">{t('properties.approvedAt', 'Approved at')}</span>
                                         <p className="text-sm font-medium">
                                           {formatDate(new Date(request.approved_at), {
                                             month: 'short', day: 'numeric', year: 'numeric',
@@ -1159,7 +1178,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                                     )}
                                     {request.decline_reason && (
                                       <div>
-                                        <span className="text-sm text-gray-500">{t('properties.declineReason', 'Decline Reason')}</span>
+                                        <span className="text-sm text-gray-500">{t('properties.declineReason', 'Decline reason')}</span>
                                         <p className="text-sm text-red-600">{request.decline_reason}</p>
                                       </div>
                                     )}
@@ -1207,7 +1226,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                   avatarUrl={teamAvatarUrl}
                   size="sm"
                 />
-                <span className="text-sm">{team?.team_name || t('properties.assignedTeamFallback', 'Assigned Team')}</span>
+                <span className="text-sm">{team?.team_name || t('properties.assignedTeamFallback', 'Assigned team')}</span>
                 <div
                   role="button"
                   tabIndex={0}
@@ -1234,7 +1253,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
         <div className="space-y-4">
           {/* Primary Agent */}
           <div>
-            <h5 className="font-bold mb-2">{t('properties.primaryAgent', 'Primary Agent')}</h5>
+            <h5 className="font-bold mb-2">{t('properties.primaryAgent', 'Primary agent')}</h5>
             {ticket.assigned_to ? (
               <div
                 className={`flex items-center space-x-2 p-2 rounded ${disableAgentSchedule ? '' : 'cursor-pointer hover:bg-gray-50'}`}
@@ -1252,11 +1271,11 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                     {(() => {
                       const assignedAgent = availableAgents.find(a => a.user_id === ticket.assigned_to);
                       if (!assignedAgent) {
-                        return t('properties.unknownAgent', 'Unknown Agent');
+                        return t('properties.unknownAgent', 'Unknown agent');
                       }
 
                       const fullName = `${assignedAgent.first_name || ''} ${assignedAgent.last_name || ''}`.trim();
-                      return fullName || t('properties.unknownAgent', 'Unknown Agent');
+                      return fullName || t('properties.unknownAgent', 'Unknown agent');
                     })()}
                   </span>
                   {getAgentScheduledHours(ticket.assigned_to!) > 0 && (
@@ -1294,14 +1313,14 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
 
           {/* Additional Agents */}
           {!isFieldFrozen('additional_agents') && <div>
-            <h5 className="font-bold mb-2">{t('properties.additionalAgents', 'Additional Agents')}</h5>
+            <h5 className="font-bold mb-2">{t('properties.additionalAgents', 'Additional agents')}</h5>
             <MultiUserAndTeamPicker
               id={`${id}-additional-agents`}
               values={additionalAgents.filter(a => a.additional_user_id).map(a => a.additional_user_id!)}
               getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
               getTeamAvatarUrlsBatch={getTeamAvatarUrlsBatchAction}
               teams={teams}
-              teamSectionLabel={t('quickAdd.addTeamMembers', 'Add Team Members')}
+              teamSectionLabel={t('quickAdd.addTeamMembers', 'Add team members')}
               onTeamValuesChange={(selectedTeamIds) => {
                 // When a team is selected, assign the team — assignTeamToTicket already
                 // expands team members into ticket_resources, so we must NOT also call

@@ -27,7 +27,7 @@ describe('ClientPortalSidebar persistence + skeleton contract', () => {
 
   it('renders a skeleton placeholder while permissions are loading', () => {
     expect(sidebarSource).toContain('permissionsLoaded');
-    expect(sidebarSource).toContain('Skeleton');
+    expect(sidebarSource).toContain('<SideMenuSkeleton open={sidebarOpen}');
   });
 
   it('still exposes the request-services link', () => {
@@ -65,6 +65,13 @@ describe('ClientPortalSidebar persistence + skeleton contract', () => {
     );
     expect(sidebarSource).toMatch(
       /permissions\.hasDocumentAccess[\s\S]{0,120}'\/client-portal\/documents'/,
+    );
+  });
+
+  it('offers Reports to a viewer who holds any one portal report', () => {
+    // Each report's own flag opens the section; the routes enforce the same flags.
+    expect(sidebarSource).toMatch(
+      /permissions\.hasWarrantyReportAccess \|\| permissions\.hasAuditReportAccess \|\| permissions\.hasServiceSummaryReportAccess\s+\? \[\{ key: 'reports', href: '\/client-portal\/reports'/,
     );
   });
 

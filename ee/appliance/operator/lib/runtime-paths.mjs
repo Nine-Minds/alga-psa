@@ -100,7 +100,6 @@ export function resolveSitePaths(configBaseDir, siteId) {
     siteId,
     configDir: dir,
     kubeconfig: path.join(dir, 'kubeconfig'),
-    talosconfig: path.join(dir, 'talosconfig'),
     nodeIpFile: path.join(dir, 'node-ip'),
     appUrlFile: path.join(dir, 'app-url'),
   };

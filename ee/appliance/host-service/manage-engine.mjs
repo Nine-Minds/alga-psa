@@ -222,7 +222,8 @@ const REDEEM_ERRORS = {
   expired_claim_code: 'Claim code has expired. Request a new one from your licensing portal.',
   consumed_claim_code: 'Claim code has already been used.',
   superseded_claim_code: 'Claim code was superseded. Request the newest code from your licensing portal.',
-  tenant_mismatch: 'This code belongs to a different account — reissue a code from your licensing portal.',
+  install_code_not_activation: 'This is an install code, not an activation code. Get an activation code from your licensing portal after buying Pro.',
+  tenant_mismatch: 'This code or license belongs to a different account — get one for this appliance from your licensing portal.',
 };
 
 export async function redeemClaimCode({ claimCode, kube, namespace = 'msp', secretName = 'appliance-license-seed', appDeployment = 'alga-core-sebastian', appNamespace = 'msp' }) {

@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -538,7 +540,7 @@ export function RmaWarrantyPanel({ rma, vendors, locations, onChanged, onMirrorT
       case 'charge_vendor_non_return':
         return (
           <div className="grid gap-3 sm:grid-cols-2">
-            <Input id="rma-warranty-vendor-charge-amount" label={t('rma.warranty.fields.vendorChargeAmount', 'Charge amount')} type="number" min="0.01" step="0.01" value={form.chargeAmount} onChange={(e) => set('chargeAmount', e.target.value)} />
+            <CurrencyInput id="rma-warranty-vendor-charge-amount" label={t('rma.warranty.fields.vendorChargeAmount', 'Charge amount')} currencyCode={form.chargeCurrency || undefined} min={0} value={textToNumber(form.chargeAmount)} onChange={(value) => set('chargeAmount', numberToText(value))} />
             <CurrencyPicker id="rma-warranty-vendor-charge-currency" label={t('rma.warranty.fields.vendorChargeCurrency', 'Currency')} value={form.chargeCurrency} onValueChange={(value) => set('chargeCurrency', value)} placeholder={t('rma.warranty.fields.selectCurrency', 'Select currency')} />
             <p className="text-xs text-gray-500 sm:col-span-2">{t('rma.warranty.vendorChargeHint', 'Recording this charge closes the overdue vendor return obligation. It does not record shipment or receipt.')}</p>
           </div>
@@ -670,7 +672,7 @@ export function RmaWarrantyPanel({ rma, vendors, locations, onChanged, onMirrorT
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="rma-warranty-action-submit" onClick={() => void submit()} disabled={busy}>
-              {busy ? t('common.saving', 'Saving…') : action ? ACTION_LABELS[action] : ''}
+              {busy ? t('common:actions.saving') : action ? ACTION_LABELS[action] : ''}
             </Button>
           </div>
         </div>

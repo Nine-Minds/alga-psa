@@ -6,12 +6,9 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Package, FileText, AlertCircle, ScrollText } from 'lucide-react';
 import BucketUsageChart from './BucketUsageChart';
-import type {
-  IClientContractLine,
-  IQuoteWithClient,
-} from '@alga-psa/types';
+import type { IClientContractLine } from '@alga-psa/types';
 import type { InvoiceViewModel } from '@alga-psa/types';
-import type { ClientBucketUsageResult } from '@alga-psa/client-portal/actions';
+import type { ClientBucketUsageResult, ClientQuoteListItem } from '@alga-psa/client-portal/actions';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import PlanDetailsDialog from './PlanDetailsDialog';
 import CreditsSummaryCard from './CreditsSummaryCard';
@@ -26,9 +23,11 @@ const SHOW_USAGE_FEATURES = true;
 interface BillingOverviewTabProps {
   contractLine: IClientContractLine | null;
   invoices: InvoiceViewModel[];
-  quotes: IQuoteWithClient[];
+  quotes: ClientQuoteListItem[];
   bucketUsage: ClientBucketUsageResult[];
   isBucketUsageLoading: boolean;
+  /** The viewer may not see client-wide usage, so the card is left out. */
+  isUsageRestricted?: boolean;
   isLoading: boolean;
   formatCurrency: (amount: number, currencyCode?: string) => string;
   formatDate: (date: string | { toString(): string } | undefined | null) => string;
@@ -42,6 +41,7 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
   quotes,
   bucketUsage,
   isBucketUsageLoading,
+  isUsageRestricted = false,
   isLoading,
   formatCurrency,
   formatDate,
@@ -49,6 +49,7 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
   onViewAllQuotes,
 }) => {
   const { t } = useTranslation('features/billing');
+  const { t: tCommon } = useTranslation('common');
   // State for plan details dialog
   const [isPlanDialogOpen, setIsPlanDialogOpen] = useState(false);
   // What the customer is billed on: a line that follows the client's billing
@@ -78,6 +79,8 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
               <p className="mt-1 text-sm text-gray-500">{formatBilledCadence(t, billedCadence)}</p>
               <p className="mt-2 text-sm text-gray-500">{cadenceOwnerDescription}</p>
             </>
+          ) : !isLoading ? (
+            <p className="mt-2 text-lg text-muted-foreground">{tCommon('common.noData')}</p>
           ) : (
             <>
               <Skeleton className="mt-2 h-8 w-3/4" />
@@ -91,12 +94,13 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
         id="view-plan-details-button"
         className="mt-4 w-full"
         variant="outline"
+        disabled={!contractLine}
         onClick={() => setIsPlanDialogOpen(true)}
       >
         {t('viewContractLineDetails')}
       </Button>
     </Card>
-  ), [cadenceOwnerDescription, contractLine, t]);
+  ), [cadenceOwnerDescription, contractLine, isLoading, t, tCommon]);
 
   // Find the most recent unpaid invoice for the "Next Invoice" card
   const nextInvoice = useMemo(() => {
@@ -122,8 +126,8 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
       return null;
     }
 
-    return getRecurringServicePeriodSummary(nextInvoice, formatDate);
-  }, [formatDate, nextInvoice]);
+    return getRecurringServicePeriodSummary(nextInvoice, formatDate, t);
+  }, [formatDate, nextInvoice, t]);
   const nextInvoiceFinancialArtifactSummary = useMemo(() => {
     if (!nextInvoice || nextInvoiceServicePeriodSummary) {
       return null;
@@ -155,7 +159,7 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
               </p>
               {nextInvoiceServicePeriodSummary ? (
                 <p className="mt-2 text-sm text-gray-500">
-                  {t('invoice.servicePeriod', 'Service Period')}: {nextInvoiceServicePeriodSummary}
+                  {t('invoice.servicePeriod', 'Service period')}: {nextInvoiceServicePeriodSummary}
                 </p>
               ) : nextInvoiceFinancialArtifactSummary ? (
                 <p className="mt-2 text-sm text-gray-500">{nextInvoiceFinancialArtifactSummary}</p>
@@ -197,7 +201,7 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
     <Card className="p-6">
       <div className="flex items-start justify-between">
         <div>
-          <p className="text-sm font-medium text-gray-500">{t('quotes.pendingQuotes', 'Pending Quotes')}</p>
+          <p className="text-sm font-medium text-gray-500">{t('quotes.pendingQuotes', 'Pending quotes')}</p>
           {isLoading ? (
             <>
               <Skeleton className="mt-2 h-8 w-3/4" />
@@ -237,7 +241,7 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
           }
         }}
       >
-        {t('quotes.viewAll', 'View All Quotes')}
+        {t('quotes.viewAll', 'View all quotes')}
       </Button>
     </Card>
   ), [pendingQuotes, isLoading, formatCurrency, onViewAllQuotes, t]);
@@ -254,7 +258,7 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
         </div>
 
         {/* Enhanced Bucket Usage Visualization - optionally hidden */}
-        {SHOW_USAGE_FEATURES && (
+        {SHOW_USAGE_FEATURES && !isUsageRestricted && (
         <Card id="bucket-usage-card" className="p-6">
           <h3 className="text-lg font-semibold mb-4">{t('bucket.usage')}</h3>
           {isBucketUsageLoading || isLoading ? (

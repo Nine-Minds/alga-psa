@@ -75,7 +75,7 @@ export class MarkdownDocumentHandler extends BaseDocumentHandler {
       return {
         success: true,
         previewImage: base64Image,
-        content: "Markdown Document"
+        content: "Markdown document"
       };
     } catch (error) {
       console.error(`[MarkdownDocumentHandler] Error generating preview for document ${document.document_id}:`, error);

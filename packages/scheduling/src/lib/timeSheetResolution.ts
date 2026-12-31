@@ -73,7 +73,7 @@ const STATUS_FALLBACKS: Record<string, string> = {
   DRAFT: 'Draft',
   SUBMITTED: 'Submitted',
   APPROVED: 'Approved',
-  CHANGES_REQUESTED: 'Changes Requested',
+  CHANGES_REQUESTED: 'Changes requested',
 };
 
 /**

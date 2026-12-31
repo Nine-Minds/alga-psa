@@ -27,7 +27,7 @@ export default function ResponseDetailModal({
 
     return [
       {
-        label: t('responses.detail.labels.submittedAt', { defaultValue: 'Submitted At' }),
+        label: t('responses.detail.labels.submittedAt', { defaultValue: 'Submitted at' }),
         value: formatDate(response.submittedAt, { dateStyle: 'medium', timeStyle: 'short' }),
       },
       {
@@ -54,7 +54,7 @@ export default function ResponseDetailModal({
       id="survey-response-detail-dialog"
       isOpen={isOpen}
       onClose={onClose}
-      title={t('responses.detail.title', { defaultValue: 'Survey Response Detail' })}
+      title={t('responses.detail.title', { defaultValue: 'Survey response detail' })}
       className="max-w-xl"
       hideCloseButton={false}
     >

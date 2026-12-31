@@ -184,13 +184,13 @@ test.describe('Co-managed seat: the operational surface resolves per principal (
       const userAdmin = await page.goto(`${baseUrl}/msp/settings/users`, { waitUntil: 'domcontentloaded' });
       expect(userAdmin?.status(), 'user administration is not found for the technician after using the profile').toBe(404);
 
-      // T002: no API Keys tab, and a saved ?tab=api-keys link lands on Profile without mounting key management.
+      // T002: no API & MCP tab, and a saved ?tab=api-keys link lands on Profile without mounting key management.
       await page.goto(`${baseUrl}/msp/profile`, { waitUntil: 'domcontentloaded' });
       await expect(page.getByRole('tab', { name: /Profile/i }).first()).toBeVisible();
-      await expect(page.getByRole('tab', { name: /API Keys/i })).toHaveCount(0);
+      await expect(page.getByRole('tab', { name: /API & MCP/i })).toHaveCount(0);
       await page.goto(`${baseUrl}/msp/profile?tab=api-keys`, { waitUntil: 'domcontentloaded' });
       await expect(page.locator('#firstName')).toBeVisible();
-      await expect(page.getByRole('tab', { name: /API Keys/i })).toHaveCount(0);
+      await expect(page.getByRole('tab', { name: /API & MCP/i })).toHaveCount(0);
 
       // No API key can be issued: the issuance boundary refuses, whatever the caller, with the profile tab hidden too.
       // (The boundary is exercised directly.)
@@ -208,10 +208,10 @@ test.describe('Co-managed seat: the operational surface resolves per principal (
         expect(rest.status()).toBe(401);
       }
 
-      // T002 control: an ordinary MSP user (the tenant admin) gets API Keys, and the same link selects it.
+      // T002 control: an ordinary MSP user (the tenant admin) gets API & MCP, and the same link selects it.
       await signInAs(page, db, tenantData, tenantData.adminUser);
       await page.goto(`${baseUrl}/msp/profile?tab=api-keys`, { waitUntil: 'domcontentloaded' });
-      const apiKeysTab = page.getByRole('tab', { name: /API Keys/i });
+      const apiKeysTab = page.getByRole('tab', { name: /API & MCP/i });
       await expect(apiKeysTab).toBeVisible();
       await expect(apiKeysTab).toHaveAttribute('aria-selected', 'true');
       await page.goto(`${baseUrl}/msp/profile`, { waitUntil: 'domcontentloaded' });

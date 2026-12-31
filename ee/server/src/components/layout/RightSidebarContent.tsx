@@ -9,7 +9,7 @@ import { History, MoreHorizontal, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@alga-psa/ui/components/DropdownMenu';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
@@ -696,26 +696,17 @@ const RightSidebarContent: React.FC<RightSidebarProps> = ({
         className="max-w-md"
         draggable={false}
         footer={(
-          <div className="flex justify-end space-x-2">
-            <Button
-              id="rename-chat-cancel"
-              variant="outline"
-              onClick={() => {
-                setRenameTargetChat(null);
-                setRenameValue('');
-              }}
-              disabled={isRenamingChat}
-            >
-              {t('sidebar.rename.cancel')}
-            </Button>
-            <Button
-              id="rename-chat-save"
-              onClick={() => void handleRenameSubmit()}
-              disabled={isRenamingChat || renameValue.trim().length === 0}
-            >
-              {t('sidebar.rename.save')}
-            </Button>
-          </div>
+          <FormActions
+            id="rename-chat"
+            mode="edit"
+            isSaving={isRenamingChat}
+            saveDisabled={renameValue.trim().length === 0}
+            onCancel={() => {
+              setRenameTargetChat(null);
+              setRenameValue('');
+            }}
+            onSave={() => void handleRenameSubmit()}
+          />
         )}
       >
         <DialogContent>

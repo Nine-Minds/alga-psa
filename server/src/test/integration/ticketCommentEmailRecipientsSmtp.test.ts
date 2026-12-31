@@ -202,6 +202,59 @@ describe('per-comment Cc/Bcc delivery over isolated SMTP', () => {
     expect(addressList(log.bcc_addresses)).toEqual([bcc]);
   }, 60_000);
 
+  /**
+   * alga-2026-0003565: whoever is included to see a comment by email is sent its files. The Cc and
+   * Bcc copies ride on the requester's own message, so the parts prepared for the `To` address are
+   * the parts they receive — asserted here on the wire, over the real provider. The same claim for
+   * a Ticket Closed message (its Cc carries the resolution's files) is asserted in
+   * ticketClosedResolutionAttachments.integration.test.ts, which drives the close handler.
+   */
+  it('the one-off Cc and Bcc copies carry the comment\'s file and inline image', async () => {
+    const requester = address('requester'), cc = address('cc'), bcc = address('bcc');
+    const { ticket, comment, event } = await commentFixture({
+      requesterEmail: requester,
+      recipients: { cc: [{ email: cc }], bcc: [{ email: bcc }] },
+    });
+    const { reconcileCommentAttachments } = await import('@shared/lib/ticketCommentAttachments');
+    const { StorageService } = await import('@alga-psa/storage/StorageService');
+    const files = new Map<string, { bytes: Buffer; mime: string }>();
+    const upload = async (name: string, mime: string, bytes: Buffer) => {
+      const document = randomUUID(), file = randomUUID();
+      files.set(file, { bytes, mime });
+      await table('external_files').insert({ tenant, file_id: file, file_name: name, original_name: name,
+        mime_type: mime, file_size: bytes.length, storage_path: `/test/${file}`, uploaded_by_id: agent });
+      await table('documents').insert({ tenant, document_id: document, file_id: file, document_name: name,
+        mime_type: mime, file_size: bytes.length, user_id: agent, created_by: agent, is_client_visible: true });
+      await table('document_associations').insert({ tenant, document_id: document, entity_type: 'ticket', entity_id: ticket });
+      await table('ticket_comment_attachments').insert({ tenant, document_id: document, ticket_id: ticket,
+        created_by: agent, expires_at: new Date(Date.now() + 86_400_000) });
+      return file;
+    };
+    const pdf = await upload('report.pdf', 'application/pdf', Buffer.from('%PDF-copied-reply'));
+    const png = await upload('screen.png', 'image/png', Buffer.from('PNG-copied-reply'));
+    await table('comments').where({ comment_id: comment }).update({ note: JSON.stringify([
+      { type: 'paragraph', content: [{ type: 'text', text: 'Copy of the reply for the one-off recipients.', styles: {} }] },
+      { type: 'file', props: { url: `/api/documents/download/${pdf}`, name: 'report.pdf' } },
+      { type: 'image', props: { url: `/api/documents/view/${png}`, name: 'screen.png' } },
+    ]) });
+    await reconcileCommentAttachments(trx, tenant, comment, agent);
+    vi.spyOn(StorageService, 'downloadFile').mockImplementation(async (fileId: string) =>
+      ({ buffer: files.get(fileId)!.bytes, metadata: { mime_type: files.get(fileId)!.mime } }) as never);
+
+    await deliver(event);
+
+    const parts = (mail: ParsedMail) => mail.attachments.map(part => part.content.toString()).sort();
+    const expected = ['%PDF-copied-reply', 'PNG-copied-reply'].sort();
+    const [requesterMail] = await inbox(requester);
+    expect(parts(requesterMail)).toEqual(expected);
+    for (const recipient of [cc, bcc]) {
+      const copies = await inbox(recipient);
+      expect(copies).toHaveLength(1);
+      expect(copies[0].messageId).toBe(requesterMail.messageId);
+      expect(parts(copies[0]), recipient).toEqual(expected);
+    }
+  }, 60_000);
+
   it('T024: with no requester email the Cc list becomes one combined message', async () => {
     const firstCc = address('cc-one'), secondCc = address('cc-two'), bcc = address('bcc');
     const { event } = await commentFixture({
@@ -474,7 +527,12 @@ describe('per-comment Cc/Bcc delivery over isolated SMTP', () => {
         event: {
           id: randomUUID(),
           eventType: 'TICKET_CLOSED',
-          payload: { tenantId: tenant, ticketId: ticket, closedByUserId: agent, changes: {} },
+          payload: {
+            tenantId: tenant, ticketId: ticket, closedByUserId: agent, changes: {},
+            // The close names the resolution it was saved with; an unpaired resolution is one
+            // that was written (and emailed) earlier, so this close carries nothing of it.
+            ...(options.withoutClosePairing ? {} : { closingCommentIds: [comment] }),
+          },
         },
       };
     }
@@ -586,7 +644,7 @@ describe('per-comment Cc/Bcc delivery over isolated SMTP', () => {
         contact_name_id: contact, title: 'Cc/Bcc written by the model', entered_by: agent,
       });
 
-      await withoutAmbientTenant(() => TicketModel.createComment(
+      const written = await withoutAmbientTenant(() => TicketModel.createComment(
         {
           ticket_id: ticket,
           content: JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text: 'Replaced the failed switch.', styles: {} }] }]),
@@ -609,7 +667,11 @@ describe('per-comment Cc/Bcc delivery over isolated SMTP', () => {
       await close({
         id: randomUUID(),
         eventType: 'TICKET_CLOSED',
-        payload: { tenantId: tenant, ticketId: ticket, closedByUserId: agent, changes: {} },
+        // The writer hands the close the comment id it just created.
+        payload: {
+          tenantId: tenant, ticketId: ticket, closedByUserId: agent, changes: {},
+          closingCommentIds: [written.comment_id],
+        },
       });
 
       const [requesterMail] = await inbox(requester);

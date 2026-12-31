@@ -4,7 +4,8 @@ import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Trash, Plus, Check, X, ClipboardList, ArrowRight } from 'lucide-react';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { Trash, Check, X, ClipboardList, ArrowRight } from 'lucide-react';
 import { ITimeEntryWithWorkItemString } from '@alga-psa/types';
 import { IExtendedWorkItem } from '@alga-psa/types';
 import { formatISO, parseISO, format, isToday } from 'date-fns';
@@ -273,7 +274,7 @@ export function TimeSheetTable({
 
     return (
         <div ref={containerRef}>
-        <ReflectionContainer id="timesheet-table" label={t('timeSheetTable.reflectionLabel', { defaultValue: 'Time Sheet Data Table' })}>
+        <ReflectionContainer id="timesheet-table" label={t('timeSheetTable.reflectionLabel', { defaultValue: 'Time sheet data table' })}>
             <React.Fragment>
             {selectedWorkItemToDelete && (
                 <ConfirmationDialog
@@ -287,7 +288,7 @@ export function TimeSheetTable({
                         setSelectedWorkItemTypeToDelete(null);
                     }}
                     onClose={() => setSelectedWorkItemToDelete(null)}
-                    title={t('timeSheetTable.deleteWorkItem.title', { defaultValue: 'Delete Work Item' })}
+                    title={t('timeSheetTable.deleteWorkItem.title', { defaultValue: 'Delete work item' })}
                     message={t('timeSheetTable.deleteWorkItem.message', { defaultValue: 'This will permanently delete all time entries for this work item. This action cannot be undone.' })}
                     confirmLabel={t('common.actions.delete', { defaultValue: 'Delete' })}
                 />
@@ -305,16 +306,14 @@ export function TimeSheetTable({
                             className="px-4 py-3 sticky left-0 z-20 bg-gray-50 min-w-[160px]"
                             style={{ boxShadow: 'inset -1px 0 0 #e5e7eb, inset 0 -1px 0 #e5e7eb' }}
                         >
-                            <Button
+                            <CreateButton
                                 id="add-work-item-button"
                                 variant="dashed"
                                 size="sm"
                                 onClick={() => onAddWorkItem()}
                                 disabled={!isEditable}
-                            >
-                                <Plus className="h-4 w-4 mr-1.5" />
-                                {t('common.actions.addItem', { defaultValue: 'Add Item' })}
-                            </Button>
+                                label={t('common.actions.addItem', { defaultValue: 'Add item' })}
+                            />
                         </th>
                         {visibleDates.map((date, index): React.JSX.Element => {
                             const isTodayDate = isToday(date);
@@ -392,7 +391,7 @@ export function TimeSheetTable({
                                             variant="link"
                                             onClick={() => onAddWorkItem()}
                                         >
-                                            {t('timeSheetTable.empty.getStarted', { defaultValue: 'Get Started' })}
+                                            {t('timeSheetTable.empty.getStarted', { defaultValue: 'Get started' })}
                                             <ArrowRight className="w-4 h-4 ml-1" />
                                         </Button>
                                     </div>
@@ -463,7 +462,7 @@ export function TimeSheetTable({
                                                 variant="icon"
                                                 size="sm"
                                                 className="absolute right-1 top-1/2 -translate-y-1/2 p-1 opacity-0 group-hover:opacity-100 hover:opacity-100"
-                                                title={t('timeSheetTable.deleteWorkItem.title', { defaultValue: 'Delete Work Item' })}
+                                                title={t('timeSheetTable.deleteWorkItem.title', { defaultValue: 'Delete work item' })}
                                                 onClick={(e) => {
                                                     e.stopPropagation();
                                                     setSelectedWorkItemToDelete(workItem.work_item_id);
@@ -695,7 +694,7 @@ export function TimeSheetTable({
                 <tfoot>
                     <tr className="bg-gray-100 dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700">
                         <td className="px-4 py-3 text-sm font-semibold text-gray-900 dark:text-gray-100 border-t border-r border-gray-200 dark:border-gray-700 sticky left-0 z-10 bg-gray-100 dark:bg-gray-800">
-                            {t('timeSheetTable.weeklyTotal', { defaultValue: 'Weekly Total' })}
+                            {t('timeSheetTable.weeklyTotal', { defaultValue: 'Weekly total' })}
                         </td>
                         {visibleDates.map((date): React.JSX.Element => {
                             const dateKey = formatISO(date, { representation: 'date' });

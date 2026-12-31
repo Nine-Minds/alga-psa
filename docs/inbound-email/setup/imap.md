@@ -42,6 +42,90 @@ The IMAP-specific flags are OR-ed with the shared in-app flags:
 
 The IMAP webhook enforces these caps before in-app persistence and records structured `ingressSkipReasons` for over-limit artifacts.
 
+## Sender authentication on IMAP mailboxes
+
+Inbound processing decides whether a message really comes from the address in
+its `From` header before it attributes the message to a known contact or an
+internal user. It reads only the topmost `Authentication-Results` header block,
+and only when that block was written by a receiving server it trusts. Gmail
+mailboxes trust `mx.google.com`; Microsoft 365 mailboxes trust
+`mx.microsoft.com` (or a topmost block with no authserv-id). IMAP mailboxes
+trust **no** `Authentication-Results` header by default, because a generic IMAP
+server may deliver headers that the sender wrote.
+
+To trust your own receiving MTA, open the IMAP mailbox in **Inbound Email**
+settings and fill in **Trusted Authentication-Results Servers** in the
+**Processing Settings** card. The value is stored per mailbox in
+`imap_email_provider_config.trusted_authserv_ids`.
+
+- Enter comma-separated authserv-ids, for example `mx.example.net`. Entries
+  are trimmed, lower-cased and de-duplicated. Each must be a single token with
+  no spaces, `;` or `=`, at most 253 characters, and a mailbox can list at most
+  20. Invalid input is rejected and nothing is saved.
+- A topmost block matches only on an exact, case-insensitive authserv-id after
+  the header is unfolded and comments are stripped. Lower blocks are ignored.
+- List an id only if that MTA strips or overrides inbound
+  `Authentication-Results` headers that claim the same id. Otherwise a sender
+  can forge a passing result.
+- Clearing the field removes the trust.
+
+When no trusted result is present on an IMAP mailbox:
+
+- Internal-user attribution stays off. A message from an internal user's
+  address is not attributed to that user, and co-managed internal replies are
+  quarantined as **Co-managed sender not verified**
+  (`co_managed_sender_unauthenticated`).
+- A message from a known contact can also be credited to that contact if the
+  raw MIME carries a DKIM signature that verifies and aligns with the `From`
+  domain. This check runs for IMAP mailboxes only. It uses strict verification,
+  rejects RSA-SHA1 signatures, times out after 5 seconds, and fails closed on
+  DNS or parse errors. DKIM evidence is never used for internal-user
+  attribution.
+
+## Replies sent from the connected mailbox
+
+When the owner of the connected mailbox answers a ticket email from their own
+mail program, the sent copy can appear in the monitored folder. On Gmail this
+happens when the folder is a label that the conversation carries. AlgaPSA
+records that reply on the ticket as a public comment by the internal user with
+that address. If no active internal user has the address (a shared mailbox),
+the comment is named after the mailbox instead.
+
+This works only on servers that support Gmail's IMAP extension
+(`X-GM-EXT-1`), because the reply needs proof that the mailbox itself sent it:
+
+- Gmail returns its `\Sent` system label for the message, **and**
+- the message has none of the headers that Gmail adds to delivered mail
+  (`Authentication-Results`, `ARC-Authentication-Results`, `Received-SPF`,
+  `Delivered-To`, `X-Received`).
+
+Other IMAP servers offer no such proof, so their messages stay skipped.
+`trusted_authserv_ids` does not change this.
+
+What happens to the ticket:
+
+- People who were in To or Cc of the original email are not mailed again, also
+  not at another address of the same contact. Other contacts, watchers and
+  assigned staff get the normal new-comment email.
+- If nobody in To or Cc is on the client side of the ticket (its contact,
+  another contact of its client, a watcher, or someone copied on a comment), the
+  reply is stored as an internal note. The client is not mailed and cannot see
+  the note or its attachments, and the response state does not change.
+- A reply to an internal note is stored as an internal note.
+- The comment shows the team who the reply was sent to.
+- A closed ticket stays closed.
+- The message never creates a ticket and never adds watchers.
+
+These messages from the mailbox address are still skipped as
+`self_notification`: automated mail, forwards, mail without a reply subject
+prefix such as `Re:`, and replies that match no ticket. The skip reason is
+stored in `email_processed_messages.metadata.ownerReply.failedGate`.
+
+A reply can be fetched before the message that opens its ticket, for example
+when a conversation gets the monitored Gmail label. A reply that matches no
+ticket is therefore checked again after 30 seconds and once more 3 minutes
+later. If there is still no ticket, it stays skipped (`no_ticket_match`).
+
 ## Private mail servers
 
 IMAP connections are checked against an outbound-target policy before any

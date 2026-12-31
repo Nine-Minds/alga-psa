@@ -26,7 +26,7 @@ export const SlaBreachesTable: React.FC<SlaBreachesTableProps> = ({ data, loadin
     return (
       <Card>
         <CardHeader>
-          <CardTitle>{t('sla.dashboard.recentBreaches.title', { defaultValue: 'Recent Breaches' })}</CardTitle>
+          <CardTitle>{t('sla.dashboard.recentBreaches.title', { defaultValue: 'Recent breaches' })}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="animate-pulse space-y-3">
@@ -43,7 +43,7 @@ export const SlaBreachesTable: React.FC<SlaBreachesTableProps> = ({ data, loadin
     return (
       <Card>
         <CardHeader>
-          <CardTitle>{t('sla.dashboard.recentBreaches.title', { defaultValue: 'Recent Breaches' })}</CardTitle>
+          <CardTitle>{t('sla.dashboard.recentBreaches.title', { defaultValue: 'Recent breaches' })}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="text-center py-8 text-gray-500">
@@ -57,7 +57,7 @@ export const SlaBreachesTable: React.FC<SlaBreachesTableProps> = ({ data, loadin
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t('sla.dashboard.recentBreaches.title', { defaultValue: 'Recent Breaches' })}</CardTitle>
+        <CardTitle>{t('sla.dashboard.recentBreaches.title', { defaultValue: 'Recent breaches' })}</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="overflow-x-auto">
@@ -68,7 +68,7 @@ export const SlaBreachesTable: React.FC<SlaBreachesTableProps> = ({ data, loadin
                 <th className="text-left py-2 px-3 text-sm font-medium text-gray-600">{t('sla.dashboard.columns.client', { defaultValue: 'Client' })}</th>
                 <th className="text-left py-2 px-3 text-sm font-medium text-gray-600">{t('sla.dashboard.columns.priority', { defaultValue: 'Priority' })}</th>
                 <th className="text-left py-2 px-3 text-sm font-medium text-gray-600">{t('sla.dashboard.columns.assignee', { defaultValue: 'Assignee' })}</th>
-                <th className="text-left py-2 px-3 text-sm font-medium text-gray-600">{t('sla.dashboard.columns.breachType', { defaultValue: 'Breach Type' })}</th>
+                <th className="text-left py-2 px-3 text-sm font-medium text-gray-600">{t('sla.dashboard.columns.breachType', { defaultValue: 'Breach type' })}</th>
                 <th className="text-left py-2 px-3 text-sm font-medium text-gray-600">{t('sla.dashboard.columns.when', { defaultValue: 'When' })}</th>
               </tr>
             </thead>

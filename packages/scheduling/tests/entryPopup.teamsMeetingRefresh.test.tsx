@@ -291,6 +291,27 @@ describe('EntryPopup Teams meeting creation refreshes the calendar', () => {
     vi.clearAllMocks();
   });
 
+  it('approves a pending request with both UTC fields from its calendar instant', async () => {
+    getAppointmentRequestById.mockResolvedValue({ success: true, data: { status: 'pending' } });
+    approveAppointmentRequest.mockResolvedValue({ success: true });
+    serverEvents = [baseEntry({
+      entry_id: 'pending-entry',
+      work_item_id: 'request-1',
+      work_item_type: 'appointment_request',
+      scheduled_start: '2026-12-31T22:00:00.000Z',
+      scheduled_end: '2026-12-31T23:00:00.000Z',
+    })];
+
+    render(<CalendarHarness />);
+    openEntry('pending-entry');
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
+
+    await waitFor(() => expect(approveAppointmentRequest).toHaveBeenCalledWith(expect.objectContaining({
+      final_date: '2026-12-31',
+      final_time: '22:00',
+    })));
+  });
+
   it('standalone entry: reopening without a reload shows the persisted join link and Save preserves it', async () => {
     serverEvents = [baseEntry({ entry_id: 'entry-standalone' })];
     scheduleTeamsMeeting.mockImplementation(async ({ scheduleEntryId }: any) => {
@@ -312,7 +333,7 @@ describe('EntryPopup Teams meeting creation refreshes the calendar', () => {
     openEntry('entry-standalone');
 
     fireEvent.click(await screen.findByRole('button', { name: 'Create Teams meeting' }));
-    await screen.findByRole('button', { name: 'Join Teams Meeting' });
+    await screen.findByRole('button', { name: 'Join Teams meeting' });
 
     // The refresh is not routed through onSave — no update was issued.
     expect(savedEntries).toHaveLength(0);
@@ -321,7 +342,7 @@ describe('EntryPopup Teams meeting creation refreshes the calendar', () => {
     openEntry('entry-standalone');
 
     // The reopened popup binds the refetched entry: persisted notes, Join not Create.
-    await screen.findByRole('button', { name: 'Join Teams Meeting' });
+    await screen.findByRole('button', { name: 'Join Teams meeting' });
     expect(screen.queryByRole('button', { name: 'Create Teams meeting' })).toBeNull();
     expect(notesField().value).toContain(JOIN_URL);
 
@@ -382,7 +403,7 @@ describe('EntryPopup Teams meeting creation refreshes the calendar', () => {
 
     // The reopened entry is a standalone one with the meeting attached — it
     // offers Join, never Create-again.
-    await screen.findByRole('button', { name: 'Join Teams Meeting' });
+    await screen.findByRole('button', { name: 'Join Teams meeting' });
     expect(screen.queryByRole('button', { name: 'Create Teams meeting' })).toBeNull();
     expect(notesField().value).toContain(JOIN_URL);
 

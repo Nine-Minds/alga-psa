@@ -62,7 +62,7 @@ const BucketUsageHistoryChart: React.FC<BucketUsageHistoryChartProps> = React.me
       <div className="flex justify-between items-start mb-4">
         <div>
           <h4 className="font-medium text-gray-900">{serviceName}</h4>
-          <p className="text-sm text-gray-500">{t('billing.bucketHistory.title', { defaultValue: 'Usage History' })}</p>
+          <p className="text-sm text-gray-500">{t('billing.bucketHistory.title', { defaultValue: 'Usage history' })}</p>
         </div>
         <div className="flex items-center text-sm">
           {trend.direction === 'up' && (
@@ -133,7 +133,7 @@ const BucketUsageHistoryChart: React.FC<BucketUsageHistoryChartProps> = React.me
       <div className="mt-4 pt-3 border-t">
         <div className="grid grid-cols-3 gap-2 text-center">
           <div>
-            <p className="text-xs text-gray-500">{t('billing.bucketHistory.avgUsage', { defaultValue: 'Avg Usage' })}</p>
+            <p className="text-xs text-gray-500">{t('billing.bucketHistory.avgUsage', { defaultValue: 'Avg usage' })}</p>
             <p className="text-sm font-medium">
               {Math.round(
                 sortedData.reduce((sum, d) => sum + d.percentage_used, 0) / sortedData.length

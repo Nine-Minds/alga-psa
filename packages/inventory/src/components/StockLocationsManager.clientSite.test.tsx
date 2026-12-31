@@ -17,6 +17,10 @@ const mocks = vi.hoisted(() => ({
   toastError: vi.fn(),
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('../actions', () => ({
   listStockLocations: (...args: unknown[]) => mocks.listStockLocations(...args),
   createStockLocation: (...args: unknown[]) => mocks.createStockLocation(...args),
@@ -51,6 +55,8 @@ const stableT = (
 };
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useOptionalI18n: () => null,
   useTranslation: () => ({ t: stableT }),
 }));
 
@@ -189,6 +195,9 @@ const WAREHOUSE_LOCATION: IStockLocation = {
   is_active: true,
 };
 
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
+
 describe('StockLocationsManager client_site UI (F054)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -220,6 +229,15 @@ describe('StockLocationsManager client_site UI (F054)', () => {
     });
     expect(table).toHaveTextContent('Acme Spare Closet');
     expect(table).not.toHaveTextContent('Main Warehouse');
+  });
+
+  it('clears only the search from the empty state', () => {
+    window.history.replaceState(null, '', '/?inactive=1&search=nowhere');
+    render(<StockLocationsManager initialLocations={[WAREHOUSE_LOCATION, { ...CLIENT_SITE_LOCATION, is_active: false }]} />);
+    fireEvent.click(document.getElementById('stock-locations-clear-search')!);
+    expect(document.getElementById('stock-locations-search')).toHaveValue('');
+    // The inactive location is still shown.
+    expect(document.getElementById('stock-locations-table')).toHaveTextContent('Acme Spare Closet');
   });
 
   it('creates a client_site location with ClientPicker, requires a client, and hides default checkbox', async () => {

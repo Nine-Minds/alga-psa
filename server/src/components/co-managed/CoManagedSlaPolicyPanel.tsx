@@ -1,14 +1,17 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowLeft, Gauge } from 'lucide-react';
+import { Gauge } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getCoManagedSlaPolicyAction, saveCoManagedSlaPriorityMappingsAction } from '@/lib/actions/coManagedSlaActions';
 import { listCoManagedAdministrationWorkspacesAction } from '@/lib/actions/coManagedDelegatedActions';
@@ -68,13 +71,11 @@ export default function CoManagedSlaPolicyPanel({ initialRelationshipId }: { ini
 
   const loadingWorkspaces = workspaces === null && !error;
   return <div id="co-sla-panel" className="min-w-0 space-y-5">
-    <header className="space-y-1">
-      <Link id="co-sla-back" href="/msp/co-managed" className="inline-flex items-center gap-1 text-sm text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-text-900))]">
-        <ArrowLeft className="h-4 w-4" aria-hidden />{t('coManaged.backToOverview', { defaultValue: 'Co-managed IT' })}
-      </Link>
-      <h1 className="text-3xl font-bold text-[rgb(var(--color-text-900))]">{t('coManaged.sla.title', { defaultValue: 'SLA priority mappings' })}</h1>
-      <p className="max-w-3xl text-sm text-[rgb(var(--color-text-500))]">{t('coManaged.sla.description', { defaultValue: 'When a client\'s IT team escalates a ticket to you, choose which of your priorities it gets, and so which of your SLA targets applies.' })}</p>
-    </header>
+    <PageHeader
+      back={<BackNav id="co-sla-back" href="/msp/co-managed" backTo="coManaged" />}
+      title={t('coManaged.sla.title', { defaultValue: 'SLA priority mappings' })}
+      subtitle={t('coManaged.sla.description', { defaultValue: 'When a client\'s IT team escalates a ticket to you, choose which of your priorities it gets, and so which of your SLA targets applies.' })}
+    />
     {error && <Alert variant="destructive"><AlertDescription>{t(`coManaged.policy.${error}`, { defaultValue: error === 'saveError' ? 'The SLA mapping could not be saved.' : 'The SLA mapping could not be loaded.' })}</AlertDescription></Alert>}
     {saved && <Alert variant="success"><AlertDescription role="status">{t('coManaged.policy.saved', { defaultValue: 'Saved.' })}</AlertDescription></Alert>}
     {loadingWorkspaces && <LoadingIndicator className="py-8" text={t('coManaged.sla.loading', { defaultValue: 'Loading SLA priority mappings…' })} textClassName="text-sm text-[rgb(var(--color-text-500))]" spinnerProps={{ size: 'sm' }} />}
@@ -86,7 +87,7 @@ export default function CoManagedSlaPolicyPanel({ initialRelationshipId }: { ini
     </Card>}
     {workspaces && workspaces.length > 1 && <div className="max-w-md"><CustomSelect id="co-sla-workspace" label={t('coManaged.sla.client', { defaultValue: 'Client' })}
       value={selected} options={workspaces.map(w => ({ value: w.relationshipId, label: w.name }))} onValueChange={setSelected} /></div>}
-    {!screen && selected && busy && <LoadingIndicator className="py-6" text={t('coManaged.loading', { defaultValue: 'Loading…' })} textClassName="text-sm text-[rgb(var(--color-text-500))]" spinnerProps={{ size: 'sm' }} />}
+    {!screen && selected && busy && <LoadingIndicator className="py-6" text={t('coManaged.loading', { defaultValue: 'Loading co-managed seat capacity…' })} textClassName="text-sm text-[rgb(var(--color-text-500))]" spinnerProps={{ size: 'sm' }} />}
     {screen && <Card className="max-w-3xl"><CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
       <div className="space-y-1">
         <CardTitle>{screen.policyName || t('coManaged.sla.missingPolicy', { defaultValue: 'No SLA policy is configured' })}</CardTitle>
@@ -102,10 +103,9 @@ export default function CoManagedSlaPolicyPanel({ initialRelationshipId }: { ini
           options={[{ value: NONE, label: t('coManaged.sla.unmapped', { defaultValue: 'Not mapped' }) },
             ...screen.mspPriorities.map(row => ({ value: row.priority_id, label: row.priority_name }))]}
           onValueChange={value => { setSaved(false); setValues(current => ({ ...current, [priority.priority_id]: value })); }} />)}
-        <div className="flex items-center gap-2 pt-2">
-          <Button id="co-sla-save" disabled={busy || !screen.canWrite} onClick={() => void save()}>{t('coManaged.policy.save', { defaultValue: 'Save' })}</Button>
-          <Button id="co-sla-reload" variant="ghost" disabled={busy} onClick={() => { setSaved(false); void load(); }}>{t('coManaged.sla.discard', { defaultValue: 'Discard changes' })}</Button>
-        </div>
+        <FormActions id="co-sla" mode="edit" isSaving={busy} saveDisabled={!screen.canWrite} onSave={() => void save()} className="justify-start pt-2">
+          <Button id="co-sla-reload" variant="outline" disabled={busy} onClick={() => { setSaved(false); void load(); }}>{t('coManaged.sla.discard', { defaultValue: 'Discard changes' })}</Button>
+        </FormActions>
       </CardContent>
     </Card>}
   </div>;

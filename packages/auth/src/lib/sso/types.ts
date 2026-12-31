@@ -155,6 +155,18 @@ export interface OAuthAccountLinkRecord {
   updated_at: Date;
 }
 
+export interface VerifyCanonicalEntraContactLinkInput {
+  tenant: string;
+  userId: string;
+  microsoftObjectId: string;
+  microsoftTenantId?: string;
+}
+
+export interface UnmappedMicrosoftClientPortalContinuityInput {
+  tenant: string;
+  userId: string;
+}
+
 export class OAuthAccountLinkConflictError extends Error {
   constructor(message: string) {
     super(message);

@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next';
 import { getTeamsAvailability, type TeamsAvailability } from '../../../lib/teams/teamsAvailability';
 import { buildTeamsReauthPath } from '../../../lib/teams/buildTeamsReauthUrl';
 import { buildTeamsFullPsaUrl } from '../../../lib/teams/buildTeamsFullPsaUrl';
+import { getTeamsBrandNameForTenant } from '../../../lib/teams/resolveTeamsBrandName';
 import { resolveTeamsTabAccessState } from '../../../lib/teams/resolveTeamsTabAccessState';
 import { resolveTeamsTabAuthState } from '../../../lib/teams/resolveTeamsTabAuthState';
 import {
@@ -180,7 +181,10 @@ async function renderTeamsTabShell(options: {
           className="w-full flex-1 border-0 bg-white"
           data-teams-embedded-psa={embeddedPsaUrl}
           src={embeddedPsaUrl}
-          title={t('pages.teamsTab.iframeTitle', { destination: requestedDestinationCopy.title })}
+          title={t('pages.teamsTab.iframeTitle', {
+            destination: requestedDestinationCopy.title,
+            appName: await getTeamsBrandNameForTenant(options.state.tenantId),
+          })}
         />
       ) : (
         <div className="flex flex-1 items-center justify-center p-6">
@@ -239,6 +243,7 @@ export default async function TeamsTabPage({ searchParams }: TeamsTabPageProps) 
       <TeamsTabSignInGate
         fallbackSignInUrl={fallbackSignInUrl}
         popupSignInUrl={popupSignInUrl}
+        brandName={state.brandName}
       />
     );
   }

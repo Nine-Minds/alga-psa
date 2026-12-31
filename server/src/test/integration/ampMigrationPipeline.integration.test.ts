@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
+import ExcelJS from 'exceljs';
 import { v4 as uuidv4 } from 'uuid';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -9,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 
+import { featureFlags } from '@alga-psa/core/server';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { getUploadPolicy, validateSystemArtifact } from '@alga-psa/storage/config/storage';
 import { handleMigrationApplyJob } from '@alga-psa/jobs/handlers/migrationApplyHandler';
@@ -16,6 +18,7 @@ import { MigrationApplyInterruptedError } from '@alga-psa/jobs/lib/migrations/ap
 import { handleMigrationPrepareJob } from '@alga-psa/jobs/handlers/migrationPrepareHandler';
 import { withPackageFile } from '@alga-psa/jobs/lib/migrations/packageFile';
 import { runWithTenant, tenantDb } from '@alga-psa/db';
+import { buildUnifiedTicketTimeline } from '@alga-psa/shared/lib/ticketActivity';
 import { isResponseStateTrackingEnabled } from '@alga-psa/shared/lib/tickets/responseState';
 import { createProductCore } from '@alga-psa/billing/lib/catalog/productCatalogCore';
 import { convertPriceBookSpreadsheet, convertSpreadsheets, inferPriceBookMapping, inferSpreadsheetMapping } from '@alga-psa/migration-connectors/csv';
@@ -25,15 +28,20 @@ import QuoteItem from '@alga-psa/billing/models/quoteItem';
 import { activateDuePriceBookItems, discardDraftPriceBook, findOrCreateDraftPriceBook, loadCatalogAsOf, withdrawScheduledPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly';
 import { downloadPriceBookCsvAction, makePriceBookActiveAgainAction, previewMakePriceBookActiveAgainAction } from '@alga-psa/billing/actions/priceBookActions';
+import { getTenantLocalToday } from '@alga-psa/shared/billingClients';
 import { buildSamplePackage, sampleEntityRows } from '@alga-psa/migration-sdk';
 import { runSearchPage } from '@alga-psa/search/query';
+import { prepareSearchVisibility } from '@alga-psa/search/acl';
 import { upsertSearchDoc } from '@alga-psa/search/upsert';
 import { ticketIndexer } from '@alga-psa/search/indexers/ticket';
 import { AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY, type AmpPackageRows } from '@alga-psa/migration-spec';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { grantUserPermissions } from '../../../test-utils/rbacTestHelpers';
 import { MigrationStager } from '../../lib/migrations/MigrationStager';
-import { loadMigrationConfigurationOptions } from '../../lib/migrations/migrationActions';
+import {
+  executeMigrationJob, getMigrationJobDetails, getMigrationReportCsv, loadMigrationConfigurationOptions,
+  preflightMigrationJob, saveMigrationConfiguration,
+} from '../../lib/migrations/migrationActions';
 import { MigrationPlanner } from '../../lib/migrations/MigrationPlanner';
 import { MigrationDomainApplier } from '../../lib/migrations/appliers/MigrationDomainApplier';
 import { ENTITY_APPLIERS } from '../../lib/migrations/appliers/entityAppliers';
@@ -58,17 +66,22 @@ const HOOK_TIMEOUT = 180_000;
 // permission answer is a per-test allow list rather than a seeded role graph.
 const permissionGrants = vi.hoisted(() => ({ allowed: new Set<string>(), asked: [] as string[] }));
 const sessionUser = vi.hoisted(() => ({ value: null as null | { user_id: string; tenant: string } }));
+const withSessionUser = vi.hoisted(() => vi.fn((handler: any) => async (...args: any[]) => {
+  if (!sessionUser.value) throw new Error('Test session user is not configured');
+  return handler(sessionUser.value, { tenant: sessionUser.value.tenant }, ...args);
+}));
 vi.mock('@alga-psa/user-composition/actions', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/user-composition/actions')>()),
   getCurrentUser: vi.fn(async () => sessionUser.value),
 }));
 vi.mock('@alga-psa/auth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/auth')>()),
-  withAuth: vi.fn((handler: any) => async (...args: any[]) => {
-    if (!sessionUser.value) throw new Error('Test session user is not configured');
-    return handler(sessionUser.value, { tenant: sessionUser.value.tenant }, ...args);
-  }),
+  withAuth: withSessionUser,
   hasPermission: vi.fn(async (_user: unknown, resource: string, action: string) => permissionGrants.allowed.has(`${resource}:${action}`)),
+}));
+vi.mock('@alga-psa/auth/withAuth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/auth/withAuth')>()),
+  withAuth: withSessionUser,
 }));
 vi.mock('@alga-psa/core/server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/core/server')>()),
@@ -77,6 +90,13 @@ vi.mock('@alga-psa/core/server', async (importOriginal) => ({
 vi.mock('next/cache', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/cache')>()),
   revalidatePath: vi.fn(),
+}));
+// Session users in this suite carry no user_type, so evaluate the commercial-read rule against the
+// same grant set as hasPermission (service:read or billing:read) instead of the internal-user check.
+vi.mock('@alga-psa/auth/lib/commercialAccess', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/auth/lib/commercialAccess')>()),
+  hasCommercialReadPermission: vi.fn(async () =>
+    permissionGrants.allowed.has('service:read') || permissionGrants.allowed.has('billing:read')),
 }));
 vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/auth/rbac')>()),
@@ -140,6 +160,7 @@ async function cleanupTenant(tenantId: string): Promise<void> {
   // rest of the migration_* rows cascade off migration_jobs.
   await tenantTable(tenantId, 'migration_identity_mappings').del();
   await tenantTable(tenantId, 'migration_jobs').del();
+  await tenantTable(tenantId, 'migration_mapping_profiles').del();
   await tenantTable(tenantId, 'asset_type_registry').del();
   await tenantTable(tenantId, 'vendor_products').del();
   await tenantTable(tenantId, 'product_inventory_settings').del();
@@ -158,6 +179,7 @@ async function cleanupTenant(tenantId: string): Promise<void> {
   await tenantTable(tenantId, 'collaboration_actor_references').del();
   await tenantTable(tenantId, 'external_entity_links').del();
   await tenantTable(tenantId, 'ticket_audit_logs').del();
+  await tenantTable(tenantId, 'time_entries').del();
   await tenantTable(tenantId, 'tickets').del();
   await tenantTable(tenantId, 'next_number').del();
   await tenantTable(tenantId, 'contact_phone_numbers').del();
@@ -492,6 +514,9 @@ function legacySampleRows(): AmpPackageRows {
   delete rows.catalog_prices;
   delete rows.vendor_products;
   delete rows.checkouts;
+  delete rows.licenses;
+  delete rows.stock_locations;
+  delete rows.product_stock;
   return rows;
 }
 
@@ -599,6 +624,37 @@ describe('AMP migration pipeline integration', () => {
     expect(await tenantTable(fixture.tenantId, 'migration_identity_mappings').where({ migration_job_id: jobId })).toHaveLength(identities.length);
   }, 180_000);
 
+  it('rejects a deleted interaction type when a resumed apply reuses its mapping', async () => {
+    const fixture = await createFixture();
+    const { tenantId: tenant, ownerUserId } = fixture;
+    const migration_job_id = await createJob(fixture);
+    await tenantTable(tenant, 'migration_jobs').where({ migration_job_id }).update({
+      created_target: true,
+      target_policies: { createTargetTenant: true, deactivateImportedUsers: true, requireReauthForConnections: true, pauseDispatch: true },
+    });
+    const staged = { tenant, migration_job_id, namespace: 'workspace', validation_state: 'valid' };
+    await tenantTable(tenant, 'migration_staged_records').insert({
+      ...staged, entity_type: 'interaction_kinds', package_record_id: 'call', source_record_id: 'call',
+      payload: { name: 'Imported call' },
+    });
+    const apply = () => new MigrationDomainApplier(db, tenant).applyJob(migration_job_id, ownerUserId);
+    expect(await apply()).toMatchObject({ created: 1, failed: 0 });
+    const mapping = await tenantTable(tenant, 'migration_identity_mappings')
+      .where({ migration_job_id, entity_type: 'interaction_kinds' }).first();
+    expect(await tenantTable(tenant, 'interaction_types').where({ type_id: mapping.target_entity_id }).del()).toBe(1);
+
+    const migration_staged_record_id = uuidv4();
+    await tenantTable(tenant, 'migration_staged_records').insert({
+      ...staged, migration_staged_record_id, entity_type: 'interactions', package_record_id: 'note', source_record_id: 'note',
+      payload: { title: 'Call notes', kind_package_record_id: 'call' },
+    });
+    expect(await apply()).toMatchObject({ skipped: 1, created: 0, failed: 1 });
+    expect(await tenantTable(tenant, 'migration_record_outcomes').where({ migration_staged_record_id }).first())
+      .toMatchObject({ action: 'failed', errors: ['INTERACTION_TYPE_MISSING'] });
+    expect(await tenantTable(tenant, 'interactions').where({ type_id: mapping.target_entity_id })).toHaveLength(0);
+    expect(await tenantTable(tenant, 'migration_identity_mappings').where({ migration_job_id, entity_type: 'interactions' })).toHaveLength(0);
+  }, HOOK_TIMEOUT);
+
   it('T015 honors cancel_requested_at through the native package handler', async () => {
     const fixture = await createFixture();
     const jobId = await stageAndConfigure(fixture, buildPackage('native-cancel-mc3'));
@@ -639,6 +695,169 @@ describe('AMP migration pipeline integration', () => {
     });
   }, 180_000);
 
+  it('remembers confirmed mappings at job start and reuses them for matching spreadsheets only', async () => {
+    const { tenantId, ownerUserId } = await createFixture();
+    const other = await createFixture();
+    const { POST: inspect } = await import('../../app/api/migrations/jobs/inspect/route');
+    const { POST: start } = await import('../../app/api/migrations/jobs/route');
+    const scheduleJob = vi.fn();
+    const testRunner = { scheduleJob } as unknown as Awaited<ReturnType<typeof import('../../lib/jobs/JobRunnerFactory').getJobRunner>>;
+    const initialize = vi.spyOn(await import('../../lib/jobs/initializeJobRunner'), 'initializeJobRunner').mockResolvedValue(testRunner);
+    const runner = vi.spyOn(await import('../../lib/jobs/JobRunnerFactory'), 'getJobRunner').mockResolvedValue(testRunner);
+    const previousPermissions = permissionGrants.allowed;
+    permissionGrants.allowed = new Set(['import_export:manage']);
+    sessionUser.value = { tenant: tenantId, user_id: ownerUserId };
+
+    const profiles = () => tenantTable(tenantId, 'migration_mapping_profiles');
+    const uploads = () => tenantTable(tenantId, 'document_upload_sessions');
+    const storedIds: string[] = [];
+    const spreadsheet = 'Name,Email,__proto__,Extra\nAlex,alex@example.invalid,555-1234,ignored\n';
+    const readColumns = async (body: string | Uint8Array<ArrayBuffer>, entityType = 'contacts') => {
+      const response = await inspect(new Request('http://test/api/migrations/jobs/inspect', {
+        method: 'POST', body,
+        headers: {
+          'x-amp-entity-type': entityType,
+          'x-amp-file-name': typeof body === 'string' ? 'contacts.csv' : 'contacts.xlsx',
+        },
+      }));
+      const result = await response.json();
+      expect(response.status, JSON.stringify(result)).toBe(200);
+      return result;
+    };
+    const confirm = async (
+      fileId: string,
+      columnMapping?: Record<string, string>,
+      columns?: { headers: string[]; sourceHeaders: string[] },
+    ) => {
+      const response = await start(new Request('http://test/api/migrations/jobs', {
+        method: 'POST',
+        body: JSON.stringify({
+          fileIds: [fileId], sourceType: 'generic', entityType: 'contacts', columnMapping,
+          spreadsheetHeaders: columns?.headers, spreadsheetSourceHeaders: columns?.sourceHeaders,
+        }),
+      }));
+      const result = await response.json();
+      expect(response.status, JSON.stringify(result)).toBe(201);
+      expect(scheduleJob).toHaveBeenLastCalledWith('migration_prepare', expect.objectContaining({
+        migrationJobId: result.migrationJobId, tenantId,
+      }));
+      return result.migrationJobId as string;
+    };
+    const completedUpload = async (fileName: string, body: string | Uint8Array<ArrayBuffer>) => {
+      const mime = typeof body === 'string' ? 'text/csv' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      const bytes = Buffer.from(body);
+      const source = path.join(packageDir, fileName);
+      fs.writeFileSync(source, bytes);
+      const stored = await runWithTenant(tenantId, () =>
+        StorageService.uploadStream(tenantId, fs.createReadStream(source), fileName, {
+          size: bytes.length, mime_type: mime, uploaded_by_id: ownerUserId, origin: 'system-artifact',
+        }));
+      storedIds.push(stored.file_id);
+      await uploads().insert({
+        tenant: tenantId, session_id: uuidv4(), uploaded_by: ownerUserId, file_id: stored.file_id,
+        file_name: fileName, mime_type: mime, declared_size: bytes.length, committed_offset: bytes.length,
+        chunk_size: bytes.length, write_handle: {}, storage_path: fileName,
+        status: 'completed', purpose: 'migration-source', expires_at: new Date(),
+      });
+      return stored.file_id;
+    };
+
+    try {
+      const inferred = { Name: 'full_name', Email: 'email' };
+      const inspection = await readColumns(spreadsheet);
+      expect(inspection.mapping).toEqual(inferred);
+      expect(await profiles()).toEqual([]);
+      const fileId = await completedUpload('contacts.csv', spreadsheet);
+      await confirm(fileId);
+      expect(await profiles()).toEqual([]);
+
+      const firstMapping = { Name: 'first_name', Email: 'email', ['__proto__']: 'phone' };
+      await confirm(fileId, firstMapping, inspection);
+      const [saved] = await profiles();
+      expect(saved).toMatchObject({ tenant: tenantId, entity_type: 'contacts' });
+      expect(await readColumns(spreadsheet)).toMatchObject({
+        proposalSource: 'saved', mapping: firstMapping, inferredMapping: inferred,
+      });
+      expect(await readColumns(spreadsheet.replace('Name,Email', ' name ,EMAIL'))).toMatchObject({
+        proposalSource: 'saved', mapping: { ' name ': 'first_name', EMAIL: 'email', ['__proto__']: 'phone' },
+      });
+      expect(await readColumns(spreadsheet, 'organizations')).not.toHaveProperty('proposalSource');
+      expect(await readColumns(spreadsheet.replace('Extra', 'Other'))).not.toHaveProperty('proposalSource');
+      expect(await readColumns(spreadsheet.replace('Name,Email', 'Email,Name'))).not.toHaveProperty('proposalSource');
+
+      sessionUser.value = { tenant: other.tenantId, user_id: other.ownerUserId };
+      expect(await readColumns(spreadsheet)).toMatchObject({ mapping: inferred });
+      expect(await readColumns(spreadsheet)).not.toHaveProperty('proposalSource');
+      sessionUser.value = { tenant: tenantId, user_id: ownerUserId };
+
+      const revised = { Name: 'last_name', Email: 'email' };
+      await confirm(fileId, revised, inspection);
+      expect(await profiles()).toEqual([expect.objectContaining({
+        migration_mapping_profile_id: saved.migration_mapping_profile_id,
+      })]);
+      expect(await readColumns(spreadsheet)).toMatchObject({ proposalSource: 'saved', mapping: revised });
+
+      const staleProfile = {
+        tenant: tenantId, entity_type: 'contacts', source_signature: saved.source_signature,
+        created_by: ownerUserId, updated_at: '2099-01-01T00:00:00Z',
+      };
+      await profiles().insert([
+        { ...staleProfile, name: 'stale headers', mapping: JSON.stringify({ Removed: 'phone' }) },
+        { ...staleProfile, name: 'malformed', mapping: JSON.stringify('not a mapping') },
+      ]);
+      expect(await readColumns(spreadsheet)).toMatchObject({ proposalSource: 'saved', mapping: revised });
+
+      await profiles().where({ name: saved.name }).update({ mapping: JSON.stringify({ '88': 'phone', '0': 'obsolete' }) });
+      expect(await readColumns(spreadsheet)).toMatchObject({ mapping: inferred });
+      expect(await readColumns(spreadsheet)).not.toHaveProperty('proposalSource');
+
+      const repeated = 'Name,Name,Email\nAlex,Sample,alex@example.invalid\n';
+      const repeatedColumns = await readColumns(repeated);
+      const repeatedId = await completedUpload('repeated.csv', repeated);
+      const workbookMapping = { Name: 'first_name', Name_1: 'last_name', Email: 'email' };
+      await confirm(repeatedId, workbookMapping, repeatedColumns);
+      expect(await readColumns(repeated.replace('Name,Name,Email', 'Name,name,Email'))).toMatchObject({
+        proposalSource: 'saved', mapping: { Name: 'first_name', name: 'last_name', Email: 'email' },
+      });
+      for (const literal of ['Name,Name_1,Email', 'Email,Name,Name']) {
+        expect(await readColumns(repeated.replace('Name,Name,Email', literal))).not.toHaveProperty('proposalSource');
+      }
+
+      const workbook = new ExcelJS.Workbook();
+      workbook.addWorksheet('Contacts').addRows([
+        ['Name', 'Name', 'Email'],
+        ['Alex', 'Sample', 'alex@example.invalid'],
+      ]);
+      const xlsx = new Uint8Array(await workbook.xlsx.writeBuffer());
+      const inspectedWorkbook = await readColumns(xlsx);
+      expect(inspectedWorkbook).toMatchObject({
+        headers: ['Name', 'Name_1', 'Email'], sourceHeaders: ['Name', 'Name', 'Email'],
+        sampleRows: [{ Name: 'Alex', Name_1: 'Sample', Email: 'alex@example.invalid' }],
+        proposalSource: 'saved', mapping: workbookMapping,
+      });
+      const workbookId = await completedUpload('contacts.xlsx', xlsx);
+      const migrationJobId = await confirm(workbookId, inspectedWorkbook.mapping, inspectedWorkbook);
+      await handleMigrationPrepareJob(uuidv4(), { tenantId, userId: ownerUserId, migrationJobId });
+      const prepared = await tenantTable(tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId }).first();
+      if (prepared.source_file_id) storedIds.push(prepared.source_file_id);
+      expect(prepared.state).toBe('needs_configuration');
+      expect(await tenantTable(tenantId, 'migration_staged_records')
+        .where({ migration_job_id: migrationJobId, entity_type: 'contacts' }).select('payload')).toEqual([
+        { payload: expect.objectContaining({ first_name: 'Alex', last_name: 'Sample', email: 'alex@example.invalid' }) },
+      ]);
+    } finally {
+      sessionUser.value = null;
+      permissionGrants.allowed = previousPermissions;
+      initialize.mockRestore();
+      runner.mockRestore();
+      await uploads().del();
+      await tenantTable(tenantId, 'migration_jobs').update({ source_file_id: null });
+      await runWithTenant(tenantId, async () => {
+        for (const id of storedIds) await StorageService.deleteFile(id, ownerUserId);
+      });
+    }
+  }, HOOK_TIMEOUT);
+
   it('T018 stores and stages a converted package beyond the former size and row caps', async () => {
     const fixture = await createFixture();
     const source = path.join(packageDir, 'large-mc3.csv');
@@ -668,6 +887,298 @@ describe('AMP migration pipeline integration', () => {
     });
   }, 900_000);
 
+  it.each([
+    ['nable-msp-manager', true],
+    ['connectwise-psa', true],
+    ['connectwise-psa', false],
+  ] as const)('checks %s catalog access without Price Books and reports exclusions (prices present: %s)', async (source, hasPrices) => {
+    const fixture = await createFixture();
+    const { tenantId, ownerUserId } = fixture;
+    const product = source === 'connectwise-psa';
+    const fileCount = product ? 1001 : 1;
+    const packagePath = path.join(packageDir, 'external-prices.amp');
+    const ns = { external_identifier_namespace: source };
+    const configuration = fullConfiguration(fixture);
+    if (product) {
+      const id = uuidv4();
+      await tenantTable(tenantId, 'service_types').insert({ tenant: tenantId, id, name: 'Hardware', is_active: true });
+      configuration.products = { serviceTypeId: id };
+    }
+    buildSamplePackage(packagePath, { source_system: source }, {
+      ...legacySampleRows(),
+      products: product ? [{ ...ns, package_record_id: 'router', source_record_id: '1', name: 'Router', sku: 'RTR', cost_currency: 'EUR' }] : [],
+      catalog_prices: hasPrices ? [{ ...ns, package_record_id: 'price', source_record_id: '1', rate_minor: 1250, currency: 'EUR',
+        ...(product ? { name: 'Router', item_kind: 'product' as const, product_package_record_id: 'router', sku: 'RTR' }
+          : { name: 'Travel', item_kind: 'service' as const }) }] : [],
+      exclusions: Array.from({ length: fileCount }, (_, index) => ({
+        package_record_id: `attachment-${index + 1}`, entity_type: 'tickets' as const, entity_package_record_id: 'ticket-1001',
+        reason: 'attachment_unreadable' as const, detail: `Ticket 1001 — report-${index + 1}.txt (100 bytes)`,
+      })),
+    });
+    const job = await createJob(fixture);
+    await new MigrationStager(db, tenantId).stage(job, packagePath);
+    const previous = permissionGrants.allowed;
+    sessionUser.value = { user_id: ownerUserId, tenant: tenantId };
+    permissionGrants.allowed = new Set(['import_export:read', 'import_export:manage']);
+    vi.mocked(featureFlags.isEnabled).mockResolvedValue(false);
+    try {
+      await runWithTenant(tenantId, async () => {
+        expect((await getMigrationJobDetails(job)).state).toBe('needs_configuration');
+        await saveMigrationConfiguration(job, configuration);
+        const plan = await preflightMigrationJob(job);
+        expect(plan.state).toBe('ready');
+        expect(plan.issues.some(issue => issue.code === 'CATALOG_PRICES_DEFERRED')).toBe(hasPrices);
+        if (hasPrices) {
+          await expect(getMigrationReportCsv(job, 'prices')).rejects.toThrow(/billing:read is required/);
+          permissionGrants.allowed.add('billing:read');
+          expect(await getMigrationReportCsv(job, 'prices')).toContain(product ? 'product,RTR,Router,12.50,EUR' : 'service,,Travel,12.50,EUR');
+          permissionGrants.allowed.delete('billing:read');
+        }
+        expect(plan.issues.find(issue => issue.code === 'ATTACHMENT_FILES_EXCLUDED')?.recordCount).toBe(fileCount);
+        const csv = await getMigrationReportCsv(job, 'exclusions');
+        expect(csv.split('\n')).toHaveLength(fileCount + 1);
+        expect(new Set(csv.match(/report-\d+\.txt/g)).size).toBe(fileCount);
+        const inspection = await tenantTable(tenantId, 'migration_reports')
+          .where({ migration_job_id: job, report_type: 'inspection' }).first();
+        expect(inspection.summary.exclusions).toHaveLength(product ? 0 : 1);
+        expect(inspection.summary.exclusionPages).toBe(product ? 3 : 0);
+        const applier = new MigrationDomainApplier(db, tenantId);
+        if (product) {
+          await expect(executeMigrationJob(job)).rejects.toThrow(/service:create/);
+          await expect(applier.applyJob(job, ownerUserId)).rejects.toThrow(/service:create/);
+          permissionGrants.allowed.add('service:create');
+        }
+        // Exercise execute authorization without scheduling a runner.
+        await tenantTable(tenantId, 'migration_jobs').where({ migration_job_id: job }).update({ state: 'applying' });
+        await expect(executeMigrationJob(job)).rejects.toThrow(/Only a ready job/);
+        expect(await applier.applyJob(job, ownerUserId)).toMatchObject({ created: product ? 7 : 6, skipped: hasPrices ? 1 : 0, failed: 0 });
+        expect(await tenantTable(tenantId, 'service_prices').where({ rate: 1250 })).toHaveLength(0);
+        if (!hasPrices) return;
+        const skipped = await tenantTable(tenantId, 'migration_record_outcomes').where({ migration_job_id: job, action: 'skipped' }).first();
+        expect(JSON.stringify(skipped.warnings)).toContain('CATALOG_PRICES_DEFERRED');
+      });
+    } finally {
+      vi.mocked(featureFlags.isEnabled).mockResolvedValue(true);
+      sessionUser.value = null;
+      permissionGrants.allowed = previous;
+    }
+  });
+
+  it('keeps ordinary price imports gated and distinguishes an operator skip from deferral', async () => {
+    const fixture = await createFixture();
+    const { tenantId, ownerUserId } = fixture;
+    const job = await stageAndConfigure(fixture, buildPackage('ordinary-prices', {
+      catalog_prices: [{ package_record_id: 'price', source_record_id: '1', external_identifier_namespace: 'ordinary',
+        name: 'Travel', item_kind: 'service', rate_minor: 1250, currency: 'EUR' }],
+    }));
+    await tenantTable(tenantId, 'migration_staged_records').where({ migration_job_id: job })
+      .update({ planned_outcome: 'skipped', conflict_resolution: JSON.stringify({ action: 'skip' }) });
+    const previous = permissionGrants.allowed;
+    sessionUser.value = { user_id: ownerUserId, tenant: tenantId };
+    permissionGrants.allowed = new Set(['import_export:read', 'import_export:manage', 'billing:read', 'service:update']);
+    const applier = new MigrationDomainApplier(db, tenantId);
+    try {
+      vi.mocked(featureFlags.isEnabled).mockResolvedValue(false);
+      await runWithTenant(tenantId, async () => {
+        await expect(getMigrationJobDetails(job)).rejects.toThrow(/Price books are not enabled/);
+        await expect(applier.applyJob(job, ownerUserId)).rejects.toThrow(/Price books are not enabled/);
+        vi.mocked(featureFlags.isEnabled).mockResolvedValue(true);
+        expect(await applier.applyJob(job, ownerUserId)).toMatchObject({ skipped: 1, failed: 0 });
+        const skipped = await tenantTable(tenantId, 'migration_record_outcomes').where({ migration_job_id: job }).first();
+        expect(JSON.stringify(skipped.warnings)).not.toContain('CATALOG_PRICES_DEFERRED');
+      });
+    } finally {
+      vi.mocked(featureFlags.isEnabled).mockResolvedValue(true);
+      sessionUser.value = null;
+      permissionGrants.allowed = previous;
+    }
+  });
+
+  it('imports selected ConnectWise history, then adds assets without duplicating history', async () => {
+    const fixture = await createFixture();
+    const { tenantId, ownerUserId } = fixture;
+    const csv: Record<string, string> = {
+      'companies.csv': 'Company_RecID,Company_Name,Website_URL,PhoneNbr\n101,Northwind Dental,,',
+      'sites.csv': 'Site_RecID,Company_RecID,Site_Name,Address_Line1,Address_Line2,City,State_ID,Zip,Country\n201,101,Main,100 Main St,,Springfield,IL,62701,US',
+      'contacts.csv': 'Contact_RecID,Company_RecID,First_Name,Last_Name,Email,Phone,Title\n301,101,Dana,Whitfield,dana@example.org,,',
+      'service_tickets.csv': 'SR_Service_RecID,Company_RecID,Contact_RecID,Summary,Detail_Description,Status_Description,Urgency,SR_Board_Name,Date_Entered_UTC,Last_Update_UTC,Date_Closed_UTC,Config_RecID\n401,101,301,Offline,Check WAN,Open,High,Service,1/5/2026 9:30,1/5/2026 10:15,,601',
+      'ticket_notes.csv': 'SR_Detail_RecID,SR_Service_RecID,Contact_RecID,Detail_Notes,Internal_Flag,Date_Created_UTC\n501,401,301,Rebooted,N,1/5/2026 9:35',
+      'configurations.csv': 'Config_RecID,Company_RecID,Config_Name,Config_Type,Serial_Nbr,Manufacturer_Name,Model_Nbr,Purchase_Date\n601,101,Gateway,Firewall,NW-601,Acme,G1,3/15/2023',
+      'time_entries.csv': 'Time_RecID,SR_Service_RecID,Member_RecID,Time_Start_UTC,Hours_Actual,AGR_Header_RecID\n701,401,tech,1/5/2026 9:40,0.5,801',
+      'agreements.csv': 'AGR_Header_RecID,Company_RecID,AGR_Name,Status\n801,101,Support,active',
+    };
+    await runWithTenant(tenantId, async () => {
+      const stored: string[] = [];
+      const jobs: string[] = [];
+      const previous = permissionGrants.allowed;
+      permissionGrants.allowed = new Set(['import_export:manage', 'time_entry:create']);
+      try {
+        for (const excludeRecordTypes of [['assets', 'contracts'], ['contracts']]) {
+          const fileIds: string[] = [];
+          for (const [name, contents] of Object.entries(csv)) {
+            const input = path.join(packageDir, name);
+            fs.writeFileSync(input, contents);
+            const file = await StorageService.uploadStream(tenantId, fs.createReadStream(input), name, {
+              size: Buffer.byteLength(contents), mime_type: 'text/csv', uploaded_by_id: ownerUserId, origin: 'system-artifact',
+            });
+            stored.push(file.file_id);
+            fileIds.push(file.file_id);
+          }
+          const job = await createJob(fixture);
+          jobs.push(job);
+          const jobRow = () => tenantTable(tenantId, 'migration_jobs').where({ migration_job_id: job });
+          await jobRow().update({
+            state: 'uploaded', source_type: 'connectwise-psa-csv', source_account_key: 'northwind',
+            source_file_ids: JSON.stringify(fileIds), pull_options: JSON.stringify({ excludeRecordTypes }),
+          });
+          await handleMigrationPrepareJob(uuidv4(), { tenantId, userId: ownerUserId, migrationJobId: job });
+          const prepared = await jobRow().first();
+          if (prepared.source_file_id) stored.push(prepared.source_file_id);
+          expect(prepared.state).toBe('needs_configuration');
+          const counts = await stagedCountsByEntity(tenantId, job);
+          expect(counts).toMatchObject({ tickets: 1, time_entries: 1 });
+          expect(counts.contracts).toBeUndefined();
+          const first = excludeRecordTypes.includes('assets');
+          if (first) {
+            expect(counts.assets).toBeUndefined();
+            const report = await tenantTable(tenantId, 'migration_reports')
+              .where({ migration_job_id: job, report_type: 'conversion' }).first();
+            const notes = typeof report.summary === 'string' ? JSON.parse(report.summary) : report.summary;
+            for (const target of ['assets', 'contracts']) {
+              expect(notes.diagnostics).toContainEqual(expect.objectContaining({
+                severity: 'warning', code: 'EXCLUDED_REFERENCE_CLEARED', params: expect.objectContaining({ target }),
+              }));
+            }
+            const ticket = await tenantTable(tenantId, 'migration_staged_records')
+              .where({ migration_job_id: job, entity_type: 'tickets' }).first();
+            expect(JSON.stringify(ticket.custom_field_values)).not.toContain('Config_RecID');
+          }
+          await configureJob(fixture, job, { ...fullConfiguration(fixture), technicians: { userMapping: { tech: ownerUserId } } });
+          const preview = await new MigrationPlanner(db, tenantId).preflight(job);
+          expect(preview.state).toBe('ready');
+          expect(preview.excludedRecordTypes?.map(item => item.type)).toEqual(excludeRecordTypes);
+          const result = await new MigrationDomainApplier(db, tenantId).applyJob(job, ownerUserId);
+          expect(result.failed).toBe(0);
+          if (!first) expect(result).toMatchObject({ created: 1, skipped: 6 });
+          expect(await tenantTable(tenantId, 'tickets')).toHaveLength(1);
+          expect(await tenantTable(tenantId, 'time_entries')).toHaveLength(1);
+          expect(await tenantTable(tenantId, 'assets')).toHaveLength(first ? 0 : 1);
+          expect(await tenantTable(tenantId, 'contracts')).toHaveLength(0);
+        }
+      } finally {
+        permissionGrants.allowed = previous;
+        await tenantTable(tenantId, 'migration_jobs').whereIn('migration_job_id', jobs).update({ source_file_id: null });
+        for (const id of stored) await StorageService.deleteFile(id, ownerUserId);
+      }
+    });
+  }, 180_000);
+
+  it.each([
+    { starts_on: '2025-02-03', ends_on: '2027-02-03' },
+    { starts_on: null, ends_on: null },
+  ])('stages draft agreements ($starts_on) and nonbillable MSP work and skips unmapped technicians', async ({ starts_on, ends_on }) => {
+    const fixture = await createFixture();
+    const { tenantId, ownerUserId } = fixture;
+    const rows = legacySampleRows();
+    const identity = { external_identifier_namespace: 'support' };
+    rows.contracts = [{ ...identity, package_record_id: 'agreement', source_record_id: 'a1',
+      organization_package_record_id: 'org-acme', name: 'Support', status: 'active', currency: 'EUR',
+      starts_on, ends_on }];
+    rows.time_entries = ['tech', 'unmapped'].map(key => ({
+      ...identity, package_record_id: key, source_record_id: key, technician_external_identifier: key,
+      ticket_package_record_id: 'ticket-1001', starts_at: '2026-02-11T10:00:00Z', duration_minutes: 30, billable: 1, notes: 'Internal MSP notes',
+    }));
+    const job = await stageAndConfigure(fixture, buildPackage('external-support', rows));
+    const options = await loadMigrationConfigurationOptions(tenantDb(db, tenantId), db, job, tenantId);
+    expect(options.packageTechnicians.map(user => user.key)).toEqual(['tech', 'unmapped']);
+    const planner = new MigrationPlanner(db, tenantId);
+    const first = await planner.preflight(job);
+    expect(first.issues).toContainEqual(expect.objectContaining({ code: 'TIME_ENTRY_TECHNICIAN_UNMAPPED', recordCount: 2 }));
+    await configureJob(fixture, job, { ...fullConfiguration(fixture), technicians: { userMapping: { tech: ownerUserId } } });
+    const plan = await planner.preflight(job);
+    expect(plan.state).toBe('ready');
+    expect(plan.plan).toContainEqual(expect.objectContaining({ entityType: 'time_entries', toCreate: 1, toSkipIdentityMapped: 1 }));
+    expect(plan.issues).toContainEqual(expect.objectContaining({ code: 'TIME_ENTRY_TECHNICIAN_UNMAPPED', sampleRecordIds: ['unmapped'] }));
+    const applier = new MigrationDomainApplier(db, tenantId);
+    const priorGrants = permissionGrants.allowed;
+    try {
+      permissionGrants.allowed = new Set(['import_export:manage']);
+      await expect(applier.applyJob(job, ownerUserId)).rejects.toThrow('AMP_PERMISSION_DENIED:billing:create');
+      permissionGrants.allowed.add('billing:create');
+      await expect(applier.applyJob(job, ownerUserId)).rejects.toThrow('AMP_PERMISSION_DENIED:time_entry:create');
+      expect(await tenantTable(tenantId, 'migration_record_outcomes').where({ migration_job_id: job })).toHaveLength(0);
+      permissionGrants.allowed.add('time_entry:create');
+      expect(await applier.applyJob(job, ownerUserId)).toMatchObject({ failed: 0, created: 8, skipped: 1 });
+      expect(await applier.applyJob(job, ownerUserId)).toMatchObject({ failed: 0, created: 0, skipped: 9 });
+    } finally {
+      permissionGrants.allowed = priorGrants;
+    }
+    const skipped = await tenantTable(tenantId, 'migration_record_outcomes').where({ migration_job_id: job, action: 'skipped', attempt: 1 }).first();
+    expect(JSON.stringify(skipped.warnings)).toContain('TIME_ENTRY_TECHNICIAN_UNMAPPED');
+    const clientId = await migratedClientId(tenantId);
+    const contracts = await tenantTable(tenantId, 'contracts');
+    expect(contracts).toMatchObject([{
+      owner_client_id: clientId, status: 'draft', is_active: false, currency_code: 'EUR',
+    }]);
+    expect(contracts[0].start_date?.toISOString().slice(0, 10) ?? null).toBe(starts_on);
+    expect(contracts[0].end_date?.toISOString().slice(0, 10) ?? null).toBe(ends_on);
+    const contractId = contracts[0].contract_id;
+    expect(await tenantTable(tenantId, 'client_contracts')).toMatchObject([{
+      client_id: clientId, contract_id: contractId, is_active: false,
+    }]);
+    const previous = permissionGrants.allowed;
+    sessionUser.value = { user_id: ownerUserId, tenant: tenantId };
+    permissionGrants.allowed = new Set(['billing:create', 'billing:update']);
+    try {
+      await runWithTenant(tenantId, async () => {
+        const { getDraftContractForResume } = await import('@alga-psa/billing/actions/contractWizardActions');
+        expect(await getDraftContractForResume(contractId)).toMatchObject({
+          contract_id: contractId, client_id: clientId, contract_name: 'Support', is_draft: true,
+          start_date: starts_on ?? await getTenantLocalToday(db, tenantId), end_date: ends_on ?? undefined, currency_code: 'EUR',
+        });
+      });
+    } finally {
+      sessionUser.value = null;
+      permissionGrants.allowed = previous;
+    }
+    const ticket = await tenantTable(tenantId, 'tickets').first();
+    const work = await tenantTable(tenantId, 'time_entries');
+    expect(work).toMatchObject([{ user_id: ownerUserId, work_item_id: ticket.ticket_id, work_item_type: 'ticket',
+      billing_mode: 'commercial', billable_duration: 0, service_id: null, time_sheet_id: null, contract_line_id: null }]);
+    const timeline = (operationalTimeOnly: boolean) => buildUnifiedTicketTimeline(db, tenantId, ticket.ticket_id, {
+      includeTimeEntries: true, operationalTimeOnly,
+    });
+    expect((await timeline(false)).filter(row => row.type === 'time_entry')).toMatchObject([
+      { timeEntry: { user_id: ownerUserId, notes: 'Internal MSP notes', billable_duration: 0 } },
+    ]);
+    expect((await timeline(true)).filter(row => row.type === 'time_entry')).toEqual([]);
+    expect(new Date(work[0].end_time).toISOString()).toBe('2026-02-11T10:30:00.000Z');
+  });
+
+  it('blocks new time when a prior ticket mapping no longer points to a live ticket', async () => {
+    const fixture = await createFixture();
+    const rows = legacySampleRows();
+    rows.time_entries = [{
+      external_identifier_namespace: 'support', package_record_id: 'work', source_record_id: 'work',
+      technician_external_identifier: 'tech', ticket_package_record_id: 'ticket-1001',
+      starts_at: '2026-02-11T10:00:00Z', duration_minutes: 30,
+    }];
+    const job = await stageAndConfigure(fixture, buildPackage('missing-ticket', rows));
+    await configureJob(fixture, job, { ...fullConfiguration(fixture), technicians: { userMapping: { tech: fixture.ownerUserId } } });
+    const source = await tenantTable(fixture.tenantId, 'migration_staged_records')
+      .where({ migration_job_id: job, entity_type: 'tickets', package_record_id: 'ticket-1001' })
+      .first('namespace', 'source_record_id');
+    await tenantTable(fixture.tenantId, 'migration_identity_mappings').insert({
+      ...source, tenant: fixture.tenantId, migration_job_id: job, entity_type: 'tickets',
+      target_entity_type: 'ticket', target_entity_id: uuidv4(),
+    });
+    const plan = await new MigrationPlanner(db, fixture.tenantId).preflight(job);
+    expect(plan.state).toBe('blocked');
+    expect(plan.issues).toContainEqual(expect.objectContaining({
+      code: 'TIME_ENTRY_TICKET_UNAVAILABLE', sampleRecordIds: ['work'],
+    }));
+  });
+
   it('stages, preflights ready, and applies every entity once', async () => {
     const fixture = await createFixture();
     const packagePath = buildPackage('happy-path');
@@ -687,6 +1198,11 @@ describe('AMP migration pipeline integration', () => {
       catalog_prices: 0,
       vendor_products: 0,
       checkouts: 0,
+      licenses: 0,
+      stock_locations: 0,
+      product_stock: 0,
+      contracts: 0,
+      time_entries: 0,
     });
     expect(await stagedCountsByEntity(fixture.tenantId, migrationJobId)).toEqual({
       organizations: 1,
@@ -1013,6 +1529,23 @@ describe('AMP migration pipeline integration', () => {
       await tenantTable(fixture.tenantId, 'migration_identity_mappings')
         .where({ migration_job_id: migrationJobId })
     ).toHaveLength(6);
+  }, HOOK_TIMEOUT);
+
+  it('saves the umlauts of a Windows-1252 clients file with semicolons', async () => {
+    const fixture = await createFixture();
+    const inputPath = path.join(packageDir, `clients-${uuidv4()}.csv`);
+    const packagePath = path.join(packageDir, `clients-${uuidv4()}.amp`);
+    await fs.promises.writeFile(inputPath, Buffer.from('client_name;notes\nMüller & Söhne;Büro\n', 'latin1'));
+    const { diagnostics } = await convertSpreadsheets({
+      outputPath: packagePath, namespace: `windows-1252:${fixture.tenantId}`, sourceSystem: 'csv-upload',
+      files: [{ entityType: 'organizations', path: inputPath, mapping: await inferSpreadsheetMapping(inputPath, 'organizations') }],
+    }, packageDir);
+    expect(diagnostics).toContainEqual(expect.objectContaining({
+      code: 'CSV_FILE_FORMAT', params: expect.objectContaining({ encoding: 'windows-1252', delimiter: ';', decimalMark: 'comma' }),
+    }));
+    const jobId = await stageAndConfigure(fixture, packagePath);
+    expect(await new MigrationDomainApplier(db, fixture.tenantId).applyJob(jobId, fixture.ownerUserId)).toMatchObject({ created: 1, failed: 0 });
+    expect(await tenantTable(fixture.tenantId, 'clients').where('client_name', 'like', 'M%ller%').pluck('client_name')).toEqual(['Müller & Söhne']);
   }, HOOK_TIMEOUT);
 
   it('imports two different no-id contacts sheets into one tenant without identity collision, and stays idempotent on re-upload', async () => {
@@ -1415,6 +1948,10 @@ describe('AMP migration pipeline integration', () => {
     }
   }, HOOK_TIMEOUT);
   describe('products and vendor_products', () => {
+    beforeEach(() => {
+      permissionGrants.allowed = new Set(['import_export:manage', 'service:create']);
+    });
+
     const NS = 'fixture:instance-1';
 
     async function productFixture(fixture: Fixture, currency: string | null = 'JPY') {
@@ -1920,6 +2457,26 @@ describe('AMP migration pipeline integration', () => {
       tenantTable(fixture.tenantId, 'service_prices').where({ service_id: serviceId }).orderBy(['currency_code', 'effective_date']);
     const countPrices = async (fixture: Fixture) => Number((await tenantTable(fixture.tenantId, 'service_prices').count({ c: '*' }).first())!.c);
 
+    it('names a cost with two meanings in the preview and in the report, and creates the item without it', async () => {
+      const fixture = await createFixture();
+      const typeId = await tenantWith(fixture, 'EUR');
+      const { migrationJobId } = await stageImport(fixture,
+        'SKU;Name;Cost;Price\nCOST-1;Router;1.234;1500,00\nCOST-2;Kabel;1,50;5\n', { serviceTypeId: typeId });
+      await preflight(fixture, migrationJobId);
+      expect((await planOf(fixture, migrationJobId)).rows.map(({ sourceRow, outcome, newRateMinor, refusedCost }) =>
+        [sourceRow, outcome, newRateMinor, refusedCost])).toEqual([
+        [2, 'create', 150000, { text: '1.234', reason: 'ambiguous' }], [3, 'create', 500, undefined],
+      ]);
+
+      await apply(fixture, migrationJobId);
+      const report = await new MigrationReportService(db, fixture.tenantId).getPriceReport(migrationJobId);
+      expect(report.map(({ sourceRow, result }) => [sourceRow, result])).toEqual([[2, 'created'], [3, 'created']]);
+      expect(report[0].message).toContain('Cost "1.234" was not imported.');
+      expect(report[1].message ?? '').not.toContain('Cost');
+      const items = await tenantTable(fixture.tenantId, 'service_catalog').whereIn('sku', ['COST-1', 'COST-2']).orderBy('sku').select('cost');
+      expect(items.map(({ cost }) => cost === null ? null : Number(cost))).toEqual([null, 150]);
+    }, HOOK_TIMEOUT);
+
     it('interrupts a real same-day apply after one row without exposing it, then discards safely', async () => {
       const fixture = await createFixture();
       const typeId = await tenantWith(fixture, 'CAD');
@@ -2132,7 +2689,7 @@ describe('AMP migration pipeline integration', () => {
       const book = await tenantTable(fixture.tenantId, 'catalog_price_books').where({ price_book_id: priceBookId }).first();
       expect(book.status).toBe('scheduled');
       const report = await new MigrationReportService(db, fixture.tenantId).getPriceReport(migrationJobId);
-      expect(report).toEqual([expect.objectContaining({ sourceRow: 1, result: 'updated', oldRateMinor: 1000, newRateMinor: 1550, currency: 'CAD' })]);
+      expect(report).toEqual([expect.objectContaining({ sourceRow: 2, result: 'updated', oldRateMinor: 1000, newRateMinor: 1550, currency: 'CAD' })]);
     }, HOOK_TIMEOUT);
 
     it('keeps a legacy service CAD primary across EUR-first and CAD publications, preview, and report', async () => {
@@ -2184,7 +2741,7 @@ describe('AMP migration pipeline integration', () => {
       expect((await loadCatalogAsOf(db, fixture.tenantId, nextDay, second.priceBookId)).find((row) => row.serviceId === serviceId))
         .toMatchObject({ currency: 'CAD', rateMinor: 1250, priceBookId: second.priceBookId });
       const report = await new MigrationReportService(db, fixture.tenantId).getPriceReport(second.migrationJobId);
-      expect(report).toEqual([expect.objectContaining({ sourceRow: 1, result: 'updated', oldRateMinor: 1000, newRateMinor: 1250, currency: 'CAD' })]);
+      expect(report).toEqual([expect.objectContaining({ sourceRow: 2, result: 'updated', oldRateMinor: 1000, newRateMinor: 1250, currency: 'CAD' })]);
     }, HOOK_TIMEOUT);
 
     it('does not treat default_rate as CAD legacy history after EUR is established primary', async () => {
@@ -2241,7 +2798,7 @@ describe('AMP migration pipeline integration', () => {
       expect(applied.failed).toBe(0);
       const report = await new MigrationReportService(db, fixture.tenantId).getPriceReport(migrationJobId);
       expect(report).toEqual([expect.objectContaining({
-        sourceRow: 1, result: 'unchanged', oldRateMinor: 1000, newRateMinor: 1000, currency: 'CAD',
+        sourceRow: 2, result: 'unchanged', oldRateMinor: 1000, newRateMinor: 1000, currency: 'CAD',
       })]);
     }, HOOK_TIMEOUT);
 
@@ -2284,11 +2841,11 @@ describe('AMP migration pipeline integration', () => {
       await preflight(fixture, migrationJobId);
       const plan = await planOf(fixture, migrationJobId);
       expect(plan.rows.map((r) => [r.sourceRow, r.outcome, r.code])).toEqual([
-        [1, 'conflict', 'CATALOG_ITEM_CONFLICT'],
-        [2, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
+        [2, 'conflict', 'CATALOG_ITEM_CONFLICT'],
         [3, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
+        [4, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
       ]);
-      expect(plan.rows[1].message).toMatch(/Rows 2, 3/);
+      expect(plan.rows[1].message).toMatch(/Rows 3, 4/);
       await apply(fixture, migrationJobId);
       expect(await countPrices(fixture)).toBe(2); // only the two seeded rows
     }, HOOK_TIMEOUT);
@@ -2303,8 +2860,8 @@ describe('AMP migration pipeline integration', () => {
       await preflight(fixture, migrationJobId);
       const plan = await planOf(fixture, migrationJobId);
       expect(plan.rows.map((row) => [row.sourceRow, row.outcome, row.code])).toEqual([
-        [1, 'conflict', 'CATALOG_ITEM_CONFLICT'],
-        [2, 'update', null],
+        [2, 'conflict', 'CATALOG_ITEM_CONFLICT'],
+        [3, 'update', null],
       ]);
       expect(plan.rows[0].message).toMatch(/different service|points at/i);
       await apply(fixture, migrationJobId);
@@ -2325,16 +2882,16 @@ describe('AMP migration pipeline integration', () => {
       await preflight(fixture, migrationJobId);
       const plan = await planOf(fixture, migrationJobId);
       expect(plan.rows.map((row) => [row.sourceRow, row.outcome, row.code])).toEqual([
-        [1, 'conflict', 'CATALOG_IDENTIFIER_CONFLICT'],
-        [2, 'update', null],
+        [2, 'conflict', 'CATALOG_IDENTIFIER_CONFLICT'],
+        [3, 'update', null],
       ]);
       expect(plan.rows[0].message).toMatch(/item_ref columns disagree/i);
       await apply(fixture, migrationJobId);
       expect((await pricesOf(fixture, valid)).map((row: any) => Number(row.rate))).toEqual([1000, 1200]);
       const report = await new MigrationReportService(db, fixture.tenantId).getPriceReport(migrationJobId);
       expect(report.map((row) => [row.sourceRow, row.result.startsWith('blocked:') ? row.result : row.result])).toEqual([
-        [1, 'blocked:CATALOG_IDENTIFIER_CONFLICT'],
-        [2, 'updated'],
+        [2, 'blocked:CATALOG_IDENTIFIER_CONFLICT'],
+        [3, 'updated'],
       ]);
     }, HOOK_TIMEOUT);
 
@@ -2347,11 +2904,11 @@ describe('AMP migration pipeline integration', () => {
       await preflight(fixture, migrationJobId);
       const plan = await planOf(fixture, migrationJobId);
       expect(plan.rows.map((row) => [row.sourceRow, row.outcome, row.code])).toEqual([
-        [1, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
         [2, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
-        [3, 'create', null],
+        [3, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
+        [4, 'create', null],
       ]);
-      expect(plan.rows[0].message).toMatch(/Rows 1, 2 propose the same new catalog item/);
+      expect(plan.rows[0].message).toMatch(/Rows 2, 3 propose the same new catalog item/);
       await apply(fixture, migrationJobId);
       expect(await tenantTable(fixture.tenantId, 'service_catalog').whereRaw("lower(btrim(service_name)) = 'same named service'")).toHaveLength(0);
       const valid = await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'OK-S' }).first();
@@ -2532,18 +3089,18 @@ describe('AMP migration pipeline integration', () => {
       await preflight(fixture, duplicate.migrationJobId);
       const duplicatePlan = await planOf(fixture, duplicate.migrationJobId);
       expect(duplicatePlan.rows.map((row) => [row.sourceRow, row.currency, row.outcome, row.code])).toEqual([
-        [1, 'CAD', 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
-        [2, 'EUR', 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
-        [3, 'CAD', 'create', null],
+        [2, 'CAD', 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
+        [3, 'EUR', 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
+        [4, 'CAD', 'create', null],
       ]);
-      expect(duplicatePlan.rows[0].message).toMatch(/Rows 1, 2 propose the same new catalog item/);
+      expect(duplicatePlan.rows[0].message).toMatch(/Rows 2, 3 propose the same new catalog item/);
       await apply(fixture, duplicate.migrationJobId);
       expect(await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'DUP-1' })).toHaveLength(0);
       const duplicateReport = await new MigrationReportService(db, fixture.tenantId).getPriceReport(duplicate.migrationJobId);
       expect(duplicateReport.map((row) => [row.sourceRow, row.result.startsWith('blocked:') ? row.result : 'not blocked', row.published])).toEqual([
-        [1, 'blocked:CATALOG_PRICE_DUPLICATE_ROW', false],
         [2, 'blocked:CATALOG_PRICE_DUPLICATE_ROW', false],
-        [3, 'not blocked', true],
+        [3, 'blocked:CATALOG_PRICE_DUPLICATE_ROW', false],
+        [4, 'not blocked', true],
       ]);
       const valid = await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'OK-1' }).first();
       expect(valid).toBeDefined();
@@ -2577,11 +3134,11 @@ describe('AMP migration pipeline integration', () => {
       await preflight(fixture, migrationJobId);
       const plan = await planOf(fixture, migrationJobId);
       expect(plan.rows.map((row) => [row.sourceRow, row.itemName, row.outcome, row.code])).toEqual([
-        [1, 'Alpha Managed Service', 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
-        [2, 'Beta Managed Service', 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
-        [3, 'Gamma Valid Service', 'create', null],
+        [2, 'Alpha Managed Service', 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
+        [3, 'Beta Managed Service', 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
+        [4, 'Gamma Valid Service', 'create', null],
       ]);
-      expect(plan.rows[0].message).toMatch(/Rows 1, 2 propose the same new catalog item/);
+      expect(plan.rows[0].message).toMatch(/Rows 2, 3 propose the same new catalog item/);
 
       await apply(fixture, migrationJobId);
       // Neither colliding service may be created during Apply.
@@ -2595,9 +3152,9 @@ describe('AMP migration pipeline integration', () => {
       ]);
       const report = await new MigrationReportService(db, fixture.tenantId).getPriceReport(migrationJobId);
       expect(report.map((row) => [row.sourceRow, row.result, row.published])).toEqual([
-        [1, 'blocked:CATALOG_PRICE_DUPLICATE_ROW', false],
         [2, 'blocked:CATALOG_PRICE_DUPLICATE_ROW', false],
-        [3, 'created', true],
+        [3, 'blocked:CATALOG_PRICE_DUPLICATE_ROW', false],
+        [4, 'created', true],
       ]);
     }, HOOK_TIMEOUT);
 
@@ -2610,15 +3167,15 @@ describe('AMP migration pipeline integration', () => {
         { name: 'Missing price identifier', serviceTypeId: typeId });
       await preflight(fixture, migrationJobId);
       expect((await planOf(fixture, migrationJobId)).rows.map((row) => [row.sourceRow, row.outcome, row.code, row.message])).toEqual([
-        [1, 'invalid', 'CATALOG_PRICE_MISSING_IDENTIFIER', 'Add an item reference, SKU, or name so this price can be matched to a catalog item.'],
-        [2, 'update', null, null],
+        [2, 'invalid', 'CATALOG_PRICE_MISSING_IDENTIFIER', 'Add an item reference, SKU, or name so this price can be matched to a catalog item.'],
+        [3, 'update', null, null],
       ]);
       await apply(fixture, migrationJobId);
       const { getPriceBookImportReportCsv } = await import('../../lib/migrations/priceBookImportActions');
       sessionUser.value = { user_id: fixture.ownerUserId, tenant: fixture.tenantId };
       try {
         const csv = await getPriceBookImportReportCsv(migrationJobId);
-        expect(csv).toContain('1,,service,,CAD,blocked:CATALOG_PRICE_MISSING_IDENTIFIER');
+        expect(csv).toContain('2,,service,,CAD,blocked:CATALOG_PRICE_MISSING_IDENTIFIER');
       } finally {
         sessionUser.value = null;
       }
@@ -2641,9 +3198,9 @@ describe('AMP migration pipeline integration', () => {
       await preflight(fixture, migrationJobId);
       const plan = await planOf(fixture, migrationJobId);
       expect(plan.rows.map((row) => [row.sourceRow, row.outcome, row.code])).toEqual([
-        [1, 'conflict', 'CATALOG_ITEM_CONFLICT'],
-        [2, 'conflict', 'CATALOG_PRICE_COLUMN_CONFLICT'],
-        [2, 'conflict', 'CATALOG_PRICE_COLUMN_CONFLICT'],
+        [2, 'conflict', 'CATALOG_ITEM_CONFLICT'],
+        [3, 'conflict', 'CATALOG_PRICE_COLUMN_CONFLICT'],
+        [3, 'conflict', 'CATALOG_PRICE_COLUMN_CONFLICT'],
       ]);
       expect(plan.rows[0].message).toMatch(/SKU|name|different/i);
       expect(plan.rows[1].message).toMatch(/Multiple populated CSV columns/);
@@ -2669,9 +3226,9 @@ describe('AMP migration pipeline integration', () => {
       await preflight(fixture, inferred.migrationJobId);
       const inferredPlan = await planOf(fixture, inferred.migrationJobId);
       expect(inferredPlan.rows.map((row) => [row.sourceRow, row.outcome, row.code])).toEqual([
-        [1, 'conflict', 'CATALOG_PRICE_COLUMN_CONFLICT'],
-        [1, 'conflict', 'CATALOG_PRICE_COLUMN_CONFLICT'],
-        [2, 'create', null],
+        [2, 'conflict', 'CATALOG_PRICE_COLUMN_CONFLICT'],
+        [2, 'conflict', 'CATALOG_PRICE_COLUMN_CONFLICT'],
+        [3, 'create', null],
       ]);
       expect(inferredPlan.rows[0].message).toContain('10.00 / 12.00');
       expect(inferredPlan.rows[1].message).toContain('10.00 / 12.00');
@@ -2804,8 +3361,8 @@ describe('AMP migration pipeline integration', () => {
       expect(preflightResult.state).toBe('ready');
       const plan = await planOf(fixture, migrationJobId);
       expect(plan.rows.map((row) => [row.sourceRow, row.outcome, row.code, row.currency, row.newRateMinor])).toEqual([
-        [1, 'ambiguous', 'CATALOG_ITEM_AMBIGUOUS', null, null],
-        [2, 'conflict', 'CATALOG_ITEM_CONFLICT', null, null],
+        [2, 'ambiguous', 'CATALOG_ITEM_AMBIGUOUS', null, null],
+        [3, 'conflict', 'CATALOG_ITEM_CONFLICT', null, null],
       ]);
 
       expect(plan.rows[0].candidates).toHaveLength(2);
@@ -2888,6 +3445,7 @@ describe('AMP migration pipeline integration', () => {
     }, HOOK_TIMEOUT);
 
     it('creates blank-price items per plan §6 while keeping provisional default_rate unpriced across quotes, billing, preview, snapshots, and later edits', async () => {
+      permissionGrants.allowed = new Set(['import_export:manage', 'billing:read', 'service:update', 'service:create']);
       const fixture = await createFixture();
       const typeId = await tenantWith(fixture, 'CAD');
       const today = new Date().toISOString().slice(0, 10);
@@ -3074,10 +3632,10 @@ describe('AMP migration pipeline integration', () => {
       );
       await preflight(bare, dupBlank.migrationJobId);
       expect((await planOf(bare, dupBlank.migrationJobId)).rows.map((row) => [row.sourceRow, row.outcome, row.code, row.currency])).toEqual([
-        [1, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW', null],
         [2, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW', null],
         [3, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW', null],
         [4, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW', null],
+        [5, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW', null],
       ]);
       await apply(bare, dupBlank.migrationJobId);
       expect(await tenantTable(bare.tenantId, 'service_catalog').where({ sku: 'DUP-BLANK-1' })).toHaveLength(0);
@@ -3093,14 +3651,15 @@ describe('AMP migration pipeline integration', () => {
       );
       await preflight(fixture, dupMixed.migrationJobId);
       expect((await planOf(fixture, dupMixed.migrationJobId)).rows.map((row) => [row.sourceRow, row.outcome, row.code])).toEqual([
-        [1, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
         [2, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
+        [3, 'invalid', 'CATALOG_PRICE_DUPLICATE_ROW'],
       ]);
       await apply(fixture, dupMixed.migrationJobId);
       expect(await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'DUP-MIX-1' })).toHaveLength(0);
     }, HOOK_TIMEOUT);
 
     it('keeps historically committed item-only imports unpriced in the ordinary quote picker', async () => {
+      permissionGrants.allowed = new Set(['billing:read', 'service:update']);
       const fixture = await createFixture();
       const typeId = await tenantWith(fixture, 'CAD');
       const legacyImport = await stageImport(fixture,
@@ -3166,6 +3725,7 @@ describe('AMP migration pipeline integration', () => {
     }, HOOK_TIMEOUT);
 
     it('scopes picker currency_rate and has_currency_prices to the caller tenant for overlapping service IDs', async () => {
+      permissionGrants.allowed = new Set(['billing:read', 'service:update']);
       const caller = await createFixture();
       const otherTenant = await createFixture();
       const callerType = await tenantWith(caller, 'CAD');
@@ -4926,7 +5486,8 @@ describe('AMP migration pipeline integration', () => {
 
       expect(await new MigrationReportService(db, fixture.tenantId).getRetainedHistory(migrationJobId)).toMatchObject({ ticketsWithCreatedAt: 1, ticketsWithSourceNumber: 1 });
       // Exercise the persisted search path immediately after apply; no backfill or event.
-      const acl = { userId: fixture.ownerUserId, permissions: ['ticket:read'], clientAccess: { mode: 'all' as const }, canSearchTicketOrigins: true };
+      const acl = { userId: fixture.ownerUserId, tenant: fixture.tenantId, permissions: ['ticket:read'], clientAccess: { mode: 'all' as const }, canSearchTicketOrigins: true };
+      await prepareSearchVisibility(db, acl, { user_id: fixture.ownerUserId, tenant: fixture.tenantId, user_type: 'internal', roles: [] } as any, ['ticket']);
       const page = await runSearchPage({ knex: db, tenant: fixture.tenantId, query: 'SR-77421', allowedTypes: ['ticket'], acl });
       expect(page.hits.map((hit) => hit.id)).toContain(ticket.ticket_id);
       const deniedAcl = { ...acl, canSearchTicketOrigins: false };

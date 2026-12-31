@@ -25,8 +25,11 @@ vi.mock('react-hot-toast', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
-  const t = (_key: string, fallback?: string, values?: Record<string, unknown>) =>
-    (fallback ?? _key).replace(/{{(\w+)}}/g, (_match, name) => String(values?.[name] ?? ''));
+  const t = (key: string, fallback?: string | Record<string, unknown>, values?: Record<string, unknown>) => {
+    const options = typeof fallback === 'object' ? fallback : values;
+    const text = typeof fallback === 'object' ? String(fallback.defaultValue ?? key) : fallback ?? key;
+    return text.replace(/{{(\w+)}}/g, (_match, name) => String(options?.[name] ?? ''));
+  };
   return { useTranslation: () => ({ t }), useOptionalI18n: () => null };
 });
 

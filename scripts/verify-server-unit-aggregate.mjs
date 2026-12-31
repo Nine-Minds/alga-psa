@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { readCandidateExecutionBundle } from './lib/candidate-execution-artifacts.mjs';
 import { evaluateCandidateExecution } from './lib/candidate-execution-gate.mjs';
 import { repositoryTestFiles } from './lib/test-discovery.mjs';
+import { readServerUnitPlan, requiredFiles } from './lib/server-unit-plan.mjs';
 import { testRevision } from './lib/test-revision.mjs';
 
 export function isServerUnitCandidate(file) {
@@ -14,11 +15,13 @@ export function isServerUnitCandidate(file) {
     && !/\.db\.test\.[cm]?[jt]sx?$/.test(file);
 }
 
-export function verifyServerUnitAggregate({ root, revision, directory, candidates, jobResult }) {
+export function verifyServerUnitAggregate({ root, revision, directory, candidates, jobResult, selection }) {
   const failures = [];
   const bundles = [];
+  let required = [];
   try {
-    bundles.push(readCandidateExecutionBundle({ id: 'server-unit', format: 'vitest', directory,
+    required = requiredFiles(selection, candidates.filter(isServerUnitCandidate).sort());
+    bundles.push(readCandidateExecutionBundle({ id: 'server-unit', format: 'vitest', directory, selection,
       sourceRoot: root, outcome: jobResult, files: {
         evidence: 'test-results/server-coverage/evidence.json',
         collected: 'test-results/server-coverage/collected.json',
@@ -26,8 +29,10 @@ export function verifyServerUnitAggregate({ root, revision, directory, candidate
       } }));
   } catch (error) { failures.push(`Cannot read server unit artifacts: ${error.message}`); }
   const result = evaluateCandidateExecution({ root, revision,
-    requirements: [{ id: 'server-unit', format: 'vitest', candidates: candidates.filter(isServerUnitCandidate) }], bundles });
+    requirements: [{ id: 'server-unit', format: 'vitest', candidates: required }], bundles });
   result.scope = 'server-unit-execution';
+  if (selection) result.selection = { mode: selection.mode, digest: selection.digest,
+    inventory: selection.inventory.length, selected: required.length };
   result.failures.push(...failures);
   if (result.failures.length) result.status = 'failed';
   return result;
@@ -40,9 +45,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const source = testRevision(root);
     if (source.dirty || source.revision !== process.env.GITHUB_SHA) throw new Error('Gate checkout is dirty or differs from candidate');
     result = verifyServerUnitAggregate({ root, revision: source.revision,
-      // The complete job merges shard evidence in its own checkout, so the
-      // bundle may live at the repository root instead of a downloaded artifact.
       directory: path.resolve(root, process.env.SERVER_UNIT_INPUT_DIR || 'test-results/server-unit-input'),
+      selection: readServerUnitPlan(root, source.revision, process.env.SERVER_UNIT_PLAN_SHA),
       candidates: repositoryTestFiles(root),
       jobResult: process.env.SERVER_UNIT_JOB_RESULT });
   } catch (error) { result = { schemaVersion: 1, scope: 'server-unit-execution', status: 'failed', failures: [error.message] }; }

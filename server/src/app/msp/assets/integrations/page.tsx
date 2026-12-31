@@ -6,7 +6,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('msp.assets.integrations.title', { defaultValue: 'Asset Integrations' }),
+    title: t('msp.assets.integrations.title', { defaultValue: 'Asset integrations' }),
   };
 }
 

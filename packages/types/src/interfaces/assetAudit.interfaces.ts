@@ -33,6 +33,14 @@ export interface AssetAuditRecord {
   location_name?: string | null;
   /** Joined on read, for the list's "Started by" column. */
   started_by_name?: string | null;
+  /**
+   * When the MSP shared this run with the client's portal; null (the default
+   * for every run) means the portal does not show it. Every portal read filters
+   * on it at query time, so un-sharing takes effect at once.
+   */
+  portal_shared_at?: string | null;
+  /** The MSP user who shared it. Nulled together with `portal_shared_at`. */
+  portal_shared_by?: string | null;
 }
 
 export interface AssetAuditItemRecord {

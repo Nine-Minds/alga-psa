@@ -1,5 +1,6 @@
 'use client';
 
+import { reportBucketLabel, reportPersonName } from '@alga-psa/reporting/lib/reportLabels';
 import { useEffect, useMemo, useState } from 'react';
 import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -58,12 +59,14 @@ export default function TeamPerformanceView({ range, onWindowLoaded }: { range: 
 
   const emptyDuration = t('reportsPage.empty.notAvailable', { defaultValue: 'n/a' });
   const emptyText = t('reportsPage.empty.noData', { defaultValue: 'No data for this report.' });
-  const printTitle = t('reportsPage.reportCatalog.teamPerformance.title', { defaultValue: 'Team Performance' });
+  const openByAssignee = report.openByAssignee.map(bucket => ({ ...bucket, label: reportBucketLabel(bucket, t) }));
+  const closedByAssignee = report.closedByAssignee.map(bucket => ({ ...bucket, label: reportBucketLabel(bucket, t) }));
+  const printTitle = t('reportsPage.reportCatalog.teamPerformance.title', { defaultValue: 'Team performance' });
   const printSubtitle = rangeSubtitle(report, t, formatDay);
 
   type ByAssigneeRow = (typeof report.byAssignee)[number];
   const byAssigneeColumns: PrintableTableColumn<ByAssigneeRow>[] = [
-    { key: 'name', header: t('reportsPage.table.assignee', { defaultValue: 'Assignee' }), render: (row) => row.name },
+    { key: 'name', header: t('reportsPage.table.assignee', { defaultValue: 'Assignee' }), render: (row) => reportPersonName(row, t) },
     { key: 'created', header: t('reportsPage.table.created', { defaultValue: 'Created' }), render: (row) => row.createdTickets },
     { key: 'closed', header: t('reportsPage.table.closed', { defaultValue: 'Closed' }), render: (row) => row.closedTickets },
     { key: 'open', header: t('reportsPage.table.open', { defaultValue: 'Open' }), render: (row) => row.openTickets },
@@ -109,7 +112,7 @@ export default function TeamPerformanceView({ range, onWindowLoaded }: { range: 
                   ) : (
                     report.byAssignee.map((assignee) => (
                       <tr key={assignee.userId}>
-                        <td className="px-4 py-3 font-medium text-[rgb(var(--color-text-900))]">{assignee.name}</td>
+                        <td className="px-4 py-3 font-medium text-[rgb(var(--color-text-900))]">{reportPersonName(assignee, t)}</td>
                         <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]">{assignee.createdTickets}</td>
                         <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]">{assignee.closedTickets}</td>
                         <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]">{assignee.openTickets}</td>
@@ -122,8 +125,8 @@ export default function TeamPerformanceView({ range, onWindowLoaded }: { range: 
             </div>
           </div>
           <div className="space-y-4">
-            <BucketList title={t('reportsPage.sections.openByAssignee', { defaultValue: 'Open by assignee' })} buckets={report.openByAssignee} emptyText={emptyText} />
-            <BucketList title={t('reportsPage.sections.closedByAssignee', { defaultValue: 'Closed by assignee' })} buckets={report.closedByAssignee} emptyText={emptyText} />
+            <BucketList title={t('reportsPage.sections.openByAssignee', { defaultValue: 'Open by assignee' })} buckets={openByAssignee} emptyText={emptyText} />
+            <BucketList title={t('reportsPage.sections.closedByAssignee', { defaultValue: 'Closed by assignee' })} buckets={closedByAssignee} emptyText={emptyText} />
           </div>
         </div>
       </div>
@@ -145,8 +148,8 @@ export default function TeamPerformanceView({ range, onWindowLoaded }: { range: 
           getRowKey={(row) => row.userId}
           emptyMessage={emptyText}
         />
-        <PrintBarChart title={t('reportsPage.sections.openByAssignee', { defaultValue: 'Open by assignee' })} buckets={report.openByAssignee} emptyText={emptyText} />
-        <PrintBarChart title={t('reportsPage.sections.closedByAssignee', { defaultValue: 'Closed by assignee' })} buckets={report.closedByAssignee} emptyText={emptyText} />
+        <PrintBarChart title={t('reportsPage.sections.openByAssignee', { defaultValue: 'Open by assignee' })} buckets={openByAssignee} emptyText={emptyText} />
+        <PrintBarChart title={t('reportsPage.sections.closedByAssignee', { defaultValue: 'Closed by assignee' })} buckets={closedByAssignee} emptyText={emptyText} />
       </PrintReportRoot>
     </>
   );
@@ -159,7 +162,7 @@ export function buildCsv(report: TeamPerformanceReport, t: TranslateFn): CsvDocu
     filename: csvFilename(['team-performance', rangeFilenamePart(report)]),
     sections: [
       {
-        title: t('reportsPage.reportCatalog.teamPerformance.title', { defaultValue: 'Team Performance' }),
+        title: t('reportsPage.reportCatalog.teamPerformance.title', { defaultValue: 'Team performance' }),
         headers: [t('reportsPage.table.metric', { defaultValue: 'Metric' }), t('reportsPage.table.value', { defaultValue: 'Value' })],
         rows: [
           [t('reportsPage.metrics.created', { defaultValue: 'Created' }), report.summary.createdTickets],
@@ -182,7 +185,7 @@ export function buildCsv(report: TeamPerformanceReport, t: TranslateFn): CsvDocu
           t('reportsPage.table.avgResolution', { defaultValue: 'Avg. resolution' }),
         ],
         rows: report.byAssignee.map((row) => [
-          row.name,
+          reportPersonName(row, t),
           row.createdTickets,
           row.closedTickets,
           row.openTickets,

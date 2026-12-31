@@ -9,7 +9,7 @@ import { NotificationCategories } from "@alga-psa/notifications/components/setti
 import { InternalNotificationCategories } from "@alga-psa/notifications/components/settings/InternalNotificationCategories";
 import { CustomTabs } from "@alga-psa/ui/components/CustomTabs";
 import ViewSwitcher, { ViewSwitcherOption } from "@alga-psa/ui/components/ViewSwitcher";
-import { Card } from "@alga-psa/ui/components/Card";
+import { SettingsPageFrame } from "@alga-psa/ui/components/SettingsPageFrame";
 import { UnsavedChangesProvider, useUnsavedChanges } from "@alga-psa/ui";
 import { useTranslation } from "@alga-psa/ui/lib/i18n/client";
 import { useProduct } from "@/context/ProductContext";
@@ -187,30 +187,25 @@ function NotificationsSettingsContent() {
   ];
 
   return (
-    <div className="container mx-auto p-6">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-semibold">{t('notifications.title')}</h1>
-          <p className="text-gray-600 text-sm mt-1">
-            {currentView === 'email'
-              ? t('notifications.tenantDescription.email')
-              : t('notifications.tenantDescription.internal')}
-          </p>
-        </div>
+    <SettingsPageFrame
+      title={t('notifications.title')}
+      subtitle={currentView === 'email'
+        ? t('notifications.tenantDescription.email')
+        : t('notifications.tenantDescription.internal')}
+      actions={
         <ViewSwitcher
           currentView={currentView}
           onChange={handleViewChange}
           options={viewOptions}
         />
-      </div>
-      <Card>
-        <CustomTabs
-          key={currentView}
-          tabs={currentView === 'email' ? emailTabs : internalTabs}
-          value={currentTab}
-          onTabChange={handleTabChange}
-        />
-      </Card>
-    </div>
+      }
+    >
+      <CustomTabs
+        key={currentView}
+        tabs={currentView === 'email' ? emailTabs : internalTabs}
+        value={currentTab}
+        onTabChange={handleTabChange}
+      />
+    </SettingsPageFrame>
   );
 }

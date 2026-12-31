@@ -109,6 +109,17 @@ export function registerAssetAuditRoutes(registry: ApiOpenApiRegistry) {
     unexpected_count: zOpenApi.number().int(),
     statuses: zOpenApi.array(zOpenApi.string()).nullable().optional(),
     notes: zOpenApi.string().nullable().optional(),
+    portal_shared_at: zOpenApi
+      .string()
+      .nullable()
+      .optional()
+      .describe('When the audit was shared to the client portal. null when it is not shared.'),
+    portal_shared_by: zOpenApi
+      .string()
+      .uuid()
+      .nullable()
+      .optional()
+      .describe('Internal user who shared the audit to the client portal.'),
     client_name: zOpenApi.string().nullable().optional(),
     location_name: zOpenApi.string().nullable().optional(),
     started_by_name: zOpenApi.string().nullable().optional(),

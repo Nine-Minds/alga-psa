@@ -38,9 +38,11 @@ vi.mock('@alga-psa/ui/components/IconPicker', () => ({ getIconComponent: () => n
 vi.mock('./RmmStatusIndicator', () => ({ RmmStatusIndicator: () => <span /> }));
 vi.mock('./RemoteAccessButton', () => ({ RemoteAccessButton: () => <button aria-label="Remote access" /> }));
 vi.mock('./AssetDetailDrawerClient', () => ({ AssetDetailDrawerClient: () => null }));
-vi.mock('./shared/useAssetTypeOptions', () => ({ useAssetTypeRegistry: () => [] }));
+vi.mock('../actions/assetTypeRegistryActions', () => ({
+  getAssetTypes: vi.fn(async () => [{ slug: 'door_access', name: 'Door Access', is_builtin: false }]),
+}));
 vi.mock('react-hot-toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
-vi.mock('@alga-psa/ui/lib/errorHandling', () => ({ handleError: vi.fn() }));
+vi.mock('@alga-psa/ui/lib/errorHandling', () => ({ handleError: vi.fn(), isActionPermissionError: () => false }));
 
 afterEach(() => { cleanup(); rmaBadgeState.badges = new Map(); });
 
@@ -284,11 +286,26 @@ describe('AssociatedAssets linking a device to a ticket (S30, F075)', () => {
     vi.mocked(createAssetAssociation).mockReset().mockResolvedValue({} as any);
     vi.mocked(linkAssetToTicket).mockReset().mockResolvedValue({} as any);
     render(<SWRConfig value={{ provider: () => new Map() }}><AssociatedAssets id="ticket-assets" entityId="ticket-1" entityType="ticket" clientId="c1" /></SWRConfig>);
-    fireEvent.click(await screen.findByRole('button', { name: 'Add Asset' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add asset' }));
     fireEvent.click(await waitFor(() => { const box = document.getElementById('select-asset-a-own'); expect(box).toBeTruthy(); return box!; }));
     fireEvent.click(document.getElementById('confirm-add-asset-button')!);
     await waitFor(() => expect(vi.mocked(createAssetAssociation).mock.calls.length + vi.mocked(linkAssetToTicket).mock.calls.length).toBe(1));
   };
+
+  it('shows the registered custom type in Add asset before any assets are linked', async () => {
+    vi.mocked(listAssets).mockResolvedValue({
+      assets: [{ ...device, asset_type: 'door_access' }],
+      total: 1, page: 1, limit: 10, asset_type_counts: { door_access: 1 },
+    });
+    render(
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <AssociatedAssets id="ticket-assets" entityId="ticket-1" entityType="ticket" clientId="c1" initialAssets={Promise.resolve([])} />
+      </SWRConfig>
+    );
+    await screen.findByText(/No assets associated with this ticket/);
+    fireEvent.click(screen.getByRole('button', { name: 'Add asset' }));
+    expect(await screen.findByRole('cell', { name: 'Door Access' })).toBeTruthy();
+  });
 
   it('links through the ticket when the asset surface is read-only (a seat technician)', async () => {
     await linkFromDialog(['create', 'update', 'delete']);

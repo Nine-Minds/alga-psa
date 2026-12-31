@@ -14,6 +14,7 @@
   },
   "errors": {
     "permissions": {
+      "descriptionImages": "Permissão negada: você não pode usar estas imagens na descrição da tarefa.",
       "createProject": "Permissão negada: não é possível criar o projeto",
       "readProject": "Permissão negada: não é possível ler o projeto",
       "updateProject": "Permissão negada: não é possível atualizar o projeto",

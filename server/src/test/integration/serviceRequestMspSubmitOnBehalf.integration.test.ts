@@ -41,7 +41,7 @@ vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
   getServerTranslation: vi.fn(async () => ({ t: (key: string) => key })),
 }));
 
-import { submitOnBehalfServiceRequestAction } from '../../app/msp/service-requests/onBehalfActions';
+import { getOnBehalfDefinitionFormAction, submitOnBehalfServiceRequestAction } from '../../app/msp/service-requests/onBehalfActions';
 import { ApiServiceRequestController } from '../../lib/api/controllers/ApiServiceRequestController';
 
 const nodeRequire = createRequire(import.meta.url);
@@ -168,7 +168,11 @@ async function createFixture(): Promise<Fixture> {
   return f;
 }
 
-async function createDefinition(f: Fixture, audience?: Record<string, unknown>): Promise<string> {
+async function createDefinition(
+  f: Fixture,
+  audience?: Record<string, unknown>,
+  extraFields: Array<Record<string, unknown>> = []
+): Promise<string> {
   const definitionId = uuidv4();
   const executionConfig = {
     boardId: f.boardId,
@@ -177,7 +181,7 @@ async function createDefinition(f: Fixture, audience?: Record<string, unknown>):
     titleFieldKey: 'request_title',
   };
   const formSchema = {
-    fields: [{ key: 'request_title', type: 'short-text', label: 'Request Title', required: true }],
+    fields: [{ key: 'request_title', type: 'short-text', label: 'Request Title', required: true }, ...extraFields],
   };
   await t(f.tenant, 'service_request_definitions').insert({
     tenant: f.tenant,
@@ -492,7 +496,7 @@ describe('MSP submit service request on behalf of a client contact', () => {
       asUser(f, f.technicianId);
 
       const outcome = await submitForm(definitionId, f);
-      expect(outcome).toMatchObject({ status: 'success', replayed: false });
+      expect(outcome).toMatchObject({ status: 'success', replayed: false, executionStatus: 'succeeded' });
 
       expect(await countRows(f.tenant, 'service_request_submissions')).toBe(1);
       const submission = await t(f.tenant, 'service_request_submissions').first();
@@ -500,6 +504,104 @@ describe('MSP submit service request on behalf of a client contact', () => {
       expect(submission.requester_user_id).toBe(f.portalUserId);
       expect(await countRows(f.tenant, 'tickets')).toBe(1);
       expect((outcome as any).ticketId).toBeTruthy();
+    });
+
+    it('reports executionStatus failed (still a saved success) when execution fails', async () => {
+      const f = await createFixture();
+      await seedDefaultRoles(f);
+      await assignDefaultRole(f, f.technicianId, 'Technician');
+      const definitionId = await createDefinition(f);
+      // A provider nobody registered: execution settles as failed, the submission stays saved.
+      await t(f.tenant, 'service_request_definition_versions')
+        .where({ definition_id: definitionId })
+        .update({ execution_provider: 'provider-that-is-not-registered' });
+      asUser(f, f.technicianId);
+
+      const outcome = await submitForm(definitionId, f);
+
+      expect(outcome).toMatchObject({ status: 'success', executionStatus: 'failed' });
+      const submission = await t(f.tenant, 'service_request_submissions').first();
+      expect(submission.execution_status).toBe('failed');
+    });
+
+    describe('lookup fields on the on-behalf path (alga-2026-0003314)', () => {
+      const managerField = {
+        key: 'manager',
+        type: 'lookup',
+        label: 'Manager',
+        required: true,
+        lookup: { entity: 'contact', scope: 'requester-client' },
+      };
+
+      async function technicianFixture(extraFields: Array<Record<string, unknown>>) {
+        const f = await createFixture();
+        await seedDefaultRoles(f);
+        await assignDefaultRole(f, f.technicianId, 'Technician');
+        const definitionId = await createDefinition(f, undefined, extraFields);
+        asUser(f, f.technicianId);
+        return { f, definitionId };
+      }
+
+      const submitWithManager = (f: Fixture, definitionId: string, manager: string, extra: Record<string, string> = {}) => {
+        const form = new FormData();
+        form.set('request_title', 'Laptop for new hire');
+        form.set('manager', manager);
+        for (const [key, value] of Object.entries(extra)) form.set(key, value);
+        return submitOnBehalfServiceRequestAction(f.clientId, f.contactWithUser, definitionId, form);
+      };
+
+      it("stores a target-client contact id, resolved against the contact's client", async () => {
+        const { f, definitionId } = await technicianFixture([managerField]);
+        const outcome = await submitWithManager(f, definitionId, f.contactWithoutUser);
+        expect(outcome).toMatchObject({ status: 'success' });
+        const submission = await t(f.tenant, 'service_request_submissions').first();
+        expect(submission.submitted_payload.manager).toBe(f.contactWithoutUser);
+        expect(submission.client_id).toBe(f.clientId);
+      });
+
+      it("refuses another client's contact id and inserts no submission or ticket", async () => {
+        const { f, definitionId } = await technicianFixture([managerField]);
+        const outcome = await submitWithManager(f, definitionId, f.otherClientContact);
+        expect(outcome).toMatchObject({ status: 'error', code: 'invalid' });
+        expect(await countRows(f.tenant, 'service_request_submissions')).toBe(0);
+        expect(await countRows(f.tenant, 'tickets')).toBe(0);
+      });
+
+      it('refuses the same foreign id through the shared service directly', async () => {
+        const { f, definitionId } = await technicianFixture([managerField]);
+        const requester = await resolveRequesterForMspSubmission(db, f.tenant, f.clientId, f.contactWithUser, f.technicianId);
+        await expect(
+          submitOnBehalfOfMsp({
+            knex: db,
+            tenant: f.tenant,
+            definitionId,
+            requester,
+            payload: { request_title: 'x', manager: f.otherClientContact },
+          })
+        ).rejects.toThrow(/Invalid selection|validation failed/i);
+        expect(await countRows(f.tenant, 'service_request_submissions')).toBe(0);
+      });
+
+      it('drops a value posted for an unknown type and does not require it', async () => {
+        const { f, definitionId } = await technicianFixture([
+          { key: 'legacy', type: 'hologram-pad', label: 'Legacy', required: true },
+        ]);
+        const form = new FormData();
+        form.set('request_title', 'Laptop for new hire');
+        form.set('legacy', 'smuggled');
+        const outcome = await submitOnBehalfServiceRequestAction(f.clientId, f.contactWithUser, definitionId, form);
+        expect(outcome).toMatchObject({ status: 'success' });
+        const submission = await t(f.tenant, 'service_request_submissions').first();
+        expect(submission.submitted_payload).not.toHaveProperty('legacy');
+      });
+
+      it("serves the form with lookup options for the target contact's client only", async () => {
+        const { f, definitionId } = await technicianFixture([managerField]);
+        const view = await getOnBehalfDefinitionFormAction(f.clientId, f.contactWithUser, definitionId);
+        const ids = (view?.lookupOptions.manager ?? []).map((option) => option.id).sort();
+        expect(ids).toEqual([f.contactWithUser, f.contactWithoutUser].sort());
+        expect(ids).not.toContain(f.otherClientContact);
+      });
     });
 
     it('the same Technician gets a 201 from POST /api/v1/service-requests/{definitionId}/submissions', async () => {

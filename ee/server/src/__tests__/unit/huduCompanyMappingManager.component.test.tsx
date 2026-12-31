@@ -395,7 +395,7 @@ describe('HuduCompanyMappingManager', () => {
     });
     mockMappings(refreshed);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh Companies' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh companies' }));
 
     await screen.findByText('Soylent');
     expect(syncHuduCompaniesMock).toHaveBeenCalledTimes(1);
@@ -419,7 +419,7 @@ describe('HuduCompanyMappingManager', () => {
 
     await renderManager();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh Companies' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh companies' }));
 
     await waitFor(() => {
       expect(screen.getByRole('alert').textContent).toContain('HTTP 429');

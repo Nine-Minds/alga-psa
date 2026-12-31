@@ -7,6 +7,7 @@ import { Check, ChevronDown } from 'lucide-react';
 import { getAllPriorities, getPrioritiesByBoardType } from '@alga-psa/reference-data/actions/priorityActions';
 import { updateActivityPriorityById } from '@alga-psa/user-activities/actions';
 import { cn } from '@alga-psa/ui/lib/utils';
+import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 interface InlinePriorityPickerProps {
@@ -57,11 +58,11 @@ export function InlinePriorityPicker({ activity, onPriorityChange }: InlinePrior
       setOpen(false);
       onPriorityChange?.();
     } catch (err) {
-      console.error('Error updating priority:', err);
+      handleError(err, t('drawer.adHoc.toggleDoneError', { defaultValue: 'Failed to update item.' }));
     } finally {
       setUpdating(false);
     }
-  }, [activity.id, activity.type, itemType, updating, onPriorityChange]);
+  }, [activity.id, activity.type, itemType, updating, onPriorityChange, t]);
 
   // For unsupported types, render read-only display
   if (!itemType) {

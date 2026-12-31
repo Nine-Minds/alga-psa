@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { v4 as uuidv4 } from 'uuid';
 import { TestContext } from '../../../../test-utils/testContext';
 import { ensureDefaultBillingSettings, setupClientTaxConfiguration } from '../../../../test-utils/billingTestHelpers';
 
@@ -157,5 +158,132 @@ describe('InvoiceService.update replacement totals', () => {
     expect([afterHeader.subtotal, afterHeader.tax, afterHeader.total_amount])
       .toEqual([beforeHeader.subtotal, beforeHeader.tax, beforeHeader.total_amount]);
     expect(afterCharges).toEqual(beforeCharges);
+  });
+
+  it('preserves unit_code and unit_label across GET -> PUT -> GET and direct invoice_charges verification', async () => {
+    const serviceTypeId = uuidv4();
+    const catalogLicenseServiceId = uuidv4();
+    await context.db('service_types').insert({
+      tenant: context.tenantId,
+      id: serviceTypeId,
+      name: 'Cloud Licensing',
+      is_active: true,
+    });
+    await context.db('service_catalog').insert({
+      tenant: context.tenantId,
+      service_id: catalogLicenseServiceId,
+      service_name: 'M365 E3',
+      description: 'M365 E3 License',
+      custom_service_type_id: serviceTypeId,
+      billing_method: 'fixed',
+      default_rate: 3600,
+      unit_code: 'C62',
+      unit_of_measure: 'License',
+    });
+
+    const created = await service().create({
+      client_id: context.clientId,
+      invoice_date: '2026-03-01',
+      due_date: '2026-03-31',
+      items: [
+        {
+          description: 'Initial License Seat',
+          quantity: 2,
+          unit_price: 2000,
+          rate: 2000,
+          tax_amount: 0,
+          unit_code: 'C62',
+          unit_label: 'License',
+        },
+        {
+          description: 'Catalog-Linked Seat',
+          service_id: catalogLicenseServiceId,
+          quantity: 1,
+          unit_price: 3600,
+          rate: 3600,
+          tax_amount: 0,
+        },
+      ],
+    } as any, serviceContext());
+
+    // Initial GET verifies seeded unit metadata
+    const initialRead = await service().getById(created.invoice_id, serviceContext()) as any;
+    const initialByDesc = new Map(initialRead.invoice_charges.map((c: any) => [c.description, c]));
+    expect(initialByDesc.get('Initial License Seat')).toMatchObject({ unit_code: 'C62', unit_label: 'License' });
+    expect(initialByDesc.get('Catalog-Linked Seat')).toMatchObject({ unit_code: 'C62', unit_label: 'License' });
+
+    // PUT replaces items: explicit unit_code+unit_label, label-only (derives C62), service_id-only (inherits catalog), and default
+    const putResponse = await update(created.invoice_id, [
+      {
+        description: 'Replaced explicit code+label',
+        quantity: 3,
+        unit_price: 2000,
+        rate: 2000,
+        tax_amount: 0,
+        unit_code: 'C62',
+        unit_label: 'License',
+      },
+      {
+        description: 'Replaced label-only derives C62',
+        quantity: 2,
+        unit_price: 1500,
+        rate: 1500,
+        tax_amount: 0,
+        unit_label: 'License',
+      },
+      {
+        description: 'Replaced catalog-inherited',
+        service_id: catalogLicenseServiceId,
+        quantity: 4,
+        unit_price: 3600,
+        rate: 3600,
+        tax_amount: 0,
+      },
+      {
+        description: 'Replaced fallback default',
+        quantity: 1,
+        unit_price: 500,
+        rate: 500,
+        tax_amount: 0,
+      },
+    ]);
+
+    expect(putResponse.status).toBe(200);
+    const { data: putData } = await putResponse.json();
+    const putByDesc = new Map(putData.invoice_charges.map((c: any) => [c.description, c]));
+    expect(putByDesc.get('Replaced explicit code+label')).toMatchObject({ unit_code: 'C62', unit_label: 'License' });
+    expect(putByDesc.get('Replaced label-only derives C62')).toMatchObject({ unit_code: 'C62', unit_label: 'License' });
+    expect(putByDesc.get('Replaced catalog-inherited')).toMatchObject({ unit_code: 'C62', unit_label: 'License' });
+    expect(putByDesc.get('Replaced fallback default')).toMatchObject({ unit_code: 'C62', unit_label: 'Each' });
+
+    // Verify direct DB rows in invoice_charges
+    const dbCharges = await context.db('invoice_charges')
+      .where({ tenant: context.tenantId, invoice_id: created.invoice_id });
+    const dbByDesc = new Map(dbCharges.map((c: any) => [c.description, c]));
+    expect(dbByDesc.get('Replaced explicit code+label')).toMatchObject({ unit_code: 'C62', unit_label: 'License' });
+    expect(dbByDesc.get('Replaced label-only derives C62')).toMatchObject({ unit_code: 'C62', unit_label: 'License' });
+    expect(dbByDesc.get('Replaced catalog-inherited')).toMatchObject({ unit_code: 'C62', unit_label: 'License' });
+    expect(dbByDesc.get('Replaced fallback default')).toMatchObject({ unit_code: 'C62', unit_label: 'Each' });
+
+    // Verify subsequent GET preserves units
+    const subsequentRead = await service().getById(created.invoice_id, serviceContext()) as any;
+    const subsequentByDesc = new Map(subsequentRead.invoice_charges.map((c: any) => [c.description, c]));
+    expect(subsequentByDesc.get('Replaced explicit code+label')).toMatchObject({ unit_code: 'C62', unit_label: 'License' });
+    expect(subsequentByDesc.get('Replaced label-only derives C62')).toMatchObject({ unit_code: 'C62', unit_label: 'License' });
+    expect(subsequentByDesc.get('Replaced catalog-inherited')).toMatchObject({ unit_code: 'C62', unit_label: 'License' });
+    expect(subsequentByDesc.get('Replaced fallback default')).toMatchObject({ unit_code: 'C62', unit_label: 'Each' });
+
+    // Verify invalid UN/CEFACT unit_code is rejected with 400
+    const badUnitRes = await update(created.invoice_id, [
+      {
+        description: 'Invalid unit',
+        quantity: 1,
+        unit_price: 500,
+        rate: 500,
+        tax_amount: 0,
+        unit_code: 'INVALID_CODE',
+      },
+    ]);
+    expect(badUnitRes.status).toBe(400);
   });
 });

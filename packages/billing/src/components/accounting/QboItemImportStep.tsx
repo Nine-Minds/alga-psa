@@ -5,10 +5,9 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Label } from '@alga-psa/ui/components/Label';
+import { SettingsField, SettingsPart, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 import { UnitOfMeasureInput } from '@alga-psa/ui/components/UnitOfMeasureInput';
-import { Switch } from '@alga-psa/ui/components/Switch';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   previewQboItemImport,
   executeQboItemImport,
@@ -33,22 +32,11 @@ type BillingMethod = 'fixed' | 'hourly' | 'usage';
 
 const DEFAULT_IMPORT_UNIT = labelForUnitCode('C62');
 
-const ACTION_LABELS: Record<QboItemImportPreviewRow['action'], string> = {
-  create: 'Will create',
-  update: 'Will update',
-  link: 'Will link',
-  skip: 'Skipped',
-};
+type FormatNumber = ReturnType<typeof useFormatters>['formatNumber'];
 
-function centsToDisplay(value: unknown): string {
+function centsToDisplay(value: unknown, formatNumber: FormatNumber): string {
   if (typeof value !== 'number') return String(value ?? '—');
-  return (value / 100).toFixed(2);
-}
-
-function formatChangeValue(field: string, value: unknown): string {
-  if (value === null || value === undefined || value === '') return '—';
-  if (field === 'default_rate' || field === 'cost') return centsToDisplay(value);
-  return String(value);
+  return formatNumber(value / 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function RowFlags({ flags }: { flags: QboItemImportPreviewRow['flags'] }) {
@@ -61,6 +49,7 @@ function RowFlags({ flags }: { flags: QboItemImportPreviewRow['flags'] }) {
     sku_conflict: t('integrations.qbo.itemImport.flags.skuConflict', { defaultValue: 'SKU conflict' }),
     name_collision: t('integrations.qbo.itemImport.flags.nameCollision', { defaultValue: 'Name already mapped' }),
     category_skipped: t('integrations.qbo.itemImport.flags.categorySkipped', { defaultValue: 'Category (not imported)' }),
+    shared_item_mapping: t('integrations.qbo.itemImport.flags.sharedItemMapping', { defaultValue: 'Shared by several services' }),
   };
   return (
     <span className="inline-flex flex-wrap gap-1">
@@ -75,7 +64,30 @@ function RowFlags({ flags }: { flags: QboItemImportPreviewRow['flags'] }) {
 
 function PreviewGroup({ title, rows }: { title: string; rows: QboItemImportPreviewRow[] }) {
   const { t } = useTranslation('msp/integrations');
+  const { formatNumber } = useFormatters();
   if (rows.length === 0) return null;
+  // Keyed by QBO_AUTHORITATIVE_FIELDS and by QuickBooks' own item types.
+  const fieldLabels: Record<string, string> = {
+    service_name: t('integrations.qbo.itemImport.fields.serviceName', { defaultValue: 'Name' }),
+    default_rate: t('integrations.qbo.itemImport.fields.defaultRate', { defaultValue: 'Rate' }),
+    sku: t('integrations.qbo.itemImport.fields.sku', { defaultValue: 'SKU' }),
+    description: t('integrations.qbo.itemImport.fields.description', { defaultValue: 'Description' }),
+    cost: t('integrations.qbo.itemImport.fields.cost', { defaultValue: 'Cost' }),
+    is_active: t('integrations.qbo.itemImport.fields.isActive', { defaultValue: 'Active' }),
+  };
+  const typeLabels: Record<string, string> = {
+    Service: t('integrations.qbo.itemImport.itemTypes.service', { defaultValue: 'Service' }),
+    Inventory: t('integrations.qbo.itemImport.itemTypes.inventory', { defaultValue: 'Inventory' }),
+    NonInventory: t('integrations.qbo.itemImport.itemTypes.nonInventory', { defaultValue: 'Non-inventory' }),
+    Category: t('integrations.qbo.itemImport.itemTypes.category', { defaultValue: 'Category' }),
+  };
+  const formatChangeValue = (field: string, value: unknown): string => {
+    if (value === null || value === undefined || value === '') return '—';
+    if (field === 'default_rate' || field === 'cost') return centsToDisplay(value, formatNumber);
+    if (value === true) return t('integrations.qbo.itemImport.values.yes', { defaultValue: 'Yes' });
+    if (value === false) return t('integrations.qbo.itemImport.values.no', { defaultValue: 'No' });
+    return String(value);
+  };
   return (
     <div className="space-y-2">
       <p className="text-sm font-medium text-foreground">
@@ -86,7 +98,7 @@ function PreviewGroup({ title, rows }: { title: string; rows: QboItemImportPrevi
           <div key={row.qboItemId} className="p-2 text-sm space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium">{row.qboName}</span>
-              <span className="text-xs text-muted-foreground">{row.qboType}</span>
+              <span className="text-xs text-muted-foreground">{typeLabels[row.qboType] ?? row.qboType}</span>
               <RowFlags flags={row.flags} />
             </div>
             {row.qboFullyQualifiedName && row.qboFullyQualifiedName !== row.qboName && (
@@ -103,7 +115,7 @@ function PreviewGroup({ title, rows }: { title: string; rows: QboItemImportPrevi
               <ul className="text-xs text-muted-foreground list-disc pl-4">
                 {row.fieldChanges.map((change) => (
                   <li key={change.field}>
-                    {change.field}: {formatChangeValue(change.field, change.from)} →{' '}
+                    {fieldLabels[change.field] ?? change.field}: {formatChangeValue(change.field, change.from)} →{' '}
                     {formatChangeValue(change.field, change.to)}
                   </li>
                 ))}
@@ -213,81 +225,71 @@ export function QboItemImportStep() {
       </p>
 
       {/* Defaults for created items */}
-      <div className="rounded-lg border p-4 space-y-4 text-sm">
-        <p className="font-medium text-foreground">
-          {t('integrations.qbo.itemImport.defaults.title', { defaultValue: 'Defaults for imported items' })}
-        </p>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1">
-            <Label htmlFor="qbo-item-import-service-type">
-              {t('integrations.qbo.itemImport.defaults.serviceType', { defaultValue: 'Service type (required)' })}
-            </Label>
-            <CustomSelect
-              id="qbo-item-import-service-type"
-              value={serviceTypeId}
-              onValueChange={setServiceTypeId}
-              placeholder={t('integrations.qbo.itemImport.defaults.serviceTypePlaceholder', {
-                defaultValue: 'Select a service type…',
-              })}
-              options={serviceTypes.map((type) => ({ value: type.id, label: type.name }))}
-            />
-          </div>
-
-          <div className="space-y-1">
-            <Label htmlFor="qbo-item-import-uom">
-              {t('integrations.qbo.itemImport.defaults.unitOfMeasure', { defaultValue: 'Unit of measure' })}
-            </Label>
-            <UnitOfMeasureInput
-              id="qbo-item-import-uom"
-              value={unitOfMeasure}
-              onChange={setUnitOfMeasure}
-              loadCustomUnits={listTenantUnitsOfMeasure}
-              registerCustomUnit={registerTenantUnitOfMeasure}
-            />
-          </div>
-
-          <div className="space-y-1">
-            <Label htmlFor="qbo-item-import-service-billing">
-              {t('integrations.qbo.itemImport.defaults.serviceBillingMethod', {
-                defaultValue: 'Billing method for services',
-              })}
-            </Label>
-            <CustomSelect
-              id="qbo-item-import-service-billing"
-              value={serviceBillingMethod}
-              onValueChange={(value) => setServiceBillingMethod(value as BillingMethod)}
-              options={billingMethodOptions}
-            />
-          </div>
-
-          <div className="space-y-1">
-            <Label htmlFor="qbo-item-import-product-billing">
-              {t('integrations.qbo.itemImport.defaults.productBillingMethod', {
-                defaultValue: 'Billing method for products',
-              })}
-            </Label>
-            <CustomSelect
-              id="qbo-item-import-product-billing"
-              value={productBillingMethod}
-              onValueChange={(value) => setProductBillingMethod(value as BillingMethod)}
-              options={billingMethodOptions}
-            />
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Switch
-            id="qbo-item-import-include-inactive"
-            checked={includeInactive}
-            onCheckedChange={setIncludeInactive}
-          />
-          <Label htmlFor="qbo-item-import-include-inactive">
-            {t('integrations.qbo.itemImport.defaults.includeInactive', {
-              defaultValue: 'Include inactive QuickBooks items (imported as inactive)',
+      <SettingsPart title={t('integrations.qbo.itemImport.defaults.title', { defaultValue: 'Defaults for imported items' })}>
+        <SettingsField
+          label={t('integrations.qbo.itemImport.defaults.serviceType', { defaultValue: 'Service type (required)' })}
+          htmlFor="qbo-item-import-service-type"
+        >
+          <CustomSelect
+            id="qbo-item-import-service-type"
+            value={serviceTypeId}
+            onValueChange={setServiceTypeId}
+            placeholder={t('integrations.qbo.itemImport.defaults.serviceTypePlaceholder', {
+              defaultValue: 'Select a service type…',
             })}
-          </Label>
-        </div>
+            options={serviceTypes.map((type) => ({ value: type.id, label: type.name }))}
+          />
+        </SettingsField>
+
+        <SettingsField
+          label={t('integrations.qbo.itemImport.defaults.unitOfMeasure', { defaultValue: 'Unit of measure' })}
+          htmlFor="qbo-item-import-uom"
+        >
+          <UnitOfMeasureInput
+            id="qbo-item-import-uom"
+            value={unitOfMeasure}
+            onChange={setUnitOfMeasure}
+            loadCustomUnits={listTenantUnitsOfMeasure}
+            registerCustomUnit={registerTenantUnitOfMeasure}
+          />
+        </SettingsField>
+
+        <SettingsField
+          label={t('integrations.qbo.itemImport.defaults.serviceBillingMethod', {
+            defaultValue: 'Billing method for services',
+          })}
+          htmlFor="qbo-item-import-service-billing"
+        >
+          <CustomSelect
+            id="qbo-item-import-service-billing"
+            value={serviceBillingMethod}
+            onValueChange={(value) => setServiceBillingMethod(value as BillingMethod)}
+            options={billingMethodOptions}
+          />
+        </SettingsField>
+
+        <SettingsField
+          label={t('integrations.qbo.itemImport.defaults.productBillingMethod', {
+            defaultValue: 'Billing method for products',
+          })}
+          htmlFor="qbo-item-import-product-billing"
+        >
+          <CustomSelect
+            id="qbo-item-import-product-billing"
+            value={productBillingMethod}
+            onValueChange={(value) => setProductBillingMethod(value as BillingMethod)}
+            options={billingMethodOptions}
+          />
+        </SettingsField>
+
+        <SettingsSwitchField
+          id="qbo-item-import-include-inactive"
+          label={t('integrations.qbo.itemImport.defaults.includeInactive', {
+            defaultValue: 'Include inactive QuickBooks items (imported as inactive)',
+          })}
+          checked={includeInactive}
+          onCheckedChange={setIncludeInactive}
+        />
 
         <Button
           id="qbo-item-import-preview"
@@ -306,7 +308,7 @@ export function QboItemImportStep() {
             })}
           </p>
         )}
-      </div>
+      </SettingsPart>
 
       {previewError && (
         <Alert variant="destructive" id="qbo-item-import-preview-error">

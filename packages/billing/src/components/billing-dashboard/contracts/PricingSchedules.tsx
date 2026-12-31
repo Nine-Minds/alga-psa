@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Card, Box } from '@radix-ui/themes';
+import { BentoTile } from '@alga-psa/ui/components/bento/BentoTile';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, MoreVertical, Calendar, Coins } from 'lucide-react';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { MoreVertical, Calendar, Coins } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -187,25 +188,32 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
 
   const scheduleColumns: ColumnDefinition<IContractPricingSchedule>[] = [
     {
-      title: t('pricingSchedules.list.columns.effectiveDate', { defaultValue: 'Effective Date' }),
+      title: t('pricingSchedules.list.columns.effectiveDate', { defaultValue: 'Effective date' }),
       dataIndex: 'effective_date',
+      kind: 'date',
       render: (value) => toPlainDate(value as string).toLocaleString(locale)
     },
     {
-      title: t('pricingSchedules.list.columns.endDate', { defaultValue: 'End Date' }),
+      title: t('pricingSchedules.list.columns.endDate', { defaultValue: 'End date' }),
       dataIndex: 'end_date',
+      kind: 'date',
+      keep: 3,
       render: (value) => value
         ? toPlainDate(value as string).toLocaleString(locale)
         : t('pricingSchedules.list.values.ongoing', { defaultValue: 'Ongoing' })
     },
     {
-      title: t('pricingSchedules.list.columns.appliesTo', { defaultValue: 'Applies To' }),
+      title: t('pricingSchedules.list.columns.appliesTo', { defaultValue: 'Applies to' }),
       dataIndex: 'contract_line_id',
+      kind: 'text',
+      keep: 2,
       render: (_value, record) => renderTimelineScope(record)
     },
     {
-      title: t('pricingSchedules.list.columns.customRate', { defaultValue: 'Custom Rate' }),
+      title: t('pricingSchedules.list.columns.customRate', { defaultValue: 'Custom rate' }),
       dataIndex: 'custom_rate',
+      kind: 'number',
+      keep: 1,
       render: (value) => value !== undefined && value !== null
         ? formatCustomRate(value as number)
         : (
@@ -217,11 +225,15 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
     {
       title: t('pricingSchedules.list.columns.notes', { defaultValue: 'Notes' }),
       dataIndex: 'notes',
+      kind: 'longText',
+      keep: 4,
       render: (value) => value || <span className="text-muted-foreground">{t('common.notAvailable', { defaultValue: '-' })}</span>
     },
     {
       title: t('pricingSchedules.list.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'schedule_id',
+      kind: 'actions',
+      keep: 'always',
       render: (value, record) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -250,7 +262,7 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
               onClick={(e) => { e.stopPropagation(); handleDelete(value as string); }}
               disabled={isReadOnly}
             >
-              {t('pricingSchedules.list.actions.deleteSchedule', { defaultValue: 'Delete Schedule' })}
+              {t('pricingSchedules.list.actions.deleteSchedule', { defaultValue: 'Delete schedule' })}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -260,131 +272,126 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
 
   return (
     <>
-      <Card size="2">
-        <Box p="4">
-          <div className="flex justify-between items-center mb-4">
-            <h3 className="text-lg font-medium">
-              {t('pricingSchedules.list.title', { defaultValue: 'Pricing Schedules' })}
-            </h3>
-            {isReadOnly ? (
-              <p className="text-sm text-muted-foreground">
-                {t('pricingSchedules.list.readOnlyNotice', {
-                  defaultValue: 'This system-managed default contract is attribution-only. Pricing schedule authoring is disabled.',
-                })}
-              </p>
-            ) : null}
-            <Button
-              id="add-pricing-schedule-button"
-              onClick={handleAddNew}
-              // The dialog's scope picker can only offer the contract's
-              // fixed-fee lines once they are loaded.
-              disabled={isReadOnly || isLoading}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              {t('pricingSchedules.list.actions.addSchedule', { defaultValue: 'Add Schedule' })}
-            </Button>
-          </div>
+      <BentoTile
+        id="contract-pricing-schedules-tile"
+        icon={<Calendar className="h-4 w-4" />}
+        title={t('pricingSchedules.list.title', { defaultValue: 'Pricing schedules' })}
+        subtitle={isReadOnly
+          ? t('pricingSchedules.list.readOnlyNotice', {
+            defaultValue: 'This system-managed default contract is attribution-only. Pricing schedule authoring is disabled.',
+          })
+          : undefined}
+        action={(
+          <CreateButton
+            id="add-pricing-schedule-button"
+            size="xs"
+            onClick={handleAddNew}
+            // The dialog's scope picker can only offer the contract's
+            // fixed-fee lines once they are loaded.
+            disabled={isReadOnly || isLoading}
+            label={t('pricingSchedules.list.actions.addSchedule', { defaultValue: 'Add schedule' })}
+          />
+        )}
+      >
+        {error && (
+          <Alert variant="destructive" className="mb-block">
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
 
-          {error && (
-            <Alert variant="destructive" className="mb-4">
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
+        {isLoading ? (
+          <LoadingIndicator
+            layout="stacked"
+            className="py-10 text-muted-foreground"
+            spinnerProps={{ size: 'md' }}
+            text={t('pricingSchedules.list.loading', { defaultValue: 'Loading pricing schedules' })}
+          />
+        ) : (
+          <>
+            {schedules.length === 0 ? (
+              <div className="text-center py-8">
+                <Calendar className="h-12 w-12 mx-auto mb-head text-muted-foreground" />
+                <p className="text-muted-foreground mb-head">
+                  {t('pricingSchedules.list.empty.noPricingSchedules', { defaultValue: 'No pricing schedules yet' })}
+                </p>
+                <p className="text-sm text-muted-foreground mb-block">
+                  {t('pricingSchedules.list.empty.description', {
+                    defaultValue: 'Add pricing schedules to define time-based rate changes for this contract',
+                  })}
+                </p>
+              </div>
+            ) : (
+              <>
+                {/* Timeline visualization */}
+                <div className="mb-block p-card bg-muted rounded-lg">
+                  <h4 className="text-sm font-medium mb-head flex items-center">
+                    <Calendar className="h-4 w-4 mr-2" />
+                    {t('pricingSchedules.list.timeline.title', { defaultValue: 'Pricing timeline' })}
+                  </h4>
+                  <div className="relative">
+                    {/* Timeline line */}
+                    <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-[rgb(var(--color-border-300))]" style={{ left: '10px' }}></div>
 
-          {isLoading ? (
-            <LoadingIndicator
-              layout="stacked"
-              className="py-10 text-muted-foreground"
-              spinnerProps={{ size: 'md' }}
-              text={t('pricingSchedules.list.loading', { defaultValue: 'Loading pricing schedules' })}
-            />
-          ) : (
-            <>
-              {schedules.length === 0 ? (
-                <div className="text-center py-8">
-                  <Calendar className="h-12 w-12 mx-auto mb-3 text-muted-foreground" />
-                  <p className="text-muted-foreground mb-2">
-                    {t('pricingSchedules.list.empty.noPricingSchedules', { defaultValue: 'No pricing schedules yet' })}
-                  </p>
-                  <p className="text-sm text-muted-foreground mb-4">
-                    {t('pricingSchedules.list.empty.description', {
-                      defaultValue: 'Add pricing schedules to define time-based rate changes for this contract',
-                    })}
-                  </p>
-                </div>
-              ) : (
-                <>
-                  {/* Timeline visualization */}
-                  <div className="mb-6 p-4 bg-muted rounded-lg">
-                    <h4 className="text-sm font-medium mb-3 flex items-center">
-                      <Calendar className="h-4 w-4 mr-2" />
-                      {t('pricingSchedules.list.timeline.title', { defaultValue: 'Pricing Timeline' })}
-                    </h4>
-                    <div className="relative">
-                      {/* Timeline line */}
-                      <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-[rgb(var(--color-border-300))]" style={{ left: '10px' }}></div>
+                    {/* Timeline items */}
+                    <div className="space-y-field">
+                      {schedules.map((schedule, index) => (
+                        <div key={schedule.schedule_id} className="relative pl-8">
+                          {/* Timeline dot */}
+                          <div className="absolute w-5 h-5 rounded-full bg-blue-500 border-4 border-white" style={{ left: '1px', top: '1px' }}></div>
 
-                      {/* Timeline items */}
-                      <div className="space-y-4">
-                        {schedules.map((schedule, index) => (
-                          <div key={schedule.schedule_id} className="relative pl-8 pb-4">
-                            {/* Timeline dot */}
-                            <div className="absolute w-5 h-5 rounded-full bg-blue-500 border-4 border-white" style={{ left: '1px', top: '1px' }}></div>
-
-                            <div className="bg-card p-3 rounded border shadow-sm">
-                              <div className="flex justify-between items-start mb-2">
-                                <div>
-                                  <div className="text-sm font-medium">
-                                    {toPlainDate(schedule.effective_date).toLocaleString(locale)}
-                                    {schedule.end_date && (
-                                      <span className="text-muted-foreground"> → {toPlainDate(schedule.end_date).toLocaleString(locale)}</span>
-                                    )}
-                                    {!schedule.end_date && index === schedules.length - 1 && (
-                                      <span className="text-muted-foreground">
-                                        {' '}
-                                        → {t('pricingSchedules.list.values.ongoing', { defaultValue: 'Ongoing' })}
-                                      </span>
-                                    )}
-                                  </div>
-                                  <div className="text-sm text-muted-foreground mt-1 flex items-center">
-                                    <Coins className="h-3 w-3 mr-1" />
-                                    {schedule.custom_rate !== undefined && schedule.custom_rate !== null
-                                      ? formatCustomRate(schedule.custom_rate)
-                                      : t('pricingSchedules.list.values.defaultRate', { defaultValue: 'Default rate' })}
-                                  </div>
-                                  <div className="text-sm text-muted-foreground mt-1">
-                                    {renderTimelineScope(schedule)}
-                                  </div>
+                          <div className="bg-card p-card rounded border shadow-sm">
+                            <div className="flex justify-between items-start mb-head">
+                              <div>
+                                <div className="text-sm font-medium">
+                                  {toPlainDate(schedule.effective_date).toLocaleString(locale)}
+                                  {schedule.end_date && (
+                                    <span className="text-muted-foreground"> → {toPlainDate(schedule.end_date).toLocaleString(locale)}</span>
+                                  )}
+                                  {!schedule.end_date && index === schedules.length - 1 && (
+                                    <span className="text-muted-foreground">
+                                      {' '}
+                                      → {t('pricingSchedules.list.values.ongoing', { defaultValue: 'Ongoing' })}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-sm text-muted-foreground mt-help flex items-center">
+                                  <Coins className="h-3 w-3 mr-1" />
+                                  {schedule.custom_rate !== undefined && schedule.custom_rate !== null
+                                    ? formatCustomRate(schedule.custom_rate)
+                                    : t('pricingSchedules.list.values.defaultRate', { defaultValue: 'Default rate' })}
+                                </div>
+                                <div className="text-sm text-muted-foreground mt-help">
+                                  {renderTimelineScope(schedule)}
                                 </div>
                               </div>
-                              {schedule.notes && (
-                                <div className="text-xs text-muted-foreground mt-2">
-                                  {schedule.notes}
-                                </div>
-                              )}
                             </div>
+                            {schedule.notes && (
+                              <div className="text-xs text-muted-foreground mt-head">
+                                {schedule.notes}
+                              </div>
+                            )}
                           </div>
-                        ))}
-                      </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
+                </div>
 
-                  {/* Data table */}
-                  <DataTable
-                    id="pricing-schedules-table"
-                    data={schedules}
-                    columns={scheduleColumns}
-                    pagination={false}
-                    onRowClick={handleEdit}
-                    rowClassName={() => (isReadOnly ? '' : 'cursor-pointer')}
-                  />
-                </>
-              )}
-            </>
-          )}
-        </Box>
-      </Card>
+                {/* Data table */}
+                <DataTable
+                  id="pricing-schedules-table"
+                  data={schedules}
+                  columns={scheduleColumns}
+                  pagination={false}
+                  onRowClick={handleEdit}
+                  rowClassName={() => (isReadOnly ? '' : 'cursor-pointer')}
+                />
+              </>
+            )}
+          </>
+        )}
+      </BentoTile>
 
       {showDialog && !isReadOnly && (
           <PricingScheduleDialog

@@ -32,7 +32,7 @@ export function XeroLiveMappingManager({ defaultConnection }: XeroLiveMappingMan
     <AccountingMappingManager
       modules={modules}
       context={context}
-      realmLabel={t('integrations.xero.live.defaultOrganisation', { defaultValue: 'Default Xero Organisation' })}
+      realmLabel={t('integrations.xero.live.defaultOrganisation', { defaultValue: 'Default Xero organisation' })}
       tabStyles={tabStyles}
       defaultTabId="xero-live-service-mappings"
       urlParamKey="xeroMappingTab"

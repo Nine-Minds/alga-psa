@@ -1,6 +1,7 @@
-import { getFieldElementKind } from '@alga-psa/ui/form-fields';
+import { getFieldElementKind, getFieldType } from '@alga-psa/ui/form-fields';
 import {
   describeFormAnswer,
+  readEquipmentNames,
   isFormAnswerMissing,
   type FormAnswerDisplayFormat,
 } from '../../../lib/service-requests/formSchema';
@@ -23,12 +24,12 @@ interface SubmissionAttachmentSnapshot {
 }
 
 export interface SubmissionFieldDisplay {
-  kind: 'missing' | 'text' | 'attachments';
+  kind: 'missing' | 'withheld' | 'text' | 'attachments';
   text?: string;
   attachments?: SubmissionAttachmentSnapshot[];
 }
 
-function getFileUploadFields(fields: SubmissionFieldSnapshot[]): SubmissionFieldSnapshot[] {
+function getFileUploadFields(fields: readonly SubmissionFieldSnapshot[]): SubmissionFieldSnapshot[] {
   return fields.filter(
     (field) => field?.type === 'file-upload' && typeof field?.key === 'string'
   );
@@ -45,8 +46,8 @@ function getFileUploadFields(fields: SubmissionFieldSnapshot[]): SubmissionField
 export function getSubmissionFieldDisplay(
   field: SubmissionFieldSnapshot,
   fields: SubmissionFieldSnapshot[],
-  payload: Record<string, unknown>,
-  attachments: SubmissionAttachmentSnapshot[],
+  payload: Record<string, unknown> | null | undefined,
+  attachments: readonly SubmissionAttachmentSnapshot[] | undefined,
   format: FormAnswerDisplayFormat
 ): SubmissionFieldDisplay {
   const key = typeof field?.key === 'string' ? field.key : null;
@@ -60,6 +61,7 @@ export function getSubmissionFieldDisplay(
   }
 
   if (field.type === 'file-upload') {
+    if (attachments === undefined) return { kind: 'withheld' };
     const directMatches = attachments.filter((attachment) => attachment.field_key === key);
     if (directMatches.length > 0) {
       return {
@@ -84,11 +86,20 @@ export function getSubmissionFieldDisplay(
     return { kind: 'missing' };
   }
 
+  if (payload == null) return { kind: 'withheld' };
   const value = payload[key];
-  // A checkbox always has an answer; every other type is missing when the registry says so.
-  if (field.type !== 'checkbox' && isFormAnswerMissing(field, value)) {
+  // A missing or projected-out checkbox answer is distinct from a stored false.
+  if (!Object.hasOwn(payload, key) || value == null ||
+    (field.type !== 'checkbox' && isFormAnswerMissing(field, value))) {
     return { kind: 'missing' };
   }
 
-  return { kind: 'text', text: describeFormAnswer(field, value, format) };
+  // An omitted label map withholds populated lookups. An authorized empty map
+  // can still use the unresolved label for records that no longer resolve.
+  if (getFieldType(field.type)?.valueIsReference && format.referenceLabels === undefined) {
+    return { kind: 'withheld' };
+  }
+  const text = describeFormAnswer(field, value, { ...format, itemNames: readEquipmentNames(payload) });
+  if (field.type === 'equipment' && text === '') return { kind: 'withheld' };
+  return { kind: 'text', text };
 }

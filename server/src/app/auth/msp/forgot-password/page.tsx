@@ -62,7 +62,7 @@ const MspForgotPassword: React.FC = () => {
           <div className="inline-block align-middle content-center">
             <Image
               src="/images/avatar-purple-background.png"
-              alt={t('forgotPassword.logoAlt', 'AlgaPSA Logo')}
+              alt={t('forgotPassword.logoAlt', 'AlgaPSA logo')}
               width={60}
               height={60}
               className="rounded-full"
@@ -110,7 +110,7 @@ const MspForgotPassword: React.FC = () => {
                 type="submit"
                 className="w-full"
               >
-                {t('forgotPassword.sendResetButton', 'Send Reset Link')}
+                {t('forgotPassword.sendResetButton', 'Send reset link')}
               </Button>
             </Form.Submit>
           </div>

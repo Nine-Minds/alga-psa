@@ -5,11 +5,15 @@ import Drawer from '@alga-psa/ui/components/Drawer';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Badge } from '@alga-psa/ui/components/Badge';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Switch } from '@alga-psa/ui/components/Switch';
-import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import type { SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -48,10 +52,32 @@ export default function AppointmentRequestsPanel({
   const { t } = useTranslation('msp/schedule');
   const { formatDate } = useFormatters();
   const [requests, setRequests] = useState<IAppointmentRequest[]>([]);
-  const [filteredRequests, setFilteredRequests] = useState<IAppointmentRequest[]>([]);
   const [selectedRequest, setSelectedRequest] = useState<IAppointmentRequest | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<string>('pending');
+
+  const list = useListController({
+    id: 'appointment-requests',
+    filters: [
+      selectFilter({
+        key: 'status',
+        name: t('requests.filters.status', { defaultValue: 'Status' }),
+        defaultValue: 'pending',
+        options: [
+          { value: 'all', label: t('requests.filters.statusOptions.all', { defaultValue: 'All' }) },
+          { value: 'pending', label: t('requests.filters.statusOptions.pending', { defaultValue: 'Pending' }) },
+          { value: 'approved', label: t('requests.filters.statusOptions.approved', { defaultValue: 'Approved' }) },
+          { value: 'declined', label: t('requests.filters.statusOptions.declined', { defaultValue: 'Declined' }) },
+          { value: 'cancelled', label: t('requests.filters.statusOptions.cancelled', { defaultValue: 'Cancelled' }) },
+        ],
+      }),
+    ],
+    rows: requests,
+    match: (request, { values: { status } }) => status === 'all' || request.status === status,
+    // The drawer is in here, so the list does not know that it stands in one.
+    address: false,
+  });
+  const { rows: filteredRequests, setFilter } = list;
+  const statusFilter = list.query.values.status;
 
   // Approval form state
   const [assignedTechnicianId, setAssignedTechnicianId] = useState<string>('');
@@ -90,10 +116,6 @@ export default function AppointmentRequestsPanel({
       loadTeamsMeetingCapability();
     }
   }, [isOpen]);
-
-  useEffect(() => {
-    filterRequests();
-  }, [requests, statusFilter]);
 
   const loadRequests = async () => {
     setIsLoading(true);
@@ -152,14 +174,6 @@ export default function AppointmentRequestsPanel({
     }
   };
 
-  const filterRequests = () => {
-    if (statusFilter === 'all') {
-      setFilteredRequests(requests);
-    } else {
-      setFilteredRequests(requests.filter(r => r.status === statusFilter));
-    }
-  };
-
   const handleSelectRequest = (request: IAppointmentRequest) => {
     setSelectedRequest(request);
     setShowDeclineForm(false);
@@ -171,10 +185,7 @@ export default function AppointmentRequestsPanel({
     // in the admin's browser timezone.
     try {
       if (request.requested_date && request.requested_time) {
-        const rawDate = request.requested_date as unknown;
-        const dateStr = rawDate instanceof Date
-          ? rawDate.toISOString().split('T')[0]
-          : typeof rawDate === 'string' ? rawDate.slice(0, 10) : null;
+        const dateStr = request.requested_date;
 
         const timeStr = typeof request.requested_time === 'string'
           ? request.requested_time.slice(0, 5)
@@ -230,13 +241,13 @@ export default function AppointmentRequestsPanel({
         consumedHighlightIdRef.current = highlightedRequestId;
         // Set status filter to show the request (switch to 'all' or the request's status)
         if (requestToHighlight.status !== statusFilter && statusFilter !== 'all') {
-          setStatusFilter('all');
+          setFilter('status', 'all');
         }
         // Use handleSelectRequest to properly initialize all form state
         handleSelectRequest(requestToHighlight);
       }
     }
-  }, [highlightedRequestId, requests, selectedRequest, statusFilter]);
+  }, [highlightedRequestId, requests, selectedRequest, statusFilter, setFilter]);
 
   const handleOpenTicket = async (ticketId: string) => {
     try {
@@ -444,14 +455,6 @@ export default function AppointmentRequestsPanel({
     [technicians]
   );
 
-  const statusOptions: SelectOption[] = [
-    { value: 'all', label: t('requests.filters.statusOptions.all', { defaultValue: 'All' }) },
-    { value: 'pending', label: t('requests.filters.statusOptions.pending', { defaultValue: 'Pending' }) },
-    { value: 'approved', label: t('requests.filters.statusOptions.approved', { defaultValue: 'Approved' }) },
-    { value: 'declined', label: t('requests.filters.statusOptions.declined', { defaultValue: 'Declined' }) },
-    { value: 'cancelled', label: t('requests.filters.statusOptions.cancelled', { defaultValue: 'Cancelled' }) }
-  ];
-
   const getStatusBadgeVariant = (status: string): 'default' | 'primary' | 'secondary' | 'success' | 'warning' | 'error' => {
     switch (status) {
       case 'pending': return 'warning';
@@ -462,19 +465,15 @@ export default function AppointmentRequestsPanel({
     }
   };
 
-  const formatDateTime = (date: unknown, time: unknown, tz?: string | null) => {
+  const formatDateTime = (dateStr: string, time: unknown, tz?: string | null) => {
     try {
-      if (!date || !time) {
+      if (!dateStr || !time) {
         return t('requests.fallbacks.invalidDateTime', { defaultValue: 'Invalid date/time' });
       }
-      // Normalize PG DATE (may be JS Date object) to YYYY-MM-DD string
-      const dateStr = date instanceof Date
-        ? date.toISOString().split('T')[0]
-        : typeof date === 'string' ? date.slice(0, 10) : null;
       // Normalize PG TIME to HH:MM string
       const timeStr = typeof time === 'string' ? time.slice(0, 5) : null;
 
-      if (!dateStr || !timeStr) return t('requests.fallbacks.invalidDateTime', { defaultValue: 'Invalid date/time' });
+      if (!timeStr) return t('requests.fallbacks.invalidDateTime', { defaultValue: 'Invalid date/time' });
 
       // Treat requested_date/requested_time as naive local in requester_timezone.
       // Fallback 'UTC' keeps legacy rows (stored without tz) rendering as before.
@@ -503,7 +502,7 @@ export default function AppointmentRequestsPanel({
           <>
             {/* List View */}
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-2xl font-bold">{t('requests.list.title', { defaultValue: 'Appointment Requests' })}</h2>
+              <h2 className="text-2xl font-bold">{t('requests.list.title', { defaultValue: 'Appointment requests' })}</h2>
               <Badge variant="primary">
                 {filteredRequests.length}{' '}
                 {statusFilter === 'all'
@@ -515,15 +514,7 @@ export default function AppointmentRequestsPanel({
             </div>
 
             {/* Filters */}
-            <div className="mb-4">
-              <CustomSelect
-                id="status-filter"
-                options={statusOptions}
-                value={statusFilter}
-                onValueChange={setStatusFilter}
-                label={t('requests.filters.statusLabel', { defaultValue: 'Filter by Status' })}
-              />
-            </div>
+            <ListFilterToolbar controller={list} className="mb-block" />
 
             {/* Request List */}
             <div className="flex-1 overflow-y-auto space-y-2">
@@ -552,7 +543,7 @@ export default function AppointmentRequestsPanel({
                             {request.is_authenticated
                               ? (request as any).client_company_name
                               : request.company_name || t('requests.list.fallbacks.publicRequest', {
-                                  defaultValue: 'Public Request',
+                                  defaultValue: 'Public request',
                                 })}
                           </div>
                           {(request as any).contact_name && (
@@ -613,22 +604,19 @@ export default function AppointmentRequestsPanel({
         ) : (
           <>
             {/* Detail View */}
-            <div className="mb-4">
-              <Button
+            <div className="mb-4 flex items-center gap-3">
+              <BackNav
                 id="back-to-list"
-                variant="ghost"
-                onClick={() => setSelectedRequest(null)}
-                className="mb-2"
-              >
-                {t('requests.detail.back', { defaultValue: '← Back to List' })}
-              </Button>
-              <h2 className="text-2xl font-bold">{t('requests.detail.title', { defaultValue: 'Request Details' })}</h2>
+                onBack={() => setSelectedRequest(null)}
+                backTo="appointmentRequests"
+              />
+              <h2 className="text-2xl font-bold">{t('requests.detail.title', { defaultValue: 'Request details' })}</h2>
             </div>
 
             <div className="flex-1 overflow-y-auto">
               <Card>
             <CardHeader>
-              <CardTitle>{t('requests.detail.section.requestInformation', { defaultValue: 'Request Information' })}</CardTitle>
+              <CardTitle>{t('requests.detail.section.requestInformation', { defaultValue: 'Request information' })}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               {/* Request Information */}
@@ -642,7 +630,7 @@ export default function AppointmentRequestsPanel({
                   <div>
                     {selectedRequest.is_authenticated
                       ? (selectedRequest as any).client_company_name
-                      : selectedRequest.company_name || t('requests.list.fallbacks.publicRequest', { defaultValue: 'Public Request' })}
+                      : selectedRequest.company_name || t('requests.list.fallbacks.publicRequest', { defaultValue: 'Public request' })}
                   </div>
                 </div>
                 {!selectedRequest.is_authenticated && selectedRequest.requester_name && (
@@ -686,7 +674,7 @@ export default function AppointmentRequestsPanel({
                   <div>{(selectedRequest as any).service_name}</div>
                 </div>
                 <div>
-                  <div className="font-semibold text-gray-700">{t('requests.detail.labels.requestedTime', { defaultValue: 'Requested Time' })}</div>
+                  <div className="font-semibold text-gray-700">{t('requests.detail.labels.requestedTime', { defaultValue: 'Requested time' })}</div>
                   <div>{formatDateTime(selectedRequest.requested_date, selectedRequest.requested_time, selectedRequest.requester_timezone)}</div>
                 </div>
                 <div>
@@ -701,7 +689,7 @@ export default function AppointmentRequestsPanel({
                 </div>
                 {selectedRequest.ticket_id && (
                   <div className="col-span-2">
-                    <div className="font-semibold text-gray-700 mb-1">{t('requests.detail.labels.linkedTicket', { defaultValue: 'Linked Ticket' })}</div>
+                    <div className="font-semibold text-gray-700 mb-1">{t('requests.detail.labels.linkedTicket', { defaultValue: 'Linked ticket' })}</div>
                     <div className="flex items-center">
                       <Ticket className="h-4 w-4 mr-2 text-blue-600" />
                       <button
@@ -719,7 +707,7 @@ export default function AppointmentRequestsPanel({
                 {selectedRequest.online_meeting_url && (
                   <div className="col-span-2">
                     <div className="font-semibold text-gray-700 mb-2">
-                      {t('requests.detail.labels.teamsMeeting', { defaultValue: 'Teams Meeting' })}
+                      {t('requests.detail.labels.teamsMeeting', { defaultValue: 'Teams meeting' })}
                     </div>
                     <div className="flex flex-wrap items-center gap-3">
                       <Button
@@ -729,7 +717,7 @@ export default function AppointmentRequestsPanel({
                         onClick={() => window.open(selectedRequest.online_meeting_url!, '_blank', 'noopener,noreferrer')}
                       >
                         <ExternalLink className="h-4 w-4 mr-2" />
-                        {t('requests.detail.actions.joinTeamsMeeting', { defaultValue: 'Join Teams Meeting' })}
+                        {t('requests.detail.actions.joinTeamsMeeting', { defaultValue: 'Join Teams meeting' })}
                       </Button>
                       <a
                         href={selectedRequest.online_meeting_url}
@@ -748,7 +736,7 @@ export default function AppointmentRequestsPanel({
                   teamsMeetingCapability?.available && (
                   <div className="col-span-2">
                     <div className="font-semibold text-gray-700 mb-2">
-                      {t('requests.detail.labels.teamsMeeting', { defaultValue: 'Teams Meeting' })}
+                      {t('requests.detail.labels.teamsMeeting', { defaultValue: 'Teams meeting' })}
                     </div>
                     <div className="flex flex-wrap items-center gap-3">
                       <Button
@@ -804,7 +792,7 @@ export default function AppointmentRequestsPanel({
                   ) : (
                     <div className="space-y-4">
                       <div>
-                        <Label>{t('requests.reschedule.fields.newDateTime', { defaultValue: 'New Date & Time' })}</Label>
+                        <Label>{t('requests.reschedule.fields.newDateTime', { defaultValue: 'New date & time' })}</Label>
                         <DateTimePicker
                           id="reschedule-datetime"
                           value={rescheduleDateTime || undefined}
@@ -841,12 +829,12 @@ export default function AppointmentRequestsPanel({
                 <>
                   {!showDeclineForm ? (
                     <div className="space-y-4 border-t pt-4">
-                      <h3 className="font-semibold text-lg">{t('requests.approval.title', { defaultValue: 'Approval Details' })}</h3>
+                      <h3 className="font-semibold text-lg">{t('requests.approval.title', { defaultValue: 'Approval details' })}</h3>
 
                       <div>
                         <UserPicker
                           id="assign-technician"
-                          label={t('requests.approval.fields.assignedTechnician', { defaultValue: 'Assign Technician *' })}
+                          label={t('requests.approval.fields.assignedTechnician', { defaultValue: 'Assign technician *' })}
                           users={technicians}
                           value={assignedTechnicianId}
                           onValueChange={setAssignedTechnicianId}
@@ -858,7 +846,7 @@ export default function AppointmentRequestsPanel({
                       </div>
 
                       <div>
-                        <Label>{t('requests.approval.fields.finalDateTime', { defaultValue: 'Final Date & Time' })}</Label>
+                        <Label>{t('requests.approval.fields.finalDateTime', { defaultValue: 'Final date & time' })}</Label>
                         <DateTimePicker
                           id="final-datetime"
                           value={finalDateTime || undefined}
@@ -867,7 +855,7 @@ export default function AppointmentRequestsPanel({
                       </div>
 
                       <div>
-                        <Label htmlFor="internal-notes">{t('requests.approval.fields.internalNotes', { defaultValue: 'Internal Notes (Optional)' })}</Label>
+                        <Label htmlFor="internal-notes">{t('requests.approval.fields.internalNotes', { defaultValue: 'Internal notes (optional)' })}</Label>
                         <TextArea
                           id="internal-notes"
                           value={internalNotes}
@@ -892,7 +880,7 @@ export default function AppointmentRequestsPanel({
 
                       {!selectedRequest.ticket_id && (
                         <div>
-                          <Label htmlFor="linked-ticket">{t('requests.approval.fields.linkedTicket', { defaultValue: 'Link to Ticket (Optional)' })}</Label>
+                          <Label htmlFor="linked-ticket">{t('requests.approval.fields.linkedTicket', { defaultValue: 'Link to ticket (optional)' })}</Label>
                           <Input
                             id="linked-ticket"
                             value={linkedTicketId}
@@ -965,10 +953,10 @@ export default function AppointmentRequestsPanel({
                     </div>
                   ) : (
                     <div className="space-y-4 border-t pt-4">
-                      <h3 className="font-semibold text-lg">{t('requests.decline.title', { defaultValue: 'Decline Request' })}</h3>
+                      <h3 className="font-semibold text-lg">{t('requests.decline.title', { defaultValue: 'Decline request' })}</h3>
 
                       <div>
-                        <Label htmlFor="decline-reason">{t('requests.decline.fields.reason', { defaultValue: 'Reason for Declining *' })}</Label>
+                        <Label htmlFor="decline-reason">{t('requests.decline.fields.reason', { defaultValue: 'Reason for declining *' })}</Label>
                         <TextArea
                           id="decline-reason"
                           value={declineReason}
@@ -986,7 +974,7 @@ export default function AppointmentRequestsPanel({
                           className="flex-1"
                         >
                           <X className="h-4 w-4 mr-2" />
-                          {t('requests.decline.actions.confirm', { defaultValue: 'Confirm Decline' })}
+                          {t('requests.decline.actions.confirm', { defaultValue: 'Confirm decline' })}
                         </Button>
                         <Button
                           id="cancel-decline"

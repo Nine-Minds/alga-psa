@@ -149,10 +149,10 @@ describe('KBArticleEditor', () => {
     // Check metadata sidebar elements
     expect(screen.getByText('Metadata')).toBeInTheDocument();
     expect(screen.getByText('Title')).toBeInTheDocument();
-    expect(screen.getByText('URL Slug')).toBeInTheDocument();
-    expect(screen.getByText('Article Type')).toBeInTheDocument();
+    expect(screen.getByText('URL slug')).toBeInTheDocument();
+    expect(screen.getByText('Article type')).toBeInTheDocument();
     expect(screen.getByText('Audience')).toBeInTheDocument();
-    expect(screen.getByText('Review Cycle')).toBeInTheDocument();
+    expect(screen.getByText('Review cycle')).toBeInTheDocument();
   });
 
   it('renders statistics card with view and feedback counts', async () => {
@@ -228,9 +228,8 @@ describe('KBArticleEditor', () => {
       />
     );
 
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: '' })).toBeInTheDocument();
-    });
+    fireEvent.click(await screen.findByRole('button', { name: 'backTo.knowledgeBase' }));
+    expect(onBack).toHaveBeenCalledTimes(1);
   });
 
   // A refused write comes back as a value, not a throw. A co-managed seat technician may read a client
@@ -242,7 +241,7 @@ describe('KBArticleEditor', () => {
     vi.mocked(toast.error).mockClear();
 
     render(<KBArticleEditor articleId="article-1" userId="user-1" />);
-    const submit = await screen.findByText('Submit for Review');
+    const submit = await screen.findByText('Submit for review');
     fireEvent.click(submit);
 
     await waitFor(() => {
@@ -268,10 +267,10 @@ describe('KBArticleEditor', () => {
     ]} />);
     const select = document.getElementById('kb-editor-category')!;
     expect(select).toHaveTextContent(label);
-    expect(screen.getByRole('button', { name: 'Save Metadata' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save metadata' })).toBeDisabled();
     expect(updateArticle).not.toHaveBeenCalled();
     fireEvent.change(screen.getByDisplayValue('Test Article'), { target: { value: 'Updated title' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Save Metadata' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save metadata' }));
     await waitFor(() => expect(updateArticle).toHaveBeenCalledWith('article-1', { title: 'Updated title' }));
   });
 
@@ -286,7 +285,7 @@ describe('KBArticleEditor', () => {
     await userEvent.click(document.getElementById('kb-editor-category')!);
     expect(screen.getAllByRole('option', { name: 'Hardware', exact: true })).toHaveLength(1);
     await userEvent.click(screen.getByRole('option', { name: 'Custom', exact: true }));
-    await userEvent.click(screen.getByRole('button', { name: 'Save Metadata' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save metadata' }));
     await waitFor(() => expect(updateArticle).toHaveBeenCalledWith('article-1', { categoryId: 'custom' }));
   });
 });

@@ -1,6 +1,7 @@
 'use client';
 
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
+import { ListPage } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 /**
@@ -49,9 +50,9 @@ export function DocumentSkeletonCard({ id }: { id: string }): React.JSX.Element 
         {/* Action buttons skeleton */}
         <div className="mt-4 pt-3 flex flex-col space-y-1.5 items-end border-t border-[rgb(var(--color-border-100))]">
           {/* Download button skeleton */}
-          <div className="h-8 skeleton-fill rounded-md w-24 animate-pulse"></div>
+          <div className="h-control skeleton-fill rounded-md w-24 animate-pulse"></div>
           {/* Delete button skeleton */}
-          <div className="h-8 skeleton-fill rounded-md w-20 animate-pulse"></div>
+          <div className="h-control skeleton-fill rounded-md w-20 animate-pulse"></div>
         </div>
       </div>
     </ReflectionContainer>
@@ -88,64 +89,64 @@ export function DocumentsGridSkeleton({
  */
 export default function DocumentsPageSkeleton(): React.JSX.Element {
   return (
-    <div className="p-6">
+    <ListPage>
       {/* Skeleton for page header */}
-      <div className="mb-6">
-        <div className="h-8 w-48 skeleton-fill rounded-md animate-pulse"></div>
+      <div className="mb-page-head flex h-control items-center">
+        <div className="h-6 w-48 skeleton-fill rounded-md animate-pulse"></div>
       </div>
       
-      <div className="flex gap-6">
+      <div className="flex gap-block">
         {/* Skeleton for filters sidebar */}
         <div className="w-80">
-          <div className="bg-[rgb(var(--color-card))] rounded-lg border border-[rgb(var(--color-border-200))] card-elevated p-4">
-            <div className="space-y-4">
+          <div className="bg-[rgb(var(--color-card))] rounded-lg border border-[rgb(var(--color-border-200))] card-elevated p-card">
+            <div className="space-y-block">
               {/* Search input skeleton */}
               <div>
-                <div className="h-5 w-32 skeleton-fill rounded-md animate-pulse mb-2"></div>
-                <div className="h-10 w-full skeleton-fill rounded-md animate-pulse"></div>
+                <div className="h-5 w-32 skeleton-fill rounded-md animate-pulse mb-label"></div>
+                <div className="h-control w-full skeleton-fill rounded-md animate-pulse"></div>
               </div>
               
               {/* Document type filter skeleton */}
               <div>
-                <div className="h-5 w-32 skeleton-fill rounded-md animate-pulse mb-2"></div>
-                <div className="h-10 w-full skeleton-fill rounded-md animate-pulse"></div>
+                <div className="h-5 w-32 skeleton-fill rounded-md animate-pulse mb-label"></div>
+                <div className="h-control w-full skeleton-fill rounded-md animate-pulse"></div>
               </div>
               
               {/* Entity type filter skeleton */}
               <div>
-                <div className="h-5 w-40 skeleton-fill rounded-md animate-pulse mb-2"></div>
-                <div className="h-10 w-full skeleton-fill rounded-md animate-pulse"></div>
+                <div className="h-5 w-40 skeleton-fill rounded-md animate-pulse mb-label"></div>
+                <div className="h-control w-full skeleton-fill rounded-md animate-pulse"></div>
               </div>
               
               {/* User filter skeleton */}
               <div>
-                <div className="h-5 w-28 skeleton-fill rounded-md animate-pulse mb-2"></div>
-                <div className="h-10 w-full skeleton-fill rounded-md animate-pulse"></div>
+                <div className="h-5 w-28 skeleton-fill rounded-md animate-pulse mb-label"></div>
+                <div className="h-control w-full skeleton-fill rounded-md animate-pulse"></div>
               </div>
               
               {/* Date filter skeletons */}
               <div>
-                <div className="h-5 w-36 skeleton-fill rounded-md animate-pulse mb-2"></div>
-                <div className="h-10 w-full skeleton-fill rounded-md animate-pulse"></div>
+                <div className="h-5 w-36 skeleton-fill rounded-md animate-pulse mb-label"></div>
+                <div className="h-control w-full skeleton-fill rounded-md animate-pulse"></div>
               </div>
               
               <div>
-                <div className="h-5 w-36 skeleton-fill rounded-md animate-pulse mb-2"></div>
-                <div className="h-10 w-full skeleton-fill rounded-md animate-pulse"></div>
+                <div className="h-5 w-36 skeleton-fill rounded-md animate-pulse mb-label"></div>
+                <div className="h-control w-full skeleton-fill rounded-md animate-pulse"></div>
               </div>
               
               {/* Sort filter skeleton */}
               <div>
-                <div className="h-5 w-20 skeleton-fill rounded-md animate-pulse mb-2"></div>
-                <div className="flex items-center space-x-2">
-                  <div className="h-10 flex-1 skeleton-fill rounded-md animate-pulse"></div>
-                  <div className="h-10 w-10 skeleton-fill rounded-md animate-pulse"></div>
+                <div className="h-5 w-20 skeleton-fill rounded-md animate-pulse mb-label"></div>
+                <div className="flex items-center gap-toolbar">
+                  <div className="h-control flex-1 skeleton-fill rounded-md animate-pulse"></div>
+                  <div className="h-control w-control skeleton-fill rounded-md animate-pulse"></div>
                 </div>
               </div>
               
               {/* Clear filters button skeleton */}
-              <div className="pt-4">
-                <div className="h-10 w-full skeleton-fill rounded-md animate-pulse"></div>
+              <div className="pt-label">
+                <div className="h-control w-full skeleton-fill rounded-md animate-pulse"></div>
               </div>
             </div>
           </div>
@@ -153,11 +154,11 @@ export default function DocumentsPageSkeleton(): React.JSX.Element {
         
         {/* Skeleton for documents content */}
         <div className="flex-1">
-          <div className="bg-[rgb(var(--color-card))] rounded-lg border border-[rgb(var(--color-border-200))] card-elevated p-4">
+          <div className="bg-[rgb(var(--color-card))] rounded-lg border border-[rgb(var(--color-border-200))] card-elevated p-card">
             <DocumentsGridSkeleton />
           </div>
         </div>
       </div>
-    </div>
+    </ListPage>
   );
 }

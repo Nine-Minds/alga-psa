@@ -73,21 +73,28 @@ const TicketEmailNotifications: React.FC<TicketEmailNotificationsProps> = ({
       {
         title: t('emailNotifications.time', 'Time'),
         dataIndex: 'sent_at',
+        kind: 'date',
         render: (value) => formatSentAt(value, i18n.language || 'en'),
       },
       {
         title: t('emailNotifications.recipient', 'Recipient'),
         dataIndex: 'recipient',
+        kind: 'text',
+        keep: 1,
         render: (value) => String(value || '—'),
       },
       {
         title: t('emailNotifications.subject', 'Subject'),
         dataIndex: 'subject',
+        kind: 'longText',
+        keep: 3,
         render: (value) => String(value || '—'),
       },
       {
         title: t('emailNotifications.status', 'Status'),
         dataIndex: 'status',
+        kind: 'status',
+        keep: 2,
         render: (value) => {
           const v = String(value || '').toLowerCase();
           const isFailed = v === 'failed';
@@ -104,6 +111,8 @@ const TicketEmailNotifications: React.FC<TicketEmailNotificationsProps> = ({
       {
         title: t('emailNotifications.error', 'Error'),
         dataIndex: 'error_message',
+        kind: 'longText',
+        keep: 4,
         render: (value, record) => {
           if (record.status !== 'failed') return '—';
           return String(value || t('emailNotifications.unknownError', 'Unknown error'));
@@ -137,7 +146,7 @@ const TicketEmailNotifications: React.FC<TicketEmailNotificationsProps> = ({
   );
 
   return (
-    <ReflectionContainer id={id} label={t('emailNotifications.title', 'Email Notifications')}>
+    <ReflectionContainer id={id} label={t('emailNotifications.title', 'Email notifications')}>
       {variant === 'flat' ? (
         <div className="space-y-4">{content}</div>
       ) : (
@@ -145,7 +154,7 @@ const TicketEmailNotifications: React.FC<TicketEmailNotificationsProps> = ({
           id={id}
           collapsible
           defaultExpanded={false}
-          title={t('emailNotifications.title', 'Email Notifications')}
+          title={t('emailNotifications.title', 'Email notifications')}
           headerIcon={<Mail className="w-5 h-5" />}
           count={logs.length}
         >

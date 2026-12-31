@@ -60,9 +60,9 @@ describe('ContractLineDetailsDialog recurring timing metadata', () => {
       />
     );
 
-    expect(screen.getByText('Cadence Owner')).toBeInTheDocument();
+    expect(screen.getByText('Cadence owner')).toBeInTheDocument();
     expect(screen.getByText('Contract anniversary')).toBeInTheDocument();
-    expect(screen.getByText('Billing Timing')).toBeInTheDocument();
+    expect(screen.getByText('Billing timing')).toBeInTheDocument();
     expect(screen.getByText('Arrears')).toBeInTheDocument();
     expect(
       screen.getByText('Recurring service periods follow the contract anniversary cadence for this line.')

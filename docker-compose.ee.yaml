@@ -221,6 +221,11 @@ services:
         source: ./ee/server/migrations
         target: /app/server/migrations-ee
         read_only: true
+      # Enterprise permission catalog entries, read by the merged migrations and seeds.
+      - type: bind
+        source: ./ee/server/permission-catalog
+        target: /app/ee/server/permission-catalog
+        read_only: true
       - type: bind
         source: ./server/seeds
         target: /app/server/seeds-ce

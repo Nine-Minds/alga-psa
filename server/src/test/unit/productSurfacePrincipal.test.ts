@@ -61,6 +61,7 @@ describe('product surface registry resolves per principal (S12 F029)', () => {
       ['recurring tickets', '/msp/tickets/recurring'],
       ['project templates', '/msp/projects/templates'],
       ['asset custody', '/msp/assets/custody'],
+      ['the asset checkout ledger', '/msp/assets/checkouts'],
       ['a route no rule names', '/msp/some/route/added/later'],
       ['a prefix that merely starts like an operational one', '/msp/ticketsfoo'],
       ['the client portal', '/client-portal/tickets'],

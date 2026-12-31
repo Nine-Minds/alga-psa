@@ -2,7 +2,9 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -408,8 +410,7 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
   };
 
   const stale = boundaryRevision !== null;
-  const isProtected =
-    effective?.protectedLifecycle === 'billed' || effective?.protectedLifecycle === 'locked';
+  const isProtected = Boolean(effective?.periodProtected);
   const currentResolvedRateCents =
     effective?.resolvedUnitRateCents ?? effective?.unitRateCents ?? null;
   // A catalog selection must preview the catalog price for the selected
@@ -592,15 +593,14 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
           <Label htmlFor={`recurring-quantity-${configId}`} className="text-xs uppercase tracking-wide text-muted-foreground">
             {t('contractLines.services.recurringUnits', { defaultValue: 'Recurring seats/units' })}
           </Label>
-          <Input
+          <NumericInput
             id={`recurring-quantity-${configId}`}
-            type="number"
-            min="0"
-            step="1"
-            value={quantityInput}
             disabled={disabled || saving}
-            onChange={(event) => setQuantityInput(event.target.value)}
             className="mt-1"
+            maxDecimals={0}
+            min={0}
+            value={textToNumber(quantityInput)}
+            onChange={(value) => setQuantityInput(numberToText(value))}
           />
           {Number(quantityInput) === 0 && (
             <p className="mt-1 text-xs text-[rgb(var(--color-text-600))]">
@@ -640,20 +640,19 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
 
         <div>
           <Label htmlFor={`recurring-rate-${configId}`} className="text-xs uppercase tracking-wide text-muted-foreground">
-            {t('contractLines.services.unitRate', { defaultValue: 'Unit Rate' })}
+            {t('contractLines.services.unitRate', { defaultValue: 'Unit rate' })}
           </Label>
-          <Input
+          <CurrencyInput
             id={`recurring-rate-${configId}`}
-            type="number"
-            min="0"
-            step="0.01"
-            value={pricePolicy === 'override' ? rateInput : ''}
             disabled={disabled || saving || pricePolicy !== 'override'}
             placeholder={pricePolicy === 'catalog'
               ? t('contractLines.recurringSchedule.inherited', { defaultValue: 'Inherited from catalog' })
-              : '0.00'}
-            onChange={(event) => setRateInput(event.target.value)}
+              : undefined}
             className="mt-1"
+            currencyCode={currencyCode}
+            min={0}
+            value={pricePolicy === 'override' ? textToNumber(rateInput) : undefined}
+            onChange={(rate) => setRateInput(numberToText(rate))}
           />
         </div>
       </div>

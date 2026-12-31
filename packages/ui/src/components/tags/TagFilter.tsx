@@ -57,9 +57,9 @@ export function TagFilter({
         if (open) onOpen?.();
       }} modal={modal}>
       <Popover.Trigger asChild>
-        <Button id={`${id}-trigger`} variant="outline" className={`h-9 gap-2 whitespace-nowrap ${triggerClassName}`}>
-          <TagIcon className="h-4 w-4" />
-          <span>
+        <Button id={`${id}-trigger`} variant="outline" className={`gap-2 whitespace-nowrap ${triggerClassName}`}>
+          <TagIcon className="h-4 w-4 shrink-0" />
+          <span className="min-w-0 truncate">
             {selectedTags.length > 0
               ? selectedLabel ?? t('tagFilter.selectedCount', { count: selectedTags.length, defaultValue: '{{count}} selected' })
               : triggerLabel ?? t('tagFilter.filter', { defaultValue: 'Filter' })}

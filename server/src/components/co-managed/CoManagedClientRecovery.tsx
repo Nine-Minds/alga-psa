@@ -32,13 +32,13 @@ export default function CoManagedClientRecovery({ operationId, state, canRetry, 
     try {
       const result = await action();
       if ('rejected' in result) setError(failure);
-      else if (!result.enqueued) setError(t('coManaged.provisioning.workerUnavailable', { defaultValue: 'The provisioning worker is unavailable. Try again.' }));
+      else if (!result.enqueued) setError(t('coManaged.provisioning.workerUnavailable', { defaultValue: 'Seats are reserved, but the provisioning worker could not be reached. Retry this workspace when the worker is available.' }));
       await onChanged();
     } catch { setError(failure); }
     finally { setBusy(false); }
   };
   const retry = () => run(() => retryCoManagedProvisioningAction(operationId),
-    t('coManaged.provisioning.retryError', { defaultValue: 'Could not recover this setup. Try again.' }));
+    t('coManaged.provisioning.retryError', { defaultValue: 'Unable to retry this operation. Refresh to check its current status.' }));
   const cancel = async () => {
     await run(() => cancelCoManagedProvisioningAction(operationId), t('coManaged.provisioning.cancelError',
       { defaultValue: 'Setup could not be cancelled. Refresh to check whether the customer has already accepted the relationship.' }));
@@ -52,7 +52,7 @@ export default function CoManagedClientRecovery({ operationId, state, canRetry, 
   return (
     <div className="space-y-2">
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-      {deliveryFailed && <p className="text-sm text-[rgb(var(--color-text-500))]">{t('coManaged.provisioning.deliveryFailed', { defaultValue: 'The administrator invitation could not be delivered.' })}</p>}
+      {deliveryFailed && <p className="text-sm text-[rgb(var(--color-text-500))]">{t('coManaged.provisioning.deliveryFailed', { defaultValue: 'Invitation delivery failed; retry to send it.' })}</p>}
       <div className="flex flex-wrap gap-2">
         {canRetry && !awaitingCustomer && (
           <Button id={`${idPrefix}-retry`} variant="outline" size="sm" disabled={busy}

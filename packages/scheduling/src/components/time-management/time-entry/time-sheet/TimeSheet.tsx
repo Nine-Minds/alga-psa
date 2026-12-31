@@ -997,7 +997,7 @@ export function TimeSheet({
     } as const;
 
     return (
-        <ReflectionContainer id="timesheet-main" label={t('timeSheet.reflectionLabel', { defaultValue: 'Time Sheet Management' })}>
+        <ReflectionContainer id="timesheet-main" label={t('timeSheet.reflectionLabel', { defaultValue: 'Time sheet management' })}>
             <div className="h-full overflow-y-auto" {...timeSheetAutomationProps}>
                 {delegatedEditingBlocked && (
                     <Alert variant="warning" className="mb-4">

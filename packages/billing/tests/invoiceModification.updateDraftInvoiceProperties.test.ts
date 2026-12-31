@@ -208,17 +208,46 @@ describe('updateDraftInvoiceProperties', () => {
         if (profileId === 'profile-b') {
           return {
             billingProfileId: 'profile-b',
+            term: { id: 'net_15', name: 'Net 15', rule: { kind: 'days', days: 15 } },
+            source: 'profile',
             dueDate: '2026-05-05',
             paymentMethod: 'credit_card',
           };
         }
         return {
           billingProfileId: 'profile-default',
+          term: { id: 'net_30', name: 'Net 30', rule: { kind: 'days', days: 30 } },
+          source: 'system',
           dueDate: '2026-05-20',
           paymentMethod: 'bank_transfer',
         };
       },
     );
+  });
+
+  it('reports a stale payment term without updating the draft', async () => {
+    const { InvalidPaymentTermError } = await import('@alga-psa/shared/billingClients/paymentTermValidation');
+    const { updateDraftInvoiceProperties } = await import('../src/actions/invoiceModification.ts');
+    resolveInvoiceBillingTermsMock.mockRejectedValueOnce(new InvalidPaymentTermError());
+    await expect(updateDraftInvoiceProperties('invoice-1', {
+      invoiceNumber: 'INV-1001', invoiceDate: '2026-04-20', paymentTermId: 'net_14',
+    })).resolves.toMatchObject({ messageKey: 'msp/invoicing:manualInvoices.errors.INVALID_PAYMENT_TERM' });
+    // The header update precedes term resolution. Rejecting the transaction
+    // rolls it back before the action converts the error for the editor.
+    const { withTransaction } = await import('@alga-psa/db');
+    await expect(vi.mocked(withTransaction).mock.results.at(-1)?.value).rejects.toBeInstanceOf(InvalidPaymentTermError);
+  });
+
+  it('keeps an echoed inherited term and matching date calculated on draft save', async () => {
+    const { updateDraftInvoiceProperties } = await import('../src/actions/invoiceModification.ts');
+    Object.assign(state.invoice!, {
+      payment_term_id: 'net_30', payment_term_source: 'client', payment_term_rule: { kind: 'days', days: 30 },
+    });
+    await updateDraftInvoiceProperties('invoice-1', {
+      invoiceNumber: 'INV-1001', invoiceDate: '2026-04-20', dueDate: '2026-05-20', paymentTermId: 'net_30',
+    });
+    expect(resolveInvoiceBillingTermsMock).not.toHaveBeenCalled();
+    expect(state.updates.at(-1)?.payload).toEqual({ due_date: '2026-05-20', due_date_overridden: false });
   });
 
   it('updates invoice number and dates for draft invoices', async () => {
@@ -352,6 +381,11 @@ describe('updateDraftInvoiceProperties', () => {
         table: 'invoices',
         payload: {
           billing_profile_id: 'profile-b',
+          payment_term_source: 'profile',
+          payment_term_id: 'net_15',
+          payment_term_name: 'Net 15',
+          payment_term_rule: { kind: 'days', days: 15 },
+          due_date_overridden: false,
           due_date: '2026-05-05',
           payment_method: 'credit_card',
         },
@@ -398,7 +432,11 @@ describe('updateDraftInvoiceProperties', () => {
           billing_profile_source: expect.objectContaining({ bindings: ['explicit'] }),
         }),
       },
-      { table: 'invoices', payload: { billing_profile_id: 'profile-b' } },
+      { table: 'invoices', payload: {
+        billing_profile_id: 'profile-b', payment_term_source: 'profile',
+        payment_term_id: 'net_15', payment_term_name: 'Net 15',
+        payment_term_rule: { kind: 'days', days: 15 }, due_date_overridden: true, due_date: null,
+      } },
     ]);
   });
 
@@ -472,6 +510,11 @@ describe('updateDraftInvoiceProperties', () => {
       table: 'invoices',
       payload: {
         billing_profile_id: 'profile-default',
+        payment_term_source: 'system',
+        payment_term_id: 'net_30',
+        payment_term_name: 'Net 30',
+        payment_term_rule: { kind: 'days', days: 30 },
+        due_date_overridden: false,
         due_date: '2026-05-20',
         payment_method: 'bank_transfer',
       },

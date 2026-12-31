@@ -6,7 +6,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/component
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { AlertCircle, Package, Clock, Activity } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Label } from '@alga-psa/ui/components/Label';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -24,7 +26,6 @@ import { useBillingFrequencyOptions } from '@alga-psa/billing/hooks/useBillingEn
 import { useTenant } from '@alga-psa/ui/components/providers/TenantProvider';
 import { resolveBillingCycleAlignmentForCompatibility } from '@alga-psa/shared/billingClients/billingCycleAlignmentCompatibility';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import {
   getErrorMessage,
   isActionMessageError,
@@ -36,6 +37,7 @@ const isReturnedActionError = (value: unknown) =>
 
 interface FixedPresetConfigurationProps {
   presetId: string;
+  back?: React.ReactNode;
   className?: string;
 }
 
@@ -55,10 +57,10 @@ const BILLING_TIMING_OPTIONS = [
 
 export function FixedPresetConfiguration({
   presetId,
+  back,
   className = '',
 }: FixedPresetConfigurationProps) {
   const { t } = useTranslation('msp/contract-lines');
-  const { symbol } = useCurrencyFormat();
   const billingFrequencyOptions = useBillingFrequencyOptions();
   const [plan, setPlan] = useState<IContractLinePreset | null>(null);
   const [services, setServices] = useState<IService[]>([]);
@@ -72,7 +74,6 @@ export function FixedPresetConfiguration({
   const [billingFrequency, setBillingFrequency] = useState<string>('monthly');
   const [billingTiming, setBillingTiming] = useState<'arrears' | 'advance'>('arrears');
   const [baseRate, setBaseRate] = useState<number | undefined>(undefined);
-  const [baseRateInput, setBaseRateInput] = useState<string>('');
   const [enableProration, setEnableProration] = useState<boolean>(false);
   const [billingCycleAlignment, setBillingCycleAlignment] = useState<'start' | 'end' | 'prorated'>('start');
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
@@ -110,9 +111,6 @@ export function FixedPresetConfiguration({
           }
           if (cfg) {
             setBaseRate(cfg.base_rate ?? undefined);
-            if (cfg.base_rate !== undefined && cfg.base_rate !== null) {
-              setBaseRateInput((cfg.base_rate / 100).toFixed(2));
-            }
             setEnableProration(!!cfg.enable_proration);
             setBillingCycleAlignment(
               resolveBillingCycleAlignmentForCompatibility({
@@ -232,16 +230,20 @@ export function FixedPresetConfiguration({
 
   if (error) {
     return (
-      <Alert variant="destructive" className={`m-4 ${className}`}>
-        <AlertCircle className="h-4 w-4" />
-        <AlertDescription>{error}</AlertDescription>
-      </Alert>
+      <div className={`m-4 flex items-start gap-3 ${className}`}>
+        {back}
+        <Alert variant="destructive" className="min-w-0 flex-1">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      </div>
     );
   }
 
   if (!plan) {
       return (
-        <div className="p-4">
+        <div className="flex items-center gap-3 p-4">
+          {back}
           {t('preset.fixed.errors.contractLineNotFoundOrInvalidType', {
             defaultValue: 'Contract line not found or invalid type.',
           })}
@@ -253,12 +255,15 @@ export function FixedPresetConfiguration({
     <div className={`space-y-6 ${className}`}>
       <Card>
         <CardHeader>
-          <CardTitle>
-            {t('preset.fixed.cardTitle', {
-              defaultValue: 'Edit Contract Line Preset: {{name}} (Fixed)',
-              name: plan?.preset_name || '...',
-            })}
-          </CardTitle>
+          <div className="flex items-center gap-3">
+            {back}
+            <CardTitle>
+              {t('preset.fixed.cardTitle', {
+                defaultValue: 'Edit contract line preset: {{name}} (fixed)',
+                name: plan?.preset_name || '...',
+              })}
+            </CardTitle>
+          </div>
         </CardHeader>
         <CardContent className="space-y-6">
           {validationErrors.length > 0 && (
@@ -281,7 +286,7 @@ export function FixedPresetConfiguration({
           <section className="space-y-4">
             <div>
               <h3 className="text-lg font-semibold">
-                {t('preset.fixed.basics.heading', { defaultValue: 'Contract Line Preset Basics' })}
+                {t('preset.fixed.basics.heading', { defaultValue: 'Contract line preset basics' })}
               </h3>
               <p className="text-sm text-muted-foreground">
                 {t('preset.fixed.basics.description', {
@@ -292,7 +297,7 @@ export function FixedPresetConfiguration({
             <div className="space-y-3">
               <div>
                 <Label htmlFor="name">
-                  {t('preset.fixed.basics.nameLabel', { defaultValue: 'Contract Line Preset Name *' })}
+                  {t('preset.fixed.basics.nameLabel', { defaultValue: 'Contract line preset name *' })}
                 </Label>
                 <Input
                   id="name"
@@ -302,14 +307,14 @@ export function FixedPresetConfiguration({
                     markDirty();
                   }}
                   placeholder={t('preset.fixed.basics.namePlaceholder', {
-                    defaultValue: 'e.g. Managed Support - Gold',
+                    defaultValue: 'e.g. Managed support - Gold',
                   })}
                   required
                 />
               </div>
               <div>
                 <Label htmlFor="frequency">
-                  {t('preset.fixed.basics.billingFrequencyLabel', { defaultValue: 'Billing Frequency *' })}
+                  {t('preset.fixed.basics.billingFrequencyLabel', { defaultValue: 'Billing frequency *' })}
                 </Label>
                 <CustomSelect
                   id="frequency"
@@ -330,7 +335,7 @@ export function FixedPresetConfiguration({
           <section className="space-y-4">
             <div>
               <h3 className="text-lg font-semibold">
-                {t('preset.fixed.settings.heading', { defaultValue: 'Fixed Fee Settings' })}
+                {t('preset.fixed.settings.heading', { defaultValue: 'Fixed fee settings' })}
               </h3>
               <p className="text-sm text-muted-foreground">
                 {t('preset.fixed.settings.description', {
@@ -343,39 +348,18 @@ export function FixedPresetConfiguration({
               <div>
                 <Label htmlFor="base-rate">
                   {t('preset.fixed.settings.baseRateLabel', {
-                    defaultValue: 'Recurring Base Rate (Optional)',
+                    defaultValue: 'Recurring base rate (optional)',
                   })}
                 </Label>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">{symbol()}</span>
-                  <Input
-                    id="base-rate"
-                    type="text"
-                    inputMode="decimal"
-                    value={baseRateInput}
-                    onChange={(e) => {
-                      const value = e.target.value.replace(/[^0-9.]/g, '');
-                      const decimalCount = (value.match(/\./g) || []).length;
-                      if (decimalCount <= 1) {
-                        setBaseRateInput(value);
-                        markDirty();
-                      }
-                    }}
-                    onBlur={() => {
-                      if (baseRateInput.trim() === '' || baseRateInput === '.') {
-                        setBaseRateInput('');
-                        setBaseRate(undefined);
-                      } else {
-                        const dollars = parseFloat(baseRateInput) || 0;
-                        const cents = Math.round(dollars * 100);
-                        setBaseRate(cents);
-                        setBaseRateInput((cents / 100).toFixed(2));
-                      }
-                    }}
-                    placeholder={t('common.moneyPlaceholder', { defaultValue: '0.00' })}
-                    className="pl-10"
-                  />
-                </div>
+                <CurrencyInput
+                  id="base-rate"
+                  min={0}
+                  value={baseRate == null ? undefined : baseRate / 100}
+                  onChange={(rate) => {
+                    setBaseRate(rate === undefined ? undefined : Math.round(rate * 100));
+                    markDirty();
+                  }}
+                />
                 <p className="text-xs text-muted-foreground mt-1">
                   {t('preset.fixed.settings.baseRateHelp', {
                     defaultValue:
@@ -387,7 +371,7 @@ export function FixedPresetConfiguration({
                 <div className="flex items-center justify-between">
                   <Label htmlFor="enable-proration" className="font-medium text-[rgb(var(--color-text-800))]">
                     {t('preset.fixed.settings.adjustForPartialPeriodsLabel', {
-                      defaultValue: 'Adjust for Partial Periods',
+                      defaultValue: 'Adjust for partial periods',
                     })}
                   </Label>
                   <Switch
@@ -416,7 +400,7 @@ export function FixedPresetConfiguration({
                   <div>
                     <Label htmlFor="billing-cycle-alignment">
                       {t('preset.fixed.settings.billingCycleAlignmentLabel', {
-                        defaultValue: 'Billing Cycle Alignment',
+                        defaultValue: 'Billing cycle alignment',
                       })}
                     </Label>
                     <CustomSelect
@@ -427,9 +411,9 @@ export function FixedPresetConfiguration({
                         markDirty();
                       }}
                       options={[
-                        { value: 'start', label: t('preset.fixed.settings.billingCycleAlignment.options.start', { defaultValue: 'Start of Billing Cycle' }) },
-                        { value: 'end', label: t('preset.fixed.settings.billingCycleAlignment.options.end', { defaultValue: 'End of Billing Cycle' }) },
-                        { value: 'prorated', label: t('preset.fixed.settings.billingCycleAlignment.options.prorated', { defaultValue: 'Proportional Coverage' }) },
+                        { value: 'start', label: t('preset.fixed.settings.billingCycleAlignment.options.start', { defaultValue: 'Start of billing cycle' }) },
+                        { value: 'end', label: t('preset.fixed.settings.billingCycleAlignment.options.end', { defaultValue: 'End of billing cycle' }) },
+                        { value: 'prorated', label: t('preset.fixed.settings.billingCycleAlignment.options.prorated', { defaultValue: 'Proportional coverage' }) },
                       ]}
                       placeholder={t('preset.fixed.settings.billingCycleAlignmentPlaceholder', {
                         defaultValue: 'Select alignment',
@@ -440,7 +424,7 @@ export function FixedPresetConfiguration({
               </div>
               <div>
                 <Label htmlFor="billing-timing">
-                  {t('preset.fixed.settings.billingTimingLabel', { defaultValue: 'Billing Timing' })}
+                  {t('preset.fixed.settings.billingTimingLabel', { defaultValue: 'Billing timing' })}
                 </Label>
                 <CustomSelect
                   id="billing-timing"
@@ -467,7 +451,15 @@ export function FixedPresetConfiguration({
             </div>
           </section>
 
-          <div className="flex justify-end gap-2 pt-4 border-t">
+          <FormActions
+            id="plan-basics"
+            saveId="save-plan-basics"
+            mode="edit"
+            isSaving={isSaving}
+            saveDisabled={!isDirty}
+            onSave={handleSave}
+            className="pt-4 border-t"
+          >
             <Button
               id="reset-plan-basics"
               variant="outline"
@@ -476,16 +468,7 @@ export function FixedPresetConfiguration({
             >
               {t('common.actions.reset', { defaultValue: 'Reset' })}
             </Button>
-            <Button
-              id="save-plan-basics"
-              onClick={handleSave}
-              disabled={isSaving || !isDirty}
-            >
-              {isSaving
-                ? t('common.actions.saving', { defaultValue: 'Saving...' })
-                : t('common.actions.saveChanges', { defaultValue: 'Save Changes' })}
-            </Button>
-          </div>
+          </FormActions>
         </CardContent>
       </Card>
 
@@ -493,7 +476,7 @@ export function FixedPresetConfiguration({
       <Card>
           <CardHeader>
               <CardTitle>
-                {t('preset.fixed.services.associatedCardTitle', { defaultValue: 'Associated Services' })}
+                {t('preset.fixed.services.associatedCardTitle', { defaultValue: 'Associated services' })}
               </CardTitle>
           </CardHeader>
           <CardContent>

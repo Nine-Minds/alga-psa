@@ -74,7 +74,7 @@ describe('TeamDetails "Not assigned" lead', () => {
     await renderLoaded();
 
     fireEvent.click(screen.getByText('team-lead-picker:clear'));
-    fireEvent.click(await screen.findByText('teams.details.actions.saveChanges'));
+    fireEvent.click(await screen.findByText('actions.saveChanges'));
 
     await waitFor(() => expect(saveTeamChanges).toHaveBeenCalledTimes(1));
     expect(saveTeamChanges).toHaveBeenCalledWith('team-1', { managerId: null, removeUserIds: [], addUserIds: [] });

@@ -22,7 +22,6 @@ const translations: Record<string, string> = {
   'ticketing.externalSystems.actions.edit': 'Edit',
   'ticketing.externalSystems.actions.delete': 'Delete',
   'ticketing.externalSystems.actions.cancel': 'Cancel',
-  'ticketing.externalSystems.actions.save': 'Save',
   'ticketing.externalSystems.fields.label': 'Label',
   'ticketing.externalSystems.fields.key': 'Key',
   'ticketing.externalSystems.fields.urlTemplate': 'URL template',

@@ -771,9 +771,9 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
               disabled={isSubmitDisabled}
             >
               {isSubmitting
-                ? tCommon('actions.saving', { defaultValue: 'Saving...' })
+                ? tCommon('actions.saving')
                 : trigger
-                ? t('settings.triggerForm.actions.save', { defaultValue: 'Save changes' })
+                ? t('common:actions.saveChanges')
                 : t('settings.triggerForm.actions.create', { defaultValue: 'Create trigger' })}
             </Button>
           </div>

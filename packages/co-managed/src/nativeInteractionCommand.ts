@@ -1,3 +1,4 @@
+import { deleteInteractionRow } from '@alga-psa/shared/lib/interactions/deleteInteractionRow';
 import type { Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
 import type { AuthorizationSubject } from '@alga-psa/authorization';
@@ -131,7 +132,7 @@ export async function deleteCoManagedNativeInteraction(db: Knex, tenant: string,
       if (decision.redactedFields.length) throw new CoManagedSharedWorkError();
     }
     await assertUnlinked(trx, tenant, id, true);
-    await owner.table('interactions').where('interaction_id', id).del();
+    await deleteInteractionRow(trx, tenant, id);
     await credential.assertCurrent(); await assertCoManagedOperationalWrite(trx, tenant);
     registerAfterCommit(trx, async () => { await publish({ eventType: 'INTERACTION_DELETED', payload: { tenantId: tenant, interactionId: id, userId: actor.userId } }); }, 'native-interaction-delete');
     return { handled: true as const };

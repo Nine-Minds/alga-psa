@@ -2,10 +2,18 @@ import type { Knex } from 'knex';
 import { countLiveCoManagedSeatArrangementsForClient, countLiveCoManagedWorkspacesForClient } from '@alga-psa/core/config/deletion';
 import { tenantDb, admitOperationalWrite } from '@alga-psa/db';
 import { ensureClientDefaultBillingProfile } from '@alga-psa/shared/billingClients/billingProfiles';
+import { moveInvoiceCopyRecipientsForClientMerge } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
+import {
+  applyClientMergeCadence,
+  planClientMergeCadence,
+  previewClientMergeCadence,
+  type ClientMergeCycleChange,
+} from '@alga-psa/shared/billingClients/billingProfileCadenceSync';
 import { checkOut } from '@alga-psa/shared/models/assetCheckoutModel';
 import {
   CLIENT_OWNED_MOVE_TABLES,
+  clientColumnOf,
   PROFILE_HISTORY_TABLES,
   evaluateMergeGuards,
   planBillingProfileMoves,
@@ -192,6 +200,8 @@ export interface ClientMergePreview {
   counts: Record<string, number>;
   contacts: MergeContactPreview[];
   contracts: MergeContractPreview[];
+  /** Contract lines that bill on another cycle after the merge, at an unchanged rate per period. */
+  billingCycleChanges: ClientMergeCycleChange[];
   visibilityGroupRenames: Array<{ groupId: string; from: string; to: string }>;
   /** Portal users of the source that currently see every billing profile. */
   unrestrictedPortalUserIds: string[];
@@ -300,6 +310,7 @@ async function moveClientOwnedRows(
   movedDefaultProfileId: string | null,
   billingStrategy: ClientMergeBillingStrategy = 'source_profile',
 ): Promise<number> {
+  const clientColumn = clientColumnOf(entry);
   if (entry.editionOptional && !(await tableInstalled(trx, entry.table))) return 0;
 
   // FR-F5: `target_default` deliberately leaves the NULLs alone so they inherit
@@ -309,31 +320,31 @@ async function moveClientOwnedRows(
     // because leaving them NULL would re-attribute them to the parent's default
     // the next time the attribution chain ran.
     await scoped(trx, tenant, entry.table)
-      .where({ client_id: sourceClientId })
+      .where({ [clientColumn]: sourceClientId })
       .whereNull('billing_profile_id')
       .update({ billing_profile_id: movedDefaultProfileId });
   }
 
   if (!entry.conflictKeyColumns) {
     return scoped(trx, tenant, entry.table)
-      .where({ client_id: sourceClientId })
-      .update({ client_id: targetClientId });
+      .where({ [clientColumn]: sourceClientId })
+      .update({ [clientColumn]: targetClientId });
   }
 
   const keyColumns = entry.conflictKeyColumns;
   // With no key columns the client is the whole key, so any row on the target
   // collides with any row on the source; they share the empty key.
-  const selectColumns = keyColumns.length > 0 ? keyColumns : ['client_id'];
+  const selectColumns = keyColumns.length > 0 ? keyColumns : [clientColumn];
   const keyOf = (row: Record<string, unknown>) => keyColumns.map((column) => String(row[column])).join('::');
   const whereRow = (row: Record<string, unknown>) => {
-    const where: Record<string, unknown> = { client_id: sourceClientId };
+    const where: Record<string, unknown> = { [clientColumn]: sourceClientId };
     for (const column of keyColumns) where[column] = row[column];
     return where;
   };
 
   const readKeys = async (clientId: string) =>
     (await scoped(trx, tenant, entry.table)
-      .where({ client_id: clientId })
+      .where({ [clientColumn]: clientId })
       .select(...selectColumns)) as Array<Record<string, unknown>>;
 
   const taken = new Set((await readKeys(targetClientId)).map(keyOf));
@@ -349,7 +360,7 @@ async function moveClientOwnedRows(
       continue;
     }
     taken.add(keyOf(row));
-    moved += await scoped(trx, tenant, entry.table).where(whereRow(row)).update({ client_id: targetClientId });
+    moved += await scoped(trx, tenant, entry.table).where(whereRow(row)).update({ [clientColumn]: targetClientId });
   }
 
   return moved;
@@ -619,8 +630,8 @@ async function readContracts(
 /**
  * Group names are unique per client, so a group moving onto the target can
  * collide with one already there. Colliding groups are renamed rather than
- * dropped: a moved contact still points at its group, and deleting it would
- * make `getClientContactVisibilityContext` throw for that contact.
+ * dropped: the members move with it, and a membership names the group and the
+ * contact but no client, so it holds after both have moved without a write.
  */
 function planVisibilityGroupRenames(
   sourceGroups: Array<{ group_id: string; name: string }>,
@@ -682,6 +693,7 @@ export async function previewClientMerge(
       contacts: [],
       locationsAfterMerge: [],
       contracts: [],
+      billingCycleChanges: [],
       visibilityGroupRenames: [],
       unrestrictedPortalUserIds: [],
       externalMappings: [],
@@ -701,7 +713,7 @@ export async function previewClientMerge(
   for (const entry of CLIENT_OWNED_MOVE_TABLES) {
     counts[entry.label] = entry.editionOptional && !(await tableInstalled(trx, entry.table))
       ? 0
-      : await countRows(trx, tenant, entry.table, { client_id: source.clientId });
+      : await countRows(trx, tenant, entry.table, { [clientColumnOf(entry)]: source.clientId });
   }
   for (const entry of PROFILE_HISTORY_TABLES) {
     counts[entry.label] = entry.editionOptional && !(await tableInstalled(trx, entry.table))
@@ -726,6 +738,9 @@ export async function previewClientMerge(
     .select('name');
 
   const contracts = await readContracts(trx, tenant, source.clientId);
+  const billingCycleChanges = await previewClientMergeCadence(trx, tenant, {
+    sourceClientId: source.clientId, targetClientId: target.clientId,
+  });
   const suggestedCutover = suggestCutoverDate();
 
   const contactIds = contactRows.map((row: any) => row.contact_name_id as string);
@@ -772,11 +787,12 @@ export async function previewClientMerge(
       endDate: contract.endDate,
       billingProfileId: contract.billingProfileId,
       isActive: contract.isActive,
-      // Moving with the original dates changes no billing period, so that is
-      // what is suggested; a cutover is the deliberate choice.
+      // Keeping the original dates is what is suggested; a cutover is the
+      // deliberate choice.
       suggestedChoice: 'original',
       suggestedCutoverDate: suggestedCutover,
     })),
+    billingCycleChanges,
     visibilityGroupRenames: planVisibilityGroupRenames(
       sourceGroups as Array<{ group_id: string; name: string }>,
       (targetGroups as Array<{ name: string }>).map((group) => group.name),
@@ -810,24 +826,33 @@ async function findUnrestrictedPortalUsers(
   return userIds.filter((userId) => !restrictedIds.has(userId));
 }
 
+// Salesbuildr keeps a row for a client it has not linked yet; it holds no link,
+// so it neither moves nor blocks a real link from moving onto the target.
+const UNLINKED_PLACEHOLDER_PREFIX = 'unlinked:';
+const isUnlinkedPlaceholder = (externalId: unknown): boolean =>
+  String(externalId).startsWith(UNLINKED_PLACEHOLDER_PREFIX);
+
 async function readExternalMappings(
   trx: Knex.Transaction,
   tenant: string,
   sourceClientId: string,
   targetClientId: string,
 ): Promise<MergeExternalMappingPreview[]> {
-  const rows = await scoped(trx, tenant, 'tenant_external_entity_mappings')
+  const rows = (await scoped(trx, tenant, 'tenant_external_entity_mappings')
     .where({ alga_entity_id: sourceClientId })
     .whereNull('deleted_at')
-    .select('id', 'integration_type', 'alga_entity_type', 'external_entity_id', 'external_realm_id');
+    .select('id', 'integration_type', 'alga_entity_type', 'external_entity_id', 'external_realm_id'))
+    .filter((row: any) => !isUnlinkedPlaceholder(row.external_entity_id));
   if (rows.length === 0) return [];
 
   const targetRows = await scoped(trx, tenant, 'tenant_external_entity_mappings')
     .where({ alga_entity_id: targetClientId })
     .whereNull('deleted_at')
-    .select('integration_type', 'alga_entity_type');
+    .select('integration_type', 'alga_entity_type', 'external_entity_id');
   const takenKeys = new Set(
-    targetRows.map((row: any) => `${row.integration_type}::${row.alga_entity_type}`),
+    targetRows
+      .filter((row: any) => !isUnlinkedPlaceholder(row.external_entity_id))
+      .map((row: any) => `${row.integration_type}::${row.alga_entity_type}`),
   );
 
   return rows.map((row: any) => ({
@@ -926,6 +951,11 @@ export async function executeClientMerge(
   );
   const movedProfileIds = plan.moves.map((move) => move.billingProfileId);
   const movedDefaultProfileId = plan.movedDefaultProfileId;
+
+  // Read while the lines still bill as they do today.
+  const cadencePlan = await planClientMergeCadence(trx, tenant, {
+    sourceClientId: source.clientId, targetClientId: target.clientId,
+  });
 
   // --- 1. The profiles themselves ---------------------------------------
   for (const move of plan.moves) {
@@ -1082,9 +1112,10 @@ export async function executeClientMerge(
       .where({ group_id: rename.groupId })
       .update({ name: rename.to });
   }
+  // The target keeps its own default group, or none: a merge does not start sharing its new tickets.
   counts['visibility group'] = await scoped(trx, tenant, 'client_portal_visibility_groups')
     .where({ client_id: source.clientId })
-    .update({ client_id: target.clientId });
+    .update({ client_id: target.clientId, is_client_default: false });
 
   // --- 5. Work items and the plain client-keyed tables -------------------
 
@@ -1117,6 +1148,10 @@ export async function executeClientMerge(
       billingStrategy,
     );
   }
+
+  // The profiles, contracts and billing settings (cycle anchors) have all moved,
+  // so the periods can be rebuilt for the lines that now bill on another cycle.
+  await applyClientMergeCadence(trx, tenant, target.clientId, cadencePlan);
 
   // F011: Re-key the checkout ledger after contacts, assets, locations, groups,
   // and stock_units have moved, and transfer open client-held asset checkouts
@@ -1253,6 +1288,12 @@ export async function executeClientMerge(
       .merge(['is_manager', 'can_view_profile_tickets']);
   }
   counts['profile contact'] = assignments.length;
+
+  counts['invoice copy recipient'] = await moveInvoiceCopyRecipientsForClientMerge(trx, tenant, {
+    sourceClientId: source.clientId,
+    targetClientId: target.clientId,
+    movedProfileIds,
+  });
 
   // --- 8. Portal billing-segment grants ----------------------------------
   counts['portal grant'] = await pinPortalGrants(
@@ -1607,6 +1648,22 @@ export async function applyExternalRemaps(
     if (mapping.targetAlreadyMapped) {
       skipped.push(mapping.mappingId);
       continue;
+    }
+    // The moved link replaces the target's placeholder in the same account
+    // (the per-client unique index would otherwise reject the move).
+    const placeholderIds = (await scoped(trx, tenant, 'tenant_external_entity_mappings')
+      .where({
+        alga_entity_id: targetClientId,
+        integration_type: mapping.integrationType,
+        alga_entity_type: mapping.algaEntityType,
+      })
+      .select('id', 'external_entity_id', 'external_realm_id'))
+      .filter((row: any) =>
+        isUnlinkedPlaceholder(row.external_entity_id)
+        && (row.external_realm_id ?? null) === mapping.externalRealmId)
+      .map((row: any) => row.id);
+    if (placeholderIds.length > 0) {
+      await scoped(trx, tenant, 'tenant_external_entity_mappings').whereIn('id', placeholderIds).del();
     }
     await scoped(trx, tenant, 'tenant_external_entity_mappings')
       .where({ id: mapping.mappingId, alga_entity_id: sourceClientId })

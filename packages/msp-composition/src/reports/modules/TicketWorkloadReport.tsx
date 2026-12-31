@@ -1,5 +1,6 @@
 'use client';
 
+import { reportBucketLabel } from '@alga-psa/reporting/lib/reportLabels';
 import { useEffect, useMemo, useState } from 'react';
 import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -57,7 +58,10 @@ export default function TicketWorkloadView({ range, onWindowLoaded }: { range: R
   if (!report) return <LoadingReport />;
 
   const emptyText = t('reportsPage.empty.noData', { defaultValue: 'No data for this report.' });
-  const printTitle = t('reportsPage.reportCatalog.ticketWorkload.title', { defaultValue: 'Ticket Workload' });
+  const byStatus = report.byStatus.map(bucket => ({ ...bucket, label: reportBucketLabel(bucket, t) }));
+  const byPriority = report.byPriority.map(bucket => ({ ...bucket, label: reportBucketLabel(bucket, t) }));
+  const byAssignee = report.byAssignee.map(bucket => ({ ...bucket, label: reportBucketLabel(bucket, t) }));
+  const printTitle = t('reportsPage.reportCatalog.ticketWorkload.title', { defaultValue: 'Ticket workload' });
   const printSubtitle = rangeSubtitle(report, t, formatDay);
 
   return (
@@ -71,9 +75,9 @@ export default function TicketWorkloadView({ range, onWindowLoaded }: { range: R
           <MetricCard label={t('reportsPage.metrics.awaitingInternal', { defaultValue: 'Awaiting internal' })} value={report.summary.awaitingInternal} />
         </div>
         <div className="grid gap-4 lg:grid-cols-3">
-          <BucketList title={t('reportsPage.sections.openByStatus', { defaultValue: 'Open by status' })} buckets={report.byStatus} emptyText={emptyText} />
-          <BucketList title={t('reportsPage.sections.openByPriority', { defaultValue: 'Open by priority' })} buckets={report.byPriority} emptyText={emptyText} />
-          <BucketList title={t('reportsPage.sections.openByAssignee', { defaultValue: 'Open by assignee' })} buckets={report.byAssignee} emptyText={emptyText} />
+          <BucketList title={t('reportsPage.sections.openByStatus', { defaultValue: 'Open by status' })} buckets={byStatus} emptyText={emptyText} />
+          <BucketList title={t('reportsPage.sections.openByPriority', { defaultValue: 'Open by priority' })} buckets={byPriority} emptyText={emptyText} />
+          <BucketList title={t('reportsPage.sections.openByAssignee', { defaultValue: 'Open by assignee' })} buckets={byAssignee} emptyText={emptyText} />
         </div>
       </div>
       <PrintReportRoot>
@@ -87,9 +91,9 @@ export default function TicketWorkloadView({ range, onWindowLoaded }: { range: R
             { label: t('reportsPage.metrics.awaitingInternal', { defaultValue: 'Awaiting internal' }), value: report.summary.awaitingInternal },
           ]}
         />
-        <PrintBarChart title={t('reportsPage.sections.openByStatus', { defaultValue: 'Open by status' })} buckets={report.byStatus} emptyText={emptyText} />
-        <PrintBarChart title={t('reportsPage.sections.openByPriority', { defaultValue: 'Open by priority' })} buckets={report.byPriority} emptyText={emptyText} />
-        <PrintBarChart title={t('reportsPage.sections.openByAssignee', { defaultValue: 'Open by assignee' })} buckets={report.byAssignee} emptyText={emptyText} />
+        <PrintBarChart title={t('reportsPage.sections.openByStatus', { defaultValue: 'Open by status' })} buckets={byStatus} emptyText={emptyText} />
+        <PrintBarChart title={t('reportsPage.sections.openByPriority', { defaultValue: 'Open by priority' })} buckets={byPriority} emptyText={emptyText} />
+        <PrintBarChart title={t('reportsPage.sections.openByAssignee', { defaultValue: 'Open by assignee' })} buckets={byAssignee} emptyText={emptyText} />
       </PrintReportRoot>
     </>
   );
@@ -100,14 +104,14 @@ export function buildCsv(report: TicketWorkloadReport, t: TranslateFn): CsvDocum
   const bucketSection = (titleKey: string, titleDefault: string, buckets: ReportBucket[]) => ({
     title: t(titleKey, { defaultValue: titleDefault }),
     headers: [t('reportsPage.table.label', { defaultValue: 'Label' }), t('reportsPage.table.count', { defaultValue: 'Count' })],
-    rows: buckets.map((bucket) => [bucket.label, bucket.count]),
+    rows: buckets.map((bucket) => [reportBucketLabel(bucket, t), bucket.count]),
   });
 
   return {
     filename: csvFilename(['ticket-workload', rangeFilenamePart(report)]),
     sections: [
       {
-        title: t('reportsPage.reportCatalog.ticketWorkload.title', { defaultValue: 'Ticket Workload' }),
+        title: t('reportsPage.reportCatalog.ticketWorkload.title', { defaultValue: 'Ticket workload' }),
         headers: [t('reportsPage.table.metric', { defaultValue: 'Metric' }), t('reportsPage.table.value', { defaultValue: 'Value' })],
         rows: [
           [t('reportsPage.metrics.created', { defaultValue: 'Created' }), report.summary.created],

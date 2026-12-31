@@ -6,7 +6,9 @@ import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@alga-psa/ui/components/Tabs';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -18,10 +20,10 @@ import { Calendar } from '@alga-psa/ui/components/Calendar';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { ColumnDefinition } from '@alga-psa/types';
+import { ColumnDefinition, normalizeDateOnly } from '@alga-psa/types';
 import toast from 'react-hot-toast';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
-import { Plus, Trash2, Save } from 'lucide-react';
+import { Trash2, Save } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getAvailabilitySettings,
@@ -73,8 +75,8 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
   const [isManager, setIsManager] = useState(false);
 
   // General settings state
-  const [defaultAdvanceBookingDays, setDefaultAdvanceBookingDays] = useState('30');
-  const [defaultMinimumNoticeHours, setDefaultMinimumNoticeHours] = useState('24');
+  const [defaultAdvanceBookingDays, setDefaultAdvanceBookingDays] = useState(30);
+  const [defaultMinimumNoticeHours, setDefaultMinimumNoticeHours] = useState(24);
   // Company-wide approvers (multiple users and/or teams)
   const [approverUserIds, setApproverUserIds] = useState<string[]>([]);
   const [approverTeamIds, setApproverTeamIds] = useState<string[]>([]);
@@ -99,9 +101,9 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
   const [isUserHoursLoading, setIsUserHoursLoading] = useState(false);
   const [userHoursError, setUserHoursError] = useState<string | null>(null);
   const [isSavingUserHours, setIsSavingUserHours] = useState(false);
-  const [userDefaultDuration, setUserDefaultDuration] = useState('60');
+  const [userDefaultDuration, setUserDefaultDuration] = useState<number | undefined>(60);
   const [userBufferBefore, setUserBufferBefore] = useState('0');
-  const [userBufferAfter, setUserBufferAfter] = useState('15');
+  const [userBufferAfter, setUserBufferAfter] = useState<number | undefined>(15);
   const [userAllowClientPreference, setUserAllowClientPreference] = useState(true);
   // Per-technician approver override (multiple users and/or teams)
   const [userApproverUserIds, setUserApproverUserIds] = useState<string[]>([]);
@@ -239,8 +241,8 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
   const processSettings = (settings: IAvailabilitySetting[]) => {
     settings.forEach(setting => {
       if (setting.setting_type === 'general_settings') {
-        if (setting.advance_booking_days) setDefaultAdvanceBookingDays(String(setting.advance_booking_days));
-        if (setting.minimum_notice_hours) setDefaultMinimumNoticeHours(String(setting.minimum_notice_hours));
+        if (setting.advance_booking_days) setDefaultAdvanceBookingDays(Number(setting.advance_booking_days));
+        if (setting.minimum_notice_hours) setDefaultMinimumNoticeHours(Number(setting.minimum_notice_hours));
         const generalApprovers = readApproverIdsFromConfig(setting.config_json);
         setApproverUserIds(generalApprovers.userIds);
         setApproverTeamIds(generalApprovers.teamIds);
@@ -279,16 +281,16 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
       setUserHours(hydrated.hours);
       setUserHoursSource(hydrated.source);
       const first = result.data[0];
-      setUserDefaultDuration(first?.config_json?.default_duration !== undefined ? String(first.config_json.default_duration) : '');
+      setUserDefaultDuration(first?.config_json?.default_duration);
       setUserBufferBefore(first?.buffer_before_minutes !== undefined ? String(first.buffer_before_minutes) : '0');
-      setUserBufferAfter(first?.buffer_after_minutes !== undefined ? String(first.buffer_after_minutes) : '15');
+      setUserBufferAfter(first?.buffer_after_minutes !== undefined ? Number(first.buffer_after_minutes) : 15);
       setUserAllowClientPreference(first?.config_json?.allow_client_preference ?? true);
       const userApprovers = readApproverIdsFromConfig(first?.config_json);
       setUserApproverUserIds(userApprovers.userIds);
       setUserApproverTeamIds(userApprovers.teamIds);
     } catch (error) {
       if (requestId !== userHoursRequestRef.current) return;
-      setUserHoursError(error instanceof Error ? error.message : 'Failed to load user hours');
+      setUserHoursError(error instanceof Error ? error.message : t('availabilitySettings.userHours.feedback.loadError', { defaultValue: 'Failed to load user hours' }));
     } finally {
       if (requestId === userHoursRequestRef.current) setIsUserHoursLoading(false);
     }
@@ -359,8 +361,8 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
       const result = await createOrUpdateAvailabilitySetting({
         setting_type: 'general_settings',
         is_available: true,
-        advance_booking_days: parseInt(defaultAdvanceBookingDays) || 30,
-        minimum_notice_hours: parseInt(defaultMinimumNoticeHours) || 24,
+        advance_booking_days: defaultAdvanceBookingDays || 30,
+        minimum_notice_hours: defaultMinimumNoticeHours || 24,
         config_json: {
           approver_user_ids: approverUserIds,
           approver_team_ids: approverTeamIds,
@@ -409,15 +411,15 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
       };
 
       // Only include default_duration if user has explicitly set it
-      if (userDefaultDuration && userDefaultDuration.trim() !== '') {
-        configJson.default_duration = parseInt(userDefaultDuration);
+      if (userDefaultDuration !== undefined) {
+        configJson.default_duration = userDefaultDuration;
       }
 
       const result = await saveUserAvailabilityWeek({
         user_id: targetUserId,
         days: userHoursToOrderedWeek(userHours),
         buffer_before_minutes: parseInt(userBufferBefore) || 0,
-        buffer_after_minutes: parseInt(userBufferAfter) || 0,
+        buffer_after_minutes: userBufferAfter ?? 0,
         config_json: configJson,
       });
       if (!result.success || !result.data || result.data.length !== 7) {
@@ -477,7 +479,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
     }
 
     try {
-      const dateStr = selectedDate.toISOString().split('T')[0];
+      const dateStr = normalizeDateOnly(selectedDate);
       const result = await addAvailabilityException({
         date: dateStr,
         user_id: exceptionUserId && exceptionUserId !== '__company_wide__' ? exceptionUserId : undefined,
@@ -648,19 +650,22 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
   // Column definitions for configured users table
   const configuredUsersColumns: ColumnDefinition<Omit<IUser, 'tenant'>>[] = useMemo(() => [
     {
-      title: t('availabilitySettings.userHours.configuredUsers.columns.userName', { defaultValue: 'User Name' }),
+      title: t('availabilitySettings.userHours.configuredUsers.columns.userName', { defaultValue: 'User name' }),
       dataIndex: 'first_name' as any,
+      kind: 'name',
       render: (_, user: Omit<IUser, 'tenant'>) => `${user.first_name} ${user.last_name}`
     },
     {
       title: t('availabilitySettings.userHours.configuredUsers.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'user_id' as any,
+      kind: 'status',
       render: () => <Badge variant="default">{t('availabilitySettings.userHours.configuredUsers.status.configured', { defaultValue: 'Configured' })}</Badge>
     },
     {
       title: t('availabilitySettings.common.columns.action', { defaultValue: 'Action' }),
       id: 'actions',
       dataIndex: 'user_id' as any,
+      kind: 'actions',
       sortable: false,
       render: (_, user: Omit<IUser, 'tenant'>) => (
         <div className="flex items-center gap-1">
@@ -697,25 +702,32 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
   // Column definitions for configured services table
   const configuredServicesColumns: ColumnDefinition<IService>[] = useMemo(() => [
     {
-      title: t('availabilitySettings.serviceRules.configuredServices.columns.serviceName', { defaultValue: 'Service Name' }),
+      title: t('availabilitySettings.serviceRules.configuredServices.columns.serviceName', { defaultValue: 'Service name' }),
       dataIndex: 'service_name' as any,
+      kind: 'name',
     },
     {
       title: t('availabilitySettings.serviceRules.configuredServices.columns.duration', { defaultValue: 'Duration (min)' }),
       dataIndex: 'service_id' as any,
+      kind: 'number',
+      keep: 1,
       render: (_, service: IService) => serviceSettings[service.service_id]?.config_json?.default_duration || '-'
     },
     {
-      title: t('availabilitySettings.serviceRules.configuredServices.columns.withoutContract', { defaultValue: 'Without Contract' }),
+      title: t('availabilitySettings.serviceRules.configuredServices.columns.withoutContract', { defaultValue: 'Without contract' }),
       id: 'without_contract',
       dataIndex: 'service_id' as any,
+      kind: 'status',
+      keep: 2,
       sortable: false,
       render: (_, service: IService) => serviceSettings[service.service_id]?.allow_without_contract ? t('availabilitySettings.common.yes', { defaultValue: 'Yes' }) : t('availabilitySettings.common.no', { defaultValue: 'No' })
     },
     {
-      title: t('availabilitySettings.serviceRules.configuredServices.columns.maxPerDay', { defaultValue: 'Max Per Day' }),
+      title: t('availabilitySettings.serviceRules.configuredServices.columns.maxPerDay', { defaultValue: 'Max per day' }),
       id: 'max_per_day',
       dataIndex: 'service_id' as any,
+      kind: 'number',
+      keep: 3,
       sortable: false,
       render: (_, service: IService) => serviceSettings[service.service_id]?.max_appointments_per_day || t('availabilitySettings.serviceRules.common.noLimit', { defaultValue: 'No limit' })
     },
@@ -723,6 +735,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
       title: t('availabilitySettings.common.columns.action', { defaultValue: 'Action' }),
       id: 'actions',
       dataIndex: 'service_id' as any,
+      kind: 'actions',
       sortable: false,
       render: (_, service: IService) => canManageSystemSettings ? (
         <div className="flex items-center gap-1">
@@ -777,7 +790,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
   return (
     // Fixed height so loading/tab/content swaps scroll internally instead of
     // resizing and re-centering the dialog under in-flight clicks.
-    <Dialog isOpen={isOpen} onClose={onClose} id="availability-settings" title={t('availabilitySettings.dialog.title', { defaultValue: 'Availability Settings' })} className="max-w-4xl h-[85vh]">
+    <Dialog isOpen={isOpen} onClose={onClose} id="availability-settings" title={t('availabilitySettings.dialog.title', { defaultValue: 'Availability settings' })} className="max-w-4xl h-[85vh]">
       {isLoading ? (
         <div className="p-6">
           <div className="text-center">{t('availabilitySettings.loading', { defaultValue: 'Loading settings...' })}</div>
@@ -786,9 +799,9 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
         <div>
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList>
-            {canReadSystemSettings && <TabsTrigger value="general">{t('availabilitySettings.tabs.general', { defaultValue: 'General Settings' })}</TabsTrigger>}
-            {canManageUserHours && <TabsTrigger value="user-hours">{t('availabilitySettings.tabs.userHours', { defaultValue: 'User Hours' })}</TabsTrigger>}
-            {canReadSystemSettings && <TabsTrigger value="service-rules">{t('availabilitySettings.tabs.serviceRules', { defaultValue: 'Service Rules' })}</TabsTrigger>}
+            {canReadSystemSettings && <TabsTrigger value="general">{t('availabilitySettings.tabs.general', { defaultValue: 'General settings' })}</TabsTrigger>}
+            {canManageUserHours && <TabsTrigger value="user-hours">{t('availabilitySettings.tabs.userHours', { defaultValue: 'User hours' })}</TabsTrigger>}
+            {canReadSystemSettings && <TabsTrigger value="service-rules">{t('availabilitySettings.tabs.serviceRules', { defaultValue: 'Service rules' })}</TabsTrigger>}
             {canReadSystemSettings && <TabsTrigger value="exceptions">{t('availabilitySettings.tabs.exceptions', { defaultValue: 'Exceptions' })}</TabsTrigger>}
           </TabsList>
 
@@ -802,7 +815,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                     onCheckedChange={setAutoApprovalEnabled}
                   />
                   <div className="flex-1">
-                    <Label htmlFor="auto-approval-enabled" className="text-base font-semibold">{t('availabilitySettings.general.autoApproval.title', { defaultValue: 'Enable Auto-Approval' })}</Label>
+                    <Label htmlFor="auto-approval-enabled" className="text-base font-semibold">{t('availabilitySettings.general.autoApproval.title', { defaultValue: 'Enable auto-approval' })}</Label>
                     <p className="text-sm text-gray-600 mt-1">
                       {t('availabilitySettings.general.autoApproval.description', { defaultValue: 'Automatically approve appointments that meet the criteria configured below' })}
                     </p>
@@ -811,7 +824,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
 
               {autoApprovalEnabled && (
                 <div className="ml-8 space-y-3 border-l-2 border-blue-300 pl-4">
-                  <p className="text-sm font-medium text-gray-700">{t('availabilitySettings.general.autoApproval.criteriaTitle', { defaultValue: 'Auto-Approval Criteria:' })}</p>
+                  <p className="text-sm font-medium text-gray-700">{t('availabilitySettings.general.autoApproval.criteriaTitle', { defaultValue: 'Auto-approval criteria:' })}</p>
 
                   <div className="flex items-center space-x-2">
                     <Switch
@@ -864,7 +877,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
             <div>
               <Label htmlFor="general-default-approver">{t('availabilitySettings.general.defaultApprover.label', { defaultValue: 'Approvers' })}</Label>
               <p className="text-xs text-gray-600 mb-2">
-                {t('availabilitySettings.general.defaultApprover.help', { defaultValue: 'Company-wide approvers for appointment requests that require manual approval. Add multiple users and/or teams — everyone selected is notified and can approve. This can be overridden per technician in User Hours settings.' })}
+                {t('availabilitySettings.general.defaultApprover.help', { defaultValue: 'Company-wide approvers for appointment requests that require manual approval. Add multiple users and/or teams — everyone selected is notified and can approve. This can be overridden per technician in User hours settings.' })}
               </p>
               <MultiUserAndTeamPicker
                 id="general-default-approver"
@@ -881,28 +894,30 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label htmlFor="advance-booking-days">{t('availabilitySettings.general.advanceBookingDays.label', { defaultValue: 'Default Advance Booking (Days)' })}</Label>
-                <Input
+                <Label htmlFor="advance-booking-days">{t('availabilitySettings.general.advanceBookingDays.label', { defaultValue: 'Default advance booking (days)' })}</Label>
+                <NumericInput
                   id="advance-booking-days"
-                  type="number"
+                  maxDecimals={0}
+                  min={0}
                   value={defaultAdvanceBookingDays}
-                  onChange={(e) => setDefaultAdvanceBookingDays(e.target.value)}
+                  onChange={(value) => setDefaultAdvanceBookingDays(value ?? 30)}
                 />
               </div>
               <div>
-                <Label htmlFor="minimum-notice-hours">{t('availabilitySettings.general.minimumNoticeHours.label', { defaultValue: 'Minimum Notice (Hours)' })}</Label>
-                <Input
+                <Label htmlFor="minimum-notice-hours">{t('availabilitySettings.general.minimumNoticeHours.label', { defaultValue: 'Minimum notice (hours)' })}</Label>
+                <NumericInput
                   id="minimum-notice-hours"
-                  type="number"
+                  maxDecimals={0}
+                  min={0}
                   value={defaultMinimumNoticeHours}
-                  onChange={(e) => setDefaultMinimumNoticeHours(e.target.value)}
+                  onChange={(value) => setDefaultMinimumNoticeHours(value ?? 24)}
                 />
               </div>
             </div>
 
             {canManageSystemSettings && <Button id="save-general-settings" onClick={() => handleSaveGeneralSettings()}>
               <Save className="h-4 w-4 mr-2" />
-              {t('availabilitySettings.general.actions.save', { defaultValue: 'Save General Settings' })}
+              {t('availabilitySettings.general.actions.save', { defaultValue: 'Save general settings' })}
             </Button>}
           </TabsContent>
 
@@ -911,7 +926,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
               <AlertDescription>
                 {isManager ? (
                   <>
-                    <strong>{t('availabilitySettings.userHours.roleManager.label', { defaultValue: 'Team Manager:' })}</strong> {t('availabilitySettings.userHours.roleManager.description', { defaultValue: 'You can configure booking availability only for authorized team members and direct reports. The table below follows the current team filter.' })}
+                    <strong>{t('availabilitySettings.userHours.roleManager.label', { defaultValue: 'Team manager:' })}</strong> {t('availabilitySettings.userHours.roleManager.description', { defaultValue: 'You can configure booking availability only for authorized team members and direct reports. The table below follows the current team filter.' })}
                   </>
                 ) : (
                   <>
@@ -990,29 +1005,30 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                 ) : (
                 <>
                 <div className="border rounded-lg p-4 bg-gray-50 space-y-4">
-                  <h3 className="text-sm font-semibold">{t('availabilitySettings.userHours.appointmentSettings.title', { defaultValue: 'Appointment Settings' })}</h3>
+                  <h3 className="text-sm font-semibold">{t('availabilitySettings.userHours.appointmentSettings.title', { defaultValue: 'Appointment settings' })}</h3>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <Label htmlFor="user-default-duration">{t('availabilitySettings.userHours.appointmentSettings.defaultDuration.label', { defaultValue: 'Default Appointment Duration (Minutes)' })}</Label>
+                      <Label htmlFor="user-default-duration">{t('availabilitySettings.userHours.appointmentSettings.defaultDuration.label', { defaultValue: 'Default appointment duration (minutes)' })}</Label>
                       <p className="text-xs text-gray-600 mb-2">
-                        {t('availabilitySettings.userHours.appointmentSettings.defaultDuration.help', { defaultValue: 'Technician-specific duration override. Leave empty to use the service-specific duration from Service Rules.' })}
+                        {t('availabilitySettings.userHours.appointmentSettings.defaultDuration.help', { defaultValue: 'Technician-specific duration override. Leave empty to use the service-specific duration from Service rules.' })}
                       </p>
-                      <Input
+                      <NumericInput
                         id="user-default-duration"
-                        type="number"
+                        maxDecimals={0}
+                        min={1}
                         value={userDefaultDuration}
-                        onChange={(e) => setUserDefaultDuration(e.target.value)}
+                        onChange={setUserDefaultDuration}
                         placeholder={t('availabilitySettings.userHours.appointmentSettings.defaultDuration.placeholder', { defaultValue: 'Leave empty to use service default' })}
                       />
                     </div>
                     <div>
-                      <Label htmlFor="user-buffer-after">{t('availabilitySettings.userHours.appointmentSettings.bufferAfter.label', { defaultValue: 'Buffer Time Between Appointments (Minutes)' })}</Label>
-                      <Input
+                      <Label htmlFor="user-buffer-after">{t('availabilitySettings.userHours.appointmentSettings.bufferAfter.label', { defaultValue: 'Buffer time between appointments (minutes)' })}</Label>
+                      <NumericInput
                         id="user-buffer-after"
-                        type="number"
+                        maxDecimals={0}
+                        min={0}
                         value={userBufferAfter}
-                        onChange={(e) => setUserBufferAfter(e.target.value)}
-                        placeholder={t('availabilitySettings.userHours.appointmentSettings.bufferAfter.placeholder', { defaultValue: '15' })}
+                        onChange={setUserBufferAfter}
                       />
                     </div>
                   </div>
@@ -1038,7 +1054,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                       onCheckedChange={setUserAllowClientPreference}
                     />
                     <div>
-                      <Label htmlFor="user-allow-client-preference" className="font-medium">{t('availabilitySettings.userHours.appointmentSettings.allowClientPreference.label', { defaultValue: 'Allow Client Preference' })}</Label>
+                      <Label htmlFor="user-allow-client-preference" className="font-medium">{t('availabilitySettings.userHours.appointmentSettings.allowClientPreference.label', { defaultValue: 'Allow client preference' })}</Label>
                       <p className="text-sm text-gray-600">{t('availabilitySettings.userHours.appointmentSettings.allowClientPreference.help', { defaultValue: 'Let clients request this technician specifically' })}</p>
                     </div>
                   </div>
@@ -1053,8 +1069,8 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                       <TableRow>
                         <TableHead className="py-2">{t('availabilitySettings.userHours.schedule.columns.day', { defaultValue: 'Day' })}</TableHead>
                         <TableHead className="py-2">{t('availabilitySettings.userHours.schedule.columns.available', { defaultValue: 'Available' })}</TableHead>
-                        <TableHead className="py-2">{t('availabilitySettings.userHours.schedule.columns.startTime', { defaultValue: 'Start Time' })}</TableHead>
-                        <TableHead className="py-2">{t('availabilitySettings.userHours.schedule.columns.endTime', { defaultValue: 'End Time' })}</TableHead>
+                        <TableHead className="py-2">{t('availabilitySettings.userHours.schedule.columns.startTime', { defaultValue: 'Start time' })}</TableHead>
+                        <TableHead className="py-2">{t('availabilitySettings.userHours.schedule.columns.endTime', { defaultValue: 'End time' })}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -1116,8 +1132,8 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                 <Button id="save-user-hours" onClick={handleSaveUserHours} disabled={isSavingUserHours || !canManageUserHours}>
                   <Save className="h-4 w-4 mr-2" />
                   {isSavingUserHours
-                    ? t('availabilitySettings.userHours.actions.saving', { defaultValue: 'Saving...' })
-                    : t('availabilitySettings.userHours.actions.save', { defaultValue: 'Save User Hours' })}
+                    ? t('common:actions.saving')
+                    : t('availabilitySettings.userHours.actions.save', { defaultValue: 'Save user hours' })}
                 </Button>
                 </>
                 )}
@@ -1126,7 +1142,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
 
             {/* Configured Users Table */}
             <div className="border-t pt-4 mt-6">
-              <h3 className="text-lg font-semibold mb-2">{t('availabilitySettings.userHours.configuredUsers.title', { defaultValue: 'Configured Users' })}</h3>
+              <h3 className="text-lg font-semibold mb-2">{t('availabilitySettings.userHours.configuredUsers.title', { defaultValue: 'Configured users' })}</h3>
               <p className="text-sm text-gray-600 mb-4">{t('availabilitySettings.userHours.configuredUsers.description', { defaultValue: 'Technicians with saved booking availability in the current filter' })}</p>
               {configuredUsersData.length === 0 ? (
                 <div className="text-center text-gray-500 py-8 border rounded-lg">
@@ -1152,7 +1168,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
 
           <TabsContent value="service-rules" className="space-y-4 mt-4">
             <div>
-              <Label>{t('availabilitySettings.serviceRules.serviceSelect.label', { defaultValue: 'Select Service to Configure' })}</Label>
+              <Label>{t('availabilitySettings.serviceRules.serviceSelect.label', { defaultValue: 'Select service to configure' })}</Label>
               <SearchableSelect
                 id="service-rules-selector"
                 options={serviceOptions}
@@ -1168,7 +1184,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                 <div className="border-t pt-4 mt-4">
                   <h3 className="text-lg font-semibold mb-4">
                     {t('availabilitySettings.serviceRules.editor.title', {
-                      defaultValue: 'Edit Rules: {{serviceName}}',
+                      defaultValue: 'Edit rules: {{serviceName}}',
                       serviceName: services.find(s => s.service_id === selectedServiceId)?.service_name || ''
                     })}
                   </h3>
@@ -1187,21 +1203,22 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                           }));
                         }}
                       />
-                      <Label htmlFor="allow-without-contract">{t('availabilitySettings.serviceRules.editor.allowWithoutContract.label', { defaultValue: 'Allow Booking Without Contract' })}</Label>
+                      <Label htmlFor="allow-without-contract">{t('availabilitySettings.serviceRules.editor.allowWithoutContract.label', { defaultValue: 'Allow booking without contract' })}</Label>
                     </div>
 
                     <div>
-                      <Label htmlFor="max-appointments-per-day">{t('availabilitySettings.serviceRules.editor.maxAppointmentsPerDay.label', { defaultValue: 'Max Appointments Per Day' })}</Label>
-                      <Input
+                      <Label htmlFor="max-appointments-per-day">{t('availabilitySettings.serviceRules.editor.maxAppointmentsPerDay.label', { defaultValue: 'Max appointments per day' })}</Label>
+                      <NumericInput
                         id="max-appointments-per-day"
-                        type="number"
-                        value={serviceSettings[selectedServiceId]?.max_appointments_per_day || ''}
-                        onChange={(e) => {
+                        maxDecimals={0}
+                        min={1}
+                        value={serviceSettings[selectedServiceId]?.max_appointments_per_day || undefined}
+                        onChange={(value) => {
                           setServiceSettings(prev => ({
                             ...prev,
                             [selectedServiceId]: {
                               ...(prev[selectedServiceId] || {} as IAvailabilitySetting),
-                              max_appointments_per_day: parseInt(e.target.value) || undefined
+                              max_appointments_per_day: value || undefined
                             }
                           }));
                         }}
@@ -1210,22 +1227,23 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                     </div>
 
                     <div>
-                      <Label htmlFor="service-default-duration">{t('availabilitySettings.serviceRules.editor.defaultDuration.label', { defaultValue: 'Default Appointment Duration (Minutes)' })}</Label>
+                      <Label htmlFor="service-default-duration">{t('availabilitySettings.serviceRules.editor.defaultDuration.label', { defaultValue: 'Default appointment duration (minutes)' })}</Label>
                       <p className="text-xs text-gray-600 mb-2">
-                        {t('availabilitySettings.serviceRules.editor.defaultDuration.help', { defaultValue: 'Default duration for appointments of this service type. Can be overridden by technician-specific settings in User Hours.' })}
+                        {t('availabilitySettings.serviceRules.editor.defaultDuration.help', { defaultValue: 'Default duration for appointments of this service type. Can be overridden by technician-specific settings in User hours.' })}
                       </p>
-                      <Input
+                      <NumericInput
                         id="service-default-duration"
-                        type="number"
-                        value={serviceSettings[selectedServiceId]?.config_json?.default_duration || ''}
-                        onChange={(e) => {
+                        maxDecimals={0}
+                        min={1}
+                        value={serviceSettings[selectedServiceId]?.config_json?.default_duration || undefined}
+                        onChange={(value) => {
                           setServiceSettings(prev => ({
                             ...prev,
                             [selectedServiceId]: {
                               ...(prev[selectedServiceId] || {} as IAvailabilitySetting),
                               config_json: {
                                 ...(prev[selectedServiceId]?.config_json || {}),
-                                default_duration: parseInt(e.target.value) || undefined
+                                default_duration: value || undefined
                               }
                             }
                           }));
@@ -1237,7 +1255,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
 
                   {canManageSystemSettings && <Button id="save-service-rules" onClick={handleSaveServiceRules} className="mt-4">
                     <Save className="h-4 w-4 mr-2" />
-                    {t('availabilitySettings.serviceRules.actions.save', { defaultValue: 'Save Service Rules' })}
+                    {t('availabilitySettings.serviceRules.actions.save', { defaultValue: 'Save service rules' })}
                   </Button>}
                 </div>
               </div>
@@ -1245,7 +1263,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
 
             {/* Configured Services Table */}
             <div className="border-t pt-4 mt-6">
-              <h3 className="text-lg font-semibold mb-2">{t('availabilitySettings.serviceRules.configuredServices.title', { defaultValue: 'Configured Services' })}</h3>
+              <h3 className="text-lg font-semibold mb-2">{t('availabilitySettings.serviceRules.configuredServices.title', { defaultValue: 'Configured services' })}</h3>
               <p className="text-sm text-gray-600 mb-4">{t('availabilitySettings.serviceRules.configuredServices.description', { defaultValue: 'Services with appointment rules configured' })}</p>
               {configuredServicesData.length === 0 ? (
                 <div className="text-center text-gray-500 py-8 border rounded-lg">
@@ -1271,7 +1289,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
             {/* Lives beside the services it curates: both the default and the
                 "configured only" filter draw on the table above. */}
             <div className="space-y-4 border-t pt-4 mt-6">
-              <h3 className="text-lg font-semibold">{t('availabilitySettings.serviceRules.portalBooking.title', { defaultValue: 'Client Portal Booking' })}</h3>
+              <h3 className="text-lg font-semibold">{t('availabilitySettings.serviceRules.portalBooking.title', { defaultValue: 'Client portal booking' })}</h3>
               <p className="text-sm text-gray-600 -mt-2">{t('availabilitySettings.serviceRules.portalBooking.description', { defaultValue: 'What clients see when they request an appointment from the portal.' })}</p>
 
               <div className="flex items-start space-x-3">
@@ -1285,7 +1303,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                     {t('availabilitySettings.serviceRules.portalHideContractServices.label', { defaultValue: 'Only show configured bookable services in the client portal' })}
                   </Label>
                   <p className="text-xs text-gray-600 mt-1">
-                    {t('availabilitySettings.serviceRules.portalHideContractServices.help', { defaultValue: 'Hides the services clients inherit from their contracts, so the portal lists only the services configured above with "Allow Booking Without Contract".' })}
+                    {t('availabilitySettings.serviceRules.portalHideContractServices.help', { defaultValue: 'Hides the services clients inherit from their contracts, so the portal lists only the services configured above with "Allow booking without contract".' })}
                   </p>
                 </div>
               </div>
@@ -1328,7 +1346,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                 onClick={() => handleSaveGeneralSettings(t('availabilitySettings.serviceRules.feedback.portalBookingSaveSuccess', { defaultValue: 'Client portal booking settings saved' }))}
               >
                 <Save className="h-4 w-4 mr-2" />
-                {t('availabilitySettings.serviceRules.actions.savePortalBooking', { defaultValue: 'Save Portal Booking Settings' })}
+                {t('availabilitySettings.serviceRules.actions.savePortalBooking', { defaultValue: 'Save portal booking settings' })}
               </Button>}
             </div>
           </TabsContent>
@@ -1336,7 +1354,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
           <TabsContent value="exceptions" className="space-y-4 mt-4">
             {isManager && managedTeams.length > 1 && (
               <div>
-                <Label>{t('availabilitySettings.common.teamSelect.label', { defaultValue: 'Select Team' })}</Label>
+                <Label>{t('availabilitySettings.common.teamSelect.label', { defaultValue: 'Filter technicians by team' })}</Label>
                 <SearchableSelect
                   id="team-selector-exceptions"
                   options={managedTeams.map(team => ({
@@ -1345,7 +1363,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                   }))}
                   value={selectedTeamId}
                   onChange={setSelectedTeamId}
-                  placeholder={t('availabilitySettings.common.teamSelect.placeholder', { defaultValue: 'Select a team' })}
+                  placeholder={t('availabilitySettings.common.teamSelect.placeholder', { defaultValue: 'All authorized technicians' })}
                   dropdownMode="overlay"
                 />
               </div>
@@ -1353,10 +1371,10 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
 
             <div className="grid grid-cols-2 gap-6">
               <div>
-                <h3 className="text-lg font-semibold mb-2">{t('availabilitySettings.exceptions.form.title', { defaultValue: 'Add Exception' })}</h3>
+                <h3 className="text-lg font-semibold mb-2">{t('availabilitySettings.exceptions.form.title', { defaultValue: 'Add exception' })}</h3>
                 <div className="space-y-4">
                   <div>
-                    <Label>{t('availabilitySettings.exceptions.form.date.label', { defaultValue: 'Select Date' })}</Label>
+                    <Label>{t('availabilitySettings.exceptions.form.date.label', { defaultValue: 'Select date' })}</Label>
                     <Calendar
                       mode="single"
                       selected={selectedDate}
@@ -1366,7 +1384,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                   </div>
 
                   <div>
-                    <Label>{t('availabilitySettings.exceptions.form.user.label', { defaultValue: 'User (Optional - leave empty for company-wide)' })}</Label>
+                    <Label>{t('availabilitySettings.exceptions.form.user.label', { defaultValue: 'User (optional - leave empty for company-wide)' })}</Label>
                     <SearchableSelect
                       id="exception-user-selector"
                       options={[{ value: '__company_wide__', label: t('availabilitySettings.exceptions.common.companyWide', { defaultValue: 'Company-wide' }) }, ...userOptions]}
@@ -1393,37 +1411,30 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                       id="exception-reason"
                       value={exceptionReason}
                       onChange={(e) => setExceptionReason(e.target.value)}
-                      placeholder={t('availabilitySettings.exceptions.form.reason.placeholder', { defaultValue: 'Holiday, Time off, etc.' })}
+                      placeholder={t('availabilitySettings.exceptions.form.reason.placeholder', { defaultValue: 'Holiday, time off, etc.' })}
                     />
                   </div>
 
-                  {canManageSystemSettings && <Button id="add-exception" onClick={handleAddException}>
-                    <Plus className="h-4 w-4 mr-2" />
-                    {t('availabilitySettings.exceptions.actions.add', { defaultValue: 'Add Exception' })}
-                  </Button>}
+                  {canManageSystemSettings && <CreateButton
+                    id="add-exception"
+                    onClick={handleAddException}
+                    label={t('availabilitySettings.exceptions.actions.add', { defaultValue: 'Add exception' })}
+                  />}
                 </div>
               </div>
 
               <div>
-                <h3 className="text-lg font-semibold mb-2">{t('availabilitySettings.exceptions.list.title', { defaultValue: 'Existing Exceptions' })}</h3>
+                <h3 className="text-lg font-semibold mb-2">{t('availabilitySettings.exceptions.list.title', { defaultValue: 'Existing exceptions' })}</h3>
                 <div className="space-y-2">
                   {exceptions.length === 0 ? (
                     <p className="text-gray-500 text-sm">{t('availabilitySettings.exceptions.list.empty', { defaultValue: 'No exceptions configured' })}</p>
                   ) : (
                     exceptions.map(exception => {
                       const user = users.find(u => u.user_id === exception.user_id);
-                      // Format date properly - handle both string and Date object
-                      const dateValue: any = exception.date;
-                      const dateStr = dateValue instanceof Date
-                        ? dateValue.toISOString().split('T')[0]
-                        : typeof dateValue === 'string'
-                        ? dateValue.split('T')[0] // Handle ISO strings
-                        : String(dateValue);
-
                       return (
                         <div key={exception.exception_id} className="border rounded p-3 flex justify-between items-start">
                           <div className="flex-1">
-                            <div className="font-medium">{dateStr}</div>
+                            <div className="font-medium">{exception.date}</div>
                             <div className="text-sm text-gray-600">
                               {user ? `${user.first_name} ${user.last_name}` : t('availabilitySettings.exceptions.common.companyWide', { defaultValue: 'Company-wide' })}
                             </div>
@@ -1461,7 +1472,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
           if (!isDeleting) setUserToDelete(null);
         }}
         onConfirm={handleConfirmDeleteUser}
-        title={t('availabilitySettings.userHours.deleteDialog.title', { defaultValue: 'Delete User Availability' })}
+        title={t('availabilitySettings.userHours.deleteDialog.title', { defaultValue: 'Delete user availability' })}
         message={t('availabilitySettings.userHours.deleteDialog.message', {
           defaultValue: 'Are you sure you want to delete availability settings for {{userName}}? This will remove all their configured working hours. This action cannot be undone.',
           userName: userToDelete ? `${userToDelete.first_name} ${userToDelete.last_name}` : ''
@@ -1477,7 +1488,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
           if (!isDeleting) setServiceToDelete(null);
         }}
         onConfirm={handleConfirmDeleteService}
-        title={t('availabilitySettings.serviceRules.deleteDialog.title', { defaultValue: 'Delete Service Rules' })}
+        title={t('availabilitySettings.serviceRules.deleteDialog.title', { defaultValue: 'Delete service rules' })}
         message={t('availabilitySettings.serviceRules.deleteDialog.message', {
           defaultValue: 'Are you sure you want to delete the rules for {{serviceName}}? This action cannot be undone.',
           serviceName: serviceToDelete?.service_name || ''

@@ -29,7 +29,7 @@ export function notifyLicenseStatusChanged(): void {
  * Intentionally uses the server action for licensing status rather than
  * TierContext so it remains accurate regardless of session freshness.
  */
-export default function LicenseBanner({ initialStatus }: { initialStatus?: Promise<LicenseStatusResult | null> } = {}) {
+export default function LicenseBanner({ initialStatus }: { initialStatus?: PromiseLike<LicenseStatusResult | null> } = {}) {
   const { t } = useTranslation('common');
   const { formatDate } = useFormatters();
   const router = useRouter();
@@ -51,8 +51,8 @@ export default function LicenseBanner({ initialStatus }: { initialStatus?: Promi
         .catch(() => {});
     };
     if (initialStatus) {
-      // The server already read the status for this render; only fetch when it could not be seeded.
-      void initialStatus.then((seed) => {
+      // React's streamed thenable doesn't return a promise from .then().
+      void Promise.resolve(initialStatus).then((seed) => {
         if (cancelled || fetched) return;
         if (!seed) load(); // the shell could not read it: ask again
         else if (!isActionPermissionError(seed)) setStatus(seed); // a permission answer is final: no banner
@@ -84,7 +84,11 @@ export default function LicenseBanner({ initialStatus }: { initialStatus?: Promi
 
   switch (state) {
     case 'trial':
-      if (daysRemaining !== null && daysRemaining <= 7) {
+      if (status.storedLicenseWrongTenant && status.expiresAt) {
+        // Pro runs on the trial alone: the stored license will not take over.
+        message = t('licenseBanner.trialWithWrongTenantLicense', { defaultValue: 'Pro trial active until {{date}}. The stored license was issued for a different appliance and will not take over after that. Activate the correct license to keep Pro.', date: formatDate(status.expiresAt, dateOptions) });
+        urgency = 'warning';
+      } else if (daysRemaining !== null && daysRemaining <= 7) {
         message = t('licenseBanner.trialExpiresIn', { defaultValue: 'Pro trial expires in {{count}} days. Enter a license key to keep Pro features.', count: daysRemaining });
         urgency = 'warning';
       } else if (daysRemaining !== null) {
@@ -191,7 +195,7 @@ export default function LicenseBanner({ initialStatus }: { initialStatus?: Promi
             </Button>
           ) : null}
           <Button id="license-banner-manage-button" variant="link" size="xs" onClick={() => router.push('/msp/licenses')}>
-            {t('licenseBanner.manageLicense', { defaultValue: 'Manage License' })}
+            {t('licenseBanner.manageLicense', { defaultValue: 'Manage license' })}
           </Button>
           <Button
             id="license-banner-dismiss-button"

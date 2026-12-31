@@ -145,15 +145,15 @@ export default function ServicesSection() {
     <div className="space-y-8">
       {/* Active Services */}
       <section>
-        <h3 className="text-lg font-medium mb-4">{tAccountServices('activeTitle', 'Active Services')}</h3>
+        <h3 className="text-lg font-medium mb-4">{tAccountServices('activeTitle', 'Active services')}</h3>
         <Table>
           <thead>
             <tr>
               <th>{tAccountServices('columns.service', 'Service')}</th>
               <th>{tAccountServices('columns.description', 'Description')}</th>
               <th>{tAccountServices('columns.status', 'Status')}</th>
-              <th>{tAccountServices('columns.currentContractLine', 'Current Contract Line')}</th>
-              <th>{tAccountServices('columns.nextBilling', 'Next Billing')}</th>
+              <th>{tAccountServices('columns.currentContractLine', 'Current contract line')}</th>
+              <th>{tAccountServices('columns.nextBilling', 'Next billing')}</th>
               <th>{tCommon('common.actions', 'Actions')}</th>
             </tr>
           </thead>
@@ -222,7 +222,7 @@ export default function ServicesSection() {
             </h3>
 
             <div>
-              <h4 className="text-sm font-medium mb-2">{tAccountServices('currentContractLine', 'Current Contract Line')}</h4>
+              <h4 className="text-sm font-medium mb-2">{tAccountServices('currentContractLine', 'Current contract line')}</h4>
               <div className="text-sm text-gray-600">
                 {selectedService && billingLabel(selectedService)}
                 {selectedService?.rate && (
@@ -232,7 +232,7 @@ export default function ServicesSection() {
             </div>
 
             <div>
-              <h4 className="text-sm font-medium mb-4">{tAccountServices('availableContractLines', 'Available Contract Lines')}</h4>
+              <h4 className="text-sm font-medium mb-4">{tAccountServices('availableContractLines', 'Available contract lines')}</h4>
               <div className="space-y-4">
                 {availableContractLines.map((contractLine): React.JSX.Element => (
                   <Card key={contractLine.id} className="p-4">
@@ -296,11 +296,11 @@ export default function ServicesSection() {
 
       {/* Available Services */}
       <section>
-        <h3 className="text-lg font-medium mb-4">{tAccountServices('catalog.title', 'Available Services')}</h3>
+        <h3 className="text-lg font-medium mb-4">{tAccountServices('catalog.title', 'Available services')}</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           <Card className="p-6 hover:shadow-lg transition-shadow duration-200">
             <div className="flex flex-col h-full">
-              <h4 className="text-lg font-medium mb-2">{tAccountServices('catalog.managedIt.title', 'Managed IT Support')}</h4>
+              <h4 className="text-lg font-medium mb-2">{tAccountServices('catalog.managedIt.title', 'Managed IT support')}</h4>
               <p className="text-sm text-gray-600 mb-4 flex-grow">
                 {tAccountServices('catalog.managedIt.description', '24/7 IT support and monitoring for your business. Includes proactive maintenance, security updates, and dedicated technical support.')}
               </p>
@@ -311,7 +311,7 @@ export default function ServicesSection() {
                   variant="outline" 
                   size="sm"
                 >
-                  {tAccountServices('catalog.learnMore', 'Learn More')}
+                  {tAccountServices('catalog.learnMore', 'Learn more')}
                 </Button>
               </div>
             </div>
@@ -319,7 +319,7 @@ export default function ServicesSection() {
 
           <Card className="p-6 hover:shadow-lg transition-shadow duration-200">
             <div className="flex flex-col h-full">
-              <h4 className="text-lg font-medium mb-2">{tAccountServices('catalog.cloudBackup.title', 'Cloud Backup')}</h4>
+              <h4 className="text-lg font-medium mb-2">{tAccountServices('catalog.cloudBackup.title', 'Cloud backup')}</h4>
               <p className="text-sm text-gray-600 mb-4 flex-grow">
                 {tAccountServices('catalog.cloudBackup.description', 'Secure cloud backup and disaster recovery solutions. Automated backups, quick recovery options, and data encryption included.')}
               </p>
@@ -330,7 +330,7 @@ export default function ServicesSection() {
                   variant="outline" 
                   size="sm"
                 >
-                  {tAccountServices('catalog.learnMore', 'Learn More')}
+                  {tAccountServices('catalog.learnMore', 'Learn more')}
                 </Button>
               </div>
             </div>
@@ -349,7 +349,7 @@ export default function ServicesSection() {
                   variant="outline" 
                   size="sm"
                 >
-                  {tAccountServices('catalog.learnMore', 'Learn More')}
+                  {tAccountServices('catalog.learnMore', 'Learn more')}
                 </Button>
               </div>
             </div>

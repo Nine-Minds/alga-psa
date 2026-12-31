@@ -14,6 +14,9 @@ import { createHash } from 'node:crypto';
 import { Knex } from 'knex';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { v4 as uuidv4 } from 'uuid';
+import { deleteTemplateServicePrices } from '@alga-psa/shared/billingClients/templateAmounts';
+import { assertBundledServiceRatesAreBilled } from '@alga-psa/shared/billingClients/bundledServiceRateRule';
+import { FixedServiceBasisError, getFixedServiceBasisIssue } from '../lib/fixedServiceBasis';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import {
   ContractLineServiceConfigurationMutableValues,
@@ -24,7 +27,8 @@ import {
   IContractLineServiceBucketConfig,
   IContractLineServiceRateTier,
   IUserTypeRate,
-  IUserWithRoles
+  IUserWithRoles,
+  FixedPricingBasis,
 } from '@alga-psa/types';
 import { DEFAULT_HOURLY_MINUTES } from '../constants/billing';
 import ContractLineServiceConfiguration from '../models/contractLineServiceConfiguration';
@@ -36,6 +40,12 @@ import {
   assertServiceEligibleForContractLine,
   resolveContractLineServiceConfigurationType,
 } from '../lib/contractLineServiceConfigPolicy';
+import {
+  RecurringUnitRevisionError,
+  isRecurringUnitRevisionError,
+} from '../lib/billing/recurringUnitRevisionError';
+
+export { RecurringUnitRevisionError, isRecurringUnitRevisionError };
 
 /** Machine-readable failures of a REST mid-period true-up. `status` is the intended HTTP status. */
 export type MidPeriodTrueUpErrorCode =
@@ -85,6 +95,8 @@ export type UpdateConfigurationResult = {
   updated: true;
   /** Editable draft invoice whose materialized true-up changed; the caller must recalculate it. */
   settledInvoiceId: string | null;
+  /** Every such draft, when the change reached true-ups on any. */
+  settledInvoiceIds?: string[];
   replayed: boolean;
   unchanged: boolean;
   revision?: Record<string, unknown> | null;
@@ -282,6 +294,7 @@ export class ContractLineServiceConfigurationService {
     
     // Use transaction to ensure all operations succeed or fail together
     return await this.knex.transaction(async (trx) => {
+      await lockTenantBilling(trx, this.tenant);
       // Create models with transaction
       const planServiceConfigModel = new ContractLineServiceConfiguration(trx, this.tenant);
       const fixedConfigModel = new ContractLineServiceFixedConfig(trx, this.tenant);
@@ -385,6 +398,10 @@ export class ContractLineServiceConfigurationService {
           });
           break;
       }
+
+      if (baseConfig.configuration_type === 'Fixed' && baseConfig.custom_rate != null) {
+        await assertBundledServiceRatesAreBilled(trx, this.tenant, baseConfig.contract_line_id, [baseConfig.service_id]);
+      }
       
       return configId;
     });
@@ -410,7 +427,17 @@ export class ContractLineServiceConfigurationService {
      */
     expectedRevisionVersion: number | null | undefined = null,
   ): Promise<boolean> {
-    await this.updateConfigurationWithResult(configId, baseConfig, typeConfig, rateTiers, expectedRevisionVersion);
+    await this.initKnex();
+    await this.knex.transaction(async (trx) => {
+      const { settledInvoiceIds = [] } = await new ContractLineServiceConfigurationService(trx, this.tenant)
+        .updateConfigurationWithResult(configId, baseConfig, typeConfig, rateTiers, expectedRevisionVersion);
+      if (settledInvoiceIds.length === 0) return;
+      // Same transaction: the revision, its true-ups and the drafts move together.
+      const { BillingEngine } = await import('../lib/billing/billingEngine');
+      for (const invoiceId of settledInvoiceIds) {
+        await new BillingEngine().recalculateInvoice(invoiceId, trx, this.tenant);
+      }
+    });
     return true;
   }
 
@@ -436,6 +463,11 @@ export class ContractLineServiceConfigurationService {
       const currentConfig = await new ContractLineServiceConfiguration(trx, this.tenant).getById(configId);
       if (!currentConfig) throw new Error(`Configuration with ID ${configId} not found`);
       let settledInvoiceId: string | null = null;
+      let settledInvoiceIds: string[] | undefined;
+      let didWrite = false;
+      // Resending the stored rate (a form that posts every field) sets nothing.
+      const setsCustomRate = baseConfig?.custom_rate != null
+        && (currentConfig.custom_rate == null || Number(baseConfig.custom_rate) !== Number(currentConfig.custom_rate));
       if (midPeriod?.allowMidPeriod) {
         return await this.applyMidPeriodTrueUp(trx, currentConfig, baseConfig, typeConfig, rateTiers, midPeriod);
       }
@@ -461,6 +493,9 @@ export class ContractLineServiceConfigurationService {
         if (transition.effective_period_start) {
           // The dated revision owns the new price and mode; retain the baseline.
           return { updated: true as const, settledInvoiceId, replayed: false, unchanged: false };
+        }
+        if (incoming.measurement_mode !== undefined) {
+          didWrite = true;
         }
         const { measurement_mode, effective_period_start, ...rest } = incoming;
         typeConfig = rest;
@@ -498,19 +533,30 @@ export class ContractLineServiceConfigurationService {
               pricePolicy = effective.pricePolicy;
               unitRateCents = pricePolicy === 'override' ? effective.unitRateCents : null;
             }
-            const scheduled = await scheduleRecurringUnitRevisionInTransaction({
-              trx, tenant: this.tenant, userId: null,
-              contractLineId: currentConfig.contract_line_id, serviceId: currentConfig.service_id, configId,
-              kind, quantity: Number(baseConfig?.quantity ?? effective.quantity),
-              pricePolicy, unitRateCents, effectivePeriodStart: boundary,
-              // Default (null): create-only at an empty boundary; replacing a
-              // scheduled change then goes through the scheduling panel's
-              // compare-and-set. The transactional line save passes the version
-              // it read under the billing lock.
-              expectedVersion: expectedRevisionVersion,
-            });
-            if (scheduled.ok === false) throw new Error(scheduled.error);
-            settledInvoiceId = scheduled.settledInvoiceId ?? null;
+            const nextQuantity = Number(baseConfig?.quantity ?? effective.quantity);
+            const effectiveOverrideRate =
+              effective.pricePolicy === 'override' ? effective.unitRateCents : null;
+            const isUnchanged =
+              nextQuantity === Number(effective.quantity) &&
+              pricePolicy === effective.pricePolicy &&
+              (pricePolicy === 'catalog' || unitRateCents === effectiveOverrideRate);
+            if (!isUnchanged) {
+              const scheduled = await scheduleRecurringUnitRevisionInTransaction({
+                trx, tenant: this.tenant, userId: null,
+                contractLineId: currentConfig.contract_line_id, serviceId: currentConfig.service_id, configId,
+                kind, quantity: nextQuantity,
+                pricePolicy, unitRateCents, effectivePeriodStart: boundary,
+                // Default (null): create-only at an empty boundary; replacing a
+                // scheduled change then goes through the scheduling panel's
+                // compare-and-set. The transactional line save passes the version
+                // it read under the billing lock.
+                expectedVersion: expectedRevisionVersion,
+              });
+              if (scheduled.ok === false) throw new RecurringUnitRevisionError(scheduled.error);
+              settledInvoiceId = scheduled.settledInvoiceId ?? null;
+              settledInvoiceIds = scheduled.settledInvoiceIds;
+              didWrite = true;
+            }
             const { quantity, custom_rate, ...restBase } = baseConfig ?? {};
             baseConfig = restBase;
             const { base_rate, base_rate_basis, effective_period_start, ...restFixed } = incoming ?? {};
@@ -525,9 +571,10 @@ export class ContractLineServiceConfigurationService {
       const usageConfigModel = new ContractLineServiceUsageConfig(trx);
       const bucketConfigModel = new ContractLineServiceBucketConfig(trx, this.tenant);
       
-      // Update base configuration if provided
-      if (baseConfig) {
+      // Update base configuration only when at least one field remains to write.
+      if (baseConfig && Object.keys(baseConfig).length > 0 && Object.values(baseConfig).some((v) => v !== undefined)) {
         await planServiceConfigModel.update(configId, baseConfig);
+        didWrite = true;
       }
       
       // Update type-specific configuration if provided
@@ -541,10 +588,11 @@ export class ContractLineServiceConfigurationService {
             // delete fixedUpdateData.enable_proration; // Removed as property no longer exists
             // delete fixedUpdateData.billing_cycle_alignment; // Removed as property no longer exists
             // Only update if there are other fields left (e.g., base_rate)
-            if (Object.keys(fixedUpdateData).length > 0) {
+            if (Object.keys(fixedUpdateData).length > 0 && Object.values(fixedUpdateData).some((v) => v !== undefined)) {
               // Model.update recomputes basis + provenance with the rate and
               // keeps the stored basis when the patch does not state one.
               await fixedConfigModel.update(configId, fixedUpdateData as Parameters<typeof fixedConfigModel.update>[1]);
+              didWrite = true;
             }
             break;
             
@@ -564,15 +612,22 @@ export class ContractLineServiceConfigurationService {
             
             if (Object.keys(updatePayload).length > 0) {
                await hourlyConfigModel.update(configId, updatePayload);
+               didWrite = true;
             }
             break;
             
           case 'Usage':
-            await usageConfigModel.update(configId, typeConfig as Partial<IContractLineServiceUsageConfig>);
+            if (Object.keys(typeConfig).length > 0 && Object.values(typeConfig).some((v) => v !== undefined)) {
+              await usageConfigModel.update(configId, typeConfig as Partial<IContractLineServiceUsageConfig>);
+              didWrite = true;
+            }
             break;
             
           case 'Bucket':
-            await bucketConfigModel.update(configId, typeConfig as Partial<IContractLineServiceBucketConfig>);
+            if (Object.keys(typeConfig).length > 0 && Object.values(typeConfig).some((v) => v !== undefined)) {
+              await bucketConfigModel.update(configId, typeConfig as Partial<IContractLineServiceBucketConfig>);
+              didWrite = true;
+            }
             break;
         }
       }
@@ -591,10 +646,16 @@ export class ContractLineServiceConfigurationService {
             rate: tierData.rate
           });
         }
+        didWrite = true;
       }
       // User type rates are plan-wide and not updated here.
+
+      // After the typed rows: a base_rate written by this same call counts.
+      if (setsCustomRate && currentConfig.configuration_type === 'Fixed') {
+        await assertBundledServiceRatesAreBilled(trx, this.tenant, currentConfig.contract_line_id, [currentConfig.service_id]);
+      }
       
-      return { updated: true as const, settledInvoiceId, replayed: false, unchanged: false };
+      return { updated: true as const, settledInvoiceId, settledInvoiceIds, replayed: false, unchanged: !didWrite };
     });
   }
 
@@ -730,6 +791,7 @@ export class ContractLineServiceConfigurationService {
     return {
       updated: true,
       settledInvoiceId: scheduled.settledInvoiceId ?? null,
+      settledInvoiceIds: scheduled.settledInvoiceIds,
       replayed: false,
       unchanged: false,
       revision: (stamped ?? scheduled.revision) as unknown as Record<string, unknown>,
@@ -825,6 +887,10 @@ export class ContractLineServiceConfigurationService {
         await new ContractLineServiceConfigurationService(trx, this.tenant)
           .updateConfiguration(configId, input.mutableValues);
       }
+      // Moving a configuration carries its custom rate to the target line.
+      if (identityChanges) {
+        await assertBundledServiceRatesAreBilled(trx, this.tenant, input.targetContractLineId, [input.targetServiceId]);
+      }
       return configId;
     });
   }
@@ -901,11 +967,11 @@ export class ContractLineServiceConfigurationService {
   /**
    * Get configuration for a specific service within a plan
    */
-  async getConfigurationForService(contractLineId: string, serviceId: string): Promise<IContractLineServiceConfiguration | null> {
+  async getConfigurationForService(contractLineId: string, serviceId: string, mode: 'auto' | 'live' = 'auto'): Promise<IContractLineServiceConfiguration | null> {
     await this.initKnex();
 
     // LEVERAGE: pattern template-vs-live-branch — template lines live in separate tables keyed by template_line_id
-    if (await this.findTemplateLine(this.knex, contractLineId)) {
+    if (mode === 'auto' && await this.findTemplateLine(this.knex, contractLineId)) {
       const row = await this.templateTable(this.knex, 'contract_template_line_service_configuration')
         .where({ template_line_id: contractLineId, service_id: serviceId })
         .orderByRaw(`CASE WHEN configuration_type = 'Bucket' THEN 1 ELSE 0 END`)
@@ -932,9 +998,73 @@ export class ContractLineServiceConfigurationService {
   }
 
   /**
-   * Writes the type-specific template config row (hourly/usage/bucket) for a template
-   * service configuration, updating when it exists and inserting otherwise. Fixed
-   * configurations have no template type-specific row and are ignored here.
+   * The pricing basis and per-unit rate a template service should store after a
+   * write. Shared by the add and edit paths so both hold the same invariants:
+   * a per-unit rate lives in the fixed row's base_rate (null follows the
+   * catalog), a bundle row has no base_rate, and products are always bundle.
+   * A basis that was not supplied keeps the stored one (no row means bundle).
+   */
+  async resolveTemplateFixedBasis(
+    trx: Knex | Knex.Transaction,
+    input: {
+      configId: string | null;
+      serviceId: string;
+      quantity: number | null;
+      pricingBasis?: string | null;
+      /** undefined keeps the stored unit rate; null follows the catalog. */
+      unitRate?: number | string | null;
+    },
+  ): Promise<{
+    basis: FixedPricingBasis;
+    previousBasis: FixedPricingBasis;
+    unitRate: number | null;
+    storedUnitRate: number | null;
+    isProduct: boolean;
+  }> {
+    await this.initKnex();
+    const service = await this.templateTable(trx, 'service_catalog')
+      .where({ service_id: input.serviceId })
+      .first() as { service_name?: string; item_kind?: string } | undefined;
+    const serviceName = service?.service_name ?? input.serviceId;
+    if (input.pricingBasis != null && input.pricingBasis !== 'bundle' && input.pricingBasis !== 'unit') {
+      throw new FixedServiceBasisError('pricing_basis_invalid', serviceName);
+    }
+
+    const stored = input.configId
+      ? await this.templateTable(trx, 'contract_template_line_service_fixed_config')
+          .where({ config_id: input.configId })
+          .first() as { pricing_basis?: string | null; base_rate?: number | string | null } | undefined
+      : undefined;
+    const previousBasis: FixedPricingBasis = stored?.pricing_basis === 'unit' ? 'unit' : 'bundle';
+    const storedUnitRate = previousBasis === 'unit' && stored?.base_rate != null ? Number(stored.base_rate) : null;
+    const isProduct = service?.item_kind === 'product';
+    const basis: FixedPricingBasis = isProduct
+      ? 'bundle'
+      : (input.pricingBasis as FixedPricingBasis | null | undefined) ?? previousBasis;
+
+    let unitRate: number | null = null;
+    if (basis === 'unit') {
+      unitRate = input.unitRate === undefined
+        ? storedUnitRate
+        : input.unitRate === null ? null : Number(input.unitRate);
+      // Contract creation reads a stored $0 as "follow the catalog", so the caller
+      // may not supply one. A $0 already stored survives a write that omits the rate.
+      if (input.unitRate != null && unitRate !== null && unitRate >= 0 && Math.round(unitRate) === 0) {
+        throw new FixedServiceBasisError('unit_rate_zero', serviceName);
+      }
+      const issue = getFixedServiceBasisIssue(
+        { pricing_basis: basis, quantity: input.quantity, unit_rate: unitRate },
+        { requireUnitRate: false },
+      );
+      if (issue) throw new FixedServiceBasisError(issue, serviceName);
+    }
+
+    return { basis, previousBasis, unitRate, storedUnitRate, isProduct };
+  }
+
+  /**
+   * Writes the type-specific template config row (fixed/hourly/usage/bucket) for a
+   * template service configuration, updating when it exists and inserting otherwise.
    * Template schema has no rate-tier storage, so tiers are intentionally not handled.
    */
   async upsertTemplateTypeConfig(
@@ -956,7 +1086,11 @@ export class ContractLineServiceConfigurationService {
     let table: string;
     let values: Record<string, any>;
     let createDefaults: Record<string, any>;
-    if (configurationType === 'Hourly') {
+    if (configurationType === 'Fixed') {
+      table = 'contract_template_line_service_fixed_config';
+      values = pick(['pricing_basis', 'base_rate']);
+      createDefaults = { pricing_basis: 'bundle', base_rate: null };
+    } else if (configurationType === 'Hourly') {
       table = 'contract_template_line_service_hourly_config';
       values = pick([
         'hourly_rate', 'minimum_billable_time', 'round_up_to_nearest', 'enable_overtime',
@@ -1017,6 +1151,9 @@ export class ContractLineServiceConfigurationService {
     configurationType: string,
   ): Promise<void> {
     await this.initKnex();
+    if (configurationType !== 'Fixed') {
+      await this.templateTable(trx, 'contract_template_line_service_fixed_config').where({ config_id: configId }).delete();
+    }
     if (configurationType !== 'Hourly') {
       await this.templateTable(trx, 'contract_template_line_service_hourly_config').where({ config_id: configId }).delete();
     }
@@ -1050,6 +1187,35 @@ export class ContractLineServiceConfigurationService {
       if (baseUpdates?.quantity !== undefined) patch.quantity = baseUpdates.quantity;
       if (baseUpdates?.custom_rate !== undefined) patch.custom_rate = baseUpdates.custom_rate;
       if (baseUpdates?.configuration_type !== undefined) patch.configuration_type = baseUpdates.configuration_type;
+      const effectiveType = patch.configuration_type ?? previousType;
+      let typeValues = typeConfig;
+      let basisChanged = false;
+      if (effectiveType === 'Fixed') {
+        const quantity = patch.quantity !== undefined ? patch.quantity : base.quantity;
+        const fixed = await this.resolveTemplateFixedBasis(trx, {
+          configId,
+          serviceId: base.service_id,
+          quantity: quantity == null ? 1 : Number(quantity),
+          pricingBasis: typeConfig?.pricing_basis,
+          // A caller that only sends a custom rate for a per-unit service means its unit rate.
+          unitRate: typeConfig?.base_rate !== undefined ? typeConfig.base_rate : baseUpdates?.custom_rate,
+        });
+        basisChanged = fixed.basis !== fixed.previousBasis;
+        if (fixed.basis === 'unit') {
+          patch.custom_rate = null;
+          if (quantity == null) patch.quantity = 1;
+        } else if (fixed.isProduct && basisChanged && patch.custom_rate === undefined && fixed.storedUnitRate !== null) {
+          // A product forced back to bundle keeps its rate. A service's unit rate
+          // is not carried over: it is not a bundle share.
+          patch.custom_rate = fixed.storedUnitRate;
+        }
+        typeValues = { pricing_basis: fixed.basis, base_rate: fixed.unitRate };
+      } else if (previousType === 'Fixed') {
+        const stored = await this.templateTable(trx, 'contract_template_line_service_fixed_config')
+          .where({ config_id: configId })
+          .first();
+        basisChanged = stored?.pricing_basis === 'unit';
+      }
       if (Object.keys(patch).length > 0) {
         patch.updated_at = trx.fn.now();
         await this.templateTable(trx, 'contract_template_line_service_configuration')
@@ -1062,11 +1228,15 @@ export class ContractLineServiceConfigurationService {
           .where({ template_line_id: base.template_line_id, service_id: base.service_id })
           .update(membershipPatch);
       }
-      const effectiveType = patch.configuration_type ?? previousType;
       if (effectiveType !== previousType) {
         await this.clearStaleTemplateTypeRows(trx, configId, effectiveType);
       }
-      await this.upsertTemplateTypeConfig(trx, configId, effectiveType, typeConfig);
+      await this.upsertTemplateTypeConfig(trx, configId, effectiveType, typeValues);
+      // Other-currency prices share one slot per service, so an old bundle share
+      // would otherwise be billed as a unit rate (and the reverse).
+      if (basisChanged) {
+        await deleteTemplateServicePrices(trx, this.tenant, base.template_line_id, base.service_id);
+      }
     });
   }
 

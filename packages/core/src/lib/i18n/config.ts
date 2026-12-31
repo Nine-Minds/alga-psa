@@ -25,7 +25,7 @@ export const LOCALE_CONFIG = {
    * the tenant's country — see countryDateFormat — so a locale names a language
    * and nothing else.
    */
-  supportedLocales: ['en', 'fr', 'es', 'de', 'nl', 'it', 'pl', 'pt', 'sv', 'xx', 'yy'] as const,
+  supportedLocales: ['en', 'fr', 'es', 'de', 'nl', 'it', 'pl', 'pt', 'sv', 'af', 'xx', 'yy'] as const,
 
   /**
    * Human-readable names for each locale
@@ -41,6 +41,7 @@ export const LOCALE_CONFIG = {
     pl: 'Polski',
     pt: 'Português (Brasil)',
     sv: 'Svenska',
+    af: 'Afrikaans',
     xx: 'Pseudo (xx)',
     yy: 'Pseudo (yy)',
   } as const,
@@ -170,9 +171,9 @@ export const PREVIEW_LOCALES: ReadonlyArray<SupportedLocale> = [];
  * users who already selected them keep working, and so we can continue
  * iterating on them, but they won't appear as new selections.
  *
- * Empty today.
+ * Keep server/src/middleware/i18nConfig.ts in sync.
  */
-export const INCOMPLETE_LOCALES: ReadonlyArray<SupportedLocale> = [];
+export const INCOMPLETE_LOCALES: ReadonlyArray<SupportedLocale> = ['af'];
 
 /**
  * Filter non-production locales from a list. Use this for any user-facing
@@ -201,6 +202,7 @@ export const ROUTE_NAMESPACES = {
   '/teams/auth/popup-complete': ['common', 'msp/integrations'],
   '/teams/tab': ['common', 'msp/integrations'],
   '/client-portal': ['common', 'client-portal'],
+  '/client-portal/dashboard': ['common', 'client-portal', 'client-portal/service-requests'],
   '/client-portal/tickets': ['common', 'client-portal', 'features/tickets'],
   '/client-portal/projects': ['common', 'client-portal', 'features/projects'],
   '/client-portal/billing': ['common', 'client-portal', 'features/billing'],
@@ -208,6 +210,8 @@ export const ROUTE_NAMESPACES = {
   '/client-portal/extensions': ['common', 'client-portal', 'msp/extensions'],
   '/client-portal/kb': ['common', 'client-portal', 'features/documents'],
   '/client-portal/appointments': ['common', 'client-portal', 'features/appointments'],
+  // The Security tab mounts the shared password form, which translates through msp/profile.
+  '/client-portal/profile': ['common', 'client-portal', 'msp/profile'],
   '/client-portal/request-services': ['common', 'client-portal', 'client-portal/service-requests'],
   '/msp': ['common', 'msp/core', 'msp/dashboard', 'msp/keyboard-shortcuts'],
   '/msp/dashboard': ['common', 'msp/core', 'msp/dashboard'],
@@ -245,6 +249,7 @@ export const ROUTE_NAMESPACES = {
   '/msp/assets': ['common', 'msp/core', 'msp/assets', 'features/tickets', 'msp/time-entry', 'msp/schedule', 'features/documents'],
   '/msp/assets/maintenance': ['common', 'msp/core', 'msp/assets', 'features/tickets', 'msp/time-entry', 'msp/schedule', 'features/documents'],
   '/msp/assets/custody': ['common', 'msp/core', 'msp/assets', 'features/tickets', 'msp/time-entry', 'msp/schedule', 'features/documents'],
+  '/msp/assets/checkouts': ['common', 'msp/core', 'msp/assets', 'features/tickets', 'msp/time-entry', 'msp/schedule', 'features/documents'],
   '/msp/assets/licenses': ['common', 'msp/core', 'msp/assets', 'features/tickets', 'msp/time-entry', 'msp/schedule', 'features/documents'],
   '/msp/onboarding': ['common', 'msp/core', 'msp/onboarding'],
   '/msp/workflows': ['common', 'msp/core', 'msp/workflows'],

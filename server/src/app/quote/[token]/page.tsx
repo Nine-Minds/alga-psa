@@ -3,7 +3,8 @@ import {
   QuoteAccessLinks,
   fingerprintPublicQuoteView,
   getCurrentQuoteAgreement,
-  loadPublicQuoteView,
+  loadPublicQuoteContent,
+  loadPublicQuoteImages,
   recordQuoteViewedViaEmailLink,
   resolveQuoteRecipientLocale,
 } from '@alga-psa/billing/services';
@@ -40,10 +41,11 @@ export default async function PublicQuotePage({ params }: { params: Promise<{ to
   const knex = await getConnection(tenant);
 
   // Allow-listed projection: nothing MSP-only can reach the client bundle.
-  const view = await loadPublicQuoteView(knex, tenant, resolved.quote.quote_id);
-  if (!view) {
+  const content = await loadPublicQuoteContent(knex, tenant, resolved.quote.quote_id);
+  if (!content) {
     return <PublicQuoteOutcomeView outcome="unknown" />;
   }
+  const { view } = content;
 
   // View telemetry: ok only, debounced per (link, minute). Never blocks the page.
   try {
@@ -57,9 +59,10 @@ export default async function PublicQuotePage({ params }: { params: Promise<{ to
   }
 
   const { locale } = reader;
-  const [resources, branding] = await Promise.all([
+  const [resources, branding, images] = await Promise.all([
     loadPublicQuoteResources(locale),
     getTenantBrandingByTenantId(tenant).catch(() => null),
+    loadPublicQuoteImages(knex, tenant, content),
   ]);
 
   const status = view.quote.status;
@@ -76,6 +79,7 @@ export default async function PublicQuotePage({ params }: { params: Promise<{ to
       quote={view.quote}
       items={view.items}
       locations={view.locations}
+      images={images}
       locale={locale}
       resources={resources}
       branding={{
@@ -85,7 +89,7 @@ export default async function PublicQuotePage({ params }: { params: Promise<{ to
       pdfHref={`/api/quote/${token}/pdf`}
       decidedNotice={decidedNotice}
       token={token}
-      quoteFingerprint={fingerprintPublicQuoteView(view)}
+      quoteFingerprint={fingerprintPublicQuoteView(view, content.imageFiles)}
       agreement={getCurrentQuoteAgreement()}
     />
   );

@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: EquipmentSheetPageProps): Pro
       if (!isActionPermissionError(result) && !isActionMessageError(result)) {
         return {
           title: t('holderEquipment.sheet.title', {
-            defaultValue: 'Equipment Held — {{name}}',
+            defaultValue: 'Equipment held — {{name}}',
             name: result.holder.holder_name,
           }),
         };
@@ -36,7 +36,7 @@ export async function generateMetadata({ params }: EquipmentSheetPageProps): Pro
     console.error('[equipment-sheet] Failed to resolve metadata title:', error);
   }
   return {
-    title: t('holderEquipment.sheet.fallbackTitle', { defaultValue: 'Equipment Held' }),
+    title: t('holderEquipment.sheet.fallbackTitle', { defaultValue: 'Equipment held' }),
   };
 }
 

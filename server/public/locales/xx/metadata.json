@@ -1,53 +1,53 @@
 {
   "app": {
-    "description": "⟦Ḿȧƞȧɠḗḓ Şḗřṽīƈḗ Ƥřȯṽīḓḗř Ȧƥƥŀīƈȧŧīȯƞ⟧",
-    "keywords": "⟦ḾŞƤ, Ḿȧƞȧɠḗḓ Şḗřṽīƈḗ Ƥřȯṽīḓḗř, ĪŦ Şḗřṽīƈḗş, Ƞḗŧẇȯřķ Ḿȧƞȧɠḗḿḗƞŧ, Ƈŀȯŭḓ Şḗřṽīƈḗş⟧"
+    "description": "⟦Ḿȧƞȧɠḗḓ şḗřṽīƈḗ ƥřȯṽīḓḗř ȧƥƥŀīƈȧŧīȯƞ⟧",
+    "keywords": "⟦ḾŞƤ, ḿȧƞȧɠḗḓ şḗřṽīƈḗ ƥřȯṽīḓḗř, ĪŦ şḗřṽīƈḗş, ƞḗŧẇȯřķ ḿȧƞȧɠḗḿḗƞŧ, ƈŀȯŭḓ şḗřṽīƈḗş⟧"
   },
   "auth": {
     "checkEmail": {
       "layout": {
-        "title": "⟦Ƈħḗƈķ Ḗḿȧīŀ⟧"
+        "title": "⟦Ƈħḗƈķ ḗḿȧīŀ⟧"
       }
     },
     "clientPortal": {
       "forgotPassword": {
         "layout": {
-          "title": "⟦Ƒȯřɠȯŧ Ƥȧşşẇȯřḓ⟧"
+          "title": "⟦Ƒȯřɠȯŧ ƥȧşşẇȯřḓ⟧"
         }
       },
       "handoff": {
-        "title": "⟦Şīɠƞīƞɠ Īƞ⟧"
+        "title": "⟦Şīɠƞīƞɠ īƞ⟧"
       },
       "signin": {
-        "title": "⟦Ƈŀīḗƞŧ Ƥȯřŧȧŀ Şīɠƞ Īƞ⟧"
+        "title": "⟦Ƈŀīḗƞŧ ƥȯřŧȧŀ şīɠƞ īƞ⟧"
       }
     },
     "msp": {
       "forgotPassword": {
         "layout": {
-          "title": "⟦Ƒȯřɠȯŧ Ƥȧşşẇȯřḓ⟧"
+          "title": "⟦Ƒȯřɠȯŧ ƥȧşşẇȯřḓ⟧"
         }
       },
       "signin": {
-        "title": "⟦ḾŞƤ Şīɠƞ Īƞ⟧"
+        "title": "⟦ḾŞƤ şīɠƞ īƞ⟧"
       }
     },
     "passwordReset": {
       "confirmation": {
         "layout": {
-          "title": "⟦Ƥȧşşẇȯřḓ Řḗşḗŧ⟧"
+          "title": "⟦Ƥȧşşẇȯřḓ řḗşḗŧ⟧"
         }
       },
       "setNewPassword": {
         "layout": {
-          "title": "⟦Şḗŧ Ƞḗẇ Ƥȧşşẇȯřḓ⟧"
+          "title": "⟦Şḗŧ ƞḗẇ ƥȧşşẇȯřḓ⟧"
         }
       }
     },
     "portal": {
       "setup": {
         "layout": {
-          "title": "⟦Ƥȯřŧȧŀ Şḗŧŭƥ⟧"
+          "title": "⟦Ƥȯřŧȧŀ şḗŧŭƥ⟧"
         }
       }
     },
@@ -57,28 +57,28 @@
       }
     },
     "signin": {
-      "title": "⟦Şīɠƞ Īƞ⟧"
+      "title": "⟦Şīɠƞ īƞ⟧"
     },
     "team": {
       "setup": {
         "layout": {
-          "title": "⟦Ŧḗȧḿ Şḗŧŭƥ⟧"
+          "title": "⟦Ŧḗȧḿ şḗŧŭƥ⟧"
         }
       }
     },
     "verify": {
       "layout": {
         "description": "⟦Ṽḗřīƒẏ ẏȯŭř ḗḿȧīŀ ȧḓḓřḗşş ŧȯ ƈȯḿƥŀḗŧḗ řḗɠīşŧřȧŧīȯƞ⟧",
-        "title": "⟦Ṽḗřīƒẏ Ḗḿȧīŀ⟧"
+        "title": "⟦Ṽḗřīƒẏ ḗḿȧīŀ⟧"
       }
     },
     "verifyEmail": {
       "layout": {
-        "title": "⟦Ṽḗřīƒẏ Ḗḿȧīŀ⟧"
+        "title": "⟦Ṽḗřīƒẏ ḗḿȧīŀ⟧"
       }
     },
     "layout": {
-      "defaultTitle": "⟦Şīɠƞ Īƞ | ȦŀɠȧƤŞȦ⟧"
+      "defaultTitle": "⟦Şīɠƞ īƞ | ȦŀɠȧƤŞȦ⟧"
     }
   },
   "clientPortal": {
@@ -90,7 +90,7 @@
     "appointments": {
       "detail": {
         "layout": {
-          "title": "⟦Ȧƥƥȯīƞŧḿḗƞŧ Ḓḗŧȧīŀş⟧"
+          "title": "⟦Ȧƥƥȯīƞŧḿḗƞŧ ḓḗŧȧīŀş⟧"
         }
       },
       "layout": {
@@ -101,34 +101,40 @@
       "invoices": {
         "detail": {
           "pay": {
-            "title": "⟦Ƥȧẏ Īƞṽȯīƈḗ⟧"
+            "title": "⟦Ƥȧẏ īƞṽȯīƈḗ⟧"
           },
           "paymentSuccess": {
-            "title": "⟦Ƥȧẏḿḗƞŧ Şŭƈƈḗşş⟧"
+            "title": "⟦Ƥȧẏḿḗƞŧ şŭƈƈḗşş⟧"
           }
         }
       },
       "quotes": {
         "detail": {
-          "title": "⟦Ɋŭȯŧḗ Ḓḗŧȧīŀş⟧"
+          "title": "⟦Ɋŭȯŧḗ ḓḗŧȧīŀş⟧"
         }
       },
       "title": "⟦Ɓīŀŀīƞɠ⟧",
       "paymentMethods": {
         "setupComplete": {
-          "title": "⟦Ƈȧřḓ Şḗŧŭƥ⟧"
+          "title": "⟦Ƈȧřḓ şḗŧŭƥ⟧"
         }
       }
     },
+    "checkouts": {
+      "title": "⟦Ƈħḗƈķȯŭŧş⟧"
+    },
     "clientSettings": {
       "description": "⟦Ḿȧƞȧɠḗ ẏȯŭř ƈȯḿƥȧƞẏ şḗŧŧīƞɠş ȧƞḓ ƈȯƞƒīɠŭřȧŧīȯƞş⟧",
-      "title": "⟦Ƈȯḿƥȧƞẏ Şḗŧŧīƞɠş⟧"
+      "title": "⟦Ƈȯḿƥȧƞẏ şḗŧŧīƞɠş⟧"
     },
     "dashboard": {
       "title": "⟦Ḓȧşħƀȯȧřḓ⟧"
     },
     "devices": {
       "title": "⟦Ḿẏ ḓḗṽīƈḗş⟧"
+    },
+    "equipment": {
+      "title": "⟦Ḿẏ ḗʠŭīƥḿḗƞŧ⟧"
     },
     "documents": {
       "title": "⟦Ḓȯƈŭḿḗƞŧş⟧"
@@ -140,7 +146,7 @@
     },
     "knowledgeBase": {
       "layout": {
-        "title": "⟦Ķƞȯẇŀḗḓɠḗ Ɓȧşḗ⟧"
+        "title": "⟦Ķƞȯẇŀḗḓɠḗ ƀȧşḗ⟧"
       }
     },
     "licenses": {
@@ -153,25 +159,25 @@
     },
     "projects": {
       "detail": {
-        "fallbackTitle": "⟦Ƥřȯĵḗƈŧ Ḓḗŧȧīŀş⟧"
+        "fallbackTitle": "⟦Ƥřȯĵḗƈŧ ḓḗŧȧīŀş⟧"
       },
       "title": "⟦Ƥřȯĵḗƈŧş⟧"
     },
     "requestServices": {
       "detail": {
-        "title": "⟦Şḗřṽīƈḗ Řḗʠŭḗşŧ⟧"
+        "title": "⟦Şḗřṽīƈḗ řḗʠŭḗşŧ⟧"
       },
       "myRequests": {
         "detail": {
-          "title": "⟦Řḗʠŭḗşŧ Ḓḗŧȧīŀş⟧"
+          "title": "⟦Řḗʠŭḗşŧ ḓḗŧȧīŀş⟧"
         },
-        "title": "⟦Ḿẏ Řḗʠŭḗşŧş⟧"
+        "title": "⟦Ḿẏ řḗʠŭḗşŧş⟧"
       },
-      "title": "⟦Řḗʠŭḗşŧ Şḗřṽīƈḗş⟧"
+      "title": "⟦Řḗʠŭḗşŧ şḗřṽīƈḗş⟧"
     },
     "tickets": {
       "detail": {
-        "fallbackTitle": "⟦Ŧīƈķḗŧ Ḓḗŧȧīŀş⟧",
+        "fallbackTitle": "⟦Ŧīƈķḗŧ ḓḗŧȧīŀş⟧",
         "title": "⟦Ŧīƈķḗŧ #{{ticketNumber}} - {{ticketTitle}}⟧"
       },
       "layout": {
@@ -179,8 +185,22 @@
       }
     },
     "layout": {
-      "titleTemplate": "⟦%ş | Ƈŀīḗƞŧ Ƥȯřŧȧŀ⟧",
-      "defaultTitle": "⟦Ḓȧşħƀȯȧřḓ | Ƈŀīḗƞŧ Ƥȯřŧȧŀ⟧"
+      "titleTemplate": "⟦%ş | Ƈŀīḗƞŧ ƥȯřŧȧŀ⟧",
+      "defaultTitle": "⟦Ḓȧşħƀȯȧřḓ | Ƈŀīḗƞŧ ƥȯřŧȧŀ⟧"
+    },
+    "reports": {
+      "title": "⟦Řḗƥȯřŧş⟧",
+      "description": "⟦Řḗƥȯřŧş ẏȯŭř ƥřȯṽīḓḗř ħȧş ḿȧḓḗ ȧṽȧīŀȧƀŀḗ ŧȯ ẏȯŭ⟧",
+      "warranty": {
+        "title": "⟦Ẇȧřřȧƞŧẏ ḗẋƥīřẏ⟧"
+      },
+      "audits": {
+        "title": "⟦Şīŧḗ ȧŭḓīŧş⟧",
+        "detailTitle": "⟦Şīŧḗ ȧŭḓīŧ⟧"
+      },
+      "serviceSummary": {
+        "title": "⟦Şḗřṽīƈḗ şŭḿḿȧřẏ⟧"
+      }
     }
   },
   "msp": {
@@ -196,26 +216,26 @@
     },
     "assets": {
       "automation": {
-        "title": "⟦Ȧşşḗŧ Ȧŭŧȯḿȧŧīȯƞ⟧"
+        "title": "⟦Ȧşşḗŧ ȧŭŧȯḿȧŧīȯƞ⟧"
       },
       "detail": {
         "edit": {
           "description": "⟦Ḗḓīŧ ȧşşḗŧ ḓḗŧȧīŀş⟧",
-          "title": "⟦Ḗḓīŧ Ȧşşḗŧ⟧"
+          "title": "⟦Ḗḓīŧ ȧşşḗŧ⟧"
         },
-        "fallbackTitle": "⟦Ȧşşḗŧ Ḓḗŧȧīŀş⟧"
+        "fallbackTitle": "⟦Ȧşşḗŧ ḓḗŧȧīŀş⟧"
       },
       "imports": {
-        "title": "⟦Ȧşşḗŧ Īḿƥȯřŧş⟧"
+        "title": "⟦Ȧşşḗŧ īḿƥȯřŧş⟧"
       },
       "integrations": {
-        "title": "⟦Ȧşşḗŧ Īƞŧḗɠřȧŧīȯƞş⟧"
+        "title": "⟦Ȧşşḗŧ īƞŧḗɠřȧŧīȯƞş⟧"
       },
       "maintenance": {
-        "title": "⟦Ȧşşḗŧ Ḿȧīƞŧḗƞȧƞƈḗ⟧"
+        "title": "⟦Ȧşşḗŧ ḿȧīƞŧḗƞȧƞƈḗ⟧"
       },
       "policies": {
-        "title": "⟦Ȧşşḗŧ Ƥȯŀīƈīḗş⟧"
+        "title": "⟦Ȧşşḗŧ ƥȯŀīƈīḗş⟧"
       },
       "title": "⟦Ȧşşḗŧş⟧",
       "custody": {
@@ -228,6 +248,9 @@
       "licenses": {
         "title": "⟦Ŀīƈḗƞşḗş⟧",
         "detailTitle": "⟦Ŀīƈḗƞşḗ⟧"
+      },
+      "checkouts": {
+        "title": "⟦Ƈħḗƈķȯŭŧş⟧"
       }
     },
     "billing": {
@@ -241,64 +264,64 @@
     },
     "clients": {
       "detail": {
-        "fallbackTitle": "⟦Ƈŀīḗƞŧ Ḓḗŧȧīŀş⟧"
+        "fallbackTitle": "⟦Ƈŀīḗƞŧ ḓḗŧȧīŀş⟧"
       },
       "title": "⟦Ƈŀīḗƞŧş⟧"
     },
     "contacts": {
       "title": "⟦Ƈȯƞŧȧƈŧş⟧",
       "detail": {
-        "fallbackTitle": "⟦Ƈȯƞŧȧƈŧ Ḓḗŧȧīŀş⟧",
+        "fallbackTitle": "⟦Ƈȯƞŧȧƈŧ ḓḗŧȧīŀş⟧",
         "activity": {
           "title": "⟦{{contactName}} - Ȧƈŧīṽīŧẏ⟧",
-          "fallbackTitle": "⟦Ƈȯƞŧȧƈŧ Ȧƈŧīṽīŧẏ⟧"
+          "fallbackTitle": "⟦Ƈȯƞŧȧƈŧ ȧƈŧīṽīŧẏ⟧"
         }
       }
     },
     "createAsset": {
-      "title": "⟦Ƈřḗȧŧḗ Ȧşşḗŧ⟧"
+      "title": "⟦Ƈřḗȧŧḗ ȧşşḗŧ⟧"
     },
     "createClient": {
-      "title": "⟦Ƈřḗȧŧḗ Ƈŀīḗƞŧ⟧"
+      "title": "⟦Ƈřḗȧŧḗ ƈŀīḗƞŧ⟧"
     },
     "createContact": {
-      "title": "⟦Ƈřḗȧŧḗ Ƈȯƞŧȧƈŧ⟧"
+      "title": "⟦Ƈřḗȧŧḗ ƈȯƞŧȧƈŧ⟧"
     },
     "createOpportunity": {
-      "title": "⟦Ƈřḗȧŧḗ Ȯƥƥȯřŧŭƞīŧẏ⟧"
+      "title": "⟦Ƈřḗȧŧḗ ȯƥƥȯřŧŭƞīŧẏ⟧"
     },
     "createProduct": {
-      "title": "⟦Ƈřḗȧŧḗ Ƥřȯḓŭƈŧ⟧"
+      "title": "⟦Ƈřḗȧŧḗ ƥřȯḓŭƈŧ⟧"
     },
     "createProject": {
-      "title": "⟦Ƈřḗȧŧḗ Ƥřȯĵḗƈŧ⟧"
+      "title": "⟦Ƈřḗȧŧḗ ƥřȯĵḗƈŧ⟧"
     },
     "createService": {
-      "title": "⟦Ƈřḗȧŧḗ Şḗřṽīƈḗ⟧"
+      "title": "⟦Ƈřḗȧŧḗ şḗřṽīƈḗ⟧"
     },
     "createTicket": {
-      "title": "⟦Ƈřḗȧŧḗ Ŧīƈķḗŧ⟧"
+      "title": "⟦Ƈřḗȧŧḗ ŧīƈķḗŧ⟧"
     },
     "dashboard": {
       "title": "⟦Ḓȧşħƀȯȧřḓ⟧"
     },
     "documentTemplates": {
       "detail": {
-        "fallbackTitle": "⟦Ḓȯƈŭḿḗƞŧ Ŀȧẏȯŭŧş⟧",
-        "title": "⟦{{documentType}} Ŀȧẏȯŭŧş⟧"
+        "fallbackTitle": "⟦Ḓȯƈŭḿḗƞŧ ŀȧẏȯŭŧş⟧",
+        "title": "⟦{{documentType}} ŀȧẏȯŭŧş⟧"
       }
     },
     "documents": {
       "title": "⟦Ḓȯƈŭḿḗƞŧş⟧"
     },
     "emailLogs": {
-      "title": "⟦Ḗḿȧīŀ Ŀȯɠş⟧"
+      "title": "⟦Ḗḿȧīŀ ŀȯɠş⟧"
     },
     "extensions": {
       "detail": {
         "debug": {
           "layout": {
-            "title": "⟦Ḗẋŧḗƞşīȯƞ Ḓḗƀŭɠ⟧"
+            "title": "⟦Ḗẋŧḗƞşīȯƞ ḓḗƀŭɠ⟧"
           }
         }
       },
@@ -308,10 +331,10 @@
     },
     "inventory": {
       "counts": {
-        "title": "⟦Ƈẏƈŀḗ Ƈȯŭƞŧş⟧"
+        "title": "⟦Ƈẏƈŀḗ ƈȯŭƞŧş⟧"
       },
       "ghostUsage": {
-        "title": "⟦Ɠħȯşŧ Ŭşȧɠḗ⟧"
+        "title": "⟦Ɠħȯşŧ ŭşȧɠḗ⟧"
       },
       "kits": {
         "title": "⟦Ķīŧş⟧"
@@ -320,19 +343,19 @@
         "title": "⟦Ŀȯȧƞḗřş⟧"
       },
       "locations": {
-        "title": "⟦Şŧȯƈķ Ŀȯƈȧŧīȯƞş⟧"
+        "title": "⟦Şŧȯƈķ ŀȯƈȧŧīȯƞş⟧"
       },
       "margin": {
-        "title": "⟦Ḿȧřɠīƞ Řḗƥȯřŧ⟧"
+        "title": "⟦Ḿȧřɠīƞ řḗƥȯřŧ⟧"
       },
       "purchaseOrders": {
-        "title": "⟦Ƥŭřƈħȧşḗ Ȯřḓḗřş⟧"
+        "title": "⟦Ƥŭřƈħȧşḗ ȯřḓḗřş⟧"
       },
       "rma": {
         "title": "⟦ŘḾȦ⟧"
       },
       "salesOrders": {
-        "title": "⟦Şȧŀḗş Ȯřḓḗřş⟧"
+        "title": "⟦Şȧŀḗş ȯřḓḗřş⟧"
       },
       "stock": {
         "title": "⟦Şŧȯƈķ⟧"
@@ -342,16 +365,19 @@
         "title": "⟦Ŧřȧƞşƒḗřş⟧"
       },
       "units": {
-        "title": "⟦Şŧȯƈķ Ŭƞīŧş⟧"
+        "title": "⟦Şŧȯƈķ ŭƞīŧş⟧"
       },
       "vendorBills": {
-        "title": "⟦Ṽḗƞḓȯř Ɓīŀŀş⟧"
+        "title": "⟦Ṽḗƞḓȯř ƀīŀŀş⟧"
       },
       "vendors": {
         "title": "⟦Ṽḗƞḓȯřş⟧"
       },
       "writeOffs": {
         "title": "⟦Ẇřīŧḗ-ȯƒƒş⟧"
+      },
+      "value": {
+        "title": "⟦Īƞṽḗƞŧȯřẏ ṽȧŀŭḗ⟧"
       }
     },
     "invoices": {
@@ -364,31 +390,31 @@
     },
     "knowledgeBase": {
       "review": {
-        "title": "⟦Ķƞȯẇŀḗḓɠḗ Ɓȧşḗ Řḗṽīḗẇ⟧"
+        "title": "⟦Ķƞȯẇŀḗḓɠḗ ƀȧşḗ řḗṽīḗẇ⟧"
       },
-      "title": "⟦Ķƞȯẇŀḗḓɠḗ Ɓȧşḗ⟧"
+      "title": "⟦Ķƞȯẇŀḗḓɠḗ ƀȧşḗ⟧"
     },
     "marketing": {
       "calendar": {
-        "title": "⟦Ḿȧřķḗŧīƞɠ Ƈȧŀḗƞḓȧř⟧"
+        "title": "⟦Ḿȧřķḗŧīƞɠ ƈȧŀḗƞḓȧř⟧"
       },
       "campaigns": {
-        "title": "⟦Ḿȧřķḗŧīƞɠ Ƈȧḿƥȧīɠƞş⟧"
+        "title": "⟦Ḿȧřķḗŧīƞɠ ƈȧḿƥȧīɠƞş⟧"
       },
       "channels": {
-        "title": "⟦Ḿȧřķḗŧīƞɠ Ƈħȧƞƞḗŀş⟧"
+        "title": "⟦Ḿȧřķḗŧīƞɠ ƈħȧƞƞḗŀş⟧"
       },
       "content": {
-        "title": "⟦Ḿȧřķḗŧīƞɠ Ƈȯƞŧḗƞŧ⟧"
+        "title": "⟦Ḿȧřķḗŧīƞɠ ƈȯƞŧḗƞŧ⟧"
       },
       "forms": {
-        "title": "⟦Ḿȧřķḗŧīƞɠ Ƒȯřḿş⟧"
+        "title": "⟦Ḿȧřķḗŧīƞɠ ƒȯřḿş⟧"
       },
       "posts": {
-        "title": "⟦Ḿȧřķḗŧīƞɠ Ƥȯşŧş⟧"
+        "title": "⟦Ḿȧřķḗŧīƞɠ ƥȯşŧş⟧"
       },
       "sequences": {
-        "title": "⟦Ḿȧřķḗŧīƞɠ Şḗʠŭḗƞƈḗş⟧"
+        "title": "⟦Ḿȧřķḗŧīƞɠ şḗʠŭḗƞƈḗş⟧"
       },
       "title": "⟦Ḿȧřķḗŧīƞɠ⟧"
     },
@@ -399,7 +425,7 @@
     },
     "platformUpdates": {
       "detail": {
-        "title": "⟦Ƥŀȧŧƒȯřḿ Ŭƥḓȧŧḗ⟧"
+        "title": "⟦Ƥŀȧŧƒȯřḿ ŭƥḓȧŧḗ⟧"
       }
     },
     "profile": {
@@ -409,38 +435,38 @@
     },
     "projects": {
       "detail": {
-        "fallbackTitle": "⟦Ƥřȯĵḗƈŧ Ḓḗŧȧīŀş⟧",
+        "fallbackTitle": "⟦Ƥřȯĵḗƈŧ ḓḗŧȧīŀş⟧",
         "tasks": {
           "detail": {
-            "title": "⟦Ƥřȯĵḗƈŧ Ŧȧşķ⟧"
+            "title": "⟦Ƥřȯĵḗƈŧ ŧȧşķ⟧"
           }
         },
         "staging": {
-          "title": "⟦Ƥřȯĵḗƈŧ Şŧȧɠīƞɠ⟧"
+          "title": "⟦Ƥřȯĵḗƈŧ şŧȧɠīƞɠ⟧"
         }
       },
       "templates": {
         "detail": {
           "layout": {
-            "title": "⟦Ŧḗḿƥŀȧŧḗ Ḓḗŧȧīŀş⟧"
+            "title": "⟦Ŧḗḿƥŀȧŧḗ ḓḗŧȧīŀş⟧"
           }
         },
         "layout": {
-          "title": "⟦Ƥřȯĵḗƈŧ Ŧḗḿƥŀȧŧḗş⟧"
+          "title": "⟦Ƥřȯĵḗƈŧ ŧḗḿƥŀȧŧḗş⟧"
         }
       },
       "title": "⟦Ƥřȯĵḗƈŧş⟧"
     },
     "quoteApprovals": {
-      "title": "⟦Ɋŭȯŧḗ Ȧƥƥřȯṽȧŀş⟧"
+      "title": "⟦Ɋŭȯŧḗ ȧƥƥřȯṽȧŀş⟧"
     },
     "quoteDocumentTemplates": {
-      "title": "⟦Ɋŭȯŧḗ Ŀȧẏȯŭŧş⟧"
+      "title": "⟦Ɋŭȯŧḗ ŀȧẏȯŭŧş⟧"
     },
     "reports": {
       "title": "⟦Řḗƥȯřŧş⟧",
       "deferredRevenue": {
-        "title": "⟦Ḓḗƒḗřřḗḓ Řḗṽḗƞŭḗ⟧"
+        "title": "⟦Ḓḗƒḗřřḗḓ řḗṽḗƞŭḗ⟧"
       }
     },
     "schedule": {
@@ -450,18 +476,18 @@
       "title": "⟦Şḗȧřƈħ⟧"
     },
     "securitySettings": {
-      "title": "⟦Şḗƈŭřīŧẏ Şḗŧŧīƞɠş⟧"
+      "title": "⟦Şḗƈŭřīŧẏ şḗŧŧīƞɠş⟧"
     },
     "serviceRequests": {
       "detail": {
-        "fallbackTitle": "⟦Şḗřṽīƈḗ Řḗʠŭḗşŧ⟧"
+        "fallbackTitle": "⟦Şḗřṽīƈḗ řḗʠŭḗşŧ⟧"
       },
-      "title": "⟦Şḗřṽīƈḗ Řḗʠŭḗşŧş⟧",
+      "title": "⟦Şḗřṽīƈḗ řḗʠŭḗşŧş⟧",
       "formBuilder": {
         "title": "⟦Ƒȯřḿ ƀŭīŀḓḗř⟧"
       },
       "submit": {
-        "title": "⟦Şŭƀḿīŧ Şḗřṽīƈḗ Řḗʠŭḗşŧ⟧"
+        "title": "⟦Şŭƀḿīŧ şḗřṽīƈḗ řḗʠŭḗşŧ⟧"
       }
     },
     "settings": {
@@ -470,52 +496,52 @@
         "detail": {
           "description": "⟦Ṽīḗẇ ḗẋŧḗƞşīȯƞ ḓḗŧȧīŀş⟧",
           "layout": {
-            "title": "⟦Ḗẋŧḗƞşīȯƞ Şḗŧŧīƞɠş⟧"
+            "title": "⟦Ḗẋŧḗƞşīȯƞ şḗŧŧīƞɠş⟧"
           },
           "settings": {
             "description": "⟦Ƈȯƞƒīɠŭřḗ ḗẋŧḗƞşīȯƞ şḗŧŧīƞɠş⟧",
             "layout": {
-              "title": "⟦Ḗẋŧḗƞşīȯƞ Ƈȯƞƒīɠŭřȧŧīȯƞ⟧"
+              "title": "⟦Ḗẋŧḗƞşīȯƞ ƈȯƞƒīɠŭřȧŧīȯƞ⟧"
             },
-            "title": "⟦Ḗẋŧḗƞşīȯƞ Şḗŧŧīƞɠş⟧"
+            "title": "⟦Ḗẋŧḗƞşīȯƞ şḗŧŧīƞɠş⟧"
           },
-          "title": "⟦Ḗẋŧḗƞşīȯƞ Ḓḗŧȧīŀş⟧"
+          "title": "⟦Ḗẋŧḗƞşīȯƞ ḓḗŧȧīŀş⟧"
         },
         "layout": {
-          "title": "⟦Ḗẋŧḗƞşīȯƞ Şḗŧŧīƞɠş⟧"
+          "title": "⟦Ḗẋŧḗƞşīȯƞ şḗŧŧīƞɠş⟧"
         },
         "title": "⟦Ḗẋŧḗƞşīȯƞş⟧"
       },
       "notifications": {
         "layout": {
-          "title": "⟦Ƞȯŧīƒīƈȧŧīȯƞ Şḗŧŧīƞɠş⟧"
+          "title": "⟦Ƞȯŧīƒīƈȧŧīȯƞ şḗŧŧīƞɠş⟧"
         }
       },
       "sla": {
         "layout": {
-          "title": "⟦ŞĿȦ Şḗŧŧīƞɠş⟧"
+          "title": "⟦ŞĿȦ şḗŧŧīƞɠş⟧"
         }
       },
       "title": "⟦Şḗŧŧīƞɠş⟧"
     },
     "shareDocument": {
-      "title": "⟦Şħȧřḗ Ḓȯƈŭḿḗƞŧ⟧"
+      "title": "⟦Şħȧřḗ ḓȯƈŭḿḗƞŧ⟧"
     },
     "surveys": {
       "analytics": {
-        "title": "⟦Şŭřṽḗẏ Ȧƞȧŀẏŧīƈş⟧"
+        "title": "⟦Şŭřṽḗẏ ȧƞȧŀẏŧīƈş⟧"
       },
       "dashboard": {
-        "title": "⟦Şŭřṽḗẏ Ḓȧşħƀȯȧřḓ⟧"
+        "title": "⟦Şŭřṽḗẏ ḓȧşħƀȯȧřḓ⟧"
       },
       "responses": {
         "detail": {
-          "title": "⟦Řḗşƥȯƞşḗ Ḓḗŧȧīŀş⟧"
+          "title": "⟦Řḗşƥȯƞşḗ ḓḗŧȧīŀş⟧"
         },
-        "title": "⟦Şŭřṽḗẏ Řḗşƥȯƞşḗş⟧"
+        "title": "⟦Şŭřṽḗẏ řḗşƥȯƞşḗş⟧"
       },
       "settings": {
-        "title": "⟦Şŭřṽḗẏ Şḗŧŧīƞɠş⟧"
+        "title": "⟦Şŭřṽḗẏ şḗŧŧīƞɠş⟧"
       },
       "title": "⟦Şŭřṽḗẏş⟧",
       "formBuilder": {
@@ -523,52 +549,52 @@
       }
     },
     "technicianDispatch": {
-      "title": "⟦Ŧḗƈħƞīƈīȧƞ Ḓīşƥȧŧƈħ⟧"
+      "title": "⟦Ŧḗƈħƞīƈīȧƞ ḓīşƥȧŧƈħ⟧"
     },
     "test": {
       "collab": {
-        "title": "⟦Ƈȯŀŀȧƀȯřȧŧīȯƞ Ŧḗşŧ⟧"
+        "title": "⟦Ƈȯŀŀȧƀȯřȧŧīȯƞ ŧḗşŧ⟧"
       },
       "layout": {
         "title": "⟦Ŧḗşŧ⟧"
       },
       "onboarding": {
         "layout": {
-          "title": "⟦Ȯƞƀȯȧřḓīƞɠ Ŧḗşŧ⟧"
+          "title": "⟦Ȯƞƀȯȧřḓīƞɠ ŧḗşŧ⟧"
         }
       },
       "uiKit": {
         "layout": {
-          "title": "⟦ŬĪ Ķīŧ⟧"
+          "title": "⟦ŬĪ ķīŧ⟧"
         }
       }
     },
     "tickets": {
       "bulkAssign": {
-        "title": "⟦Ȧşşīɠƞ Ŧīƈķḗŧş⟧"
+        "title": "⟦Ȧşşīɠƞ ŧīƈķḗŧş⟧"
       },
       "bulkDueDate": {
-        "title": "⟦Şḗŧ Ḓŭḗ Ḓȧŧḗ⟧"
+        "title": "⟦Şḗŧ ḓŭḗ ḓȧŧḗ⟧"
       },
       "bulkPriority": {
-        "title": "⟦Şḗŧ Ƥřīȯřīŧẏ⟧"
+        "title": "⟦Şḗŧ ƥřīȯřīŧẏ⟧"
       },
       "bulkStatus": {
-        "title": "⟦Şḗŧ Şŧȧŧŭş⟧"
+        "title": "⟦Şḗŧ şŧȧŧŭş⟧"
       },
       "bulkTags": {
-        "title": "⟦Şḗŧ Ŧȧɠş⟧"
+        "title": "⟦Şḗŧ ŧȧɠş⟧"
       },
       "export": {
-        "title": "⟦Ḗẋƥȯřŧ Ŧīƈķḗŧş⟧"
+        "title": "⟦Ḗẋƥȯřŧ ŧīƈķḗŧş⟧"
       },
       "import": {
-        "title": "⟦Īḿƥȯřŧ Ŧīƈķḗŧş⟧"
+        "title": "⟦Īḿƥȯřŧ ŧīƈķḗŧş⟧"
       },
       "title": "⟦Ŧīƈķḗŧş⟧",
       "detail": {
         "title": "⟦Ŧīƈķḗŧ #{{ticketNumber}} - {{ticketTitle}}⟧",
-        "fallbackTitle": "⟦Ŧīƈķḗŧ Ḓḗŧȧīŀş⟧"
+        "fallbackTitle": "⟦Ŧīƈķḗŧ ḓḗŧȧīŀş⟧"
       },
       "recurring": {
         "title": "⟦Řḗƈŭřřīƞɠ ŧīƈķḗŧş⟧"
@@ -586,31 +612,31 @@
           "title": "⟦Ŧīḿḗşħḗḗŧ⟧"
         }
       },
-      "title": "⟦Ŧīḿḗ Ḗƞŧřẏ⟧"
+      "title": "⟦Ŧīḿḗ ḗƞŧřẏ⟧"
     },
     "timeSheetApprovals": {
-      "title": "⟦Ŧīḿḗşħḗḗŧ Ȧƥƥřȯṽȧŀş⟧"
+      "title": "⟦Ŧīḿḗşħḗḗŧ ȧƥƥřȯṽȧŀş⟧"
     },
     "userActivities": {
-      "title": "⟦Ŭşḗř Ȧƈŧīṽīŧīḗş⟧"
+      "title": "⟦Ŭşḗř ȧƈŧīṽīŧīḗş⟧"
     },
     "workflowControl": {
-      "title": "⟦Ẇȯřķƒŀȯẇ Ƈȯƞŧřȯŀ⟧"
+      "title": "⟦Ẇȯřķƒŀȯẇ ƈȯƞŧřȯŀ⟧"
     },
     "workflowEditor": {
       "detail": {
-        "title": "⟦Ḗḓīŧ Ẇȯřķƒŀȯẇ⟧"
+        "title": "⟦Ḗḓīŧ ẇȯřķƒŀȯẇ⟧"
       },
       "new": {
-        "title": "⟦Ƞḗẇ Ẇȯřķƒŀȯẇ⟧"
+        "title": "⟦Ƞḗẇ ẇȯřķƒŀȯẇ⟧"
       },
-      "title": "⟦Ẇȯřķƒŀȯẇ Ḗḓīŧȯř⟧"
+      "title": "⟦Ẇȯřķƒŀȯẇ ḗḓīŧȯř⟧"
     },
     "workflows": {
       "runs": {
         "detail": {
           "layout": {
-            "title": "⟦Ẇȯřķƒŀȯẇ Řŭƞ⟧"
+            "title": "⟦Ẇȯřķƒŀȯẇ řŭƞ⟧"
           }
         }
       },
@@ -626,32 +652,32 @@
       }
     },
     "coManagement": {
-      "title": "⟦Ƈȯ-Ḿȧƞȧɠḗḓ Ȧƈƈḗşş⟧",
+      "title": "⟦Ƈȯ-ḿȧƞȧɠḗḓ ȧƈƈḗşş⟧",
       "administration": {
-        "title": "⟦Ƈȯ-Ḿȧƞȧɠḗḓ Ȧḓḿīƞīşŧřȧŧīȯƞ⟧"
+        "title": "⟦Ƈȯ-ḿȧƞȧɠḗḓ ȧḓḿīƞīşŧřȧŧīȯƞ⟧"
       },
       "customerTickets": {
-        "title": "⟦Ƈŭşŧȯḿḗř Ŧīƈķḗŧş⟧"
+        "title": "⟦Ƈŭşŧȯḿḗř ŧīƈķḗŧş⟧"
       },
       "sharedTicket": {
-        "title": "⟦Şħȧřḗḓ Ŧīƈķḗŧ⟧"
+        "title": "⟦Şħȧřḗḓ ŧīƈķḗŧ⟧"
       },
       "providers": {
-        "title": "⟦Ḗḿȧīŀ ȧƞḓ Īḓḗƞŧīŧẏ Ƥřȯṽīḓḗřş⟧"
+        "title": "⟦Ḗḿȧīŀ ȧƞḓ īḓḗƞŧīŧẏ ƥřȯṽīḓḗřş⟧"
       },
       "sharedTasks": {
-        "title": "⟦Şħȧřḗḓ Ŧȧşķş⟧",
-        "taskTitle": "⟦Şħȧřḗḓ Ŧȧşķ⟧",
-        "projectTitle": "⟦Şħȧřḗḓ Ƥřȯĵḗƈŧ⟧"
+        "title": "⟦Şħȧřḗḓ ŧȧşķş⟧",
+        "taskTitle": "⟦Şħȧřḗḓ ŧȧşķ⟧",
+        "projectTitle": "⟦Şħȧřḗḓ ƥřȯĵḗƈŧ⟧"
       },
       "departure": {
-        "title": "⟦Ḗƞḓ Ƈȯ-Ḿȧƞȧɠḗḓ ĪŦ⟧"
+        "title": "⟦Ḗƞḓ ƈȯ-ḿȧƞȧɠḗḓ ĪŦ⟧"
       },
       "sla": {
         "title": "⟦ŞĿȦ ƥřīȯřīŧẏ ḿȧƥƥīƞɠş⟧"
       },
       "export": {
-        "title": "⟦Ḗẋƥȯřŧ Ẇȯřķşƥȧƈḗ⟧"
+        "title": "⟦Ḗẋƥȯřŧ ẇȯřķşƥȧƈḗ⟧"
       },
       "upgrade": {
         "title": "⟦Ŭƥɠřȧḓḗ ŧȯ ȦŀɠȧƤŞȦ⟧"
@@ -661,7 +687,7 @@
   "share": {
     "detail": {
       "layout": {
-        "title": "⟦Şħȧřḗḓ Ḓȯƈŭḿḗƞŧ⟧"
+        "title": "⟦Şħȧřḗḓ ḓȯƈŭḿḗƞŧ⟧"
       }
     }
   },
@@ -671,19 +697,19 @@
     },
     "masterTerms": {
       "layout": {
-        "title": "⟦Ḿȧşŧḗř Ŧḗřḿş⟧"
+        "title": "⟦Ḿȧşŧḗř ŧḗřḿş⟧"
       }
     },
     "privacyPolicy": {
       "layout": {
-        "title": "⟦Ƥřīṽȧƈẏ Ƥȯŀīƈẏ⟧"
+        "title": "⟦Ƥřīṽȧƈẏ ƥȯŀīƈẏ⟧"
       }
     }
   },
   "teams": {
     "auth": {
       "popupComplete": {
-        "title": "⟦Ŧḗȧḿş Ȧŭŧħḗƞŧīƈȧŧīȯƞ⟧"
+        "title": "⟦Ŧḗȧḿş ȧŭŧħḗƞŧīƈȧŧīȯƞ⟧"
       }
     },
     "tab": {
@@ -692,10 +718,10 @@
   },
   "paymentMethods": {
     "setupComplete": {
-      "title": "⟦Ƈȧřḓ Şḗŧŭƥ⟧"
+      "title": "⟦Ƈȧřḓ şḗŧŭƥ⟧"
     }
   },
   "pay": {
-    "title": "⟦Ƥȧẏ Īƞṽȯīƈḗ⟧"
+    "title": "⟦Ƥȧẏ īƞṽȯīƈḗ⟧"
   }
 }

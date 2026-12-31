@@ -1,16 +1,17 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import useSWR, { useSWRConfig } from 'swr';
 import { toast } from 'react-hot-toast';
-import { Plus } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { useTileData } from '@alga-psa/ui/components/bento';
 import type {
   Asset,
@@ -42,7 +43,6 @@ interface SoftwareInventoryTabProps {
 }
 
 export const SOFTWARE_TAB_PAGE_SIZE = 50;
-const SEARCH_DEBOUNCE_MS = 300;
 const ALL_CATEGORIES = 'All';
 
 type Row = AssetSoftwareDisplayItem & { id: string };
@@ -86,24 +86,40 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
   const { mutate } = useSWRConfig();
   const { canUpdate: seatAllowsUpdate } = useAssetSurfaceControls();
   const canUpdate = useAssetSoftwareWriteAccess(asset.asset_id, seatAllowsUpdate);
-  const searchParams = useSearchParams();
-  const [searchInput, setSearchInput] = useState(() => searchParams?.get('software') ?? '');
-  const [search, setSearch] = useState(() => (searchParams?.get('software') ?? '').trim());
-  const [category, setCategory] = useState<string>(ALL_CATEGORIES);
-  const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
   const [dialogMode, setDialogMode] = useState<'add' | 'edit' | null>(null);
   const [editing, setEditing] = useState<AssetSoftwareDisplayItem | null>(null);
   const [removing, setRemoving] = useState<AssetSoftwareDisplayItem | null>(null);
   const [isRemoving, setIsRemoving] = useState(false);
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setSearch(searchInput.trim());
-      setPage(1);
-    }, SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [searchInput]);
+  const searchParams = useSearchParams();
+  const list = useListController({
+    id: 'asset-software',
+    search: {
+      placeholder: t('softwareInventoryTab.searchPlaceholder', { defaultValue: 'Search software...' }),
+      initial: searchParams?.get('software') ?? '',
+    },
+    filters: [
+      selectFilter({
+        key: 'category',
+        name: t('softwareInventoryTab.category.placeholder', { defaultValue: 'Category' }),
+        options: [
+          { value: ALL_CATEGORIES, label: t('softwareInventoryTab.category.options.all', { defaultValue: 'All' }) },
+          { value: 'Browser', label: t('softwareInventoryTab.category.options.browser', { defaultValue: 'Browser' }) },
+          { value: 'Security', label: t('softwareInventoryTab.category.options.security', { defaultValue: 'Security' }) },
+          { value: 'Productivity', label: t('softwareInventoryTab.category.options.productivity', { defaultValue: 'Productivity' }) },
+          { value: 'Development', label: t('softwareInventoryTab.category.options.development', { defaultValue: 'Development' }) },
+        ],
+        all: ALL_CATEGORIES,
+      }),
+    ],
+    pageSize: SOFTWARE_TAB_PAGE_SIZE,
+    // The tab stands in a drawer over the asset; `?software=` belongs to the link that opened it.
+    address: false,
+  });
+  const { page, values: { category } } = list.query;
+  const { setPage } = list;
+  const search = list.query.search.trim();
 
   const { data, error, loading } = useTileData<AssetSoftwareListResponse>(
     () => getAssetSoftware({
@@ -131,11 +147,11 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
    */
   const afterMutation = useCallback(async (options?: { rowsOnPageBefore?: number }) => {
     if (options?.rowsOnPageBefore === 1 && page > 1) {
-      setPage((current) => Math.max(1, current - 1));
+      setPage(page - 1);
     }
     setRefreshKey((current) => current + 1);
     await mutate(['asset', asset.asset_id, 'software-summary']);
-  }, [asset.asset_id, mutate, page]);
+  }, [asset.asset_id, mutate, page, setPage]);
 
   const handleSubmit = useCallback(async (values: AssetSoftwareDialogValues) => {
     const target = editing;
@@ -192,24 +208,31 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
       {
         title: t('softwareInventoryTab.table.name', { defaultValue: 'Name' }),
         dataIndex: 'name',
+        kind: 'name',
         sortable: false,
         render: (value: string) => <span className="font-medium text-gray-900">{value}</span>,
       },
       {
         title: t('softwareInventoryTab.table.version', { defaultValue: 'Version' }),
         dataIndex: 'version',
+        kind: 'identifier',
+        keep: 1,
         sortable: false,
         render: (value: string | null) => <span className="text-gray-500">{value || unknownValue}</span>,
       },
       {
         title: t('softwareInventoryTab.table.publisher', { defaultValue: 'Publisher' }),
         dataIndex: 'publisher',
+        kind: 'text',
+        keep: 2,
         sortable: false,
         render: (value: string | null) => <span className="text-gray-500">{value || unknownValue}</span>,
       },
       {
-        title: t('softwareInventoryTab.table.installDate', { defaultValue: 'Install Date' }),
+        title: t('softwareInventoryTab.table.installDate', { defaultValue: 'Install date' }),
         dataIndex: 'install_date',
+        kind: 'date',
+        keep: 3,
         sortable: false,
         // A DATE column has no time of day: format the calendar day itself, so
         // it never shifts a day for a viewer west of UTC. The value reaches the
@@ -224,6 +247,10 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
     return [...base, {
       title: t('softwareInventoryTab.table.actions', { defaultValue: 'Actions' }),
       dataIndex: 'software_id',
+      kind: 'actions',
+      keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '200px',
       sortable: false,
       render: (_value: string, record: Row) => (
         <div className="flex items-center gap-2">
@@ -248,58 +275,24 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
     }];
   }, [canUpdate, formatYmd, t, unknownValue]);
 
-  const filtered = Boolean(search) || category !== ALL_CATEGORIES;
   const showEmpty = !loading && !error && data !== null && total === 0;
 
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between space-y-0">
-        <CardTitle>{t('softwareInventoryTab.title', { defaultValue: 'Software Inventory' })}</CardTitle>
+        <CardTitle>{t('softwareInventoryTab.title', { defaultValue: 'Software inventory' })}</CardTitle>
         {canUpdate && (
-          <Button
+          <CreateButton
             id="asset-software-add"
             variant="outline"
             size="xs"
-            className="flex items-center gap-2"
             onClick={() => { setEditing(null); setDialogMode('add'); }}
-          >
-            <Plus size={14} />
-            {t('softwareInventoryTab.actions.add', { defaultValue: 'Add software' })}
-          </Button>
+            label={t('softwareInventoryTab.actions.add', { defaultValue: 'Add software' })}
+          />
         )}
       </CardHeader>
       <CardContent>
-        <div className="flex items-center gap-4 mb-4">
-          <div className="relative flex-1">
-            <SearchInput
-              id="asset-software-search"
-              placeholder={t('softwareInventoryTab.searchPlaceholder', {
-                defaultValue: 'Search software...'
-              })}
-              aria-label={t('softwareInventoryTab.searchPlaceholder', { defaultValue: 'Search software...' })}
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              onClear={() => setSearchInput('')}
-              className="w-full h-9 text-sm"
-            />
-          </div>
-          <CustomSelect
-            id="asset-software-category"
-            placeholder={t('softwareInventoryTab.category.placeholder', {
-              defaultValue: 'Category'
-            })}
-            options={[
-              { value: ALL_CATEGORIES, label: t('softwareInventoryTab.category.options.all', { defaultValue: 'All' }) },
-              { value: 'Browser', label: t('softwareInventoryTab.category.options.browser', { defaultValue: 'Browser' }) },
-              { value: 'Security', label: t('softwareInventoryTab.category.options.security', { defaultValue: 'Security' }) },
-              { value: 'Productivity', label: t('softwareInventoryTab.category.options.productivity', { defaultValue: 'Productivity' }) },
-              { value: 'Development', label: t('softwareInventoryTab.category.options.development', { defaultValue: 'Development' }) }
-            ]}
-            value={category}
-            onValueChange={(value) => { setCategory(value); setPage(1); }}
-            className="w-48"
-          />
-        </div>
+        <ListFilterToolbar controller={list} className="mb-head" />
 
         {error && (
           <p id="asset-software-error" className="mb-4 text-sm text-red-600 dark:text-red-400">{error}</p>
@@ -307,7 +300,7 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
 
         {showEmpty ? (
           <div id="asset-software-empty" className="h-24 flex items-center justify-center text-center text-gray-400">
-            {filtered
+            {list.isFiltered
               ? t('softwareInventoryTab.empty', { defaultValue: 'No software found matching your search.' })
               : t('softwareInventoryTab.noInventory', { defaultValue: 'No software inventory has been collected for this device yet.' })}
           </div>
@@ -327,7 +320,7 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
 
         <div className="mt-4 text-xs text-gray-400 text-right">
           {t('softwareInventoryTab.totalItems', {
-            defaultValue: 'Total Items: {{count}}',
+            defaultValue: 'Total items: {{count}}',
             count: total
           })}
         </div>

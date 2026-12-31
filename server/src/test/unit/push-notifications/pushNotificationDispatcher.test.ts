@@ -4,6 +4,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 const mockLoggerInfo = vi.fn();
 vi.mock('@alga-psa/core/logger', () => ({ default: { info: (...args: unknown[]) => mockLoggerInfo(...args), warn: vi.fn(), error: vi.fn() } }));
 
+const isTenantSuspended = vi.fn(async (..._args: unknown[]) => false);
+vi.mock('@alga-psa/db', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/db')>()),
+  getConnection: async () => ({}),
+  isTenantSuspended: (...args: unknown[]) => isTenantSuspended(...args),
+}));
+
 const mockGetActiveTokens = vi.fn();
 const mockSendPush = vi.fn();
 
@@ -54,6 +61,14 @@ describe('pushNotificationDispatcher', () => {
     link: 'https://app.example.com/msp/tickets/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
     metadata: null,
   };
+
+  it('sends nothing while the tenant is suspended', async () => {
+    isTenantSuspended.mockResolvedValueOnce(true);
+    await triggerPushForNotification(baseNotification as never);
+    expect(isTenantSuspended).toHaveBeenCalledWith(expect.anything(), baseNotification.tenant);
+    expect(mockGetActiveTokens).not.toHaveBeenCalled();
+    expect(mockSendPush).not.toHaveBeenCalled();
+  });
 
   it('sends push for ticket-related templates', async () => {
     mockGetActiveTokens.mockResolvedValue([

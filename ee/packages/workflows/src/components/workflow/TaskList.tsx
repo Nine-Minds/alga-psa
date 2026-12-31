@@ -134,7 +134,8 @@ export function TaskList({
       ));
     } catch (err) {
       setError(t('taskList.errors.claimFailed', {
-        defaultValue: 'Failed to claim task. Please try again.',
+        defaultValue: 'Failed to claim task: {{error}}',
+        error: err instanceof Error ? err.message : String(err),
       }));
       console.error('Error claiming task:', err);
     } finally {
@@ -156,7 +157,8 @@ export function TaskList({
       ));
     } catch (err) {
       setError(t('taskList.errors.unclaimFailed', {
-        defaultValue: 'Failed to unclaim task. Please try again.',
+        defaultValue: 'Failed to unclaim task: {{error}}',
+        error: err instanceof Error ? err.message : String(err),
       }));
       console.error('Error unclaiming task:', err);
     } finally {

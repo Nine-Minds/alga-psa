@@ -3,7 +3,7 @@
 // Auth-owned session management UI.
 
 import React, { useState, useEffect } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { toast } from 'react-hot-toast';
@@ -42,7 +42,7 @@ export default function SessionManagement() {
       const data = await getUserSessionsAction();
       setSessions(data.sessions);
     } catch (error) {
-      handleError(error, t('sessionManagement.errors.loadFailed', 'Failed to load sessions'));
+      handleError(error, t('sessionManagement.errors.loadFailed', 'Failed to load active sessions'));
     } finally {
       setLoading(false);
     }
@@ -55,7 +55,7 @@ export default function SessionManagement() {
   const revokeSession = async (sessionId: string, isCurrent: boolean) => {
     if (isCurrent) {
       const confirmed = confirm(
-        t('sessionManagement.confirmations.logoutCurrent', 'Are you sure you want to logout from this device?')
+        t('sessionManagement.confirmations.logoutCurrent', 'This will log you out of your current session. Are you sure?')
       );
       if (!confirmed) return;
     }
@@ -87,7 +87,7 @@ export default function SessionManagement() {
 
   const revokeAllOtherSessions = async () => {
     const confirmed = confirm(
-      t('sessionManagement.confirmations.logoutAllOther', 'Are you sure you want to logout from all other devices?')
+      t('sessionManagement.confirmations.logoutAllOther', 'This will log you out from all other devices. Are you sure?')
     );
     if (!confirmed) return;
 
@@ -113,13 +113,13 @@ export default function SessionManagement() {
       }
 
       if (!result.success) {
-        throw new Error(result.message || t('sessionManagement.errors.revokeAllFailed', 'Failed to revoke all other sessions'));
+        throw new Error(result.message || t('sessionManagement.errors.revokeAllFailed', 'Failed to revoke sessions'));
       }
 
       toast.success(result.message);
       await fetchSessions();
     } catch (error) {
-      handleError(error, t('sessionManagement.errors.logoutAllFailed', 'Failed to logout from all other devices'));
+      handleError(error, t('sessionManagement.errors.logoutAllFailed', 'Failed to logout from other devices'));
     } finally {
       setRevokingAll(false);
     }
@@ -157,141 +157,130 @@ export default function SessionManagement() {
 
   if (loading) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('sessionManagement.title', 'Active Sessions')}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="text-center py-8 text-muted-foreground">
-            {t('sessionManagement.states.loading', 'Loading sessions...')}
-          </div>
-        </CardContent>
-      </Card>
+      <SettingsSection
+        title={t('sessionManagement.title', 'Active sessions')}
+        description={t('sessionManagement.description', 'Manage your active login sessions across all devices (max 5 sessions)')}
+      >
+        <p className="text-sm text-muted-foreground">
+          {t('sessionManagement.states.loading', 'Loading sessions...')}
+        </p>
+      </SettingsSection>
     );
   }
 
   const otherSessionsCount = sessions.filter(s => !s.is_current).length;
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <div>
-            <CardTitle>{t('sessionManagement.title', 'Active Sessions')}</CardTitle>
-            <p className="text-sm text-muted-foreground mt-1">
-              {t('sessionManagement.description', 'Manage your active sessions and logout from other devices')}
-            </p>
-          </div>
-          {otherSessionsCount > 0 && (
-            <Button
-              id="logout-all-other-sessions"
-              variant="outline"
-              onClick={revokeAllOtherSessions}
-              disabled={revokingAll}
+    <SettingsSection
+      title={t('sessionManagement.title', 'Active sessions')}
+      description={t('sessionManagement.description', 'Manage your active login sessions across all devices (max 5 sessions)')}
+      actions={otherSessionsCount > 0 ? (
+        <Button
+          id="logout-all-other-sessions"
+          variant="outline"
+          onClick={revokeAllOtherSessions}
+          disabled={revokingAll}
+        >
+          <LogOut className="h-4 w-4 mr-2" />
+          {revokingAll
+            ? t('sessionManagement.actions.loggingOut', 'Logging out...')
+            : t('sessionManagement.actions.logoutFromOther', 'Logout from {{count}} other devices', { count: otherSessionsCount })
+          }
+        </Button>
+      ) : null}
+    >
+      {sessions.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {t('sessionManagement.states.noSessions', 'No active sessions found')}
+        </p>
+      ) : (
+        <div className="space-y-field">
+          {sessions.map((session) => (
+            <div
+              key={session.session_id}
+              className={`border rounded-lg p-tile ${
+                session.is_current ? 'border-primary bg-primary/5' : ''
+              }`}
             >
-              <LogOut className="h-4 w-4 mr-2" />
-              {revokingAll
-                ? t('sessionManagement.actions.loggingOut', 'Logging out...')
-                : t('sessionManagement.actions.logoutFromOther', 'Logout from {{count}} other devices', { count: otherSessionsCount })
-              }
-            </Button>
-          )}
-        </div>
-      </CardHeader>
-      <CardContent>
-        {sessions.length === 0 ? (
-          <div className="text-center py-8 text-muted-foreground">
-            {t('sessionManagement.states.noSessions', 'No active sessions found')}
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {sessions.map((session) => (
-              <div
-                key={session.session_id}
-                className={`border rounded-lg p-4 ${
-                  session.is_current ? 'border-primary bg-primary/5' : ''
-                }`}
-              >
-                <div className="flex items-start justify-between">
-                  <div className="flex items-start space-x-3 flex-1">
-                    <div className="mt-1">
-                      {getDeviceIcon(session.device_type)}
+              <div className="flex flex-wrap items-start justify-between gap-toolbar">
+                <div className="flex items-start space-x-3 flex-1">
+                  <div className="mt-1">
+                    {getDeviceIcon(session.device_type)}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h4 className="font-medium">
+                        {session.device_name || t('sessionManagement.labels.unknownDevice', 'Unknown device')}
+                      </h4>
+                      {session.is_current && (
+                        <Badge variant="default" className="text-xs">
+                          {t('sessionManagement.labels.currentSession', 'Current session')}
+                        </Badge>
+                      )}
+                      {getLoginMethodBadge(session.login_method)}
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h4 className="font-medium">
-                          {session.device_name || t('sessionManagement.labels.unknownDevice', 'Unknown Device')}
-                        </h4>
-                        {session.is_current && (
-                          <Badge variant="default" className="text-xs">
-                            {t('sessionManagement.labels.currentSession', 'Current Session')}
-                          </Badge>
-                        )}
-                        {getLoginMethodBadge(session.login_method)}
-                      </div>
 
-                      <div className="mt-2 space-y-1 text-sm text-muted-foreground">
-                        {session.ip_address && (
-                          <div className="flex items-center gap-2">
-                            <Globe className="h-3.5 w-3.5" />
-                            <span>{session.ip_address}</span>
-                          </div>
-                        )}
-
-                        {session.location_data && (session.location_data.city || session.location_data.country) && (
-                          <div className="flex items-center gap-2">
-                            <MapPin className="h-3.5 w-3.5" />
-                            <span>
-                              {[session.location_data.city, session.location_data.country]
-                                .filter(Boolean)
-                                .join(', ')}
-                            </span>
-                          </div>
-                        )}
-
+                    <div className="mt-2 space-y-1 text-sm text-muted-foreground">
+                      {session.ip_address && (
                         <div className="flex items-center gap-2">
-                          <Clock className="h-3.5 w-3.5" />
-                          <span>
-                            {t('sessionManagement.labels.lastActive', 'Last active')}{' '}
-                            {formatDistanceToNow(new Date(session.last_activity_at), {
-                              addSuffix: true,
-                              locale: dateFnsLocale,
-                            })}
-                          </span>
+                          <Globe className="h-3.5 w-3.5" />
+                          <span>{session.ip_address}</span>
                         </div>
-                      </div>
+                      )}
 
-                      {session.login_method && ['google', 'microsoft'].includes(session.login_method) && !session.is_current && (
-                        <div className="mt-2 flex items-start gap-2 text-xs text-amber-600">
-                          <AlertTriangle className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
+                      {session.location_data && (session.location_data.city || session.location_data.country) && (
+                        <div className="flex items-center gap-2">
+                          <MapPin className="h-3.5 w-3.5" />
                           <span>
-                            {t('sessionManagement.warnings.oauthLogout', 'Revoking this session will not revoke {{provider}} OAuth access. Revoke access from your {{provider}} account settings.', { provider: session.login_method === 'google' ? 'Google' : 'Microsoft' })}
+                            {[session.location_data.city, session.location_data.country]
+                              .filter(Boolean)
+                              .join(', ')}
                           </span>
                         </div>
                       )}
-                    </div>
-                  </div>
 
-                  <Button
-                    id={`revoke-session-${session.session_id}`}
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => revokeSession(session.session_id, session.is_current)}
-                    disabled={revoking === session.session_id}
-                  >
-                    <LogOut className="h-4 w-4 mr-2" />
-                    {revoking === session.session_id
-                      ? t('sessionManagement.actions.revoking', 'Revoking...')
-                      : session.is_current
-                      ? t('sessionManagement.actions.logout', 'Logout')
-                      : t('sessionManagement.actions.revoke', 'Revoke')}
-                  </Button>
+                      <div className="flex items-center gap-2">
+                        <Clock className="h-3.5 w-3.5" />
+                        <span>
+                          {t('sessionManagement.labels.lastActive', 'Last active')}{' '}
+                          {formatDistanceToNow(new Date(session.last_activity_at), {
+                            addSuffix: true,
+                            locale: dateFnsLocale,
+                          })}
+                        </span>
+                      </div>
+                    </div>
+
+                    {session.login_method && ['google', 'microsoft'].includes(session.login_method) && !session.is_current && (
+                      <div className="mt-2 flex items-start gap-2 text-xs text-amber-600">
+                        <AlertTriangle className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
+                        <span>
+                          {t('sessionManagement.warnings.oauthLogout', 'This will log you out of AlgaPSA only. You\'ll remain signed into {{provider}}.', { provider: session.login_method === 'google' ? 'Google' : 'Microsoft' })}
+                        </span>
+                      </div>
+                    )}
+                  </div>
                 </div>
+
+                <Button
+                  id={`revoke-session-${session.session_id}`}
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => revokeSession(session.session_id, session.is_current)}
+                  disabled={revoking === session.session_id}
+                >
+                  <LogOut className="h-4 w-4 mr-2" />
+                  {revoking === session.session_id
+                    ? t('sessionManagement.actions.revoking', 'Revoking...')
+                    : session.is_current
+                    ? t('sessionManagement.actions.logout', 'Logout')
+                    : t('sessionManagement.actions.revoke', 'Revoke')}
+                </Button>
               </div>
-            ))}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+            </div>
+          ))}
+        </div>
+      )}
+    </SettingsSection>
   );
 }

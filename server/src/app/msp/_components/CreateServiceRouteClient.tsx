@@ -49,7 +49,7 @@ export default function CreateServiceRouteClient({ closeMode }: CreateServiceRou
 
   if (isLoadingServiceTypes) {
     return (
-      <Dialog isOpen={true} onClose={close} title={t('quickCreate.dialogTitles.service', { defaultValue: 'Add New Service' })}>
+      <Dialog isOpen={true} onClose={close} title={t('quickCreate.dialogTitles.service', { defaultValue: 'Add new service' })}>
         <DialogContent className="max-w-2xl">
           <div className="flex justify-center items-center p-8">
             <LoadingIndicator />

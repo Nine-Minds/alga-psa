@@ -24,9 +24,11 @@ import { UsagePresetConfiguration } from './UsageContractLinePresetConfiguration
 
 interface PresetTypeRouterProps {
   presetId: string;
+  /** The back control of the page; the preset's title row shows it first. */
+  back?: React.ReactNode;
 }
 
-export function PresetTypeRouter({ presetId }: PresetTypeRouterProps) {
+export function PresetTypeRouter({ presetId, back }: PresetTypeRouterProps) {
   const { t } = useTranslation('msp/contract-lines');
   const [presetType, setPresetType] = useState<IContractLinePreset['contract_line_type'] | null>(null);
   const [loading, setLoading] = useState(true);
@@ -68,7 +70,7 @@ export function PresetTypeRouter({ presetId }: PresetTypeRouterProps) {
       <div className="flex justify-center items-center p-8">
         <LoadingIndicator
           spinnerProps={{ size: 'sm' }}
-          text={t('router.preset.loading', { defaultValue: 'Loading Contract Line Preset...' })}
+          text={t('router.preset.loading', { defaultValue: 'Loading contract line preset...' })}
         />
       </div>
     );
@@ -76,31 +78,37 @@ export function PresetTypeRouter({ presetId }: PresetTypeRouterProps) {
 
   if (error) {
     return (
-      <Alert variant="destructive" className="m-4">
-        <AlertCircle className="h-4 w-4" />
-        <AlertDescription>{error}</AlertDescription>
-      </Alert>
+      <div className="m-4 flex items-start gap-3">
+        {back}
+        <Alert variant="destructive" className="min-w-0 flex-1">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      </div>
     );
   }
 
   switch (presetType) {
     case 'Fixed':
-      return <FixedPresetConfiguration presetId={presetId} />;
+      return <FixedPresetConfiguration presetId={presetId} back={back} />;
     case 'Hourly':
-      return <HourlyPresetConfiguration presetId={presetId} />;
+      return <HourlyPresetConfiguration presetId={presetId} back={back} />;
     case 'Usage':
-      return <UsagePresetConfiguration presetId={presetId} />;
+      return <UsagePresetConfiguration presetId={presetId} back={back} />;
     default:
       return (
-        <Alert variant="destructive" className="m-4">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>
-            {t('router.preset.unsupportedType', {
-              defaultValue: 'Unknown or unsupported contract line preset type: {{type}}',
-              type: presetType ?? '',
-            })}
-          </AlertDescription>
-        </Alert>
+        <div className="m-4 flex items-start gap-3">
+          {back}
+          <Alert variant="destructive" className="min-w-0 flex-1">
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription>
+              {t('router.preset.unsupportedType', {
+                defaultValue: 'Unknown or unsupported contract line preset type: {{type}}',
+                type: presetType ?? '',
+              })}
+            </AlertDescription>
+          </Alert>
+        </div>
       );
   }
 }

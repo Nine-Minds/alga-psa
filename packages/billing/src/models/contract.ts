@@ -1,4 +1,5 @@
 import { canonicalCadenceName } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
+import { loadLineCycleOverrides } from '@alga-psa/shared/billingClients/billingProfileCadence';
 /**
  * @alga-psa/billing - Contract Model
  *
@@ -156,6 +157,9 @@ const Contract = {
     }
 
     try {
+      // Lock before the invoice check and before any row is locked or deleted.
+      await lockTenantBilling(knexOrTrx as Knex.Transaction, tenant);
+
       // Check if contract has any invoices - cannot delete if invoices exist
       const hasInvoices = await Contract.hasInvoices(knexOrTrx, tenant, contractId);
       if (hasInvoices) {
@@ -177,7 +181,6 @@ const Contract = {
         .pluck('contract_line_id');
 
       if (contractLineIds.length > 0) {
-        await lockTenantBilling(knexOrTrx as Knex.Transaction, tenant);
         await contractTable(knexOrTrx, tenant, 'recurring_service_periods')
           .whereIn('obligation_id', contractLineIds)
           .delete();
@@ -397,6 +400,24 @@ const Contract = {
           }
         } else {
           clientCadenceLineCounts.set(row.contract_id, (clientCadenceLineCounts.get(row.contract_id) ?? 0) + total);
+        }
+      }
+
+      // A line whose billing profile sets its own cycle bills on that one, not on
+      // the client's: it counts as a line with its own frequency.
+      const cycleOverrides = await loadLineCycleOverrides(knexOrTrx, tenant);
+      if (cycleOverrides.size > 0) {
+        const overriddenLines = await db.table('contract_lines')
+          .whereIn('contract_line_id', [...cycleOverrides.keys()])
+          .whereIn('contract_id', listedContractIds)
+          .where('is_active', true)
+          .select('contract_id', 'contract_line_id') as Array<{ contract_id: string; contract_line_id: string }>;
+        for (const { contract_id, contract_line_id } of overriddenLines) {
+          clientCadenceLineCounts.set(contract_id, (clientCadenceLineCounts.get(contract_id) ?? 1) - 1);
+          contractCadenceFrequencies.set(contract_id, [...new Set([
+            ...(contractCadenceFrequencies.get(contract_id) ?? []),
+            cycleOverrides.get(contract_line_id)!,
+          ])]);
         }
       }
 

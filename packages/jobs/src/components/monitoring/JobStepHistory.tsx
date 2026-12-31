@@ -15,7 +15,7 @@ export default function JobStepHistory({ steps }: JobStepHistoryProps) {
   return (
     <Card className="p-6">
       <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))] mb-6">
-        {t('stepHistory.title', { defaultValue: 'Job Steps' })}
+        {t('stepHistory.title', { defaultValue: 'Job steps' })}
       </h3>
       <div className="space-y-4">
         {steps.map((step) => (

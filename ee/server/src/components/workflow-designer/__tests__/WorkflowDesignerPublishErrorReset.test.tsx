@@ -277,7 +277,7 @@ describe('WorkflowDesigner publish error reset', () => {
     const paused = await screen.findByTestId('workflow-settings-paused');
 
     fireEvent.click(paused);
-    fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
 
     await waitFor(() => expect(updateWorkflowDefinitionMetadataActionMock).toHaveBeenCalled());
     expect(updateWorkflowDefinitionMetadataActionMock).toHaveBeenCalledWith(expect.objectContaining({
@@ -296,7 +296,7 @@ describe('WorkflowDesigner publish error reset', () => {
 
     fireEvent.click(paused);
     expect(paused).toBeChecked();
-    fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
 
     await waitFor(() => expect(toastErrorMock).toHaveBeenCalled());
     expect(String(toastErrorMock.mock.calls[0][0])).toContain('Concurrency limit is required');
@@ -311,7 +311,7 @@ describe('WorkflowDesigner publish error reset', () => {
 
     fireEvent.change(nameInput, { target: { value: 'Renamed before the session ended' } });
     expect(screen.getByLabelText('Workflow name')).toHaveValue('Renamed before the session ended');
-    fireEvent.click(screen.getByRole('button', { name: 'Save Draft' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
 
     expect(await screen.findByText(/Your session ended\. Sign in again in a new tab/)).toBeInTheDocument();
     expect(toastErrorMock).not.toHaveBeenCalled();
@@ -413,7 +413,7 @@ describe('WorkflowDesigner publish error reset', () => {
     await waitFor(() => expect(publishButton()).toBeDisabled());
     expect(publishButton()).toHaveAttribute('title', EMPTY_EXPR_MESSAGE);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Draft' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
 
     await waitFor(() => expect(updateWorkflowDefinitionDraftActionMock).toHaveBeenCalled());
     // Without clearing the stale publish result the badge stays Invalid and Publish

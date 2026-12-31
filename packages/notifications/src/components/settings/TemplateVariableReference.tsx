@@ -37,6 +37,11 @@ function tokenFor(variable: VariableDef): string {
     : `{{${path}}}`;
 }
 
+function localizedVariable(template: string, variable: VariableDef, t: (key: string) => string): VariableDef {
+  if (template !== 'scheduled-report') return variable;
+  return { ...variable, description: t(`notifications.templateVariables.scheduledReport.${variable.path}`) };
+}
+
 function matchesSearch(variable: VariableDef, search: string): boolean {
   const query = search.trim().toLowerCase();
   if (!query) return true;
@@ -158,9 +163,10 @@ export function TemplateVariablePanel({
   const entry = templateVariableRegistry[templateName];
   const variables = useMemo(
     () =>
-      entry?.variables.filter((variable) => matchesSearch(variable, search)) ??
+      entry?.variables.map(variable => localizedVariable(templateName, variable, t))
+        .filter((variable) => matchesSearch(variable, search)) ??
       [],
-    [entry, search],
+    [entry, search, templateName, t],
   );
 
   return (
@@ -244,7 +250,8 @@ export function VariableReferenceDialog({
       templateVariableRegistry,
     )) {
       if (category !== "all" && entry.category !== category) continue;
-      for (const variable of entry.variables) {
+      for (const original of entry.variables) {
+        const variable = localizedVariable(templateName, original, t);
         if (!matchesSearch(variable, search)) continue;
         const key = `${entry.category}\u0000${variable.path}\u0000${variable.description}`;
         const existing = groups.get(key);
@@ -262,7 +269,7 @@ export function VariableReferenceDialog({
         left.category.localeCompare(right.category) ||
         left.variable.path.localeCompare(right.variable.path),
     );
-  }, [category, search]);
+  }, [category, search, t]);
 
   const footer = (
     <div className="flex w-full items-center justify-between gap-3">
@@ -333,7 +340,8 @@ export function VariableReferenceDialog({
                 <VariableRow
                   variable={variable}
                   rowId={`global-variable-${index}-${variable.path.replace(/[^a-zA-Z0-9]+/g, "-")}`}
-                  appliesTo={templates}
+                  appliesTo={templates.map(name => name === 'scheduled-report'
+                    ? t('notifications.templateVariables.scheduledReport.title') : name)}
                 />
               </div>
             ),

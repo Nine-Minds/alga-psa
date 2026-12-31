@@ -2,6 +2,7 @@
 
 import CoManagedSeatTrial from '@enterprise/components/co-managed/CoManagedSeatTrial';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useSeatTrialOffer } from './useSeatTrialOffer';
 
 /**
@@ -16,10 +17,7 @@ export default function CoManagedSeatTrialSection({ clientId, onChanged, standal
   const card = <CoManagedSeatTrial offer={offer} onReload={reload} clientId={clientId} onChanged={onChanged} />;
   if (!standalone) return card;
   return <div id="co-managed-seat-trial-overview" className="min-w-0 max-w-5xl space-y-6">
-    <header>
-      <h1 className="text-3xl font-bold text-[rgb(var(--color-text-900))]">{t('coManaged.title')}</h1>
-      <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[rgb(var(--color-text-500))]">{t('coManaged.description')}</p>
-    </header>
+    <PageHeader title={t('coManaged.title')} subtitle={t('coManaged.description')} />
     {card}
   </div>;
 }

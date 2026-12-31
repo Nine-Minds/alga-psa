@@ -1,8 +1,9 @@
 'use client';
 
 import React from 'react';
-import { CalendarClock, Check, CheckCircle2, Circle, LifeBuoy, ListChecks, Plus, Ticket, Trash2, User } from 'lucide-react';
+import { CalendarClock, Check, CheckCircle2, Circle, LifeBuoy, ListChecks, Ticket, Trash2, User } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -148,10 +149,7 @@ export function OpportunityStepTimeline({
 
       {isOpen ? (
         <div className="flex flex-wrap items-center gap-2">
-          <Button id="opportunity-step-add" size="xs" variant="soft" onClick={() => onAddStep(currentStage)}>
-            <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-            {t('opportunities.steps.add', 'Add a step')}
-          </Button>
+          <CreateButton id="opportunity-step-add" size="xs" variant="soft" onClick={() => onAddStep(currentStage)} label={t('opportunities.steps.add', 'Add step')} />
           {unplannedRemaining.length > 0 ? (
             <Button
               id="opportunity-step-plan-remaining"
@@ -317,10 +315,7 @@ function StageSegment({
         ) : null}
         {isOpen ? (
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <Button id={`${idBase}-add-step`} size="xs" variant="ghost" onClick={() => onAddStep(stage)}>
-              <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-              {t('opportunities.steps.addHere', 'Add a step here')}
-            </Button>
+            <CreateButton id={`${idBase}-add-step`} size="xs" variant="ghost" onClick={() => onAddStep(stage)} label={t('opportunities.steps.add', 'Add step')} />
             {templateCount > 0 ? (
               <Button
                 id={`${idBase}-apply-template`}

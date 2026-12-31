@@ -14,8 +14,9 @@ import { useDrawer } from "@alga-psa/ui";
 import { ITicketListItem, ITicket, ITicketCategory, IStatus } from '@alga-psa/types';
 import { IProjectTicketLinkWithDetails } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
-import { Link, Lock, Plus, ExternalLink, Trash2, Wallet, X } from 'lucide-react';
+import { Link, Lock, ExternalLink, Trash2, Wallet, X } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import {
   getErrorMessage,
@@ -134,7 +135,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
   const [boards, setBoards] = useState<IBoard[]>([]);
   const [ticketStatuses, setTicketStatuses] = useState<IStatus[]>([]);
   const [priorityOptions, setPriorityOptions] = useState<SelectOption[]>([
-    { value: 'all', label: linkT('allPriorities', 'All Priorities') }
+    { value: 'all', label: linkT('allPriorities', 'All priorities') }
   ]);
   const [boardFilterState, setBoardFilterState] = useState<'active' | 'inactive' | 'all'>('all');
   const [clientOptions, setClientOptions] = useState<SelectOption[]>([]);
@@ -145,7 +146,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
   // Status IDs belong to individual boards; the filter represents a name
   // so identically named statuses match tickets across all selected boards.
   const statusOptions: SelectOption[] = [
-    { value: 'all', label: linkT('allStatuses', 'All Statuses') },
+    { value: 'all', label: linkT('allStatuses', 'All statuses') },
     ...Array.from(new Set(scopedStatuses.map(status => status.name))).map(name => ({
       value: `status:${name}`,
       label: name,
@@ -294,7 +295,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
       
       setTicketStatuses(fetchedStatuses);
 
-      const defaultPriority = { value: 'all', label: linkT('allPriorities', 'All Priorities') };
+      const defaultPriority = { value: 'all', label: linkT('allPriorities', 'All priorities') };
       setPriorityOptions([
         defaultPriority,
         ...(priorities || []).map((priority): SelectOption => ({
@@ -309,7 +310,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
       setCategories([]);
       setBoards([]);
       setTicketStatuses([]);
-      setPriorityOptions([{ value: 'all', label: linkT('allPriorities', 'All Priorities') }]);
+      setPriorityOptions([{ value: 'all', label: linkT('allPriorities', 'All priorities') }]);
     }
   };
 
@@ -652,7 +653,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
   return (
     <div className="mt-6">
       <div className="flex items-center justify-between mb-2">
-        <h3 className="font-semibold">{linkT('title', 'Associated Tickets')}</h3>
+        <h3 className="font-semibold">{linkT('title', 'Associated tickets')}</h3>
         <div className="flex space-x-2">
           <Button
             id="show-link-dialog-button"
@@ -667,18 +668,15 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
             className="flex items-center"
           >
             <Link className="h-4 w-4 mr-1" />
-            {linkT('linkTicket', 'Link Ticket')}
+            {linkT('linkTicket', 'Link ticket')}
           </Button>
-          <Button
+          <CreateButton
             id="show-create-dialog-button"
             type="button"
             variant="soft"
             onClick={handleCreateTicket}
-            className="flex items-center"
-          >
-            <Plus className="h-4 w-4 mr-1" />
-            {linkT('createTicket', 'Create Ticket')}
-          </Button>
+            label={linkT('createTicket', 'Add ticket')}
+          />
         </div>
       </div>
 
@@ -757,7 +755,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
         <Dialog
           isOpen={showLinkTicketDialog}
           onClose={() => setShowLinkTicketDialog(false)}
-          title={linkT('linkExistingTitle', 'Link Existing Ticket')}
+          title={linkT('linkExistingTitle', 'Link existing ticket')}
           className="max-w-xl"
           footer={
             <div className="flex justify-end space-x-2">
@@ -765,7 +763,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                 {t('common:actions.cancel', 'Cancel')}
               </Button>
               <Button id="confirm-link-button" onClick={onLinkTicket} disabled={!selectedTicketId}>
-                {linkT('linkTicket', 'Link Ticket')}
+                {linkT('linkTicket', 'Link ticket')}
               </Button>
             </div>
           }
@@ -802,7 +800,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                       <div className="space-y-4">
                         <div>
                           <label className="block text-sm font-medium text-gray-700 mb-1">
-                            {linkT('assignedToLabel', 'Assigned To')}
+                            {linkT('assignedToLabel', 'Assigned to')}
                           </label>
                           <UserPicker
                             value={selectedUser}
@@ -836,7 +834,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                             value={selectedTicketStatus}
                             onValueChange={setSelectedTicketStatus}
                             options={statusOptions}
-                            placeholder={linkT('allStatuses', 'All Statuses')}
+                            placeholder={linkT('allStatuses', 'All statuses')}
                           />
                         </div>
                         <div>
@@ -847,7 +845,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                             value={selectedPriority}
                             onValueChange={setSelectedPriority}
                             options={priorityOptions}
-                            placeholder={linkT('allPriorities', 'All Priorities')}
+                            placeholder={linkT('allPriorities', 'All priorities')}
                           />
                         </div>
                       </div>
@@ -940,7 +938,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                     {/* Tickets Dropdown */}
                     <div className="mt-6">
                       <label className="block text-sm font-medium text-gray-700 mb-1">
-                        {linkT('selectTicket', 'Select Ticket')}
+                        {linkT('selectTicket', 'Select ticket')}
                       </label>
                       <TicketSelect
                         value={selectedTicketId}

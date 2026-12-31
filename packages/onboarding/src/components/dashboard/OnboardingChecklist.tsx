@@ -103,8 +103,8 @@ interface StepItemProps {
 
 const statusConfig: Record<OnboardingStep['status'], { label: string; badgeVariant: BadgeVariant }> = {
   complete: { label: 'Complete', badgeVariant: 'success' },
-  in_progress: { label: 'In Progress', badgeVariant: 'primary' },
-  not_started: { label: 'Not Started', badgeVariant: 'secondary' },
+  in_progress: { label: 'In progress', badgeVariant: 'primary' },
+  not_started: { label: 'Not started', badgeVariant: 'secondary' },
   blocked: { label: 'Blocked', badgeVariant: 'error' },
 };
 

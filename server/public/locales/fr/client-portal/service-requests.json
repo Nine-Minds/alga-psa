@@ -28,13 +28,22 @@
       "minDate": "Choisissez le {{minDate}} ou après.",
       "maxDate": "Choisissez le {{maxDate}} ou avant.",
       "minSelected": "Choisissez-en au moins {{minSelected}}.",
-      "maxSelected": "Choisissez-en {{maxSelected}} au maximum."
+      "maxSelected": "Choisissez-en {{maxSelected}} au maximum.",
+      "equipment": "Cet article n'est plus disponible à la demande."
+    },
+    "unsupportedField": "Cette question n'est pas disponible.",
+    "equipment": {
+      "none": "Rien n'est disponible à la demande.",
+      "available": "Disponible",
+      "unavailable": "Non disponible",
+      "availableCount": "{{quantity}} disponible(s)"
     }
   },
   "myRequests": {
     "title": "Mes demandes",
     "browseServices": "Parcourir les services",
-    "empty": "Vous n'avez encore soumis aucune demande de service.",
+    "empty": "Aucune demande de service à afficher.",
+    "unnamedRequest": "Demande sans nom",
     "columns": {
       "request": "Demande",
       "submitted": "Soumise",
@@ -53,7 +62,6 @@
     "noTicket": "Pas de ticket"
   },
   "submissionDetail": {
-    "backToMyRequests": "Retour à Mes demandes",
     "statusSection": "Statut",
     "submittedAt": "Soumise : {{date}}",
     "submittedAnswersTitle": "Réponses soumises",
@@ -70,7 +78,8 @@
       "service_request_submission_execution_failed": "Échec du traitement",
       "service_request_submission_cancelled": "Demande annulée"
     },
-    "unnamedAttachment": "Pièce jointe"
+    "unnamedAttachment": "Pièce jointe",
+    "lookupUnavailable": "(n'est plus disponible)"
   },
   "recent": {
     "title": "Vos demandes récentes",
@@ -83,7 +92,13 @@
     "title": "Vos demandes"
   },
   "submittedBanner": {
-    "summary": "{{requestName}}, soumise le {{date}}"
+    "summary": "{{requestName}}, soumise le {{date}}",
+    "failedTitle": "Demande reçue, mais non traitée",
+    "failedBody": "Votre demande a été reçue et enregistrée, mais elle n'a pas pu être traitée automatiquement. Ne la soumettez pas à nouveau. Contactez votre prestataire de services.",
+    "pendingTitle": "Demande reçue",
+    "pendingBody": "Votre demande a été reçue et est encore en cours de traitement.",
+    "cancelledTitle": "Demande annulée",
+    "cancelledBody": "Cette demande a été annulée et n'est pas en cours de traitement. Contactez votre prestataire de services si vous avez des questions."
   },
   "ticketReference": {
     "label": "Ticket",

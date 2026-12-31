@@ -132,7 +132,7 @@ const DocumentPreview = ({ document, className }: DocumentPreviewProps): React.J
                     <div className="flex items-center justify-center h-full">
                         <div className="text-center">
                             <p className="text-[rgb(var(--color-text-600))] font-medium">
-                                {t('previewPane.pdfDocument', { defaultValue: 'PDF Document' })}
+                                {t('previewPane.pdfDocument', { defaultValue: 'PDF document' })}
                             </p>
                             {preview.pageCount != null && (
                                 <p className="text-sm text-[rgb(var(--color-text-500))]">
@@ -201,7 +201,7 @@ const DocumentPreview = ({ document, className }: DocumentPreviewProps): React.J
                         <path d="M8 5v14l11-7z"/>
                     </svg>
                     <span className="text-[rgb(var(--color-text-400))]">
-                        {t('previewPane.videoFile', { defaultValue: 'Video File' })}
+                        {t('previewPane.videoFile', { defaultValue: 'Video file' })}
                     </span>
                 </div>
             </div>

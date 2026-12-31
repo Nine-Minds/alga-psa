@@ -4,12 +4,12 @@ import { UpgradePrompt } from '@alga-psa/ui/components/UpgradePrompt';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 
 // OSS stub implementation for Extensions feature
-export const metadata = {
-  title: 'Extensions - Pro Feature'
-};
-
 export async function generateMetadata(): Promise<Metadata> {
-  return metadata;
+  const { t } = await getServerTranslation(undefined, 'msp/extensions');
+
+  return {
+    title: t('detail.metadataTitle', { defaultValue: 'Extensions - Pro feature' }),
+  };
 }
 
 type PageParams = { id: string };
@@ -40,4 +40,3 @@ export default async function Page({ params }: { params: PageParams | Promise<Pa
 
 // Named exports for compatibility
 export const ExtensionPage = Page;
-export const ExtensionPageMetadata = metadata;

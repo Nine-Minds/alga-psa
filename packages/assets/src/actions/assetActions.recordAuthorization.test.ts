@@ -78,6 +78,11 @@ const h = vi.hoisted(() => {
       return this;
     }
 
+    whereRaw(sql: string, [id]: [string]) {
+      if (sql !== 'alga_entity_id = ?::uuid::text') throw new Error(`Unexpected SQL in asset fixture: ${sql}`);
+      return this.where({ alga_entity_id: id.toLowerCase() });
+    }
+
     andWhere(arg1: any, arg2?: any) { return this.where(arg1, arg2); }
     orWhere() { return this; }
     whereIn(col: string, vals: any[]) { this.inWheres.push({ col: stripPrefix(col), vals }); return this; }
@@ -147,6 +152,8 @@ const h = vi.hoisted(() => {
         returning: async () => rows.map(row => ({ ...row })),
       });
     }
+
+    del() { return this.delete(); }
 
     delete() {
       const remaining = this.rows.filter(
@@ -448,10 +455,18 @@ describe('asset mutations are authorized with their own action (alga-2026-000294
 
   it('deleteAsset succeeds for an asset allowed by the delete rule', async () => {
     seedAsset();
+    const mapping = { tenant: TENANT, alga_entity_type: 'asset', alga_entity_id: ASSET_ID };
+    const retainedMappings = [
+      { ...mapping, alga_entity_id: OTHER_ASSET_ID },
+      { ...mapping, alga_entity_type: 'client' },
+      { ...mapping, tenant: 'another-tenant' },
+    ];
+    h.dbState.tenant_external_entity_mappings = [mapping, ...retainedMappings];
 
     const result = (await deleteAsset(ASSET_ID)) as any;
 
     expect(result.deleted).toBe(true);
+    expect(h.dbState.tenant_external_entity_mappings).toEqual(retainedMappings);
     expect(h.dbState.assets).toEqual([]);
     expect(h.kernel.requests.map((r) => r.action)).toEqual(['read', 'read', 'delete']);
   });

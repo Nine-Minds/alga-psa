@@ -7,6 +7,7 @@ import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getContactsByClient } from '@alga-psa/clients/actions';
 import type { IContact } from '@alga-psa/types';
@@ -143,30 +144,41 @@ function SubmitOnBehalfFlow({
 
   return (
     <div className="space-y-4 p-6">
-      <div>
-        <h1 className="text-2xl font-semibold">{t('submit.title', { defaultValue: 'Submit service request' })}</h1>
-        <p className="text-sm text-[rgb(var(--color-text-600))]">
-          {t('submit.description', {
-            defaultValue: 'File a published service request for a client contact. The contact is recorded as the requester and you as the submitter.',
-          })}
-        </p>
-      </div>
+      <PageHeader
+        title={t('submit.title', { defaultValue: 'Submit service request' })}
+        subtitle={t('submit.description', {
+          defaultValue: 'File a published service request for a client contact. The contact is recorded as the requester and you as the submitter.',
+        })}
+      />
 
       {outcome?.status === 'success' ? (
-        <Alert variant="success">
+        <Alert variant={outcome.executionStatus === 'failed' ? 'warning' : outcome.executionStatus === 'pending' ? 'info' : 'success'}>
           <AlertTitle>
-            {outcome.replayed
-              ? t('submit.alreadySubmitted', { defaultValue: 'This request was already submitted' })
-              : t('submit.submitted', { defaultValue: 'Service request submitted' })}
+            {outcome.executionStatus === 'failed'
+              ? t('submit.failedTitle', { defaultValue: 'Request saved, but processing failed' })
+              : outcome.executionStatus === 'pending'
+                ? t('submit.pendingTitle', { defaultValue: 'Request saved' })
+                : outcome.replayed
+                  ? t('submit.alreadySubmitted', { defaultValue: 'This request was already submitted' })
+                  : t('submit.submitted', { defaultValue: 'Service request submitted' })}
           </AlertTitle>
           <AlertDescription>
+            {outcome.executionStatus === 'failed' ? (
+              <p>
+                {t('submit.failedBody', {
+                  defaultValue: "The request was saved, but processing it failed. See the request's submission details for the reason.",
+                })}
+              </p>
+            ) : outcome.executionStatus === 'pending' ? (
+              <p>{t('submit.pendingBody', { defaultValue: 'The request was saved and is still being processed.' })}</p>
+            ) : null}
             {outcome.ticketId ? (
               <Link id="service-request-submit-ticket-link" href={`/msp/tickets/${outcome.ticketId}`} className="underline">
                 {t('submit.viewTicket', { defaultValue: 'View the ticket' })}
               </Link>
-            ) : (
+            ) : outcome.executionStatus === 'succeeded' ? (
               t('submit.noTicket', { defaultValue: 'No ticket was created for this request.' })
-            )}
+            ) : null}
           </AlertDescription>
         </Alert>
       ) : (
@@ -255,12 +267,14 @@ function SubmitOnBehalfFlow({
                   fields={fields}
                   settings={formSchema.settings}
                   initialValues={formView.form.initialValues}
+                  lookupOptions={formView.lookupOptions ?? {}}
                   visibility={{
                     enabled: rules.length > 0,
                     rules,
                     context: formView.visibilityContext,
                   }}
                   clientSubmissionKey={submissionKey}
+                  equipmentItems={formView.form.equipmentItems}
                   labels={{
                     selectPlaceholder: t('submit.selectOption', { defaultValue: 'Select an option' }),
                     datePlaceholder: t('submit.datePlaceholder', { defaultValue: 'Select a date' }),
@@ -277,6 +291,13 @@ function SubmitOnBehalfFlow({
                       maxDate: tForm('detail.validation.maxDate'),
                       minSelected: tForm('detail.validation.minSelected'),
                       maxSelected: tForm('detail.validation.maxSelected'),
+                      equipment: tForm('detail.validation.equipment'),
+                    },
+                    equipment: {
+                      none: tForm('detail.equipment.none'),
+                      available: tForm('detail.equipment.available'),
+                      unavailable: tForm('detail.equipment.unavailable'),
+                      availableCount: tForm('detail.equipment.availableCount'),
                     },
                   }}
                 />

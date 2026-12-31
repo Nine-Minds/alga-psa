@@ -6,7 +6,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('msp.shareDocument.title', { defaultValue: 'Share Document' }),
+    title: t('msp.shareDocument.title', { defaultValue: 'Share document' }),
   };
 }
 

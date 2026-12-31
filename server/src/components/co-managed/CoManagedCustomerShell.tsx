@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { signOut } from 'next-auth/react';
 import { getCoManagedPasswordStatus } from '@/lib/actions/coManagedAcceptanceActions';
 import PasswordChangeForm from '@alga-psa/users/components/settings/PasswordChangeForm';
@@ -14,6 +15,8 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
  * and capability boundaries wrap this component before it mounts. */
 export default function CoManagedCustomerShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation('msp/core');
+  // As in the other MSP shells: the settings pages bring the page edge themselves.
+  const bringsOwnEdge = usePathname()?.startsWith('/msp/settings') ?? false;
   const [passwordState, setPasswordState] = useState<'checking' | 'required' | 'ready' | 'error'>('checking');
 
   useEffect(() => {
@@ -39,6 +42,8 @@ export default function CoManagedCustomerShell({ children }: { children: ReactNo
       <Link href="/msp/profile">{t('nav.profile', { defaultValue: 'Profile' })}</Link>
       <button type="button" onClick={() => void signOut({ callbackUrl: '/auth/msp/signin' })}>{t('nav.signOut', { defaultValue: 'Sign out' })}</button>
     </nav>
-    <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
+    <main className={`min-h-0 flex-1 overflow-hidden ${bringsOwnEdge ? '' : 'px-page-edge pt-page-top'}`}>
+      <div className="h-full overflow-y-auto">{children}</div>
+    </main>
   </div><DrawerOutlet /></StopwatchProvider></DrawerProvider></MspClientTagsProvider>;
 }

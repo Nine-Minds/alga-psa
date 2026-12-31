@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { X } from 'lucide-react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -489,16 +490,15 @@ export default function BatchDuplicateTicketDialog({
                 disabled={!interactive || atCap}
               />
               <div className="mt-2 flex items-center justify-between gap-2">
-                <Button
+                <CreateButton
                   id={`${idPrefix}-add-blank-row`}
                   type="button"
                   variant="outline"
                   size="sm"
                   disabled={!interactive || atCap}
                   onClick={addBlankRow}
-                >
-                  {t('batchDuplicate.addBlankRow', 'Add copy without contact')}
-                </Button>
+                  label={t('batchDuplicate.addBlankRow', 'Add copy without contact')}
+                />
                 <span id={`${idPrefix}-count`} className="text-sm text-gray-500">
                   {t('batchDuplicate.count', { count: rows.length, max: BATCH_DUPLICATE_MAX_COPIES, defaultValue: '{{count}} of {{max}}' })}
                   {atCap && (
@@ -597,6 +597,12 @@ export default function BatchDuplicateTicketDialog({
             <dl id={`${idPrefix}-review-summary`} className="grid grid-cols-[auto,1fr] gap-x-4 gap-y-1 text-sm">
               <dt className="text-gray-500">{t('batchDuplicate.summary.client', 'Client')}</dt>
               <dd>{source.client.name}</dd>
+              {source.contact_group && (
+                <>
+                  <dt className="text-[rgb(var(--color-text-500))]">{t('fields.contactGroup', 'Contact group')}</dt>
+                  <dd>{source.contact_group.name}</dd>
+                </>
+              )}
               <dt className="text-gray-500">{t('batchDuplicate.summary.board', 'Board')}</dt>
               <dd>{resolvedName(source.board_id, source.board_name)}</dd>
               {source.category_id && (

@@ -51,7 +51,7 @@ vi.mock('next/link', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/BackNav', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <nav>{children}</nav>,
+  default: ({ backTo }: { backTo: string }) => <nav>{backTo}</nav>,
 }));
 
 // The page reads two namespaces: its own copy, and `common` for the words an answer is read

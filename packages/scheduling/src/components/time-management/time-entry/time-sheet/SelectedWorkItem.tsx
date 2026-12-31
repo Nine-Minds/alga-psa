@@ -19,7 +19,7 @@ const SelectedWorkItem: React.FC<SelectedWorkItemProps> = ({ workItem, onEdit })
           {t('selectedWorkItem.adHocNoWorkItem', { defaultValue: 'Ad-hoc entry (no work item)' })}
         </span>
         <Button onClick={onEdit} variant="outline" size="sm" id="select-work-item-btn">
-          {t('common.actions.selectWorkItem', { defaultValue: 'Select Work Item' })}
+          {t('common.actions.selectWorkItem', { defaultValue: 'Select work item' })}
         </Button>
       </div>
     );

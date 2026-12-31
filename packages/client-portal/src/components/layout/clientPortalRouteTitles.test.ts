@@ -21,6 +21,7 @@ describe('resolveClientPortalTitleKey', () => {
     expect(resolveClientPortalTitleKey('/client-portal/request-services')).toBe('nav.requestServices');
     expect(resolveClientPortalTitleKey('/client-portal/documents')).toBe('nav.documents');
     expect(resolveClientPortalTitleKey('/client-portal/knowledge-base')).toBe('nav.knowledgeBase');
+    expect(resolveClientPortalTitleKey('/client-portal/reports')).toBe('nav.reports');
     expect(resolveClientPortalTitleKey('/client-portal/billing')).toBe('nav.billing');
     expect(resolveClientPortalTitleKey('/client-portal/client-settings')).toBe('nav.clientSettings');
     expect(resolveClientPortalTitleKey('/client-portal/profile')).toBe('nav.profile');
@@ -31,6 +32,7 @@ describe('resolveClientPortalTitleKey', () => {
     expect(resolveClientPortalTitleKey('/client-portal/devices/abc123')).toBe('nav.myDevices');
     expect(resolveClientPortalTitleKey('/client-portal/appointments/xyz/details')).toBe('nav.appointments');
     expect(resolveClientPortalTitleKey('/client-portal/billing/invoices/42')).toBe('nav.billing');
+    expect(resolveClientPortalTitleKey('/client-portal/reports/audits/au-1')).toBe('nav.reports');
   });
 
   it('returns null for unknown paths', () => {

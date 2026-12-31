@@ -9,6 +9,7 @@ const getContactByContactNameIdMock = vi.fn();
 const getAllClientsMock = vi.fn();
 const getClientByIdMock = vi.fn();
 const getContactPortalPermissionsMock = vi.fn();
+const checkCurrentUserPermissionMock = vi.fn();
 const getDocumentsByEntityMock = vi.fn();
 const getInteractionsForEntityMock = vi.fn();
 const getContactStatsMock = vi.fn();
@@ -47,6 +48,7 @@ vi.mock('@alga-psa/clients/actions', () => ({
 
 vi.mock('@alga-psa/auth/actions', () => ({
   getContactPortalPermissions: getContactPortalPermissionsMock,
+  checkCurrentUserPermission: checkCurrentUserPermissionMock,
 }));
 
 vi.mock('@alga-psa/documents/actions/documentActions', () => ({
@@ -112,6 +114,7 @@ describe('MSP contact detail page product composition', () => {
     getContactByContactNameIdMock.mockResolvedValue({ contact_name_id: 'contact-1', full_name: 'Test Contact' });
     getClientByIdMock.mockResolvedValue({ client_id: 'client-1', client_name: 'Acme' });
     getContactPortalPermissionsMock.mockResolvedValue({ canInvite: true, canUpdateRoles: true, canRead: true });
+    checkCurrentUserPermissionMock.mockResolvedValue(true);
     getDocumentsByEntityMock.mockResolvedValue([{ document_id: 'doc-1' }]);
     getInteractionsForEntityMock.mockResolvedValue([]);
     getContactStatsMock.mockResolvedValue(null);
@@ -158,5 +161,7 @@ describe('MSP contact detail page product composition', () => {
     expect(getDocumentsByEntityMock).toHaveBeenCalledWith('contact-1', 'contact');
     expect(props.showRelatedWork).toBe(true);
     expect(getContactRelatedWorkMock).toHaveBeenCalledWith('contact-1');
+    expect(checkCurrentUserPermissionMock).toHaveBeenCalledWith('contact', 'update');
+    expect(props.canUpdateContact).toBe(true);
   });
 });

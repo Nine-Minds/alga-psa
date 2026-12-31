@@ -4,7 +4,6 @@ import React, { Component, useState, useEffect, useCallback, useRef } from 'reac
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { ChevronRight, ChevronDown, Download, FileText, Image, File, Video, ChevronUp, FolderOpen, Eye } from 'lucide-react';
 import { Card, CardContent } from '@alga-psa/ui/components/Card';
@@ -17,6 +16,9 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { DocumentRequestError, fetchAndSaveFile } from '../../lib/fetchAndSaveFile';
 import { toast } from 'react-hot-toast';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@alga-psa/ui/components/DropdownMenu';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 const isReturnedActionError = (
   value: unknown
@@ -202,13 +204,12 @@ function DocumentCard({ document, onView, onDownload, isDownloading, labels }: D
 export default function ClientDocumentsPage() {
   const { renderDocumentViewer } = useDocumentsCrossFeature();
   const { t } = useTranslation('features/documents');
+  const { t: tPortal } = useTranslation('client-portal');
 
   const [documents, setDocuments] = useState<IDocument[]>([]);
   const [folders, setFolders] = useState<IFolderNode[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
   const [selectedFolder, setSelectedFolder] = useState<string | null>(null);
-  const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
@@ -222,15 +223,21 @@ export default function ClientDocumentsPage() {
   const previewRequestId = useRef(0);
   const previewUrlRef = useRef<string | null>(null);
 
-  const pageSize = 20;
+  const list = useListController({
+    id: 'client-documents',
+    search: { placeholder: t('portal.searchPlaceholder', 'Search documents...') },
+    filters: [],
+    pageSize: 20,
+  });
+  const { query: { search, page, pageSize }, setPage } = list;
 
   const loadDocuments = useCallback(async () => {
     setIsLoading(true);
     setLoadError(null);
     try {
       const filters: ClientDocumentFilters = {};
-      if (searchTerm) {
-        filters.search = searchTerm;
+      if (search) {
+        filters.search = search;
       }
       if (selectedFolder) {
         filters.folderPath = selectedFolder;
@@ -250,7 +257,7 @@ export default function ClientDocumentsPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [page, pageSize, searchTerm, selectedFolder, t]);
+  }, [page, pageSize, search, selectedFolder, t]);
 
   const loadFolders = useCallback(async () => {
     try {
@@ -273,15 +280,10 @@ export default function ClientDocumentsPage() {
     void loadDocuments();
   }, [loadDocuments]);
 
-  const handleSearch = useCallback((value: string) => {
-    setSearchTerm(value);
-    setPage(1);
-  }, []);
-
   const handleFolderSelect = useCallback((path: string | null) => {
     setSelectedFolder(path === selectedFolder ? null : path);
     setPage(1);
-  }, [selectedFolder]);
+  }, [selectedFolder, setPage]);
 
   const handleDownload = useCallback(async (doc: IDocument, format?: 'md' | 'pdf') => {
     try {
@@ -361,32 +363,35 @@ export default function ClientDocumentsPage() {
   }, []);
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex flex-1 gap-4 min-h-0">
+    <ListPage edge="shell" className="h-full">
+      <ListPageHeading
+        title={tPortal('nav.documents', { defaultValue: 'Documents' })}
+      />
+      <div className="flex flex-1 gap-block min-h-0">
         {/* Folder Sidebar */}
         {folders.length > 0 && (
           <div className={`flex-shrink-0 transition-all ${isFolderSidebarCollapsed ? 'w-10' : 'w-64'}`}>
             <Card className="h-full">
-              <CardContent className="p-2 !pt-2 h-full overflow-auto">
+              <div className="p-tile h-full overflow-auto">
                 {isFolderSidebarCollapsed ? (
                   <CollapseToggleButton
                     id="client-docs-expand-sidebar"
                     isCollapsed={true}
-                    collapsedLabel="Show folders"
-                    expandedLabel="Collapse folders"
+                    collapsedLabel={t('folders.show', { defaultValue: 'Show folders' })}
+                    expandedLabel={t('folders.collapse', { defaultValue: 'Collapse folders' })}
                     expandDirection="right"
                     onClick={() => setIsFolderSidebarCollapsed(false)}
                     className="mx-auto"
                   />
                 ) : (
                   <>
-                    <div className="flex items-center justify-between px-2 py-1 mb-2">
+                    <div className="flex items-center justify-between px-2 py-1 mb-label">
                       <span className="text-sm font-medium">{t('folders.title', 'Folders')}</span>
                       <CollapseToggleButton
                         id="client-docs-collapse-sidebar"
                         isCollapsed={false}
-                        collapsedLabel="Show folders"
-                        expandedLabel="Collapse folders"
+                        collapsedLabel={t('folders.show', { defaultValue: 'Show folders' })}
+                        expandedLabel={t('folders.collapse', { defaultValue: 'Collapse folders' })}
                         expandDirection="right"
                         onClick={() => setIsFolderSidebarCollapsed(true)}
                       />
@@ -399,7 +404,7 @@ export default function ClientDocumentsPage() {
                       }`}
                       onClick={() => handleFolderSelect(null)}
                     >
-                      <span className="text-sm">{t('folders.allDocuments', 'All Documents')}</span>
+                      <span className="text-sm">{t('folders.allDocuments', 'All documents')}</span>
                     </div>
                     {folders.map((folder) => (
                       <FolderTreeNode
@@ -411,7 +416,7 @@ export default function ClientDocumentsPage() {
                     ))}
                   </>
                 )}
-              </CardContent>
+              </div>
             </Card>
           </div>
         )}
@@ -419,24 +424,19 @@ export default function ClientDocumentsPage() {
         {/* Main Content */}
         <div className="flex-1 flex flex-col min-w-0">
           {/* Search and Filters */}
-          <div className="flex items-center gap-4 mb-4">
-            <div className="relative flex-1 max-w-md">
-              <SearchInput
-                placeholder={t('portal.searchPlaceholder', 'Search documents...')}
-                value={searchTerm}
-                onChange={(e) => handleSearch(e.target.value)}
-                onClear={() => handleSearch('')}
-                className="w-full h-9 text-sm"
-              />
-            </div>
-            <span className="text-sm text-muted-foreground">
-              {t('portal.showing', '{{count}} documents', { count: total })}
-            </span>
-          </div>
+          <ListFilterToolbar
+            controller={list}
+            className="mb-block"
+            end={(
+              <span className="text-sm text-muted-foreground">
+                {t('portal.showing', '{{count}} documents', { count: total })}
+              </span>
+            )}
+          />
 
           {/* Error State */}
           {loadError && (
-            <div className="mb-4 p-3 rounded-md bg-destructive/10 text-destructive text-sm">
+            <div className="mb-block p-tile rounded-md bg-destructive/10 text-destructive text-sm">
               {loadError}
             </div>
           )}
@@ -455,7 +455,7 @@ export default function ClientDocumentsPage() {
             ) : (
               /* Columns follow the space left by the folder sidebar: a fixed 3-up grid
                  squeezed cards to ~130px at 1024px, leaving no room for the name. */
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(18rem,100%),1fr))] gap-4">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(18rem,100%),1fr))] gap-block">
                 {documents.map((doc) => (
                   <DocumentCard
                     key={doc.document_id}
@@ -477,12 +477,12 @@ export default function ClientDocumentsPage() {
 
           {/* Pagination */}
           {totalPages > 1 && (
-            <div className="flex items-center justify-center gap-2 mt-4 pt-4 border-t">
+            <div className="flex items-center justify-center gap-toolbar mt-block pt-block border-t">
               <Button
                 id="client-docs-previous-page"
                 variant="outline"
                 size="sm"
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                onClick={() => setPage(Math.max(1, page - 1))}
                 disabled={page === 1}
               >
                 {t('common:pagination.previous', 'Previous')}
@@ -494,7 +494,7 @@ export default function ClientDocumentsPage() {
                 id="client-docs-next-page"
                 variant="outline"
                 size="sm"
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                onClick={() => setPage(Math.min(totalPages, page + 1))}
                 disabled={page === totalPages}
               >
                 {t('common:pagination.next', 'Next')}
@@ -503,12 +503,12 @@ export default function ClientDocumentsPage() {
           )}
         </div>
       </div>
-      <Dialog isOpen={!!preview} onClose={closePreview} title={preview?.document_name || t('portal.view', 'View document')} className="max-w-4xl" footer={preview && <div className="flex justify-end gap-2">{preview.file_id ? <Button id={`client-docs-preview-download-${preview.document_id}`} onClick={() => void handleDownload(preview)}>{t('portal.download', 'Download')}</Button> : <><Button id={`client-docs-preview-download-pdf-${preview.document_id}`} onClick={() => void handleDownload(preview, 'pdf')}>{t('portal.downloadPdf', 'Download PDF')}</Button><Button id={`client-docs-preview-markdown-${preview.document_id}`} variant="outline" onClick={() => void handleDownload(preview, 'md')}>{t('portal.downloadMarkdown', 'Download Markdown')}</Button></>}</div>}>
+      <Dialog isOpen={!!preview} onClose={closePreview} title={preview?.document_name || t('portal.view', 'View')} className="max-w-4xl" footer={preview && <div className="flex justify-end gap-2">{preview.file_id ? <Button id={`client-docs-preview-download-${preview.document_id}`} onClick={() => void handleDownload(preview)}>{t('portal.download', 'Download')}</Button> : <><Button id={`client-docs-preview-download-pdf-${preview.document_id}`} onClick={() => void handleDownload(preview, 'pdf')}>{t('portal.downloadPdf', 'Download PDF')}</Button><Button id={`client-docs-preview-markdown-${preview.document_id}`} variant="outline" onClick={() => void handleDownload(preview, 'md')}>{t('portal.downloadMarkdown', 'Download Markdown')}</Button></>}</div>}>
         <DialogContent>
-          {previewError ? <p role="alert" className="text-destructive">{previewError}</p> : isPreviewLoading || !previewContent ? <div role="status" aria-label={t('portal.loadingPreview', 'Loading preview')}><Spinner size="sm" /></div> : previewContent.content.kind === 'block' ? <DocumentRenderBoundary key={preview?.document_id} fallback={t('portal.previewError', 'Could not load this preview. Please try again.')}><DocumentViewerRenderer render={renderDocumentViewer} content={previewContent.content.blockData} /></DocumentRenderBoundary> : previewContent.content.kind === 'text' ? <pre className="whitespace-pre-wrap break-words">{previewContent.content.content}</pre> : previewUrl && preview?.mime_type === 'application/pdf' ? <iframe title={preview.document_name} src={previewUrl} onError={() => setPreviewError(t('portal.previewError', 'Could not load this preview. Please try again.'))} className="w-full h-[70vh]" /> : previewUrl ? <img alt={preview?.document_name} src={previewUrl} onError={() => setPreviewError(t('portal.previewError', 'Could not load this preview. Please try again.'))} className="max-w-full max-h-[70vh] mx-auto" /> : <p>{t('portal.previewUnavailable', 'Preview is not available for this file type.')}</p>}
+          {previewError ? <p role="alert" className="text-destructive">{previewError}</p> : isPreviewLoading || !previewContent ? <div role="status" aria-label={t('portal.loadingPreview', 'Loading preview…')}><Spinner size="sm" /></div> : previewContent.content.kind === 'block' ? <DocumentRenderBoundary key={preview?.document_id} fallback={t('portal.previewError', 'Could not load this preview. Please try again.')}><DocumentViewerRenderer render={renderDocumentViewer} content={previewContent.content.blockData} /></DocumentRenderBoundary> : previewContent.content.kind === 'text' ? <pre className="whitespace-pre-wrap break-words">{previewContent.content.content}</pre> : previewUrl && preview?.mime_type === 'application/pdf' ? <iframe title={preview.document_name} src={previewUrl} onError={() => setPreviewError(t('portal.previewError', 'Could not load this preview. Please try again.'))} className="w-full h-[70vh]" /> : previewUrl ? <img alt={preview?.document_name} src={previewUrl} onError={() => setPreviewError(t('portal.previewError', 'Could not load this preview. Please try again.'))} className="max-w-full max-h-[70vh] mx-auto" /> : <p>{t('portal.previewUnavailable', 'Preview is not available for this file type.')}</p>}
         </DialogContent>
       </Dialog>
-    </div>
+    </ListPage>
   );
 }
 

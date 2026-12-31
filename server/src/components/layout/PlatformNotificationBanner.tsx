@@ -64,7 +64,7 @@ export function PlatformNotificationBanner({ initialNotices }: {
               />
               <Link href={`/msp/platform-updates/${notification.notification_id}`} prefetch={false}>
                 <Button id={`platform-notif-learn-more-${notification.notification_id}`} size="sm" variant="outline" className="text-xs whitespace-nowrap">
-                  {t('banners.platformNotification.learnMore', { defaultValue: 'Learn More' })}
+                  {t('banners.platformNotification.learnMore', { defaultValue: 'Learn more' })}
                 </Button>
               </Link>
               <Button

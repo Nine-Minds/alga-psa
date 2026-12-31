@@ -1,5 +1,6 @@
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- Invoice designer inspector uses shared expression-authoring utilities to enumerate template field bindings */
 import React, { useCallback, useMemo, useState } from 'react';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import ColorPicker from '@alga-psa/ui/components/ColorPicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -36,7 +37,7 @@ import { getNodeMetadata } from '../utils/nodeProps';
 import { isPlainObject, readFieldValue, isFieldSetOnNode, isRuleVisible } from './fieldState';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { type InvoiceFieldCategory } from '../fields/fieldCatalog';
-import { designerFieldTranslationKey } from '../fields/fieldTranslationKey';
+import { designerLabelFallback, designerFieldTranslationKey } from '../fields/fieldTranslationKey';
 import { resolveDesignerDocumentKind } from '../utils/documentKind';
 import {
   buildDocumentExpressionPathOptions,
@@ -47,7 +48,6 @@ import {
 import {
   normalizeCssColor,
   normalizeCssLength,
-  normalizeNumber,
   normalizeString,
   normalizeStringLive,
 } from './normalizers';
@@ -87,6 +87,7 @@ type BindingOption = {
   path: string;
   label: string;
   category: InvoiceFieldCategory;
+  documentLabel: string;
   description: string;
   searchText: string;
 };
@@ -97,11 +98,13 @@ const toBindingOption = (
 ): BindingOption | null => {
   const described = describeBindingOption(option);
   if (!described) return null;
-  const label = translate(designerFieldTranslationKey(option.path, 'label'), described.label, option.path);
+  const fallback = designerLabelFallback(described.label);
+  const label = translate(designerFieldTranslationKey(option.path, 'label'), fallback, option.path);
   const description = translate(designerFieldTranslationKey(option.path, 'description'), described.description, option.path);
   return {
     path: option.path,
     ...described,
+    documentLabel: label === fallback ? described.label : label,
     label,
     description,
     searchText: `${label} ${option.path} ${description} ${described.category}`.toLowerCase(),
@@ -283,10 +286,10 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
     const shouldSyncPlaceholder =
       currentPlaceholder.length === 0 || currentPlaceholder === autoPlaceholderLabel;
     if (shouldSyncPlaceholder) {
-      applyNormalized('metadata.placeholder', option.label, false);
+      applyNormalized('metadata.placeholder', option.documentLabel, false);
     }
     // Format, label and layer name follow the binding as one undo step (shared with the FIELDS tab).
-    rebindDataField(nodeId, option.path, option.label);
+    rebindDataField(nodeId, option.path, option.documentLabel);
     setQuery('');
   };
 
@@ -294,7 +297,7 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
 
   const currentLabel = normalizedBinding
     ? t(designerFieldTranslationKey(normalizedBinding, 'label'), {
-        defaultValue: resolveDocumentFieldLabel(normalizedBinding),
+        defaultValue: designerLabelFallback(resolveDocumentFieldLabel(normalizedBinding)),
       })
     : t('designer.inspector.binding.noFieldSelected', { defaultValue: 'No field selected' });
 
@@ -371,7 +374,7 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
           Object.entries(groupedOptions).map(([category, categoryOptions]) => (
             <div key={category} className="space-y-1">
               <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                {t(`designer.palette.fields.categories.${category.toLowerCase().replace(/\s+/g, '-')}`, { defaultValue: category })}
+                {t(`designer.palette.fields.categories.${category.toLowerCase().replace(/\s+/g, '-')}`, { defaultValue: designerLabelFallback(category) })}
               </p>
               {categoryOptions.map((option) => {
                 const selected = option.path === normalizedBinding;
@@ -475,21 +478,6 @@ const CssLengthStepperField: React.FC<CssLengthFieldProps> = ({
     () => parseCssLength(rawValue, { allowedUnits, defaultUnit }),
     [allowedUnits, defaultUnit, rawValue]
   );
-  const valueAsString = parsed.value === null ? '' : String(parsed.value);
-
-  const applyValue = (raw: string, commit: boolean) => {
-    const trimmed = raw.trim();
-    if (trimmed.length === 0) {
-      applyNormalized(path, undefined, commit);
-      return;
-    }
-    const numeric = Number(trimmed);
-    if (!Number.isFinite(numeric)) {
-      return;
-    }
-    applyNormalized(path, formatCssLength(numeric, parsed.unit), commit);
-  };
-
   const handleUnitChange = (nextUnit: CssLengthUnit) => {
     if (parsed.value === null) {
       return;
@@ -503,16 +491,16 @@ const CssLengthStepperField: React.FC<CssLengthFieldProps> = ({
         {label}
       </label>
       <div className="flex items-center gap-2">
-        <input
+        <NumericInput
           id={domId}
-          type="number"
-          className="h-10 w-full rounded-md border border-[rgb(var(--color-border-400))] bg-white px-3 py-2 text-[rgb(var(--color-text-900))] shadow-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] dark:bg-[rgb(var(--color-card))]"
+          maxDecimals={4}
           step={getCssLengthStep(parsed.unit)}
-          value={valueAsString}
+          value={parsed.value}
           data-automation-id={`${domId}-value`}
-          onChange={(event) => applyValue(event.target.value, false)}
-          onBlur={(event) => applyValue(event.target.value, true)}
-          onWheel={(event) => (event.target as HTMLInputElement).blur()}
+          onChange={(value) => applyNormalized(path, formatCssLength(value, parsed.unit), false)}
+          onBlur={() => {
+            if (!parsed.isCustom) applyNormalized(path, formatCssLength(parsed.value, parsed.unit), true);
+          }}
         />
         <CustomSelect
           id={`${domId}-unit`}
@@ -552,35 +540,18 @@ const CssLengthBoxField: React.FC<CssLengthFieldProps> = ({
   // Sides are independent unless the author asks for one value on all sides;
   // the toggle's state is always visible (one input vs four).
   const [linked, setLinked] = useState(false);
-  // Drafts let a side be emptied while typing without disturbing the others.
-  const [drafts, setDrafts] = useState<Partial<Record<BoxSide | 'all', string>>>({});
 
   const sideValue = (side: BoxSide): number => parsed[side] ?? 0;
-  const displayValue = (key: BoxSide | 'all'): string => {
-    if (drafts[key] !== undefined) return drafts[key] as string;
-    const value = key === 'all' ? parsed.top : parsed[key];
-    return value === null ? '' : String(value);
-  };
 
   const write = (values: Record<BoxSide, number>, unit: CssLengthUnit, commit: boolean) => {
     applyNormalized(path, formatCssLengthBox(values, unit), commit);
   };
 
-  const handleChange = (key: BoxSide | 'all', raw: string, commit: boolean) => {
-    const trimmed = raw.trim();
-    const numeric = trimmed.length === 0 ? (commit ? 0 : null) : Number(trimmed);
-    if (commit) {
-      setDrafts((prev) => ({ ...prev, [key]: undefined }));
-    } else {
-      setDrafts((prev) => ({ ...prev, [key]: raw }));
-    }
-    if (numeric === null || !Number.isFinite(numeric)) {
-      return;
-    }
+  const writeSide = (key: BoxSide | 'all', value: number, commit: boolean) => {
     const current = { top: sideValue('top'), right: sideValue('right'), bottom: sideValue('bottom'), left: sideValue('left') };
     const next = key === 'all'
-      ? { top: numeric, right: numeric, bottom: numeric, left: numeric }
-      : { ...current, [key]: numeric };
+      ? { top: value, right: value, bottom: value, left: value }
+      : { ...current, [key]: value };
     write(next, parsed.unit, commit);
   };
 
@@ -611,16 +582,21 @@ const CssLengthBoxField: React.FC<CssLengthFieldProps> = ({
       <label className="block text-[10px] uppercase tracking-wide text-slate-500" htmlFor={`${domId}-${key}`}>
         {sideLabels[key]}
       </label>
-      <input
+      <NumericInput
         id={`${domId}-${key}`}
-        type="number"
-        className="h-9 w-full rounded-md border border-[rgb(var(--color-border-400))] bg-white px-2 py-1 text-[rgb(var(--color-text-900))] shadow-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] dark:bg-[rgb(var(--color-card))]"
+        className="h-9"
+        maxDecimals={4}
         step={getCssLengthStep(parsed.unit)}
-        value={displayValue(key)}
+        value={key === 'all' ? parsed.top : parsed[key]}
         data-automation-id={`${domId}-${key}`}
-        onChange={(event) => handleChange(key, event.target.value, false)}
-        onBlur={(event) => handleChange(key, event.target.value, true)}
-        onWheel={(event) => (event.target as HTMLInputElement).blur()}
+        onChange={(value) => {
+          if (value !== undefined) writeSide(key, value, false);
+        }}
+        onBlur={(event) => {
+          if (parsed.isCustom) return;
+          const held = key === 'all' ? sideValue('top') : sideValue(key);
+          writeSide(key, event.target.value === '' ? 0 : held, true);
+        }}
       />
     </div>
   );
@@ -681,7 +657,24 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
   );
   const translateOption = useCallback(
     (panel: DesignerInspectorPanel, field: DesignerInspectorField, optionValue: string, optionLabel: string) =>
-      t(`designer.schema.panels.${panel.id}.fields.${field.id}.options.${optionValue}`, { defaultValue: optionLabel }),
+      // A key cannot end in an empty segment, so the "unset" option is keyed as `default`.
+      t(`designer.schema.panels.${panel.id}.fields.${field.id}.options.${optionValue || 'default'}`, { defaultValue: optionLabel }),
+    [t],
+  );
+  const translateTooltip = useCallback(
+    (panel: DesignerInspectorPanel, field: DesignerInspectorField, optionValue: string, tooltip: string) =>
+      t(`designer.schema.panels.${panel.id}.fields.${field.id}.tooltips.${optionValue}`, { defaultValue: tooltip }),
+    [t],
+  );
+  const translatePlaceholder = useCallback(
+    (panel: DesignerInspectorPanel, field: Extract<DesignerInspectorField, { kind: 'string' | 'textarea' }>) =>
+      field.placeholder && field.placeholderIsText
+        ? t(`designer.schema.panels.${panel.id}.fields.${field.id}.placeholder`, {
+            defaultValue: field.placeholder,
+            // The text block's hint shows the token syntax itself.
+            binding: { path: '{{binding.path}}' },
+          })
+        : field.placeholder,
     [t],
   );
   const setNodeProp = useInvoiceDesignerStore((state) => state.setNodeProp);
@@ -820,7 +813,7 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
           <Input
             id={domId}
             value={valueAsString}
-            placeholder={examplePlaceholder(field.placeholder)}
+            placeholder={examplePlaceholder(translatePlaceholder(panel, field))}
             data-template-insert-target={field.enableExpressionInsert ? field.path : undefined}
             onChange={(event) => applyLive(field.path, event.target.value, normalizeStringLive)}
             onBlur={(event) => {
@@ -845,7 +838,7 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
             id={domId}
             className="w-full border border-slate-300 rounded-md px-2 py-1 text-sm"
             value={valueAsString}
-            placeholder={field.placeholder}
+            placeholder={translatePlaceholder(panel, field)}
             data-template-insert-target={field.enableExpressionInsert ? field.path : undefined}
             onChange={(event) => applyLive(field.path, event.target.value, normalizeStringLive)}
             onBlur={(event) => {
@@ -871,25 +864,19 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
 
     if (field.kind === 'number') {
       const value = resolveValue(field);
-      const valueAsString = typeof value === 'number' && Number.isFinite(value) ? String(value) : '';
+      const numericValue = typeof value === 'number' && Number.isFinite(value) ? value : undefined;
       return (
         <div key={field.id}>
           <label htmlFor={domId} className="text-xs text-slate-500 block mb-1">
             {renderFieldLabel(panel, field)}
           </label>
-          <Input
+          <NumericInput
             id={domId}
-            type="number"
+            maxDecimals={4}
             min={0}
-            value={valueAsString}
-            placeholder={examplePlaceholder(field.placeholder)}
-            onChange={(event) => {
-              applyNormalized(field.path, normalizeNumber(event.target.value), false);
-            }}
-            onBlur={(event) => {
-              applyNormalized(field.path, normalizeNumber(event.target.value), true);
-            }}
-            onWheel={(event) => (event.target as HTMLInputElement).blur()}
+            value={numericValue}
+            onChange={(number) => applyNormalized(field.path, number, false)}
+            onBlur={() => applyNormalized(field.path, numericValue, true)}
           />
         </div>
       );
@@ -927,8 +914,9 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
             {field.options.map((option) => {
               const Icon = option.icon;
               const isSelected = option.value === valueAsString;
+              const optionLabel = translateOption(panel, field, option.value, option.label);
               return (
-                <Tooltip key={option.value} content={option.tooltip ?? option.label}>
+                <Tooltip key={option.value} content={option.tooltip ? translateTooltip(panel, field, option.value, option.tooltip) : optionLabel}>
                   <button
                     type="button"
                     onClick={() => setNodeProp(node.id, field.path, option.value, true)}
@@ -939,11 +927,11 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
                         : 'border-slate-200 dark:border-[rgb(var(--color-border-200))] text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
                     ].join(' ')}
                     aria-pressed={isSelected}
-                    aria-label={`${translateFieldLabel(panel, field)}: ${option.label}`}
+                    aria-label={`${translateFieldLabel(panel, field)}: ${optionLabel}`}
                     data-automation-id={`designer-inspector-icon-enum-${field.id}-${option.value}`}
                   >
                     <Icon className="h-4 w-4" aria-hidden />
-                    <span className="text-[10px] leading-none">{translateOption(panel, field, option.value, option.label)}</span>
+                    <span className="text-[10px] leading-none">{optionLabel}</span>
                   </button>
                 </Tooltip>
               );

@@ -30,7 +30,8 @@ export function createDateTriggerScanHandler(
       const domainEvent = source.domainEvent;
       if (!domainEvent) continue;
       const toDate = Temporal.PlainDate.from(today).add({ days: domainEvent.windowDays }).toString();
-      const occurrences = await source.findOccurrences(knex, data.tenantId, today, toDate);
+      // The clock lets a source hold back an occurrence that is dated today but not reached yet (an overdue deadline).
+      const occurrences = await source.findOccurrences(knex, data.tenantId, today, toDate, { today, timezone, now });
       for (const occurrence of occurrences) {
         const distance = daysUntil(today, occurrence.occursOn);
         try {

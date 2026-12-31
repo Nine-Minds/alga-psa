@@ -61,7 +61,7 @@ export const AssetDetailTabs: React.FC<AssetDetailTabsProps> = ({ asset }) => {
   const tabs = [
     {
       id: 'service-history',
-      label: t('assetDetailTabs.tabs.serviceHistory', { defaultValue: 'Service History' }),
+      label: t('assetDetailTabs.tabs.serviceHistory', { defaultValue: 'Service history' }),
       icon: History,
       content: <ServiceHistoryTab asset={asset} />
     },
@@ -79,14 +79,14 @@ export const AssetDetailTabs: React.FC<AssetDetailTabsProps> = ({ asset }) => {
     },
     {
       id: 'related-assets',
-      label: t('assetDetailTabs.tabs.relatedAssets', { defaultValue: 'Related Assets' }),
+      label: t('assetDetailTabs.tabs.relatedAssets', { defaultValue: 'Related assets' }),
       icon: Network,
       content: <RelatedAssetsTab asset={asset} />
     },
     {
       id: 'documents-passwords',
       label: t('assetDetailTabs.tabs.documentsPasswords', {
-        defaultValue: 'Documents & Passwords'
+        defaultValue: 'Documents & passwords'
       }),
       icon: Lock,
       content: <DocumentsPasswordsTab asset={asset} />

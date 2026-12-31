@@ -24,7 +24,7 @@ export default function SatisfactionDistribution({ distribution }: SatisfactionD
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
         <CardTitle className="text-base font-semibold text-text-900">
           {t('dashboard.satisfactionDistribution.title', {
-            defaultValue: 'Satisfaction Distribution',
+            defaultValue: 'Satisfaction distribution',
           })}
         </CardTitle>
         <div className="rounded-lg bg-emerald-500/10 p-2 shadow-sm">

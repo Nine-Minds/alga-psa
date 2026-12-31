@@ -69,7 +69,7 @@ export default function CreditDetailDialog({ creditId, clientName, onClose }: Cr
     <Dialog isOpen={Boolean(creditId)} onClose={onClose}>
       <DialogContent className="max-w-2xl">
         <h2 className="text-xl font-semibold mb-4">
-          {t('viewDialog.title', { defaultValue: 'Credit Details' })}
+          {t('viewDialog.title', { defaultValue: 'Credit details' })}
         </h2>
 
         {isLoading && (
@@ -98,7 +98,7 @@ export default function CreditDetailDialog({ creditId, clientName, onClose }: Cr
                 value={clientName || t('status.na', { defaultValue: 'N/A' })}
               />
               <DetailField
-                label={t('columns.originalAmount', { defaultValue: 'Original Amount' })}
+                label={t('columns.originalAmount', { defaultValue: 'Original amount' })}
                 value={formatCurrencyFromMinorUnits(Number(credit.amount), undefined, creditCurrency)}
               />
               <DetailField
@@ -135,7 +135,7 @@ export default function CreditDetailDialog({ creditId, clientName, onClose }: Cr
 
             <div>
               <h3 className="text-sm font-semibold mb-2">
-                {t('viewDialog.transactions', { defaultValue: 'Related Transactions' })}
+                {t('viewDialog.transactions', { defaultValue: 'Related transactions' })}
               </h3>
               {detail && detail.transactions.length > 0 ? (
                 <table className="w-full text-sm">

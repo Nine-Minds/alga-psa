@@ -1,3 +1,4 @@
+import { readInvoiceSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
 import { loadInvoiceChargeLineIds } from '../services/invoiceChargeLineage';
 /**
  * @alga-psa/billing - Invoice Model
@@ -688,6 +689,7 @@ const Invoice = {
       invoice_number: invoice.invoice_number,
       client_id: invoice.client_id,
       po_number: invoice.po_number ?? null,
+      ...readInvoiceSnapshot(invoice),
       payment_method: invoice.payment_method ?? null,
       client_contract_id: invoice.client_contract_id ?? null,
       client: {

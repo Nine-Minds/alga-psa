@@ -180,7 +180,7 @@ const QuoteLinkDecisionPanel: React.FC<QuoteLinkDecisionPanelProps> = ({
       <Alert id="quote-link-changed" variant="warning">
         <AlertTitle>{t('quotes.publicDecision.changed.title', { defaultValue: 'This quote has changed' })}</AlertTitle>
         <AlertDescription>
-          {t('quotes.publicDecision.changed.body', { defaultValue: 'This quote has changed since you opened it. Please contact us.' })}
+          {t('quotes.publicDecision.changed.body', { defaultValue: 'This quote has changed since you opened it. Please reload the page to see the updated total.' })}
         </AlertDescription>
       </Alert>
     );

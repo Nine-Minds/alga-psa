@@ -20,6 +20,7 @@ import {
 } from '@alga-psa/workflows/persistence';
 import { createTenantSecretProvider } from '@alga-psa/workflows/secrets';
 import { launchPublishedWorkflowRun } from '@alga-psa/workflows/lib/workflowRunLauncher';
+import { buildEventTriggerFireKey } from '@alga-psa/workflows/lib/workflowEventTriggerFireKey';
 import {
   signalWorkflowRuntimeV2Event,
   signalWorkflowRuntimeV2HumanTask,
@@ -634,12 +635,19 @@ export class WorkflowRuntimeV2EventStreamWorker {
       }
 
       try {
+        const triggerFireKey = buildEventTriggerFireKey({
+          tenantId: event.tenant,
+          workflowId: workflow.workflow_id,
+          eventId: event.event_id,
+          payload,
+        });
         const launched = await launchPublishedWorkflowRun(knex, {
           workflowId: workflow.workflow_id,
           workflowVersion: latest.version,
           payload: workflowPayload,
           tenantId: event.tenant,
           triggerType: 'event',
+          ...(triggerFireKey ? { triggerFireKey } : {}),
           triggerMetadata: {
             eventType: event.event_type,
             sourcePayloadSchemaRef: effectiveSourceSchemaRef,
@@ -652,11 +660,13 @@ export class WorkflowRuntimeV2EventStreamWorker {
           triggerMappingApplied: mappingApplied,
         });
         startedRuns.push(launched.runId);
-        this.metrics.recordLaunch({
-          tenant: event.tenant,
-          workflowId: workflow.workflow_id,
-          eventName: event.event_type,
-        });
+        if (launched.created !== false) {
+          this.metrics.recordLaunch({
+            tenant: event.tenant,
+            workflowId: workflow.workflow_id,
+            eventName: event.event_type,
+          });
+        }
         if (this.verbose) {
           logger.info('[WorkflowRuntimeV2EventStreamWorker] Started run', {
             workerId: this.workerId,

@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import { getPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
+import { isExternalPsaSource } from './sourceTypes';
 import { parseConfiguration } from './types';
 import type { MigrationJobConfiguration } from './types';
 
@@ -8,6 +9,21 @@ export interface PriceBookJobRow {
   price_book_id: string | null;
   price_book_currency_code: string | null;
   configuration: unknown;
+}
+
+/** Decide before preflight, when the job has staged types but no planned outcomes. */
+export function catalogImportPolicy(
+  job: { source_system: string | null; price_book_id: string | null },
+  stagedTypes: ReadonlySet<string>,
+) {
+  const hasBookOrServices = Boolean(job.price_book_id) || stagedTypes.has('services');
+  const hasPrices = stagedTypes.has('catalog_prices');
+  const deferPrices = isExternalPsaSource(job.source_system) && !hasBookOrServices && hasPrices;
+  return {
+    hasCatalogImports: hasBookOrServices || hasPrices || stagedTypes.has('products'),
+    requiresPriceBookAccess: hasBookOrServices || (hasPrices && !deferPrices),
+    deferPrices,
+  };
 }
 
 /** The immutable migration_jobs columns are authoritative for pricebook identity. */

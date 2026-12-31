@@ -1,12 +1,15 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
+import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { WorkflowFieldPicker, type WorkflowPickableField } from './mapping/WorkflowFieldPicker';
 import { formatWorkflowFieldLabel } from './workflowFieldNames';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -342,17 +345,12 @@ const ConditionValueInput: React.FC<{
 
   if (field?.type === 'number') {
     return (
-      <Input
+      <NumericInput
         id={`${idPrefix}-number`}
-        type="number"
-        value={typeof value === 'number' ? String(value) : ''}
-        onChange={(event) => {
-          const raw = event.target.value;
-          const parsed = Number(raw);
-          onChange(raw.trim() === '' || !Number.isFinite(parsed) ? '' : parsed);
-        }}
-        placeholder={t('designer.conditionBuilder.numberPlaceholder', { defaultValue: 'Number' })}
         disabled={disabled}
+        maxDecimals={20}
+        value={typeof value === 'number' ? value : undefined}
+        onChange={(next) => onChange(next ?? '')}
       />
     );
   }
@@ -416,7 +414,7 @@ const ConditionValueEditor: React.FC<{
               type="button"
               variant="ghost"
               size="sm"
-              className="h-9 px-2"
+              className="px-2"
               onClick={() => onChange(rows.filter((_, rowIndex) => rowIndex !== index))}
               disabled={disabled}
               aria-label={t('designer.conditionBuilder.removeValue', { defaultValue: 'Remove value' })}
@@ -426,17 +424,15 @@ const ConditionValueEditor: React.FC<{
           )}
         </div>
       ))}
-      <Button
+      <CreateButton
         id={`${idPrefix}-add-value`}
         type="button"
         variant="ghost"
         size="sm"
         onClick={() => onChange([...rows, defaultValueForField(field)])}
         disabled={disabled}
-      >
-        <Plus className="mr-1 h-3.5 w-3.5" />
-        {t('designer.conditionBuilder.addValue', { defaultValue: 'Add value' })}
-      </Button>
+        label={t('designer.conditionBuilder.addValue', { defaultValue: 'Add value' })}
+      />
     </div>
   );
 };
@@ -530,44 +526,29 @@ export const WorkflowConditionBuilder: React.FC<WorkflowConditionBuilderProps> =
     setPendingClause(false);
   };
 
-  const modeButtons = (
-    <div className="inline-flex rounded-md border border-[rgb(var(--color-border-200))] p-0.5" role="group">
-      {(['builder', 'expression'] as const).map((option) => {
-        const selected = effectiveMode === option;
-        const optionDisabled = disabled || (option === 'builder' && !canUseBuilder);
-        return (
-          <button
-            key={option}
-            id={`${idPrefix}-mode-${option}`}
-            type="button"
-            aria-pressed={selected}
-            disabled={optionDisabled}
-            title={option === 'builder' && !canUseBuilder
-              ? t('designer.conditionBuilder.builderUnavailable', {
-                  defaultValue: 'The builder can only show conditions that are a list of field checks joined by all "and" or all "or".',
-                })
-              : undefined}
-            onClick={() => setMode(option)}
-            className={`rounded px-2 py-0.5 text-xs font-medium transition-colors ${
-              selected
-                ? 'bg-primary-50 text-primary-700 dark:bg-primary-500/20 dark:text-primary-300'
-                : 'text-[rgb(var(--color-text-600))] hover:bg-[rgb(var(--color-border-100))]'
-            } disabled:cursor-not-allowed disabled:opacity-50`}
-          >
-            {option === 'builder'
-              ? t('designer.conditionBuilder.modes.builder', { defaultValue: 'Builder' })
-              : t('designer.conditionBuilder.modes.expression', { defaultValue: 'Expression' })}
-          </button>
-        );
-      })}
-    </div>
-  );
-
   return (
     <div className="space-y-2" id={`${idPrefix}-condition-builder`}>
       <div className="flex items-center justify-between gap-2">
         <Label>{label}</Label>
-        {modeButtons}
+        <ViewSwitcher<'builder' | 'expression'>
+          size="sm"
+          currentView={effectiveMode}
+          onChange={setMode}
+          options={[
+            {
+              value: 'builder',
+              label: t('designer.conditionBuilder.modes.builder', { defaultValue: 'Builder' }),
+              id: `${idPrefix}-mode-builder`,
+              disabled: disabled || !canUseBuilder,
+            },
+            {
+              value: 'expression',
+              label: t('designer.conditionBuilder.modes.expression', { defaultValue: 'Expression' }),
+              id: `${idPrefix}-mode-expression`,
+              disabled,
+            },
+          ]}
+        />
       </div>
 
       {effectiveMode === 'expression' ? (
@@ -635,7 +616,7 @@ export const WorkflowConditionBuilder: React.FC<WorkflowConditionBuilderProps> =
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="h-9 px-2"
+                    className="px-2"
                     onClick={() => parsed && writeGroup({ ...parsed, clauses: parsed.clauses.filter((_, i) => i !== index) })}
                     disabled={disabled}
                     aria-label={t('designer.conditionBuilder.removeCondition', { defaultValue: 'Remove condition' })}
@@ -683,7 +664,7 @@ export const WorkflowConditionBuilder: React.FC<WorkflowConditionBuilderProps> =
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-9 px-2"
+                className="px-2"
                 onClick={() => setPendingClause(false)}
                 aria-label={t('designer.conditionBuilder.cancelNewCondition', { defaultValue: 'Cancel new condition' })}
               >
@@ -704,17 +685,15 @@ export const WorkflowConditionBuilder: React.FC<WorkflowConditionBuilderProps> =
             </p>
           )}
 
-          <Button
+          <CreateButton
             id={`${idPrefix}-add-condition`}
             type="button"
             variant="outline"
             size="sm"
             onClick={addClause}
             disabled={disabled || fields.length === 0 || pendingClause}
-          >
-            <Plus className="mr-1 h-3.5 w-3.5" />
-            {t('designer.conditionBuilder.addCondition', { defaultValue: 'Add condition' })}
-          </Button>
+            label={t('designer.conditionBuilder.addCondition', { defaultValue: 'Add condition' })}
+          />
         </div>
       )}
     </div>

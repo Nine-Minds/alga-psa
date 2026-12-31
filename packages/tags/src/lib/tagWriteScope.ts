@@ -126,6 +126,39 @@ export function applyUsableDefinitionScope(
   });
 }
 
+/** Tagged kinds whose own table names their client, with its id and client columns. */
+const CLIENT_OWNED_RECORDS: Partial<Record<TaggedEntityType, { table: string; id: string; client: string }>> = {
+  client: { table: 'clients', id: 'client_id', client: 'client_id' },
+  contact: { table: 'contacts', id: 'contact_name_id', client: 'client_id' },
+};
+const MAPPING_PAGE = 1000;
+
+/**
+ * Whether a client or contact tag is on a record in scope. Asked in two steps, because Citus keeps the tag
+ * tables on the coordinator and distributes clients and contacts, and refuses a query that joins the two.
+ */
+async function isMappedInScope(
+  trx: Knex.Transaction,
+  tenant: string,
+  scope: NonNullable<Awaited<ReturnType<typeof resolveTagReadScope>>>,
+  definitionId: string,
+  taggedType: TaggedEntityType,
+  record: { table: string; id: string; client: string },
+): Promise<{ mapped: boolean; inScope: boolean }> {
+  let after: string | undefined;
+  for (;;) {
+    const page = tenantDb(trx, tenant).table('tag_mappings')
+      .where({ tag_id: definitionId, tagged_type: taggedType }).orderBy('mapping_id').limit(MAPPING_PAGE);
+    if (after) page.where('mapping_id', '>', after);
+    const mappings: Array<{ mapping_id: string; tagged_id: string }> = await page.select('mapping_id', 'tagged_id');
+    if (mappings.length === 0) return { mapped: after !== undefined, inScope: false };
+    const records = tenantDb(trx, tenant).table(`${record.table} as r`).whereIn(`r.${record.id}`, mappings.map((mapping) => mapping.tagged_id));
+    scope.applyToRecords(records, `r.${record.client}`);
+    if (await records.first(`r.${record.id}`)) return { mapped: true, inScope: true };
+    after = mappings[mappings.length - 1].mapping_id;
+  }
+}
+
 /**
  * Whether the caller may use the tag definition: always, unless the caller's read scope is narrowed (a seat
  * technician), in which case only a definition one of whose mappings is on a record in scope, or that no record
@@ -136,9 +169,15 @@ export async function isTagDefinitionVisible(
   tenant: string,
   user: IUserWithRoles,
   definitionId: string,
+  taggedType?: TaggedEntityType,
 ): Promise<boolean> {
   const scope = await resolveTagReadScope(trx, tenant, user);
   if (!scope) return true;
+  const record = taggedType && CLIENT_OWNED_RECORDS[taggedType];
+  if (record) {
+    const { mapped, inScope } = await isMappedInScope(trx, tenant, scope, definitionId, taggedType, record);
+    return inScope || (!mapped && await isTagWriteGoverned(trx, { tenant, user }));
+  }
   const query = tenantDb(trx, tenant).table('tag_definitions as td').where('td.tag_id', definitionId);
   applyUsableDefinitionScope(trx, tenant, scope, query, 'td', await isTagWriteGoverned(trx, { tenant, user }));
   return Boolean(await query.first('td.tag_id'));
@@ -162,7 +201,7 @@ export async function isTagTextUsable(
     .where({ 'td.tag_text': tagText.trim(), 'td.tagged_type': taggedType })
     .select('td.tag_id');
   for (const row of sameText) {
-    if (!await isTagDefinitionVisible(trx, tenant, user, row.tag_id)) return false;
+    if (!await isTagDefinitionVisible(trx, tenant, user, row.tag_id, taggedType)) return false;
   }
   return true;
 }

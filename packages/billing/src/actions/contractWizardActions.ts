@@ -1,5 +1,6 @@
 'use server';
 
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { wizardLineBillingFrequency } from '../lib/wizardLineBillingFrequency';
 
 
@@ -28,7 +29,7 @@ import {
 } from '@shared/billingClients/recurringAuthoringPolicy';
 import { ClientContractError, createClientContractAssignment, resolveClientContractCurrency } from '@alga-psa/shared/billingClients';
 import { RenewalAssignmentActivationRequiredError } from '@alga-psa/shared/billingClients/clientContracts';
-import { onlyPublishedPriceBookRows } from '../lib/catalog/priceBooks';
+import { publishedServicePriceRows } from '../lib/catalog/publishedPriceBookRows';
 import {
   listTemplateCurrencies,
   resolveTemplateAmounts,
@@ -65,6 +66,7 @@ import {
 } from '../repositories/contractLineRepository';
 import {
   allocateBundleBaseRate,
+  FixedServiceBasisError,
   getFixedServiceBasisIssue,
   hasBundleFixedService,
   isUnitFixedService,
@@ -75,6 +77,12 @@ import {
   recurringShapeFromWizard,
   type StoredRecurringLine,
 } from '../lib/contractRecurringShape';
+import {
+  normalizeContractBillingTiming,
+  resolveResumedContractBillingTiming,
+  resolveResumedLineBillingTiming,
+} from '../lib/contractWizardBillingTiming';
+import { getClientLineBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
 import { getContractMonthlyFixedValuesByContract } from '@alga-psa/shared/billingClients/contractMonthlyValue';
 import {
   CadenceOwner,
@@ -129,15 +137,26 @@ export type { ContractWizardActionError } from './contractWizardActionErrors';
 /**
  * Reject fixed-service inputs that cannot be stored faithfully. A unit-priced
  * member without a whole quantity >= 0 and an explicit unit rate would
- * otherwise silently fall back to bundle or bill nothing.
+ * otherwise silently fall back to bundle or bill nothing. `rejectZeroUnitRate`
+ * is for templates, where contract creation reads $0 as "use the catalog price".
  */
 function assertFixedServiceBasisInputs(
   services: Array<{ service_id: string; service_name?: string; pricing_basis?: FixedPricingBasis | string | null; quantity?: number | null; unit_rate?: number | null }>,
-  options: { requireUnitRate?: boolean } = {},
+  options: { requireUnitRate?: boolean; rejectZeroUnitRate?: boolean } = {},
 ): void {
   for (const service of services) {
     if (service.pricing_basis != null && service.pricing_basis !== 'bundle' && service.pricing_basis !== 'unit') {
       throw new Error('Choose bundle or recurring unit pricing.');
+    }
+    // Ahead of the basis check, which would call 0.001 an invalid unit rate.
+    if (
+      options.rejectZeroUnitRate &&
+      isUnitFixedService(service) &&
+      service.unit_rate != null &&
+      service.unit_rate >= 0 &&
+      Math.round(service.unit_rate) === 0
+    ) {
+      throw new FixedServiceBasisError('unit_rate_zero', service.service_name || service.service_id);
     }
     const issue = getFixedServiceBasisIssue(service, options);
     const label = service.service_name ? `"${service.service_name}"` : service.service_id;
@@ -574,7 +593,8 @@ export type ClientTemplateLinesView = {
   /** The client's contract currency the rates below are resolved in. */
   currency_code: string;
   /**
-   * `clients.billing_cycle` of the client the contract is being created for.
+   * The billing cycle the new contract's client-cadence lines bill on: the
+   * client's, or the one of the billing profile chosen for the contract.
    * Client-cadence template lines bill once per THIS period whatever their own
    * frequency says, so the step names it and asks when the two differ. Null when
    * no client is selected yet.
@@ -732,10 +752,10 @@ export const createContractTemplateFromWizard = withAuth(async (
     const templateCurrencyCode = submission.currency_code;
 
     // Validate before any write so a rejected per-seat submission leaves no
-    // half-built template behind. A template unit rate is optional.
+    // half-built template behind. A template unit rate is optional, but not $0.
     assertFixedServiceBasisInputs(
       (submission.fixed_services || []).filter((service) => service?.service_id),
-      { requireUnitRate: false },
+      { requireUnitRate: false, rejectZeroUnitRate: true },
     );
 
     await tenantDb(trx, tenant).table('contract_templates').insert({
@@ -919,6 +939,7 @@ export const createContractTemplateFromWizard = withAuth(async (
         enable_after_hours_rate: null,
         after_hours_multiplier: null,
         is_template: true,
+        created_at: nowIso, // Matches the template header; deletion uses it to prove ownership.
       } as any);
       const planId = createdFixedLine.contract_line_id!;
       createdContractLineIds.push(planId);
@@ -1015,6 +1036,7 @@ export const createContractTemplateFromWizard = withAuth(async (
         service_category: null as any,
         contract_line_type: 'Fixed',
         is_template: true,
+        created_at: nowIso,
         minimum_billable_time: null,
         round_up_to_nearest: null,
       } as any);
@@ -1072,6 +1094,7 @@ export const createContractTemplateFromWizard = withAuth(async (
         service_category: null as any,
         contract_line_type: 'Hourly',
         is_template: true,
+        created_at: nowIso,
         minimum_billable_time: submission.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
         round_up_to_nearest: submission.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
       } as any);
@@ -1166,6 +1189,7 @@ export const createContractTemplateFromWizard = withAuth(async (
         service_category: null as any,
         contract_line_type: 'Hourly',
         is_template: true,
+        created_at: nowIso,
         minimum_billable_time: submission.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
         round_up_to_nearest: submission.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
       } as any);
@@ -1234,6 +1258,7 @@ export const createContractTemplateFromWizard = withAuth(async (
         service_category: null as any,
         contract_line_type: 'Usage',
         is_template: true,
+        created_at: nowIso,
       } as any);
       const usagePlanId = createdUsageLine.contract_line_id!;
       createdContractLineIds.push(usagePlanId);
@@ -1446,6 +1471,9 @@ async function runClientContractWizardSave(
   const copiedLineAnalytics: ContractLineCopiedAnalytics[] = [];
 
   const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
+    // Draft replacement deletes old lines before rebuilding their configurations.
+    // Take the same tenant lock as the line editor before touching either set.
+    await lockTenantBilling(trx, tenant);
     const startDate = normalizeDateOnly(submission.start_date);
     if (!startDate) {
       throw new Error('Contract start date is required');
@@ -1588,9 +1616,10 @@ async function runClientContractWizardSave(
     };
 
     // Under client cadence the engine derives every service period from the
-    // client's billing cycle and never reads a frequency, so the client's cycle
-    // is what the lines and the header below are recorded with.
-    const clientBillingCycle = await readScopedClientBillingCycle(trx, tenant, user, submission.client_id);
+    // client's billing cycle, or the one of the billing profile that invoices
+    // the contract, and never reads a frequency: that cycle is what the lines
+    // and the header below are recorded with.
+    const clientBillingCycle = await readScopedLineBillingCycle(trx, tenant, user, submission.client_id, submission.billing_profile_id);
     // The contract's own stored frequency IS the client's cycle when the
     // contract follows the client schedule — the wizard states that instead of
     // offering a choice, and a template's default frequency (copied onto the
@@ -1602,6 +1631,7 @@ async function runClientContractWizardSave(
       followsClientSchedule && clientBillingCycle
         ? clientBillingCycle
         : submission.billing_frequency ?? 'monthly';
+    const headerBillingTiming = normalizeContractBillingTiming(submission.billing_timing);
 
     if (existingContractId) {
       const existing = await tenantDb(trx, tenant).table('contracts')
@@ -1629,6 +1659,20 @@ async function runClientContractWizardSave(
           'This renewal draft was copied from the contract it renews, so the setup wizard cannot edit it without rebuilding its lines. Review and activate it on the contract page.',
           'msp/contracts:errors.wizard.renewalDraftNotResumable',
         );
+      }
+
+      // The removal may have happened while the wizard was open, after the check on resume.
+      const savedFromTemplate = templateId
+        ? await tenantDb(trx, tenant).table('client_contracts')
+            .where({ contract_id: existingContractId, template_contract_id: templateId })
+            .first('client_contract_id')
+        : null;
+      if (savedFromTemplate) {
+        const lineStates: Array<boolean | null> = await tenantDb(trx, tenant).table('contract_lines')
+          .where({ contract_id: existingContractId }).pluck('is_active');
+        if (lineStates.includes(false)) {
+          return templateDraftLineRemovedError();
+        }
       }
 
       // The wizard rebuilds assignments and lines. Once standing terms exist,
@@ -1663,6 +1707,7 @@ async function runClientContractWizardSave(
           contract_description: submission.description ?? null,
           owner_client_id: submission.client_id,
           billing_frequency: headerBillingFrequency,
+          billing_timing: headerBillingTiming,
           currency_code: resolvedCurrencyCode,
           is_active: !isDraft,
           status: isDraft ? 'draft' : 'active',
@@ -1676,6 +1721,7 @@ async function runClientContractWizardSave(
         contract_description: submission.description ?? null,
         owner_client_id: submission.client_id,
         billing_frequency: headerBillingFrequency,
+        billing_timing: headerBillingTiming,
         currency_code: resolvedCurrencyCode,
         is_active: !isDraft,
         status: isDraft ? 'draft' : 'active',
@@ -1831,35 +1877,15 @@ async function runClientContractWizardSave(
       );
 
       if (serviceIdsNeedingCurrencyCheck.length > 0) {
-        // Get services that have prices in the required currency
-        const servicesWithPricesQuery = tenantDb(trx, tenant).table('service_catalog as sc')
-          .whereIn('sc.service_id', serviceIdsNeedingCurrencyCheck)
-          .select(
-            'sc.service_id',
-            'sc.service_name',
-            'sp.price_id'
-          );
-        tenantDb(trx, tenant).tenantJoin(
-          servicesWithPricesQuery,
-          'service_prices as sp',
-          'sc.service_id',
-          'sp.service_id',
-          {
-            type: 'left',
-            on(join) {
-              join.andOn('sp.currency_code', '=', trx.raw('?', [contractCurrency]));
-            },
-          },
-        );
-        onlyPublishedPriceBookRows(servicesWithPricesQuery, 'sp');
-        const servicesWithPrices = (await servicesWithPricesQuery) as unknown as Array<{
-          service_id: string;
-          service_name: string;
-          price_id: string | null;
-        }>;
-
-        // Find services that don't have a price in the required currency AND don't have custom rates
-        const missingPriceServices = servicesWithPrices.filter(s => !s.price_id);
+        // Citus cannot route the published-book subquery through the nullable
+        // side of a catalog LEFT JOIN. We already have the tenant's catalog rows.
+        const pricedIds = new Set(await publishedServicePriceRows(trx, tenant)
+          .where('currency_code', contractCurrency)
+          .whereIn('service_id', serviceIdsNeedingCurrencyCheck)
+          .pluck('service_id'));
+        const missingPriceServices = [...new Set(serviceIdsNeedingCurrencyCheck)]
+          .filter(id => !pricedIds.has(id) && serviceCatalogById.has(id))
+          .map(id => serviceCatalogById.get(id));
         if (missingPriceServices.length > 0) {
           throw currencyPricingMissingError(
             contractCurrency,
@@ -2510,7 +2536,8 @@ async function runClientContractWizardSave(
     // assignment, so a refused assignment rolls the lines back with the header.
     const presetLineInputs = !templateId && Array.isArray(submission.preset_lines) ? submission.preset_lines : [];
     createdContractLineIds.push(
-      ...await copyPresetLinesInTransaction(trx, user, tenant, contractId, presetLineInputs, copiedLineAnalytics),
+      ...await copyPresetLinesInTransaction(trx, user, tenant, contractId, presetLineInputs, copiedLineAnalytics,
+        { contractProfileId: submission.billing_profile_id ?? null }),
     );
 
     // Guard (existing drafts only): the rebuilt contract must bill what the saved one did, unless the
@@ -2895,6 +2922,7 @@ export const saveQuickAddContract = withAuth(async (
   const copiedLineAnalytics: ContractLineCopiedAnalytics[] = [];
   try {
     const { applied, result } = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await lockTenantBilling(trx, tenant);
       const current = await Contract.getById(trx, tenant, editingContractId);
       if (!current) {
         // Also the template case: `getById` reads `contracts`, and quick add
@@ -2929,6 +2957,7 @@ export const saveQuickAddContract = withAuth(async (
 
       const createdContractLineIds = await copyPresetLinesInTransaction(
         trx, user, tenant, editingContractId, presetLines, copiedLineAnalytics,
+        { contractProfileId: submission.billing_profile_id ?? null },
       );
 
       const assignment = await createClientContractAssignment(trx, tenant, {
@@ -3136,7 +3165,8 @@ export const getContractTemplateLinesForClientWizard = withAuth(async (
   user,
   { tenant },
   templateId: string,
-  clientId?: string
+  clientId?: string,
+  billingProfileId?: string | null
 ): Promise<ClientTemplateLinesView | ContractWizardActionError> => {
   if (!await hasPermission(user, 'billing', 'read')) {
     return permissionError('Permission denied: Cannot view contract template snapshot', 'msp/contracts:errors.wizard.permissions.viewSnapshot');
@@ -3167,7 +3197,7 @@ export const getContractTemplateLinesForClientWizard = withAuth(async (
   // client id comes from the caller, so the cycle is read through the client
   // read scope: a client outside this user's scope reads as no cycle instead of
   // handing over its billing schedule.
-  const clientBillingCycle = await readScopedClientBillingCycle(knex, tenant, user, clientId);
+  const clientBillingCycle = await readScopedLineBillingCycle(knex, tenant, user, clientId, billingProfileId);
 
   return {
     template_id: templateId,
@@ -3186,8 +3216,9 @@ export const getContractTemplateLinesForClientWizard = withAuth(async (
 export type DraftContractWizardData = {
   client_id: string;
   /**
-   * `clients.billing_cycle` of the draft's client. Carried on resume so the
-   * wizard knows, before any step renders, what a client-cadence line will
+   * The billing cycle the draft's client-cadence lines bill on: the client's, or
+   * the one of the contract's billing profile. Carried on resume so the wizard
+   * knows, before any step renders, what a client-cadence line will
    * actually bill per period — and so it can ask about a stored frequency that
    * is not that cycle instead of letting the save be refused.
    */
@@ -3260,16 +3291,28 @@ export type DraftContractWizardData = {
 };
 
 /**
- * The owning client's billing cycle for a resumed draft, read through the
+ * A draft created from a template is saved by cloning every template line again, so the
+ * wizard cannot leave out the one that was removed from the draft.
+ */
+function templateDraftLineRemovedError(): ContractWizardActionError {
+  return actionError(
+    'A contract line was removed from this draft. The setup wizard rebuilds the draft from its contract template and would add that line again. Review and activate the draft on the contract page.',
+    'msp/contracts:errors.wizard.templateDraftLineRemoved',
+  );
+}
+
+/**
+ * The billing cycle a line of the client's contract bills on, read through the
  * client read scope: a client this user may not read reads as not found, so the
  * wizard never learns the cycle of a client outside their scope. A bare
  * `clients` read from an action would also miss the read-authorization gate.
  */
-async function readScopedClientBillingCycle(
+async function readScopedLineBillingCycle(
   knex: Knex,
   tenant: string,
   user: Parameters<typeof createClientScopeContext>[2],
   clientId: string | null | undefined,
+  contractProfileId?: string | null,
 ): Promise<string | null> {
   if (!clientId) return null;
   const db = tenantDb(knex, tenant);
@@ -3277,8 +3320,8 @@ async function readScopedClientBillingCycle(
   (await (await createClientScopeContext(knex, tenant, user)).narrowing('client', 'c')).apply(query);
   const row = (await query
     .where('c.client_id', clientId)
-    .first({ billing_cycle: 'c.billing_cycle' })) as { billing_cycle?: string | null } | undefined;
-  return row?.billing_cycle ?? null;
+    .first({ client_id: 'c.client_id' })) as { client_id: string } | undefined;
+  return getClientLineBillingCycle(knex, tenant, row?.client_id, { contractProfileId });
 }
 
 export const getDraftContractForResume = withAuth(async (
@@ -3343,7 +3386,13 @@ export const getDraftContractForResume = withAuth(async (
     }
   }
 
-  const detailedLines = await fetchDetailedContractLines(knex, tenant, contractId);
+  // Finish Setup rebuilds the draft from what is returned here, and rebuilt lines are
+  // active: a removed line must not be part of it.
+  const allLines = await fetchDetailedContractLines(knex, tenant, contractId);
+  const detailedLines = allLines.filter((line) => line.is_active !== false);
+  if (clientContract.template_contract_id && detailedLines.length < allLines.length) {
+    return templateDraftLineRemovedError();
+  }
 
   const fixedLines: ContractWizardFixedLine[] = [];
   const storedLines: StoredRecurringLine[] = [];
@@ -3354,7 +3403,6 @@ export const getDraftContractForResume = withAuth(async (
   let roundUpToNearest: number | undefined;
   let enableProration = false;
   let cadenceOwner: CadenceOwner = 'client';
-  let billingTiming: 'arrears' | 'advance' = 'arrears';
   let storedProductsTiming: 'arrears' | 'advance' | undefined;
   const servicesByLineId = new Map<
     string,
@@ -3364,7 +3412,7 @@ export const getDraftContractForResume = withAuth(async (
   const usageServiceIds: string[] = [];
 
   for (const line of detailedLines) {
-    const servicesWithConfig = await getContractLineServicesWithConfigurations(line.contract_line_id);
+    const servicesWithConfig = await getContractLineServicesWithConfigurations(line.contract_line_id, 'live');
     servicesByLineId.set(line.contract_line_id, servicesWithConfig);
 
     if (line.contract_line_type === 'Hourly') {
@@ -3399,8 +3447,8 @@ export const getDraftContractForResume = withAuth(async (
   );
 
   // Cadence owner comes from the first non-fixed line when there is one, else the first fixed
-  // line, instead of whichever line happens to be last. Billing timing is only a real choice on
-  // Fixed lines (Hourly/Usage always bill in arrears), so it is derived from Fixed lines first.
+  // line, instead of whichever line happens to be last. Billing timing uses the persisted
+  // contract-wide default when stored, falling back to Fixed-first line inference for legacy drafts.
   const linesByPrecedence = [
     ...detailedLines.filter((l) => l.contract_line_type !== 'Fixed'),
     ...detailedLines.filter((l) => l.contract_line_type === 'Fixed'),
@@ -3408,9 +3456,7 @@ export const getDraftContractForResume = withAuth(async (
   cadenceOwner = detailedLines.some((line) => (line.cadence_owner ?? 'client') === 'client')
     ? 'client'
     : linesByPrecedence.find((l) => l.cadence_owner)?.cadence_owner ?? cadenceOwner;
-  billingTiming =
-    [...detailedLines.filter((l) => l.contract_line_type === 'Fixed'), ...detailedLines]
-      .find((l) => l.billing_timing)?.billing_timing ?? billingTiming;
+  const billingTiming = resolveResumedContractBillingTiming(contract.billing_timing, detailedLines);
 
   for (const line of detailedLines) {
     const servicesWithConfig = servicesByLineId.get(line.contract_line_id) ?? [];
@@ -3532,7 +3578,11 @@ export const getDraftContractForResume = withAuth(async (
         storedProductsTiming = line.billing_timing as 'arrears' | 'advance';
       }
       if (mapped.fixedLine) {
-        fixedLines.push({ ...mapped.fixedLine, cadence_owner: line.cadence_owner !== cadenceOwner ? line.cadence_owner : undefined });
+        fixedLines.push({
+          ...mapped.fixedLine,
+          cadence_owner: line.cadence_owner !== cadenceOwner ? line.cadence_owner : undefined,
+          billing_timing: resolveResumedLineBillingTiming(mapped.fixedLine.billing_timing, billingTiming),
+        });
         enableProration = enableProration || mapped.fixedLine.enable_proration;
       }
     } else if (line.contract_line_type === 'Hourly') {
@@ -3798,7 +3848,9 @@ export const getDraftContractForResume = withAuth(async (
     }
   }
 
-  const resumedClientCycle = await readScopedClientBillingCycle(knex, tenant, user, clientContract.client_id);
+  const resumedClientCycle = await readScopedLineBillingCycle(
+    knex, tenant, user, clientContract.client_id, clientContract.billing_profile_id,
+  );
   const resumed: DraftContractWizardData = {
     client_id: clientContract.client_id,
     client_billing_cycle: resumedClientCycle,
@@ -3823,8 +3875,7 @@ export const getDraftContractForResume = withAuth(async (
     po_required: Boolean(clientContract.po_required),
     fixed_lines: fixedLines,
     // Explicit only when it differs from the contract default, so an inheriting products line stays inheriting.
-    product_billing_timing:
-      storedProductsTiming && storedProductsTiming !== billingTiming ? storedProductsTiming : undefined,
+    product_billing_timing: resolveResumedLineBillingTiming(storedProductsTiming, billingTiming),
     product_services: productServices,
     enable_proration: enableProration,
     recurring_baseline: {

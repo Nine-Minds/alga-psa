@@ -13,7 +13,7 @@ for (const tenantKey of ['primary', 'secondary'] as const) {
     await expect(page.getByRole('heading', { name: tenant.clients.primary.name, exact: true })).toBeVisible();
 
     await page.goto(`/msp/clients/${other.clients.primary.id}`);
-    await expect(page.getByRole('heading', { name: '404 - Page Not Found', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '404 - Page not found', exact: true })).toBeVisible();
     await expect(page.getByText(other.clients.primary.name, { exact: true })).toHaveCount(0);
     expect(await readSession(page.request)).toMatchObject({ id: tenant.admin.userId, tenant: tenant.tenantId });
     expect(await database('clients').where({ tenant: other.tenantId, client_id: other.clients.primary.id }).first())
@@ -40,7 +40,9 @@ test('a technician cannot elevate its own role through an administrator action',
   expect(technicianRole).toBeDefined();
   await signIn(page, { email: tenant.admin.email, password: credentials.password });
   await page.goto('/msp/settings/users');
-  await page.locator(`#user-actions-menu-${tenant.admin.userId}`).click();
+  // Keyboard, not mouse: Radix selects the item under the pointer on release,
+  // so a click near the viewport edge can run Edit before the menu is usable.
+  await page.locator(`#user-actions-menu-${tenant.admin.userId}`).press('Enter');
   await page.locator(`#edit-user-menu-item-${tenant.admin.userId}`).click();
   await page.getByRole('combobox').filter({ hasText: 'Select role to add' }).click();
   await page.getByRole('option', { name: 'Technician', exact: true }).click();

@@ -3,6 +3,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -260,12 +262,12 @@ export function VendorPriceList({
               value={form.cost_currency}
               onValueChange={(value) => setForm({ ...form, cost_currency: value })}
             />
-            <Input
+            <NumericInput
               id="vendor-offer-lead-time"
               label={t('vendorPriceList.fields.leadTime', 'Lead time (days)')}
-              type="number"
-              value={form.lead_time_days}
-              onChange={(e) => setForm({ ...form, lead_time_days: e.target.value })}
+              maxDecimals={0}
+              value={textToNumber(form.lead_time_days)}
+              onChange={(value) => setForm({ ...form, lead_time_days: numberToText(value) })}
             />
           </div>
           <Checkbox
@@ -276,7 +278,7 @@ export function VendorPriceList({
           />
           <div className="flex justify-end">
             <Button id="vendor-offer-save" onClick={save} disabled={saving}>
-              {saving ? t('common.saving', 'Saving…') : t('vendorPriceList.saveOffer', 'Save offer')}
+              {saving ? t('common:actions.saving') : t('vendorPriceList.saveOffer', 'Save offer')}
             </Button>
           </div>
         </div>

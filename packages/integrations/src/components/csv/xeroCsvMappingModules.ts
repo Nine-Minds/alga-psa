@@ -22,10 +22,16 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { createClientAlgaSearch } from '../accounting-mappings/clientAlgaSearch';
 import type { AccountingMappingAlgaSearch } from '../accounting-mappings/types';
+import { DISCOUNT_MAPPING_ENTITY_TYPE } from '@alga-psa/types';
 import {
-  AUTOMATIC_DISCOUNT_MAPPING_ID,
-  DISCOUNT_MAPPING_ENTITY_TYPE
-} from '@alga-psa/types';
+  deleteDiscountMappingMessage,
+  deleteMappingMessage,
+  deleteMappingPermanentlyMessage,
+  discountOptions,
+  serviceOptionName,
+  translate,
+  type ModuleTranslate
+} from '../accounting-mappings/moduleText';
 
 const ADAPTER_TYPE = 'xero_csv';
 
@@ -36,16 +42,10 @@ type MappingLoadConfig<TAlga> = {
   mapAlga: (entity: TAlga) => { id: string; name: string };
 };
 
-type TFn = (key: string, options?: Record<string, unknown>) => string;
-
 type DiscountOption = {
   id: string;
   name: string;
 };
-
-const DISCOUNT_OPTIONS: DiscountOption[] = [
-  { id: AUTOMATIC_DISCOUNT_MAPPING_ID, name: 'Automatic contract discounts' }
-];
 
 function throwIfActionError(value: unknown): void {
   if (isActionMessageError(value) || isActionPermissionError(value)) {
@@ -54,20 +54,20 @@ function throwIfActionError(value: unknown): void {
 }
 
 export function createXeroCsvMappingModules(
-  t?: TFn,
+  t?: ModuleTranslate,
   clients: AccountingMappingAlgaSearch = createClientAlgaSearch(undefined)
 ): AccountingMappingModule[] {
   const tab = (key: string, fallback: string) =>
     t ? t(`integrations.accounting.modules.tabs.${key}`, { defaultValue: fallback }) : fallback;
   return [
-    createClientModule(tab('clients', 'Clients'), clients),
-    createServiceModule(tab('itemsServices', 'Items / Services')),
-    createTaxCodeModule(tab('taxCodes', 'Tax Codes')),
-    createDiscountModule(tab('discounts', 'Discounts'))
+    createClientModule(tab('clients', 'Clients'), clients, t),
+    createServiceModule(tab('itemsServices', 'Items / services'), t),
+    createTaxCodeModule(tab('taxCodes', 'Tax codes'), t),
+    createDiscountModule(tab('discounts', 'Discounts'), t)
   ];
 }
 
-function createClientModule(tabLabel: string, clients: AccountingMappingAlgaSearch): AccountingMappingModule {
+function createClientModule(tabLabel: string, clients: AccountingMappingAlgaSearch, t?: ModuleTranslate): AccountingMappingModule {
   return {
     algaSearch: clients,
     id: 'xero-csv-client-mappings',
@@ -77,25 +77,28 @@ function createClientModule(tabLabel: string, clients: AccountingMappingAlgaSear
     externalEntityType: 'Contact',
     labels: {
       tab: tabLabel,
-      description: 'Map Alga clients to Xero contact names. The contact name appears in the "ContactName" column of the CSV export.',
-      addButton: 'Add Client Mapping',
-      algaColumn: 'Alga Client',
-      externalColumn: 'Xero Contact',
+      description: translate(
+        t,
+        'integrations.accounting.modules.xeroCsv.clients.description',
+        'Map Alga clients to Xero contact names. The contact name appears in the "ContactName" column of the CSV export.'
+      ),
+      addButton: translate(t, 'integrations.accounting.modules.xeroCsv.clients.addButton', 'Add client mapping'),
+      algaColumn: translate(t, 'integrations.accounting.modules.alga.client', 'Alga client'),
+      externalColumn: translate(t, 'integrations.accounting.modules.xeroCsv.clients.externalColumn', 'Xero contact'),
       dialog: {
-        addTitle: 'Add Xero Contact Mapping',
-        editTitle: 'Edit Xero Contact Mapping',
-        algaField: 'Alga Client',
-        externalField: 'Xero Contact Name',
-        helpText: 'Enter the exact contact name as it appears in Xero.'
+        addTitle: translate(t, 'integrations.accounting.modules.xeroCsv.clients.addTitle', 'Add Xero contact mapping'),
+        editTitle: translate(t, 'integrations.accounting.modules.xeroCsv.clients.editTitle', 'Edit Xero contact mapping'),
+        algaField: translate(t, 'integrations.accounting.modules.alga.client', 'Alga client'),
+        externalField: translate(t, 'integrations.accounting.modules.xeroCsv.clients.externalField', 'Xero contact name'),
+        helpText: translate(
+          t,
+          'integrations.accounting.modules.xeroCsv.clients.helpText',
+          'Enter the exact contact name as it appears in Xero.'
+        )
       },
       deleteConfirmation: {
-        title: 'Delete Client Mapping',
-        message: ({ algaName, externalName }) =>
-          `Delete mapping${algaName ? ` for ${algaName}` : ''}${
-            externalName ? ` ↔ ${externalName}` : ''
-          }? This action cannot be undone.`,
-        confirmLabel: 'Delete',
-        cancelLabel: 'Cancel'
+        title: translate(t, 'integrations.accounting.modules.xeroCsv.clients.deleteTitle', 'Delete client mapping'),
+        message: (names) => deleteMappingPermanentlyMessage(t, names)
       }
     },
     metadata: {
@@ -137,7 +140,7 @@ function createClientModule(tabLabel: string, clients: AccountingMappingAlgaSear
   };
 }
 
-function createServiceModule(tabLabel: string): AccountingMappingModule {
+function createServiceModule(tabLabel: string, t?: ModuleTranslate): AccountingMappingModule {
   return {
     id: 'xero-csv-service-mappings',
     adapterType: ADAPTER_TYPE,
@@ -147,25 +150,28 @@ function createServiceModule(tabLabel: string): AccountingMappingModule {
     overridesKey: 'itemMappingOverrides',
     labels: {
       tab: tabLabel,
-      description: 'Map Alga services to Xero inventory item codes. The item code appears in the "InventoryItemCode" column of the CSV export.',
-      addButton: 'Add Item Mapping',
-      algaColumn: 'Alga Service',
-      externalColumn: 'Xero Item',
+      description: translate(
+        t,
+        'integrations.accounting.modules.xeroCsv.itemsServices.description',
+        'Map Alga services to Xero inventory item codes. The item code appears in the "InventoryItemCode" column of the CSV export.'
+      ),
+      addButton: translate(t, 'integrations.accounting.modules.xeroCsv.itemsServices.addButton', 'Add item mapping'),
+      algaColumn: translate(t, 'integrations.accounting.modules.alga.service', 'Alga service'),
+      externalColumn: translate(t, 'integrations.accounting.modules.xeroCsv.itemsServices.externalColumn', 'Xero item'),
       dialog: {
-        addTitle: 'Add Xero Item Mapping',
-        editTitle: 'Edit Xero Item Mapping',
-        algaField: 'Alga Service',
-        externalField: 'Xero Item Code',
-        helpText: 'Enter the item code from Xero (found in Products and Services).'
+        addTitle: translate(t, 'integrations.accounting.modules.xeroCsv.itemsServices.addTitle', 'Add Xero item mapping'),
+        editTitle: translate(t, 'integrations.accounting.modules.xeroCsv.itemsServices.editTitle', 'Edit Xero item mapping'),
+        algaField: translate(t, 'integrations.accounting.modules.alga.service', 'Alga service'),
+        externalField: translate(t, 'integrations.accounting.modules.xeroCsv.itemsServices.externalField', 'Xero item code'),
+        helpText: translate(
+          t,
+          'integrations.accounting.modules.xeroCsv.itemsServices.helpText',
+          'Enter the item code from Xero (found in Products and Services).'
+        )
       },
       deleteConfirmation: {
-        title: 'Delete Item Mapping',
-        message: ({ algaName, externalName }) =>
-          `Delete mapping${algaName ? ` for ${algaName}` : ''}${
-            externalName ? ` ↔ ${externalName}` : ''
-          }? This action cannot be undone.`,
-        confirmLabel: 'Delete',
-        cancelLabel: 'Cancel'
+        title: translate(t, 'integrations.accounting.modules.xeroCsv.itemsServices.deleteTitle', 'Delete item mapping'),
+        message: (names) => deleteMappingPermanentlyMessage(t, names)
       }
     },
     metadata: {
@@ -196,9 +202,7 @@ function createServiceModule(tabLabel: string): AccountingMappingModule {
         },
         mapAlga: (service) => ({
           id: service.service_id,
-          name:
-            `${service.item_kind === 'product' ? '[Product] ' : ''}${service.service_name}` +
-            (service.sku ? ` (${service.sku})` : '')
+          name: serviceOptionName(t, service)
         })
       });
     },
@@ -218,7 +222,7 @@ function createServiceModule(tabLabel: string): AccountingMappingModule {
   };
 }
 
-function createDiscountModule(tabLabel: string): AccountingMappingModule {
+function createDiscountModule(tabLabel: string, t?: ModuleTranslate): AccountingMappingModule {
   return {
     id: 'xero-csv-discount-mappings',
     adapterType: ADAPTER_TYPE,
@@ -227,23 +231,28 @@ function createDiscountModule(tabLabel: string): AccountingMappingModule {
     externalEntityType: 'Item',
     labels: {
       tab: tabLabel,
-      description: 'Choose the Xero item code that automatic contract discounts post to. Discount lines have no Alga service, so they need their own item.',
-      addButton: 'Add Discount Mapping',
-      algaColumn: 'Alga Discount',
-      externalColumn: 'Xero Item',
+      description: translate(
+        t,
+        'integrations.accounting.modules.xeroCsv.discounts.description',
+        'Choose the Xero item code that automatic contract discounts post to. Discount lines have no Alga service, so they need their own item.'
+      ),
+      addButton: translate(t, 'integrations.accounting.modules.xeroCsv.discounts.addButton', 'Add discount mapping'),
+      algaColumn: translate(t, 'integrations.accounting.modules.alga.discount', 'Alga discount'),
+      externalColumn: translate(t, 'integrations.accounting.modules.xeroCsv.discounts.externalColumn', 'Xero item'),
       dialog: {
-        addTitle: 'Add Xero Discount Mapping',
-        editTitle: 'Edit Xero Discount Mapping',
-        algaField: 'Alga Discount',
-        externalField: 'Xero Item Code',
-        helpText: 'Enter the item code from Xero that discount lines should be exported as.'
+        addTitle: translate(t, 'integrations.accounting.modules.xeroCsv.discounts.addTitle', 'Add Xero discount mapping'),
+        editTitle: translate(t, 'integrations.accounting.modules.xeroCsv.discounts.editTitle', 'Edit Xero discount mapping'),
+        algaField: translate(t, 'integrations.accounting.modules.alga.discount', 'Alga discount'),
+        externalField: translate(t, 'integrations.accounting.modules.xeroCsv.discounts.externalField', 'Xero item code'),
+        helpText: translate(
+          t,
+          'integrations.accounting.modules.xeroCsv.discounts.helpText',
+          'Enter the item code from Xero that discount lines should be exported as.'
+        )
       },
       deleteConfirmation: {
-        title: 'Delete Discount Mapping',
-        message: ({ externalName }) =>
-          `Delete the discount mapping${externalName ? ` ↔ ${externalName}` : ''}? Invoices with automatic discounts will not export until a new one is added.`,
-        confirmLabel: 'Delete',
-        cancelLabel: 'Cancel'
+        title: translate(t, 'integrations.accounting.modules.xeroCsv.discounts.deleteTitle', 'Delete discount mapping'),
+        message: (names) => deleteDiscountMappingMessage(t, names)
       }
     },
     elements: {
@@ -258,7 +267,7 @@ function createDiscountModule(tabLabel: string): AccountingMappingModule {
       return loadMappings<DiscountOption>({
         context,
         algaEntityType: DISCOUNT_MAPPING_ENTITY_TYPE,
-        loadAlgaEntities: async () => DISCOUNT_OPTIONS,
+        loadAlgaEntities: async () => discountOptions(t),
         mapAlga: (discount) => discount
       });
     },
@@ -278,7 +287,7 @@ function createDiscountModule(tabLabel: string): AccountingMappingModule {
   };
 }
 
-function createTaxCodeModule(tabLabel: string): AccountingMappingModule {
+function createTaxCodeModule(tabLabel: string, t?: ModuleTranslate): AccountingMappingModule {
   return {
     id: 'xero-csv-tax-code-mappings',
     adapterType: ADAPTER_TYPE,
@@ -287,25 +296,28 @@ function createTaxCodeModule(tabLabel: string): AccountingMappingModule {
     externalEntityType: 'TaxType',
     labels: {
       tab: tabLabel,
-      description: 'Map Alga tax regions to Xero tax types. The tax type appears in the "TaxType" column of the CSV export. Find tax types in Xero under Settings → Tax Rates.',
-      addButton: 'Add Tax Code Mapping',
-      algaColumn: 'Alga Tax Region',
-      externalColumn: 'Xero Tax Type',
+      description: translate(
+        t,
+        'integrations.accounting.modules.xeroCsv.taxCodes.description',
+        'Map Alga tax regions to Xero tax types. The tax type appears in the "TaxType" column of the CSV export. Find tax types in Xero under Settings → Tax Rates.'
+      ),
+      addButton: translate(t, 'integrations.accounting.modules.xeroCsv.taxCodes.addButton', 'Add tax code mapping'),
+      algaColumn: translate(t, 'integrations.accounting.modules.alga.taxRegion', 'Alga tax region'),
+      externalColumn: translate(t, 'integrations.accounting.modules.xeroCsv.taxCodes.externalColumn', 'Xero tax type'),
       dialog: {
-        addTitle: 'Add Xero Tax Type Mapping',
-        editTitle: 'Edit Xero Tax Type Mapping',
-        algaField: 'Alga Tax Region',
-        externalField: 'Xero Tax Type',
-        helpText: 'Enter the tax type code from Xero (e.g., OUTPUT2, ZERORATEDINPUT, TAX001). Find these under Settings → Tax Rates in Xero.'
+        addTitle: translate(t, 'integrations.accounting.modules.xeroCsv.taxCodes.addTitle', 'Add Xero tax type mapping'),
+        editTitle: translate(t, 'integrations.accounting.modules.xeroCsv.taxCodes.editTitle', 'Edit Xero tax type mapping'),
+        algaField: translate(t, 'integrations.accounting.modules.alga.taxRegion', 'Alga tax region'),
+        externalField: translate(t, 'integrations.accounting.modules.xeroCsv.taxCodes.externalColumn', 'Xero tax type'),
+        helpText: translate(
+          t,
+          'integrations.accounting.modules.xeroCsv.taxCodes.helpText',
+          'Enter the tax type code from Xero (e.g., OUTPUT2, ZERORATEDINPUT, TAX001). Find these under Settings → Tax Rates in Xero.'
+        )
       },
       deleteConfirmation: {
-        title: 'Delete Tax Code Mapping',
-        message: ({ algaName, externalName }) =>
-          `Delete mapping${algaName ? ` for ${algaName}` : ''}${
-            externalName ? ` ↔ ${externalName}` : ''
-          }?`,
-        confirmLabel: 'Delete',
-        cancelLabel: 'Cancel'
+        title: translate(t, 'integrations.accounting.modules.xeroCsv.taxCodes.deleteTitle', 'Delete tax code mapping'),
+        message: (names) => deleteMappingMessage(t, names)
       }
     },
     metadata: {

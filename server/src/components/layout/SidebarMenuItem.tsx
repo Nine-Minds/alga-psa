@@ -4,6 +4,7 @@ import { ButtonComponent } from '@alga-psa/ui/ui-reflection/types';
 import type { MenuItem } from '@/config/menuConfig';
 import { useAutomationIdAndRegister } from '@alga-psa/ui/ui-reflection/useAutomationIdAndRegister';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { sideMenu } from '@alga-psa/ui/components/sideMenu';
 import { Construction, ChevronDown } from 'lucide-react';
 
 interface SidebarMenuItemProps {
@@ -38,12 +39,10 @@ const SidebarMenuItem: React.FC<SidebarMenuItemProps> = ({
   // Collapsed, the labelled row shrinks to a 32px box while the glyph it holds is
   // 20px wide and still carries the label's right margin — so the active tint
   // stopped 4px past the icon and read as highlighting only part of it. The rail
-  // instead draws one 40x40 pill per icon, centred like the collapsed search
+  // instead draws one 40px wide pill per icon, centred like the collapsed search
   // button above it.
-  const rowClass = sidebarOpen
-    ? 'flex items-center px-2 py-2 mx-2 rounded hover:bg-sidebar-hover'
-    : 'flex items-center justify-center h-10 w-10 mx-auto rounded-md hover:bg-sidebar-hover';
-  const iconClass = `h-5 w-5 flex-shrink-0 ${sidebarOpen ? 'mr-2' : ''}`;
+  const rowClass = sideMenu.entry(sidebarOpen);
+  const iconClass = `h-5 w-5 flex-shrink-0 ${sideMenu.iconGap(sidebarOpen)}`;
   // The link fills the pill so the whole highlighted square stays clickable.
   const innerClass = `flex items-center min-w-0 flex-1${sidebarOpen ? '' : ' justify-center h-full'}`;
 

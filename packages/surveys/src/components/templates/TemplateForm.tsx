@@ -227,7 +227,7 @@ export function TemplateForm({ template, onSuccess, onDeleteSuccess, onCancel }:
   };
 
   const submitLabel = template
-    ? t('settings.templateForm.actions.save', { defaultValue: 'Save changes' })
+    ? t('common:actions.saveChanges')
     : t('settings.templateForm.actions.create', { defaultValue: 'Create template' });
 
   return (
@@ -258,7 +258,7 @@ export function TemplateForm({ template, onSuccess, onDeleteSuccess, onCancel }:
           <p className="text-xs text-[rgb(var(--color-text-600))]">
             {t('settings.templateForm.form.description', {
               defaultValue:
-                'The rating question, any follow-up questions and the page’s colours live in the form designer.',
+                'The rating question, any follow-up questions and the page\'s colours live in the form designer.',
             })}
           </p>
         </div>

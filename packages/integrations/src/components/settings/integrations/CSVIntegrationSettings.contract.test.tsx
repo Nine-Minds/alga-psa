@@ -45,7 +45,7 @@ describe('CSVIntegrationSettings Accounting Exports link', () => {
     const { default: CSVIntegrationSettings } = await import('./CSVIntegrationSettings');
 
     const { rerender } = render(<CSVIntegrationSettings />);
-    expect(screen.getByRole('link', { name: 'Open Accounting Exports' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Open Accounting exports' })).toHaveAttribute(
       'href',
       '/msp/billing?tab=accounting-exports',
     );
@@ -56,6 +56,6 @@ describe('CSVIntegrationSettings Accounting Exports link', () => {
     };
     rerender(<CSVIntegrationSettings />);
 
-    expect(screen.queryByRole('link', { name: 'Open Accounting Exports' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Open Accounting exports' })).not.toBeInTheDocument();
   });
 });

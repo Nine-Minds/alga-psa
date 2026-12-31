@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { baseInvoiceSchema, createInvoiceSchema } from '../../../lib/api/schemas/invoiceSchemas';
+import { baseInvoiceSchema, createInvoiceSchema, updateInvoiceSchema } from '../../../lib/api/schemas/invoiceSchemas';
 import {
   INVOICE_FIELD_POLICY,
   checkInvoicePayload,
@@ -73,6 +73,15 @@ describe('create request schema hands the raw body to the classifier', () => {
     expect(checkInvoicePayload('create', parsed).forbidden.map((f) => [f.key, f.command])).toEqual([
       ['tax_source', 'changeInvoiceTaxSource'],
     ]);
+  });
+
+  it('allows calculated terms and a restore request but rejects forged snapshots', () => {
+    const input = { client_id: '11111111-1111-4111-8111-111111111111', invoice_date: '2027-02-15' };
+    expect(createInvoiceSchema.safeParse({ ...input, payment_term_id: 'net_14' }).success).toBe(true);
+    expect(createInvoiceSchema.safeParse({ ...input, payment_term_id: 'net_45' }).success).toBe(false);
+    expect(createInvoiceSchema.safeParse({ ...input, payment_term_name: 'Forged' }).success).toBe(false);
+    expect(updateInvoiceSchema.safeParse({ due_date_overridden: false }).success).toBe(true);
+    expect(updateInvoiceSchema.safeParse({ due_date_overridden: true }).success).toBe(false);
   });
 
   it('rejects every supplied total in the schema, including zero, with the field path', () => {

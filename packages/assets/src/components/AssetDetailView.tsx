@@ -5,12 +5,14 @@ import { useSearchParams } from 'next/navigation';
 import { AssetDetailHeader } from './AssetDetailHeader';
 import { AssetBentoLayout } from './AssetBentoLayout';
 import { useAssetDetail } from '@alga-psa/assets/hooks/useAssetDetail';
+import { RecordPage } from '@alga-psa/ui/components/RecordPage';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { PrintableDetailHeader, type PrintableDetailField } from '@alga-psa/ui/components/PrintableDetailHeader';
 import { AlertCircle } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useAssetStatusRegistry } from './shared/useAssetStatusOptions';
+import { useAssetTypeLabel } from './shared/useAssetTypeOptions';
 import { assetStatusLabel } from '../lib/assetStatus';
 
 const DEEP_LINKABLE_FOCUS_VIEWS = ['software'];
@@ -43,6 +45,7 @@ export const AssetDetailView: React.FC<AssetDetailViewProps> = ({ assetId }) => 
   });
   // F021: the print header reads the status label, not the stored slug.
   const { statuses: assetStatuses } = useAssetStatusRegistry();
+  const typeLabel = useAssetTypeLabel([asset?.asset_type])(asset?.asset_type);
 
   if (isLoading && !asset) {
     return (
@@ -56,7 +59,7 @@ export const AssetDetailView: React.FC<AssetDetailViewProps> = ({ assetId }) => 
 
   if (!asset) {
     return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8" data-print-region>
+      <div data-print-region>
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
           <AlertTitle>{t('assetDetailView.errors.title', { defaultValue: 'Error' })}</AlertTitle>
@@ -71,7 +74,7 @@ export const AssetDetailView: React.FC<AssetDetailViewProps> = ({ assetId }) => 
   }
 
   return (
-    <div className="grow shrink-0">
+    <RecordPage>
       <AssetDetailHeader 
         asset={asset} 
         onRefresh={refreshRmmData}
@@ -81,23 +84,23 @@ export const AssetDetailView: React.FC<AssetDetailViewProps> = ({ assetId }) => 
         onEdit={() => setFocusView('edit')}
       />
       
-      <div className="px-4 sm:px-6 lg:px-8 py-6" data-print-region data-print-title={asset.name}>
+      <div data-print-region data-print-title={asset.name}>
         <div className="app-print-section">
           <PrintableDetailHeader
             title={asset.name}
-            subtitle={[asset.asset_type, asset.client?.client_name].filter(Boolean).join(' — ')}
+            subtitle={[typeLabel, asset.client?.client_name].filter(Boolean).join(' — ')}
             fields={[
               {
-                label: t('assetDetailView.fields.assetTag', { defaultValue: 'Asset Tag' }),
+                label: t('assetDetailView.fields.assetTag', { defaultValue: 'Asset tag' }),
                 value: asset.asset_tag,
               },
               {
-                label: t('assetDetailView.fields.serialNumber', { defaultValue: 'Serial Number' }),
+                label: t('assetDetailView.fields.serialNumber', { defaultValue: 'Serial number' }),
                 value: asset.serial_number,
               },
               {
                 label: t('assetDetailView.fields.assetType', { defaultValue: 'Type' }),
-                value: asset.asset_type,
+                value: typeLabel,
               },
               {
                 label: t('assetDetailView.fields.client', { defaultValue: 'Client' }),
@@ -114,11 +117,8 @@ export const AssetDetailView: React.FC<AssetDetailViewProps> = ({ assetId }) => 
             ] satisfies PrintableDetailField[]}
           />
         </div>
-        {/* Bento layout: hero + 3/6/3 mosaic with the timeline as the centre
-            spine, matching the ticket and client surfaces. Replaces the metrics
-            banner, the 2/1 panel grid and the tab strip — the heavy panels are
-            one hop away in the layout's focus drawer, and inventory provenance
-            is rendered inside it. */}
+        {/* Figures, then the board with the timeline as its main column. The heavy panels are one
+            hop away in the layout's focus drawer. */}
         <AssetBentoLayout
           asset={asset}
           metrics={metrics}
@@ -128,6 +128,6 @@ export const AssetDetailView: React.FC<AssetDetailViewProps> = ({ assetId }) => 
           onFocusChange={setFocusView}
         />
       </div>
-    </div>
+    </RecordPage>
   );
 };

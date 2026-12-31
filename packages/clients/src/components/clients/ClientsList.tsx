@@ -3,7 +3,6 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ColumnDefinition } from '@alga-psa/types';
 import type { IClient, IClientWithLocation } from '@alga-psa/types';
 import { ITag } from '@alga-psa/types';
-import { useRouter } from 'next/navigation';
 import { MoreVertical, Pencil, Trash2, ExternalLink, Shield, ShieldOff } from "lucide-react";
 import { ReflectedDropdownMenu } from '@alga-psa/ui/components/ReflectedDropdownMenu';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
@@ -16,14 +15,17 @@ import { useRangeSelection } from '@alga-psa/ui/hooks';
 import { useRegisterChild } from '@alga-psa/ui/ui-reflection/useRegisterChild';
 import { FormFieldComponent, ButtonComponent } from '@alga-psa/ui/ui-reflection/types';
 import { CommonActions } from '@alga-psa/ui/ui-reflection/actionBuilders';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
+import type { ListColumnState } from '@alga-psa/list-views';
+import { OPTIONAL_CLIENT_COLUMNS } from '../../lib/clientListColumns';
 
 
 interface ClientsListProps {
     selectedClients: string[];
     filteredClients: IClient[];
     setSelectedClients: (clients: string[]) => void;
+    onSelectAll: () => void;
     handleEditClient: (clientId: string) => void;
     handleDeleteClient: (client: IClient) => void;
     onQuickView?: (client: IClient) => void;
@@ -33,6 +35,8 @@ interface ClientsListProps {
     onPageChange?: (page: number) => void;
     onPageSizeChange?: (size: number) => void;
     clientTags?: Record<string, ITag[]>;
+    /** True until the tags of the first rows are there, with their buttons. */
+    tagsLoading?: boolean;
     tagChoices?: SharedTagChoices;
     tagPermissions?: TagManagerPermissions;
     onTagsChange?: (clientId: string, tags: ITag[]) => void;
@@ -41,6 +45,10 @@ interface ClientsListProps {
     onSortChange?: (sortBy: string, sortDirection: 'asc' | 'desc') => void;
     columnSizing?: Record<string, number>;
     onColumnSizingChange?: (columnSizing: Record<string, number>) => void;
+    /** From the list: a link to a client, and opening it, with the way back to this list. */
+    recordHref: (href: string) => string;
+    openRecord: (href: string) => void;
+    tableColumns: ListColumnState;
 }
 
 // Component for client selection checkbox
@@ -58,7 +66,7 @@ const ClientCheckbox: React.FC<ClientCheckboxProps> = ({ clientId, checked, onCl
   useRegisterChild<FormFieldComponent>({
     id: checkboxId,
     type: 'formField',
-    label: t('clientsList.selectClient', { defaultValue: 'Select Client' }),
+    label: t('clientsList.selectClient', { defaultValue: 'Select client' }),
     value: checked ? 'true' : 'false',
     fieldType: 'checkbox'
   });
@@ -80,10 +88,11 @@ const ClientCheckbox: React.FC<ClientCheckboxProps> = ({ clientId, checked, onCl
 // Component for client name link
 interface ClientLinkProps {
   client: IClient;
+  href: string;
   onClick: (e: React.MouseEvent) => void;
 }
 
-const ClientLink: React.FC<ClientLinkProps> = ({ client, onClick }) => {
+const ClientLink: React.FC<ClientLinkProps> = ({ client, href, onClick }) => {
   const linkId = `client-link-${client.client_id}`;
   const { t } = useTranslation('msp/clients');
   const isDefault = (client as any).is_default;
@@ -99,7 +108,7 @@ const ClientLink: React.FC<ClientLinkProps> = ({ client, onClick }) => {
     <div className="flex items-center gap-2">
       <a
         data-automation-id={linkId}
-        href={`/msp/clients/${client.client_id}`}
+        href={href}
         onClick={onClick}
         className="text-[rgb(var(--color-primary-600))] dark:text-[rgb(var(--color-primary-300))] hover:underline font-medium whitespace-normal break-words"
         title={client.client_name}
@@ -107,7 +116,7 @@ const ClientLink: React.FC<ClientLinkProps> = ({ client, onClick }) => {
         {client.client_name}
       </a>
       {isDefault && (
-        <div className="inline-flex items-center px-2 py-0.5 rounded-full bg-[rgb(var(--color-primary-500)/0.14)]" title={t('clientsList.defaultClient', { defaultValue: 'Default Client' })}>
+        <div className="inline-flex items-center px-2 py-0.5 rounded-full bg-[rgb(var(--color-primary-500)/0.14)]" title={t('clientsList.defaultClient', { defaultValue: 'Default client' })}>
           <Shield className="h-3 w-3 text-[rgb(var(--color-primary-600))] dark:text-[rgb(var(--color-primary-300))] mr-1" />
           <span className="text-xs text-[rgb(var(--color-primary-700))] dark:text-[rgb(var(--color-primary-300))] font-medium">{t('clientsList.default', { defaultValue: 'Default' })}</span>
         </div>
@@ -116,7 +125,7 @@ const ClientLink: React.FC<ClientLinkProps> = ({ client, onClick }) => {
         <Tooltip content={t('clientsList.taxExemptTooltip', { defaultValue: 'This client is tax exempt - no taxes will be applied to their invoices' })}>
           <div className="inline-flex items-center px-2 py-0.5 rounded-full bg-[rgb(var(--color-accent-500)/0.16)]">
             <ShieldOff className="h-3 w-3 text-[rgb(var(--color-accent-600))] dark:text-[rgb(var(--color-accent-300))] mr-1" />
-            <span className="text-xs text-[rgb(var(--color-accent-700))] dark:text-[rgb(var(--color-accent-300))] font-medium">{t('clientsList.taxExempt', { defaultValue: 'Tax Exempt' })}</span>
+            <span className="text-xs text-[rgb(var(--color-accent-700))] dark:text-[rgb(var(--color-accent-300))] font-medium">{t('clientsList.taxExempt', { defaultValue: 'Tax exempt' })}</span>
           </div>
         </Tooltip>
       )}
@@ -128,6 +137,7 @@ const ClientsList = ({
   selectedClients,
   filteredClients,
   setSelectedClients,
+  onSelectAll,
   handleEditClient,
   handleDeleteClient,
   onQuickView,
@@ -137,6 +147,7 @@ const ClientsList = ({
   onPageChange,
   onPageSizeChange,
   clientTags = {},
+  tagsLoading,
   tagChoices,
     tagPermissions,
   onTagsChange,
@@ -145,9 +156,13 @@ const ClientsList = ({
   onSortChange,
   columnSizing,
   onColumnSizingChange,
+  recordHref,
+  openRecord,
+  tableColumns,
 }: ClientsListProps) => {
-  const router = useRouter(); // Get router instance
   const { t } = useTranslation('msp/clients');
+  const { t: tCommon } = useTranslation('common');
+  const { formatDate } = useFormatters();
   const selectedClientSet = React.useMemo(() => new Set(selectedClients), [selectedClients]);
   const rangeSelect = useRangeSelection<IClient>({
     items: filteredClients,
@@ -158,14 +173,25 @@ const ClientsList = ({
 
 
   const handleRowClick = (client: IClient) => {
-    router.push(`/msp/clients/${client.client_id}`);
+    openRecord(`/msp/clients/${client.client_id}`);
   };
 
     const columns: ColumnDefinition<IClientWithLocation>[] = [
         {
-            title: '',
+            title: (
+                <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
+                  <Checkbox
+                    id="select-all-clients"
+                    checked={selectedClients.length > 0}
+                    onChange={onSelectAll}
+                    aria-label={tCommon('common.selectAll', { defaultValue: 'Select all' })}
+                  />
+                </div>
+            ),
             dataIndex: 'checkbox',
-            width: '5%',
+            kind: 'selection',
+            keep: 'always',
+            sortable: false,
             render: (value: string, record: IClient) => {
                 const isChecked = rangeSelect.isSelected(record.client_id);
                 return (
@@ -188,7 +214,8 @@ const ClientsList = ({
         {
             title: t('clientsList.name', { defaultValue: 'Name' }),
             dataIndex: 'client_name',
-            width: '22%',
+            kind: 'name',
+            keep: 'always',
             render: (text: string, record: IClient) => (
                 <div className="flex items-center">
                     <ClientAvatar
@@ -200,6 +227,7 @@ const ClientsList = ({
                     />
                     <ClientLink
                       client={record}
+                      href={recordHref(`/msp/clients/${record.client_id}`)}
                       onClick={(e) => e.stopPropagation()}
                     />
                 </div>
@@ -208,23 +236,27 @@ const ClientsList = ({
         {
             title: t('clientsList.created', { defaultValue: 'Created' }),
             dataIndex: 'created_at',
-            width: '12%',
+            kind: 'date',
+            keep: 7,
             render: (text: string | null, record: IClient) => {
                 if (!record.created_at) return t('common.states.na', { defaultValue: 'N/A' });
-                const date = new Date(record.created_at);
-                return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+                return formatDate(record.created_at, { month: 'short', day: 'numeric', year: 'numeric' });
             },
         },
         {
             title: t('clientsList.type', { defaultValue: 'Type' }),
             dataIndex: 'client_type',
-            width: '8%',
-            render: (text: string | null, record: IClient) => record.client_type || t('common.states.na', { defaultValue: 'N/A' }),
+            kind: 'text',
+            keep: 5,
+            render: (text: string | null, record: IClient) => record.client_type
+                ? t(`clientsPage.clientTypes.${record.client_type}`, { defaultValue: record.client_type })
+                : t('common.states.na', { defaultValue: 'N/A' }),
         },
         {
             title: t('clientsList.phone', { defaultValue: 'Phone' }),
             dataIndex: 'phone_no',
-            width: '10%',
+            kind: 'identifier',
+            keep: 1,
             render: (text: string | null, record: IClientWithLocation) => (
                 <PhoneText
                     value={record.location_phone}
@@ -237,7 +269,8 @@ const ClientsList = ({
         {
             title: t('clientsList.address', { defaultValue: 'Address' }),
             dataIndex: 'address',
-            width: '15%',
+            kind: 'longText',
+            keep: 4,
             render: (text: string | null, record: IClient) => {
                 const client = record as any;
                 const addressParts = [
@@ -251,16 +284,18 @@ const ClientsList = ({
             },
         },
         {
-            title: t('clientsList.accountManager', { defaultValue: 'Account Manager' }),
+            title: t('clientsList.accountManager', { defaultValue: 'Account manager' }),
             dataIndex: 'account_manager_full_name',
-            width: '8%',
+            kind: 'person',
+            keep: 2,
             render: (text: string | undefined, record: IClient) =>
                 <span className="break-words" title={record.account_manager_full_name ?? ''}>{record.account_manager_full_name || t('common.states.na', { defaultValue: 'N/A' })}</span>,
         },
         {
             title: t('clientsList.url', { defaultValue: 'URL' }),
             dataIndex: 'url',
-            width: '8%',
+            kind: 'text',
+            keep: 6,
             render: (text: string | null, record: IClient) => (
                 record.url && record.url.trim() !== '' ? (
                     <a href={record.url.startsWith('http') ? record.url : `https://${record.url}`} target="_blank" rel="noopener noreferrer" className="text-[rgb(var(--color-primary-600))] dark:text-[rgb(var(--color-primary-300))] hover:underline whitespace-normal break-words block" title={record.url}>
@@ -272,7 +307,8 @@ const ClientsList = ({
         {
             title: t('clientsList.tags', { defaultValue: 'Tags' }),
             dataIndex: 'tags',
-            width: '17%',
+            kind: 'tags',
+            keep: 3,
             render: (value: string, record: IClient) => {
                 if (!record.client_id || !onTagsChange) return null;
                 
@@ -292,10 +328,18 @@ const ClientsList = ({
                 );
             },
         },
+        ...OPTIONAL_CLIENT_COLUMNS.map(({ id, labelKey, label }): ColumnDefinition<IClientWithLocation> => ({
+            title: t(labelKey, { defaultValue: label }),
+            dataIndex: id,
+            kind: 'text',
+            sortable: false,
+            render: (value: string | null | undefined) => value || t('common.states.na', { defaultValue: 'N/A' }),
+        })),
         {
             title: t('clientsList.actions', { defaultValue: 'Actions' }),
             dataIndex: 'actions',
-            width: '5%',
+            kind: 'actions',
+            keep: 'always',
             render: (value: string, record: IClient) => (
                 // Wrap DropdownMenu in a div and stop propagation on its click
                 <div onClick={(e) => e.stopPropagation()}>
@@ -321,7 +365,7 @@ const ClientsList = ({
                                     onSelect={() => onQuickView(record)}
                                 >
                                     <ExternalLink size={14} className="mr-2" />
-                                    {t('clientsList.quickView', { defaultValue: 'Quick View' })}
+                                    {t('clientsList.quickView', { defaultValue: 'Quick view' })}
                                 </DropdownMenu.Item>
                             )}
                             <DropdownMenu.Item 
@@ -350,11 +394,11 @@ const ClientsList = ({
     return (
         <div className="w-full">
             <DataTable
-                key={`${currentPage}-${pageSize}`}
                 id="clients-table"
                 persistPageSize={false}
                 data={filteredClients}
                 columns={columns}
+                cellsLoading={tagsLoading}
                 onRowClick={handleRowClick}
                 pagination={true}
                 currentPage={currentPage}
@@ -371,6 +415,7 @@ const ClientsList = ({
                 onSortChange={onSortChange}
                 columnSizing={columnSizing}
                 onColumnSizingChange={onColumnSizingChange}
+                {...tableColumns}
             />
         </div>
     );

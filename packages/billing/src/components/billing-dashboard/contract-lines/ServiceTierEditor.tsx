@@ -2,9 +2,10 @@
 'use client';
 
 import React from 'react';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Trash2, Plus, AlertCircle } from 'lucide-react';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { Trash2, AlertCircle } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -76,21 +77,10 @@ export function ServiceTierEditor({
     }
   };
 
-  const handleTierFieldChange = (tierId: string, field: keyof TierConfig, value: string) => {
+  const handleTierFieldChange = (tierId: string, field: keyof TierConfig, value: number | null) => {
     const updatedTiers = tiers.map(tier => {
       if (tier.id === tierId) {
-        let processedValue: number | null;
-        if (field === 'toAmount') {
-          processedValue = value === '' ? null : Number(value); // Allow empty string for null 'toAmount'
-        } else {
-          processedValue = Number(value); // For fromAmount and rate
-        }
-
-        // Basic validation within the change handler
-        if (isNaN(processedValue as number) && processedValue !== null) {
-          console.warn(`Invalid number input ignored: ${value}`);
-          return tier; // Ignore invalid number input
-        }
+        let processedValue = value;
 
         // Ensure 'fromAmount' of the first tier remains 0
         const isFirstTier = tiers.sort((a, b) => a.fromAmount - b.fromAmount)[0]?.id === tierId;
@@ -111,18 +101,17 @@ export function ServiceTierEditor({
     <Card className="bg-muted/40">
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <CardTitle className="text-base">
-          {t('forms.tierEditor.cardTitle', { defaultValue: 'Pricing Tiers' })}
+          {t('forms.tierEditor.cardTitle', { defaultValue: 'Pricing tiers' })}
         </CardTitle>
-        <Button
+        <CreateButton
           id={`add-tier-button-${serviceId}`}
           type="button"
           size="sm"
           variant="outline"
           onClick={handleAddTier}
           disabled={disabled}
-        >
-          <Plus className="h-4 w-4 mr-1" /> {t('forms.tierEditor.actions.addTier', { defaultValue: 'Add Tier' })}
-        </Button>
+          label={t('forms.tierEditor.actions.addTier', { defaultValue: 'Add tier' })}
+        />
       </CardHeader>
       <CardContent className="space-y-3">
         {validationError && (
@@ -133,7 +122,7 @@ export function ServiceTierEditor({
         )}
         {tiers.length === 0 && !validationError ? (
           <p className="text-sm text-muted-foreground">
-            {t('forms.tierEditor.emptyState', { defaultValue: 'No tiers defined. Click "Add Tier".' })}
+            {t('forms.tierEditor.emptyState', { defaultValue: 'No tiers defined. Click "Add tier".' })}
           </p>
         ) : null}
         {tiers.length > 0 && (
@@ -164,52 +153,48 @@ export function ServiceTierEditor({
             {sortedTiers.map((tier, index) => (
               <div key={tier.id} className="grid grid-cols-11 gap-2 items-center border p-2 rounded bg-background">
                 <div className="col-span-3">
-                  <Input
+                  <NumericInput
                     id={`tier-${serviceId}-${tier.id}-from`}
-                    type="number"
-                    value={tier.fromAmount.toString()}
-                    onChange={(e) => handleTierFieldChange(tier.id, 'fromAmount', e.target.value)}
                     disabled={disabled || index === 0} // First tier 'from' is always 0
-                    min={0}
-                    step={1}
                     aria-label={t('forms.tierEditor.aria.fromAmount', {
-                      defaultValue: 'Tier {{tier}} From Amount',
+                      defaultValue: 'Tier {{tier}} from amount',
                       tier: index + 1,
                     })}
+                    maxDecimals={0}
+                    min={0}
+                    value={tier.fromAmount}
+                    onChange={(amount) => handleTierFieldChange(tier.id, 'fromAmount', amount ?? 0)}
                   />
                 </div>
                 <div className="col-span-3">
-                  <Input
+                  <NumericInput
                     id={`tier-${serviceId}-${tier.id}-to`}
-                    type="number"
-                    value={tier.toAmount === null ? '' : tier.toAmount.toString()}
-                    onChange={(e) => handleTierFieldChange(tier.id, 'toAmount', e.target.value)}
                     placeholder={index === sortedTiers.length - 1
                       ? t('forms.tierEditor.unlimitedPlaceholder', { defaultValue: 'Unlimited' })
                       : ''}
                     // Allow editing 'To' amount for intermediate tiers to fix gaps/overlaps
                     disabled={disabled}
-                    min={tier.fromAmount}
-                    step={1}
                     aria-label={t('forms.tierEditor.aria.toAmount', {
-                      defaultValue: 'Tier {{tier}} To Amount',
+                      defaultValue: 'Tier {{tier}} to amount',
                       tier: index + 1,
                     })}
+                    maxDecimals={0}
+                    min={tier.fromAmount}
+                    value={tier.toAmount}
+                    onChange={(amount) => handleTierFieldChange(tier.id, 'toAmount', amount ?? null)}
                   />
                 </div>
                 <div className="col-span-4">
-                  <Input
+                  <NumericInput
                     id={`tier-${serviceId}-${tier.id}-rate`}
-                    type="number"
-                    value={tier.rate.toString()}
-                    onChange={(e) => handleTierFieldChange(tier.id, 'rate', e.target.value)}
                     disabled={disabled}
-                    min={0}
-                    step={0.01}
                     aria-label={t('forms.tierEditor.aria.rate', {
-                      defaultValue: 'Tier {{tier}} Rate',
+                      defaultValue: 'Tier {{tier}} rate',
                       tier: index + 1,
                     })}
+                    min={0}
+                    value={tier.rate}
+                    onChange={(rate) => handleTierFieldChange(tier.id, 'rate', rate ?? 0)}
                   />
                 </div>
                 <div className="col-span-1 flex justify-end">
@@ -222,7 +207,7 @@ export function ServiceTierEditor({
                     disabled={disabled || tiers.length <= 1} // Cannot remove if only one tier exists
                     className="text-destructive hover:bg-destructive/10"
                     aria-label={t('forms.tierEditor.aria.removeTier', {
-                      defaultValue: 'Remove Tier {{tier}}',
+                      defaultValue: 'Remove tier {{tier}}',
                       tier: index + 1,
                     })}
                   >

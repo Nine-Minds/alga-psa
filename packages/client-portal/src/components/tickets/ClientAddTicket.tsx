@@ -7,11 +7,12 @@ import { useSession } from 'next-auth/react';
 import { toast } from 'react-hot-toast';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import { Link2, Paperclip, X } from 'lucide-react';
+import { Link2, X } from 'lucide-react';
 import { createClientTicket, finalizeClientTicketDescription } from '@alga-psa/client-portal/actions';
 import { getClientTicketFormData, getClientTicketPrioritiesForBoard } from '@alga-psa/tickets/actions/ticketFormActions';
 import { getBoardDefaultPriorityId } from '@alga-psa/tickets/lib/boardDefaultPriority';
@@ -528,17 +529,15 @@ export function ClientAddTicket({
                     e.target.value = '';
                   }}
                 />
-                <Button
+                <CreateButton
                   id="client-add-ticket-attachments-add"
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={() => attachmentInputRef.current?.click()}
                   disabled={isSubmitting}
-                >
-                  <Paperclip className="h-4 w-4 mr-1" />
-                  {t('quickAdd.attachments.add', 'Add files')}
-                </Button>
+                  label={t('quickAdd.attachments.add', 'Add files')}
+                />
                 {attachments.length > 0 && (
                   <ul className="space-y-1" id="client-add-ticket-attachments-list">
                     {attachments.map((file, index) => (
@@ -574,10 +573,10 @@ export function ClientAddTicket({
       isOpen
       onClose={() => descriptionUploadSession.setShowDraftCancelDialog(false)}
       onConfirm={descriptionUploadSession.deleteTrackedDraftClipboardImages}
-      title={t('conversation.clipboardDraftCancelTitle', 'Pasted Images Detected')}
+      title={t('conversation.clipboardDraftCancelTitle', 'Pasted images detected')}
       message={t('quickAdd.clipboardDraftMessage', 'This quick-add description includes pasted images that have not been attached to a saved ticket yet. Continue editing, or delete the staged images and close?')}
-      confirmLabel={t('conversation.deleteUploadedImages', 'Delete Images')}
-      cancelLabel={t('quickAdd.continueEditing', 'Continue Editing')}
+      confirmLabel={t('conversation.deleteUploadedImages', 'Delete images')}
+      cancelLabel={t('quickAdd.continueEditing', 'Continue editing')}
       isConfirming={descriptionUploadSession.isDeletingDraftImages}
     />
     )}

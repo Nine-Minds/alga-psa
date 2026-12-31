@@ -51,6 +51,7 @@ const SOURCE_LABEL_DEFAULTS: Record<InvoicePaymentListRow['source'], string> = {
   quickbooks: 'QuickBooks',
   xero: 'Xero',
   gateway: 'Payment provider',
+  algapay: 'AlgaPay',
 };
 
 export const InvoicePaymentsDialog: React.FC<InvoicePaymentsDialogProps> = ({

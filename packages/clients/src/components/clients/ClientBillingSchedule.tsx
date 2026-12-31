@@ -9,13 +9,16 @@ import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Info } from 'lucide-react';
 import { toast } from 'react-hot-toast';
-import { handleError } from '@alga-psa/ui/lib/errorHandling';
+import { handleError, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { BillingCycleType } from '@alga-psa/types';
 // Import the constant from its specific client-safe module, not the
 // '@alga-psa/shared/billingClients' barrel: the barrel `export *`s server-only
 // data-access modules (which import @alga-psa/db -> knex/secrets), which would
 // pull the server chain into this client component's browser bundle.
 import { CLIENT_CADENCE_SCHEDULE_CONTEXT } from '@alga-psa/shared/billingClients/clientCadenceScheduleContext';
+import { cadenceNamesMatch } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
+import type { ProfileOwnCycle } from '@alga-psa/shared/billingClients/billingProfileCadence';
+import { getClientBillingProfileCycles } from '../../actions/clientBillingProfileActions';
 import {
   createNextBillingCycleAsync,
   getClientBillingCycleAnchorAsync,
@@ -24,6 +27,7 @@ import {
   previewClientCadenceChangeAsync,
   updateClientBillingScheduleAsync
 } from '../../lib/billingHelpers';
+import { consumeInitial } from '../../lib/consumeInitial';
 
 type CadenceChangeImpact = Awaited<ReturnType<typeof previewClientCadenceChangeAsync>>;
 
@@ -59,8 +63,8 @@ type AnchorDraft = {
 
 /** English fallback for a cycle name, shared by the picker and the copy below. */
 function cycleLabelFallback(cycle: BillingCycleType): string {
-  if (cycle === 'bi-weekly') return 'Bi-Weekly';
-  if (cycle === 'semi-annually') return 'Semi-Annually';
+  if (cycle === 'bi-weekly') return 'Bi-weekly';
+  if (cycle === 'semi-annually') return 'Semi-annually';
   return cycle.charAt(0).toUpperCase() + cycle.slice(1);
 }
 
@@ -78,8 +82,17 @@ function defaultAnchorDraftForCycle(billingCycle: BillingCycleType): AnchorDraft
   }
 }
 
-export function ClientBillingSchedule(props: { clientId: string }): React.JSX.Element {
-  const { clientId } = props;
+export function ClientBillingSchedule(props: {
+  clientId: string;
+  /** Preloaded by the billing-setup bundle; absent = fetch. */
+  initialConfig?: Awaited<ReturnType<typeof getClientBillingCycleAnchorAsync>>;
+  /** Likewise preloaded; read again whenever `profilesVersion` changes. */
+  initialProfileCycles?: ProfileOwnCycle[];
+  profilesVersion?: number;
+}): React.JSX.Element {
+  const { clientId, profilesVersion = 0 } = props;
+  const initialConfigRef = React.useRef(props.initialConfig);
+  const initialProfileCyclesRef = React.useRef(props.initialProfileCycles);
   const { t } = useTranslation('msp/clients');
 
   const [loading, setLoading] = useState(true);
@@ -98,6 +111,7 @@ export function ClientBillingSchedule(props: { clientId: string }): React.JSX.El
   const previewRequestIdRef = useRef(0);
   const bootstrapPreviewRequestIdRef = useRef(0);
   const [cadenceContext, setCadenceContext] = useState<ClientCadenceScheduleContext>(CLIENT_CADENCE_SCHEDULE_CONTEXT);
+  const [profileCycles, setProfileCycles] = useState<ProfileOwnCycle[]>(props.initialProfileCycles ?? []);
 
   // A bare amount on purpose: this dialog has no contract in hand, so it has
   // no currency to claim. The example only has to show that the SAME number is
@@ -191,10 +205,33 @@ export function ClientBillingSchedule(props: { clientId: string }): React.JSX.El
     }
   }, [anchorDraft, billingCycle, t]);
 
+  // Replaces the sentence that recurring charges invoice on this schedule while
+  // a billing profile bills its own invoice on another cycle.
+  const describeProfileCycles = (): string | null => {
+    const otherCycles = profileCycles.filter((profile) => !cadenceNamesMatch(profile.billingCycle, billingCycle));
+    if (otherCycles.length === 0) return null;
+    const sentences = otherCycles.map((profile) => profile.isDefault
+      ? t('clientBillingSchedule.profileCycles.default', {
+          defaultValue: 'The default billing profile bills on its own cycle ({{cycle}}). This schedule applies to billing profiles without their own cycle.',
+          cycle: formatCycleName(profile.billingCycle)
+        })
+      : t('clientBillingSchedule.profileCycles.separate', {
+          defaultValue: 'Charges on the invoice of billing profile "{{name}}" follow that profile\'s cycle ({{cycle}}).',
+          name: profile.name,
+          cycle: formatCycleName(profile.billingCycle)
+        }));
+    if (!otherCycles.some((profile) => profile.isDefault)) {
+      sentences.push(t('clientBillingSchedule.profileCycles.others', { defaultValue: 'Other recurring charges invoice on this schedule.' }));
+    }
+    sentences.push(t('clientBillingSchedule.profileCycles.contractAnniversary', { defaultValue: 'Contract-anniversary charges bill on their own dates.' }));
+    return sentences.join(' ');
+  };
+  const profileCycleNote = describeProfileCycles();
+
   const loadFromServer = async (): Promise<void> => {
     setLoading(true);
     try {
-      const config = await getClientBillingCycleAnchorAsync(clientId);
+      const config = await consumeInitial(initialConfigRef, () => getClientBillingCycleAnchorAsync(clientId));
 
       setBillingCycle(config.billingCycle);
       setCadenceContext(config.cadenceContext);
@@ -216,6 +253,28 @@ export function ClientBillingSchedule(props: { clientId: string }): React.JSX.El
     void loadFromServer();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clientId]);
+
+  // Apart from loadFromServer, which would reset a schedule being edited.
+  useEffect(() => {
+    let cancelled = false;
+    const loadError = () => t('clientBillingSchedule.loadError', { defaultValue: 'Failed to load billing schedule' });
+    void consumeInitial(initialProfileCyclesRef, () => getClientBillingProfileCycles(clientId))
+      .then((result) => {
+        if (cancelled) return;
+        if (isActionMessageError(result) || isActionPermissionError(result)) {
+          handleError(result, loadError());
+          return;
+        }
+        setProfileCycles(result);
+      })
+      .catch((e) => {
+        if (!cancelled) handleError(e, loadError());
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clientId, profilesVersion]);
 
   useEffect(() => {
     if (!dialogOpen) return;
@@ -433,8 +492,8 @@ export function ClientBillingSchedule(props: { clientId: string }): React.JSX.El
       <div className="mt-2 text-sm text-gray-600">
         {loading ? t('clientBillingSchedule.currentScheduleLoading', { defaultValue: 'Loading current schedule...' }) : scheduleSummary}
       </div>
-      <div className="mt-1 text-sm text-gray-500">
-        {cadenceContext.scheduleDescription}
+      <div className="mt-1 text-sm text-gray-500" data-automation-id="client-billing-schedule-description">
+        {profileCycleNote ?? cadenceContext.scheduleDescription}
       </div>
 
       <Dialog
@@ -462,7 +521,7 @@ export function ClientBillingSchedule(props: { clientId: string }): React.JSX.El
               data-automation-id="client-billing-save-schedule"
             >
               {saving
-                ? t('common.actions.saving', { defaultValue: 'Saving...' })
+                ? t('common:actions.saving')
                 : loadingImpact
                 ? t('clientBillingSchedule.reviewing', { defaultValue: 'Checking impact...' })
                 : cadenceImpact
@@ -540,12 +599,14 @@ export function ClientBillingSchedule(props: { clientId: string }): React.JSX.El
               </div>
             </div>
           ) : null}
-          <div className="text-sm text-gray-600">
-            {cadenceContext.previewDescription}
-          </div>
+          {profileCycleNote ? null : (
+            <div className="text-sm text-gray-600">
+              {cadenceContext.previewDescription}
+            </div>
+          )}
 
           <div className="space-y-2">
-            <div className="text-sm font-medium">{t('clientBillingSchedule.cycleType', { defaultValue: 'Cycle Type' })}</div>
+            <div className="text-sm font-medium">{t('clientBillingSchedule.cycleType', { defaultValue: 'Cycle type' })}</div>
             <CustomSelect
               id="client-billing-cycle-type"
               options={billingCycleOptions}
@@ -623,11 +684,11 @@ export function ClientBillingSchedule(props: { clientId: string }): React.JSX.El
           )}
 
           <div className="space-y-2 border-t pt-3">
-            <div className="text-sm font-medium">{t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing History Start Date (optional)' })}</div>
+            <div className="text-sm font-medium">{t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing history start date (optional)' })}</div>
             <DatePicker
               id="client-billing-history-start-date"
-              label={t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing History Start Date (optional)' })}
-              placeholder={t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing History Start Date (optional)' })}
+              label={t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing history start date (optional)' })}
+              placeholder={t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing history start date (optional)' })}
               clearable
               className="w-full"
               value={dateFromString(billingHistoryStartDate ?? '')}
@@ -670,6 +731,11 @@ export function ClientBillingSchedule(props: { clientId: string }): React.JSX.El
 
           <div className="pt-2 border-t">
             <div className="text-sm font-medium mb-2">{cadenceContext.previewHeading}</div>
+            {profileCycleNote ? (
+              <div className="mb-2 text-sm text-[rgb(var(--color-text-600))]" data-automation-id="client-billing-preview-profile-cycles">
+                {profileCycleNote}
+              </div>
+            ) : null}
             {preview ? (
               <div className="space-y-1 text-sm text-gray-700">
                 {preview.map((p, idx) => (

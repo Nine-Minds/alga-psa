@@ -35,6 +35,60 @@ Ensures required props are defined in React components.
 
 Prevents imports from legacy extension system paths, enforcing use of v2 APIs.
 
+### `ui-back-nav`, `ui-create-button`, `ui-dialog-footer`, `ui-dialog-heading`, `ui-editor-look`, `ui-error-text`, `ui-list-filter`, `ui-list-spacing`, `ui-list-view-control`, `ui-native-date`, `ui-page-heading`, `ui-raw-button`, `ui-raw-label`, `ui-raw-number-field`, `ui-required-mark`, `ui-settings-group`, `ui-view-switcher-class`
+
+Stop new hand-made back controls, `<h1>` page titles, raw `<button>` elements, and search fields or clear-filters buttons above a `DataTable`, in `.tsx` files outside `packages/ui` and `packages/ui-kit`. `ui-settings-group` looks at settings screens only; see [below](#ui-settings-group). `ui-list-spacing` looks at every file that renders `<ListPage>` and counts margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`), instead of the named steps. `ui-list-view-control` counts what `ListViewMenu` replaces: a button in a `DropdownMenuTrigger` or `PopoverTrigger` that speaks of columns or says only "View", and every `ViewDensityControl`; it leaves out `packages/list-views` and does not see a label that comes from a prop or another file. `ui-view-switcher-class` counts each `<ViewSwitcher>` whose `className` sets a colour, border, height or text size. `ui-create-button` counts a button with a hand-placed plus, an icon or a typed `+ `, instead of `CreateButton`; icons like `UserPlus` do not count. `ui-raw-number-field` reports `<Input>` and `<input>` with `type="number"` or `inputMode="decimal"`, also as one side of a condition (`type={isCount ? 'number' : 'text'}`), and calls that turn `event.target.value` into a number (`Number`, `parseInt`, `parseFloat`), instead of `NumericInput` or `CurrencyInput`. The rules for dialogs and forms are [below](#dialogs-and-forms).
+
+`ui-raw-number-field` has no baseline: every occurrence is an error. The other rules are ratchets. Each counts its occurrences in a file and compares the count with that file's ceiling in `ui-chrome-baseline.json`; a file that is not listed has a ceiling of zero. A count above the ceiling fails, and so does one below it, until the ceiling is lowered:
+
+```bash
+npm run lint:ui-chrome:baseline                   # lower ceilings to match the tree
+npm run lint:ui-chrome:baseline -- --allow-raise  # moved files and reviewed exceptions
+npm run lint:ui-chrome:check                      # dead entries and comments that switch a rule off
+```
+
+`ui-chrome-ratchet.js` holds the shared logic of the ratchets. `ui-chrome-scope.js` holds the file scope and says which rules are ratchets.
+
+**Documentation**: See [Page chrome](../docs/ui/design_guidelines.md#page-chrome) for the rules and the exception path, [List filters](../docs/ui/design_guidelines.md#list-filters) for `ui-list-filter`, [List view control](../docs/ui/design_guidelines.md#list-view-control), [Dialogs and forms](../docs/ui/design_guidelines.md#dialogs-and-forms), [Number fields](../docs/ui/design_guidelines.md#number-fields), and [View switcher](../docs/ui/design_guidelines.md#view-switcher) for the look of the switcher.
+
+#### Dialogs and forms
+
+Seven ratchets stop new hand-made parts of a form. They look at every linted file.
+
+| Rule | Counts |
+|---|---|
+| `ui-error-text` | `<p>`, `<span>`, `<div>`, `<small>`, `<ul>` or `<li>` with a red text class (`text-red-*`, `text-rose-*`, `text-destructive`, `text-error`, `text-danger` or one of their colour variables, behind any variant) that speaks of an error. It does when it has `role="alert"`, or when "error", "invalid" or "validat" stands in its `id`, in the nearest condition around it, or in a name or text inside it. |
+| `ui-required-mark` | A `*` alone as JSX text, or `{'*'}`. |
+| `ui-dialog-footer` | `<DialogFooter>` without `<FormActions>` in it; the `footer` of an element whose name ends in `Dialog`, inline or in a variable of the same file, without `<FormActions>`; a `<div>` with `justify-end` or `justify-between` in a dialog's body that holds a Cancel or Close button. `ConfirmationDialog` is left out. |
+| `ui-dialog-heading` | `<h1>` to `<h6>`, `CardHeader`, `CardTitle`, `CardDescription` and `DialogTitle` inside a dialog, drawer or alert. |
+| `ui-raw-label` | `<label>`. |
+| `ui-native-date` | A `type` that is, or can be, `date`, `datetime-local`, `time`, `month` or `week`. |
+| `ui-editor-look` | Each class in a string that names `.bn-editor` or `.editor-paper`. |
+
+**What they cannot see.** `ui-error-text` misses an error that is called something else ("problem", "message"), and it does not look at buttons, table cells, headings or components. `ui-dialog-footer` skips a footer that comes from a prop, an import or a function call. `ui-dialog-heading` misses a heading that a component from another file draws in the dialog.
+
+The helpers that read text, names and attributes from the syntax tree are in `ui-chrome-text.js`.
+
+#### `ui-settings-group`
+
+Stops hand-made groups on settings screens. It counts:
+
+- `CardHeader`, `CardTitle`, `CardDescription`, `<h2>` and `<h3>`: use `SettingsSection`.
+- `<h4>`, `<h5>` and `<h6>`: use `SettingsPart`.
+- A `SettingsSection` without a `description`, or with an empty one. A spread (`{...props}`) counts as a description.
+
+Inside a dialog, drawer or alert it counts only the last of these. Headings and card headers there belong to `ui-dialog-heading`, on every screen.
+
+A file is a settings screen when its path is in `SETTINGS_FILE` (settings, profile and account folders, and two folders of settings forms), or when it uses a component of the settings layout: `SettingsSections`, `SettingsSection`, `SettingsPageFrame`, `SettingsField`, `SettingsSwitchField`, `SettingsPart`, `SettingsRow`, `SettingsFacts` or `SettingsFact`. The UI kit test page (`server/src/app/msp/test`) is left out, because it shows hand-made cards on purpose.
+
+**What it cannot see.** The rule reads one file at a time. When a settings screen draws a child component from another file, and that file is outside the settings folders and uses no layout component, a heading in it is not counted. `ClientLocations`, `CoManagedPoolEditor`, `TaxRateDetailPanel` and `BoardHeader` are such files.
+
+A check for them belongs in `scripts/ui-chrome-baseline.mjs --check`, which already lists every linted file. It would:
+
+1. Take the files that `ui-settings-group` treats as settings screens and resolve their imports, static and dynamic, through path aliases and barrel files.
+2. Keep the imported components that the screen draws.
+3. Fail when such a file holds a counted element and is neither a settings screen itself nor on a short list of exceptions with reasons (dialogs, drawers, notification cards).
+
 ## Testing
 
 Each rule has an accompanying test file (`.test.js`) that validates its behavior:

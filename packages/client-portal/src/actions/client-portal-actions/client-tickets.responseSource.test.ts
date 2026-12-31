@@ -148,14 +148,21 @@ describe('addClientTicketComment response source metadata', () => {
               return { select: async () => [] };
             }
 
+            // The contact is in no contact group.
+            if (table === 'client_portal_visibility_group_contacts as cvgc') {
+              const query: any = { join: () => query, where: () => query, select: () => query, orderBy: async () => [] };
+              return query;
+            }
+
             if (table === 'contacts') {
               return {
                 where: () => ({
                   first: async () => ({
                     contact_name_id: 'contact-1',
                     client_id: 'client-1',
-                    portal_visibility_group_id: null,
                   }),
+                  // Nobody reports to the contact.
+                  whereNotNull: () => ({ select: async () => [] }),
                 }),
               };
             }
@@ -243,7 +250,7 @@ describe('addClientTicketComment response source metadata', () => {
     expect(metadata.responseSource).toBe('client_portal');
   });
 
-  it('T019: forces is_internal=false on the comment and thread even when the caller passes true', async () => {
+  it('T019: forces is_internal=false and is_resolution=false on the comment and thread even when the caller passes true', async () => {
     const commentThreadsInsertMock = vi.fn().mockResolvedValue(undefined);
     const commentsInsertMock = vi.fn((payload: any) => ({
       returning: vi.fn().mockResolvedValue([
@@ -266,14 +273,21 @@ describe('addClientTicketComment response source metadata', () => {
               return { select: async () => [] };
             }
 
+            // The contact is in no contact group.
+            if (table === 'client_portal_visibility_group_contacts as cvgc') {
+              const query: any = { join: () => query, where: () => query, select: () => query, orderBy: async () => [] };
+              return query;
+            }
+
             if (table === 'contacts') {
               return {
                 where: () => ({
                   first: async () => ({
                     contact_name_id: 'contact-1',
                     client_id: 'client-1',
-                    portal_visibility_group_id: null,
                   }),
+                  // Nobody reports to the contact.
+                  whereNotNull: () => ({ select: async () => [] }),
                 }),
               };
             }
@@ -348,12 +362,14 @@ describe('addClientTicketComment response source metadata', () => {
       TICKET_1,
       '[{"type":"paragraph","content":[{"type":"text","text":"Hello","styles":{}}]}]',
       true,
-      false
+      true
     );
 
     expect(result).toBe(true);
     expect(commentThreadsInsertMock.mock.calls[0][0].is_internal).toBe(false);
     expect(commentsInsertMock.mock.calls[0][0].is_internal).toBe(false);
+    // Resolution marking is MSP-only: a caller-supplied true is dropped.
+    expect(commentsInsertMock.mock.calls[0][0].is_resolution).toBe(false);
   });
 
   it('T020: updateClientTicketComment only persists the note body, ignoring caller-supplied fields', async () => {
@@ -371,14 +387,21 @@ describe('addClientTicketComment response source metadata', () => {
               return { select: async () => [] };
             }
 
+            // The contact is in no contact group.
+            if (table === 'client_portal_visibility_group_contacts as cvgc') {
+              const query: any = { join: () => query, where: () => query, select: () => query, orderBy: async () => [] };
+              return query;
+            }
+
             if (table === 'contacts') {
               return {
                 where: () => ({
                   first: async () => ({
                     contact_name_id: 'contact-1',
                     client_id: 'client-1',
-                    portal_visibility_group_id: null,
                   }),
+                  // Nobody reports to the contact.
+                  whereNotNull: () => ({ select: async () => [] }),
                 }),
               };
             }
@@ -407,6 +430,7 @@ describe('addClientTicketComment response source metadata', () => {
                     // Ownership lookup: comment_id + user_id + visibility guards
                     const ownershipBuilder: any = {
                       whereNull: vi.fn(() => ownershipBuilder),
+                      whereRaw: vi.fn(() => ownershipBuilder),
                       first: vi.fn().mockResolvedValue({
                         comment_id: 'comment-1',
                         ticket_id: TICKET_1,

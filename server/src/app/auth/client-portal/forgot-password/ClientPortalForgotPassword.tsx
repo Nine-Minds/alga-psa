@@ -67,14 +67,14 @@ const ClientPortalForgotPassword: React.FC<ClientPortalForgotPasswordProps> = ({
               <>
                 <img
                   src={branding.logoUrl}
-                  alt={branding.clientName || t('auth.forgotPasswordPage.logoAlt', 'Client Portal Logo')}
+                  alt={branding.clientName || t('auth.forgotPasswordPage.logoAlt', 'Client portal logo')}
                   width={60}
                   height={60}
                   className="h-[60px] w-[60px] rounded-full object-contain dark:hidden"
                 />
                 <img
                   src={branding.logoDarkUrl}
-                  alt={branding.clientName || t('auth.forgotPasswordPage.logoAlt', 'Client Portal Logo')}
+                  alt={branding.clientName || t('auth.forgotPasswordPage.logoAlt', 'Client portal logo')}
                   width={60}
                   height={60}
                   className="h-[60px] w-[60px] rounded-full object-contain hidden dark:block"
@@ -83,7 +83,7 @@ const ClientPortalForgotPassword: React.FC<ClientPortalForgotPasswordProps> = ({
             ) : branding?.logoUrl ? (
               <img
                 src={branding.logoUrl}
-                alt={branding.clientName || t('auth.forgotPasswordPage.logoAlt', 'Client Portal Logo')}
+                alt={branding.clientName || t('auth.forgotPasswordPage.logoAlt', 'Client portal logo')}
                 width={60}
                 height={60}
                 className="h-[60px] w-[60px] rounded-full object-contain"
@@ -91,7 +91,7 @@ const ClientPortalForgotPassword: React.FC<ClientPortalForgotPasswordProps> = ({
             ) : (
               <Image
                 src="/images/avatar-purple-background.png"
-                alt={t('auth.forgotPasswordPage.logoAlt', 'Client Portal Logo')}
+                alt={t('auth.forgotPasswordPage.logoAlt', 'Client portal logo')}
                 width={60}
                 height={60}
                 className="rounded-full"
@@ -140,7 +140,7 @@ const ClientPortalForgotPassword: React.FC<ClientPortalForgotPasswordProps> = ({
                 type="submit"
                 className="w-full"
               >
-                {t('auth.forgotPasswordPage.sendResetButton', 'Send Reset Link')}
+                {t('auth.forgotPasswordPage.sendResetButton', 'Send reset link')}
               </Button>
             </Form.Submit>
           </div>

@@ -1,12 +1,14 @@
 import { predicateReferencesValue, type PredicateNode } from '@alga-psa/predicates';
 import type { EntityDeletionConfig } from '@alga-psa/types';
 import type { Knex } from 'knex';
-import { isCapabilityServed } from '../../lib/capability';
+import { releaseClientMemberships } from './clientDeletionGuard';
+import { removeClientContactGroups } from './contactGroupCleanup';
 import { countLiveCoManagedSeatArrangementsForClient } from './seatArrangementClientGuard';
 
 export {
   assertClientPatchKeepsSeatArrangement, ClientSeatArrangementError, countLiveCoManagedSeatArrangementsForClient,
 } from './seatArrangementClientGuard';
+export { isContactGroupInUse, readContactGroupUsage, removeContactGroup, type ContactGroupRemoval, type ContactGroupUsage } from './contactGroupCleanup';
 
 // Raw tenant scoping (not @alga-psa/db's tenantDb) so @alga-psa/core does not
 // depend on @alga-psa/db — that import direction creates a core<->db build cycle.
@@ -85,9 +87,8 @@ export const countLiveCoManagedEscalationsForBoard = async (
   trx: Knex | Knex.Transaction,
   options: { tenant: string; entityId: string }
 ): Promise<number> => {
-  // Neutrality: a tenant that does not participate in co-managed IT pays no
-  // co-managed statement here (the capability verdict is cached per tenant).
-  if (!(await isCapabilityServed('co-managed', options.tenant))) return 0;
+  // Not gated on the co-managed capability: these rows outlive its rollout state,
+  // and a zero here lets the board be removed from under them.
   if (!(await trx.schema.hasTable('co_managed_provisioning_operations')) ||
       !(await trx.schema.hasTable('co_managed_allocations'))) return 0;
   const result = await tenantScopedTable(trx, options.tenant, 'co_managed_provisioning_operations')
@@ -110,9 +111,8 @@ export const countCoManagedBoardScopes = async (
   trx: Knex | Knex.Transaction,
   options: { tenant: string; entityId: string }
 ): Promise<number> => {
-  // Neutrality: a tenant that does not participate in co-managed IT pays no
-  // co-managed statement here (the capability verdict is cached per tenant).
-  if (!(await isCapabilityServed('co-managed', options.tenant))) return 0;
+  // Not gated on the co-managed capability: these rows outlive its rollout state,
+  // and a zero here lets the board be removed from under them.
   if (!(await trx.schema.hasTable('co_management_relationships')) ||
       !(await trx.schema.hasTable('co_management_board_scopes'))) return 0;
   const live = await tenantScopedTable(trx, options.tenant, 'co_management_relationships')
@@ -543,9 +543,15 @@ const countStatusUsage = (
 export const DELETION_CONFIGS: Record<string, EntityDeletionConfig> = {
   client: {
     entityType: 'client',
+    ownedExternalMappingTypes: ['client'],
     supportsInactive: true,
     supportsArchive: false,
     tagEntityType: 'client',
+    beforeDelete: async (trx, options) => {
+      const refusal = await releaseClientMemberships(trx, options);
+      if (refusal) return refusal;
+      await removeClientContactGroups(trx, { tenant: options.tenant, clientId: options.entityId });
+    },
     dependencies: [
       { type: 'contact', table: 'contacts', foreignKey: 'client_id', label: 'contact' },
       {
@@ -588,6 +594,14 @@ export const DELETION_CONFIGS: Record<string, EntityDeletionConfig> = {
         table: 'co_managed_seat_arrangements',
         label: 'co-managed IT seat arrangement',
         countQuery: countLiveCoManagedSeatArrangementsForClient
+      },
+      // Removed with the client, never a reason to refuse. Listed only when something else blocks.
+      {
+        type: 'invoice_copy_recipient',
+        table: 'client_invoice_copy_recipients',
+        foreignKey: 'client_id',
+        label: 'invoice copy recipient',
+        blocking: false
       }
     ]
   },
@@ -628,6 +642,14 @@ export const DELETION_CONFIGS: Record<string, EntityDeletionConfig> = {
         table: 'assets',
         foreignKey: 'contact_name_id',
         label: 'assigned asset',
+        blocking: false
+      },
+      // Removed with the contact, so their copies of the client's invoices stop.
+      {
+        type: 'invoice_copy_recipient',
+        table: 'client_invoice_copy_recipients',
+        foreignKey: 'contact_name_id',
+        label: 'invoice copy recipient',
         blocking: false
       }
     ]
@@ -863,6 +885,7 @@ export const DELETION_CONFIGS: Record<string, EntityDeletionConfig> = {
   },
   service: {
     entityType: 'service',
+    ownedExternalMappingTypes: ['service'],
     supportsInactive: true,
     supportsArchive: false,
     dependencies: [
@@ -899,7 +922,11 @@ export const DELETION_CONFIGS: Record<string, EntityDeletionConfig> = {
       { type: 'invoice_charge_detail', table: 'invoice_charge_details', foreignKey: 'service_id', label: 'invoice charge detail' },
       { type: 'ticket_material', table: 'ticket_materials', foreignKey: 'service_id', label: 'ticket material' },
       { type: 'ticket_fixed_fee_service', table: 'ticket_fixed_fee_services', foreignKey: 'service_id', label: 'ticket fixed-fee service' },
-      { type: 'project_material', table: 'project_materials', foreignKey: 'service_id', label: 'project material' }
+      { type: 'project_material', table: 'project_materials', foreignKey: 'service_id', label: 'project material' },
+      { type: 'service_configuration', table: 'contract_line_service_configuration', foreignKey: 'service_id', label: 'service configuration' },
+      { type: 'stock_level', table: 'stock_levels', foreignKey: 'service_id', label: 'stock balance' },
+      { type: 'stock_unit', table: 'stock_units', foreignKey: 'service_id', label: 'serialized unit' },
+      { type: 'stock_movement', table: 'stock_movements', foreignKey: 'service_id', label: 'stock movement' }
     ]
   },
   tax_rate: {
@@ -934,6 +961,7 @@ export const DELETION_CONFIGS: Record<string, EntityDeletionConfig> = {
   },
   asset: {
     entityType: 'asset',
+    ownedExternalMappingTypes: ['asset'],
     supportsInactive: true,
     supportsArchive: false,
     // Maintenance schedules and ticket-entity links are cascaded by

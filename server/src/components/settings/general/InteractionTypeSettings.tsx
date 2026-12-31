@@ -3,7 +3,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, Lock, MoreVertical } from "lucide-react";
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { Lock, MoreVertical } from "lucide-react";
 import { IInteractionType, ISystemInteractionType } from '@alga-psa/types';
 import {
   getAllInteractionTypes,
@@ -24,6 +25,7 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { ColumnDefinition } from '@alga-psa/types';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -72,17 +74,6 @@ const InteractionTypesSettings: React.FC = () => {
   const [selectedImportTypes, setSelectedImportTypes] = useState<string[]>([]);
   const [importConflicts, setImportConflicts] = useState<ImportConflict[]>([]);
   const [conflictResolutions, setConflictResolutions] = useState<Record<string, { action: 'skip' | 'rename' | 'reorder', newName?: string, newOrder?: number }>>({});
-
-  // LEVERAGE: friction datatable-client-paging — re-derives page/size state + reset handler DataTable already owns internally
-  // Pagination state
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
-  // Handle page size change - reset to page 1
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-  };
 
   useEffect(() => {
     fetchTypes();
@@ -196,6 +187,7 @@ const InteractionTypesSettings: React.FC = () => {
     {
       title: t('interactions.types.table.name'),
       dataIndex: 'type_name',
+      kind: 'name',
       render: (value: string, record: IInteractionType) => (
         <div className="flex items-center space-x-2">
           <InteractionIcon icon={record.icon} typeName={record.type_name} />
@@ -206,7 +198,8 @@ const InteractionTypesSettings: React.FC = () => {
     {
       title: t('interactions.types.table.order'),
       dataIndex: 'display_order',
-      width: '10%',
+      kind: 'number',
+      keep: 1,
       render: (value: number) => (
         <span className="text-gray-600">{value || 0}</span>
       ),
@@ -214,7 +207,8 @@ const InteractionTypesSettings: React.FC = () => {
     {
       title: t('interactions.types.table.actions'),
       dataIndex: 'type_id',
-      width: '10%',
+      kind: 'actions',
+      keep: 'always',
       render: (_: any, record: IInteractionType) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -256,24 +250,21 @@ const InteractionTypesSettings: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="bg-white p-6 rounded-lg shadow-sm">
-        <div className="flex items-center justify-center py-8">
-          <LoadingIndicator 
-            layout="stacked" 
-            text={t('interactions.types.loading')}
-            spinnerProps={{ size: 'md' }}
-          />
-        </div>
+      <div className="flex items-center justify-center py-8">
+        <LoadingIndicator
+          layout="stacked"
+          text={t('interactions.types.loading')}
+          spinnerProps={{ size: 'md' }}
+        />
       </div>
     );
   }
 
   return (
-    <div className="bg-white p-6 rounded-lg shadow-sm">
-      <div>
-        <h3 className="text-lg font-semibold mb-4 text-gray-800">{t('interactions.types.title')}</h3>
+    <>
+      <SettingsSection title={t('interactions.types.title')} description={t('interactions.types.description')}>
         {error && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
@@ -282,19 +273,13 @@ const InteractionTypesSettings: React.FC = () => {
           data={interactionTypes}
           columns={tenantTypeColumns}
           pagination={true}
-          currentPage={currentPage}
-          onPageChange={setCurrentPage}
-          pageSize={pageSize}
-          onItemsPerPageChange={handlePageSizeChange}
         />
-        <div className="mt-4 flex gap-2">
-          <Button 
+        <SettingsRow>
+          <CreateButton
             id='add-interaction-type-button'
-            onClick={() => setShowAddDialog(true)} 
-            className="bg-primary-500 text-white hover:bg-primary-600"
-          >
-            <Plus className="h-4 w-4 mr-2" /> {t('interactions.types.actions.addType')}
-          </Button>
+            onClick={() => setShowAddDialog(true)}
+            label={t('interactions.types.actions.addType')}
+          />
           <Button 
             id="import-interaction-types-button" 
             variant="outline"
@@ -311,8 +296,8 @@ const InteractionTypesSettings: React.FC = () => {
           >
             {t('interactions.types.actions.importStandard')}
           </Button>
-        </div>
-      </div>
+        </SettingsRow>
+      </SettingsSection>
 
       <DeleteEntityDialog
         id="delete-interaction-type-dialog"
@@ -474,9 +459,12 @@ const InteractionTypesSettings: React.FC = () => {
                     <div>
                       <h4 className="font-medium">{conflict.referenceItem.type_name}</h4>
                       <p className="text-sm text-muted-foreground">
-                        Conflict: {conflict.conflictType === 'name'
-                          ? t('interactions.types.dialog.conflicts.nameConflict')
-                          : t('interactions.types.dialog.conflicts.orderConflict', { order: conflict.referenceItem.display_order })}
+                        {t('interactions.types.dialog.conflicts.summary', {
+                          defaultValue: 'Conflict: {{reason}}',
+                          reason: conflict.conflictType === 'name'
+                            ? t('interactions.types.dialog.conflicts.nameConflict')
+                            : t('interactions.types.dialog.conflicts.orderConflict', { order: conflict.referenceItem.display_order }),
+                        })}
                       </p>
                     </div>
                     
@@ -540,7 +528,7 @@ const InteractionTypesSettings: React.FC = () => {
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 };
 

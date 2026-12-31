@@ -18,7 +18,7 @@ describe('live ticket row indicators', () => {
     const state = new ChangedSinceLoad();
     state.load(rows.map(row => row.ticket_id), { boardId: 'board-a' }, 'me', Date.parse('2026-11-02T12:00:00Z'));
     expect(state.record(liveEvent)).toBe(true);
-    const columns = createTicketColumns({ categories: [], boards: [], displaySettings: { list: { columnVisibility: {} } }, onTicketClick: () => {}, isTicketChanged: (id: string) => state.has(id) } as any);
+    const columns = createTicketColumns({ categories: [], boards: [], displaySettings: { list: { columnVisibility: {} } }, onTicketClick: () => {}, t: (_key: string, fallback: string) => fallback, isTicketChanged: (id: string) => state.has(id) } as any);
     const title = columns.find((column: any) => column.dataIndex === 'title') as any;
     const row = rows[0] as any;
     const rendered = renderToStaticMarkup(<>{title.render(row.title, row)}</>);

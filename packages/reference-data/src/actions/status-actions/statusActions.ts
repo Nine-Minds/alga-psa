@@ -376,8 +376,8 @@ export const getWorkItemStatusOptions = withAuth(async (_user, { tenant }, itemT
       }
 
       const options: StatusOption[] = [
-        { value: 'all_open', label: 'All Open' },
-        { value: 'all_closed', label: 'All Closed' },
+        { value: 'all_open', label: 'All open' },
+        { value: 'all_closed', label: 'All closed' },
         ...Array.from(seenNames.entries()).map(([name, { is_closed }]) => ({
           value: createWorkItemStatusNameFilterValue(name),
           label: name,

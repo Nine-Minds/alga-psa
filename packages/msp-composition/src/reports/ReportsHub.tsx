@@ -35,6 +35,7 @@ import {
 } from '@alga-psa/reporting/actions/reportRange';
 import { defaultReportMonth } from '@alga-psa/reporting/actions/report-actions/deferred-revenue/month';
 import type {
+  ReportDateRange,
   ReportRangeDays,
   ReportRangeEcho,
   ReportRangeInput,
@@ -46,11 +47,17 @@ import { DateRangePicker, formatLocalYMD, type DateRange } from '@alga-psa/ui/co
 import { Input } from '@alga-psa/ui/components/Input';
 import { MonthSelect } from '@alga-psa/ui/components/MonthSelect';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { LoadingReport } from './reportPrimitives';
 import { ReportCsvProvider, type CsvBuilder } from '@alga-psa/ui/lib/reportCsv';
 import { rangeSubtitle, useFormatDay, useFormatMonth } from './modules/reportShared';
+import { serializeReportLinkContext, type ReportLinkContext } from '@alga-psa/reporting/lib/schedulable/reportLinkContext';
 import { reportModuleFor } from './reportModules';
+import { getReportScheduleCapabilities } from '@alga-psa/reporting/actions/reportScheduleActions';
+import { isSchedulableReport } from '@alga-psa/reporting/lib/schedulable/catalog';
+import ScheduleReportDialog from './ScheduleReportDialog';
+import ScheduledReportsList from './ScheduledReportsList';
 
 const ICONS: Record<ReportIconName, LucideIcon> = {
   'bar-chart': BarChart3,
@@ -79,8 +86,10 @@ export interface ReportsHubProps {
   reports: ReportCatalogEntry[];
   selectedReportId: string;
   initialRangeDays: ReportRangeDays;
-  initialRange: { from: string; to: string } | null;
+  initialRange: ReportDateRange | null;
   initialMonth: string | null;
+  initialClientId?: string | null;
+  initialContext?: ReportLinkContext;
 }
 
 /**
@@ -97,11 +106,20 @@ export default function ReportsHub({
   initialRangeDays,
   initialRange,
   initialMonth,
+  initialClientId = null,
+  initialContext,
 }: ReportsHubProps) {
   const { t } = useTranslation('msp/reports');
   const formatDay = useFormatDay();
   const formatMonth = useFormatMonth();
 
+  const [clientId, setClientId] = useState<string | null>(initialClientId);
+  const [contextState, setContextState] = useState({ reportId: selectedReportId, source: initialContext, value: initialContext });
+  const context = contextState.reportId === selectedReportId && contextState.source === initialContext
+    ? contextState.value : initialContext;
+  const setContext = useCallback((value: ReportLinkContext) => {
+    setContextState({ reportId: selectedReportId, source: initialContext, value });
+  }, [selectedReportId, initialContext]);
   const [search, setSearch] = useState('');
   const [rangeDays, setRangeDays] = useState<ReportRangeDays>(initialRangeDays);
   const [customRange, setCustomRange] = useState<DateRange>(
@@ -124,13 +142,38 @@ export default function ReportsHub({
     [reports, selectedReportId],
   );
 
+  const [scheduleCapabilities, setScheduleCapabilities] = useState<{ reportId: string; canRead: boolean; canCreate: boolean } | null>(null);
+  const [schedulingReportId, setSchedulingReportId] = useState<string | null>(null);
+  const [schedulesVersion, setSchedulesVersion] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    setSchedulingReportId(null);
+    setScheduleCapabilities(null);
+    if (selected) {
+      void getReportScheduleCapabilities(selected.id).then((result) => {
+        if (!cancelled && 'canRead' in result) {
+          setScheduleCapabilities({ reportId: selected.id, ...result });
+        }
+      }).catch(() => { /* Fail closed; the report remains available to read. */ });
+    }
+    return () => { cancelled = true; };
+  }, [selected?.id]);
+  const canSchedule = selected && scheduleCapabilities?.reportId === selected.id
+    && scheduleCapabilities.canCreate && isSchedulableReport(selected.id);
+
   // Half a range filters nothing, so the preset stays in charge until both bounds are picked, and a
   // complete span the report cannot cover is not sent at all.
   const customPick = useMemo(() => {
     if (!(customRange.from && customRange.to)) return null;
-    const picked = { from: formatLocalYMD(customRange.from), to: formatLocalYMD(customRange.to) };
-    return { range: picked, problem: checkReportDateRange(picked, formatLocalYMD(today)) };
-  }, [customRange, today]);
+    const picked: ReportDateRange = { from: formatLocalYMD(customRange.from), to: formatLocalYMD(customRange.to) };
+    if (initialRange?.from === picked.from && initialRange.to === picked.to && initialRange.timeZone) {
+      picked.timeZone = initialRange.timeZone;
+    }
+    const todayYmd = picked.timeZone
+      ? new Intl.DateTimeFormat('sv-SE', { timeZone: picked.timeZone }).format(today)
+      : formatLocalYMD(today);
+    return { range: picked, problem: checkReportDateRange(picked, todayYmd) };
+  }, [customRange, today, initialRange]);
   const customProblem = customPick?.problem ? REPORT_RANGE_PROBLEMS[customPick.problem] : null;
 
   const range = useMemo<ReportRangeInput>(
@@ -153,6 +196,7 @@ export default function ReportsHub({
       if (customPick && !customPick.problem) {
         params.set('from', customPick.range.from);
         params.set('to', customPick.range.to);
+        if (customPick.range.timeZone) params.set('timeZone', customPick.range.timeZone);
       } else if (rangeDays !== 30) {
         params.set('days', String(rangeDays));
       }
@@ -163,25 +207,31 @@ export default function ReportsHub({
     return query ? `?${query}` : '';
   }, [rangeMode, rangeDays, customPick, month]);
 
-  const hrefFor = useCallback((reportId: string) => `/msp/reports/${reportId}${windowQuery}`, [windowQuery]);
+  const hrefFor = useCallback((reportId: string) => {
+    const query = new URLSearchParams(windowQuery);
+    if (reportId === 'client-service-summary' && clientId) query.set('clientId', clientId);
+    const serialized = reportId === selectedReportId ? serializeReportLinkContext(context) : undefined;
+    if (serialized) query.set('context', serialized);
+    return `/msp/reports/${reportId}${query.size ? `?${query}` : ''}`;
+  }, [windowQuery, clientId, context, selectedReportId]);
 
   // Keep the URL describing what is on screen, so the address bar is always a shareable link to it.
   useEffect(() => {
     if (!selected) return;
-    const next = `/msp/reports/${selected.id}${windowQuery}`;
+    const next = hrefFor(selected.id);
     if (`${window.location.pathname}${window.location.search}` !== next) {
       // history.replaceState rather than router.replace: the window lives in client state, so a soft
       // navigation would re-run the route's access resolution and remount the report to arrive at the
       // same screen. The address bar still carries a shareable link.
       window.history.replaceState(window.history.state, '', next);
     }
-  }, [selected, windowQuery]);
+  }, [selected, hrefFor]);
 
   // A fresh report (or window) has not loaded anything yet, so there is nothing to export.
   useEffect(() => {
     setLoadedWindow(null);
     setCsvBuilder(null);
-  }, [selectedReportId, range, month]);
+  }, [selectedReportId, range, month, clientId]);
 
   // Print is only offered once the mounted report has rendered a print region. The print stylesheet
   // keeps nothing outside one, so Print over a report that has none prints a blank sheet — and a
@@ -239,16 +289,13 @@ export default function ReportsHub({
   return (
     <div className="min-h-screen bg-[rgb(var(--color-border-50))] p-6">
       <div className="mx-auto max-w-[1600px] space-y-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-[rgb(var(--color-text-900))]">
-            {t('page.title', { defaultValue: 'Reports' })}
-          </h1>
-          <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
-            {t('reportsPage.description', {
-              defaultValue: 'Every report in the workspace, in one place. Each one has its own link you can bookmark or share.',
-            })}
-          </p>
-        </div>
+        <PageHeader
+          title={t('page.title', { defaultValue: 'Reports' })}
+          crumb={selected && t(selected.titleKey, { defaultValue: selected.titleDefault })}
+          subtitle={t('reportsPage.description', {
+            defaultValue: 'Every report in the workspace, in one place. Each one has its own link you can bookmark or share.',
+          })}
+        />
 
         <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
           <Card className="h-fit lg:sticky lg:top-4">
@@ -382,6 +429,12 @@ export default function ReportsHub({
                   {/* Offered only when the pane holds a print region to print (see the effect above). */}
                   <PrintButton id="reports-print" size="sm" variant="outline" disabled={!canPrint} />
                   <CsvExportButton id="reports-export-csv" size="sm" variant="outline" getCsv={csvBuilder} />
+                  {canSchedule ? (
+                    <Button id={`reports-schedule-${selected.id}`} size="sm" variant="outline"
+                      onClick={() => setSchedulingReportId(selected.id)}>
+                      {t('reportsPage.actions.scheduleReport', { defaultValue: 'Schedule' })}
+                    </Button>
+                  ) : null}
                   {/* The pop-out the ticket asked for: this report on its own, in a new window, on the
                       window being read — not back at the default. */}
                   <Button id="reports-popout" asChild size="sm" variant="outline">
@@ -407,6 +460,11 @@ export default function ReportsHub({
                 <ReportCsvProvider register={register}>
                   <Suspense fallback={<LoadingReport />}>
                     <Module
+                      key={`${selected.id}:${serializeReportLinkContext(initialContext) ?? ''}`}
+                      selectedClientId={clientId}
+                      onClientChange={setClientId}
+                      context={context}
+                      onContextChange={setContext}
                       range={selected.rangeMode === 'days' ? range : undefined}
                       month={selected.rangeMode === 'monthly' ? month : undefined}
                       onWindowLoaded={setLoadedWindow}
@@ -436,6 +494,20 @@ export default function ReportsHub({
             </CardContent>
           </Card>
         </div>
+        {scheduleCapabilities?.canRead ? <ScheduledReportsList key={schedulesVersion} /> : null}
+        {schedulingReportId && schedulingReportId === selected?.id ? (
+          <ScheduleReportDialog
+            key={schedulingReportId}
+            initialContext={context}
+            isOpen
+            reportId={schedulingReportId}
+            onClose={() => setSchedulingReportId(null)}
+            onSaved={() => {
+              setSchedulingReportId(null);
+              setSchedulesVersion((version) => version + 1);
+            }}
+          />
+        ) : null}
       </div>
     </div>
   );

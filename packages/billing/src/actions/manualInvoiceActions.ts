@@ -14,8 +14,12 @@ import { getAnalyticsAsync } from '../lib/authHelpers';
 
 import { tenantDb, resolveTenantToday } from '@alga-psa/db';
 import { getInitialInvoiceTaxSource } from './taxSourceActions';
-import { resolveEffectiveBillingIdentity } from '@alga-psa/shared/billingClients/billingProfileSettings';
-import { dueDateForPaymentTerms } from '../lib/billing/invoiceDueDate';
+import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
+import { enqueueInvoiceAutoExport } from '../services/accountingSync/syncProducers';
+import { z } from 'zod';
+import { InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
+import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
+import { resolveInvoiceDates } from '../lib/billing/invoiceDueDate';
 import { resolveManualInvoiceCurrency } from '../lib/billing/resolveManualInvoiceCurrency';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import logger from '@alga-psa/core/logger';
@@ -53,6 +57,8 @@ interface ManualInvoiceRequest {
    * behaviour it had before profiles existed.
    */
   billingProfileId?: string | null;
+  paymentTermId?: string | null;
+  dueDate?: string;
   invoiceNumber?: string;
   items: ManualInvoiceItem[];
   expirationDate?: string; // Add expiration date for prepayments
@@ -184,7 +190,6 @@ export const generateManualInvoice = withAuth(async (
       request.currency_code,
     );
 
-    const currentDate = (await resolveTenantToday(knex, tenant)).toString();
     // Which profile this invoice bills (F095). The pick is validated against the
     // client so a profile that moved in with a merged client can never be billed
     // under the wrong customer. No pick leaves the invoice unattributed and its
@@ -204,11 +209,6 @@ export const generateManualInvoice = withAuth(async (
       }
     }
 
-    // Resolve preferences only after validating the selected profile. An omitted
-    // selection inherits the client's default profile.
-    const billingIdentity = await resolveEffectiveBillingIdentity(knex, tenant, clientId, billingProfileId);
-    const dueDate = dueDateForPaymentTerms(currentDate, billingIdentity.paymentTerms);
-
     const invoiceNumber = request.invoiceNumber?.trim() || await generateInvoiceNumber();
     const invoiceId = uuidv4();
     const taxSource = await getInitialInvoiceTaxSource(clientId);
@@ -216,14 +216,13 @@ export const generateManualInvoice = withAuth(async (
       throw new Error(getErrorMessage(taxSource));
     }
 
+    const taxProviderStamp = await resolveTaxProviderStamp(knex, tenant, clientId, taxSource);
+
     const invoice = {
       invoice_id: invoiceId,
       tenant,
       client_id: clientId,
       billing_profile_id: billingProfileId,
-      invoice_date: currentDate,
-      due_date: dueDate,
-      payment_method: billingIdentity.preferredPaymentMethod,
       invoice_number: invoiceNumber,
       status: 'draft',
       currency_code: currencyCode,
@@ -239,11 +238,24 @@ export const generateManualInvoice = withAuth(async (
         ? new Date(expirationDate).toISOString()
         : null,
       tax_source: taxSource,
+      ...taxProviderStamp,
       ticket_id: request.ticket_id ?? null,
     };
 
-    return await knex.transaction(async (trx) => {
-      await tenantDb(trx, tenant).table('invoices').insert(invoice);
+    const result = await knex.transaction(async (trx) => {
+      const parsedDueDate = z.iso.date().optional().parse(request.dueDate);
+      const { invoiceDate, dueDate, billingTerms } = await resolveInvoiceDates(trx, tenant, {
+        dueDate: parsedDueDate,
+        clientId,
+        billingProfileId,
+        paymentTermId: request.paymentTermId,
+      });
+      await tenantDb(trx, tenant).table('invoices').insert({
+        ...invoice,
+        invoice_date: invoiceDate,
+        ...invoiceTermSnapshot(billingTerms!, parsedDueDate ? dueDate : undefined),
+        payment_method: billingTerms!.paymentMethod,
+      });
       await invoiceService.persistManualInvoiceCharges(
         trx,
         invoiceId,
@@ -294,7 +306,20 @@ export const generateManualInvoice = withAuth(async (
         invoice: createdInvoice,
       };
     });
+
+    // A delegated-tax draft is ready for the provider as soon as its charges
+    // are persisted; enqueue now so the next scheduled cycle exports it without
+    // a manual Sync Now. Fire-and-forget: never breaks invoice creation.
+    if (result.success) {
+      await enqueueInvoiceAutoExport(knex, tenant, result.invoice.invoice_id, { trigger: 'tax_pending' });
+    }
+
+    return result;
   } catch (error) {
+    if (error instanceof InvalidPaymentTermError) {
+      return handledManualInvoiceFailure('INVALID_PAYMENT_TERM', error.message, context);
+    }
+
     if (error instanceof ManualInvoiceError) {
       return handledManualInvoiceFailure(
         error.code,

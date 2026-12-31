@@ -146,7 +146,7 @@ describe('MSP sign-in SSO failure messages', () => {
     render(<MspSignIn />);
 
     const alert = screen.getByRole('alert');
-    expect(alert.textContent).toContain('Access Denied');
+    expect(alert.textContent).toContain('Access denied');
     expect(alert.textContent).toContain('You do not have permission to access the MSP dashboard.');
   });
 
@@ -160,7 +160,7 @@ describe('MSP sign-in SSO failure messages', () => {
     render(<MspSignIn />);
 
     const alert = screen.getByRole('alert');
-    expect(alert.textContent).toContain('Access Denied');
+    expect(alert.textContent).toContain('Access denied');
     expect(alert.textContent).not.toContain('signIn.alerts.ssoNoMatch');
   });
 

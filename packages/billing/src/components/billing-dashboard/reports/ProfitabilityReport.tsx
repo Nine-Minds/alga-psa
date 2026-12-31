@@ -1,5 +1,9 @@
 'use client';
 
+import { profitabilityWarningItems as warningItems } from '../../../lib/profitabilityWarnings';
+import { buildProfitabilityCsv } from '../../../lib/ProfitabilityReportCsv';
+export { buildProfitabilityCsv } from '../../../lib/ProfitabilityReportCsv';
+
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AlertCircle, ArrowLeft, ChevronDown, ChevronRight, Info, RefreshCw, Settings } from 'lucide-react';
@@ -17,7 +21,6 @@ import { PrintableSummary } from '@alga-psa/ui/components/PrintableSummary';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
 import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 import { isReportAccessRefusal } from '@alga-psa/reporting/catalog/reportRefusal';
 import type { ColumnDefinition } from '@alga-psa/types';
@@ -72,39 +75,6 @@ function hasWarnings(fields: ProfitabilityMetricFields): boolean {
     || fields.materialCurrencyMismatchCount > 0;
 }
 
-function warningItems(fields: ProfitabilityMetricFields, t: ReturnType<typeof useTranslation>['t']): string[] {
-  return [
-    fields.uncostedMinutes > 0 && t('contractReports.profitability.warnings.uncostedMinutes', {
-      defaultValue: '{{hours}} uncosted hours',
-      hours: (fields.uncostedMinutes / 60).toFixed(1),
-    }),
-    fields.unattributedMinutes > 0 && t('contractReports.profitability.warnings.unattributedMinutes', {
-      defaultValue: '{{hours}} unattributed hours',
-      hours: (fields.unattributedMinutes / 60).toFixed(1),
-    }),
-    fields.unapprovedMinutes > 0 && t('contractReports.profitability.warnings.unapprovedMinutes', {
-      defaultValue: '{{hours}} unapproved hours included',
-      hours: (fields.unapprovedMinutes / 60).toFixed(1),
-    }),
-    fields.zeroDurationEntryCount > 0 && t('contractReports.profitability.warnings.zeroDuration', {
-      defaultValue: '{{count}} zero-duration entries',
-      count: fields.zeroDurationEntryCount,
-    }),
-    fields.uncostedMaterialCount > 0 && t('contractReports.profitability.warnings.uncostedMaterials', {
-      defaultValue: '{{count}} uncosted materials',
-      count: fields.uncostedMaterialCount,
-    }),
-    fields.unconvertedRevenueCount > 0 && t('contractReports.profitability.warnings.unconvertedRevenue', {
-      defaultValue: '{{count}} unconverted revenue rows',
-      count: fields.unconvertedRevenueCount,
-    }),
-    fields.materialCurrencyMismatchCount > 0 && t('contractReports.profitability.warnings.materialCurrencyMismatch', {
-      defaultValue: '{{count}} material currency mismatches',
-      count: fields.materialCurrencyMismatchCount,
-    }),
-  ].filter(Boolean) as string[];
-}
-
 function rowName(row: AgreementProfitabilityRow): string {
   return row.contractName;
 }
@@ -130,7 +100,7 @@ function attributionLabel(value: TicketProfitabilityRow['attribution'], t: Trans
 
 const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
   const { t } = useTranslation('msp/reports');
-  const { formatCurrency, formatDate } = useFormatters();
+  const { formatCurrency, formatDate, locale } = useFormatters();
   const defaultRange = useMemo(() => getLastCompleteMonthRange(), []);
   // Hosted in the reports hub the window is the hub's, so the Start/End/Apply form steps aside: one
   // range control on screen, and it is the one the URL carries.
@@ -164,7 +134,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
   const formatCents = (cents: number): string => formatCurrency(cents / 100, currencyCode);
   const formatPercent = (value: number | null): string => (
     value === null
-      ? t('units.dash', { defaultValue: '-' })
+      ? t('units.dash', { defaultValue: '—' })
       : t('contractReports.profitability.formats.percent', { defaultValue: '{{value}}%', value: value.toFixed(1) })
   );
   const formatHours = (minutes: number): string => t('contractReports.profitability.formats.hours', {
@@ -173,7 +143,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
   });
   const formatRate = (cents: number | null): string => (
     cents === null
-      ? t('units.dash', { defaultValue: '-' })
+      ? t('units.dash', { defaultValue: '—' })
       : t('contractReports.profitability.formats.hourlyRate', {
         defaultValue: '{{value}}/hr',
         value: formatCents(cents),
@@ -252,26 +222,36 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.profitability.table.revenue', { defaultValue: 'Revenue' }),
       dataIndex: 'revenue',
+      kind: 'number',
+      keep: 2,
       render: (value: number) => formatCents(value),
     },
     {
-      title: t('contractReports.profitability.table.laborCost', { defaultValue: 'Labor Cost' }),
+      title: t('contractReports.profitability.table.laborCost', { defaultValue: 'Labor cost' }),
       dataIndex: 'laborCost',
+      kind: 'number',
+      keep: 4,
       render: (value: number) => formatCents(value),
     },
     {
-      title: t('contractReports.profitability.table.materialCost', { defaultValue: 'Material Cost' }),
+      title: t('contractReports.profitability.table.materialCost', { defaultValue: 'Material cost' }),
       dataIndex: 'materialCost',
+      kind: 'number',
+      keep: 5,
       render: (value: number) => formatCents(value),
     },
     {
       title: t('contractReports.profitability.table.margin', { defaultValue: 'Margin' }),
       dataIndex: 'margin',
+      kind: 'number',
+      keep: 1,
       render: (value: number) => formatCents(value),
     },
     {
       title: t('contractReports.profitability.table.marginPct', { defaultValue: 'Margin %' }),
       dataIndex: 'marginPct',
+      kind: 'status',
+      keep: 3,
       render: (value: number | null) => (
         <Badge variant={ratioBadgeVariant(value)}>{formatPercent(value)}</Badge>
       ),
@@ -279,11 +259,15 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.profitability.table.hours', { defaultValue: 'Hours' }),
       dataIndex: 'totalMinutes',
+      kind: 'number',
+      keep: 6,
       render: (value: number) => formatHours(value),
     },
     {
       title: t('contractReports.profitability.table.ehr', { defaultValue: 'EHR' }),
       dataIndex: 'effectiveHourlyRate',
+      kind: 'number',
+      keep: 7,
       render: (value: number | null) => formatRate(value),
     },
   ];
@@ -291,13 +275,14 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
   const clientColumns: ColumnDefinition<ClientProfitabilityRow>[] = metricColumns<ClientProfitabilityRow>({
     title: t('contractReports.profitability.table.client', { defaultValue: 'Client' }),
     dataIndex: 'clientName',
+    kind: 'name',
     render: (value: string, record: ClientProfitabilityRow) => (
       <div className="flex items-center gap-2">
         <span className="font-medium">{value}</span>
         {hasWarnings(record) && (
           <span
             className="inline-flex"
-            title={warningItems(record, t).join(t('contractReports.profitability.formats.listSeparator', { defaultValue: ', ' }))}
+            title={warningItems(record, t, locale).join(t('contractReports.profitability.formats.listSeparator', { defaultValue: ', ' }))}
           >
             <AlertCircle className="h-4 w-4 text-amber-600" aria-hidden="true" />
           </span>
@@ -309,6 +294,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
   const agreementColumns: ColumnDefinition<AgreementProfitabilityRow>[] = metricColumns<AgreementProfitabilityRow>({
     title: t('contractReports.profitability.table.agreement', { defaultValue: 'Agreement' }),
     dataIndex: 'contractName',
+    kind: 'name',
     render: (_value: string, record: AgreementProfitabilityRow) => (
       <div className="flex items-center gap-2">
         <Button
@@ -350,6 +336,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
   const ticketColumns: ColumnDefinition<TicketProfitabilityRow>[] = metricColumns<TicketProfitabilityRow>({
     title: t('contractReports.profitability.table.ticket', { defaultValue: 'Ticket' }),
     dataIndex: 'title',
+    kind: 'name',
     render: (_value: string | null, record: TicketProfitabilityRow) => (
       <div className="flex flex-col">
         <span className="font-medium">{ticketLabel(record, t)}</span>
@@ -368,6 +355,8 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.profitability.table.attribution', { defaultValue: 'Attribution' }),
       dataIndex: 'attribution',
+      kind: 'status',
+      keep: 8,
       render: (value: TicketProfitabilityRow['attribution'], record: TicketProfitabilityRow) => (
         <div className="flex items-center gap-2">
           <Badge variant={value === 'exact' ? 'success' : value === 'allocated' ? 'warning' : 'secondary'}>
@@ -395,12 +384,12 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
     },
     {
       key: 'laborCost',
-      header: t('contractReports.profitability.table.laborCost', { defaultValue: 'Labor Cost' }),
+      header: t('contractReports.profitability.table.laborCost', { defaultValue: 'Labor cost' }),
       render: (row) => formatCents(row.laborCost),
     },
     {
       key: 'materialCost',
-      header: t('contractReports.profitability.table.materialCost', { defaultValue: 'Material Cost' }),
+      header: t('contractReports.profitability.table.materialCost', { defaultValue: 'Material cost' }),
       render: (row) => formatCents(row.materialCost),
     },
     {
@@ -497,7 +486,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
     !selectedAgreementKey || ticket.clientContractId === selectedAgreementKey
   ));
 
-  const summaryWarnings = summary ? warningItems(summary, t) : [];
+  const summaryWarnings = summary ? warningItems(summary, t, locale) : [];
 
   const expandedAgreementRows = agreements.filter(
     (agreement) => expandedAgreements.has(agreement.clientContractId ?? agreement.rowType)
@@ -543,7 +532,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
       <Alert variant="destructive" id="profitability-error-alert">
         <AlertDescription>
           <p className="font-semibold mb-1">
-            {t('contractReports.profitability.errors.title', { defaultValue: 'Error Loading Profitability' })}
+            {t('contractReports.profitability.errors.title', { defaultValue: 'Error loading profitability' })}
           </p>
           <p>{error}</p>
         </AlertDescription>
@@ -567,7 +556,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
         <div>
           <div className="flex items-center gap-2">
             <h3 className="text-lg font-semibold">
-              {t('contractReports.sections.profitability.title', { defaultValue: 'Profitability Report' })}
+              {t('contractReports.sections.profitability.title', { defaultValue: 'Profitability report' })}
             </h3>
             <span
               title={t('contractReports.profitability.timingTooltip', {
@@ -588,11 +577,11 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
         {hosted ? null : (
         <form className="flex flex-wrap items-end gap-2" onSubmit={applyDateRange}>
           <div className="space-y-1">
-            <Label htmlFor="profitability-start-date">{t('contractReports.profitability.filters.startDate', { defaultValue: 'Start Date' })}</Label>
+            <Label htmlFor="profitability-start-date">{t('contractReports.profitability.filters.startDate', { defaultValue: 'Start date' })}</Label>
             <DatePicker
               id="profitability-start-date"
-              label={t('contractReports.profitability.filters.startDate', { defaultValue: 'Start Date' })}
-              placeholder={t('contractReports.profitability.filters.startDate', { defaultValue: 'Start Date' })}
+              label={t('contractReports.profitability.filters.startDate', { defaultValue: 'Start date' })}
+              placeholder={t('contractReports.profitability.filters.startDate', { defaultValue: 'Start date' })}
               clearable
               className="w-full"
               value={dateFromString(draftRange.startDate)}
@@ -600,11 +589,11 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
             />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="profitability-end-date">{t('contractReports.profitability.filters.endDate', { defaultValue: 'End Date' })}</Label>
+            <Label htmlFor="profitability-end-date">{t('contractReports.profitability.filters.endDate', { defaultValue: 'End date' })}</Label>
             <DatePicker
               id="profitability-end-date"
-              label={t('contractReports.profitability.filters.endDate', { defaultValue: 'End Date' })}
-              placeholder={t('contractReports.profitability.filters.endDate', { defaultValue: 'End Date' })}
+              label={t('contractReports.profitability.filters.endDate', { defaultValue: 'End date' })}
+              placeholder={t('contractReports.profitability.filters.endDate', { defaultValue: 'End date' })}
               clearable
               className="w-full"
               value={dateFromString(draftRange.endDate)}
@@ -631,7 +620,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
             <Button id="profitability-settings-link" asChild size="sm" variant="secondary">
               <Link href="/msp/settings?tab=billing&section=cost-rates">
                 <Settings className="h-4 w-4" aria-hidden="true" />
-                {t('contractReports.profitability.actions.configureCostRates', { defaultValue: 'Configure Cost Rates' })}
+                {t('contractReports.profitability.actions.configureCostRates', { defaultValue: 'Configure cost rates' })}
               </Link>
             </Button>
           </AlertDescription>
@@ -653,11 +642,11 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-6 gap-3">
           {[
             [t('contractReports.profitability.summary.revenue', { defaultValue: 'Revenue' }), formatCents(summary.revenue)],
-            [t('contractReports.profitability.summary.laborCost', { defaultValue: 'Labor Cost' }), formatCents(summary.laborCost)],
-            [t('contractReports.profitability.summary.materialCost', { defaultValue: 'Material Cost' }), formatCents(summary.materialCost)],
+            [t('contractReports.profitability.summary.laborCost', { defaultValue: 'Labor cost' }), formatCents(summary.laborCost)],
+            [t('contractReports.profitability.summary.materialCost', { defaultValue: 'Material cost' }), formatCents(summary.materialCost)],
             [t('contractReports.profitability.summary.margin', { defaultValue: 'Margin' }), formatCents(summary.margin)],
             [t('contractReports.profitability.summary.marginPct', { defaultValue: 'Margin %' }), formatPercent(summary.marginPct)],
-            [t('contractReports.profitability.summary.ehr', { defaultValue: 'Effective Hourly Rate' }), formatRate(summary.effectiveHourlyRate)],
+            [t('contractReports.profitability.summary.ehr', { defaultValue: 'Effective hourly rate' }), formatRate(summary.effectiveHourlyRate)],
           ].map(([label, value]) => (
             <Card key={label} className="p-4">
               <p className="text-xs text-muted-foreground">{label}</p>
@@ -684,7 +673,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
               onClick={() => setSelectedClient(null)}
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              {t('contractReports.profitability.actions.clearClient', { defaultValue: 'All Clients' })}
+              {t('contractReports.profitability.actions.clearClient', { defaultValue: 'All clients' })}
             </Button>
           )}
         </div>
@@ -732,7 +721,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
                 onClick={() => setSelectedAgreement(null)}
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                {t('contractReports.profitability.actions.clearAgreement', { defaultValue: 'All Agreements' })}
+                {t('contractReports.profitability.actions.clearAgreement', { defaultValue: 'All agreements' })}
               </Button>
             )}
           </div>
@@ -831,7 +820,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
 
       <div className="app-print-root app-print-only" id="profitability-report-print">
         <PrintableDetailHeader
-          title={t('contractReports.sections.profitability.title', { defaultValue: 'Profitability Report' })}
+          title={t('contractReports.sections.profitability.title', { defaultValue: 'Profitability report' })}
           subtitle={printDateRange}
           fields={[
             {
@@ -857,11 +846,11 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
           <PrintableSummary
             metrics={[
               { label: t('contractReports.profitability.summary.revenue', { defaultValue: 'Revenue' }), value: formatCents(summary.revenue) },
-              { label: t('contractReports.profitability.summary.laborCost', { defaultValue: 'Labor Cost' }), value: formatCents(summary.laborCost) },
-              { label: t('contractReports.profitability.summary.materialCost', { defaultValue: 'Material Cost' }), value: formatCents(summary.materialCost) },
+              { label: t('contractReports.profitability.summary.laborCost', { defaultValue: 'Labor cost' }), value: formatCents(summary.laborCost) },
+              { label: t('contractReports.profitability.summary.materialCost', { defaultValue: 'Material cost' }), value: formatCents(summary.materialCost) },
               { label: t('contractReports.profitability.summary.margin', { defaultValue: 'Margin' }), value: formatCents(summary.margin) },
               { label: t('contractReports.profitability.summary.marginPct', { defaultValue: 'Margin %' }), value: formatPercent(summary.marginPct) },
-              { label: t('contractReports.profitability.summary.ehr', { defaultValue: 'Effective Hourly Rate' }), value: formatRate(summary.effectiveHourlyRate) },
+              { label: t('contractReports.profitability.summary.ehr', { defaultValue: 'Effective hourly rate' }), value: formatRate(summary.effectiveHourlyRate) },
             ]}
           />
         )}
@@ -941,59 +930,5 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
     </div>
   );
 };
-
-/** Summary, per-client and per-agreement margin for the loaded range. Money in major units. */
-export function buildProfitabilityCsv(
-  data: {
-    summary: ProfitabilitySummary;
-    clients: ClientProfitabilityRow[];
-    agreements: AgreementProfitabilityRow[];
-    tickets: TicketProfitabilityRow[];
-  },
-  range: DateRange,
-  t: Translator,
-): CsvDocument {
-  const metricHeaders = [
-    t('reportsPage.table.revenue', { defaultValue: 'Revenue' }),
-    t('reportsPage.table.laborCost', { defaultValue: 'Labor cost' }),
-    t('reportsPage.table.materialCost', { defaultValue: 'Material cost' }),
-    t('reportsPage.table.margin', { defaultValue: 'Margin' }),
-    t('reportsPage.table.marginPercent', { defaultValue: 'Margin %' }),
-    t('reportsPage.table.hours', { defaultValue: 'Hours' }),
-  ];
-  const metrics = (row: ProfitabilityMetricFields) => [
-    row.revenue / 100,
-    row.laborCost / 100,
-    row.materialCost / 100,
-    row.margin / 100,
-    row.marginPct ?? '',
-    Math.round((row.totalMinutes / 60) * 10) / 10,
-  ];
-
-  return {
-    filename: csvFilename(['profitability', range.startDate, range.endDate]),
-    sections: [
-      {
-        title: t('reportsPage.reportCatalog.profitability.title', { defaultValue: 'Profitability' }),
-        headers: [t('reportsPage.table.scope', { defaultValue: 'Scope' }), ...metricHeaders],
-        rows: [[t('reportsPage.table.total', { defaultValue: 'Total' }), ...metrics(data.summary)]],
-      },
-      {
-        title: t('reportsPage.sections.profitabilityByClient', { defaultValue: 'Profitability by client' }),
-        headers: [t('reportsPage.table.client', { defaultValue: 'Client' }), ...metricHeaders],
-        rows: data.clients.map((row) => [row.clientName, ...metrics(row)]),
-      },
-      {
-        title: t('reportsPage.sections.profitabilityByAgreement', { defaultValue: 'Profitability by agreement' }),
-        headers: [
-          t('reportsPage.table.client', { defaultValue: 'Client' }),
-          t('reportsPage.table.contract', { defaultValue: 'Contract' }),
-          ...metricHeaders,
-        ],
-        rows: data.agreements.map((row) => [row.clientName, row.contractName, ...metrics(row)]),
-      },
-    ],
-  };
-}
 
 export default ProfitabilityReport;

@@ -5,7 +5,6 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Label } from '@alga-psa/ui/components/Label';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { ClientNameCell } from '@alga-psa/ui/components/ClientNameCell';
@@ -13,6 +12,14 @@ import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { AsyncSearchableSelect, type SelectOption } from '@alga-psa/ui/components/AsyncSearchableSelect';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageActions,
+  ListPageHeading,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { PackageOpen } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
@@ -32,6 +39,9 @@ import {
 } from '../actions';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { UnitHistoryDialog, type UnitDetail } from './UnitHistoryDialog';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { toggleFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 const isReturnedActionError = (value: unknown) => isActionMessageError(value) || isActionPermissionError(value);
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -94,8 +104,6 @@ export function LoanersManager({
   const [rows, setRows] = useState<LoanerOutRow[]>(initialLoaners || []);
   const [locations, setLocations] = useState<IStockLocation[]>([]);
   const [loading, setLoading] = useState(false);
-  const [query, setQuery] = useState('');
-  const [overdueOnly, setOverdueOnly] = useState(false);
 
   // Loan out dialog
   const [loanOpen, setLoanOpen] = useState(false);
@@ -203,17 +211,19 @@ export function LoanersManager({
     [rows],
   );
 
-  const visibleRows = useMemo(() => {
-    const term = query.trim().toLowerCase();
-    return rows.filter((r) => {
-      if (overdueOnly && dueStatus(r.loan_due_at).state !== 'overdue') return false;
-      if (!term) return true;
-      return [r.serial_number, r.mac_address, r.client_name, r.contact_name, r.service_name, r.sku]
+  const list = useListController({
+    id: 'loaners',
+    search: { placeholder: t('loaners.searchPlaceholder', 'Search serial, MAC, client, contact, or product') },
+    filters: [toggleFilter({ key: 'overdue', name: t('loaners.filter.overdue', 'Overdue only') })],
+    rows,
+    match: (r, { search, values }) => {
+      if (values.overdue && dueStatus(r.loan_due_at).state !== 'overdue') return false;
+      const term = search.trim().toLowerCase();
+      return !term || [r.serial_number, r.mac_address, r.client_name, r.contact_name, r.service_name, r.sku]
         .some((v) => (v || '').toLowerCase().includes(term));
-    });
-  }, [rows, query, overdueOnly]);
-
-  const isFiltered = query.trim() !== '' || overdueOnly;
+    },
+  });
+  const visibleRows = list.rows;
   const returnDialogOpen = returnUnit !== null;
   const extendDialogOpen = extendUnit !== null;
 
@@ -380,6 +390,8 @@ export function LoanersManager({
     {
       title: t('loaners.columns.serial', 'Serial'),
       dataIndex: 'serial_number',
+      // The serial and the SKU name the row together: wider than an identifier gets.
+      kind: 'name',
       render: (_: any, rec: LoanerOutRow) => (
         <div className="leading-tight">
           <div>
@@ -393,21 +405,29 @@ export function LoanersManager({
     {
       title: t('loaners.columns.product', 'Product'),
       dataIndex: 'service_name',
+      kind: 'text',
+      keep: 3,
       render: (v: any) => (v ? <span>{v}</span> : emptyCell),
     },
     {
       title: t('loaners.columns.client', 'Client'),
       dataIndex: 'client_name',
+      kind: 'person',
+      keep: 1,
       render: (_: any, rec: LoanerOutRow) => <ClientNameCell clientId={rec.client_id} clientName={rec.client_name} />,
     },
     {
       title: t('loaners.columns.contact', 'Contact'),
       dataIndex: 'contact_name',
+      kind: 'person',
+      keep: 5,
       render: (_: any, rec: LoanerOutRow) => (rec.contact_name ? <span>{rec.contact_name}</span> : emptyCell),
     },
     {
       title: t('loaners.columns.loaned', 'Loaned'),
       dataIndex: 'loaned_at',
+      kind: 'date',
+      keep: 4,
       render: (_: any, rec: LoanerOutRow) => {
         const date = fmtDate(rec.loaned_at);
         if (!date) return emptyCell;
@@ -426,6 +446,8 @@ export function LoanersManager({
     {
       title: t('loaners.columns.due', 'Due'),
       dataIndex: 'loan_due_at',
+      kind: 'date',
+      keep: 2,
       render: (_: any, rec: LoanerOutRow) => {
         const status = dueStatus(rec.loan_due_at);
         if (status.state === 'nodate' || status.state === 'invalid') {
@@ -458,7 +480,10 @@ export function LoanersManager({
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'unit_id',
-      width: '260px',
+      kind: 'actions',
+      keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '360px',
       headerClassName: 'text-right',
       sortable: false,
       render: (_: any, rec: LoanerOutRow) => (
@@ -484,89 +509,70 @@ export function LoanersManager({
   ];
 
   return (
-    <div className="p-6 space-y-4" id="loaners-page">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">{t('loaners.title', 'Loaners')}</h1>
-          <p className="text-sm text-gray-500 mt-0.5">
+    <ListPage edge="shell" id="loaners-page">
+      <ListPageHeading
+        title={t('loaners.title', 'Loaners')}
+        summary={
+          <>
             {t('loaners.summary.out', '{{n}} out', { n: rows.length })}
             {overdueCount > 0 && (
               <span className="text-red-600">
                 {t('loaners.summary.overdueSuffix', ' · {{n}} overdue', { n: overdueCount })}
               </span>
             )}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button id="loaners-refresh-button" variant="outline" onClick={reload} disabled={loading}>
-            {t('common.refresh', 'Refresh')}
-          </Button>
-          <Button id="loaners-add-button" onClick={openLoan}>
-            {t('loaners.loanOut', 'Loan out')}
-          </Button>
-        </div>
-      </div>
-
-      <div className="flex items-end gap-2">
-        <div>
-          <CustomSelect
-            id="loaners-overdue-filter"
-            label={t('loaners.filter.label', 'Show')}
-            options={[
-              { value: 'all', label: t('loaners.filter.all', 'All loaners') },
-              { value: 'overdue', label: t('loaners.filter.overdue', 'Overdue only') },
-            ]}
-            value={overdueOnly ? 'overdue' : 'all'}
-            onValueChange={(v) => setOverdueOnly(v === 'overdue')}
-          />
-        </div>
-        <div className="flex-1">
-          <SearchInput
-            id="loaners-search-input"
-            className="w-full"
-            value={query}
-            loading={loading}
-            onChange={(e) => setQuery(e.target.value)}
-            onClear={() => setQuery('')}
-            placeholder={t('loaners.searchPlaceholder', 'Search serial, MAC, client, contact, or product')}
-          />
-        </div>
-      </div>
-
-      {!loading && visibleRows.length === 0 ? (
-        isFiltered ? (
-          <EmptyState
-            icon={<PackageOpen size={20} />}
-            title={t('loaners.empty.noMatchTitle', 'No loaners match')}
-            description={t('loaners.empty.noMatchDescription', 'Clear the search and filter to see everything on loan.')}
-            action={
-              <Button
-                id="loaners-empty-clear"
-                variant="link"
-                onClick={() => {
-                  setQuery('');
-                  setOverdueOnly(false);
-                }}
-              >
-                {t('loaners.empty.clearFilters', 'Clear filters')}
-              </Button>
-            }
-          />
-        ) : (
-          <EmptyState
-            icon={<PackageOpen size={20} />}
-            title={t('loaners.empty.noLoansTitle', 'Nothing out on loan')}
-            description={t('loaners.empty.noLoansDescription', 'Units you loan to clients appear here until they come back.')}
-            action={
-              <Button id="loaners-empty-add" variant="link" onClick={openLoan}>
+          </>
+        }
+        actions={
+          <ListPageActions
+            id="loaners"
+            secondary={[{ id: 'loaners-refresh-button', label: t('common.refresh', 'Refresh'), onSelect: reload, disabled: loading }]}
+            primary={
+              <Button id="loaners-add-button" onClick={openLoan}>
                 {t('loaners.loanOut', 'Loan out')}
               </Button>
             }
           />
-        )
-      ) : (
-        <DataTable id="loaners-table" data={visibleRows} columns={columns} />
-      )}
+        }
+      />
+
+      <ListCard>
+        <ListToolbarSurface>
+          <ListFilterToolbar controller={list} />
+        </ListToolbarSurface>
+        <ListCardBody>
+          {!loading && visibleRows.length === 0 ? (
+            list.isFiltered ? (
+              <EmptyState
+                icon={<PackageOpen size={20} />}
+                title={t('loaners.empty.noMatchTitle', 'No loaners match')}
+                description={t('loaners.empty.noMatchDescription', 'Clear the search and filter to see everything on loan.')}
+                action={
+                  <Button
+                    id="loaners-empty-clear"
+                    variant="link"
+                    onClick={list.reset}
+                  >
+                    {t('loaners.empty.clearFilters', 'Clear filters')}
+                  </Button>
+                }
+              />
+            ) : (
+              <EmptyState
+                icon={<PackageOpen size={20} />}
+                title={t('loaners.empty.noLoansTitle', 'Nothing out on loan')}
+                description={t('loaners.empty.noLoansDescription', 'Units you loan to clients appear here until they come back.')}
+                action={
+                  <Button id="loaners-empty-add" variant="link" onClick={openLoan}>
+                    {t('loaners.loanOut', 'Loan out')}
+                  </Button>
+                }
+              />
+            )
+          ) : (
+            <DataTable id="loaners-table" data={visibleRows} columns={columns} {...list.paging} />
+          )}
+        </ListCardBody>
+      </ListCard>
 
       {/* Loan out */}
       <Dialog isOpen={loanOpen} onClose={() => setLoanOpen(false)} title={t('loaners.loanDialogTitle', 'Loan out a unit')} id="loaner-loan-dialog">
@@ -723,6 +729,6 @@ export function LoanersManager({
       </Dialog>
 
       <UnitHistoryDialog detail={historyDetail} onClose={() => setHistoryDetail(null)} locations={locations} />
-    </div>
+    </ListPage>
   );
 }

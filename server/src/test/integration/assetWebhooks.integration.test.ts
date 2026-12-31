@@ -785,6 +785,33 @@ describe('T051 / F108 / F109 / F110 — asset & checkout outbound webhooks (real
     });
   });
 
+  it('sends only ids to an ids_only row while a full row on the same event is unchanged', async () => {
+    const secret = 'ids-only-secret';
+    for (const [name, payloadMode] of [['ids', 'ids_only'], ['full', 'full']] as const) {
+      await webhookModel.insert({
+        tenant: fx.tenantId,
+        name,
+        url: `${sinkBaseUrl}/hooks/${name}`,
+        eventTypes: ['asset.created'],
+        signingSecret: secret,
+        verifySsl: false,
+        payloadMode,
+        createdByUserId: fx.userId,
+      });
+    }
+
+    const created: any = await createAsset(baseAsset(fx.clientA, { name: 'Ids Only Laptop' }) as any);
+    expect(assetActionErrorFrom(created)).toBeNull();
+    const reqs = await drain(2);
+
+    expect(reqs).toHaveLength(2);
+    reqs.forEach((req) => expectSignedWith(req, secret));
+    const ids = reqs.find((r) => r.body.data.name === undefined);
+    const full = reqs.find((r) => r.body.data.name !== undefined);
+    expect(ids.body.data).toEqual({ asset_id: created.asset_id, client_id: fx.clientA });
+    expect(full.body.data).toMatchObject({ asset_id: created.asset_id, name: 'Ids Only Laptop' });
+  });
+
   it('keeps legacy asset.* rows non-delivering until an admin re-saves event_types, while unregistered asset.* stays inert (F110)', async () => {
     const secret = 'sec-legacy-safety';
     const created = await webhookModel.insert({

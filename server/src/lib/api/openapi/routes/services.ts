@@ -40,6 +40,8 @@ export function registerServiceRoutes(
       unit_code: zOpenApi.string().nullable().optional(),
       category_id: zOpenApi.string().guid().nullable().optional(),
       tax_rate_id: zOpenApi.string().guid().nullable().optional(),
+      provider_tax_code: zOpenApi.string().nullable().optional()
+        .describe('Tax provider code for this service. Set it with PUT /api/v1/services/{id}/provider-tax-code.'),
       description: zOpenApi.string().nullable().optional(),
       item_kind: zOpenApi.enum(['service', 'product']).optional(),
       is_active: zOpenApi.boolean().optional(),
@@ -253,7 +255,7 @@ export function registerServiceRoutes(
     method: 'delete',
     path: '/api/v1/services/{id}',
     summary: 'Delete service',
-    description: 'Deletes a service catalog entry by UUID.',
+    description: 'Deletes a service catalog entry by UUID and removes its external mappings. Returns a conflict with dependency blockers when the entry is in use.',
     tags,
     security: [{ ApiKeyAuth: [] }],
     request: {
@@ -274,6 +276,10 @@ export function registerServiceRoutes(
       },
       404: {
         description: 'Service not found.',
+        schema: deps.ErrorResponse,
+      },
+      409: {
+        description: 'Deletion is blocked by dependencies listed in error.details.dependencies.',
         schema: deps.ErrorResponse,
       },
     },

@@ -1,5 +1,8 @@
 'use server';
 
+import { resolveAssetHolderDisplays } from '../lib/assetHolderDisplay';
+import { resolveAssetListOpenCheckouts } from '../lib/assetListOpenCheckouts';
+import { resolveCheckoutTimezone } from '@alga-psa/shared/models/checkoutTimezone';
 import { tenantScopedTable, resolveValidatedAssetLocation, resolveValidatedAssetContact, assertValidAssetStatus, trimToNull, resolveValidatedAssetVendor, resolveTenantDefaultCurrency, applyPurchaseCostCurrency, getExtensionData, encodeExtensionJsonArrays, upsertExtensionData, nullableNumber, formatAssetForOutput, createAssetInTransaction as createAssetCore, getAssetWithExtensions, type AssetExtensionType, type AssetLocationRow, type AssetAuthUser } from '../lib/assetCreateCore';
 
 import { assertAssetCreateAllowed } from '../lib/assetCreateAuthorization';
@@ -1495,9 +1498,6 @@ export async function deleteAssetRecord(
             await tenantScopedTable(trx as Knex.Transaction, 'ticket_entity_links', tenantId)
                 .where({ entity_type: 'asset', entity_id: asset_id })
                 .delete();
-            await tenantScopedTable(trx as Knex.Transaction, 'tenant_external_entity_mappings', tenantId)
-                .where({ alga_entity_type: 'asset', alga_entity_id: asset_id })
-                .delete();
             await tenantScopedTable(trx as Knex.Transaction, 'external_entity_mappings', tenantId)
                 .where({ asset_id })
                 .delete();
@@ -1920,7 +1920,11 @@ export const listAssets = withAuth(async (user, { tenant }, params: AssetQueryPa
 
             // Type counts remain a facet over every filter except the selected type.
             const facetQuery = joinAssetListRelations(trx, tenant);
-            applyAssetListFilters(facetQuery, { trx, tenant, params: validatedParams, exclude: 'asset_type' });
+            // S36: the overdue filter needs the tenant timezone; resolved only when it is asked for.
+            const checkoutTimezone = validatedParams.checkout_overdue
+                ? await resolveCheckoutTimezone(trx, tenant)
+                : undefined;
+            applyAssetListFilters(facetQuery, { trx, tenant, params: validatedParams, exclude: 'asset_type', checkoutTimezone });
             const baseContext = await createAssetReadAuthorizationContext(trx, tenant, user as AssetAuthUser);
             // Use one rule snapshot for both the page and its facet.
             const assetReadRules = await resolveBundleNarrowingRulesForEvaluation(trx, {
@@ -2029,6 +2033,17 @@ export const listAssets = withAuth(async (user, { tenant }, params: AssetQueryPa
             ),
         ]);
 
+        // S37 / F025: the client Assets tab renders the holder chip, so the page's holder
+        // names are resolved in one batch (names only for readable asset holders).
+        const holderDisplays = await resolveAssetHolderDisplays(trx, tenant, user as AssetAuthUser, pageAssets);
+
+        // S36 / F022: the page's open checkouts (due date, overdue, acceptance, and the id bulk Check in needs).
+        const openCheckouts = await resolveAssetListOpenCheckouts(
+            trx,
+            tenant,
+            pageAssets.map((asset) => asset.asset_id),
+        );
+
         // Logos only for the distinct clients on this page (one batched lookup).
         const pageClientIds = Array.from(new Set(
             pageAssets.map((asset) => asset.client_id).filter(Boolean)
@@ -2052,6 +2067,9 @@ export const listAssets = withAuth(async (user, { tenant }, params: AssetQueryPa
                         client_logo_url: clientLogoUrls.get(asset.client_id) ?? null,
                     },
                     group: groupSummaries.get(asset.asset_id) ?? null,
+                    holder_name: holderDisplays.get(asset.asset_id)?.holder_name ?? null,
+                    holder_client_id: holderDisplays.get(asset.asset_id)?.holder_client_id ?? null,
+                    open_checkout: openCheckouts.get(asset.asset_id) ?? null,
                     import_sources: importSourcesByAssetId.get(asset.asset_id) ?? [],
                     relationships: [],  // Initialize empty array for relationships
                     ...(extensionData ? {
@@ -3416,7 +3434,24 @@ export const createAssetAssociation = withAuth(async (user, { tenant }, data: Cr
         const validatedData = validateData(createAssetAssociationSchema, data);
 
         return await persistAssetAssociation(knex, tenant, user, validatedData, async (trx) => {
-            await createAuthorizedAssetContextForUser(trx, tenant, user as AssetAuthUser, validatedData.asset_id, 'update');
+            const { context, asset } = await createAuthorizedAssetContextForUser(trx, tenant, user as AssetAuthUser, validatedData.asset_id, 'update');
+            if (validatedData.entity_type === 'ticket') {
+                // The same rule as every other ticket asset link: an internal user, record-level read of the asset
+                // (unreadable answers 'Asset not found') and the asset's client equal to the ticket's client.
+                if (user.user_type !== 'internal') {
+                    throw new Error('Permission denied: Cannot create asset associations');
+                }
+                await assertAssetReadAllowedById(trx, tenant, context, validatedData.asset_id);
+                const ticket = await tenantScopedTable(trx, 'tickets', tenant)
+                    .where({ ticket_id: validatedData.entity_id })
+                    .first('client_id');
+                if (!ticket) {
+                    throw new Error('Ticket not found');
+                }
+                if (!ticket.client_id || !asset.client_id || ticket.client_id !== asset.client_id) {
+                    throw new Error('Asset does not belong to the ticket\'s client');
+                }
+            }
         });
     } catch (error) {
         console.error('Error creating asset association:', error);
