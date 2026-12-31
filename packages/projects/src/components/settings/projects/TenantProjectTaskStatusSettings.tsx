@@ -693,7 +693,7 @@ export function TenantProjectTaskStatusSettings() {
                     {Object.entries(iconCategories).map(([category, icons]) => (
                       <div key={category}>
                         <p className="text-xs font-semibold text-gray-600 mb-head">{t(`settings.statuses.icon_categories.${category}`, category)}</p>
-                        <div className="grid grid-cols-9 gap-1">
+                        <div className="flex flex-wrap gap-label">
                           {icons.map((iconName) => {
                             const IconComponent = getProjectStatusIconComponent(iconName);
                             if (!IconComponent) return null;
@@ -707,9 +707,8 @@ export function TenantProjectTaskStatusSettings() {
                                   setShowIconPicker(false);
                                 }}
                                 variant="ghost"
-                                size="icon"
                                 className={`
-                                  w-control h-control rounded border
+                                  rounded border
                                   hover:border-primary-500 hover:bg-primary-50
                                   ${isSelected ? 'border-primary-500 bg-primary-50' : 'border-gray-200 bg-white'}
                                 `}

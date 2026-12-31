@@ -470,7 +470,6 @@ export function ContractDialog({
                 placeholder={t('contractDialog.form.descriptionPlaceholder', {
                   defaultValue: 'Add any additional notes about this contract...',
                 })}
-                className="min-h-[80px]"
               />
             </FormField>
           </FormSection>

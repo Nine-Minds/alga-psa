@@ -1379,7 +1379,7 @@ const ServiceCatalogManager: React.FC = () => {
                         type="button"
                         variant="ghost"
                         size="sm"
-                        className="text-destructive hover:text-destructive hover:bg-destructive/10 px-2"
+                        className="text-destructive hover:text-destructive hover:bg-destructive/10"
                         onClick={() => {
                           const newPrices = editingPrices.filter((_, i) => i !== index);
                           setEditingPrices(newPrices);
