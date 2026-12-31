@@ -314,6 +314,8 @@ async function mount(options: {
       if (fault === 'conflict') return route.fulfill({ json: fixtureError('submissionConflict') });
       if (fault === 'timeout') return route.abort();
       const submission = input as AdjustmentSubmission;
+      if (!modes.includes(submission.mode)) return route.fulfill({ json: fixtureError('permissionDenied') });
+      if (blockCash && submission.cash) return route.fulfill({ json: fixtureError('refundsDisabled') });
       if (fault === 'late-original') {
         const original = calls.find(call => call.action === 'submit')!.input as AdjustmentSubmission;
         accept(original);
@@ -355,7 +357,13 @@ async function mount(options: {
       const mismatch = submissionKey === 'mismatch-invoice' || (submissionKey === 'mismatch-payment' && transactionReference);
       const current = mismatch ? { ...acceptedSubmissions[0], adjustmentId: 'mismatched-receipt' }
         : acceptedSubmissions.find(item => item.submissionKey === submissionKey);
-      if (!current) return route.fulfill({ json: { kind: 'rejected', code: 'permission_denied' } });
+      // The write rules require every leg permission. Receipt reads need any
+      // applicable leg permission and are independent of cash capability.
+      const canReadCash = modes.includes('refund') || modes.includes('repayment') || modes.includes('split');
+      const canReadCredit = modes.includes('credit') || modes.includes('split');
+      if (!current || !(current.cash > 0 && canReadCash || current.futureCredit > 0 && canReadCredit)) {
+        return route.fulfill({ json: { kind: 'rejected', code: 'permission_denied' } });
+      }
       const transactionId = current.source.allocationId === 'allocation-other' ? 'txn-other'
         : current.source.allocationId === 'allocation-unmasked' ? 'txn-unmasked' : 'txn-500';
       if (!mismatch && transactionReference && transactionId !== transactionReference) {
@@ -409,6 +417,8 @@ async function mount(options: {
     closeAdmission() { admission = 'closed'; },
     denyDiscovery() { admission = 'denied'; },
     restrictToCredit() { modes = ['credit']; },
+    restoreRefundPermission() { modes = ['refund', 'repayment', 'credit', 'split']; },
+    disableCashRefunds() { blockCash = true; },
     disableCashMethod() { unsupportedMethod = true; },
     setRemaining(value: number) { remaining = value; },
     reserveEligibility() {
@@ -637,6 +647,57 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
     } finally { await fixture.close(); }
   });
 
+  it.each(['permission', 'cash capability'] as const)(
+    'refreshes eligibility after confirmation rejects a change in %s',
+    async restriction => {
+      const fixture = await mount({ surface });
+      const { page, calls, acceptedSubmissions } = fixture;
+      try {
+        const dialog = await open(page);
+        await fillCustom(page, 'refund', 100);
+        await dialog.getByRole('button', { name: 'Preview adjustment' }).click();
+        const confirm = dialog.getByRole('button', { name: 'Confirm adjustment', exact: true });
+        await browserExpect(confirm).toBeEnabled();
+        if (restriction === 'permission') fixture.restrictToCredit();
+        else fixture.disableCashRefunds();
+
+        const discoveryCount = calls.filter(call => call.action === surface).length;
+        const release = fixture.holdDiscovery();
+        const retry = dialog.getByRole('button', { name: 'Retry same submission' });
+        try {
+          await confirm.click();
+          await browserExpect(dialog.getByText('Checking payment eligibility…')).toBeVisible();
+          await browserExpect(retry).toHaveCount(0);
+          await browserExpect(confirm).toHaveCount(0);
+        } finally {
+          release();
+        }
+        await browserExpect(dialog.getByRole('alert')).toContainText(restriction === 'permission'
+          ? 'Ask a billing administrator' : 'Enable refunds on the AlgaPay merchant connection');
+        await browserExpect(retry).toHaveCount(0);
+        expect(calls.filter(call => call.action === surface)).toHaveLength(discoveryCount + 1);
+        const [attempt] = calls.filter(call => call.action === 'submit');
+        const original = attempt.input as AdjustmentSubmission;
+        expect(calls.filter(call => call.action === 'read').at(-1)?.input)
+          .toMatchObject({ invoiceId: source.invoiceId, submissionKey: original.submissionKey });
+        expect(acceptedSubmissions).toHaveLength(0);
+
+        await dialog.getByRole('button', { name: 'Re-enter adjustment details' }).click();
+        await fillCustom(page, 'credit', 100);
+        await dialog.getByRole('button', { name: 'Preview adjustment' }).click();
+        await browserExpect(confirm).toBeEnabled();
+        expect(calls.filter(call => call.action === 'submit')).toEqual([attempt]);
+
+        await confirm.click();
+        await browserExpect(dialog.getByRole('status')).toContainText('Issue account credit · USD 100.00');
+        const submissions = calls.filter(call => call.action === 'submit');
+        expect(submissions).toHaveLength(2);
+        expect(submissions[1].input).toMatchObject({ mode: 'credit', submissionKey: original.submissionKey });
+        expect(acceptedSubmissions).toMatchObject([{ mode: 'credit', submissionKey: original.submissionKey }]);
+      } finally { await fixture.close(); }
+    },
+  );
+
   it('blocks a retry when eligibility changes while its receipt lookup is pending', async () => {
     const fixture = await mount({ surface, behavior: ['timeout'] });
     const { page, calls, acceptedSubmissions } = fixture;
@@ -666,12 +727,23 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
         expect(acceptedSubmissions).toHaveLength(0);
 
         const original = fixture.acceptFirstSubmission();
+        const deniedRead = page.waitForResponse(response => response.url().endsWith('/action/read'));
+        await refresh.click();
+        expect(await (await deniedRead).json()).toEqual({ kind: 'rejected', code: 'permission_denied' });
+        await browserExpect(refresh).toBeEnabled();
+        await browserExpect(dialog.getByRole('status').filter({ hasText: 'Pending fulfillment' })).toHaveCount(0);
+        await browserExpect(page.getByRole('button', { name: /^Adjustment receipt ·/ })).toHaveCount(0);
+        expect(calls.filter(call => call.action === 'submit')).toHaveLength(1);
+
+        fixture.restoreRefundPermission();
         await refresh.click();
         await browserExpect(dialog.getByRole('status')).toContainText('Pending fulfillment');
-        expect(calls.filter(call => call.action === 'read').at(-1)?.input).toEqual({
-          invoiceId: source.invoiceId, submissionKey: original.submissionKey,
-          ...(surface === 'collections' && { transactionReference: 'txn-500' }),
-        });
+        expect(calls.filter(call => call.action === 'read').slice(-2).map(call => call.input)).toEqual(
+          Array.from({ length: 2 }, () => ({
+            invoiceId: source.invoiceId, submissionKey: original.submissionKey,
+            ...(surface === 'collections' && { transactionReference: 'txn-500' }),
+          })),
+        );
         expect(calls.filter(call => call.action === 'submit')).toHaveLength(1);
         expect(acceptedSubmissions).toHaveLength(1);
       } finally { release(); }

@@ -460,7 +460,11 @@ function AdjustmentAllocation({
       }
       const errorKey = 'messageKey' in outcome.result ? outcome.result.messageKey : undefined;
       if (errorKey === 'msp/billing:payments.adjustments.submissionConflict') conflicted.current = true;
-      if (await checkReceipt(key, false, outcome.recovery) !== 'authorized' && !signal.aborted) setMessage(error);
+      if (await checkReceipt(key, false, outcome.recovery) === 'authorized' || signal.aborted) return;
+      // Revalidate the saved payload against current discovery without retiring
+      // its locator. A delayed acceptance can still be recovered under this key.
+      await admission.refresh(signal);
+      if (!signal.aborted) setMessage(error);
     } finally {
       inFlight.current = false;
       if (!signal?.aborted) setBusy(false);

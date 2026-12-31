@@ -1473,6 +1473,46 @@ describeDb('AlgaPay adjustment submission (T004, T008, T009)', () => {
     });
   });
 
+  it.each(['refund', 'repayment', 'credit', 'split'] as const)(
+    'reads a persisted %s receipt only with current permission for a leg',
+    async mode => {
+      const original = await request(quoteInput(fixture, mode));
+      const accepted = await submitAlgaPayAdjustmentAction(original);
+      if (!('kind' in accepted) || accepted.kind !== 'reserved') throw new Error('Expected an adjustment reservation');
+
+      const locator = {
+        invoiceId: fixture.source.invoiceId,
+        submissionKey: original.submissionKey,
+        transactionReference: fixture.transactionReference,
+      };
+      const read = () => readAlgaPayAdjustmentAction(locator);
+      const receipt = await read();
+      expect(receipt).toMatchObject({ kind: 'adjustment', mode, adjustmentId: accepted.adjustmentId });
+      const persisted = await rows();
+      expect(persisted.adjustments).toMatchObject([{ submission_key: original.submissionKey }]);
+
+      const scoped = tenantDb(db, fixture.tenant);
+      const roleId = user.roles[0].role_id;
+      const permissions = scoped.table('role_permissions').where({ role_id: roleId });
+      const [refund, credit] = await Promise.all([
+        scoped.table('permissions').where({ resource: 'algapay', action: 'refund', msp: true }).first('permission_id'),
+        scoped.table('permissions').where({ resource: 'credit', action: 'create', msp: true }).first('permission_id'),
+      ]);
+      const denied = { kind: 'rejected', code: 'permission_denied' };
+      await permissions.clone().where(refund).delete();
+      expect(await read()).toEqual(mode === 'credit' || mode === 'split' ? receipt : denied);
+
+      await permissions.clone().where(credit).delete();
+      expect(await read()).toEqual(denied);
+      await scoped.table('role_permissions').insert({ tenant: fixture.tenant, role_id: roleId, ...refund });
+      expect(await read()).toEqual(mode === 'credit' ? denied : receipt);
+
+      await scoped.table('role_permissions').insert({ tenant: fixture.tenant, role_id: roleId, ...credit });
+      expect(await read()).toEqual(receipt);
+      expect(await rows()).toEqual(persisted);
+    },
+  );
+
   it('rechecks current user rights after waiting for the invoice lock, including on replay', async () => {
     const original = await request();
     expect(await submitAlgaPayAdjustmentAction(original)).toMatchObject({ kind: 'reserved' });

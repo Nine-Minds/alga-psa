@@ -56,6 +56,7 @@ export const discoverAlgaPayInvoiceAdjustmentsAction = (input: unknown) => bridg
 export const discoverAlgaPayCollectionsAdjustmentsAction = (input: unknown) => bridge('collections', input);
 export const quoteAlgaPayAdjustmentAction = (input: unknown) => bridge('quote', input);
 export const submitAlgaPayAdjustmentAction = (input: unknown) => bridge('submit', input);
+// The routed receipt lookup checks the fixture's current leg permissions.
 export const readAlgaPayAdjustmentAction = (input: unknown) => bridge('read', input);
 export const refundAlgaPayPaymentAction = (input: unknown) => bridge('legacy', input);
 export const withdrawAlgaPayInvoiceDelegationAction = () => bridge('withdraw');
