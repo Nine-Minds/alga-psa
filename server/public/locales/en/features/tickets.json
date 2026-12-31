@@ -3613,7 +3613,8 @@
       "entries": {
         "all": "All entries",
         "activity": "Activity only",
-        "comments": "Comments only"
+        "comments": "Comments only",
+        "sla": "SLA only"
       },
       "entryType": "Type",
       "eventType": "Event",
@@ -3874,6 +3875,42 @@
       "reactFailed": "Could not update the reaction.",
       "deleteTitle": "Delete this message?",
       "deleteMessage": "The message and its files will be removed."
+    }
+  },
+  "slaHistory": {
+    "phase": {
+      "response": "Response SLA",
+      "resolution": "Resolution SLA",
+      "unknown": "SLA"
+    },
+    "field": {
+      "met": "Outcome",
+      "at": "Completed",
+      "dueAt": "Due"
+    },
+    "value": {
+      "none": "Not set",
+      "met": "Met",
+      "breached": "Breached"
+    },
+    "actor": {
+      "engine": "SLA monitoring",
+      "unknownUser": "A user"
+    },
+    "correction": {
+      "title": "{{actor}} corrected the {{phase}}",
+      "change": "{{field}}: {{from}} → {{to}}",
+      "reason": "Reason: {{reason}}"
+    },
+    "alert": {
+      "breach": "{{phase}} breach alert sent",
+      "warning": "{{phase}} warning sent at {{percent}}%",
+      "generic": "{{phase}} alert sent"
+    },
+    "outcome": {
+      "met": "{{phase}} recorded as met",
+      "breached": "{{phase}} recorded as breached",
+      "recorded": "{{phase}} outcome recorded"
     }
   }
 }
