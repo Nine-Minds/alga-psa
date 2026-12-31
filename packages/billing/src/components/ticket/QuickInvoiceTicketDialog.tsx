@@ -1,7 +1,7 @@
 'use client';
 
 import { ActionTrigger } from '@alga-psa/ui/components/ActionSurface';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
@@ -63,50 +63,54 @@ export default function QuickInvoiceTicketDialog({
   const [billable, setBillable] = useState<TicketBillableItems | null>(null);
   const [existingInvoices, setExistingInvoices] = useState<TicketInvoiceSummary[]>([]);
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
+  const submitting = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [createdInvoiceId, setCreatedInvoiceId] = useState<string | null>(null);
 
   const ticketId = ticket.ticket_id;
 
-  const load = useCallback(async () => {
-    if (!ticketId) return;
+  useEffect(() => {
+    if (!isOpen || !ticketId) return;
+    let cancelled = false;
+    setCreatedInvoiceId(null);
+    setSubmitError(null);
+    setBillable(null);
+    setSelectedKeys(new Set());
+    setExistingInvoices([]);
     setIsLoading(true);
     setLoadError(null);
-    try {
-      const [itemsResult, invoicesResult] = await Promise.all([
-        getTicketBillableItems(ticketId),
-        getTicketInvoices(ticketId),
-      ]);
-
-      if (isReturnedActionError(itemsResult)) {
-        setLoadError(getErrorMessage(itemsResult));
-        setBillable(null);
-      } else {
-        setBillable(itemsResult);
-        const allKeys = new Set<string>([
-          ...itemsResult.timeItems.map((item) => `time:${item.id}`),
-          ...itemsResult.materialItems.map((item) => `material:${item.id}`),
-          ...itemsResult.fixedFeeItems.map((item) => `fixed:${item.id}`),
+    const load = async () => {
+      try {
+        const [itemsResult, invoicesResult] = await Promise.all([
+          getTicketBillableItems(ticketId),
+          getTicketInvoices(ticketId),
         ]);
-        setSelectedKeys(allKeys);
+        if (cancelled) return;
+
+        if (isReturnedActionError(itemsResult)) {
+          setLoadError(getErrorMessage(itemsResult));
+          setBillable(null);
+        } else {
+          setBillable(itemsResult);
+          const allKeys = new Set<string>([
+            ...itemsResult.timeItems.map((item) => `time:${item.id}`),
+            ...itemsResult.materialItems.map((item) => `material:${item.id}`),
+            ...itemsResult.fixedFeeItems.map((item) => `fixed:${item.id}`),
+          ]);
+          setSelectedKeys(allKeys);
+        }
+
+        setExistingInvoices(isReturnedActionError(invoicesResult) ? [] : invoicesResult);
+      } catch (error) {
+        if (!cancelled) setLoadError(getErrorMessage(error));
+      } finally {
+        if (!cancelled) setIsLoading(false);
       }
-
-      setExistingInvoices(isReturnedActionError(invoicesResult) ? [] : invoicesResult);
-    } catch (error) {
-      setLoadError(getErrorMessage(error));
-    } finally {
-      setIsLoading(false);
-    }
-  }, [ticketId]);
-
-  useEffect(() => {
-    if (isOpen) {
-      setCreatedInvoiceId(null);
-      setSubmitError(null);
-      void load();
-    }
-  }, [isOpen, load]);
+    };
+    void load();
+    return () => { cancelled = true; };
+  }, [isOpen, ticketId]);
 
   const timeItems = billable?.timeItems ?? [];
   const materialItems = billable?.materialItems ?? [];
@@ -146,11 +150,12 @@ export default function QuickInvoiceTicketDialog({
   }, [selectedKeys, timeItems, materialItems, fixedFeeItems]);
 
   const handleCreate = async () => {
-    if (!ticketId) return;
+    if (!isOpen || !ticketId || isLoading || loadError || !billable || createdInvoiceId || submitting.current) return;
     if (selectedCount === 0) {
       setSubmitError(t('common:form.missing.selectItem', { defaultValue: 'Select at least one item.' }));
       return;
     }
+    submitting.current = true;
     setIsSubmitting(true);
     setSubmitError(null);
     try {
@@ -192,6 +197,7 @@ export default function QuickInvoiceTicketDialog({
     } catch (error) {
       setSubmitError(getErrorMessage(error));
     } finally {
+      submitting.current = false;
       setIsSubmitting(false);
     }
   };
@@ -202,7 +208,10 @@ export default function QuickInvoiceTicketDialog({
     <>
       <ActionTrigger
         id={`${id}-quick-invoice-button`}
-        onClick={() => setIsOpen(true)}
+        onClick={() => {
+          setIsLoading(true);
+          setIsOpen(true);
+        }}
         disabled={disabled || !ticketId}
         icon={<Receipt />}
         label={t('quickInvoice.action', { defaultValue: 'Quick invoice' })}
@@ -226,7 +235,7 @@ export default function QuickInvoiceTicketDialog({
                 </Button>
               </Link>
             </>
-          ) : !hasItems ? undefined : (
+          ) : isLoading || loadError || !hasItems ? undefined : (
             <FormActions
               id="quick-invoice-ticket"
               cancelId={`${id}-quick-invoice-cancel-button`}

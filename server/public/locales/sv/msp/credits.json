@@ -168,7 +168,7 @@
     "hints": {
       "amount": "Upp till {{amount}} tillgängligt",
       "currencyMatch": "Den valda kunden använder samma valuta.",
-      "currencyMismatch": "Den valda kunden använder en annan valuta; valutaomräkning kan ske."
+      "currencyMismatch": "Välj en kund som använder samma valuta."
     },
     "impact": {
       "current": "Återstående belopp nu",

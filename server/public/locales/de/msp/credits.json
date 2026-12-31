@@ -143,7 +143,7 @@
     "hints": {
       "amount": "Bis zu {{amount}} verfügbar",
       "currencyMatch": "Der ausgewählte Kunde verwendet dieselbe Währung.",
-      "currencyMismatch": "Der ausgewählte Kunde verwendet eine andere Währung; eine Umrechnung kann erfolgen."
+      "currencyMismatch": "Wählen Sie einen Kunden mit derselben Währung."
     },
     "impact": {
       "current": "Aktuelles Restguthaben",

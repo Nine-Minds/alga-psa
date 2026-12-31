@@ -143,7 +143,7 @@
     "hints": {
       "amount": "Tot {{amount}} beschikbaar",
       "currencyMatch": "De geselecteerde klant gebruikt dezelfde valuta.",
-      "currencyMismatch": "De geselecteerde klant gebruikt een andere valuta; er kan een omrekening worden toegepast."
+      "currencyMismatch": "Selecteer een klant die dezelfde valuta gebruikt."
     },
     "impact": {
       "current": "Huidig restant",

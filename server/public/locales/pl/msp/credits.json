@@ -145,7 +145,7 @@
     "hints": {
       "amount": "Dostępne do {{amount}}",
       "currencyMatch": "Wybrany klient używa tej samej waluty.",
-      "currencyMismatch": "Wybrany klient używa innej waluty; może zostać zastosowane przeliczenie."
+      "currencyMismatch": "Wybierz klienta używającego tej samej waluty."
     },
     "impact": {
       "current": "Bieżące saldo",

@@ -143,7 +143,7 @@
     "hints": {
       "amount": "Fino a {{amount}} disponibile",
       "currencyMatch": "Il cliente selezionato utilizza la stessa valuta.",
-      "currencyMismatch": "Il cliente selezionato utilizza una valuta diversa; potrebbe essere applicata una conversione."
+      "currencyMismatch": "Seleziona un cliente che usa la stessa valuta."
     },
     "impact": {
       "current": "Rimanente attuale",

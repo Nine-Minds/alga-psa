@@ -168,7 +168,7 @@
     "hints": {
       "amount": "Up to {{amount}} available",
       "currencyMatch": "The selected client uses the same currency.",
-      "currencyMismatch": "The selected client uses a different currency; conversion may apply."
+      "currencyMismatch": "Select a client that uses the same currency."
     },
     "impact": {
       "current": "Current remaining",

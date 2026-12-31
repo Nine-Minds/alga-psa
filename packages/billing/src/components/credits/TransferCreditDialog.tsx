@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
@@ -10,7 +10,7 @@ import { Form } from '@alga-psa/ui/components/Form';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { formatCurrencyFromMinorUnits, toMinorUnits } from '@alga-psa/core';
+import { formatCurrencyFromMinorUnits, fromMinorUnits, toMinorUnits } from '@alga-psa/core';
 import { toast } from 'react-hot-toast';
 import type { CreditRow } from './CreditsTable';
 import { transferCreditToClient } from './actions';
@@ -30,6 +30,7 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
   const [amount, setAmount] = useState<number | undefined>(undefined);
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const submitting = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const remaining = credit ? Number(credit.remaining_amount) : 0;
@@ -37,7 +38,7 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
   useEffect(() => {
     if (credit) {
       setTargetClientId(null);
-      setAmount(remaining / 100);
+      setAmount(fromMinorUnits(remaining, i18n.language, creditCurrency));
       setReason('');
       setError(null);
     }
@@ -45,10 +46,16 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
 
   const { client: targetClient } = useBillingClient(targetClientId);
 
-  const handleTransfer = async () => {
-    if (!credit || !targetClientId || amount === undefined) return;
+  const amountInMinorUnits = amount === undefined || !Number.isFinite(amount)
+    ? 0
+    : toMinorUnits(amount, i18n.language, creditCurrency);
+  const available = formatCurrencyFromMinorUnits(remaining, i18n.language, creditCurrency);
+  const currencyMismatch = targetClient && (targetClient.default_currency_code || 'USD') !== creditCurrency;
 
-    const amountInCents = toMinorUnits(amount, i18n.language);
+  const handleTransfer = async () => {
+    if (submitting.current || !credit || !targetClientId || amountInMinorUnits <= 0 || amountInMinorUnits > remaining) return;
+
+    submitting.current = true;
 
     setIsSubmitting(true);
     setError(null);
@@ -57,7 +64,7 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
       const result = await transferCreditToClient(
         credit.credit_id,
         targetClientId,
-        amountInCents,
+        amountInMinorUnits,
         reason.trim() || undefined
       );
 
@@ -73,11 +80,12 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
       console.error('Failed to transfer credit:', err);
       setError(t('transferDialog.error', { defaultValue: 'An error occurred while transferring the credit' }));
     } finally {
+      submitting.current = false;
       setIsSubmitting(false);
     }
   };
 
-  const newRemaining = amount === undefined || isNaN(amount) ? remaining : remaining - toMinorUnits(amount, i18n.language);
+  const newRemaining = remaining - amountInMinorUnits;
 
   return (
     <Dialog
@@ -109,7 +117,9 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
               required
               error={!targetClientId
                 ? t('transferDialog.errors.selectClient', { defaultValue: 'Select a client to transfer to' })
-                : null}
+                : currencyMismatch
+                  ? t('transferDialog.hints.currencyMismatch', { defaultValue: 'Select a client that uses the same currency.' })
+                  : null}
             >
               <div>
                 <ClientPicker
@@ -120,25 +130,22 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
                   onFilterStateChange={setFilterState}
                   disabledClientIds={new Set([credit.client_id])}
                 />
-                {targetClientId && targetClient && (() => {
-                  const targetCurrency = targetClient.default_currency_code || 'USD';
-                  return <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
-                    {targetCurrency === creditCurrency
-                      ? t('transferDialog.hints.currencyMatch', { defaultValue: 'The selected client uses the same currency.' })
-                      : t('transferDialog.hints.currencyMismatch', { defaultValue: 'The selected client uses a different currency; conversion may apply.' })}
-                  </p>;
-                })()}
+                {targetClientId && targetClient && !currencyMismatch && (
+                  <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+                    {t('transferDialog.hints.currencyMatch', { defaultValue: 'The selected client uses the same currency.' })}
+                  </p>
+                )}
               </div>
             </FormField>
 
             <FormField
               label={t('transferDialog.fields.amount', { defaultValue: 'Amount' })}
               required
-              error={(amount === undefined || isNaN(amount) || amount <= 0)
+              error={(amountInMinorUnits <= 0)
                 ? t('transferDialog.errors.validAmount', { defaultValue: 'Enter an amount greater than zero' })
-                : (toMinorUnits(amount, i18n.language) > (credit ? Number(credit.remaining_amount) : 0))
+                : (amountInMinorUnits > remaining)
                   ? t('transferDialog.errors.exceedsRemaining', {
-                    amount: formatCurrencyFromMinorUnits(remaining, undefined, creditCurrency),
+                    amount: available,
                     defaultValue: 'The transfer cannot exceed the remaining {{amount}}',
                   })
                   : null}
@@ -152,7 +159,7 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
                 />
                 <p className="text-xs text-muted-foreground">
                   {t('transferDialog.hints.amount', {
-                    amount: formatCurrencyFromMinorUnits(remaining, undefined, creditCurrency),
+                    amount: available,
                     defaultValue: 'Up to {{amount}} available',
                   })}
                 </p>
@@ -174,11 +181,11 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
                 <span className="text-[rgb(var(--color-text-500))]">
                   {t('transferDialog.impact.current', { defaultValue: 'Current remaining' })}:
                 </span>
-                <span className="font-medium text-right">{formatCurrencyFromMinorUnits(remaining, undefined, creditCurrency)}</span>
+                <span className="font-medium text-right">{available}</span>
                 <span className="text-[rgb(var(--color-text-500))]">
                   {t('transferDialog.impact.after', { defaultValue: 'Remaining after transfer' })}:
                 </span>
-                <span className="font-medium text-right">{formatCurrencyFromMinorUnits(Math.max(0, newRemaining), undefined, creditCurrency)}</span>
+                <span className="font-medium text-right">{formatCurrencyFromMinorUnits(Math.max(0, newRemaining), i18n.language, creditCurrency)}</span>
               </div>
             </div>
           </>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
@@ -29,6 +29,7 @@ export default function AddCreditButton() {
   const [description, setDescription] = useState('');
   const [filterState, setFilterState] = useState<'all' | 'active' | 'inactive'>('active');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
+  const submitting = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { client: selectedClientRecord, isLoading: isClientLoading } = useBillingClient(selectedClient);
@@ -48,18 +49,19 @@ export default function AddCreditButton() {
   };
 
   const handleAddCredit = async () => {
-    if (!selectedClient || amount === undefined) return;
+    if (submitting.current || isClientLoading || !selectedClientRecord || !selectedClient || amount === undefined) return;
+    submitting.current = true;
 
     try {
       setIsSubmitting(true);
       setError(null);
 
-      // The ledger stores minor units (cents); the form takes major units.
-      const amountInCents = toMinorUnits(amount, i18n.language, currencyCode);
+      // The ledger stores minor units; the form takes major units.
+      const amountInMinorUnits = toMinorUnits(amount, i18n.language, currencyCode);
 
       const result = await grantCredit(
         selectedClient,
-        amountInCents,
+        amountInMinorUnits,
         expirationDate ? expirationDate.toISOString() : undefined,
         description.trim() || undefined,
       );
@@ -78,6 +80,7 @@ export default function AddCreditButton() {
         defaultValue: 'Failed to add credit. Please try again.',
       }));
     } finally {
+      submitting.current = false;
       setIsSubmitting(false);
     }
   };
@@ -102,6 +105,7 @@ export default function AddCreditButton() {
             saveId="submit-add-credit-button"
             mode="create"
             isSaving={isSubmitting}
+            saveDisabled={isClientLoading}
             onCancel={handleClose}
             form="add-credit-button-form"
           />
@@ -119,7 +123,9 @@ export default function AddCreditButton() {
             required
             error={!selectedClient
               ? t('common:form.missing.selectClient', { defaultValue: 'Select a client.' })
-              : null}
+              : !isClientLoading && !selectedClientRecord
+                ? t('addCredit.errors.loadClientsFailed', { defaultValue: 'Failed to load clients. Please try again.' })
+                : null}
           >
             <ClientPicker
               id="add-credit-client-picker"

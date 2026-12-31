@@ -168,7 +168,7 @@
     "hints": {
       "amount": "Tot {{amount}} beskikbaar",
       "currencyMatch": "Die gekose kliënt gebruik dieselfde geldeenheid.",
-      "currencyMismatch": "Die gekose kliënt gebruik ’n ander geldeenheid. Die bedrag moet dalk omgereken word."
+      "currencyMismatch": "Kies ’n kliënt wat dieselfde geldeenheid gebruik."
     },
     "impact": {
       "current": "Huidige kredietsaldo",
