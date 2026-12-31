@@ -15,10 +15,10 @@ import {
   Network,
   Pencil,
   Shield,
-  X,
   type LucideIcon,
 } from 'lucide-react';
 import Drawer from '@alga-psa/ui/components/Drawer';
+import { DrawerViewSelect } from '@alga-psa/ui/components/DrawerViewSelect';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { ContentCardVariantProvider } from '@alga-psa/ui/components';
@@ -917,25 +917,22 @@ export function AssetBentoLayout({
           isOpen={Boolean(activeView)}
           onClose={() => onFocusChange(null)}
           width="min(1200px, 88vw)"
-          hideCloseButton
+          title={activeView?.label}
+          closeButtonId="asset-bento-focus-close"
           footer={activeView?.footer ?? closeFooter}
         >
           {activeView ? (
             <div className="flex flex-col h-full min-w-0">
-              <div className="flex items-center justify-between border-b border-[rgb(var(--color-border-200))] pb-3">
-                <h2 className="text-lg font-bold text-[rgb(var(--color-text-900))] truncate">{activeView.label}</h2>
-                <button
-                  id="asset-bento-focus-close"
-                  type="button"
-                  onClick={() => onFocusChange(null)}
-                  aria-label={t('assetBento.close', { defaultValue: 'Close' })}
-                  className="rounded p-1 text-[rgb(var(--color-text-500))] hover:bg-[rgb(var(--color-border-100))]"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-              <div className="flex flex-1 min-h-0 min-w-0">
-                <nav id="asset-bento-focus-rail" aria-label={t('assetBento.views', { defaultValue: 'Asset views' })} className="w-48 shrink-0 overflow-y-auto border-r border-[rgb(var(--color-border-200))] py-3 pr-2">
+              <DrawerViewSelect
+                id="asset-bento-focus-view-select"
+                label={t('assetBento.views', { defaultValue: 'Asset views' })}
+                views={views.map((view) => ({ value: view.id, label: view.label }))}
+                activeViewId={activeView.id}
+                onSelectView={onFocusChange}
+              />
+              {/* On a phone the scroller reaches the panel's edges and brings the padding back. */}
+              <div className="-mx-dialog-x sm:mx-0 flex flex-1 min-h-0 min-w-0">
+                <nav id="asset-bento-focus-rail" aria-label={t('assetBento.views', { defaultValue: 'Asset views' })} className="hidden sm:block w-48 shrink-0 overflow-y-auto border-r border-[rgb(var(--color-border-200))] py-tile-y pr-2">
                   {views.map((view) => {
                     const isActive = view.id === activeView.id;
                     return (
@@ -944,7 +941,7 @@ export function AssetBentoLayout({
                         id={`asset-bento-focus-rail-${view.id}`}
                         type="button"
                         onClick={() => { if (!isActive) onFocusChange(view.id); }}
-                        className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm min-w-0 ${
+                        className={`flex w-full items-center gap-toolbar rounded-lg px-2.5 py-1.5 text-left text-sm min-w-0 ${
                           isActive
                             ? 'bg-[rgb(var(--color-primary-50))] font-semibold text-[rgb(var(--color-primary-800))]'
                             : 'text-[rgb(var(--color-text-600))] hover:bg-[rgb(var(--color-border-100))]'
@@ -956,7 +953,7 @@ export function AssetBentoLayout({
                     );
                   })}
                 </nav>
-                <div className="flex-1 overflow-y-auto min-w-0 pl-4 pr-1 pt-4">{activeView.content}</div>
+                <div className="flex-1 overflow-y-auto min-w-0 px-dialog-x sm:pl-4 sm:pr-1 pt-block">{activeView.content}</div>
               </div>
             </div>
           ) : null}

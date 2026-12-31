@@ -63,7 +63,7 @@ vi.mock('@alga-psa/ui/components/SearchableSelect', () => ({
   ),
 }));
 vi.mock('@alga-psa/ui/components/TextArea', () => ({ TextArea: ({ id, value, onChange, label }: any) => <textarea id={id} aria-label={label} value={value} onChange={onChange} /> }));
-vi.mock('@alga-psa/ui/components/Dialog', () => ({ Dialog: ({ isOpen, children, title }: any) => (isOpen ? <div role="dialog" aria-label={title}>{children}</div> : null) }));
+vi.mock('@alga-psa/ui/components/Dialog', () => ({ DialogFooter: ({ children }: any) => <div>{children}</div>, Dialog: ({ isOpen, children, title }: any) => (isOpen ? <div role="dialog" aria-label={title}>{children}</div> : null) }));
 vi.mock('@alga-psa/ui/components/Button', () => ({ Button: ({ children, onClick, disabled, id, 'aria-label': al }: any) => <button id={id} aria-label={al} onClick={onClick} disabled={disabled}>{children}</button> }));
 vi.mock('@alga-psa/ui/components/Badge', () => ({ Badge: ({ children }: any) => <span>{children}</span> }));
 vi.mock('@alga-psa/ui/components/Input', () => ({ Input: () => null }));

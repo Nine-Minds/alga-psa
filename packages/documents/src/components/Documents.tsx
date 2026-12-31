@@ -17,7 +17,7 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
-import Drawer from '@alga-psa/ui/components/Drawer';
+import Drawer, { DrawerFooter, DrawerHeader } from '@alga-psa/ui/components/Drawer';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextEditor } from '@alga-psa/ui/editor';
 import { CollaborativeEditor, type CollaborativeEditorHandle } from './CollaborativeEditor';
@@ -44,6 +44,7 @@ import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContai
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useRegisterUnsavedChanges } from '@alga-psa/ui/context';
+import { useFitToAvailableHeight } from '@alga-psa/ui/hooks/useFitToAvailableHeight';
 import { useUserPreference } from '@alga-psa/user-composition/hooks';
 import { getCurrentUser, searchUsersForMentions } from '@alga-psa/user-composition/actions';
 import { getExperimentalFeatures } from '@alga-psa/tenancy/actions';
@@ -101,6 +102,9 @@ const isDocumentActionError = (value: unknown): value is ActionMessageError | Ac
 const PREVIEW_POLL_BASE_MS = 2000;
 const PREVIEW_POLL_MAX_MS = 10000;
 const PREVIEW_POLL_MAX_ATTEMPTS = 8;
+
+/** Shortest folder view worth showing; shorter windows scroll the page instead. */
+const FOLDER_VIEW_MIN_HEIGHT = 400;
 
 interface DocumentsProps {
   /** Open the standard document editor without showing the document manager. */
@@ -217,6 +221,13 @@ const Documents = ({
   // Determine if we're in folder mode (no entity specified) early
   // This affects whether we need user preferences
   const inFolderMode = !entityId && !entityType;
+
+  // The folder view ends where the page ends; the tree and the documents scroll inside it.
+  const folderViewRef = useRef<HTMLDivElement>(null);
+  const folderViewHeight = useFitToAvailableHeight(folderViewRef, {
+    enabled: inFolderMode && !drawerOnly,
+    minHeight: FOLDER_VIEW_MIN_HEIGHT,
+  });
 
   // User preferences are only needed in folder mode (main Documents page)
   // In entity mode (contract/ticket documents), we use simple defaults
@@ -1475,116 +1486,107 @@ const Documents = ({
 
   const renderDrawerBody = () => (
     <div className="flex flex-col h-full">
-      <div className="flex justify-between items-center mb-4 pb-4">
-        <h2 className="text-lg font-semibold">
-          {isCreatingNew ? tDoc('newDocument', 'Add document') : (isEditModeInDrawer ? tDoc('editDocument', 'Edit document') : tDoc('viewDocument', 'View document'))}
-        </h2>
-        <div className="flex items-center space-x-2">
-          {selectedDocument &&
-            (selectedDocument.type_name === 'text/plain' ||
-             selectedDocument.type_name === 'text/markdown' ||
-             (!selectedDocument.type_name && !selectedDocument.file_id)
-            ) && (
-            <>
-              <Button
-                id={`${id}-download-pdf-btn`}
-                onClick={async () => {
-                  if (selectedDocument) {
-                    const downloadUrl = `/api/documents/download/${selectedDocument.document_id}?format=pdf`;
-                    const filename = `${selectedDocument.document_name || 'document'}.pdf`;
+      <DrawerHeader
+        title={isCreatingNew ? tDoc('newDocument', 'Add document') : (isEditModeInDrawer ? tDoc('editDocument', 'Edit document') : tDoc('viewDocument', 'View document'))}
+        actions={(
+          <>
+            {selectedDocument &&
+              (selectedDocument.type_name === 'text/plain' ||
+               selectedDocument.type_name === 'text/markdown' ||
+               (!selectedDocument.type_name && !selectedDocument.file_id)
+              ) && (
+              <>
+                <Button
+                  id={`${id}-download-pdf-btn`}
+                  onClick={async () => {
+                    if (selectedDocument) {
+                      const downloadUrl = `/api/documents/download/${selectedDocument.document_id}?format=pdf`;
+                      const filename = `${selectedDocument.document_name || 'document'}.pdf`;
+                      try {
+                        await downloadDocument(downloadUrl, filename, true);
+                      } catch (error) {
+                        console.error('Download failed:', error);
+                      }
+                    }
+                  }}
+                  variant="outline"
+                  size="sm"
+                >
+                  <Download className="w-4 h-4 mr-toolbar" />
+                  PDF
+                </Button>
+                <Button
+                  id={`${id}-download-md-btn`}
+                  onClick={async () => {
+                    if (selectedDocument) {
+                      const downloadUrl = `/api/documents/download/${selectedDocument.document_id}?format=markdown`;
+                      const filename = `${selectedDocument.document_name || 'document'}.md`;
+                      try {
+                        await downloadDocument(downloadUrl, filename, true);
+                      } catch (error) {
+                        console.error('Markdown download failed:', error);
+                      }
+                    }
+                  }}
+                  variant="outline"
+                  size="sm"
+                >
+                  <FileText className="w-4 h-4 mr-toolbar" />
+                  {tDoc('actions.markdown', 'Markdown')}
+                </Button>
+                <Button
+                  id={`${id}-print-document-btn`}
+                  onClick={async () => {
+                    if (!selectedDocument) return;
                     try {
-                      await downloadDocument(downloadUrl, filename, true);
+                      const res = await fetch(
+                        `/api/documents/download/${selectedDocument.document_id}?format=pdf`,
+                      );
+                      if (!res.ok) throw new Error(`Print fetch failed: ${res.status}`);
+                      const blob = await res.blob();
+                      const blobUrl = URL.createObjectURL(blob);
+                      const printWindow = window.open(blobUrl, '_blank');
+                      if (printWindow) {
+                        printWindow.addEventListener('load', () => {
+                          printWindow.focus();
+                          printWindow.print();
+                        });
+                      }
+                      setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
                     } catch (error) {
-                      console.error('Download failed:', error);
+                      console.error('Print failed:', error);
                     }
-                  }
-                }}
-                variant="outline"
-                size="sm"
-              >
-                <Download className="w-4 h-4 mr-2" />
-                PDF
-              </Button>
+                  }}
+                  variant="outline"
+                  size="sm"
+                >
+                  <Printer className="w-4 h-4 mr-toolbar" />
+                  {tDoc('actions.print', 'Print')}
+                </Button>
+              </>
+            )}
+            {!isCreatingNew && !isEditModeInDrawer && selectedDocument && (
               <Button
-                id={`${id}-download-md-btn`}
-                onClick={async () => {
-                  if (selectedDocument) {
-                    const downloadUrl = `/api/documents/download/${selectedDocument.document_id}?format=markdown`;
-                    const filename = `${selectedDocument.document_name || 'document'}.md`;
-                    try {
-                      await downloadDocument(downloadUrl, filename, true);
-                    } catch (error) {
-                      console.error('Markdown download failed:', error);
-                    }
-                  }
-                }}
+                id={`${id}-edit-document-btn`}
+                onClick={() => setIsEditModeInDrawer(true)}
                 variant="outline"
                 size="sm"
               >
-                <FileText className="w-4 h-4 mr-2" />
-                {tDoc('actions.markdown', 'Markdown')}
+                <Edit3 className="w-4 h-4 mr-toolbar" />
+                {tDoc('actions.edit', 'Edit')}
               </Button>
-              <Button
-                id={`${id}-print-document-btn`}
-                onClick={async () => {
-                  if (!selectedDocument) return;
-                  try {
-                    const res = await fetch(
-                      `/api/documents/download/${selectedDocument.document_id}?format=pdf`,
-                    );
-                    if (!res.ok) throw new Error(`Print fetch failed: ${res.status}`);
-                    const blob = await res.blob();
-                    const blobUrl = URL.createObjectURL(blob);
-                    const printWindow = window.open(blobUrl, '_blank');
-                    if (printWindow) {
-                      printWindow.addEventListener('load', () => {
-                        printWindow.focus();
-                        printWindow.print();
-                      });
-                    }
-                    setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
-                  } catch (error) {
-                    console.error('Print failed:', error);
-                  }
-                }}
-                variant="outline"
-                size="sm"
-              >
-                <Printer className="w-4 h-4 mr-2" />
-                {tDoc('actions.print', 'Print')}
-              </Button>
-            </>
-          )}
-          {!isCreatingNew && !isEditModeInDrawer && selectedDocument && (
-            <Button
-              id={`${id}-edit-document-btn`}
-              onClick={() => setIsEditModeInDrawer(true)}
-              variant="outline"
-              size="sm"
-            >
-              <Edit3 className="w-4 h-4 mr-2" />
-              {tDoc('actions.edit', 'Edit')}
-            </Button>
-          )}
-          {!isInDrawer && (
-            <Button
-              id={`${id}-close-drawer-btn`}
-              onClick={handleDrawerClose}
-              variant="ghost"
-            >
-              ×
-            </Button>
-          )}
-        </div>
-      </div>
+            )}
+          </>
+        )}
+      />
 
       <div className="flex-1 min-h-0 flex flex-col">
         {drawerError && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="mb-block">
             <AlertDescription>{drawerError}</AlertDescription>
           </Alert>
         )}
-        <div className="mb-4 relative p-0.5">
+        <div className="mb-block relative p-0.5">
           <Input
             id={`${id}-document-name`}
             type="text"
@@ -1610,7 +1612,7 @@ const Documents = ({
           <DocumentCredentialsSection documentId={selectedDocument.document_id} />
         )}
 
-        <div className="flex-1 overflow-y-auto mb-4 p-2">
+        <div className="flex-1 overflow-y-auto p-2">
           <div className="h-full w-full">
             {isFallbackMode && (
               <div className="mb-2 rounded border border-amber-200 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
@@ -1662,24 +1664,24 @@ const Documents = ({
           </div>
         </div>
 
-        {isCreatingNew || isEditModeInDrawer ? (
-          <FormActions
-            id={id}
-            cancelId={`${id}-cancel-btn`}
-            saveId={`${id}-save-btn`}
-            mode={isCreatingNew ? 'create' : 'edit'}
-            isSaving={isSaving}
-            saveDisabled={isSaveDisabled}
-            onCancel={handleDrawerClose}
-            onSave={getSaveHandler()}
-          />
-        ) : (
-          <div className="flex justify-end">
+        <DrawerFooter>
+          {isCreatingNew || isEditModeInDrawer ? (
+            <FormActions
+              id={id}
+              cancelId={`${id}-cancel-btn`}
+              saveId={`${id}-save-btn`}
+              mode={isCreatingNew ? 'create' : 'edit'}
+              isSaving={isSaving}
+              saveDisabled={isSaveDisabled}
+              onCancel={handleDrawerClose}
+              onSave={getSaveHandler()}
+            />
+          ) : (
             <Button id={`${id}-cancel-btn`} onClick={handleDrawerClose} variant="outline">
               {tDoc('actions.cancel', 'Cancel')}
             </Button>
-          </div>
-        )}
+          )}
+        </DrawerFooter>
       </div>
     </div>
   );
@@ -1734,7 +1736,8 @@ const Documents = ({
           isOpen={isDrawerOpen}
           onClose={handleDrawerClose}
           isInDrawer={isInDrawer}
-          hideCloseButton={true}
+          hideCloseButton={isInDrawer}
+          closeButtonId={`${id}-close-drawer-btn`}
           drawerVariant="document"
         >
           {renderDrawerBody()}
@@ -1757,10 +1760,14 @@ const Documents = ({
   if (inFolderMode) {
     return (
       <ReflectionContainer id={id} label={tDoc('title', 'Documents')}>
-        <div className="flex flex-col h-[calc(100vh-200px)]">
+        <div
+          ref={folderViewRef}
+          className="flex flex-col"
+          style={folderViewHeight === null ? undefined : { height: folderViewHeight }}
+        >
           {/* Header with Actions */}
-          <div className="border-b border-gray-200 dark:border-[rgb(var(--color-border-200))] p-4 flex items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="border-b border-gray-200 dark:border-[rgb(var(--color-border-200))] p-tile flex items-center justify-between gap-field">
+            <div className="flex flex-wrap items-center gap-toolbar">
 
               {/* New Document Button */}
               {allowBlockDocuments && (
@@ -1777,7 +1784,7 @@ const Documents = ({
                 variant="default"
                 onClick={() => setShowUpload(true)}
               >
-                <Plus className="w-4 h-4 mr-2" />
+                <Plus className="w-4 h-4 mr-toolbar" />
                 {tDoc('actions.upload', 'Upload')}
               </Button>
 
@@ -1841,7 +1848,7 @@ const Documents = ({
             <div className="flex-1 flex flex-col overflow-hidden">
 
             {showUpload && (
-              <div ref={uploadFormRef} className="m-4 p-4 border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-md bg-white dark:bg-[rgb(var(--color-card))]">
+              <div ref={uploadFormRef} className="mx-card-x mt-card-y p-tile border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-md bg-white dark:bg-[rgb(var(--color-card))]">
                 <DocumentUpload
                   id={`${id}-upload`}
                   userId={userId}
@@ -1870,7 +1877,7 @@ const Documents = ({
             )}
 
             {/* Document Display */}
-            <div className="flex-1 overflow-y-auto p-4">
+            <div className="flex-1 overflow-y-auto p-card">
               {isLoading ? (
                 <DocumentsGridSkeleton gridColumns={3} />
               ) : error ? (
@@ -1924,11 +1931,11 @@ const Documents = ({
                     />
                   ) : (
                     documentsToDisplay.length > 0 ? (
-                      <div className={`grid ${gridColumnsClass} gap-4`}>
+                      <div className={`grid ${gridColumnsClass} gap-block`}>
                         {renderDocumentCards()}
                       </div>
                     ) : (
-                      <div className="text-center py-8 text-gray-500 bg-gray-50 rounded-md">
+                      <div className="text-center p-empty text-gray-500 bg-gray-50 rounded-md">
                         {tDoc('empty.folder', 'No documents found in this folder')}
                       </div>
                     )
@@ -1939,7 +1946,7 @@ const Documents = ({
 
             {/* Pagination */}
             {documentsToDisplay.length > 0 && totalPages > 1 && (
-              <div className="border-t border-gray-200 dark:border-[rgb(var(--color-border-200))] p-4">
+              <div className="border-t border-gray-200 dark:border-[rgb(var(--color-border-200))] p-tile">
                 <DocumentsPagination
                   id={`${id}-pagination`}
                   currentPage={currentPage}
@@ -2025,7 +2032,8 @@ const Documents = ({
             isOpen={isDrawerOpen}
             onClose={handleDrawerClose}
             isInDrawer={isInDrawer}
-            hideCloseButton={true}
+            hideCloseButton={isInDrawer}
+            closeButtonId={`${id}-close-drawer-btn`}
             drawerVariant="document"
           >
           {renderDrawerBody()}
@@ -2060,14 +2068,14 @@ const Documents = ({
   // Entity mode: existing layout
   return (
     <ReflectionContainer id={id} label={tDoc('title', 'Documents')}>
-      <div className="w-full space-y-4">
+      <div className="w-full space-y-field">
         {!isDrawerOpen && drawerError && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="mb-block">
             <AlertDescription>{drawerError}</AlertDescription>
           </Alert>
         )}
-        {!readOnly && <div className="flex justify-between items-center mb-4">
-          <div className="flex space-x-2">
+        {!readOnly && <div className="flex justify-between items-center mb-field">
+          <div className="flex flex-wrap gap-toolbar">
             {allowBlockDocuments && (
             <CreateButton
               id={`${id}-new-document-btn`}
@@ -2086,7 +2094,7 @@ const Documents = ({
               }}
               variant="default"
             >
-              <Plus className="w-4 h-4 mr-2" />
+              <Plus className="w-4 h-4 mr-toolbar" />
               {tDoc('uploadFile', 'Upload file')}
             </Button>
             {entityId && entityType && allowLinkExistingDocuments && (
@@ -2096,16 +2104,16 @@ const Documents = ({
                 variant="default"
                 data-testid="link-documents-button"
               >
-                <Link className="w-4 h-4 mr-2" />
+                <Link className="w-4 h-4 mr-toolbar" />
                 {tDoc('linkDocuments', 'Link existing')}
               </Button>
             )}
           </div>
         </div>}
 
-        <div className="space-y-4">
+        <div className="space-y-block">
             {showUpload && (
-              <div ref={uploadFormRef} className="p-4 border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-md bg-white dark:bg-[rgb(var(--color-card))]">
+              <div ref={uploadFormRef} className="p-tile border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-md bg-white dark:bg-[rgb(var(--color-card))]">
                 <DocumentUpload
                   id={`${id}-upload`}
                   userId={userId}
@@ -2145,17 +2153,17 @@ const Documents = ({
             {isLoading ? (
               <DocumentsGridSkeleton gridColumns={gridColumns} />
             ) : documentsToDisplay.length > 0 ? (
-              <div className={`grid ${gridColumnsClass} gap-4`}>
+              <div className={`grid ${gridColumnsClass} gap-block`}>
                 {renderDocumentCards()}
               </div>
             ) : (
-              <div className="text-center py-8 text-gray-500 bg-gray-50 rounded-md">
+              <div className="text-center p-empty text-gray-500 bg-gray-50 rounded-md">
                 {tDoc('empty.default', 'No documents found')}
               </div>
             )}
 
             {documentsToDisplay.length > 0 && totalPages > 1 && (
-              <div className="mt-4">
+              <div className="mt-block">
                 <DocumentsPagination
                   id={`${id}-pagination`}
                   currentPage={currentPage}
@@ -2192,7 +2200,8 @@ const Documents = ({
             isOpen={isDrawerOpen}
             onClose={handleDrawerClose}
             isInDrawer={isInDrawer}
-            hideCloseButton={true}
+            hideCloseButton={isInDrawer}
+            closeButtonId={`${id}-close-drawer-btn`}
             drawerVariant="document"
           >
           {renderDrawerBody()}

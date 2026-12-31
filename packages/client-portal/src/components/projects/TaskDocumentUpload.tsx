@@ -226,7 +226,7 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
 
     return (
       <div
-        className={`flex items-center gap-3 p-3 bg-white rounded-lg border border-gray-200 hover:border-gray-300 transition-colors ${canView ? 'cursor-pointer' : ''}`}
+        className={`flex items-center gap-toolbar p-tile bg-white rounded-lg border border-gray-200 hover:border-gray-300 transition-colors ${canView ? 'cursor-pointer' : ''}`}
         onClick={() => canView && handleDocumentClick(doc)}
       >
         {/* Thumbnail for images, icon for others */}
@@ -370,7 +370,7 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
       <>
         <div className="space-y-2">
           {/* Header row with upload and toggle */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <button
               type="button"
               onClick={() => documents.length > 0 && setExpanded(!expanded)}
@@ -417,7 +417,7 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
 
           {/* Expanded document list */}
           {expanded && documents.length > 0 && (
-            <div className="space-y-1.5 pt-1">
+            <div className="space-y-fact pt-1">
               {documents.map((doc) => {
                 const FileIcon = getFileIcon(doc.mime_type);
                 const fileExt = getFileExtension(doc.document_name, doc.mime_type);
@@ -427,7 +427,7 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
                 return (
                   <div
                     key={doc.document_id}
-                    className={`flex items-center gap-2 p-2 bg-white rounded border border-gray-200 hover:border-gray-300 transition-colors ${canView ? 'cursor-pointer' : ''}`}
+                    className={`flex items-center gap-toolbar p-2 bg-white rounded border border-gray-200 hover:border-gray-300 transition-colors ${canView ? 'cursor-pointer' : ''}`}
                     onClick={() => canView && handleDocumentClick(doc)}
                   >
                     {/* Small thumbnail/icon */}
@@ -501,9 +501,9 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
   // Full mode for list view
   return (
     <>
-      <div className="space-y-3">
+      <div className="space-y-block">
         <div className="flex items-center justify-between">
-          <h5 className="text-sm font-medium text-gray-700 flex items-center gap-2">
+          <h5 className="text-sm font-medium text-gray-700 flex items-center gap-toolbar">
             <Paperclip className="w-4 h-4" />
             {t('title', 'Documents')}
             {!loading && documents.length > 0 && (
@@ -545,7 +545,7 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
         </div>
 
         {error && (
-          <div className="bg-destructive/10 border border-destructive/30 rounded-lg p-3">
+          <div className="bg-destructive/10 border border-destructive/30 rounded-lg p-tile">
             <p className="text-sm text-destructive">{error}</p>
           </div>
         )}
@@ -556,17 +556,17 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
             <div className="h-16 bg-gray-100 rounded-lg"></div>
           </div>
         ) : documents.length === 0 ? (
-          <div className="text-center py-6 bg-gray-50 rounded-lg border border-dashed border-gray-200">
-            <Paperclip className="w-8 h-8 text-gray-300 mx-auto mb-2" />
+          <div className="text-center p-empty bg-gray-50 rounded-lg border border-dashed border-gray-200">
+            <Paperclip className="w-8 h-8 text-gray-300 mx-auto mb-head" />
             <p className="text-sm text-gray-500">
               {t('noDocuments', 'No documents attached')}
             </p>
-            <p className="text-xs text-gray-400 mt-1">
+            <p className="text-xs text-gray-400 mt-fact">
               {t('uploadHint', 'Upload files to share with this task')}
             </p>
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-board-card">
             {documents.map((doc) => (
               <DocumentCard key={doc.document_id} doc={doc} showFullDetails={true} />
             ))}

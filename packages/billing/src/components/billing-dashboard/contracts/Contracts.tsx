@@ -362,7 +362,7 @@ const Contracts: React.FC = () => {
             <Button
               id="contract-actions-menu"
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(event) => event.stopPropagation()}
             >
               <span className="sr-only">
@@ -468,7 +468,7 @@ const Contracts: React.FC = () => {
               <Button
                 id="contract-actions-menu"
                 variant="ghost"
-                className="h-8 w-8 p-0"
+                className="h-control w-control p-0"
                 onClick={(event) => event.stopPropagation()}
               >
                 <span className="sr-only">
@@ -593,18 +593,18 @@ const Contracts: React.FC = () => {
 
   const renderTemplateTab = () => (
     <>
-      <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      <div className="mb-field flex flex-col gap-field md:flex-row md:items-center md:justify-between">
         <div className="relative max-w-md w-full">
           <SearchInput
             placeholder={t('contractsList.search.templatesPlaceholder', { defaultValue: 'Search templates...' })}
             value={templateSearchTerm}
             onChange={(event) => setTemplateSearchTerm(event.target.value)}
             onClear={() => setTemplateSearchTerm('')}
-            className="w-full h-9 text-sm"
+            className="w-full text-sm"
             aria-label={t('contractsList.search.templatesAriaLabel', { defaultValue: 'Search contract templates' })}
           />
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-toolbar">
           <CreateButton
             id="create-template-button"
             onClick={() => setShowTemplateWizard(true)}
@@ -614,7 +614,7 @@ const Contracts: React.FC = () => {
       </div>
 
       {filteredTemplateContracts.length === 0 ? (
-        <div className="py-8 text-center text-muted-foreground">
+        <div className="py-empty text-center text-muted-foreground">
           {t('contractsList.empty.noTemplates', { defaultValue: 'No templates match your search.' })}
         </div>
       ) : (
@@ -636,7 +636,7 @@ const Contracts: React.FC = () => {
 
   const renderClientContractsTab = () => (
     <>
-      <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      <div className="mb-field flex flex-col gap-field md:flex-row md:items-center md:justify-between">
         <div className="relative max-w-md w-full">
           <SearchInput
             placeholder={t('contractsList.search.clientContractsPlaceholder', {
@@ -645,18 +645,18 @@ const Contracts: React.FC = () => {
             value={clientSearchTerm}
             onChange={(event) => setClientSearchTerm(event.target.value)}
             onClear={() => setClientSearchTerm('')}
-            className="w-full h-9 text-sm"
+            className="w-full text-sm"
             aria-label={t('contractsList.search.clientContractsAriaLabel', { defaultValue: 'Search client contracts' })}
           />
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-toolbar">
           <ContractDialog
             onContractSaved={fetchContracts}
             triggerButton={
               <Button
                 id="quick-add-contract-button"
                 variant="outline"
-                className="inline-flex items-center gap-2"
+                className="inline-flex items-center gap-toolbar"
               >
                 <Plus className="h-4 w-4" />
                 {t('contractsList.actions.quickAdd', { defaultValue: 'Quick add' })}
@@ -673,7 +673,7 @@ const Contracts: React.FC = () => {
       </div>
 
       {filteredClientContracts.length === 0 ? (
-        <div className="py-8 text-center text-muted-foreground">
+        <div className="py-empty text-center text-muted-foreground">
           {t('contractsList.empty.noClientContracts', {
             defaultValue: 'No client contracts match your search.',
           })}
@@ -707,27 +707,27 @@ const Contracts: React.FC = () => {
 
     return (
       <>
-      <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      <div className="mb-head flex flex-col gap-toolbar md:flex-row md:items-center md:justify-between">
         <div className="relative max-w-md w-full">
           <SearchInput
             placeholder={t('contractsList.search.draftsPlaceholder', { defaultValue: 'Search drafts...' })}
             value={draftSearchTerm}
             onChange={(event) => setDraftSearchTerm(event.target.value)}
             onClear={() => setDraftSearchTerm('')}
-            className="w-full h-9 text-sm"
+            className="w-full text-sm"
             aria-label={t('contractsList.search.draftsAriaLabel', { defaultValue: 'Search draft contracts' })}
           />
         </div>
       </div>
 
       {draftContracts.length === 0 ? (
-        <div className="py-8 text-center text-muted-foreground">
+        <div className="py-empty text-center text-muted-foreground">
           {t('contractsList.empty.noDrafts', {
             defaultValue: 'No draft contracts. Start creating a new contract to save as draft.',
           })}
         </div>
       ) : filteredDraftContracts.length === 0 ? (
-        <div className="py-8 text-center text-muted-foreground">
+        <div className="py-empty text-center text-muted-foreground">
           {t('contractsList.empty.noDraftMatches', { defaultValue: 'No draft contracts match your search.' })}
         </div>
       ) : (
@@ -792,7 +792,7 @@ const Contracts: React.FC = () => {
                     <Button
                       id="draft-actions-menu"
                       variant="ghost"
-                      className="h-8 w-8 p-0"
+                      className="h-control w-control p-0"
                       onClick={(event) => event.stopPropagation()}
                     >
                       <span className="sr-only">
@@ -873,9 +873,9 @@ const Contracts: React.FC = () => {
   return (
     <>
       <Card>
-        <div className="p-4">
-          <div className="flex justify-between items-center mb-4">
-            <div className="space-y-1">
+        <div className="p-card">
+          <div className="flex justify-between items-center mb-head">
+            <div className="space-y-title">
               <h3 className="text-lg font-semibold">
                 {t('contractsList.heading.title', { defaultValue: 'Contracts' })}
               </h3>
@@ -888,14 +888,14 @@ const Contracts: React.FC = () => {
           </div>
 
           {error && (
-            <Alert variant="destructive" className="mb-4">
+            <Alert variant="destructive" className="mb-block">
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
 
           {isLoading ? (
             <LoadingIndicator
-              className="py-12 text-muted-foreground"
+              className="py-empty text-muted-foreground"
               layout="stacked"
               spinnerProps={{ size: 'md' }}
               text={t('contractsList.loading.contracts', { defaultValue: 'Loading contracts...' })}

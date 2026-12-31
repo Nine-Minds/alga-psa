@@ -58,7 +58,7 @@ export function ClientExtensionsMenu() {
                   id={`client-extensions-menu-item-${item.id}`}
                   href={`/client-portal/extensions/${encodeURIComponent(item.id)}`}
                 >
-                  <Blocks className="mr-2 h-3.5 w-3.5 opacity-70" />
+                  <Blocks className="mr-toolbar h-3.5 w-3.5 opacity-70" />
                   <span>{item.label}</span>
                 </Link>
               </DropdownMenu.Item>

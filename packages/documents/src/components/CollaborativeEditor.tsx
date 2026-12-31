@@ -627,7 +627,7 @@ export function CollaborativeEditor({
       : t('editor.connection.disconnected', { defaultValue: 'Disconnected' });
 
   return (
-    <Card className="p-4">
+    <Card className="p-card">
       <div className={styles.header}>
         <PresenceBar
           users={connectedUsers}

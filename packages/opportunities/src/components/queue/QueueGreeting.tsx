@@ -69,7 +69,7 @@ export function QueueGreeting({
     : t('opportunities.queue.nothingDue', 'Nothing is due today.');
 
   return (
-    <div className="mb-7">
+    <div className="mb-block">
       <WelcomeBanner
         id="opportunities-queue-greeting"
         firstName={firstName}

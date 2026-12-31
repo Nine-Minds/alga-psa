@@ -202,13 +202,15 @@ describe('The same label outside the frame', () => {
     expect(screen.getByLabelText('Email')).toHaveAccessibleDescription('Enter an email address.');
   });
 
-  it('leaves text areas and labelled dropdowns their own gap', () => {
+  it('leaves labelled dropdowns their own gap and text areas none', () => {
     const { container } = render(
       <>
-        <TextArea value="" onChange={noop} />
+        <TextArea label="Notes" value="" onChange={noop} />
         <CustomSelect label="Status" options={options} value="" onValueChange={noop} />
       </>,
     );
-    expect(container.querySelectorAll('.mb-field')).toHaveLength(2);
+    const gapped = container.querySelectorAll('.mb-field');
+    expect(gapped).toHaveLength(1);
+    expect(gapped[0]).toHaveTextContent('Status');
   });
 });

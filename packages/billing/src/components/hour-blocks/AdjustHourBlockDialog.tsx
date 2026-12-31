@@ -74,13 +74,13 @@ export default function AdjustHourBlockDialog({ block, onClose, onChanged }: Adj
       data-automation-id="adjust-hour-block-dialog"
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-field">
           {block && (
             <p className="text-sm text-[rgb(var(--color-text-500))]">
               {t('adjust.currentRemaining', { hours: formatNumber(currentRemainingHours, HOURS_FORMAT), defaultValue: 'Currently {{hours}} hrs remaining' })}
             </p>
           )}
-          <div className="space-y-1.5">
+          <div className="space-y-label">
             <Label htmlFor="hb-adjust-delta">{t('adjust.deltaLabel', { defaultValue: 'Change in hours (positive adds, negative removes)' })}</Label>
             <NumericInput
               id="hb-adjust-delta"
@@ -89,7 +89,7 @@ export default function AdjustHourBlockDialog({ block, onClose, onChanged }: Adj
               onChange={(value) => setDeltaHours(numberToText(value))}
             />
           </div>
-          <div className="space-y-1.5">
+          <div className="space-y-label">
             <Label htmlFor="hb-adjust-reason">{t('adjust.reasonLabel', { defaultValue: 'Reason' })}</Label>
             <TextArea id="hb-adjust-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} placeholder={t('adjust.reasonPlaceholder', { defaultValue: 'Required' })} />
           </div>

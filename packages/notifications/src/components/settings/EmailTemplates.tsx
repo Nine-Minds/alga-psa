@@ -645,8 +645,8 @@ function ViewTemplateDialog({
       title={t('notifications.emailTemplatesUi.view.title', { defaultValue: 'Standard template: {{name}}', name: formatTemplateName(template.name, t) })}
       footer={footer}
     >
-      <DialogContent className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="min-w-0 space-y-4">
+      <DialogContent className="grid gap-block lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0 space-y-field">
         <div>
           <Label>{t('notifications.emailTemplatesUi.fields.language', 'Language')}</Label>
           <div className="p-2 bg-gray-50 rounded border">
@@ -694,7 +694,7 @@ function ViewTemplateDialog({
         )}
 
         {testResult && (
-          <div className={`p-3 rounded text-sm ${testResult.success ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
+          <div className={`p-tile rounded text-sm ${testResult.success ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
             {testResult.message}
           </div>
         )}
@@ -994,11 +994,11 @@ function EditTemplateDialog({
       footer={footer}
     >
       <form id="edit-template-form" onSubmit={handleSubmit}>
-        <DialogContent className="grid gap-5 lg:grid-cols-2">
+        <DialogContent className="grid gap-field lg:grid-cols-2">
           {/* Each pane scrolls inside itself, so the source never pushes the
               preview off the bottom of the dialog. */}
           <div
-            className="min-w-0 max-h-[34rem] space-y-4 overflow-y-auto pr-2"
+            className="min-w-0 max-h-[34rem] space-y-field overflow-y-auto pr-2"
             onScroll={() => setAutocomplete(null)}
           >
           <div>
@@ -1092,7 +1092,7 @@ function EditTemplateDialog({
           </div>
 
           {testResult && (
-            <div className={`p-3 rounded text-sm ${testResult.success ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
+            <div className={`p-tile rounded text-sm ${testResult.success ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
               {testResult.message}
             </div>
           )}
