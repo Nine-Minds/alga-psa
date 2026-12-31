@@ -146,7 +146,7 @@ function call(
 
 async function cleanupTenant(tenant: string): Promise<void> {
   for (const name of [
-    'vendor_products', 'purchase_orders', 'vendors', 'service_catalog', 'service_types', 'api_keys',
+    'vendor_products', 'purchase_orders', 'vendors', 'default_billing_settings', 'service_catalog', 'service_types', 'api_keys',
     'role_permissions', 'user_roles', 'permissions', 'roles', 'users',
   ]) {
     await table(tenant, name).del().catch(() => undefined);
@@ -311,5 +311,142 @@ describe('vendor REST API (alga-2026-0003114)', () => {
     expect((await vendor.deactivateVendor()(call(fx, fx.keys.full, `${path}/${someId}/deactivate`, { method: 'POST', params }))).status).toBe(404);
     expect((await vendor.listVendorProducts()(call(fx, fx.keys.full, `${path}/${someId}/products`, { params }))).status).toBe(404);
     expect((await vendor.deleteVendorProduct()(call(fx, fx.keys.full, `${path}/${someId}/products/${fx.serviceId}`, { method: 'DELETE', params }))).status).toBe(404);
+  }, HOOK_TIMEOUT);
+
+  describe('price list PUT keeps what is omitted and clears what is null', () => {
+    const path = '/api/v1/inventory/vendors';
+
+    async function seedEntry(fx: Fixture, tenantDefault: string, entry: Record<string, unknown>) {
+      await table(fx.tenantId, 'default_billing_settings')
+        .insert({ tenant: fx.tenantId, default_currency_code: tenantDefault })
+        .onConflict('tenant').merge({ default_currency_code: tenantDefault });
+      const vendor = new ApiInventoryController('vendor');
+      const created = await vendor.createVendor()(call(fx, fx.keys.full, path, { method: 'POST', body: { vendor_name: `Entry Co ${randomUUID().slice(0, 6)}` } }));
+      const vendorId = (await created.json()).data.vendor_id as string;
+      const put = (serviceId: string, body: Record<string, unknown>) => vendor.upsertVendorProduct()(
+        call(fx, fx.keys.full, `${path}/${vendorId}/products/${serviceId}`, { method: 'PUT', body, params: { vendorId, serviceId } }),
+      );
+      expect((await put(fx.serviceId, entry)).status).toBe(200);
+      const row = () => table(fx.tenantId, 'vendor_products').where({ vendor_id: vendorId, service_id: fx.serviceId }).first();
+      return { vendorId, put, row };
+    }
+
+    it('(a) a lead-time-only PUT keeps cost, SKU, currency and the preferred flag', async () => {
+      const fx = await seedFixture();
+      const { put, row } = await seedEntry(fx, 'GBP', { vendor_sku: 'KEEP-1', unit_cost: 4200, cost_currency: 'eur', lead_time_days: 5, is_preferred: true });
+      const res = await put(fx.serviceId, { lead_time_days: 9 });
+      expect(res.status).toBe(200);
+      const stored = await row();
+      expect(stored.lead_time_days).toBe(9);
+      expect(stored.vendor_sku).toBe('KEEP-1');
+      expect(String(stored.unit_cost)).toBe('4200'); // bigint: pg returns a string
+      expect(stored.cost_currency).toBe('EUR');
+      expect(stored.is_preferred).toBe(true);
+      expect(await res.json()).toMatchObject({ data: { vendor_sku: 'KEEP-1', cost_currency: 'EUR', is_preferred: true, lead_time_days: 9 } });
+    });
+
+    it('(b) a cost-only PUT on a EUR entry stays EUR when the tenant default is not EUR; a new entry still takes the tenant default', async () => {
+      const fx = await seedFixture();
+      const { put, row } = await seedEntry(fx, 'GBP', { unit_cost: 1000, cost_currency: 'EUR' });
+      expect((await put(fx.serviceId, { unit_cost: 2500 })).status).toBe(200);
+      const stored = await row();
+      expect(String(stored.unit_cost)).toBe('2500');
+      expect(stored.cost_currency).toBe('EUR');
+
+      expect((await put(fx.secondServiceId, { unit_cost: 700 })).status).toBe(200);
+      const created = await table(fx.tenantId, 'vendor_products').where({ service_id: fx.secondServiceId }).first();
+      expect(created.cost_currency).toBe('GBP');
+      expect(created.is_preferred).toBe(false);
+      expect(created.vendor_sku).toBeNull();
+      expect(created.lead_time_days).toBeNull();
+    });
+
+    it('(c) explicit null clears vendor_sku, unit_cost and lead_time_days and leaves currency and preferred alone', async () => {
+      const fx = await seedFixture();
+      const { put, row } = await seedEntry(fx, 'USD', { vendor_sku: 'GONE-1', unit_cost: 800, cost_currency: 'CAD', lead_time_days: 4, is_preferred: true });
+      const res = await put(fx.serviceId, { vendor_sku: null, unit_cost: null, lead_time_days: null });
+      expect(res.status).toBe(200);
+      const stored = await row();
+      expect(stored.vendor_sku).toBeNull();
+      expect(stored.unit_cost).toBeNull();
+      expect(stored.lead_time_days).toBeNull();
+      expect(stored.cost_currency).toBe('CAD');
+      expect(stored.is_preferred).toBe(true);
+      // is_preferred and cost_currency are not nullable.
+      expect((await put(fx.serviceId, { is_preferred: null })).status).toBe(400);
+      expect((await put(fx.serviceId, { cost_currency: null })).status).toBe(400);
+    });
+  });
+
+  it('(d) another tenant\'s vendor is a 404 on every route, and its rows do not change', async () => {
+    const a = await seedFixture();
+    const b = await seedFixture();
+    const vendor = new ApiInventoryController('vendor');
+    const path = '/api/v1/inventory/vendors';
+
+    const created = await vendor.createVendor()(call(b, b.keys.full, path, { method: 'POST', body: { vendor_name: 'Tenant B Supply' } }));
+    const vendorId = (await created.json()).data.vendor_id as string;
+    const entry = `${path}/${vendorId}/products/${b.serviceId}`;
+    const params = { vendorId, serviceId: b.serviceId };
+    expect((await vendor.upsertVendorProduct()(call(b, b.keys.full, entry, { method: 'PUT', body: { vendor_sku: 'B-1', unit_cost: 100, cost_currency: 'USD' }, params }))).status).toBe(200);
+
+    const snapshot = async () => ({
+      vendor: await table(b.tenantId, 'vendors').where({ vendor_id: vendorId }).first(),
+      entries: await table(b.tenantId, 'vendor_products').where({ vendor_id: vendorId }).select('*'),
+    });
+    const before = await snapshot();
+
+    const asA = (init?: Parameters<typeof call>[3]) => (p: string) => call(a, a.keys.full, p, init);
+    const responses = [
+      await vendor.getVendor()(asA({ params })(`${path}/${vendorId}`)),
+      await vendor.updateVendor()(asA({ method: 'PUT', body: { vendor_name: 'Hijacked', is_active: false }, params })(`${path}/${vendorId}`)),
+      await vendor.deactivateVendor()(asA({ method: 'POST', params })(`${path}/${vendorId}/deactivate`)),
+      await vendor.listVendorProducts()(asA({ params })(`${path}/${vendorId}/products`)),
+      await vendor.upsertVendorProduct()(asA({ method: 'PUT', body: { vendor_sku: 'HACK', unit_cost: 1 }, params })(entry)),
+      await vendor.deleteVendorProduct()(asA({ method: 'DELETE', params })(entry)),
+    ];
+    expect(responses.map((res) => res.status)).toEqual([404, 404, 404, 404, 404, 404]);
+
+    expect(await snapshot()).toEqual(before);
+    expect(await table(a.tenantId, 'vendors').count({ count: '*' }).first()).toMatchObject({ count: '0' });
+    expect(await table(a.tenantId, 'vendor_products').count({ count: '*' }).first()).toMatchObject({ count: '0' });
+  }, HOOK_TIMEOUT);
+
+  it('(e) PUT is_active=false with an open purchase order is the deactivate 409 and leaves the vendor active', async () => {
+    const fx = await seedFixture();
+    const vendor = new ApiInventoryController('vendor');
+    const path = '/api/v1/inventory/vendors';
+    const created = await vendor.createVendor()(call(fx, fx.keys.full, path, { method: 'POST', body: { vendor_name: 'Open PO Supply' } }));
+    const vendorId = (await created.json()).data.vendor_id as string;
+    const params = { vendorId };
+    const poId = randomUUID();
+    await table(fx.tenantId, 'purchase_orders').insert({
+      tenant: fx.tenantId, po_id: poId, po_number: `PO-${poId.slice(0, 8)}`, vendor_id: vendorId,
+      status: 'open', currency_code: 'USD', is_drop_ship: false, created_by: fx.userId,
+    });
+    const put = (body: Record<string, unknown>) => vendor.updateVendor()(call(fx, fx.keys.full, `${path}/${vendorId}`, { method: 'PUT', body, params }));
+    const deactivate = () => vendor.deactivateVendor()(call(fx, fx.keys.full, `${path}/${vendorId}/deactivate`, { method: 'POST', params }));
+    const isActive = async () => (await table(fx.tenantId, 'vendors').where({ vendor_id: vendorId }).first()).is_active;
+
+    const viaPut = await put({ is_active: false });
+    const viaDeactivate = await deactivate();
+    expect(viaPut.status).toBe(409);
+    expect(viaDeactivate.status).toBe(409);
+    expect((await viaPut.json()).error).toEqual((await viaDeactivate.json()).error);
+    expect(await isActive()).toBe(true);
+    // A refused deactivation does not apply the other fields in the same PUT.
+    expect((await put({ is_active: false, notes: 'should not stick' })).status).toBe(409);
+    expect((await table(fx.tenantId, 'vendors').where({ vendor_id: vendorId }).first()).notes).toBeNull();
+
+    // Once the order is closed the same PUT succeeds, and repeating it returns the vendor unchanged.
+    await table(fx.tenantId, 'purchase_orders').where({ po_id: poId }).update({ status: 'received' });
+    const off = await put({ is_active: false });
+    expect(off.status).toBe(200);
+    expect((await off.json()).data.is_active).toBe(false);
+    const stamp = (await table(fx.tenantId, 'vendors').where({ vendor_id: vendorId }).first()).updated_at;
+    const again = await put({ is_active: false });
+    expect(again.status).toBe(200);
+    expect((await again.json()).data.is_active).toBe(false);
+    expect((await table(fx.tenantId, 'vendors').where({ vendor_id: vendorId }).first()).updated_at).toEqual(stamp);
   }, HOOK_TIMEOUT);
 });

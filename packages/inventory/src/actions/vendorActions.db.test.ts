@@ -126,4 +126,26 @@ describe('vendor actions still return their translated messages after the core e
     expect(await deleteVendorProduct(v.vendor_id, serviceId)).toEqual({ removed: true });
     expect(await deleteVendorProduct(v.vendor_id, serviceId)).toEqual({ removed: false });
   });
+
+  it('emptying a field through the action still clears it, and omitted fields are explicit, as before the partial-update change', async () => {
+    const v: any = await createVendor({ vendor_name: 'Epsilon Supply' });
+    const serviceTypeId = (await knex('service_types').where({ tenant: testState.tenant }).select('id').first()).id;
+    const serviceId = randomUUID();
+    await testState.trx('service_catalog').insert({
+      tenant: testState.tenant, service_id: serviceId, service_name: 'Clear Product', item_kind: 'product',
+      billing_method: 'usage', custom_service_type_id: serviceTypeId, default_rate: 1, unit_of_measure: 'each', is_active: true,
+    });
+    const full = { vendor_id: v.vendor_id, service_id: serviceId, vendor_sku: 'E-1', unit_cost: 900, cost_currency: 'EUR', lead_time_days: 6, is_preferred: true };
+    expect(await upsertVendorProduct(full)).toMatchObject({ vendor_sku: 'E-1', cost_currency: 'EUR', is_preferred: true });
+
+    // What the form sends for emptied fields: explicit nulls.
+    expect(await upsertVendorProduct({ ...full, vendor_sku: null, unit_cost: null, lead_time_days: null, is_preferred: false }))
+      .toMatchObject({ vendor_sku: null, unit_cost: null, lead_time_days: null, is_preferred: false, cost_currency: 'EUR' });
+
+    // Callers that leave the fields out entirely get the same clearing, not "keep".
+    await upsertVendorProduct(full);
+    const tenantCurrency = (await testState.trx('default_billing_settings').where({ tenant: testState.tenant }).first('default_currency_code'))?.default_currency_code ?? 'USD';
+    expect(await upsertVendorProduct({ vendor_id: v.vendor_id, service_id: serviceId }))
+      .toMatchObject({ vendor_sku: null, unit_cost: null, lead_time_days: null, is_preferred: false, cost_currency: tenantCurrency });
+  });
 });
