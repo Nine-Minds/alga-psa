@@ -51,7 +51,8 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
   const { formatDateValue } = await import('@alga-psa/ui/lib/i18n/formatDateValue');
   return {
     useTranslation: () => ({
-      t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key,
+      t: (key: string, options?: string | { defaultValue?: string }) =>
+        typeof options === 'string' ? options : options?.defaultValue ?? key,
     }),
     useFormatters: () => ({
       locale: 'en',
@@ -119,7 +120,7 @@ vi.mock('./ClientBillingSchedule', () => ({ ClientBillingSchedule: () => null })
 import { InsideDialogContext } from '@alga-psa/ui/components/ModalityContext';
 import BillingConfiguration from './BillingConfiguration';
 
-describe('BillingConfiguration > Contracts > Update assignment', () => {
+describe('BillingConfiguration > Contracts > Save changes', () => {
   beforeEach(() => {
     getClientContractsMock.mockReset().mockResolvedValue([
       {
@@ -165,7 +166,7 @@ describe('BillingConfiguration > Contracts > Update assignment', () => {
     // Structural guarantee: the dialog's form has no <form> ancestor.
     expect(dialogForm.parentElement?.closest('form')).toBeNull();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Update assignment' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(updateClientContractMock).toHaveBeenCalledTimes(1));
     expect(updateClientContractMock).toHaveBeenCalledWith(

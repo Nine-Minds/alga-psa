@@ -15,9 +15,14 @@ describe('contact groups view: strings and ids', () => {
     expect(keys.length).toBeGreaterThan(50);
     for (const locale of fs.readdirSync(localeRoot)) {
       const tree = JSON.parse(fs.readFileSync(path.join(localeRoot, locale, 'msp/clients.json'), 'utf8'));
-      const missing = keys.filter((key) =>
-        typeof lookup(tree, key) !== 'string' &&
-        !['one', 'few', 'many', 'other'].every((form) => typeof lookup(tree, `${key}_${form}`) === 'string'));
+      const common = JSON.parse(fs.readFileSync(path.join(localeRoot, locale, 'common.json'), 'utf8'));
+      const missing = keys.filter((key) => {
+        const shared = key.startsWith('common:');
+        const namespace = shared ? common : tree;
+        const path = shared ? key.slice('common:'.length) : key;
+        return typeof lookup(namespace, path) !== 'string' &&
+          !['one', 'few', 'many', 'other'].every((form) => typeof lookup(namespace, `${path}_${form}`) === 'string');
+      });
       expect(missing, locale).toEqual([]);
     }
   });

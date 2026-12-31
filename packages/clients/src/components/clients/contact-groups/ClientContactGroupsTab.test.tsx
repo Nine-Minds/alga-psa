@@ -125,9 +125,12 @@ describe('ClientContactGroupsTab', () => {
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
     expect(screen.queryAllByRole('radio')).toHaveLength(3);
     expect(screen.getByRole('radio', { name: 'Own requests and reports' })).toBeChecked();
-    expect(byId('client-contact-groups-form-save-button')).toBeDisabled();
+    expect(byId('client-contact-groups-form-save-button')).toBeEnabled();
+    click('client-contact-groups-form-save-button');
+    expect(screen.getByRole('textbox', { name: 'Group name' })).toHaveAccessibleDescription('common:form.missing.enterName');
+    expect(actions.createClientContactGroup).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByLabelText('Group name'), { target: { value: ' Purchasing ' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Group name' }), { target: { value: ' Purchasing ' } });
     click('client-contact-groups-form-save-button');
 
     await waitFor(() => expect(actions.createClientContactGroup).toHaveBeenCalledWith('client-1', {
@@ -147,7 +150,7 @@ describe('ClientContactGroupsTab', () => {
     fireEvent.click(screen.getByLabelText('HR'));
     expect(screen.queryByText(NO_TICKETS)).toBeNull();
 
-    fireEvent.change(screen.getByLabelText('Group name'), { target: { value: 'HR only' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Group name' }), { target: { value: 'HR only' } });
     click('client-contact-groups-form-save-button');
     await waitFor(() => expect(actions.createClientContactGroup).toHaveBeenCalledWith('client-1', {
       name: 'HR only', description: null, limitsPortalVisibility: true, boardIds: ['b-hr'],
@@ -179,7 +182,7 @@ describe('ClientContactGroupsTab', () => {
     actions.createClientContactGroup.mockResolvedValue({ actionError: 'A contact group with these details already exists for this client.' });
     await renderTab();
     click('client-contact-groups-create-button');
-    fireEvent.change(screen.getByLabelText('Group name'), { target: { value: 'Approvers' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Group name' }), { target: { value: 'Approvers' } });
     click('client-contact-groups-form-save-button');
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('A contact group with these details already exists for this client.'));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
