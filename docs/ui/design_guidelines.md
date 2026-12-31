@@ -229,9 +229,9 @@ draw it from `packages/ui/src/components/overlayFrame.ts`. A screen inside adds 
   a drawer, renders a `DrawerHeader` with `title`, `badges` and `actions`, and `back` or `media` (a logo, a photo) before the title. It takes its place in the
   drawer's title bar, and is a plain heading row anywhere else.
 - Buttons go in the `footer` prop, or in a `DialogFooter` or `DrawerFooter` when they must stand inside
-  the `<form>`. None of them needs a wrapper or a margin.
-- In a drawer the row is always pinned, also in a form that opens nowhere else: `DrawerFooter`, never a
-  plain row of buttons at the end. It stands flush on the edge of the scroll area. A panel with a scroll
+  the `<form>` or a step. All of them draw the same pinned row, so none needs a wrapper or a margin, and
+  none goes inside another. The row is the last thing in the content.
+- `DialogFooter` and `DrawerFooter` stand flush on the edge of the scroll area. A panel with a scroll
   area of its own, such as the client views, gives it the same `px-dialog-x pb-dialog-y`.
 - Field to field is `field`, a label to its field `label`, a field to its help `help`, one group of
   fields to the next `block`.
@@ -241,6 +241,14 @@ draw it from `packages/ui/src/components/overlayFrame.ts`. A screen inside adds 
 - A panel in a drawer that can open another shows `BackNav` in the title bar. The drawer adds it. The panel
   passes `back` only for a step inside itself, such as from a document to its notification. When the
   step opens a panel with a `DrawerHeader` of its own, it wraps its `BackNav` in `DrawerBack`.
+- No screen draws a window of its own with `fixed inset-0`. These keep a shape of their own on purpose:
+  - The viewer of a picture, video or PDF: the file alone on a dark ground.
+  - The quick question to the assistant: one text field, sent with its own button.
+  - The workflow designer's full-screen view: the tool itself, not a dialog.
+  - The charge breakdown of the contract simulator: a side panel without a backdrop, because the amounts
+    beside it must stay in view and clickable. It takes the drawer's padding.
+- A button that is the content, not the end of a form, stays in the content: "Copy" under a key that is
+  shown once, the pages of a list of articles.
 
 **Tiles in a row** start on one line, and so do their titles. Give the row `items-stretch` (the default
 of a grid), the same padding on every tile, and no margin on a single tile. An icon or a button in one

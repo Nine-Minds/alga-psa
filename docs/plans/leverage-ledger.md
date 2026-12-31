@@ -398,7 +398,28 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
     the drawer its back arrow would lead to the page already open behind it.
   - The classes stand in a `.ts` file, which Tailwind reads only when `server/tailwind.config.ts` names
     it. It was missing at first, and the close button stood in the wrong corner.
+  - `GenericDialog` was a third frame, under 12 dialogs. It is deleted, not adapted: `Dialog`
+    does all it did, dragging included.
+  - `DialogFooter` and `DrawerFooter` share one class string for the pinned row. Until then only the
+    `footer` prop pinned it, so about 80 dialogs with a `<form>` or steps drew a row by hand.
 - **Axis-2 (how to land):** the frame at once for every overlay, then the gaps inside, area by area.
+- **Status:** landed.
+
+---
+
+## public-page-frame — pattern
+
+- **What:** Sign-in, accept, pay, quote, share, survey and legal pages each centred their own column, with
+  their own page margin and width.
+- **Root cause (missing layer):** the MSP app and the client portal have a shell that gives the page edge.
+  A page outside both had none.
+- **Where:** `packages/ui/src/components/PublicPage.tsx`, used in 30 files.
+- **Gate:** pattern. The rules are settled (`docs/ui/design_guidelines.md`, "Public pages").
+- **Decisions:**
+  - A page picks a width by what it holds (`form`, `message`, `document`, `text`), not by a number.
+  - `align="top"` is for a page longer than the window. All others stand in the middle.
+  - `className` is for the ground behind the column only.
+- **Axis-2 (how to land):** all public pages at once; they are few and small.
 - **Status:** landed.
 
 ---

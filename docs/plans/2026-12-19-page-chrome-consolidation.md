@@ -866,7 +866,6 @@ data on a screen. The rules and values are in
 | The workflow graph in focus mode keeps `calc(100vh - 17rem)`, never under 650 px | `WorkflowDesigner`. The graph is a drawing area inside a column that scrolls, with more of the form around it, so there is no rest of the page to fill |
 | About 310 buttons set their own height, almost all of them 32 px or less, or `h-auto` | Across the packages. About 100 are the 32 px icon button of a table row or a card heading, which has no field beside it. The 32 px ones in a row of controls now take the step |
 | 300 to 400 shared controls and cards set their own padding | Across the packages |
-| 27 `CardContent` elements set `pt-6`, so the card has 24 px above its content and 12 px below. Without a `CardHeader` they need the card step at the top | `git grep -E '<CardContent[^>]*pt-6'`: co-managed, licence, migration, telephony, inbound email and knowledge base screens, among others |
 | About 100 sizes set by a screen have no effect, before and after this card | `Input`, `TextArea`, `Card` parts, `TreeSelect`, `CustomTabs`: the shared class wins |
 | Raw `<button>` elements don't read the variables | The `ui-raw-button` entries in the chrome baseline |
 | Loading placeholders of 36 to 40 px stand in for 34 px fields | `h-9` and `h-10` skeletons in the screens |
@@ -914,12 +913,48 @@ description field. It is gone.
 
 | Rule | Counts classes in | At the start of the card | Now |
 |---|---|---|---|
-| `ui-page-spacing` (new) | Every file without a rule of its own | 15,885 in 1,206 files | 5,973 in 836 files |
-| `ui-overlay-spacing` (new) | Dialogs, wizards, drawers | 4,083 in 329 files | 1,032 in 176 files |
-| `ui-list-spacing` | List pages | 950 in 76 files | 414 in 68 files |
-| `ui-record-spacing` | Record pages; 25 more files count here now | 53 in 5 files | 450 in 30 files |
+| `ui-page-spacing` (new) | Every file without a rule of its own | 15,885 in 1,206 files | 5,950 in 834 files |
+| `ui-overlay-spacing` (new) | Dialogs, wizards, drawers | 4,083 in 329 files | 1,015 in 171 files |
+| `ui-list-spacing` | List pages | 950 in 76 files | 393 in 66 files |
+| `ui-record-spacing` | Record pages; 25 more files count here now | 53 in 5 files | 448 in 30 files |
 
 What is left is 8 px or less for the most part, inside one control or chip.
+
+**Moved and left, by group.** Classes with a number, before the card and now. "Moved" is the difference.
+A file belongs to a group by its folder, so the borders between groups are approximate; the totals are
+exact and include the settings screens, which have a rule of their own.
+
+| Group | On pages: before | Moved | Left | In dialogs and drawers: before | Moved | Left |
+|---|---|---|---|---|---|---|
+| Dashboards and home | 2,090 | 1,383 | 707 in 105 files | 278 | 191 | 87 |
+| Schedule and calendars | 368 | 152 | 216 in 25 files | 136 | 126 | 10 |
+| Time entry | 410 | 244 | 166 in 22 files | 10 | 10 | 0 |
+| Billing | 3,921 | 2,641 | 1,280 in 186 files | 780 | 645 | 135 |
+| Documents and knowledge base | 567 | 287 | 280 in 36 files | 81 | 57 | 24 |
+| Workflows | 1,419 | 798 | 621 in 56 files | 268 | 204 | 64 |
+| Client portal | 1,353 | 913 | 440 in 64 files | 49 | 40 | 9 |
+| Public pages | 470 | 373 | 97 in 22 files | 17 | 13 | 4 |
+| Tickets, clients, projects, assets, inventory, marketing, credentials | 4,137 | 2,343 | 1,794 in 210 files | 1,757 | 1,215 | 542 |
+| Everything else, settings included | 3,016 | 981 | 2,035 in 236 files | 707 | 567 | 140 |
+| **Total** | **17,751** | **10,115** | **7,636 in 962 files** | **4,083** | **3,068** | **1,015 in 171 files** |
+
+What stays in each group, beside the small gaps inside a control:
+
+| Group | Left on purpose |
+|---|---|
+| Schedule and calendars | The MSP schedule, the dispatch board and the portal's appointment calendar, whole |
+| Billing | Palettes and canvas of the invoice designer; the simulator's charge panel is docked, not a drawer |
+| Documents and knowledge base | The viewer of a picture, video or PDF has no frame |
+| Workflows | Palette, canvas and inspector rows of the designer, and its full-screen view |
+| Dialogs, all groups | Labels, required marks, sections and button wording: only the gaps moved |
+| Everything else | Extensions, which the card excluded |
+
+**Dialogs with a frame of their own.** `GenericDialog`, a second dialog component under 12 dialogs of
+roles, business hours and tax settings, is deleted; they use `Dialog`. About 80 dialogs drew their own
+row of buttons and now use the shared pinned row. Eight windows drawn by hand moved to `Dialog`: the
+NinjaOne disconnect question, the status icon picker, the extension details, three schema windows of the
+workflow designer, the full-size document view and the community edition's reduce licences window. The windows that stay are listed in the
+[guidelines](../ui/design_guidelines.md#dialogs-and-drawers).
 
 **Full heights.** These took a guessed number of pixels off the window height:
 
