@@ -1,0 +1,56 @@
+[
+  {
+    "id": "F001",
+    "description": "Extract core master-only bundle reopen logic (reopenBundleMasterOnly and maybeReopenBundleMasterFromChildReply) into shared/lib/tickets/ so shared inbound-email code and packages/tickets share one implementation without circular imports.",
+    "implemented": true,
+    "prdRefs": ["Requirements > Functional Requirements > F001"]
+  },
+  {
+    "id": "F002",
+    "description": "Invoke shared maybeReopenBundleMasterFromChildReply inside createCommentFromEmail (shared/workflow/actions/emailWorkflowActions.ts) for non-internal, non-opening inbound email replies before applying response-state updates.",
+    "implemented": true,
+    "prdRefs": ["Requirements > Functional Requirements > F002"]
+  },
+  {
+    "id": "F003",
+    "description": "Order maybeReopenBundleMasterFromChildReply before applyCommentResponseState across existing comment entry points (client-tickets.ts, TicketService.ts, optimizedTicketActions.ts, commentActions.ts) so a freshly reopened closed master receives awaiting_internal.",
+    "implemented": true,
+    "prdRefs": ["Requirements > Functional Requirements > F003"]
+  },
+  {
+    "id": "F004",
+    "description": "In applyCommentResponseState (shared/lib/tickets/responseState.ts), propagate public client replies on a bundled child to the master's response_state (awaiting_internal) in sync_updates mode only when the master is open, announcing via the same announce sink (durable outbox on inbound email) with idempotent no-op when already awaiting_internal.",
+    "implemented": true,
+    "prdRefs": ["Requirements > Functional Requirements > F004"]
+  },
+  {
+    "id": "F005",
+    "description": "Enforce guards so master response_state is never mutated when bundle mode is link_only (or no settings row exists), master is closed and not reopened, child comment is internal, author is not client, or responseStateTrackingEnabled is false.",
+    "implemented": true,
+    "prdRefs": ["Requirements > Functional Requirements > F005"]
+  },
+  {
+    "id": "F006",
+    "description": "In mirrorCommentToChild (packages/tickets/src/actions/ticketBundleUtils.ts), when mirroring a public internal-staff comment from a sync_updates master to an open non-closing child, update the child's response_state to awaiting_client via applyCommentResponseState while keeping closed children cleared.",
+    "implemented": true,
+    "prdRefs": ["Requirements > Functional Requirements > F006"]
+  },
+  {
+    "id": "F007",
+    "description": "Forward authorized aggregatedChildClientComments from TicketDetails.tsx through TicketBentoLayout.tsx into BentoTimelineTile.tsx when the ticket is a bundle master.",
+    "implemented": true,
+    "prdRefs": ["Requirements > Functional Requirements > F007"]
+  },
+  {
+    "id": "F008",
+    "description": "Render aggregatedChildClientComments chronologically in BentoTimelineTile.tsx under All and Public/Client lanes (excluded from Internal lane) as read-only, child-attributed entries linking to the child ticket number with mutation controls disabled.",
+    "implemented": true,
+    "prdRefs": ["Requirements > Functional Requirements > F008"]
+  },
+  {
+    "id": "F009",
+    "description": "Surface externalComments in TicketConversation.tsx under the All Comments tab as well as the Client tab for MSP users (!hideInternalTab) while keeping client portal views unaffected.",
+    "implemented": true,
+    "prdRefs": ["Requirements > Functional Requirements > F009"]
+  }
+]
