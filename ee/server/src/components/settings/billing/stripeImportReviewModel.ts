@@ -6,6 +6,7 @@
 import type {
   AlgaState, MatchOutcome, RowPlan, RowTarget, StripeCustomerSnapshot,
 } from '@ee/lib/payments/stripeImportClassifier';
+import type { ImportRowResult } from '@ee/lib/payments/StripeCustomerImportService';
 import { parseImportCsv, resolveImportTarget } from '@ee/lib/payments/stripeImportRows';
 
 export type ReadState =
@@ -101,3 +102,16 @@ export function fillFromFile(text: string, alga: AlgaState): FileFill {
 export const stubCustomer = (id: string): StripeCustomerSnapshot => ({
   id, email: null, name: null, currency: null, defaultPaymentMethodId: null, metadata: {}, paymentMethods: [],
 });
+
+export type ImportOutcome = { kind: 'succeeded' | 'partial' | 'none'; succeeded: number; failed: number };
+
+/** A customer succeeded only if everything asked for it happened, auto-pay included. */
+export function importOutcome(results: ImportRowResult[]): ImportOutcome {
+  const ok = (result: ImportRowResult) => (result.status === 'imported' || result.status === 'unchanged')
+    && result.enrollment !== 'failed' && result.enrollment !== 'not-eligible';
+  const succeeded = results.filter(ok).length;
+  const failed = results.length - succeeded;
+  const kind = failed === 0 ? 'succeeded'
+    : succeeded === 0 && !results.some((result) => result.status === 'imported') ? 'none' : 'partial';
+  return { kind, succeeded, failed };
+}
