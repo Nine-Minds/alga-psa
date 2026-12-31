@@ -374,7 +374,7 @@
       "action": "Periode overslaan",
       "confirming": "Overslaan…",
       "dialogTitle": "Serviceperiode overslaan",
-      "dialogDescription": "Er wordt geen factuur aangemaakt voor deze periode. Goedgekeurde tijd die later op deze periode wordt geboekt, wordt op de volgende factuur gefactureerd.",
+      "dialogDescription": "Er wordt geen factuur aangemaakt voor deze periode. Alleen goedgekeurde tijd die aan deze contractregel is toegewezen binnen de terugkijkperiode van 90 dagen wordt op de volgende factuur meegenomen; anders moet de overgeslagen periode worden hersteld.",
       "labels": {
         "client": "Klant",
         "contractLine": "Contractregel",
@@ -386,7 +386,11 @@
         "hasBillableActivity": "Deze serviceperiode heeft nu goedgekeurde factureerbare activiteit en kan niet worden overgeslagen. Vernieuw en controleer de periode voordat u factureert.",
         "usageRecordsMissing": "Deze gebruiksserviceperiode bevat niet-gerapporteerde diensten en kan niet als leeg worden overgeslagen. Registreer in plaats daarvan het gebruik (of een expliciete nulgebruiksregistratie) voor deze periode.",
         "usageAttributionExcluded": "Deze gebruiksserviceperiode bevat niet-toegewezen gebruik dat wordt gedeeld tussen meerdere contractregels en kan niet worden overgeslagen. Los in plaats daarvan de toewijzing aan de contractregel voor die gebruiksregistraties op.",
-        "usageAlreadyInvoiced": "Deze gebruiksserviceperiode bevat al gefactureerde gebruiksregistraties en kan niet worden overgeslagen. Vernieuw en controleer de periode."
+        "usageAlreadyInvoiced": "Deze gebruiksserviceperiode bevat al gefactureerde gebruiksregistraties en kan niet worden overgeslagen. Vernieuw en controleer de periode.",
+        "unsupportedChargeFamily": "Alleen uurlijkse en op verbruik gebaseerde serviceperioden kunnen als leeg worden overgeslagen.",
+        "periodNotEnded": "Deze serviceperiode is nog niet afgelopen en kan pas na afloop van de periode worden overgeslagen.",
+        "hasUnapprovedBillableTime": "Deze serviceperiode bevat niet-goedgekeurde factureerbare tijd en kan niet worden overgeslagen. Keur de openstaande tijdregistraties eerst goed of controleer ze.",
+        "clientUnresolved": "De klant voor deze serviceperiode kon niet worden bepaald, waardoor factureerbare activiteit niet kan worden gecontroleerd."
       }
     }
   },
@@ -493,7 +497,7 @@
       "STALE_ADJUSTMENT_REVISION": "Deze factuur is gewijzigd sinds deze is geladen. Laad de factuur opnieuw voordat u uw aanpassingen opslaat.",
       "TAX_RATE_COVERAGE_GAP": "Geen actief belastingtarief dekt {{startDate}} tot en met {{endDate}}",
       "TAX_RATE_COVERAGE_GAP_REGION": "Geen actief belastingtarief dekt {{startDate}} tot en met {{endDate}} voor regio {{region}}",
-      "NO_BILLABLE_ACTIVITY": "Er valt geen goedgekeurde factureerbare tijd of verbruik in de serviceperiode {{periodStart}} tot {{periodEnd}}. U kunt deze periode overslaan zonder een factuur aan te maken; later goedgekeurde tijd wordt op de volgende factuur meegenomen."
+      "NO_BILLABLE_ACTIVITY": "Er valt geen goedgekeurde factureerbare tijd of verbruik in de serviceperiode {{periodStart}} tot {{periodEnd}}. U kunt deze periode overslaan zonder een factuur aan te maken; alleen goedgekeurde tijd die aan deze contractregel is toegewezen binnen de terugkijkperiode van 90 dagen wordt op de volgende factuur meegenomen (anders moet de overgeslagen periode worden hersteld)."
     },
     "warnings": {
       "noBillingEmail": "Deze klant heeft geen factuur-e-mailadres. De factuur kan worden gegenereerd, maar kan pas per e-mail worden verzonden of online worden betaald als u een factuurcontact, een factuur-e-mailadres van de klant of een e-mailadres op de factuur- of standaardlocatie instelt."

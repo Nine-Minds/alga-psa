@@ -374,7 +374,7 @@
       "action": "Ignorar período",
       "confirming": "A ignorar…",
       "dialogTitle": "Ignorar período de serviço",
-      "dialogDescription": "Não será criada nenhuma fatura para este período. Qualquer tempo aprovado registado neste período mais tarde será faturado na próxima fatura.",
+      "dialogDescription": "Não será criada nenhuma fatura para este período. Apenas o tempo aprovado atribuído a esta linha de contrato dentro da janela retroativa de 90 dias será faturado na próxima fatura; caso contrário, restaure o período ignorado.",
       "labels": {
         "client": "Cliente",
         "contractLine": "Linha de contrato",
@@ -386,7 +386,11 @@
         "hasBillableActivity": "Este período de serviço tem agora atividade faturável aprovada e não pode ser ignorado. Atualize e reveja o período antes de faturar.",
         "usageRecordsMissing": "Este período de serviço baseado em uso tem serviços não reportados e não pode ser ignorado como vazio. Em vez disso, registre o uso (ou um registro explícito de uso zero) para este período.",
         "usageAttributionExcluded": "Este período de serviço baseado em uso tem uso não atribuído compartilhado entre várias linhas de contrato e não pode ser ignorado. Em vez disso, resolva a atribuição da linha de contrato para esses registros de uso.",
-        "usageAlreadyInvoiced": "Este período de serviço baseado em uso já tem registros de uso faturados e não pode ser ignorado. Atualize e revise o período."
+        "usageAlreadyInvoiced": "Este período de serviço baseado em uso já tem registros de uso faturados e não pode ser ignorado. Atualize e revise o período.",
+        "unsupportedChargeFamily": "Apenas períodos de serviço por hora e baseados em utilização podem ser ignorados como vazios.",
+        "periodNotEnded": "Este período de serviço ainda não terminou e não pode ser ignorado antes do seu término.",
+        "hasUnapprovedBillableTime": "Este período de serviço tem tempo faturável por aprovar e não pode ser ignorado. Aprove ou reveja primeiro os registos de tempo pendentes.",
+        "clientUnresolved": "Não foi possível identificar o cliente deste período de serviço, pelo que não é possível verificar a atividade faturável."
       }
     }
   },
@@ -493,7 +497,7 @@
       "STALE_ADJUSTMENT_REVISION": "Esta fatura foi alterada desde que foi carregada. Recarregue-a antes de salvar os ajustes.",
       "TAX_RATE_COVERAGE_GAP": "Nenhuma alíquota de imposto ativa cobre o período de {{startDate}} a {{endDate}}",
       "TAX_RATE_COVERAGE_GAP_REGION": "Nenhuma alíquota de imposto ativa cobre o período de {{startDate}} a {{endDate}} na região {{region}}",
-      "NO_BILLABLE_ACTIVITY": "Não existe tempo nem utilização faturável aprovado no período de serviço de {{periodStart}} a {{periodEnd}}. Pode ignorar este período sem criar fatura; qualquer tempo aprovado posteriormente será faturado na próxima fatura."
+      "NO_BILLABLE_ACTIVITY": "Não existe tempo nem utilização faturável aprovado no período de serviço de {{periodStart}} a {{periodEnd}}. Pode ignorar este período sem criar fatura; apenas o tempo aprovado atribuído a esta linha de contrato dentro da janela retroativa de 90 dias será faturado na próxima fatura (caso contrário, restaure o período ignorado)."
     },
     "warnings": {
       "noBillingEmail": "Este cliente não tem e-mail de cobrança. A fatura pode ser gerada, mas não poderá ser enviada por e-mail nem paga online até que você defina um contato de cobrança, um e-mail de cobrança do cliente ou um e-mail no local de cobrança ou padrão."

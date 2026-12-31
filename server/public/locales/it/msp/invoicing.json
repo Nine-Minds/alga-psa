@@ -374,7 +374,7 @@
       "action": "Salta periodo",
       "confirming": "Salto in corso…",
       "dialogTitle": "Salta periodo di servizio",
-      "dialogDescription": "Non verrà creata alcuna fattura per questo periodo. Qualsiasi tempo approvato registrato in seguito in questo periodo verrà addebitato nella prossima fattura.",
+      "dialogDescription": "Non verrà creata alcuna fattura per questo periodo. Solo il tempo approvato assegnato a questa riga di contratto entro la finestra retroattiva di 90 giorni verrà addebitato nella prossima fattura; altrimenti, ripristina il periodo saltato.",
       "labels": {
         "client": "Cliente",
         "contractLine": "Riga contratto",
@@ -386,7 +386,11 @@
         "hasBillableActivity": "Questo periodo di servizio ora contiene attività fatturabili approvate e non può essere saltato. Aggiorna e verifica il periodo prima di fatturare.",
         "usageRecordsMissing": "Questo periodo di servizio a consumo presenta servizi non rendicontati e non può essere saltato come vuoto. Registra invece il consumo (o una voce esplicita di consumo zero) per questo periodo.",
         "usageAttributionExcluded": "Questo periodo di servizio a consumo presenta consumi non assegnati condivisi tra più righe di contratto e non può essere saltato. Risolvi invece l'attribuzione della riga di contratto per questi record di consumo.",
-        "usageAlreadyInvoiced": "Questo periodo di servizio a consumo contiene già record di consumo fatturati e non può essere saltato. Aggiorna e verifica il periodo."
+        "usageAlreadyInvoiced": "Questo periodo di servizio a consumo contiene già record di consumo fatturati e non può essere saltato. Aggiorna e verifica il periodo.",
+        "unsupportedChargeFamily": "Solo i periodi di servizio orari e a consumo possono essere saltati come vuoti.",
+        "periodNotEnded": "Questo periodo di servizio non è ancora terminato e non può essere saltato fino al termine del periodo.",
+        "hasUnapprovedBillableTime": "Questo periodo di servizio contiene tempo fatturabile non ancora approvato e non può essere saltato. Approva o verifica prima le registrazioni di tempo in sospeso.",
+        "clientUnresolved": "Non è stato possibile individuare il cliente per questo periodo di servizio, quindi non è possibile verificare l’attività fatturabile."
       }
     }
   },
@@ -493,7 +497,7 @@
       "STALE_ADJUSTMENT_REVISION": "Questa fattura è cambiata da quando è stata caricata. Ricaricala prima di salvare le rettifiche.",
       "TAX_RATE_COVERAGE_GAP": "Nessuna aliquota d’imposta attiva copre il periodo dal {{startDate}} al {{endDate}}",
       "TAX_RATE_COVERAGE_GAP_REGION": "Nessuna aliquota d’imposta attiva copre il periodo dal {{startDate}} al {{endDate}} per la regione {{region}}",
-      "NO_BILLABLE_ACTIVITY": "Nessun tempo o consumo fatturabile approvato rientra nel periodo di servizio dal {{periodStart}} al {{periodEnd}}. Puoi saltare questo periodo senza creare una fattura; qualsiasi tempo approvato in seguito verrà fatturato nella prossima fattura."
+      "NO_BILLABLE_ACTIVITY": "Nessun tempo o consumo fatturabile approvato rientra nel periodo di servizio dal {{periodStart}} al {{periodEnd}}. Puoi saltare questo periodo senza creare una fattura; solo il tempo approvato assegnato a questa riga di contratto entro la finestra retroattiva di 90 giorni verrà fatturato nella prossima fattura (altrimenti, ripristina il periodo saltato)."
     },
     "warnings": {
       "noBillingEmail": "Questo cliente non ha un'email di fatturazione. La fattura può essere generata, ma non potrà essere inviata via email né pagata online finché non imposti un contatto di fatturazione, un'email di fatturazione del cliente o un'email sulla sede di fatturazione o predefinita."

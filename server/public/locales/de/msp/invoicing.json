@@ -374,7 +374,7 @@
       "action": "Zeitraum überspringen",
       "confirming": "Wird übersprungen…",
       "dialogTitle": "Leistungszeitraum überspringen",
-      "dialogDescription": "Für diesen Zeitraum wird keine Rechnung erstellt. Später in diesem Zeitraum erfasste und freigegebene Zeiten werden auf der nächsten Rechnung abgerechnet.",
+      "dialogDescription": "Für diesen Zeitraum wird keine Rechnung erstellt. Nur freigegebene Zeiten, die dieser Vertragsposition innerhalb des 90-Tage-Rückblicks zugeordnet sind, werden auf der nächsten Rechnung abgerechnet; andernfalls muss der übersprungene Zeitraum wiederhergestellt werden.",
       "labels": {
         "client": "Kunde",
         "contractLine": "Vertragsposition",
@@ -386,7 +386,11 @@
         "hasBillableActivity": "Für diesen Leistungszeitraum liegt inzwischen freigegebene abrechenbare Aktivität vor und er kann nicht übersprungen werden. Aktualisieren und prüfen Sie den Zeitraum vor der Abrechnung.",
         "usageRecordsMissing": "Dieser nutzungsbasierte Leistungszeitraum enthält nicht gemeldete Leistungen und kann nicht als leer übersprungen werden. Erfassen Sie stattdessen die Nutzung (oder einen ausdrücklichen Nullnutzungseintrag) für diesen Zeitraum.",
         "usageAttributionExcluded": "Dieser nutzungsbasierte Leistungszeitraum enthält nicht zugeordnete Nutzung, die auf mehrere Vertragspositionen verteilt ist, und kann nicht übersprungen werden. Klären Sie stattdessen die Zuordnung dieser Nutzungseinträge zu den Vertragspositionen.",
-        "usageAlreadyInvoiced": "Dieser nutzungsbasierte Leistungszeitraum enthält bereits abgerechnete Nutzungseinträge und kann nicht übersprungen werden. Aktualisieren und prüfen Sie den Zeitraum."
+        "usageAlreadyInvoiced": "Dieser nutzungsbasierte Leistungszeitraum enthält bereits abgerechnete Nutzungseinträge und kann nicht übersprungen werden. Aktualisieren und prüfen Sie den Zeitraum.",
+        "unsupportedChargeFamily": "Nur stunden- und verbrauchsbasierte Leistungszeiträume können als leer übersprungen werden.",
+        "periodNotEnded": "Dieser Leistungszeitraum ist noch nicht beendet und kann erst nach Ende des Zeitraums übersprungen werden.",
+        "hasUnapprovedBillableTime": "Dieser Leistungszeitraum enthält nicht freigegebene abrechenbare Zeiten und kann nicht übersprungen werden. Geben Sie die ausstehenden Zeiteinträge zuerst frei oder prüfen Sie sie.",
+        "clientUnresolved": "Der Kunde für diesen Leistungszeitraum konnte nicht ermittelt werden, sodass abrechenbare Aktivitäten nicht geprüft werden können."
       }
     }
   },
@@ -493,7 +497,7 @@
       "STALE_ADJUSTMENT_REVISION": "Diese Rechnung wurde seit dem Laden geändert. Laden Sie sie neu, bevor Sie Ihre Anpassungen speichern.",
       "TAX_RATE_COVERAGE_GAP": "Kein aktiver Steuersatz deckt den Zeitraum {{startDate}} bis {{endDate}} ab",
       "TAX_RATE_COVERAGE_GAP_REGION": "Für die Region {{region}} deckt kein aktiver Steuersatz den Zeitraum {{startDate}} bis {{endDate}} ab",
-      "NO_BILLABLE_ACTIVITY": "Im Leistungszeitraum {{periodStart}} bis {{periodEnd}} fallen keine freigegebenen abrechenbaren Zeiten oder Verbräuche an. Sie können diesen Zeitraum ohne Rechnung überspringen; später freigegebene Zeiten werden auf der nächsten Rechnung abgerechnet."
+      "NO_BILLABLE_ACTIVITY": "Im Leistungszeitraum {{periodStart}} bis {{periodEnd}} fallen keine freigegebenen abrechenbaren Zeiten oder Verbräuche an. Sie können diesen Zeitraum ohne Rechnung überspringen; nur freigegebene Zeiten, die dieser Vertragsposition innerhalb des 90-Tage-Rückblicks zugeordnet sind, werden auf der nächsten Rechnung abgerechnet (andernfalls muss der übersprungene Zeitraum wiederhergestellt werden)."
     },
     "warnings": {
       "noBillingEmail": "Für diesen Kunden ist keine Rechnungs-E-Mail-Adresse hinterlegt. Die Rechnung kann erstellt werden, aber sie kann erst per E-Mail versendet oder online bezahlt werden, wenn Sie einen Rechnungskontakt, eine Rechnungs-E-Mail-Adresse des Kunden oder eine E-Mail-Adresse am Rechnungs- oder Standardstandort festlegen."

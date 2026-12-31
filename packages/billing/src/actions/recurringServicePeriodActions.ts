@@ -53,6 +53,7 @@ import { backfillRecurringServicePeriods } from '@shared/billingClients/backfill
 import { materializeClientCadenceServicePeriods } from '@shared/billingClients/materializeClientCadenceServicePeriods';
 import { materializeContractCadenceServicePeriods } from '@shared/billingClients/materializeContractCadenceServicePeriods';
 import {
+  getTenantLocalToday,
   repairAllClientCadenceServicePeriodsForTenant,
   type RepairAllClientCadenceServicePeriodsSummary,
 } from '@alga-psa/shared/billingClients';
@@ -175,6 +176,8 @@ export interface RecurringServicePeriodManagementView {
   status: 'ready' | 'repair_required';
   /** Whether the caller has `billing.recurring_service_periods:manage_future` (present on ready views). */
   canManageFuture?: boolean;
+  /** Tenant's current local calendar date (`YYYY-MM-DD`, present on ready views) for ended-period checks. */
+  tenantToday?: ISO8601String;
   summary: RecurringServicePeriodManagementSummary;
   rows: RecurringServicePeriodManagementRow[];
 }
@@ -997,6 +1000,7 @@ export const getRecurringServicePeriodManagementView = withAuth(async (
       'manage_future',
       trx,
     );
+    const tenantToday = await getTenantLocalToday(trx, tenant);
 
     return {
       scheduleKey: normalizedScheduleKey,
@@ -1012,6 +1016,7 @@ export const getRecurringServicePeriodManagementView = withAuth(async (
       contractLineName: context.contract_line_name,
       status: 'ready',
       canManageFuture,
+      tenantToday,
       summary: buildManagementSummary(rows),
       rows,
     } satisfies RecurringServicePeriodManagementView;
@@ -1247,50 +1252,81 @@ export const skipRecurringServicePeriod = withAuth(async (
     }
 
     const chargeFamily = record.sourceObligation.chargeFamily;
-    if (chargeFamily === 'hourly' || chargeFamily === 'usage') {
-      const context = await loadObligationContext({
-        trx,
-        tenant,
-        obligationId: record.sourceObligation.obligationId,
-      });
-      if (context.client_id) {
-        const probeResult = await probeRecurringBillableActivity(trx, tenant, [
-          {
-            targetKey: record.recordId,
-            clientId: context.client_id,
-            contractLineId: record.sourceObligation.obligationId,
-            probeHourly: chargeFamily === 'hourly',
-            probeUsage: chargeFamily === 'usage',
-            servicePeriodStart: (record.activityWindow?.start ?? record.servicePeriod.start) as ISO8601String,
-            servicePeriodEndExclusive: (record.activityWindow?.end ?? record.servicePeriod.end) as ISO8601String,
-          },
-        ]);
-        const outcome = probeResult.get(record.recordId);
-        if (outcome === 'billable_activity') {
-          return actionError(
-            'This service period now has approved billable activity and cannot be skipped. Refresh and review the period before invoicing.',
-            'msp/invoicing:automaticInvoices.skip.errors.hasBillableActivity',
-          );
-        }
-        if (outcome === 'usage_records_missing') {
-          return actionError(
-            'This usage service period has unreported services and cannot be skipped as empty. Record usage (or an explicit zero-usage entry) for this period instead.',
-            'msp/invoicing:automaticInvoices.skip.errors.usageRecordsMissing',
-          );
-        }
-        if (outcome === 'attribution_excluded') {
-          return actionError(
-            'This usage service period has unassigned usage shared across multiple contract lines and cannot be skipped. Resolve contract-line attribution for those usage records instead.',
-            'msp/invoicing:automaticInvoices.skip.errors.usageAttributionExcluded',
-          );
-        }
-        if (outcome === 'already_invoiced') {
-          return actionError(
-            'This usage service period already has invoiced usage records and cannot be skipped. Refresh and review the period.',
-            'msp/invoicing:automaticInvoices.skip.errors.usageAlreadyInvoiced',
-          );
-        }
-      }
+    if (chargeFamily !== 'hourly' && chargeFamily !== 'usage') {
+      return actionError(
+        'Only hourly and usage-based service periods can be skipped as empty.',
+        'msp/invoicing:automaticInvoices.skip.errors.unsupportedChargeFamily',
+      );
+    }
+
+    const activityStart = (record.activityWindow?.start ?? record.servicePeriod.start) as ISO8601String;
+    const activityEndExclusive = (record.activityWindow?.end ?? record.servicePeriod.end) as ISO8601String;
+    const tenantToday = await getTenantLocalToday(trx, tenant);
+    if (compareIsoDateOnly(activityEndExclusive, tenantToday) > 0) {
+      return actionError(
+        'This service period has not ended yet and cannot be skipped until after the period ends.',
+        'msp/invoicing:automaticInvoices.skip.errors.periodNotEnded',
+      );
+    }
+
+    const context = await loadObligationContext({
+      trx,
+      tenant,
+      obligationId: record.sourceObligation.obligationId,
+    });
+    if (!context.client_id) {
+      return actionError(
+        'The client for this service period could not be resolved, so billable activity cannot be verified.',
+        'msp/invoicing:automaticInvoices.skip.errors.clientUnresolved',
+      );
+    }
+
+    const probeResult = await probeRecurringBillableActivity(
+      trx,
+      tenant,
+      [
+        {
+          targetKey: record.recordId,
+          clientId: context.client_id,
+          contractLineId: record.sourceObligation.obligationId,
+          probeHourly: true,
+          probeUsage: true,
+          servicePeriodStart: activityStart,
+          servicePeriodEndExclusive: activityEndExclusive,
+        },
+      ],
+      { checkUnapprovedHourlyTime: true },
+    );
+    const outcome = probeResult.get(record.recordId);
+    if (outcome === 'billable_activity') {
+      return actionError(
+        'This service period now has approved billable activity and cannot be skipped. Refresh and review the period before invoicing.',
+        'msp/invoicing:automaticInvoices.skip.errors.hasBillableActivity',
+      );
+    }
+    if (outcome === 'unapproved_billable_time') {
+      return actionError(
+        'This service period has unapproved billable time and cannot be skipped. Approve or review the pending time entries first.',
+        'msp/invoicing:automaticInvoices.skip.errors.hasUnapprovedBillableTime',
+      );
+    }
+    if (outcome === 'usage_records_missing') {
+      return actionError(
+        'This usage service period has unreported services and cannot be skipped as empty. Record usage (or an explicit zero-usage entry) for this period instead.',
+        'msp/invoicing:automaticInvoices.skip.errors.usageRecordsMissing',
+      );
+    }
+    if (outcome === 'attribution_excluded') {
+      return actionError(
+        'This usage service period has unassigned usage shared across multiple contract lines and cannot be skipped. Resolve contract-line attribution for those usage records instead.',
+        'msp/invoicing:automaticInvoices.skip.errors.usageAttributionExcluded',
+      );
+    }
+    if (outcome === 'already_invoiced') {
+      return actionError(
+        'This usage service period already has invoiced usage records and cannot be skipped. Refresh and review the period.',
+        'msp/invoicing:automaticInvoices.skip.errors.usageAlreadyInvoiced',
+      );
     }
 
     const editedAt = new Date().toISOString();

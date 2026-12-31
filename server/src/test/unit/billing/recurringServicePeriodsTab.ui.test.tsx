@@ -49,6 +49,28 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   }),
 }));
 
+vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  Dialog: ({
+    isOpen,
+    title,
+    footer,
+    children,
+  }: {
+    isOpen: boolean;
+    title?: React.ReactNode;
+    footer?: React.ReactNode;
+    children?: React.ReactNode;
+  }) =>
+    isOpen ? (
+      <div role="dialog" aria-label={typeof title === 'string' ? title : 'Dialog'}>
+        {title ? <h2>{title}</h2> : null}
+        {children}
+        {footer ? <div>{footer}</div> : null}
+      </div>
+    ) : null,
+  DialogContent: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
+}));
+
 const { default: RecurringServicePeriodsTab } = await import(
   '../../../../../packages/billing/src/components/billing-dashboard/RecurringServicePeriodsTab'
 );
@@ -392,16 +414,81 @@ describe('RecurringServicePeriodsTab UI', () => {
     expect(within(table).getAllByText('2026-04-01 to 2026-05-01')).toHaveLength(2);
   });
 
-  it('F015: renders working Skip and Restore buttons when canManageFuture is true and hides interactive buttons when false', async () => {
-    const generatedRecord = buildRecurringServicePeriodRecord({
+  it('F015: renders working Skip (via confirmation dialog) and Restore buttons for ended hourly/usage rows, hides Skip for fixed or un-ended rows, surfaces refusal errors, and hides interactive buttons when canManageFuture is false', async () => {
+    const endedHourlyRecord = buildRecurringServicePeriodRecord({
       recordId: 'rsp-skip-me',
       scheduleKey: 'schedule:tenant-1:line-1:contract:arrears',
+      sourceObligation: {
+        tenant: 'tenant-1',
+        obligationId: 'line-1',
+        chargeFamily: 'hourly',
+      },
       lifecycleState: 'generated',
+      servicePeriod: {
+        start: '2026-03-01',
+        end: '2026-04-01',
+        semantics: 'half_open',
+      },
+      activityWindow: {
+        start: '2026-03-01',
+        end: '2026-04-01',
+        semantics: 'half_open',
+      },
+      invoiceWindow: {
+        start: '2026-04-01',
+        end: '2026-05-01',
+        semantics: 'half_open',
+      },
+    });
+    const unendedHourlyRecord = buildRecurringServicePeriodRecord({
+      recordId: 'rsp-not-ended',
+      scheduleKey: 'schedule:tenant-1:line-1:contract:arrears',
+      sourceObligation: {
+        tenant: 'tenant-1',
+        obligationId: 'line-1',
+        chargeFamily: 'hourly',
+      },
+      lifecycleState: 'generated',
+      servicePeriod: {
+        start: '2026-04-01',
+        end: '2026-05-01',
+        semantics: 'half_open',
+      },
+      activityWindow: {
+        start: '2026-04-01',
+        end: '2026-05-01',
+        semantics: 'half_open',
+      },
+      invoiceWindow: {
+        start: '2026-05-01',
+        end: '2026-06-01',
+        semantics: 'half_open',
+      },
     });
     const skippedRecord = buildRecurringServicePeriodRecord({
       recordId: 'rsp-restore-me',
       scheduleKey: 'schedule:tenant-1:line-1:contract:arrears',
+      sourceObligation: {
+        tenant: 'tenant-1',
+        obligationId: 'line-1',
+        chargeFamily: 'hourly',
+      },
       lifecycleState: 'skipped',
+      servicePeriod: {
+        start: '2026-02-01',
+        end: '2026-03-01',
+        semantics: 'half_open',
+      },
+      activityWindow: {
+        start: '2026-02-01',
+        end: '2026-03-01',
+        semantics: 'half_open',
+      },
+      invoiceWindow: {
+        start: '2026-03-01',
+        end: '2026-04-01',
+        semantics: 'half_open',
+      },
       provenance: {
         kind: 'user_edited',
         reasonCode: 'skip',
@@ -421,17 +508,21 @@ describe('RecurringServicePeriodsTab UI', () => {
       },
     ];
 
-    mocks.skipRecurringServicePeriod.mockResolvedValue({
-      supersededRecord: { ...generatedRecord, lifecycleState: 'superseded' },
-      skippedRecord: { ...generatedRecord, recordId: 'rsp-skip-me-r2', lifecycleState: 'skipped' },
-    });
+    mocks.skipRecurringServicePeriod
+      .mockResolvedValueOnce({
+        actionError: 'This service period has unapproved billable time and cannot be skipped.',
+      })
+      .mockResolvedValueOnce({
+        supersededRecord: { ...endedHourlyRecord, lifecycleState: 'superseded' },
+        skippedRecord: { ...endedHourlyRecord, recordId: 'rsp-skip-me-r2', lifecycleState: 'skipped' },
+      });
     mocks.restoreRecurringServicePeriod.mockResolvedValue({
       supersededRecord: { ...skippedRecord, lifecycleState: 'superseded' },
       restoredRecord: { ...skippedRecord, recordId: 'rsp-restore-me-r2', lifecycleState: 'edited' },
     });
 
     mocks.getRecurringServicePeriodManagementView.mockResolvedValue({
-      scheduleKey: generatedRecord.scheduleKey,
+      scheduleKey: endedHourlyRecord.scheduleKey,
       obligationId: 'line-1',
       cadenceOwner: 'contract',
       duePosition: 'arrears',
@@ -444,10 +535,11 @@ describe('RecurringServicePeriodsTab UI', () => {
       contractLineName: 'T&M Support',
       status: 'ready',
       canManageFuture: true,
+      tenantToday: '2026-04-15',
       summary: {
-        totalRows: 2,
+        totalRows: 3,
         exceptionRows: 1,
-        generatedRows: 1,
+        generatedRows: 2,
         editedRows: 0,
         skippedRows: 1,
         lockedRows: 0,
@@ -457,12 +549,29 @@ describe('RecurringServicePeriodsTab UI', () => {
       },
       rows: [
         {
-          record: generatedRecord,
+          record: endedHourlyRecord,
           displayState: {
             lifecycleState: 'generated',
             label: 'Generated',
             tone: 'neutral',
             detail: 'Awaiting billing.',
+            reasonLabel: 'Generated from source cadence',
+          },
+          governance: skipGov,
+          clientId: 'client-1',
+          clientName: 'Zenith Health',
+          contractId: 'contract-1',
+          contractName: 'Zenith Support',
+          contractLineId: 'line-1',
+          contractLineName: 'T&M Support',
+        },
+        {
+          record: unendedHourlyRecord,
+          displayState: {
+            lifecycleState: 'generated',
+            label: 'Generated',
+            tone: 'neutral',
+            detail: 'Not ended yet.',
             reasonLabel: 'Generated from source cadence',
           },
           governance: skipGov,
@@ -493,22 +602,135 @@ describe('RecurringServicePeriodsTab UI', () => {
       ],
     });
 
-    render(<RecurringServicePeriodsTab initialScheduleKey={generatedRecord.scheduleKey} />);
+    render(<RecurringServicePeriodsTab initialScheduleKey={endedHourlyRecord.scheduleKey} />);
     const table = await screen.findByTestId('recurring-service-periods-table');
 
-    fireEvent.click(within(table).getByRole('button', { name: 'Skip' }));
+    // Only the ended hourly row gets a Skip button (un-ended 2026-04-01..2026-05-01 is hidden for 4b).
+    const skipButtons = within(table).getAllByRole('button', { name: 'Skip' });
+    expect(skipButtons).toHaveLength(1);
+    expect(skipButtons[0]).toHaveAttribute('id', 'skip-service-period-rsp-skip-me');
+
+    // Clicking Skip opens the confirmation dialog and does NOT call skipRecurringServicePeriod yet.
+    fireEvent.click(skipButtons[0]);
+    expect(mocks.skipRecurringServicePeriod).not.toHaveBeenCalled();
+
+    const dialog = await screen.findByRole('dialog', { name: 'Skip service period' });
+    expect(within(dialog).getByText('Zenith Health')).toBeInTheDocument();
+    expect(within(dialog).getByText('T&M Support')).toBeInTheDocument();
+    expect(within(dialog).getByText('2026-03-01 to 2026-04-01')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/Only approved time assigned to this contract line within the 90-day lookback/i),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/restore the skipped period/i),
+    ).toBeInTheDocument();
+
+    // First confirm triggers a server refusal error surfaced inside the dialog.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Skip period' }));
     await waitFor(() => {
       expect(mocks.skipRecurringServicePeriod).toHaveBeenCalledWith('rsp-skip-me');
     });
+    expect(await within(dialog).findByTestId('skip-period-error')).toHaveTextContent(
+      'This service period has unapproved billable time and cannot be skipped.',
+    );
 
+    // Second confirm succeeds and closes the dialog.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Skip period' }));
+    await waitFor(() => {
+      expect(mocks.skipRecurringServicePeriod).toHaveBeenCalledTimes(2);
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Skip service period' })).toBeNull();
+    });
+
+    // Restore stays available on skipped rows.
     fireEvent.click(within(table).getByRole('button', { name: 'Restore' }));
     await waitFor(() => {
       expect(mocks.restoreRecurringServicePeriod).toHaveBeenCalledWith('rsp-restore-me');
     });
 
+    // 4a: Fixed-fee ended rows must NOT render a Skip button even when canManageFuture is true.
+    cleanup();
+    const endedFixedRecord = buildRecurringServicePeriodRecord({
+      recordId: 'rsp-fixed-ended',
+      scheduleKey: 'schedule:tenant-1:line-fixed:contract:arrears',
+      sourceObligation: {
+        tenant: 'tenant-1',
+        obligationId: 'line-fixed',
+        chargeFamily: 'fixed',
+      },
+      lifecycleState: 'generated',
+      servicePeriod: {
+        start: '2026-03-01',
+        end: '2026-04-01',
+        semantics: 'half_open',
+      },
+      activityWindow: {
+        start: '2026-03-01',
+        end: '2026-04-01',
+        semantics: 'half_open',
+      },
+      invoiceWindow: {
+        start: '2026-04-01',
+        end: '2026-05-01',
+        semantics: 'half_open',
+      },
+    });
+    mocks.getRecurringServicePeriodManagementView.mockResolvedValueOnce({
+      scheduleKey: endedFixedRecord.scheduleKey,
+      obligationId: 'line-fixed',
+      cadenceOwner: 'contract',
+      duePosition: 'arrears',
+      chargeFamily: 'fixed',
+      clientId: 'client-1',
+      clientName: 'Zenith Health',
+      contractId: 'contract-1',
+      contractName: 'Zenith Retainer',
+      contractLineId: 'line-fixed',
+      contractLineName: 'Monthly Retainer',
+      status: 'ready',
+      canManageFuture: true,
+      tenantToday: '2026-04-15',
+      summary: {
+        totalRows: 1,
+        exceptionRows: 0,
+        generatedRows: 1,
+        editedRows: 0,
+        skippedRows: 0,
+        lockedRows: 0,
+        billedRows: 0,
+        supersededRows: 0,
+        archivedRows: 0,
+      },
+      rows: [
+        {
+          record: endedFixedRecord,
+          displayState: {
+            lifecycleState: 'generated',
+            label: 'Generated',
+            tone: 'neutral',
+            detail: 'Awaiting billing.',
+            reasonLabel: 'Generated from source cadence',
+          },
+          governance: skipGov,
+          clientId: 'client-1',
+          clientName: 'Zenith Health',
+          contractId: 'contract-1',
+          contractName: 'Zenith Retainer',
+          contractLineId: 'line-fixed',
+          contractLineName: 'Monthly Retainer',
+        },
+      ],
+    });
+
+    render(<RecurringServicePeriodsTab initialScheduleKey={endedFixedRecord.scheduleKey} />);
+    const fixedTable = await screen.findByTestId('recurring-service-periods-table');
+    expect(within(fixedTable).queryByRole('button', { name: 'Skip' })).toBeNull();
+
+    // When canManageFuture is false, neither Skip nor Restore buttons render.
     cleanup();
     mocks.getRecurringServicePeriodManagementView.mockResolvedValueOnce({
-      scheduleKey: generatedRecord.scheduleKey,
+      scheduleKey: endedHourlyRecord.scheduleKey,
       obligationId: 'line-1',
       cadenceOwner: 'contract',
       duePosition: 'arrears',
@@ -521,6 +743,7 @@ describe('RecurringServicePeriodsTab UI', () => {
       contractLineName: 'T&M Support',
       status: 'ready',
       canManageFuture: false,
+      tenantToday: '2026-04-15',
       summary: {
         totalRows: 2,
         exceptionRows: 1,
@@ -534,7 +757,7 @@ describe('RecurringServicePeriodsTab UI', () => {
       },
       rows: [
         {
-          record: generatedRecord,
+          record: endedHourlyRecord,
           displayState: {
             lifecycleState: 'generated',
             label: 'Generated',
@@ -553,7 +776,7 @@ describe('RecurringServicePeriodsTab UI', () => {
       ],
     });
 
-    render(<RecurringServicePeriodsTab initialScheduleKey={generatedRecord.scheduleKey} />);
+    render(<RecurringServicePeriodsTab initialScheduleKey={endedHourlyRecord.scheduleKey} />);
     const readOnlyTable = await screen.findByTestId('recurring-service-periods-table');
     expect(within(readOnlyTable).queryByRole('button', { name: 'Skip' })).toBeNull();
     expect(within(readOnlyTable).queryByRole('button', { name: 'Restore' })).toBeNull();

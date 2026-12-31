@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { UsagePeriodTotalQuickEntry } from './UsagePeriodTotalQuickEntry';
+import { SkipServicePeriodDialog } from './SkipServicePeriodDialog';
 import { toPlainDate } from '@alga-psa/core';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -4319,80 +4320,16 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
         isConfirming={isMonthEndClosing}
       />
 
-      <Dialog
-        isOpen={skipPeriodTarget !== null}
+      <SkipServicePeriodDialog
+        target={skipPeriodTarget}
+        isSubmitting={isSkippingPeriod}
+        error={skipPeriodError}
         onClose={() => {
-          if (!isSkippingPeriod) {
-            setSkipPeriodTarget(null);
-            setSkipPeriodError(null);
-          }
+          setSkipPeriodTarget(null);
+          setSkipPeriodError(null);
         }}
-        title={t('automaticInvoices.skip.dialogTitle', {
-          defaultValue: 'Skip service period',
-        })}
-        className="max-w-md"
-        footer={(
-          <div className="flex justify-end space-x-2">
-            <Button
-              id="cancel-skip-period-button"
-              variant="outline"
-              onClick={() => {
-                setSkipPeriodTarget(null);
-                setSkipPeriodError(null);
-              }}
-              disabled={isSkippingPeriod}
-            >
-              {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id="confirm-skip-period-button"
-              onClick={handleConfirmSkipPeriod}
-              disabled={isSkippingPeriod}
-            >
-              {isSkippingPeriod
-                ? t('automaticInvoices.skip.confirming', { defaultValue: 'Skipping…' })
-                : t('automaticInvoices.skip.confirmAction', { defaultValue: 'Skip period' })}
-            </Button>
-          </div>
-        )}
-      >
-        <DialogContent>
-          <div className="space-y-3 text-sm" data-testid="skip-period-dialog-content">
-            <p className="text-muted-foreground">
-              {t('automaticInvoices.skip.dialogDescription', {
-                defaultValue: 'No invoice will be created for this period. Any approved time logged into this period later will bill on the next invoice.',
-              })}
-            </p>
-            {skipPeriodTarget ? (
-              <dl className="space-y-1.5 rounded-md border border-border bg-[rgb(var(--color-card))] p-3">
-                <div className="flex justify-between gap-4">
-                  <dt className="text-muted-foreground">
-                    {t('automaticInvoices.skip.labels.client', { defaultValue: 'Client' })}
-                  </dt>
-                  <dd className="font-medium text-right">{skipPeriodTarget.clientName}</dd>
-                </div>
-                <div className="flex justify-between gap-4">
-                  <dt className="text-muted-foreground">
-                    {t('automaticInvoices.skip.labels.contractLine', { defaultValue: 'Contract line' })}
-                  </dt>
-                  <dd className="font-medium text-right">{skipPeriodTarget.contractLineLabel}</dd>
-                </div>
-                <div className="flex justify-between gap-4">
-                  <dt className="text-muted-foreground">
-                    {t('automaticInvoices.skip.labels.period', { defaultValue: 'Service period' })}
-                  </dt>
-                  <dd className="font-medium text-right">{skipPeriodTarget.periodLabel}</dd>
-                </div>
-              </dl>
-            ) : null}
-            {skipPeriodError ? (
-              <Alert variant="destructive" data-testid="skip-period-error">
-                <AlertDescription>{skipPeriodError}</AlertDescription>
-              </Alert>
-            ) : null}
-          </div>
-        </DialogContent>
-      </Dialog>
+        onConfirm={handleConfirmSkipPeriod}
+      />
       </>
   // Removed TooltipProvider closing tag
   );

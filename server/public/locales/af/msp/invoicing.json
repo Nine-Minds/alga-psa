@@ -374,7 +374,7 @@
       "action": "Slaan tydperk oor",
       "confirming": "Word oorgeslaan…",
       "dialogTitle": "Slaan dienstydperk oor",
-      "dialogDescription": "Geen faktuur sal vir hierdie tydperk geskep word nie. Enige goedgekeurde tyd wat later in hierdie tydperk aangeteken word, sal op die volgende faktuur verskyn.",
+      "dialogDescription": "Geen faktuur sal vir hierdie tydperk geskep word nie. Slegs goedgekeurde tyd wat aan hierdie kontraklyn toegewys is binne die terugkyktydperk van 90 dae sal op die volgende faktuur verskyn; andersins moet u die oorgeslane tydperk herstel.",
       "labels": {
         "client": "Kliënt",
         "contractLine": "Kontrakreël",
@@ -386,7 +386,11 @@
         "hasBillableActivity": "Hierdie dienstydperk het nou goedgekeurde faktureerbare aktiwiteit en kan nie oorgeslaan word nie. Verfris en gaan die tydperk na voordat u faktureer.",
         "usageRecordsMissing": "Hierdie verbruiksdienstydperk het ongerapporteerde dienste en kan nie as leeg oorgeslaan word nie. Teken verbruik (of ’n uitdruklike nulverbruik-inskrywing) vir hierdie tydperk aan.",
         "usageAttributionExcluded": "Hierdie verbruiksdienstydperk het onopgeloste verbruik wat oor verskeie kontrakreëls gedeel word en kan nie oorgeslaan word nie. Los eers die kontrakreël-toewysing vir daardie verbruiksrekords op.",
-        "usageAlreadyInvoiced": "Hierdie verbruiksdienstydperk het reeds gefaktureerde verbruiksrekords en kan nie oorgeslaan word nie. Verfris en gaan die tydperk na."
+        "usageAlreadyInvoiced": "Hierdie verbruiksdienstydperk het reeds gefaktureerde verbruiksrekords en kan nie oorgeslaan word nie. Verfris en gaan die tydperk na.",
+        "unsupportedChargeFamily": "Slegs uurlikse en verbruiksgebaseerde dienstydperke kan as leeg oorgeslaan word.",
+        "periodNotEnded": "Hierdie dienstydperk het nog nie geëindig nie en kan eers oorgeslaan word nadat die tydperk geëindig het.",
+        "hasUnapprovedBillableTime": "Hierdie dienstydperk bevat ongoedgekeurde faktureerbare tyd en kan nie oorgeslaan word nie. Keur eers die hangende tydinskrywings goed of gaan dit na.",
+        "clientUnresolved": "Die kliënt vir hierdie dienstydperk kon nie bepaal word nie, dus kan faktureerbare aktiwiteit nie geverifieer word nie."
       }
     }
   },
@@ -493,7 +497,7 @@
       "STALE_ADJUSTMENT_REVISION": "Hierdie faktuur het verander sedert dit gelaai is. Herlaai dit voordat u die aanpassings stoor.",
       "TAX_RATE_COVERAGE_GAP": "Geen aktiewe belastingtarief dek {{startDate}} tot {{endDate}} nie",
       "TAX_RATE_COVERAGE_GAP_REGION": "Geen aktiewe belastingtarief dek {{startDate}} tot {{endDate}} vir die streek {{region}} nie",
-      "NO_BILLABLE_ACTIVITY": "Geen goedgekeurde faktureerbare tyd of verbruik val in die dienstydperk van {{periodStart}} tot {{periodEnd}} nie. U kan hierdie tydperk oorslaan sonder om ’n faktuur te skep; enige tyd wat later daarvoor goedgekeur word, sal op die volgende faktuur verskyn."
+      "NO_BILLABLE_ACTIVITY": "Geen goedgekeurde faktureerbare tyd of verbruik val in die dienstydperk van {{periodStart}} tot {{periodEnd}} nie. U kan hierdie tydperk oorslaan sonder om ’n faktuur te skep; slegs goedgekeurde tyd wat aan hierdie kontraklyn toegewys is binne die terugkyktydperk van 90 dae sal op die volgende faktuur verskyn (andersins moet u die oorgeslane tydperk herstel)."
     },
     "warnings": {
       "noBillingEmail": "Hierdie kliënt het geen e-posadres vir fakturering nie. U kan die faktuur genereer, maar dit kan nie per e-pos gestuur of aanlyn betaal word voordat u ’n kontakpersoon vir rekeningadministrasie, die kliënt se e-posadres vir fakturering of ’n e-posadres vir die fakturerings- of verstekligging ingestel het nie."

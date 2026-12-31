@@ -22,6 +22,10 @@ import {
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import {
+  SkipServicePeriodDialog,
+  type SkipServicePeriodDialogTarget,
+} from './SkipServicePeriodDialog';
 import { ListPage } from '@alga-psa/ui/components/ListToolbar';
 
 type ManagementViewResult = RecurringServicePeriodManagementView | ActionPermissionErrorShape;
@@ -135,6 +139,34 @@ function translateConflictReason(kind: string, reason: string, t: TranslateFn) {
   });
 }
 
+function isRowEligibleForSkipAction(
+  row: ManagementRow,
+  view: RecurringServicePeriodManagementView,
+): boolean {
+  if (view.canManageFuture !== true) {
+    return false;
+  }
+  if (row.record.lifecycleState !== 'generated' && row.record.lifecycleState !== 'edited') {
+    return false;
+  }
+  const chargeFamily = row.record.sourceObligation.chargeFamily;
+  if (chargeFamily !== 'hourly' && chargeFamily !== 'usage') {
+    return false;
+  }
+  const tenantToday = view.tenantToday;
+  if (!tenantToday) {
+    return false;
+  }
+  const periodEndExclusive = (
+    row.record.activityWindow?.end ?? row.record.servicePeriod.end
+  ).slice(0, 10);
+  return periodEndExclusive <= tenantToday.slice(0, 10);
+}
+
+interface PendingSkipTarget extends SkipServicePeriodDialogTarget {
+  recordId: string;
+}
+
 interface RecurringServicePeriodsTabProps {
   initialScheduleKey?: string;
 }
@@ -155,6 +187,8 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
   const [repairLoading, setRepairLoading] = useState(false);
   const [repairResult, setRepairResult] = useState<RepairResult>(null);
   const [mutatingRecordId, setMutatingRecordId] = useState<string | null>(null);
+  const [skipDialogTarget, setSkipDialogTarget] = useState<PendingSkipTarget | null>(null);
+  const [skipDialogError, setSkipDialogError] = useState<string | null>(null);
 
   const loadView = async (
     targetScheduleKey: string,
@@ -297,26 +331,50 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
     }
   };
 
-  const handleSkipPeriod = async (recordId: string) => {
+  const openSkipDialog = (row: ManagementRow) => {
     if (!view || view.status !== 'ready') {
       return;
     }
+    const windowStart = row.record.activityWindow?.start ?? row.record.servicePeriod.start;
+    const windowEnd = row.record.activityWindow?.end ?? row.record.servicePeriod.end;
+    setSkipDialogError(null);
+    setSkipDialogTarget({
+      recordId: row.record.recordId,
+      clientName:
+        row.clientName
+        ?? view.clientName
+        ?? t('recurringServicePeriods.values.notLinked', { defaultValue: 'Not linked' }),
+      contractLineLabel:
+        row.contractLineName
+        ?? view.contractLineName
+        ?? contextLabel
+        ?? view.obligationId,
+      periodLabel: formatRange(windowStart, windowEnd, t),
+    });
+  };
 
-    setMutatingRecordId(recordId);
-    setError(null);
+  const handleConfirmSkipPeriod = async () => {
+    if (!view || view.status !== 'ready' || !skipDialogTarget) {
+      return;
+    }
+
+    setMutatingRecordId(skipDialogTarget.recordId);
+    setSkipDialogError(null);
     try {
-      const result = await skipRecurringServicePeriod(recordId);
+      const result = await skipRecurringServicePeriod(skipDialogTarget.recordId);
       if (isActionPermissionError(result) || isActionMessageError(result)) {
-        setError(getErrorMessage(result));
+        setSkipDialogError(getErrorMessage(result));
         return;
       }
+      setSkipDialogTarget(null);
+      setSkipDialogError(null);
       await loadView(view.scheduleKey);
     } catch (skipError) {
-      setError(
+      setSkipDialogError(
         skipError instanceof Error
           ? skipError.message
-          : t('recurringServicePeriods.errors.skipFailed', {
-            defaultValue: 'Failed to skip this service period.',
+          : t('automaticInvoices.skip.errors.failed', {
+            defaultValue: 'Could not skip this service period. Please try again.',
           }),
       );
     } finally {
@@ -675,6 +733,9 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                                 && canManageFuture
                                 && (row.record.lifecycleState === 'generated' || row.record.lifecycleState === 'edited')
                               ) {
+                                if (!isRowEligibleForSkipAction(row, view)) {
+                                  return null;
+                                }
                                 const isBusy = mutatingRecordId === row.record.recordId;
                                 return (
                                   <Button
@@ -684,11 +745,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                                     size="sm"
                                     className="h-7 text-xs"
                                     disabled={mutatingRecordId !== null}
-                                    onClick={() => {
-                                      startTransition(() => {
-                                        void handleSkipPeriod(row.record.recordId);
-                                      });
-                                    }}
+                                    onClick={() => openSkipDialog(row)}
                                   >
                                     {isBusy
                                       ? t('recurringServicePeriods.actions.skipping', { defaultValue: 'Skipping…' })
@@ -819,6 +876,21 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
           )}
         </>
       ) : null}
+
+      <SkipServicePeriodDialog
+        target={skipDialogTarget}
+        isSubmitting={mutatingRecordId !== null && skipDialogTarget !== null && mutatingRecordId === skipDialogTarget.recordId}
+        error={skipDialogError}
+        onClose={() => {
+          setSkipDialogTarget(null);
+          setSkipDialogError(null);
+        }}
+        onConfirm={() => {
+          startTransition(() => {
+            void handleConfirmSkipPeriod();
+          });
+        }}
+      />
     </ListPage>
   );
 };

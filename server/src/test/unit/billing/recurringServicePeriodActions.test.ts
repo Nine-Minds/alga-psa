@@ -456,6 +456,7 @@ describe('recurring service period actions', () => {
     expect(result).toMatchObject({
       status: 'ready',
       canManageFuture: true,
+      tenantToday: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     });
     expect(mocks.hasPermission).toHaveBeenCalledWith(
       expect.objectContaining({ user_id: 'user-1' }),

@@ -394,7 +394,7 @@
       "action": "Pomiń okres",
       "confirming": "Pomijanie…",
       "dialogTitle": "Pomiń okres usługi",
-      "dialogDescription": "Dla tego okresu nie zostanie utworzona faktura. Każdy zatwierdzony czas zarejestrowany później w tym okresie zostanie rozliczony na następnej fakturze.",
+      "dialogDescription": "Dla tego okresu nie zostanie utworzona faktura. Na kolejnej fakturze zostanie rozliczony tylko zatwierdzony czas przypisany do tej pozycji umowy w ciągu 90-dniowego okna wstecznego; w przeciwnym razie należy przywrócić pominięty okres.",
       "labels": {
         "client": "Klient",
         "contractLine": "Pozycja umowy",
@@ -406,7 +406,11 @@
         "hasBillableActivity": "Ten okres usługi zawiera teraz zatwierdzoną rozliczalną aktywność i nie może zostać pominięty. Odśwież i sprawdź okres przed fakturowaniem.",
         "usageRecordsMissing": "Ten okres usługi rozliczanej według zużycia zawiera niezaraportowane usługi i nie może zostać pominięty jako pusty. Zamiast tego zarejestruj zużycie (lub jawny wpis zerowego zużycia) dla tego okresu.",
         "usageAttributionExcluded": "Ten okres usługi rozliczanej według zużycia zawiera nieprzypisane zużycie współdzielone między wieloma pozycjami umowy i nie może zostać pominięty. Zamiast tego rozstrzygnij przypisanie pozycji umowy dla tych wpisów zużycia.",
-        "usageAlreadyInvoiced": "Ten okres usługi rozliczanej według zużycia zawiera już zafakturowane wpisy zużycia i nie może zostać pominięty. Odśwież i sprawdź okres."
+        "usageAlreadyInvoiced": "Ten okres usługi rozliczanej według zużycia zawiera już zafakturowane wpisy zużycia i nie może zostać pominięty. Odśwież i sprawdź okres.",
+        "unsupportedChargeFamily": "Jako puste można pomijać tylko okresy usług rozliczane godzinowo lub według użycia.",
+        "periodNotEnded": "Ten okres usługi jeszcze się nie zakończył i nie można go pominąć przed jego zakończeniem.",
+        "hasUnapprovedBillableTime": "Ten okres usługi zawiera niezatwierdzony czas rozliczalny i nie może zostać pominięty. Najpierw zatwierdź lub sprawdź oczekujące wpisy czasu.",
+        "clientUnresolved": "Nie udało się ustalić klienta dla tego okresu usługi, więc nie można zweryfikować rozliczalnej aktywności."
       }
     }
   },
@@ -513,7 +517,7 @@
       "STALE_ADJUSTMENT_REVISION": "Ta faktura zmieniła się od czasu wczytania. Wczytaj ją ponownie przed zapisaniem korekt.",
       "TAX_RATE_COVERAGE_GAP": "Żadna aktywna stawka podatku nie obejmuje okresu od {{startDate}} do {{endDate}}",
       "TAX_RATE_COVERAGE_GAP_REGION": "Żadna aktywna stawka podatku nie obejmuje okresu od {{startDate}} do {{endDate}} dla regionu {{region}}",
-      "NO_BILLABLE_ACTIVITY": "W okresie usługi od {{periodStart}} do {{periodEnd}} nie ma zatwierdzonego rozliczalnego czasu ani użycia. Możesz pominąć ten okres bez wystawiania faktury; czas zatwierdzony później zostanie doliczony do kolejnej faktury."
+      "NO_BILLABLE_ACTIVITY": "W okresie usługi od {{periodStart}} do {{periodEnd}} nie ma zatwierdzonego rozliczalnego czasu ani użycia. Możesz pominąć ten okres bez wystawiania faktury; na kolejnej fakturze zostanie rozliczony tylko zatwierdzony czas przypisany do tej pozycji umowy w ciągu 90-dniowego okna wstecznego (w przeciwnym razie przywróć pominięty okres)."
     },
     "warnings": {
       "noBillingEmail": "Ten klient nie ma adresu e-mail do rozliczeń. Fakturę można wygenerować, ale nie będzie można jej wysłać e-mailem ani opłacić online, dopóki nie ustawisz kontaktu rozliczeniowego, adresu e-mail do rozliczeń klienta lub adresu e-mail w lokalizacji rozliczeniowej lub domyślnej."

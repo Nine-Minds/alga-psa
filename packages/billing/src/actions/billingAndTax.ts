@@ -2165,9 +2165,11 @@ async function attachNoBillableActivityFlagsToCandidates(
                 continue;
             }
             const chargeFamily = dbRow?.charge_family ?? null;
-            const probeHourly = chargeFamily === 'hourly' || (chargeFamily === null && member.chargeType === 'Hourly');
-            const probeUsage = chargeFamily === 'usage' || (chargeFamily === null && member.chargeType === 'Usage');
-            if (!probeHourly && !probeUsage) {
+            const isHourlyOrUsage =
+                chargeFamily === 'hourly'
+                || chargeFamily === 'usage'
+                || (chargeFamily === null && (member.chargeType === 'Hourly' || member.chargeType === 'Usage'));
+            if (!isHourlyOrUsage) {
                 continue;
             }
             const activityStart =
@@ -2180,8 +2182,8 @@ async function attachNoBillableActivityFlagsToCandidates(
                 targetKey: member.executionIdentityKey,
                 clientId: member.clientId,
                 contractLineId,
-                probeHourly,
-                probeUsage,
+                probeHourly: true,
+                probeUsage: true,
                 servicePeriodStart: activityStart as ISO8601String,
                 servicePeriodEndExclusive: activityEndExclusive as ISO8601String,
             });

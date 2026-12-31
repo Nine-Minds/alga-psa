@@ -6,6 +6,11 @@ import {
   ticketProjectIdExpression,
 } from '@alga-psa/shared/billingClients/ticketProjectAttribution';
 import { lookbackCutoff, type ClaimedServiceWindow } from './lateHourlyTime';
+import {
+  activeTimeEntryWorkContributors,
+  CONTRIBUTED_WORK_ALIAS,
+  type TimeEntryWorkContributor,
+} from './timeEntryWorkContext';
 
 /**
  * Shared billable-activity predicates and batched probe for recurring hourly
@@ -31,6 +36,7 @@ export type UsageProbeServiceStatus =
 
 export type RecurringBillableActivityProbeOutcome =
   | 'billable_activity'
+  | 'unapproved_billable_time'
   | 'usage_records_missing'
   | 'attribution_excluded'
   | 'already_invoiced'
@@ -117,8 +123,20 @@ export interface HourlyTimeEligibilityFixtureRow {
   project_task_id?: string | null;
   project_id?: string | null;
   project_client_id?: string | null;
+  contributed_entry_id?: string | null;
+  contributed_client_id?: string | null;
   start_time: Date | string;
   end_time: Date | string;
+}
+
+export interface ProbeRecurringBillableActivityOptions {
+  /**
+   * When true, also checks for unapproved billable commercial time inside the
+   * window (`approval_status IS NULL OR approval_status <> 'APPROVED'`) and
+   * returns `'unapproved_billable_time'` if present without approved activity.
+   * Used by `skipRecurringServicePeriod` so pending time is never skipped over.
+   */
+  checkUnapprovedHourlyTime?: boolean;
 }
 
 export interface BillableActivityProbeTarget {
@@ -349,11 +367,16 @@ export function isHourlyTimeEntryEligibleForWindow(
 
   const validWorkItem =
     (entry.work_item_type === 'project_task' && Boolean(entry.project_task_id)) ||
-    (entry.work_item_type === 'ticket' && Boolean(entry.ticket_id));
+    (entry.work_item_type === 'ticket' && Boolean(entry.ticket_id)) ||
+    (Boolean(params.contributed) &&
+      Boolean(params.contributedWorkItemTypes?.includes(entry.work_item_type)) &&
+      Boolean(entry.contributed_entry_id));
   if (!validWorkItem) return false;
 
   const clientMatch =
-    entry.project_client_id === params.clientId || entry.ticket_client_id === params.clientId;
+    entry.project_client_id === params.clientId ||
+    entry.ticket_client_id === params.clientId ||
+    (Boolean(params.contributed) && entry.contributed_client_id === params.clientId);
   if (!clientMatch) return false;
 
   if (
@@ -496,6 +519,7 @@ export function classifyUsageServicePeriodStatus(
  */
 export function classifyRecurringBillableActivityOutcome(input: {
   hasHourlyBillableActivity: boolean;
+  hasUnapprovedHourlyTime?: boolean;
   usageServiceStatuses: ReadonlyArray<UsageProbeServiceStatus>;
 }): RecurringBillableActivityProbeOutcome {
   if (
@@ -503,6 +527,9 @@ export function classifyRecurringBillableActivityOutcome(input: {
     input.usageServiceStatuses.includes('billable')
   ) {
     return 'billable_activity';
+  }
+  if (input.hasUnapprovedHourlyTime) {
+    return 'unapproved_billable_time';
   }
   if (
     input.usageServiceStatuses.some(
@@ -561,10 +588,133 @@ function parseUsageServiceStatuses(value: unknown): UsageProbeServiceStatus[] {
  * When called against an in-memory unit-test Knex stub that does not execute
  * raw SQL, returns an empty map so callers fall back safely without throwing.
  */
+function buildHourlyTimeExistsSubquery(params: {
+  tenant: string;
+  mode: 'approved' | 'unapproved';
+  contributors: readonly TimeEntryWorkContributor[];
+}): { sql: string; bindings: unknown[] } {
+  const { tenant, mode, contributors } = params;
+  const bindings: unknown[] = [];
+
+  const contributedParts = contributors.map((contributor) => contributor.fragment(tenant));
+  const contributedWorkItemTypes = contributors.flatMap((contributor) => [...contributor.workItemTypes]);
+  const hasContributors = contributedParts.length > 0;
+  const hasContributedWorkTypes = hasContributors && contributedWorkItemTypes.length > 0;
+
+  let contributedJoinSql = '';
+  const contributedJoinBindings: unknown[] = [];
+  if (hasContributors) {
+    const unionSql = contributedParts.map((part) => part.sql).join(' UNION ALL ');
+    contributedJoinSql = `
+          LEFT JOIN (${unionSql}) AS ${CONTRIBUTED_WORK_ALIAS}
+            ON ${CONTRIBUTED_WORK_ALIAS}.tenant = te.tenant
+           AND ${CONTRIBUTED_WORK_ALIAS}.entry_id = te.entry_id`;
+    for (const part of contributedParts) {
+      contributedJoinBindings.push(...part.bindings);
+    }
+  }
+
+  // Bindings in exact `?` order:
+  // 1..4: project_tasks, project_phases, projects, tickets
+  bindings.push(tenant, tenant, tenant, tenant);
+  // 5..: contributed join bindings (empty when contributors.length === 0)
+  bindings.push(...contributedJoinBindings);
+  // next: te.tenant
+  bindings.push(tenant);
+  // next (optional): contributed work_item_type array
+  let contributedWorkPredicateSql = '';
+  if (hasContributedWorkTypes) {
+    contributedWorkPredicateSql = `
+              OR (te.work_item_type = ANY(?::text[]) AND ${CONTRIBUTED_WORK_ALIAS}.entry_id IS NOT NULL)`;
+    bindings.push(contributedWorkItemTypes);
+  }
+
+  const contributedClientPredicateSql = hasContributors
+    ? ` OR ${CONTRIBUTED_WORK_ALIAS}.client_id = t.client_id`
+    : '';
+
+  const approvalPredicateSql =
+    mode === 'approved'
+      ? `te.approval_status = '${APPROVED_TIME_ENTRY_STATUS}'`
+      : `(te.approval_status IS NULL OR te.approval_status <> '${APPROVED_TIME_ENTRY_STATUS}')`;
+
+  const windowPredicateSql =
+    mode === 'approved'
+      ? `(
+              (te.start_time >= t.period_start AND te.end_time < t.period_end_exclusive)
+              OR (
+                te.contract_line_id = t.contract_line_id
+                AND EXISTS (
+                  SELECT 1
+                  FROM carried_windows cw
+                  WHERE cw.target_key = t.target_key
+                    AND te.start_time >= cw.win_start
+                    AND te.start_time < cw.win_end
+                )
+              )
+            )`
+      : `(te.start_time >= t.period_start AND te.end_time < t.period_end_exclusive)`;
+
+  const sql = `
+        t.probe_hourly AND EXISTS (
+          SELECT 1
+          FROM time_entries te
+          ${ticketProjectAttributionJoin('te')}
+          LEFT JOIN project_tasks pt
+            ON pt.tenant = ?
+           AND te.work_item_id = pt.task_id
+          LEFT JOIN project_phases pp
+            ON pp.tenant = ?
+           AND pt.phase_id = pp.phase_id
+          LEFT JOIN projects proj
+            ON proj.tenant = ?
+           AND ${ticketProjectIdExpression('pp')} = proj.project_id
+          LEFT JOIN tickets tk
+            ON tk.tenant = ?
+           AND te.work_item_id = tk.ticket_id${contributedJoinSql}
+          WHERE te.tenant = ?
+            AND te.invoiced = false
+            AND ${commercialTimeEntrySql('te')}
+            AND te.billable_duration > 0
+            AND ${approvalPredicateSql}
+            AND EXISTS (
+              SELECT 1
+              FROM hourly_line_services hls
+              WHERE hls.contract_line_id = t.contract_line_id
+                AND hls.service_id = te.service_id
+            )
+            AND (
+              te.contract_line_id = t.contract_line_id
+              OR (
+                te.contract_line_id IS NULL
+                AND EXISTS (
+                  SELECT 1
+                  FROM unique_line_services uls
+                  WHERE uls.target_key = t.target_key
+                    AND uls.service_id = te.service_id
+                )
+              )
+            )
+            AND (
+              (te.work_item_type = 'project_task' AND pt.task_id IS NOT NULL)
+              OR (te.work_item_type = 'ticket' AND tk.ticket_id IS NOT NULL)${contributedWorkPredicateSql}
+            )
+            AND (proj.client_id = t.client_id OR tk.client_id = t.client_id${contributedClientPredicateSql})
+            AND (
+              proj.project_id IS NULL
+              OR proj.project_id NOT IN (SELECT project_id FROM fixed_price_projects)
+            )
+            AND ${windowPredicateSql}
+        )`;
+
+  return { sql, bindings };
+}
+
 export async function probeRecurringBillableActivity(
   knex: Knex,
   tenant: string,
   targets: ReadonlyArray<BillableActivityProbeTarget>,
+  options?: ProbeRecurringBillableActivityOptions,
 ): Promise<Map<string, RecurringBillableActivityProbeOutcome>> {
   const results = new Map<string, RecurringBillableActivityProbeOutcome>();
   const activeTargets = targets.filter(
@@ -573,6 +723,11 @@ export async function probeRecurringBillableActivity(
   if (activeTargets.length === 0) {
     return results;
   }
+
+  const checkUnapprovedHourlyTime = options?.checkUnapprovedHourlyTime === true;
+  const contributors = activeTargets.some((target) => target.probeHourly)
+    ? await activeTimeEntryWorkContributors(tenant)
+    : [];
 
   const payload = activeTargets.map((target) => {
     const periodStart = normalizeDateOnly(target.servicePeriodStart);
@@ -592,6 +747,19 @@ export async function probeRecurringBillableActivity(
       lookback_cutoff: lookbackCutoff(periodEndExclusive),
     };
   });
+
+  const approvedHourlySubquery = buildHourlyTimeExistsSubquery({
+    tenant,
+    mode: 'approved',
+    contributors,
+  });
+  const unapprovedHourlySubquery = checkUnapprovedHourlyTime
+    ? buildHourlyTimeExistsSubquery({
+        tenant,
+        mode: 'unapproved',
+        contributors,
+      })
+    : null;
 
   const sql = `
     WITH targets AS (
@@ -637,6 +805,10 @@ export async function probeRecurringBillableActivity(
       WHERE NOT EXISTS (
         SELECT 1
         FROM contract_line_service_configuration clsc
+        JOIN contract_line_services cls2
+          ON cls2.tenant = ?
+         AND cls2.contract_line_id = clsc.contract_line_id
+         AND cls2.service_id = clsc.service_id
         WHERE clsc.tenant = ?
           AND clsc.contract_line_id = t.contract_line_id
           AND clsc.configuration_type = 'Hourly'
@@ -741,6 +913,7 @@ export async function probeRecurringBillableActivity(
       JOIN contract_lines cl
         ON cl.tenant = ?
        AND cl.contract_id = c.contract_id
+       AND cl.is_active = true
       JOIN contract_line_services cls
         ON cls.tenant = ?
        AND cls.contract_line_id = cl.contract_line_id
@@ -877,70 +1050,10 @@ export async function probeRecurringBillableActivity(
     )
     SELECT
       t.target_key,
-      (
-        t.probe_hourly AND EXISTS (
-          SELECT 1
-          FROM time_entries te
-          ${ticketProjectAttributionJoin('te')}
-          LEFT JOIN project_tasks pt
-            ON pt.tenant = ?
-           AND te.work_item_id = pt.task_id
-          LEFT JOIN project_phases pp
-            ON pp.tenant = ?
-           AND pt.phase_id = pp.phase_id
-          LEFT JOIN projects proj
-            ON proj.tenant = ?
-           AND ${ticketProjectIdExpression('pp')} = proj.project_id
-          LEFT JOIN tickets tk
-            ON tk.tenant = ?
-           AND te.work_item_id = tk.ticket_id
-          WHERE te.tenant = ?
-            AND te.invoiced = false
-            AND ${commercialTimeEntrySql('te')}
-            AND te.billable_duration > 0
-            AND te.approval_status = '${APPROVED_TIME_ENTRY_STATUS}'
-            AND EXISTS (
-              SELECT 1
-              FROM hourly_line_services hls
-              WHERE hls.contract_line_id = t.contract_line_id
-                AND hls.service_id = te.service_id
-            )
-            AND (
-              te.contract_line_id = t.contract_line_id
-              OR (
-                te.contract_line_id IS NULL
-                AND EXISTS (
-                  SELECT 1
-                  FROM unique_line_services uls
-                  WHERE uls.target_key = t.target_key
-                    AND uls.service_id = te.service_id
-                )
-              )
-            )
-            AND (
-              (te.work_item_type = 'project_task' AND pt.task_id IS NOT NULL)
-              OR (te.work_item_type = 'ticket' AND tk.ticket_id IS NOT NULL)
-            )
-            AND (proj.client_id = t.client_id OR tk.client_id = t.client_id)
-            AND (
-              proj.project_id IS NULL
-              OR proj.project_id NOT IN (SELECT project_id FROM fixed_price_projects)
-            )
-            AND (
-              (te.start_time >= t.period_start AND te.end_time < t.period_end_exclusive)
-              OR (
-                te.contract_line_id = t.contract_line_id
-                AND EXISTS (
-                  SELECT 1
-                  FROM carried_windows cw
-                  WHERE cw.target_key = t.target_key
-                    AND te.start_time >= cw.win_start
-                    AND te.start_time < cw.win_end
-                )
-              )
-            )
-        )
+      (${approvedHourlySubquery.sql}
       ) AS has_hourly_billable_activity,
+      ${unapprovedHourlySubquery ? `(${unapprovedHourlySubquery.sql}
+      )` : 'false'} AS has_unapproved_hourly_time,
       COALESCE(
         (
           SELECT array_agg(uss.service_status)
@@ -952,25 +1065,27 @@ export async function probeRecurringBillableActivity(
     FROM targets t
   `;
 
-  // Count the `?` placeholders in order:
+  // Count the `?` placeholders in exact CTE + SELECT order:
   // 1: jsonb_to_recordset payload
-  // 2..5: hourly_line_services (4 tenant params)
-  // 6..17: usage_line_services (12 tenant params: 6 explicit + 6 fallback)
-  // 18..21: unique_line_services (4 tenant params)
-  // 22..26: usage_service_statuses (5 tenant params)
-  // 27..28: carried_windows (2 tenant params)
-  // 29..30: fixed_price_projects (2 tenant params)
-  // 31..35: time_entries EXISTS (5 tenant params)
-  const bindings = [
+  // 2..6: hourly_line_services (5 tenant params)
+  // 7..18: usage_line_services (12 tenant params: 6 explicit + 6 fallback)
+  // 19..22: unique_line_services (4 tenant params)
+  // 23..27: usage_service_statuses (5 tenant params)
+  // 28..29: carried_windows (2 tenant params)
+  // 30..31: fixed_price_projects (2 tenant params)
+  // next: approvedHourlySubquery.bindings
+  // next (optional): unapprovedHourlySubquery.bindings
+  const bindings: unknown[] = [
     JSON.stringify(payload),
-    tenant, tenant, tenant, tenant,
+    tenant, tenant, tenant, tenant, tenant,
     tenant, tenant, tenant, tenant, tenant, tenant,
     tenant, tenant, tenant, tenant, tenant, tenant,
     tenant, tenant, tenant, tenant,
     tenant, tenant, tenant, tenant, tenant,
     tenant, tenant,
     tenant, tenant,
-    tenant, tenant, tenant, tenant, tenant,
+    ...approvedHourlySubquery.bindings,
+    ...(unapprovedHourlySubquery ? unapprovedHourlySubquery.bindings : []),
   ];
 
   const rawResult = await knex.raw(sql, bindings);
@@ -979,6 +1094,7 @@ export async function probeRecurringBillableActivity(
       rows?: Array<{
         target_key: string;
         has_hourly_billable_activity: boolean;
+        has_unapproved_hourly_time?: boolean;
         usage_service_statuses: unknown;
       }>;
     } | null
@@ -992,6 +1108,7 @@ export async function probeRecurringBillableActivity(
       row.target_key,
       classifyRecurringBillableActivityOutcome({
         hasHourlyBillableActivity: Boolean(row.has_hourly_billable_activity),
+        hasUnapprovedHourlyTime: Boolean(row.has_unapproved_hourly_time),
         usageServiceStatuses: parseUsageServiceStatuses(row.usage_service_statuses),
       }),
     );

@@ -411,7 +411,7 @@
       "action": "Omitir período",
       "confirming": "Omitiendo…",
       "dialogTitle": "Omitir período de servicio",
-      "dialogDescription": "No se creará ninguna factura para este período. Cualquier tiempo aprobado que se registre en este período más adelante se facturará en la siguiente factura.",
+      "dialogDescription": "No se creará ninguna factura para este período. Solo el tiempo aprobado asignado a esta línea de contrato dentro de los 90 días anteriores se facturará en la siguiente factura; de lo contrario, restaure el período omitido.",
       "labels": {
         "client": "Cliente",
         "contractLine": "Línea de contrato",
@@ -423,7 +423,11 @@
         "hasBillableActivity": "Este período de servicio ahora tiene actividad facturable aprobada y no se puede omitir. Actualice y revise el período antes de facturar.",
         "usageRecordsMissing": "Este período de servicio basado en uso tiene servicios sin informar y no se puede omitir como vacío. En su lugar, registre el uso (o un registro explícito de uso cero) para este período.",
         "usageAttributionExcluded": "Este período de servicio basado en uso tiene uso sin asignar compartido entre varias líneas de contrato y no se puede omitir. En su lugar, resuelva la asignación de línea de contrato para esos registros de uso.",
-        "usageAlreadyInvoiced": "Este período de servicio basado en uso ya tiene registros de uso facturados y no se puede omitir. Actualice y revise el período."
+        "usageAlreadyInvoiced": "Este período de servicio basado en uso ya tiene registros de uso facturados y no se puede omitir. Actualice y revise el período.",
+        "unsupportedChargeFamily": "Solo los períodos de servicio por hora y basados en uso pueden omitirse como vacíos.",
+        "periodNotEnded": "Este período de servicio aún no ha finalizado y no puede omitirse hasta después de que termine.",
+        "hasUnapprovedBillableTime": "Este período de servicio tiene tiempo facturable sin aprobar y no se puede omitir. Apruebe o revise primero los registros de tiempo pendientes.",
+        "clientUnresolved": "No se pudo resolver el cliente de este período de servicio, por lo que no se puede verificar la actividad facturable."
       }
     }
   },
@@ -530,7 +534,7 @@
       "STALE_ADJUSTMENT_REVISION": "Esta factura ha cambiado desde que se cargó. Vuelva a cargarla antes de guardar los ajustes.",
       "TAX_RATE_COVERAGE_GAP": "Ninguna tasa de impuesto activa cubre el período del {{startDate}} al {{endDate}}",
       "TAX_RATE_COVERAGE_GAP_REGION": "Ninguna tasa de impuesto activa cubre el período del {{startDate}} al {{endDate}} en la región {{region}}",
-      "NO_BILLABLE_ACTIVITY": "No hay tiempo ni uso facturable aprobado en el período de servicio del {{periodStart}} al {{periodEnd}}. Puede omitir este período sin crear una factura; cualquier tiempo aprobado más adelante se facturará en la siguiente factura."
+      "NO_BILLABLE_ACTIVITY": "No hay tiempo ni uso facturable aprobado en el período de servicio del {{periodStart}} al {{periodEnd}}. Puede omitir este período sin crear una factura; solo el tiempo aprobado asignado a esta línea de contrato dentro de los 90 días anteriores se facturará en la siguiente factura (de lo contrario, restaure el período omitido)."
     },
     "warnings": {
       "noBillingEmail": "Este cliente no tiene correo electrónico de facturación. La factura se puede generar, pero no se podrá enviar por correo electrónico ni pagar en línea hasta que configure un contacto de facturación, un correo electrónico de facturación del cliente o un correo electrónico en la ubicación de facturación o predeterminada."

@@ -374,7 +374,7 @@
       "action": "Ignorer la période",
       "confirming": "Exclusion en cours…",
       "dialogTitle": "Ignorer la période de service",
-      "dialogDescription": "Aucune facture ne sera créée pour cette période. Tout temps approuvé saisi ultérieurement pour cette période sera facturé sur la prochaine facture.",
+      "dialogDescription": "Aucune facture ne sera créée pour cette période. Seul le temps approuvé affecté à cette ligne de contrat dans la fenêtre rétroactive de 90 jours sera facturé sur la prochaine facture ; sinon, restaurez la période ignorée.",
       "labels": {
         "client": "Client",
         "contractLine": "Ligne de contrat",
@@ -386,7 +386,11 @@
         "hasBillableActivity": "Cette période de service comporte désormais une activité facturable approuvée et ne peut pas être ignorée. Actualisez et vérifiez la période avant de facturer.",
         "usageRecordsMissing": "Cette période de service à l'usage comporte des services non déclarés et ne peut pas être ignorée comme vide. Enregistrez plutôt l'usage (ou une saisie explicite d'usage nul) pour cette période.",
         "usageAttributionExcluded": "Cette période de service à l'usage comporte un usage non attribué partagé entre plusieurs lignes de contrat et ne peut pas être ignorée. Résolvez plutôt l'attribution de la ligne de contrat pour ces enregistrements d'usage.",
-        "usageAlreadyInvoiced": "Cette période de service à l'usage comporte déjà des enregistrements d'usage facturés et ne peut pas être ignorée. Actualisez et vérifiez la période."
+        "usageAlreadyInvoiced": "Cette période de service à l'usage comporte déjà des enregistrements d'usage facturés et ne peut pas être ignorée. Actualisez et vérifiez la période.",
+        "unsupportedChargeFamily": "Seules les périodes de service horaires et basées sur la consommation peuvent être ignorées comme vides.",
+        "periodNotEnded": "Cette période de service n’est pas encore terminée et ne peut pas être ignorée avant sa fin.",
+        "hasUnapprovedBillableTime": "Cette période de service contient du temps facturable non approuvé et ne peut pas être ignorée. Approuvez ou vérifiez d’abord les saisies de temps en attente.",
+        "clientUnresolved": "Le client de cette période de service n’a pas pu être identifié ; l’activité facturable ne peut donc pas être vérifiée."
       }
     }
   },
@@ -493,7 +497,7 @@
       "STALE_ADJUSTMENT_REVISION": "Cette facture a été modifiée depuis son chargement. Rechargez-la avant d’enregistrer vos ajustements.",
       "TAX_RATE_COVERAGE_GAP": "Aucun taux de taxes actif ne couvre la période du {{startDate}} au {{endDate}}",
       "TAX_RATE_COVERAGE_GAP_REGION": "Aucun taux de taxes actif ne couvre la période du {{startDate}} au {{endDate}} pour la région {{region}}",
-      "NO_BILLABLE_ACTIVITY": "Aucun temps ni usage facturable approuvé ne relève de la période de service du {{periodStart}} au {{periodEnd}}. Vous pouvez ignorer cette période sans créer de facture ; tout temps approuvé ultérieurement sera facturé sur la prochaine facture."
+      "NO_BILLABLE_ACTIVITY": "Aucun temps ni usage facturable approuvé ne relève de la période de service du {{periodStart}} au {{periodEnd}}. Vous pouvez ignorer cette période sans créer de facture ; seul le temps approuvé affecté à cette ligne de contrat dans la fenêtre rétroactive de 90 jours sera facturé sur la prochaine facture (sinon, restaurez la période ignorée)."
     },
     "warnings": {
       "noBillingEmail": "Ce client n'a pas d'e-mail de facturation. La facture peut être générée, mais elle ne pourra pas être envoyée par e-mail ni payée en ligne tant que vous n'aurez pas défini un contact de facturation, un e-mail de facturation du client ou un e-mail sur le site de facturation ou par défaut."

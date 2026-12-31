@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 vi.mock('@alga-psa/ui/lib', () => ({
@@ -378,7 +379,7 @@ describe('AutomaticInvoices empty recurring windows UI (T007)', () => {
     fireEvent.click(selectAll);
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /Generate Invoices \(1\)/ })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Generate invoices \(1\)/i })).toBeInTheDocument();
     });
     const emptyCheckbox = within(emptyRow).getByRole('checkbox') as HTMLInputElement;
     const readyCheckbox = within(rows[1]).getByRole('checkbox') as HTMLInputElement;
@@ -395,7 +396,7 @@ describe('AutomaticInvoices empty recurring windows UI (T007)', () => {
       within(dialog).getByText(/No invoice will be created for this period/i),
     ).toBeInTheDocument();
     expect(
-      within(dialog).getByText(/will bill on the next invoice/i),
+      within(dialog).getByText(/Only approved time assigned to this contract line within the 90-day lookback will bill on the next invoice; otherwise, restore the skipped period\./i),
     ).toBeInTheDocument();
     // Never show raw UUIDs in dialog
     expect(dialog.textContent).not.toContain('11111111-1111-4111-8111-111111111111');

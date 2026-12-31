@@ -771,7 +771,7 @@ function buildNoBillableActivityError(
   const { periodStart, periodEnd } = resolveEmptyWindowPeriodDates(billingResult, selectorInput);
   return new ManualInvoiceError(
     'NO_BILLABLE_ACTIVITY',
-    `No approved billable time or usage falls in the service period ${periodStart} to ${periodEnd}. You can skip this period without creating an invoice; any time approved for it later will bill on the next invoice.`,
+    `No approved billable time or usage falls in the service period ${periodStart} to ${periodEnd}. You can skip this period without creating an invoice; only approved time assigned to this contract line within the 90-day lookback will bill on the next invoice (otherwise, restore the skipped period).`,
     { periodStart, periodEnd },
   );
 }

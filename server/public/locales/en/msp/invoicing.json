@@ -374,7 +374,7 @@
       "action": "Skip period",
       "confirming": "Skipping…",
       "dialogTitle": "Skip service period",
-      "dialogDescription": "No invoice will be created for this period. Any approved time logged into this period later will bill on the next invoice.",
+      "dialogDescription": "No invoice will be created for this period. Only approved time assigned to this contract line within the 90-day lookback will bill on the next invoice; otherwise, restore the skipped period.",
       "labels": {
         "client": "Client",
         "contractLine": "Contract line",
@@ -386,7 +386,11 @@
         "hasBillableActivity": "This service period now has approved billable activity and cannot be skipped. Refresh and review the period before invoicing.",
         "usageRecordsMissing": "This usage service period has unreported services and cannot be skipped as empty. Record usage (or an explicit zero-usage entry) for this period instead.",
         "usageAttributionExcluded": "This usage service period has unassigned usage shared across multiple contract lines and cannot be skipped. Resolve contract-line attribution for those usage records instead.",
-        "usageAlreadyInvoiced": "This usage service period already has invoiced usage records and cannot be skipped. Refresh and review the period."
+        "usageAlreadyInvoiced": "This usage service period already has invoiced usage records and cannot be skipped. Refresh and review the period.",
+        "unsupportedChargeFamily": "Only hourly and usage-based service periods can be skipped as empty.",
+        "periodNotEnded": "This service period has not ended yet and cannot be skipped until after the period ends.",
+        "hasUnapprovedBillableTime": "This service period has unapproved billable time and cannot be skipped. Approve or review the pending time entries first.",
+        "clientUnresolved": "The client for this service period could not be resolved, so billable activity cannot be verified."
       }
     }
   },
@@ -493,7 +497,7 @@
       "STALE_ADJUSTMENT_REVISION": "This invoice changed since it was loaded. Reload it before saving your adjustments.",
       "TAX_RATE_COVERAGE_GAP": "No active tax rate covers {{startDate}} to {{endDate}}",
       "TAX_RATE_COVERAGE_GAP_REGION": "No active tax rate covers {{startDate}} to {{endDate}} for region {{region}}",
-      "NO_BILLABLE_ACTIVITY": "No approved billable time or usage falls in the service period {{periodStart}} to {{periodEnd}}. You can skip this period without creating an invoice; any time approved for it later will bill on the next invoice."
+      "NO_BILLABLE_ACTIVITY": "No approved billable time or usage falls in the service period {{periodStart}} to {{periodEnd}}. You can skip this period without creating an invoice; only approved time assigned to this contract line within the 90-day lookback will bill on the next invoice (otherwise, restore the skipped period)."
     },
     "warnings": {
       "noBillingEmail": "This client has no billing email. The invoice can be generated, but it cannot be emailed or paid online until you set a billing contact, a client billing email, or an email on the billing or default location."

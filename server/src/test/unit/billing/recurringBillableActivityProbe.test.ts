@@ -578,6 +578,20 @@ describe('recurringBillableActivityProbe: usage classification parity with Billi
     expect(
       classifyRecurringBillableActivityOutcome({
         hasHourlyBillableActivity: false,
+        hasUnapprovedHourlyTime: true,
+        usageServiceStatuses: [],
+      }),
+    ).toBe('unapproved_billable_time');
+    expect(
+      classifyRecurringBillableActivityOutcome({
+        hasHourlyBillableActivity: true,
+        hasUnapprovedHourlyTime: true,
+        usageServiceStatuses: [],
+      }),
+    ).toBe('billable_activity');
+    expect(
+      classifyRecurringBillableActivityOutcome({
+        hasHourlyBillableActivity: false,
         usageServiceStatuses: ['already_invoiced', 'attribution_excluded'],
       }),
     ).toBe('attribution_excluded');

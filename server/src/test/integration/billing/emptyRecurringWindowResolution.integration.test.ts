@@ -19,6 +19,11 @@ import {
   NO_BILLABLE_ACTIVITY_MESSAGE_KEY,
   USAGE_RECORDS_MISSING_ACK_REQUIRED_MESSAGE_KEY,
 } from '@alga-psa/billing/actions/invoiceGeneration.constants';
+import {
+  registerTimeEntryWorkContributor,
+  resetTimeEntryWorkContributorsForTests,
+} from '@alga-psa/billing/lib/billing/timeEntryWorkContext';
+import { probeRecurringBillableActivity } from '@alga-psa/billing/lib/billing/recurringBillableActivityProbe';
 
 /**
  * DB integration suite for Resolve Empty Recurring Invoice Windows (T001–T005).
@@ -1003,6 +1008,437 @@ describe('Resolve empty recurring invoice windows (T001–T005)', () => {
     });
     expect(createdInvoices).toHaveLength(1);
     expect(Number((createdInvoices[0] as any).subtotal)).toBe(FIXED_RATE_CENTS);
+  }, HOOK_TIMEOUT);
+
+  it('parity 1 (inactive sibling line): probe and BillingEngine both treat unassigned work on the sole active line as uniquely assignable billable activity', async () => {
+    const fixture = await seedClient('hourly');
+
+    // Create a second hourly contract sharing the exact same service, then deactivate its contract line.
+    const secondWizard = await createClientContractFromWizard({
+      contract_name: 'Deactivated Sibling T&M Contract',
+      description: 'Inactive sibling contract line sharing the hourly service',
+      client_id: fixture.clientId,
+      start_date: '2024-12-01',
+      end_date: null,
+      billing_frequency: 'monthly',
+      enable_proration: false,
+      fixed_services: [],
+      hourly_services: [{ service_id: fixture.serviceId, hourly_rate: HOURLY_RATE_CENTS }],
+      usage_services: [],
+      po_required: false,
+    });
+    expect(secondWizard.contract_line_id).toBeDefined();
+    await tenantTable(db, tenantId, 'contract_lines')
+      .where({ contract_line_id: secondWizard.contract_line_id })
+      .update({ is_active: false });
+
+    // Log approved UNASSIGNED time (contract_line_id = null) in Dec 2024.
+    const unassignedStart = new Date('2024-12-14T10:00:00Z');
+    await createTestTimeEntry(db, tenantId, {
+      work_item_id: fixture.ticketId,
+      work_item_type: 'ticket',
+      service_id: fixture.serviceId,
+      user_id: fixture.techId,
+      start_time: unassignedStart,
+      end_time: new Date(unassignedStart.getTime() + 60 * 60_000),
+      billable_duration: 60,
+      approval_status: 'APPROVED',
+      contract_line_id: null,
+      tax_region: 'US-NY',
+    });
+
+    // Due-work probe must NOT flag Dec 2024 as noBillableActivity.
+    const decCandidate = await findDueCandidateForPeriod(fixture.clientName, '2024-12-01');
+    expect(decCandidate).toBeDefined();
+    expect(decCandidate.noBillableActivity).not.toBe(true);
+    expect(decCandidate.members[0].noBillableActivity).not.toBe(true);
+
+    // BillingEngine preview agrees and bills the unassigned entry.
+    const preview = await previewInvoiceForSelectionInput(decCandidate.members[0].selectorInput);
+    expect(preview.success).toBe(true);
+    if (!preview.success) throw new Error('expected preview success');
+    expect(Number(preview.data.subtotal)).toBe(HOURLY_RATE_CENTS);
+
+    // Skip guard agrees and refuses with hasBillableActivity.
+    const skipResult = (await skipRecurringServicePeriod(decCandidate.members[0].recordId)) as any;
+    expect(skipResult.actionError).toBeDefined();
+    expect(skipResult.messageKey).toBe('msp/invoicing:automaticInvoices.skip.errors.hasBillableActivity');
+  }, HOOK_TIMEOUT);
+
+  it('parity 2 (contributed work via timeEntryWorkContext): unapproved contributed time blocks skip and approved contributed time counts as billable activity in both probe and BillingEngine', async () => {
+    const fixture = await seedClient('hourly');
+    const decCandidateBefore = await findDueCandidateForPeriod(fixture.clientName, '2024-12-01');
+    expect(decCandidateBefore).toBeDefined();
+    const decRecordId = decCandidateBefore.members[0].recordId as string;
+
+    const syntheticWorkItemId = uuidv4();
+    const contributedStart = new Date('2024-12-16T10:00:00Z');
+    const contributedEntry = await createTestTimeEntry(db, tenantId, {
+      work_item_id: syntheticWorkItemId,
+      work_item_type: 'co_managed',
+      service_id: fixture.serviceId,
+      user_id: fixture.techId,
+      start_time: contributedStart,
+      end_time: new Date(contributedStart.getTime() + 60 * 60_000),
+      billable_duration: 60,
+      approval_status: 'SUBMITTED',
+      contract_line_id: fixture.contractLineId,
+      tax_region: 'US-NY',
+    });
+
+    try {
+      registerTimeEntryWorkContributor({
+        kind: 'test-contributed-work',
+        workItemTypes: ['co_managed'],
+        serves: async (t) => t === tenantId,
+        fragment: (t) => ({
+          sql: `
+            SELECT
+              ?::uuid AS tenant,
+              ?::uuid AS entry_id,
+              'co_managed'::text AS work_item_type,
+              ?::uuid AS client_id,
+              NULL::uuid AS billing_profile_id,
+              'CM-101'::text AS ticket_number,
+              'Contributed Support Ticket'::text AS ticket_title,
+              NULL::text AS project_task_name,
+              'Contributed Support Ticket'::text AS work_item_name,
+              NULL::uuid AS source_tenant,
+              'ticket'::text AS source_kind,
+              ?::uuid AS source_id,
+              NULL::uuid AS relationship_id
+          `,
+          bindings: [t, contributedEntry.entry_id, fixture.clientId, syntheticWorkItemId],
+        }),
+      });
+
+      // Unapproved contributed time must block skip with hasUnapprovedBillableTime.
+      const refusedUnapproved = (await skipRecurringServicePeriod(decRecordId)) as any;
+      expect(refusedUnapproved.actionError).toBeDefined();
+      expect(refusedUnapproved.messageKey).toBe(
+        'msp/invoicing:automaticInvoices.skip.errors.hasUnapprovedBillableTime',
+      );
+
+      // Approve the contributed time entry.
+      await tenantTable(db, tenantId, 'time_entries')
+        .where({ entry_id: contributedEntry.entry_id })
+        .update({ approval_status: 'APPROVED' });
+
+      // Probe & due-work list treat approved contributed time as billable activity.
+      const decCandidateAfter = await findDueCandidateForPeriod(fixture.clientName, '2024-12-01');
+      expect(decCandidateAfter).toBeDefined();
+      expect(decCandidateAfter.noBillableActivity).not.toBe(true);
+      expect(decCandidateAfter.members[0].noBillableActivity).not.toBe(true);
+
+      // Skip guard refuses with hasBillableActivity.
+      const refusedApproved = (await skipRecurringServicePeriod(decRecordId)) as any;
+      expect(refusedApproved.actionError).toBeDefined();
+      expect(refusedApproved.messageKey).toBe(
+        'msp/invoicing:automaticInvoices.skip.errors.hasBillableActivity',
+      );
+
+      // BillingEngine preview agrees and bills the contributed time entry.
+      const preview = await previewInvoiceForSelectionInput(
+        decCandidateAfter.members[0].selectorInput,
+      );
+      expect(preview.success).toBe(true);
+      if (!preview.success) throw new Error('expected preview success');
+      expect(Number(preview.data.subtotal)).toBe(HOURLY_RATE_CENTS);
+    } finally {
+      resetTimeEntryWorkContributorsForTests();
+    }
+  }, HOOK_TIMEOUT);
+
+  it('parity 3 (hourly line with configured Usage service): probe and BillingEngine both report usage_records_missing rather than empty when probing both hourly and usage', async () => {
+    const fixture = await seedClient('hourly');
+
+    // Attach an explicit Usage-configured service to the existing Hourly contract line.
+    const serviceTypeId = uuidv4();
+    await tenantTable(db, tenantId, 'service_types').insert({
+      id: serviceTypeId,
+      tenant: tenantId,
+      name: `MixedUsage Type ${serviceTypeId.slice(0, 8)}`,
+      order_number: Math.floor(Math.random() * 1000000),
+      created_at: db.fn.now(),
+      updated_at: db.fn.now(),
+    });
+    const usageServiceId = uuidv4();
+    await tenantTable(db, tenantId, 'service_catalog').insert({
+      tenant: tenantId,
+      service_id: usageServiceId,
+      service_name: 'Mixed Line Metered Storage',
+      description: 'Usage service configured on an Hourly line',
+      default_rate: USAGE_RATE_CENTS,
+      unit_of_measure: 'unit',
+      billing_method: 'per_unit',
+      custom_service_type_id: serviceTypeId,
+      tax_rate_id: null,
+      category_id: null,
+    });
+    await tenantTable(db, tenantId, 'service_prices').insert({
+      tenant: tenantId,
+      service_id: usageServiceId,
+      currency_code: 'USD',
+      rate: USAGE_RATE_CENTS,
+    });
+    await assignServiceTaxRate({ db, tenantId, clientId: fixture.clientId } as any, '*', 'US-NY', {
+      onlyUnset: true,
+    });
+    await tenantTable(db, tenantId, 'contract_line_services').insert({
+      tenant: tenantId,
+      contract_line_id: fixture.contractLineId,
+      service_id: usageServiceId,
+    });
+    const usageConfigId = uuidv4();
+    await tenantTable(db, tenantId, 'contract_line_service_configuration').insert({
+      tenant: tenantId,
+      config_id: usageConfigId,
+      contract_line_id: fixture.contractLineId,
+      service_id: usageServiceId,
+      configuration_type: 'Usage',
+      custom_rate: USAGE_RATE_CENTS,
+    });
+    await tenantTable(db, tenantId, 'contract_line_service_usage_config').insert({
+      tenant: tenantId,
+      config_id: usageConfigId,
+      unit_of_measure: 'unit',
+      enable_tiered_pricing: false,
+      minimum_usage: 0,
+      measurement_mode: 'period_total',
+    });
+
+    // Due-work list probes BOTH hourly and usage, so it must NOT flag Dec 2024 as noBillableActivity.
+    const decCandidate = await findDueCandidateForPeriod(fixture.clientName, '2024-12-01');
+    expect(decCandidate).toBeDefined();
+    expect(decCandidate.noBillableActivity).not.toBe(true);
+    expect(decCandidate.members[0].noBillableActivity).not.toBe(true);
+
+    // BillingEngine preview agrees: USAGE_RECORDS_MISSING (not NO_BILLABLE_ACTIVITY).
+    const preview = await previewInvoiceForSelectionInput(decCandidate.members[0].selectorInput);
+    expect(preview.success).toBe(false);
+    if (preview.success) throw new Error('expected preview failure');
+    expect(preview.code).toBe('USAGE_RECORDS_MISSING');
+
+    // Skip guard agrees and refuses with usageRecordsMissing.
+    const skipResult = (await skipRecurringServicePeriod(decCandidate.members[0].recordId)) as any;
+    expect(skipResult.actionError).toBeDefined();
+    expect(skipResult.messageKey).toBe(
+      'msp/invoicing:automaticInvoices.skip.errors.usageRecordsMissing',
+    );
+  }, HOOK_TIMEOUT);
+
+  it('parity 4 (late assigned vs unassigned approved time after skip): only assigned time carries forward onto the next invoice, matching dialog copy and probe', async () => {
+    const fixture = await seedClient('hourly');
+    const decCandidate = await findDueCandidateForPeriod(fixture.clientName, '2024-12-01');
+    const decRecordId = decCandidate.members[0].recordId as string;
+
+    const skipped = (await skipRecurringServicePeriod(decRecordId)) as any;
+    expect(skipped.skippedRecord.lifecycleState).toBe('skipped');
+
+    // First, insert ONLY late unassigned approved time dated inside skipped Dec 2024.
+    const unassignedStart = new Date('2024-12-18T10:00:00Z');
+    const lateUnassigned = await createTestTimeEntry(db, tenantId, {
+      work_item_id: fixture.ticketId,
+      work_item_type: 'ticket',
+      service_id: fixture.serviceId,
+      user_id: fixture.techId,
+      start_time: unassignedStart,
+      end_time: new Date(unassignedStart.getTime() + 60 * 60_000),
+      billable_duration: 60,
+      approval_status: 'APPROVED',
+      contract_line_id: null,
+      tax_region: 'US-NY',
+    });
+
+    // Neither getLateApprovedHourlyTime nor the probe treats unassigned time in a skipped window as carried.
+    expect(await getLateApprovedHourlyTime({ clientId: fixture.clientId })).toEqual([]);
+    const probeBeforeAssigned = await probeRecurringBillableActivity(db, tenantId, [
+      {
+        targetKey: 'jan-check',
+        clientId: fixture.clientId,
+        contractLineId: fixture.contractLineId,
+        probeHourly: true,
+        probeUsage: true,
+        servicePeriodStart: '2025-01-01',
+        servicePeriodEndExclusive: '2025-02-01',
+      },
+    ]);
+    expect(probeBeforeAssigned.get('jan-check')).toBe('no_billable_activity');
+
+    // Now also add late ASSIGNED approved time dated inside skipped Dec 2024.
+    const lateAssigned = await logApprovedHours(fixture, '2024-12-19T10:00:00Z', 60);
+
+    const notices = (await getLateApprovedHourlyTime({ clientId: fixture.clientId })) as any[];
+    expect(notices.map((n) => n.entryId)).toEqual([lateAssigned.entry_id]);
+
+    // Generating the next cycle bills ONLY the assigned entry; the unassigned entry stays uninvoiced.
+    const february = (await generateInvoiceForCycle(fixture.cycleIds.february)) as any;
+    expect(february?.actionError).toBeUndefined();
+    expect(Number(february.subtotal)).toBe(HOURLY_RATE_CENTS);
+
+    const links = await tenantTable(db, tenantId, 'invoice_time_entries')
+      .where({ invoice_id: february.invoice_id })
+      .select('entry_id');
+    expect(links.map((l: any) => l.entry_id)).toEqual([lateAssigned.entry_id]);
+
+    const assignedRow = (await tenantTable(db, tenantId, 'time_entries')
+      .where({ entry_id: lateAssigned.entry_id })
+      .first('invoiced')) as any;
+    const unassignedRow = (await tenantTable(db, tenantId, 'time_entries')
+      .where({ entry_id: lateUnassigned.entry_id })
+      .first('invoiced')) as any;
+    expect(assignedRow.invoiced).toBe(true);
+    expect(unassignedRow.invoiced).toBe(false);
+  }, HOOK_TIMEOUT);
+
+  it('server refusals 4a–4d on skipRecurringServicePeriod return coded translated errors and leave the period unchanged', async () => {
+    // 4a: Fixed-fee period refused with unsupportedChargeFamily
+    const fixedFixture = await seedClient('fixed');
+    const fixedDec = await findDueCandidateForPeriod(fixedFixture.clientName, '2024-12-01');
+    const fixedRecordId = fixedDec.members[0].recordId as string;
+
+    const refusedFixed = (await skipRecurringServicePeriod(fixedRecordId)) as any;
+    expect(refusedFixed.actionError).toBeDefined();
+    expect(refusedFixed.messageKey).toBe(
+      'msp/invoicing:automaticInvoices.skip.errors.unsupportedChargeFamily',
+    );
+    expect(
+      ((await tenantTable(db, tenantId, 'recurring_service_periods')
+        .where({ record_id: fixedRecordId })
+        .first('lifecycle_state')) as any).lifecycle_state,
+    ).toBe('generated');
+
+    // 4b: Un-ended hourly period (activity_window_end > tenantToday) refused with periodNotEnded
+    const hourlyFixture = await seedClient('hourly');
+    const decCandidate = await findDueCandidateForPeriod(hourlyFixture.clientName, '2024-12-01');
+    const decRecordId = decCandidate.members[0].recordId as string;
+    const decRow = (await tenantTable(db, tenantId, 'recurring_service_periods')
+      .where({ record_id: decRecordId })
+      .first()) as any;
+    const futureRecordId = uuidv4();
+    await tenantTable(db, tenantId, 'recurring_service_periods').insert({
+      ...decRow,
+      record_id: futureRecordId,
+      period_key: 'period:2099-01-01:2099-02-01',
+      service_period_start: '2099-01-01',
+      service_period_end: '2099-02-01',
+      invoice_window_start: '2099-02-01',
+      invoice_window_end: '2099-03-01',
+      activity_window_start: '2099-01-01',
+      activity_window_end: '2099-02-01',
+    });
+
+    const refusedFuture = (await skipRecurringServicePeriod(futureRecordId)) as any;
+    expect(refusedFuture.actionError).toBeDefined();
+    expect(refusedFuture.messageKey).toBe(
+      'msp/invoicing:automaticInvoices.skip.errors.periodNotEnded',
+    );
+    expect(
+      ((await tenantTable(db, tenantId, 'recurring_service_periods')
+        .where({ record_id: futureRecordId })
+        .first('lifecycle_state')) as any).lifecycle_state,
+    ).toBe('generated');
+
+    // 4c: Unapproved billable time in window refused with hasUnapprovedBillableTime
+    const unapprovedStart = new Date('2024-12-15T10:00:00Z');
+    await createTestTimeEntry(db, tenantId, {
+      work_item_id: hourlyFixture.ticketId,
+      work_item_type: 'ticket',
+      service_id: hourlyFixture.serviceId,
+      user_id: hourlyFixture.techId,
+      start_time: unapprovedStart,
+      end_time: new Date(unapprovedStart.getTime() + 60 * 60_000),
+      billable_duration: 60,
+      approval_status: 'SUBMITTED',
+      contract_line_id: hourlyFixture.contractLineId,
+      tax_region: 'US-NY',
+    });
+
+    const refusedUnapproved = (await skipRecurringServicePeriod(decRecordId)) as any;
+    expect(refusedUnapproved.actionError).toBeDefined();
+    expect(refusedUnapproved.messageKey).toBe(
+      'msp/invoicing:automaticInvoices.skip.errors.hasUnapprovedBillableTime',
+    );
+    expect(
+      ((await tenantTable(db, tenantId, 'recurring_service_periods')
+        .where({ record_id: decRecordId })
+        .first('lifecycle_state')) as any).lifecycle_state,
+    ).toBe('generated');
+
+    // 4d: Unresolved client (orphaned obligation_id) refused with clientUnresolved
+    const orphanRecordId = uuidv4();
+    const orphanObligationId = uuidv4();
+    await tenantTable(db, tenantId, 'recurring_service_periods').insert({
+      ...decRow,
+      record_id: orphanRecordId,
+      schedule_key: `schedule:${tenantId}:${orphanObligationId}:client:arrears`,
+      obligation_id: orphanObligationId,
+      period_key: 'period:2024-12-01:2025-01-01',
+    });
+
+    const refusedOrphan = (await skipRecurringServicePeriod(orphanRecordId)) as any;
+    expect(refusedOrphan.actionError).toBeDefined();
+    expect(refusedOrphan.messageKey).toBe(
+      'msp/invoicing:automaticInvoices.skip.errors.clientUnresolved',
+    );
+    expect(
+      ((await tenantTable(db, tenantId, 'recurring_service_periods')
+        .where({ record_id: orphanRecordId })
+        .first('lifecycle_state')) as any).lifecycle_state,
+    ).toBe('generated');
+  }, HOOK_TIMEOUT);
+
+  it('skip -> restore -> invoice round-trip bills late work inside the restored period exactly once with no duplicate billing', async () => {
+    const fixture = await seedClient('hourly');
+    const decCandidate = await findDueCandidateForPeriod(fixture.clientName, '2024-12-01');
+    const decRecordId = decCandidate.members[0].recordId as string;
+
+    // 1. Skip the ended empty December period
+    const skipResult = (await skipRecurringServicePeriod(decRecordId)) as any;
+    expect(skipResult.skippedRecord.lifecycleState).toBe('skipped');
+
+    // 2. Restore it back to due
+    const restoreResult = (await restoreRecurringServicePeriod(
+      skipResult.skippedRecord.recordId,
+    )) as any;
+    expect(restoreResult.restoredRecord.lifecycleState).toBe('edited');
+
+    // 3. Record and approve billable work in December
+    const entry = await logApprovedHours(fixture, '2024-12-22T14:00:00Z', 90);
+
+    // 4. Generate the invoice for the restored December window (January billing cycle)
+    const restoredCandidate = await findDueCandidateForPeriod(fixture.clientName, '2024-12-01');
+    expect(restoredCandidate).toBeDefined();
+    expect(restoredCandidate.noBillableActivity).not.toBe(true);
+
+    const invoice = (await generateInvoiceForSelectionInputs([
+      restoredCandidate.members[0].selectorInput,
+    ])) as any;
+    expect(invoice?.actionError).toBeUndefined();
+    expect(invoice?.invoice_id).toBeDefined();
+    expect(Number(invoice.subtotal)).toBe(Math.round(HOURLY_RATE_CENTS * 1.5));
+
+    const restoredPeriodRow = (await tenantTable(db, tenantId, 'recurring_service_periods')
+      .where({ record_id: restoreResult.restoredRecord.recordId })
+      .first()) as any;
+    expect(restoredPeriodRow.lifecycle_state).toBe('billed');
+
+    const entryRow = (await tenantTable(db, tenantId, 'time_entries')
+      .where({ entry_id: entry.entry_id })
+      .first('invoiced')) as any;
+    expect(entryRow.invoiced).toBe(true);
+
+    // 5. Subsequent generation runs (same cycle or next cycle) must never bill this entry again
+    await generateInvoiceForSelectionInputs([restoredCandidate.members[0].selectorInput]).catch(
+      () => undefined,
+    );
+    await generateInvoiceForCycle(fixture.cycleIds.february).catch(() => undefined);
+
+    const allLinks = await tenantTable(db, tenantId, 'invoice_time_entries')
+      .where({ entry_id: entry.entry_id })
+      .select('invoice_id');
+    expect(allLinks).toHaveLength(1);
+    expect((allLinks[0] as any).invoice_id).toBe(invoice.invoice_id);
   }, HOOK_TIMEOUT);
 });
 
