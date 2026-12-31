@@ -551,8 +551,7 @@ describe('billing details of a full transfer', () => {
       uncarried.push(...uncarriedBillingColumns(entity, Object.keys(await db(table).columnInfo())).map(column => `${table}.${column}`));
     }
     expect(uncarried.sort()).toEqual([
-      'client_tax_settings.tax_provider_override', 'credit_tracking.refund_origin_leg_id', 'invoices.refund_origin_leg_id',
-      'invoices.tax_provider', 'service_catalog.provider_tax_code', 'transactions.refund_origin_leg_id',
+      'credit_tracking.refund_origin_leg_id', 'invoices.refund_origin_leg_id', 'transactions.refund_origin_leg_id',
     ]);
     expect(uncarried.filter(column => !Object.hasOwn(BILLING_DETAIL_OF, column.split('.')[1])), 'details an admin cannot be told by name').toEqual([]);
   });

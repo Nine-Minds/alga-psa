@@ -16,6 +16,11 @@ type FakeGoogleCodePayload = {
 
 const PLAYWRIGHT_FAKE_GOOGLE_OAUTH_MODE_COOKIE = 'playwright_fake_google_oauth_mode';
 
+/** The fake provider exists only for browser tests; every route answers 404 without the flag. */
+export function isFakeGoogleOauthEnabled(): boolean {
+  return process.env.PLAYWRIGHT_FAKE_GOOGLE_OAUTH === 'true';
+}
+
 function encodePayload(payload: FakeGoogleCodePayload): string {
   return Buffer.from(JSON.stringify(payload)).toString('base64url');
 }
