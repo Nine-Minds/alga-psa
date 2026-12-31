@@ -134,7 +134,7 @@
     "searchSmart": "Projecten, taken en opmerkingen doorzoeken… Enter voor slim zoeken"
   },
   "quickAdd": {
-    "title": "Nieuw project toevoegen",
+    "title": "Nieuw project",
     "projectNamePlaceholder": "Projectnaam",
     "descriptionPlaceholder": "Beschrijving",
     "statusLabel": "Status",

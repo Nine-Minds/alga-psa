@@ -246,7 +246,7 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
         setValidationErrors([]);
         onClose();
       }}
-      title={t('quickAdd.title', 'Add new project')}
+      title={t('quickAdd.title', 'New project')}
       footer={footer}
     >
       <DialogContent>

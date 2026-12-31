@@ -5,7 +5,6 @@ import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, Building, CheckCircle, Loader2, Mail, User } from 'lucide-react';
-import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import {
@@ -35,6 +34,7 @@ function isReturnedActionError(value: unknown) {
 export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: SendStatusUpdateDialogProps) {
   const { t } = useTranslation(['features/projects', 'common']);
   const [loading, setLoading] = useState(true);
+  const sendPending = React.useRef(false);
   const [sending, setSending] = useState(false);
   const [recipient, setRecipient] = useState<ProjectStatusUpdateRecipient | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -67,7 +67,8 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
   }, [isOpen, loadRecipient]);
 
   const handleSend = async () => {
-    if (!recipient?.recipientEmail) return;
+    if (sendPending.current || !recipient?.recipientEmail) return;
+    sendPending.current = true;
     setSending(true);
     const toastId = toast.loading(t('statusUpdate.sending', 'Sending status update...'));
     try {
@@ -85,6 +86,7 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
       toast.dismiss(toastId);
       handleError(err, t('statusUpdate.errors.sendFailed', 'Failed to send the status update'));
     } finally {
+      sendPending.current = false;
       setSending(false);
     }
   };

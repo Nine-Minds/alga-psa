@@ -134,7 +134,7 @@
     "searchSmart": "Buscar proyectos, tareas y comentarios… Intro para búsqueda inteligente"
   },
   "quickAdd": {
-    "title": "Agregar nuevo proyecto",
+    "title": "Nuevo proyecto",
     "projectNamePlaceholder": "Nombre del proyecto",
     "descriptionPlaceholder": "Descripción",
     "statusLabel": "Estado",

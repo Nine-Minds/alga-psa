@@ -134,7 +134,7 @@
     "searchSmart": "Sök projekt, uppgifter och kommentarer… Tryck på Enter för smart sökning"
   },
   "quickAdd": {
-    "title": "Lägg till nytt projekt",
+    "title": "Nytt projekt",
     "projectNamePlaceholder": "Projektnamn",
     "descriptionPlaceholder": "Beskrivning",
     "statusLabel": "Status",

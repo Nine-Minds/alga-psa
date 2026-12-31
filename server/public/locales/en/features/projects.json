@@ -134,7 +134,7 @@
     "searchSmart": "Search projects, tasks, and comments… Enter for smart search"
   },
   "quickAdd": {
-    "title": "Add new project",
+    "title": "New project",
     "projectNamePlaceholder": "Project name",
     "descriptionPlaceholder": "Description",
     "statusLabel": "Status",
