@@ -1,3 +1,7 @@
+import {
+  BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY,
+  isBundledServiceRateNotAllowedError,
+} from '@alga-psa/shared/billingClients/bundledServiceRateError';
 import { isClientCadenceFrequencyNotAllowedError } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { isContractLineTimingNotAllowedError } from '@alga-psa/shared/billingClients/contractLineTimingRule';
 import { describeRenewalActivationRefusal } from '../services/renewalActivationRefusal';
@@ -87,6 +91,10 @@ export function fixedLineNoServiceMessage(lineName: string): string {
 }
 
 export function contractWizardActionErrorFrom(error: unknown): ContractWizardActionError | null {
+  if (isBundledServiceRateNotAllowedError(error)) {
+    return actionError(error.message, BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY, { service: error.serviceName });
+  }
+
   if (isContractLineTimingNotAllowedError(error)) {
     return actionError(error.message, 'msp/contract-lines:errors.line.advanceTimingNotAllowed');
   }

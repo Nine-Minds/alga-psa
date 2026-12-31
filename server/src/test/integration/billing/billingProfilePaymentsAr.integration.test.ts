@@ -164,6 +164,20 @@ describe('billing profiles S9/S10 — payment methods and AR (T038–T041)', () 
     expect(byLast4.get('5555')!.is_default).toBe(false);
   }, HOOK_TIMEOUT);
 
+  it('lists each card with its status, so a stopped card can be marked', async () => {
+    const clientId = await seedClient('Stopped Card Client');
+    const profileId = await ensureDefaultBillingProfile({ db, tenantId }, clientId);
+    const stoppedId = await addCard(clientId, profileId, '0341', true);
+    await addCard(clientId, profileId, '4242', false);
+    await table('payment_methods').where({ payment_method_id: stoppedId }).update({ status: 'requires_update' });
+
+    const cards = await listPaymentMethods(db, tenantId, clientId, profileId);
+    expect(cards.map((card) => [card.last4, card.status, card.is_default])).toEqual([
+      ['0341', 'requires_update', true],
+      ['4242', 'active', false],
+    ]);
+  }, HOOK_TIMEOUT);
+
   it('T039: an invoice is charged to its own profile’s card, never a sibling’s', async () => {
     const clientId = await seedClient('Charging Client');
     const defaultProfileId = await ensureDefaultBillingProfile({ db, tenantId }, clientId);

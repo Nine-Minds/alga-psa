@@ -1511,6 +1511,8 @@
       "reset": "Zacznij od nowa",
       "default": "domyślna",
       "done": "Import zakończony",
+      "doneWithFailures": "Import zakończony z błędami. Powodzenie: {{succeeded}}. Niepowodzenie: {{failed}}.",
+      "noneImported": "Import nie powiódł się. Nie zaimportowano żadnych klientów. Niepowodzenie: {{failed}}.",
       "methodAttest": "Klient autoryzował płatności cykliczne tą metodą płatności",
       "alreadyEnrolled": "Już zapisano",
       "scaRisk": "Ryzyko SCA: brak dowodu, że karta została zapisana do użycia bez obecności klienta",
@@ -1583,7 +1585,8 @@
       "warnings": {
         "no-payment-methods": "Klient nie ma metod płatności",
         "customer-currency-mismatch": "Waluta klienta Stripe różni się od waluty rozliczeniowej",
-        "no-importable-method": "Żadna metoda płatności nie kwalifikuje się do importu"
+        "no-importable-method": "Żadna metoda płatności nie kwalifikuje się do importu",
+        "no-billing-email": "Nie znaleziono adresu e-mail do rozliczeń. Linki do płatności nie będą działać, dopóki go nie dodasz."
       },
       "resultStatus": {
         "imported": "Zaimportowano",

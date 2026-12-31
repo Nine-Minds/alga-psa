@@ -48,6 +48,13 @@ describe('payment methods and auto-pay locale keys', () => {
     }
   });
 
+  it.each(shippedLocales)('defines the stopped-card warning in %s', (locale) => {
+    const value = lookup(readLocale('client-portal.json', locale), 'account.billing.cardStopped');
+    expect(value).toEqual(expect.any(String));
+    expect(value.trim()).not.toBe('');
+    if (locale !== 'en') expect(value).not.toBe(lookup(readLocale('client-portal.json'), 'account.billing.cardStopped'));
+  });
+
   it('defines MSP setup-link fallback and unknown-actor labels', () => {
     const clients = readLocale('msp/clients.json');
     expect(clients.clientAutopay).toMatchObject({

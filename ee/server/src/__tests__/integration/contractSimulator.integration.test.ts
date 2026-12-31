@@ -1001,8 +1001,9 @@ describe("Contract simulator – migrated-schema integration", () => {
 
   it.each([
     { pricingBasis: "unit", expected: 27_000 },
-    // The app saves this state, and billing charges the $100.00 catalog price,
-    // not the member's $90.00 custom rate.
+    // The app now refuses this state, but lines saved before the refusal still
+    // hold it, and billing charges the $100.00 catalog price, not the member's
+    // $90.00 custom rate.
     { pricingBasis: "bundle", expected: 10_000 },
   ])(
     "matches production for a $pricingBasis Fixed service priced only by its custom rate",
@@ -1031,7 +1032,8 @@ describe("Contract simulator – migrated-schema integration", () => {
         .db("contract_pricing_schedules")
         .where({ tenant: context.tenantId, contract_id: fixture.contractId })
         .delete();
-      // The writes POST /contract-lines/{id}/services makes for a custom_rate.
+      // The writes POST /contract-lines/{id}/services makes for a custom_rate. The
+      // bundled rate goes in directly afterwards, as the service refuses it.
       await context
         .db("contract_line_services")
         .insert({ ...member, service_id: fixture.services.fixed });
@@ -1043,12 +1045,18 @@ describe("Contract simulator – migrated-schema integration", () => {
           ...member,
           service_id: fixture.services.fixed,
           configuration_type: "Fixed",
-          custom_rate: 9_000,
+          custom_rate: pricingBasis === "unit" ? 9_000 : undefined,
           quantity: pricingBasis === "unit" ? 3 : 1,
         },
         { pricing_basis: pricingBasis as "unit" | "bundle" },
       );
       expect(added).toEqual(expect.any(String));
+      if (pricingBasis === "bundle") {
+        await context
+          .db("contract_line_service_configuration")
+          .where({ tenant: context.tenantId, config_id: added })
+          .update({ custom_rate: 9_000 });
+      }
       const stored = await context
         .db("contract_line_service_configuration as c")
         .join("contract_line_service_fixed_config as f", function () {
