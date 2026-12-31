@@ -1136,6 +1136,60 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     }, 45_000,
   );
 
+  it.runIf(Boolean(redisUrl)).each(['immediate', 'background'] as const)(
+    'sends the edited %s invoice when the first delivery settles during rendering',
+    async (path) => {
+      const { options, doc, deliver } = await invoiceDeliveryFixture(`ISSUED-DURING-RENDER-${path}`);
+      const invoice = () => db('invoices').where({ tenant: TENANT, invoice_id: options.invoiceId });
+      mockInvoiceDeliveryRender(async () => `Total ${(await invoice().first()).total_amount}`);
+      sendEmail.mockImplementationOnce(async (params: BaseEmailParams) => {
+        await queue.enqueue(TENANT, params);
+        return { success: true, queued: true };
+      });
+      await expect(deliver(path)).resolves.toMatchObject({ pendingCount: 1 });
+      const original = await doc();
+      const originalBytes = await storage.download(original.storage_path);
+      await invoice().update({ total_amount: 20000 });
+
+      sendEmail.mockImplementationOnce(async (_params, beforeDispatch) => {
+        expect(await beforeDispatch()).toBe(true);
+        return { success: true };
+      }).mockResolvedValueOnce({ success: true });
+
+      // B has rendered the edited invoice, but hasn't acquired the filing lock.
+      const upload = storage.upload.bind(storage);
+      const settleDuringRender = vi.spyOn(storage, 'upload').mockImplementationOnce(async (bytes, ...args) => {
+        if (!Buffer.isBuffer(bytes)) throw new Error('Expected rendered PDF bytes');
+        expect(await pdfText(bytes)).toContain('Total 20000');
+        expect(await doc()).toMatchObject({
+          document_id: original.document_id, is_client_visible: false,
+          invoice_delivery_attempts: original.invoice_delivery_attempts,
+        });
+        expect(await queue.processReady()).toBe(1);
+        expect(await doc()).toMatchObject({
+          document_id: original.document_id, is_client_visible: true, invoice_delivery_attempts: [],
+        });
+        expect(await getStoredInvoicePdf({ ...options, tenant: TENANT })).toEqual(originalBytes);
+        return upload(bytes, ...args);
+      });
+      onTestFinished(() => { settleDuringRender.mockRestore(); });
+
+      await expect(deliver(path)).resolves.toMatchObject({ successCount: 1 });
+      expect(settleDuringRender).toHaveBeenCalledOnce();
+      expect(sendEmail).toHaveBeenCalledTimes(3);
+      expect(sendEmail.mock.calls[1][0].attachments[0].content).toEqual(originalBytes);
+      const updatedBytes = sendEmail.mock.calls[2][0].attachments[0].content;
+      expect(await pdfText(updatedBytes)).toContain('Total 20000');
+      expect(await storage.download(original.storage_path)).toEqual(originalBytes);
+      expect(await db('documents').where({ tenant: TENANT, document_id: original.document_id }).first())
+        .toMatchObject({ file_id: original.file_id, generation_sha256: sha256(originalBytes), is_client_visible: true });
+      clientViewer = true;
+      await expect(downloadClientInvoicePdf(options.invoiceId)).resolves.toMatchObject({
+        pdfData: Array.from(updatedBytes),
+      });
+    }, 45_000,
+  );
+
   it('releases only the cancelled attempt while another sender is still in flight', async () => {
     const fixture = await invoiceDeliveryFixture('PIN-OVERLAP');
     const { options, doc } = fixture;
@@ -1799,6 +1853,55 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     sendEmail.mockResolvedValueOnce({ success: true });
     await expect(fixture.send()).resolves.toMatchObject({ success: true });
     expect(await pdfText(sendEmail.mock.calls.at(-1)?.[0].attachments[0].content)).toContain('Total 20000');
+  }, 45_000);
+
+  it.runIf(Boolean(redisUrl))('sends the edited sales confirmation when the first delivery settles during rendering', async () => {
+    const fixture = await salesConfirmationFixture('ISSUED-DURING-RENDER');
+    const started = Promise.withResolvers<Buffer>();
+    const acknowledgement = Promise.withResolvers<{ success: boolean }>();
+    sendEmail.mockImplementationOnce(async (params: BaseEmailParams) => {
+      started.resolve(params.attachments![0].content);
+      return acknowledgement.promise;
+    }).mockResolvedValueOnce({ success: true });
+
+    const originalSend = fixture.send();
+    try {
+      const originalBytes = await Promise.race([started.promise, originalSend.then(() => {
+        throw new Error('The first sales confirmation did not reach the provider');
+      })]);
+      const original = await fixture.document();
+      await fixture.setAmount(20000);
+      const upload = storage.upload.bind(storage);
+      const settleDuringRender = vi.spyOn(storage, 'upload').mockImplementationOnce(async (bytes, ...args) => {
+        if (!Buffer.isBuffer(bytes)) throw new Error('Expected rendered PDF bytes');
+        expect(await pdfText(bytes)).toContain('Total 20000');
+        acknowledgement.resolve({ success: true });
+        await expect(originalSend).resolves.toMatchObject({ success: true });
+        expect(await fixture.document()).toMatchObject({
+          document_id: original.document_id, is_client_visible: true, invoice_delivery_attempts: [],
+        });
+        await expect(downloadSalesOrderPDF(fixture.soId)).resolves.toMatchObject({
+          pdfData: Array.from(originalBytes),
+        });
+        return upload(bytes, ...args);
+      });
+      onTestFinished(() => { settleDuringRender.mockRestore(); });
+
+      await expect(fixture.send()).resolves.toMatchObject({ success: true });
+      expect(settleDuringRender).toHaveBeenCalledOnce();
+      expect(sendEmail).toHaveBeenCalledTimes(2);
+      const updatedBytes = sendEmail.mock.calls[1][0].attachments[0].content;
+      expect(await pdfText(updatedBytes)).toContain('Total 20000');
+      expect(await storage.download(original.storage_path)).toEqual(originalBytes);
+      expect(await db('documents').where({ tenant: TENANT, document_id: original.document_id }).first())
+        .toMatchObject({ file_id: original.file_id, generation_sha256: sha256(originalBytes), is_client_visible: true });
+      await expect(downloadSalesOrderPDF(fixture.soId)).resolves.toMatchObject({
+        pdfData: Array.from(updatedBytes),
+      });
+    } finally {
+      acknowledgement.resolve({ success: true });
+      await originalSend;
+    }
   }, 45_000);
 
   it.runIf(Boolean(redisUrl))('retains the sales confirmation attachment during staff download regeneration', async () => {

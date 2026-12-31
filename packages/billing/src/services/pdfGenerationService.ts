@@ -727,8 +727,7 @@ export class PDFGenerationService {
             { regenerate: Boolean(options.regenerate), templateId: options.templateId, forEmailDelivery: options.forEmailDelivery }
           );
           documentId = filed.document_id;
-          // Lost a filing race: the document was published while we rendered, so
-          // return the issued artifact rather than a second copy of it.
+          // Filing can reuse an issued or reserved artifact under the filing lock.
           result = filed.issuedFile ?? { ...fileRecord, document_id: filed.document_id, generation_sha256: generationHash, generation_key: target.generationKey };
           // Outside the filing transaction on purpose: retiring the superseded PDF
           // is housekeeping, and a failure here must not roll the filing back.
@@ -1047,6 +1046,9 @@ export class PDFGenerationService {
     const renderedLocale = rendered.renderedLocale;
     const generationHash = createHash('sha256').update(rendered.buffer).digest('hex');
     const documentType = await this.resolvePdfDocumentType(knex);
+    const matchesDeliveryRender = async (stored: StoredPdfResult) =>
+      !options.forEmailDelivery || stored.generation_sha256 === generationHash ||
+      matchesRenderedPdf(await readGeneratedPdfForDelivery(stored), rendered.buffer);
 
     return withTransaction(knex, async (trx: Knex.Transaction) => {
       const db = tenantDb(trx, this.tenant);
@@ -1061,21 +1063,17 @@ export class PDFGenerationService {
           const reserved = await this.findStoredPdf(trx, target, false, true) ??
             (options.forEmailDelivery ? await this.findStoredPdf(trx, target, true, true) : null);
           if (reserved?.document_id) {
-            if (options.forEmailDelivery && reserved.generation_sha256 !== generationHash) {
-              const original = await readGeneratedPdfForDelivery(reserved);
-              if (!matchesRenderedPdf(original, rendered.buffer)) {
-                throw new PendingPdfDeliveryError();
-              }
-            }
+            if (!await matchesDeliveryRender(reserved)) throw new PendingPdfDeliveryError();
             return { document_id: reserved.document_id, issuedFile: reserved, supersededFileId: fileRecord.file_id };
           }
         }
 
         if (!options.regenerate) {
           const issued = await this.findStoredPdf(trx, target, true);
-          if (issued?.document_id && this.matchesRequest(issued, options.templateId)) {
-            // Published while we rendered. Leave the client's copy alone and retire
-            // the render we just stored, so both sides see the same bytes.
+          if (issued?.document_id && this.matchesRequest(issued, options.templateId) &&
+              await matchesDeliveryRender(issued)) {
+            // Publication won the race. Downloads can reuse the issued copy.
+            // An email can reuse it when it matches the new render.
             return {
               document_id: issued.document_id,
               issuedFile: issued,
