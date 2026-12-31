@@ -21,8 +21,8 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
   };
 });
 vi.mock('@alga-psa/ui/components/DatePicker', () => ({
-  DatePicker: ({ id, onChange }: { id: string; onChange: (date: Date) => void }) => (
-    <input id={id} type="date" onChange={event => onChange(new Date(event.target.value + 'T00:00:00'))} />
+  DatePicker: ({ id, onChange }: { id: string; onChange: (date: Date | undefined) => void }) => (
+    <input id={id} type="date" onChange={event => onChange(event.target.value ? new Date(event.target.value + 'T00:00:00') : undefined)} />
   ),
 }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
@@ -46,6 +46,19 @@ afterEach(() => {
 });
 
 describe('next due date in the completion dialog', () => {
+  it('links a missing performed date and stops completion', () => {
+    const onComplete = vi.fn();
+    const { container } = render(
+      <MaintenanceCompletionDialog occurrence={occurrence} isOpen onClose={vi.fn()} onComplete={onComplete} idPrefix="test" />,
+    );
+    const date = container.querySelector('#test-maintenance-performed-date')!;
+    fireEvent.change(date, { target: { value: '2026-12-24' } });
+    fireEvent.change(date, { target: { value: '' } });
+    fireEvent.submit(container.querySelector('form')!);
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-field-link]')?.textContent).toBe('Performed date');
+  });
+
   it.each([
     ['America/New_York', 'en', 'Jan 24, 2027'],
     ['UTC', 'en', 'Jan 24, 2027'],

@@ -83,6 +83,7 @@ vi.mock('@alga-psa/ui/components/Alert', () => ({
       {children}
     </div>
   ),
+  AlertTitle: ({ children }: any) => <div>{children}</div>,
   AlertDescription: ({ children }: any) => <div>{children}</div>,
 }));
 
@@ -475,6 +476,16 @@ describe('AssetTypeSchemaEditor inside the manager (T309)', () => {
         { key: 'gamma', label: 'Gamma', kind: 'text' },
       ],
     });
+  });
+
+  it('keeps Save available and links an empty asset type name', async () => {
+    const user = userEvent.setup();
+    await renderManager();
+    await user.click(byId('assets-types-add-button')!);
+    await user.click(byId('assets-types-save-button')!);
+    expect(mockCreateAssetTypeAction).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-field-link]')?.textContent).toBe('Name');
+    expect(screen.getByText('Enter a name for this asset type.')).toBeTruthy();
   });
 
   it('blocks an invalid key client-side with an inline error and keeps manual keys sticky', async () => {
