@@ -241,7 +241,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
         const showBundleToggle = showTicketNumberSubtitle && isBundleMaster && !!onToggleBundleExpanded;
         const categoryLabel = formatCategoryLabel(record, categories, categoryAliases);
         return (
-          <div className="flex items-start gap-2 overflow-hidden">
+          <div className="flex items-start gap-toolbar overflow-hidden">
             {showBundleToggle && (
               <button
                 type="button"
@@ -261,7 +261,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
               </button>
             )}
             <div className="flex flex-col gap-0.5 overflow-hidden">
-              <div className="flex min-w-0 items-center gap-2">
+              <div className="flex min-w-0 items-center gap-toolbar">
               <Link
                 href={`/msp/tickets/${record.ticket_id}`}
                 prefetch={false}
@@ -413,7 +413,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
           // All tickets now use the unified priority system with priority_name and priority_color.
           // Candidate #1 renders priority as a colored bar + label for at-a-glance scanning.
           return (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <span
                 className="h-3.5 w-[3px] shrink-0 rounded-full"
                 style={{ backgroundColor: record.priority_color || '#94a3b8' }}
@@ -547,7 +547,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
           const additionalCount = record.additional_agent_count || 0;
           const additionalAgents = record.additional_agents || [];
           return (
-            <span className="text-gray-700 flex items-center gap-2">
+            <span className="text-gray-700 flex items-center gap-toolbar">
               {value ? (
                 <UserAvatar
                   userId={record.assigned_to || value}
@@ -576,10 +576,10 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
               {additionalCount > 0 && (
                 <Tooltip
                   content={
-                    <div className="text-xs space-y-1.5">
-                      <div className="font-medium text-gray-300 mb-1">{t('info.additionalAgentsTooltip', 'Additional agents:')}</div>
+                    <div className="text-xs space-y-fact">
+                      <div className="font-medium text-gray-300 mb-label">{t('info.additionalAgentsTooltip', 'Additional agents:')}</div>
                       {additionalAgents.map((agent, i) => (
-                        <div key={i} className="flex items-center gap-2">
+                        <div key={i} className="flex items-center gap-toolbar">
                           <UserAvatar
                             userId={agent.user_id}
                             userName={agent.name}

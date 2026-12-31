@@ -139,7 +139,7 @@
     --ui-space-line: 0.375rem;
     --ui-space-fact: 0.25rem;
 
-    --ui-space-dialog-x: 1rem;
+    --ui-space-dialog-x: 1.25rem;
     --ui-space-dialog-y: 0.75rem;
 
     --ui-space-field: 0.75rem;
@@ -151,6 +151,11 @@
     --ui-space-list-row: 0.5rem;
     --ui-space-comment-name: 0.25rem;
     --ui-space-comment: 0.75rem;
+
+    --ui-space-board-card: 0.5rem;
+    --ui-space-text: 0.75rem;
+    --ui-space-text-head: 1rem;
+    --ui-space-empty: 1.5rem;
 }
 
 /* A finger needs a larger target than a pointer. */
@@ -3375,10 +3380,12 @@ html.dark[data-theme-pair="high-contrast"] .editor-paper {
 }
 
 
-/* Wider drawer for ticket documents */
-.ticket-document-drawer {
-  min-width: 40vw !important;
-  max-width: 60vw !important;
+/* Wider drawer for ticket documents. In a phone window it fills the window, as every drawer does. */
+@media (min-width: 640px) {
+  .ticket-document-drawer {
+    min-width: 40vw !important;
+    max-width: 60vw !important;
+  }
 }
 
 /* Smooth focus treatment for custom checkboxes */

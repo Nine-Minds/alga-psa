@@ -253,7 +253,7 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
       minWidth: '200px',
       sortable: false,
       render: (_value: string, record: Row) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Button
             id={`asset-software-edit-${record.software_id}`}
             variant="outline"
@@ -295,7 +295,7 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
         <ListFilterToolbar controller={list} className="mb-head" />
 
         {error && (
-          <p id="asset-software-error" className="mb-4 text-sm text-red-600 dark:text-red-400">{error}</p>
+          <p id="asset-software-error" className="mb-block text-sm text-red-600 dark:text-red-400">{error}</p>
         )}
 
         {showEmpty ? (
@@ -318,7 +318,7 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
           />
         )}
 
-        <div className="mt-4 text-xs text-gray-400 text-right">
+        <div className="mt-block text-xs text-gray-400 text-right">
           {t('softwareInventoryTab.totalItems', {
             defaultValue: 'Total items: {{count}}',
             count: total

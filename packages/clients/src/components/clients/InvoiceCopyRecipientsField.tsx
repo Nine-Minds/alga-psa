@@ -204,7 +204,7 @@ export function InvoiceCopyRecipientsField({
     : address.custom_type || tContacts('contactEmailAddressesEditor.emailTypes.custom', { defaultValue: 'Custom' });
 
   return (
-    <div id={id} className="space-y-3">
+    <div id={id} className="space-y-field">
       <div>
         <p className="text-sm font-medium text-[rgb(var(--color-text-700))]">
           {t('invoiceCopyRecipients.label', { defaultValue: 'Also send invoices to' })}
@@ -219,7 +219,7 @@ export function InvoiceCopyRecipientsField({
       {recipients.length > 0 ? (
         <ul className="divide-y divide-[rgb(var(--color-border-200))] rounded-md border border-[rgb(var(--color-border-200))]">
           {recipients.map((row, index) => (
-            <li key={row.recipientId} className="flex items-center justify-between gap-3 px-3 py-2">
+            <li key={row.recipientId} className="flex items-center justify-between gap-toolbar px-tile-x py-list-row">
               <div className="min-w-0 text-sm">
                 <span className="font-medium text-[rgb(var(--color-text-900))]">{row.name || row.email}</span>
                 {row.name && row.email && (
@@ -259,7 +259,7 @@ export function InvoiceCopyRecipientsField({
       )}
 
       {adding === 'contact' && (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-field md:grid-cols-2">
           <ContactPicker
             id={`${id}-contact`}
             label={t('invoiceCopyRecipients.contact', { defaultValue: 'Contact' })}
@@ -299,7 +299,7 @@ export function InvoiceCopyRecipientsField({
       )}
 
       {adding === 'address' && (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-field md:grid-cols-2">
           <Input
             id={`${id}-name`}
             label={t('invoiceCopyRecipients.name', { defaultValue: 'Name (optional)' })}
@@ -342,7 +342,7 @@ export function InvoiceCopyRecipientsField({
               }),
             }))}
           />
-          <p id={`${id}-group-help`} className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+          <p id={`${id}-group-help`} className="mt-help text-xs text-[rgb(var(--color-text-500))]">
             {t('invoiceCopyRecipients.groupHelp', {
               defaultValue: "The group's current members are copied into the list once. People who join the group later are not added by themselves.",
             })}
@@ -357,7 +357,7 @@ export function InvoiceCopyRecipientsField({
       {error && <p id={`${id}-error`} role="alert" className="text-sm text-destructive">{error}</p>}
 
       {adding ? (
-        <div className="flex gap-2">
+        <div className="flex gap-toolbar">
           <Button
             id={`${id}-confirm-add`}
             size="sm"
@@ -378,7 +378,7 @@ export function InvoiceCopyRecipientsField({
           })}
         </p>
       ) : (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-toolbar">
           <CreateButton
             id={`${id}-add-contact`}
             size="sm"

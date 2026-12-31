@@ -92,7 +92,8 @@
     "paymentFailedEnded": "Pro ha finalizado — pago fallido. Su appliance funciona con Essentials.",
     "paymentFailedEndedEnding": "Su suscripción Pro ha finalizado — pago fallido. Pro seguirá activo hasta el {{date}}. Vuelva a suscribirse para conservar Pro.",
     "paymentFailedEndedEndingNoDate": "Su suscripción Pro ha finalizado — pago fallido. Vuelva a suscribirse para conservar Pro.",
-    "updatePaymentMethod": "Actualizar método de pago"
+    "updatePaymentMethod": "Actualizar método de pago",
+    "trialWithWrongTenantLicense": "Prueba Pro activa hasta el {{date}}. La licencia almacenada se emitió para un dispositivo diferente y no la reemplazará después. Active la licencia correcta para conservar Pro."
   },
   "nav": {
     "dashboard": "Panel",
@@ -1573,7 +1574,11 @@
     "showingOfTotal": "Mostrando {{shown}} de {{total}} — escriba para acotar",
     "selected": "Seleccionado",
     "selectedOption": "{{label}} seleccionado",
-    "useCustomValue": "Usar \"{{value}}\""
+    "useCustomValue": "Usar \"{{value}}\"",
+    "attention_one": "{{count}} campo requiere atención",
+    "attention_many": "{{count}} campos requieren atención",
+    "attention_other": "{{count}} campos requieren atención",
+    "helpFor": "Ayuda para {{label}}"
   },
   "pickers": {
     "addNewClient": "Nuevo cliente",
@@ -1779,7 +1784,7 @@
       "documentTitle": "Autorizar a {{client}}",
       "consentTitle": "Autorizar acceso",
       "consentRequest": "<strong>{{client}}</strong> solicita acceso a AlgaPSA <em>en su nombre</em>.",
-      "consentScope": "La aplicación podrá usar las herramientas de MCP con los mismos permisos que usted tiene en este espacio de trabajo. Puede desconectarla en cualquier momento desde Configuración → MCP.",
+      "consentScope": "La aplicación podrá usar las herramientas de MCP con los mismos permisos que usted tiene en este espacio de trabajo. Puede desconectarla en cualquier momento desde Perfil → API y MCP.",
       "approve": "Aprobar",
       "deny": "Denegar"
     },
@@ -2648,7 +2653,9 @@
     "boards": "Volver a tableros",
     "clients": "Volver a clientes",
     "contacts": "Volver a contactos",
+    "contact": "Volver al contacto",
     "assets": "Volver a activos",
+    "asset": "Volver al activo",
     "siteAudits": "Volver a las auditorías de sitios",
     "licenses": "Volver a licencias",
     "projects": "Volver a proyectos",
@@ -2674,6 +2681,8 @@
     "taxRates": "Volver a tasas impositivas",
     "quickBooksSettings": "Volver a la configuración de QuickBooks",
     "serviceRequests": "Volver a solicitudes de servicio",
+    "serviceRequest": "Volver a la solicitud de servicio",
+    "surveyTemplates": "Volver a plantillas de encuesta",
     "myRequests": "Volver a mis solicitudes",
     "knowledgeBase": "Volver a la base de conocimientos",
     "articles": "Volver a los artículos",

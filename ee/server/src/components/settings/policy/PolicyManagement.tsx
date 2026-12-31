@@ -2016,7 +2016,7 @@ export default function PolicyManagement() {
         title={t('policyManagement.createDialog.title')}
         className="max-w-lg"
         footer={(
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="authorization-bundle-create-cancel"
               variant="outline"

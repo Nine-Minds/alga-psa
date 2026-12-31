@@ -51,7 +51,7 @@ export function BillingTimingField({
           {t('billingTimingField.arrears', { defaultValue: 'In arrears' })}
         </p>
         {!hideHelp && (
-          <p className="text-xs text-muted-foreground mt-1">
+          <p className="text-xs text-muted-foreground mt-fact">
             {t('billingTimingField.nonFixedHelp', {
               defaultValue: 'Hourly and usage lines always bill in arrears, after the work happens.',
             })}
@@ -112,7 +112,7 @@ export function BillingTimingField({
         ]}
       />
       {!hideHelp && (
-        <p className="text-xs text-muted-foreground mt-1">
+        <p className="text-xs text-muted-foreground mt-help">
           {t('billingTimingField.fixedHelp', {
             defaultValue: 'Fixed lines can bill in advance or in arrears.',
           })}

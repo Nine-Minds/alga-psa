@@ -301,7 +301,7 @@ export function ServiceRateTiers({ service, onUpdate }: ServiceRateTiersProps) {
             </p>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-field">
           <p className="text-sm text-muted-foreground">
             {t('rateTiers.description', {
               defaultValue:
@@ -363,7 +363,7 @@ export function ServiceRateTiers({ service, onUpdate }: ServiceRateTiersProps) {
                         value={tier.rate}
                         onChange={(rate) => updateTierField(tier.id, 'rate', rate ?? 0)}
                       />
-                      <p className="mt-1 text-xs text-muted-foreground">
+                      <p className="mt-help text-xs text-muted-foreground">
                         {t('rateTiers.formattedRate', {
                           rate: formatTierRate(tier.rate),
                           unit: service.unit_of_measure,

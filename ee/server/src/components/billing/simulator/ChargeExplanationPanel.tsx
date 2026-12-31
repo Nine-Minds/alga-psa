@@ -17,7 +17,8 @@ interface ChargeExplanationPanelProps {
 /**
  * Right slide-in panel showing a simulated line's ChargeExplanation: the
  * inputs the arithmetic consumed and the step-by-step math down to the amount.
- * One instance per workspace; clicking another amount repopulates it.
+ * One instance per workspace; clicking another amount repopulates it, so it is not a `Drawer`: a
+ * drawer's backdrop would cover the amounts. It takes the drawer's padding.
  */
 const ChargeExplanationPanel: React.FC<ChargeExplanationPanelProps> = ({
   line,
@@ -47,14 +48,14 @@ const ChargeExplanationPanel: React.FC<ChargeExplanationPanelProps> = ({
         open ? 'translate-x-0' : 'translate-x-full'
       )}
     >
-      <div className="flex items-start gap-2 border-b border-[rgb(var(--color-border-200))] px-4 py-4">
+      <div className="flex items-start gap-toolbar border-b border-[rgb(var(--color-border-200))] px-dialog-x py-dialog-y">
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-sm font-semibold text-[rgb(var(--color-text-900))]">
             {displayLine?.service_name ??
               t('contractSimulator.explanation.title', { defaultValue: 'Charge breakdown' })}
           </h3>
           {displayLine && (
-            <div className="mt-0.5 text-xs text-[rgb(var(--color-text-500))]">
+            <div className="mt-title text-xs text-[rgb(var(--color-text-500))]">
               {chargeTypeLabel(displayLine.charge_type, t)}
             </div>
           )}
@@ -71,9 +72,9 @@ const ChargeExplanationPanel: React.FC<ChargeExplanationPanelProps> = ({
         </Button>
       </div>
 
-      <div className="flex-1 overflow-auto px-4 py-4">
+      <div className="flex-1 overflow-auto px-dialog-x py-dialog-y">
         {!explanation ? (
-          <div className="py-10 text-center text-xs text-[rgb(var(--color-text-400))]">
+          <div className="py-empty text-center text-xs text-[rgb(var(--color-text-400))]">
             {t('contractSimulator.explanation.noBreakdown', {
               defaultValue: 'No breakdown available',
             })}
@@ -81,14 +82,14 @@ const ChargeExplanationPanel: React.FC<ChargeExplanationPanelProps> = ({
         ) : (
           <>
             {explanation.inputs.length > 0 && (
-              <div className="mb-5">
-                <div className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-[rgb(var(--color-text-400))]">
+              <div className="mb-block">
+                <div className="mb-head text-[10px] font-semibold uppercase tracking-widest text-[rgb(var(--color-text-400))]">
                   {t('contractSimulator.explanation.inputs', { defaultValue: 'Inputs' })}
                 </div>
                 {explanation.inputs.map((input, index) => (
                   <div
                     key={index}
-                    className="flex justify-between gap-3 border-b border-dashed border-[rgb(var(--color-border-200))] py-1.5 text-xs last:border-b-0"
+                    className="flex justify-between gap-block border-b border-dashed border-[rgb(var(--color-border-200))] py-1.5 text-xs last:border-b-0"
                   >
                     <span className="text-[rgb(var(--color-text-500))]">{input.label}</span>
                     <span className="text-right font-mono font-medium text-[rgb(var(--color-text-900))]">
@@ -100,8 +101,8 @@ const ChargeExplanationPanel: React.FC<ChargeExplanationPanelProps> = ({
             )}
 
             {explanation.steps.length > 0 && (
-              <div className="mb-5">
-                <div className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-[rgb(var(--color-text-400))]">
+              <div className="mb-block">
+                <div className="mb-head text-[10px] font-semibold uppercase tracking-widest text-[rgb(var(--color-text-400))]">
                   {t('contractSimulator.explanation.steps', { defaultValue: 'Arithmetic' })}
                 </div>
                 {explanation.steps.map((step, index) => {
@@ -124,7 +125,7 @@ const ChargeExplanationPanel: React.FC<ChargeExplanationPanelProps> = ({
             )}
 
             {displayLine && (
-              <div className="mb-4 flex items-baseline justify-between rounded-lg border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-3.5 py-3 dark:bg-[rgb(var(--color-primary-400)/0.15)]">
+              <div className="mb-block flex items-baseline justify-between rounded-lg border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-3.5 py-tile-y dark:bg-[rgb(var(--color-primary-400)/0.15)]">
                 <span className="text-xs font-semibold text-[rgb(var(--color-primary-700))]">
                   {t('contractSimulator.explanation.amount', { defaultValue: 'Amount' })}
                 </span>

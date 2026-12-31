@@ -228,7 +228,7 @@ export function CustodyQueue() {
                     <Button
                       id={`custody-actions-menu-${row.custody_id}`}
                       variant="ghost"
-                      className="h-8 w-8 p-0"
+                      className="h-control w-control p-0"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <span className="sr-only">{t('custody.queue.openMenu', { defaultValue: 'Open menu' })}</span>
@@ -298,7 +298,7 @@ export function CustodyQueue() {
         </ListToolbarSurface>
         <ListCardBody>
           {error ? (
-            <div id="custody-queue-error" role="alert" className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+            <div id="custody-queue-error" role="alert" className="rounded-md border border-red-300 bg-red-50 p-tile text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
               {error instanceof Error ? error.message : String(error)}
             </div>
           ) : null}

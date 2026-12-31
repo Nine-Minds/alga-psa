@@ -268,10 +268,10 @@ export function SubmissionMappingPanel({
     );
 
   return (
-    <div id={`service-request-submission-mapping-${submissionId}`} className="space-y-3 pt-2">
+    <div id={`service-request-submission-mapping-${submissionId}`} className="space-y-block pt-2">
       <div className="text-sm font-semibold">{t('editor.submissions.mapping.title')}</div>
       <p className="text-sm text-[rgb(var(--color-text-600))]">{t('editor.submissions.mapping.description')}</p>
-      <div className="flex gap-2">
+      <div className="flex gap-toolbar">
         {withNoMappingTooltip(
           <Button
             id={`service-request-submission-mapping-preview-${submissionId}`}
@@ -295,7 +295,7 @@ export function SubmissionMappingPanel({
       </div>
 
       {preview && (
-        <div className="space-y-2">
+        <div className="space-y-head">
           <div className="text-sm font-medium">
             {t('editor.submissions.mapping.previewTitle', { version: preview.mappingVersionNumber })}
           </div>
@@ -314,7 +314,7 @@ export function SubmissionMappingPanel({
           <div className="text-sm text-[rgb(var(--color-text-600))]">{t('editor.submissions.mapping.noRuns')}</div>
         ) : (
           runs.map((run) => (
-            <div key={run.application_id} className="space-y-1">
+            <div key={run.application_id} className="space-y-fact">
               <div className="text-sm">
                 <span className="font-medium">
                   {t('editor.submissions.mapping.runLabel', {

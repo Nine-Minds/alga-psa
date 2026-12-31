@@ -63,6 +63,8 @@ vi.mock('@alga-psa/ui/components/Drawer', () => ({
   __esModule: true,
   default: ({ isOpen, children, id }: { isOpen: boolean; children: React.ReactNode; id?: string }) =>
     isOpen ? <div id={id} role="dialog">{children}</div> : null,
+  DrawerHeader: ({ title, back, media, badges, actions }: any) => <div>{back}{media}{title}{badges}{actions}</div>,
+  DrawerFooter: ({ children }: any) => <div>{children}</div>,
 }));
 
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({

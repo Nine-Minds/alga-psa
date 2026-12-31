@@ -2,6 +2,34 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-31 — Assets can only be linked to tickets of the same client
+
+**Affected endpoints:** `POST /api/v1/tickets` (`asset_ids`), `POST /api/v1/tickets/from-asset`, `POST /api/v1/tickets/{id}/assets`
+
+These endpoints only checked that the asset existed in the tenant, so an asset of one client could be linked to another client's ticket.
+
+**Changes:**
+
+- **Same client.** An asset that belongs to a different client than the ticket returns `400` (`VALIDATION_ERROR`). On the create endpoints no ticket is created.
+- **Record access.** The caller must be allowed to read the asset. One they may not read is answered exactly like one that does not exist: `404` on `from-asset` and `{id}/assets`, `400` on `POST /tickets`.
+- **Existing links** are not changed.
+
+## 2026-12-31 — Changing a quote's client matches its tax to the new client
+
+**Affected endpoints:** `PUT /api/v1/quotes/{id}`
+
+Changing `client_id` used to move a quote to the new client but keep the old client's tax areas on its lines, so tax was charged at the old client's rate.
+
+**Changes:**
+
+- **Drafts only.** A different `client_id` on a quote that is not a `draft` returns `409` and nothing is saved. Previously the quote was recalculated. Sending the same `client_id` is not a change.
+- **Tax areas.** A line whose `tax_region` belonged to the old client, or to one of its locations, is resolved again for the new client. Any other `tax_region` is kept.
+- **Locations.** A line `location_id` that the new client does not own is cleared.
+- **Report.** When the client changed, the response carries `tax_area_changes`: `changed` (`quote_item_id`, `from`, `to`) and `kept` (`quote_item_id`, `tax_region`). To override either result, update the line's `tax_region`; `null` means automatic. Values the caller may not see are `null`.
+- **Clearing the client** counts as a change: the old areas and all line locations are released and tax becomes 0 until a client is set.
+
+**Migration note:** An integration that changes the client of a sent or approved quote now gets a `409`.
+
 ## 2026-12-31 — A quote line's product description can be written
 
 **Affected endpoints:** `POST /api/v1/quotes/{id}/items`, `PUT /api/v1/quotes/{id}/items/{itemId}`

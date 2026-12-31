@@ -21,19 +21,17 @@ export default function ProjectDetailsContainer({ project }: ProjectDetailsConta
 
   if (!project || !project.project_id) {
     return (
-      <div id="project-invalid-data" className="p-4 bg-destructive/10 border border-destructive/30 rounded-lg">
+      <div id="project-invalid-data" className="p-tile bg-destructive/10 border border-destructive/30 rounded-lg">
         <p className="text-destructive">{t('invalidProjectData', 'Invalid project data')}</p>
       </div>
     );
   }
 
   return (
-    <div className="w-full">
-      <ProjectDetailView
-        project={project}
-        back={<BackNav id="back-to-projects-button" onBack={handleBack} backTo="projects" />}
-      />
-    </div>
+    <ProjectDetailView
+      project={project}
+      back={<BackNav id="back-to-projects-button" onBack={handleBack} backTo="projects" />}
+    />
   );
 }
 

@@ -175,7 +175,7 @@ export const ExpressionTextArea: React.FC<ExpressionTextAreaProps> = ({
 
       {/* Hint text */}
       {!disabled && !autocompleteState.isOpen && value.length === 0 && (
-        <p className="mt-1 text-xs text-gray-400">
+        <p className="mt-help text-xs text-gray-400">
           {t('expressionTextArea.autocompleteHint', {
             defaultValue: 'Type payload., vars., or meta. for autocomplete',
           })

@@ -242,7 +242,7 @@ export default function SecretsManagement() {
         onClose={() => !deleting && setDeleteDialogOpen(false)}
         title={t('secrets.dialog.deleteTitle')}
         footer={secretToDelete ? (
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="cancel-delete-secret"
               variant="outline"
@@ -264,14 +264,14 @@ export default function SecretsManagement() {
       >
         <DialogContent>
           {secretToDelete && (
-            <div className="space-y-4">
+            <div className="space-y-field">
               <p>
                 {t('secrets.dialog.delete.confirmation', { name: secretToDelete.name })}
               </p>
 
               {getUsageForSecret(secretToDelete.name).length > 0 && (
-                <div className="p-3 bg-warning/10 border border-warning/30 rounded-lg">
-                  <div className="flex items-start gap-2">
+                <div className="p-tile bg-warning/10 border border-warning/30 rounded-lg">
+                  <div className="flex items-start gap-toolbar">
                     <AlertTriangle className="h-5 w-5 text-warning flex-shrink-0 mt-0.5" />
                     <div>
                       <p className="font-medium text-[rgb(var(--color-text-800))]">
@@ -290,7 +290,7 @@ export default function SecretsManagement() {
               </p>
 
               {/* Require typing secret name to confirm */}
-              <div className="space-y-2">
+              <div className="space-y-label">
                 <label className="text-sm font-medium text-gray-700">
                   {t('secrets.dialog.delete.typeToConfirm', { name: secretToDelete.name })}
                 </label>
