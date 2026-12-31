@@ -415,6 +415,12 @@ the first tenant; until then the capability stays closed.
 - **Ask AI** appears in writable internal conversations in Pro when the flag is enabled,
   AI Assistant is enabled for the workspace, and a provider is available. Turning off
   the flag removes Ask AI while existing conversations continue to be served.
+- **Synthesize** is available in Pro on tickets with a readable named conversation when
+  the technician has ticket write access, AI Assistant is enabled, and a provider is
+  available. Choose a writable destination before generating a private draft from the
+  full source. Replacing a saved draft requires confirmation for its current revision.
+  **Insert prepared draft** in the ticket stream asks separately before replacing unsent
+  editor text. Turning off the flag hides Synthesize and rejects new requests.
 - `FORCE_CAPABILITIES=ticket-conversations:off` closes admission and continued service regardless of
   the flag or stored conversations: it hides the conversation controls and close warning, stops
   navigator, activity, attention and warning reads, disables conversation link resolution, removes
