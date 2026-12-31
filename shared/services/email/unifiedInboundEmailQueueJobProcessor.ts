@@ -381,6 +381,7 @@ export function mapParsedMimeToEmailMessageDetails(params: {
     body: {
       text: params.parsed.text || '',
       html: params.parsed.html ? String(params.parsed.html) : undefined,
+      ...(params.parsed.headers?.get('content-type')?.value === 'text/html' ? { textDerivedFromHtml: true } : {}),
     },
     attachments: Array.isArray(params.parsed.attachments)
       ? params.parsed.attachments.map((attachment: any, index: number) => {
@@ -821,7 +822,10 @@ export async function fetchImapMessageForPointer(job: UnifiedInboundEmailQueueJo
   throw new Error('imap_auth_retry_exhausted');
 }
 
-export async function fetchEmailPayloadsForJob(job: UnifiedInboundEmailQueueJob): Promise<EmailMessageDetails[]> {
+export async function fetchEmailPayloadsForJob(
+  job: UnifiedInboundEmailQueueJob,
+  sourceReaders?: Map<EmailMessageDetails, () => Promise<string>>,
+): Promise<EmailMessageDetails[]> {
   if (job.provider === 'microsoft') {
     return [await fetchMicrosoftMessageForPointer(job)];
   }
@@ -844,7 +848,10 @@ export async function fetchEmailPayloadsForJob(job: UnifiedInboundEmailQueueJob)
     }
     const detailsList: EmailMessageDetails[] = [];
     for (const messageId of messageIds) {
-      detailsList.push(await adapter.getMessageDetails(messageId));
+      const details = await adapter.getMessageDetails(messageId);
+      detailsList.push(details);
+      sourceReaders?.set(details, async () => createHash('sha256')
+        .update(await adapter.downloadMessageSource(messageId)).digest('hex'));
     }
     return detailsList;
   }
@@ -1053,8 +1060,9 @@ export async function processUnifiedInboundEmailQueueJob(
   }
 
   let payloads: EmailMessageDetails[];
+  const sourceReaders = new Map<EmailMessageDetails, () => Promise<string>>();
   try {
-    payloads = await fetchEmailPayloadsForJob(job);
+    payloads = await fetchEmailPayloadsForJob(job, sourceReaders);
   } catch (error) {
     if (error instanceof SourceMessageUnavailableError) {
       const fallbackId =
@@ -1221,6 +1229,7 @@ export async function processUnifiedInboundEmailQueueJob(
         inboundAuthTrust,
       }, {
         collectDiagnostics: true,
+        loadSourceSha256: sourceReaders.get(emailData),
       });
       // Rule-driven skips are intentional outcomes, not partial failures.
       const status =
@@ -1229,18 +1238,20 @@ export async function processUnifiedInboundEmailQueueJob(
             ? 'skipped'
             : 'partial'
           : 'success';
+      const conversationOutcome = result.outcome === 'conversation_accepted'
+        || (result.outcome === 'quarantined' && result.reason.startsWith('conversation_reply_'));
       await updateProcessingRecord({
         job,
         externalIdentity,
         status,
-        emailData,
+        emailData: conversationOutcome ? undefined : emailData,
         ticketId: result.outcome === 'created' || result.outcome === 'replied' ? result.ticketId : null,
         errorMessage: result.outcome === 'skipped' ? `skipped:${result.reason}` : null,
-        metadata: buildProcessingMetadata({
-          job,
-          emailData,
-          diagnostics: result.diagnostics,
-        }),
+        metadata: conversationOutcome
+          ? { ...buildProcessingMetadata({ job }), outcome: {
+            kind: result.outcome, ...('reason' in result ? { reason: result.reason } : {}),
+          } }
+          : buildProcessingMetadata({ job, emailData, diagnostics: result.diagnostics }),
       });
       processedCount += 1;
       const ticketWaitMs = result.outcome === 'skipped' && result.ticketMayFollow

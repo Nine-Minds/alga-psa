@@ -129,7 +129,7 @@ const WhatYouNeed = ({
                   defaultValue: 'The source must accept connections from these addresses:',
                 })}
               </p>
-              <ul className="font-mono text-xs text-foreground" data-testid="amp-pull-outbound-addresses">
+              <ul className="font-identifier text-xs text-foreground" data-testid="amp-pull-outbound-addresses">
                 {capabilities.outboundAddresses.map((address) => <li key={address}>{address}</li>)}
               </ul>
               <p className="text-xs text-muted-foreground">

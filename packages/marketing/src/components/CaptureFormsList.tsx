@@ -12,6 +12,7 @@ import { useTenant } from '@alga-psa/ui/components/providers/TenantProvider';
 import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { ClipboardList } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 import type { ColumnDefinition, IMarketingCampaign, IMarketingCaptureForm } from '@alga-psa/types';
 import { CaptureFormDialog } from './CaptureFormDialog';
 import { copyToClipboard } from './format';
@@ -59,9 +60,9 @@ export function CaptureFormsList({
       kind: 'identifier',
       keep: 4,
       render: (value: string) => (
-        <code className="rounded bg-[rgb(var(--color-border-100))] px-1.5 py-0.5 text-xs text-[rgb(var(--color-text-700))]">
+        <Code boxed className="text-xs">
           {value}
-        </code>
+        </Code>
       ),
     },
     {
