@@ -1,7 +1,6 @@
 {
   "page": {
     "title": "Base de connaissances",
-    "subtitle": "Créer et gérer des articles de la base de connaissances",
     "actions": {
       "import": "Importer",
       "newArticle": "Nouvel article"
@@ -49,11 +48,9 @@
     }
   },
   "list": {
-    "title": "Articles de la base de connaissances",
     "countSummary": "{{count}} article(s)",
     "itemLabel": "articles",
     "empty": "Aucun article trouvé",
-    "createFirst": "Créez votre premier article",
     "table": {
       "title": "Titre",
       "type": "Taper",

@@ -6,6 +6,8 @@ import dynamic from 'next/dynamic';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -715,13 +717,8 @@ export function QuickAddInteraction({
   };
 
   // Handle duration hours change (max 24 hours to prevent unreasonable durations)
-  const handleDurationHoursChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newHours = e.target.value;
-    const parsedHours = parseInt(newHours);
-    let nextHours = newHours;
-    if (!isNaN(parsedHours)) {
-      nextHours = Math.min(Math.max(parsedHours, 0), 24).toString();
-    }
+  const handleDurationHoursChange = (hours: number | undefined) => {
+    const nextHours = numberToText(hours === undefined ? undefined : Math.min(Math.max(hours, 0), 24));
     setDurationHours(nextHours);
     setEndTimeError(''); // Clear any previous error
 
@@ -734,12 +731,8 @@ export function QuickAddInteraction({
   };
 
   // Handle duration minutes change (0-59 range)
-  const handleDurationMinutesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newMinutes = e.target.value;
-    const parsedMinutes = parseInt(newMinutes);
-    const clampedMinutes = !isNaN(parsedMinutes)
-      ? Math.min(Math.max(parsedMinutes, 0), 59).toString()
-      : newMinutes;
+  const handleDurationMinutesChange = (minutes: number | undefined) => {
+    const clampedMinutes = numberToText(minutes === undefined ? undefined : Math.min(Math.max(minutes, 0), 59));
     setDurationMinutes(clampedMinutes);
     setEndTimeError(''); // Clear any previous error
 
@@ -1399,28 +1392,26 @@ export function QuickAddInteraction({
                 <label className="text-sm font-medium">{t('interactions.quickAdd.fields.duration', { defaultValue: 'Duration' })}</label>
                 <div className="flex items-center gap-3">
                   <div className="flex items-center gap-2">
-                    <Input
+                    <NumericInput
                       {...durationHoursProps}
-                      type="number"
-                      value={durationHours}
-                      onChange={handleDurationHoursChange}
-                      placeholder="0"
-                      min="0"
-                      max="24"
                       className="w-20"
+                      maxDecimals={0}
+                      min={0}
+                      max={24}
+                      value={textToNumber(durationHours)}
+                      onChange={handleDurationHoursChange}
                     />
                     <span className="text-sm text-muted-foreground">{t('interactions.quickAdd.fields.hours', { defaultValue: 'hours' })}</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Input
+                    <NumericInput
                       {...durationMinutesProps}
-                      type="number"
-                      value={durationMinutes}
-                      onChange={handleDurationMinutesChange}
-                      placeholder="0"
-                      min="0"
-                      max="59"
                       className="w-20"
+                      maxDecimals={0}
+                      min={0}
+                      max={59}
+                      value={textToNumber(durationMinutes)}
+                      onChange={handleDurationMinutesChange}
                     />
                     <span className="text-sm text-muted-foreground">{t('interactions.quickAdd.fields.minutes', { defaultValue: 'minutes' })}</span>
                   </div>

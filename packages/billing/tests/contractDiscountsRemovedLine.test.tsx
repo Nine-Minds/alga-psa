@@ -19,7 +19,7 @@ vi.mock('@alga-psa/billing/actions/contractActions', () => ({
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key;
-  return { useTranslation: () => ({ t }) };
+  return { useOptionalI18n: () => undefined, useTranslation: () => ({ t }) };
 });
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
   Dialog: ({ children }: any) => <div>{children}</div>, DialogContent: ({ children }: any) => <div>{children}</div>,

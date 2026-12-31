@@ -592,7 +592,7 @@
     "delete": "Verwijderen",
     "deletePermanently": "Permanent verwijderen",
     "previewUnavailable": "Voorbeeld niet beschikbaar",
-    "newDocument": "Nieuw document",
+    "newDocument": "Document toevoegen",
     "uploadFile": "Bestand uploaden",
     "deleteTitle": "Document permanent verwijderen",
     "deleteMessage": "Weet u zeker dat u \"{{name}}\" permanent uit het systeem wilt verwijderen?\\n\\nHiermee wordt het bestand volledig verwijderd en is het nergens meer beschikbaar. Deze actie kan niet ongedaan worden gemaakt.",
@@ -1573,13 +1573,12 @@
     "showingOfTotal": "{{shown}} van {{total}} weergegeven — typ om te verfijnen",
     "selected": "Geselecteerd",
     "selectedOption": "{{label}} geselecteerd",
-    "useCustomValue": "Gebruik \"{{value}}\"",
-    "addNew": "Nieuw toevoegen"
+    "useCustomValue": "Gebruik \"{{value}}\""
   },
   "pickers": {
-    "addNewClient": "Nieuwe klant toevoegen",
+    "addNewClient": "Nieuwe klant",
     "clientsSelectedCount": "{{count}} klanten",
-    "addNewContact": "Nieuwe contactpersoon toevoegen",
+    "addNewContact": "Nieuwe contactpersoon",
     "loadingUsers": "Gebruikers laden...",
     "errorLoadingUsers": "Fout bij laden van gebruikers",
     "searchUsers": "Gebruikers zoeken...",
@@ -1631,7 +1630,7 @@
   "serviceTypeSelect": {
     "placeholder": "Servicetype selecteren...",
     "newNamePlaceholder": "Naam van het nieuwe servicetype...",
-    "addNew": "Nieuw servicetype toevoegen",
+    "addNew": "Nieuw servicetype",
     "deleteTitle": "Servicetype verwijderen",
     "deleteConfirm": "Weet u zeker dat u dit servicetype wilt verwijderen? Dit kan niet ongedaan worden gemaakt.",
     "errors": {
@@ -1726,7 +1725,7 @@
     "teamsTab": {
       "signedInAs": "Aangemeld als {{name}}",
       "openInFullPsa": "Openen in volledige PSA",
-      "iframeTitle": "{{destination}} in AlgaPSA openen",
+      "iframeTitle": "{{destination}} in {{appName}} openen",
       "fullPsaHint": "Gebruik 'Openen in volledige PSA' voor meer context dan een Teams-kaart kan tonen.",
       "fallback": {
         "label": "Gevraagd record niet beschikbaar:",
@@ -1792,7 +1791,6 @@
       "returnLink": "Terug naar AlgaPSA"
     },
     "descriptions": {
-      "emailLogs": "Bekijk uitgaande e-mailactiviteit en los problemen met meldingsbezorging op.",
       "accountManagement": "Beheer uw abonnement, licenties, add-ons en betaalgegevens."
     }
   },
@@ -2007,8 +2005,7 @@
     "skip": "Dit item overslaan",
     "rename": "Importeren met een andere naam",
     "newNamePlaceholder": "Voer een nieuwe naam in",
-    "reorder": "Importeren met een andere volgorde",
-    "newOrderPlaceholder": "Voer een nieuwe volgorde in"
+    "reorder": "Importeren met een andere volgorde"
   },
   "tags": {
     "editTitle": "Label bewerken",
@@ -2074,6 +2071,7 @@
     },
     "actions": {
       "removeTag": "Label {{tag}} verwijderen",
+      "addTag": "Label toevoegen",
       "saving": "..."
     },
     "errors": {
@@ -2148,9 +2146,36 @@
     "mixed": "Gedeeltelijk ingeschakeld",
     "empty": "Geen categorieën voor e-mailmeldingen beschikbaar."
   },
+  "listToolbar": {
+    "filters": "Filters",
+    "removeFilter": "Filter verwijderen: {{label}}"
+  },
   "listViews": {
+    "columns": {
+      "title": "Kolommen",
+      "hidden": "Verborgen",
+      "someHidden": "Sommige kolommen zijn verborgen",
+      "alwaysShown": "Altijd zichtbaar",
+      "move": "{{column}} verplaatsen: sleep of gebruik de pijltoetsen omhoog en omlaag",
+      "moved": "{{column}}, positie {{position}} van {{total}}"
+    },
+    "density": "Dichtheid",
+    "display": {
+      "title": "Weergaveopties"
+    },
     "defaultView": "Standaardweergave",
-    "unsavedChanges": "Deze weergave heeft niet-opgeslagen wijzigingen",
+    "view": "Weergave",
+    "changed": {
+      "view": "Gewijzigd sinds deze weergave is opgeslagen",
+      "default": "Wijkt af van de standaardweergave"
+    },
+    "defaults": {
+      "board": "Standaard van dit bord",
+      "everyone": "Standaard voor iedereen",
+      "saveBoard": "Opslaan als standaard van dit bord",
+      "saveEveryone": "Opslaan als standaard voor iedereen",
+      "resetBoard": "Dit bord terugzetten naar de standaard voor iedereen"
+    },
     "searchPlaceholder": "Weergaven zoeken",
     "noMatches": "Geen overeenkomende weergaven",
     "sections": {
@@ -2160,7 +2185,7 @@
       "sharedEmpty": "Nog geen gedeelde weergaven"
     },
     "labels": {
-      "myDefault": "Mijn standaard",
+      "startView": "Mijn startweergave",
       "sharedByYou": "Door u gedeeld"
     },
     "visibility": {
@@ -2170,8 +2195,8 @@
     "actions": {
       "delete": "Verwijderen",
       "manage": "Beheren",
-      "setDefault": "Als mijn standaard instellen",
-      "clearDefault": "Mijn standaard wissen",
+      "setStartView": "Als mijn startweergave instellen",
+      "clearStartView": "Niet meer als mijn startweergave gebruiken",
       "copyLink": "Link kopiëren",
       "saveChangesTo": "Wijzigingen opslaan in \"{{name}}\"",
       "saveAsNew": "Opslaan als nieuwe weergave…",
@@ -2206,8 +2231,8 @@
       "saved": "\"{{name}}\" opgeslagen",
       "updated": "\"{{name}}\" bijgewerkt",
       "deleted": "Weergave verwijderd",
-      "defaultSet": "Standaardweergave ingesteld",
-      "defaultCleared": "Standaardweergave gewist",
+      "startViewSet": "Startweergave ingesteld",
+      "startViewCleared": "Startweergave gewist",
       "linkCopied": "Link gekopieerd",
       "droppedReferences": "Sommige items in \"{{name}}\" bestaan niet meer en zijn overgeslagen: {{fields}}"
     },
@@ -2223,7 +2248,7 @@
       "cannotReadList": "U hebt geen toestemming om deze lijst te bekijken.",
       "saveFailed": "De weergave kon niet worden opgeslagen.",
       "deleteFailed": "De weergave kon niet worden verwijderd.",
-      "defaultFailed": "Uw standaardweergave kon niet worden gewijzigd.",
+      "startViewFailed": "Uw startweergave kon niet worden gewijzigd.",
       "copyFailed": "De link kon niet worden gekopieerd."
     },
     "searchNotSavedNote": "Weergaven bewaren uw zoektekst niet."
@@ -2614,6 +2639,7 @@
   },
   "backTo": {
     "previous": "Terug",
+    "ticket": "Terug naar ticket",
     "tickets": "Terug naar tickets",
     "cannedResponses": "Terug naar standaardantwoorden",
     "ticketTemplates": "Terug naar ticketsjablonen",

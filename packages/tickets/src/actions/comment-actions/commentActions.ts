@@ -40,6 +40,7 @@ import { projectCommentsForPrincipal, type CommentThreadVisibility } from '../..
 import { ticketActionErrorFrom, type TicketActionError } from '../ticketActionErrors';
 import { assertMentionsReadable, isConversationUuid } from '@alga-psa/conversations/server';
 import { resolveNamedCommentMutationTarget } from '../../lib/conversations/namedCommentMutationTarget';
+import { deleteConversationMessageFileRows, removeDeletedConversationFiles } from '@alga-psa/conversations/files';
 import { scheduleJobAt as scheduleBackgroundJobAt, cancelScheduledJob } from '@alga-psa/core';
 
 const SCHEDULED_COMMENT_JOB = 'publish-scheduled-comment';
@@ -978,6 +979,7 @@ export const deleteComment = withAuth(async (user, _ctx, id: string) => {
   const { knex: db } = await createTenantKnex();
   const tenant = _ctx?.tenant;
   try {
+    let storedFileRemovals: string[] = [];
     const deletedTicketId = await withTransaction(db, async (trx: Knex.Transaction) => {
       if (!tenant) {
         throw new Error('Tenant is required to delete comment');
@@ -997,6 +999,9 @@ export const deleteComment = withAuth(async (user, _ctx, id: string) => {
         .delete();
 
       if (!nativeComment) {
+        // A deleted message takes its files with it, whether or not a tombstone stays for replies.
+        storedFileRemovals = await deleteConversationMessageFileRows(trx, tenant,
+          { ticketId: existingComment.ticket_id!, commentId: id });
         await Comment.deleteRecord(trx, tenant, existingComment, { withdrawNativeAttachments: false });
         return null;
       }
@@ -1022,6 +1027,8 @@ export const deleteComment = withAuth(async (user, _ctx, id: string) => {
 
       return existingComment?.ticket_id ?? null;
     });
+
+    if (tenant) await removeDeletedConversationFiles(db, tenant, storedFileRemovals);
 
     if (tenant && deletedTicketId) {
       try {

@@ -330,7 +330,8 @@ export class ClientModel {
       .where({ client_id: clientId })
       .first();
     
-    if (client && client.properties) {
+    // jsonb arrives parsed; only a text value needs parsing.
+    if (client && typeof client.properties === 'string') {
       client.properties = JSON.parse(client.properties);
     }
     
@@ -373,7 +374,7 @@ export class ClientModel {
     
     // Parse properties JSON for each client
     return clients.map(client => {
-      if (client.properties) {
+      if (typeof client.properties === 'string') {
         client.properties = JSON.parse(client.properties);
       }
       return client;

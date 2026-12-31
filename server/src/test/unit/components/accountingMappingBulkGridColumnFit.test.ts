@@ -2,36 +2,37 @@
 
 import { describe, expect, it } from 'vitest';
 import type { ColumnDefinition } from '@alga-psa/types';
-import { computeColumnFit, getColumnLayout, getColumnSizeConfig } from '@alga-psa/ui/components/dataTableColumnFit';
-import { BULK_GRID_COLUMN_SIZES } from '@alga-psa/integrations/components/accounting-mappings/AccountingMappingBulkGrid';
+import { computeColumnFit, getColumnLayout } from '@alga-psa/ui/components/dataTableColumnFit';
 
-// Same order, ids, dataIndexes and (Xero) titles as the grid's `columns` useMemo.
+// Same order, ids, dataIndexes, marks, kinds and (Xero) titles as the grid's `columns` useMemo.
 const columns: ColumnDefinition<any>[] = [
-  { title: 'Save', dataIndex: 'selected', ...BULK_GRID_COLUMN_SIZES.selected },
-  { title: 'Alga Service', dataIndex: 'name', ...BULK_GRID_COLUMN_SIZES.name },
-  { title: 'Map To', dataIndex: 'kindId', ...BULK_GRID_COLUMN_SIZES.kindId },
-  { title: 'Xero Target', dataIndex: 'externalId', ...BULK_GRID_COLUMN_SIZES.externalId },
-  { title: 'Ignore', dataIndex: 'ignored', ...BULK_GRID_COLUMN_SIZES.ignored },
-  { title: 'Status', dataIndex: 'id', ...BULK_GRID_COLUMN_SIZES.id },
+  { title: 'Save', dataIndex: 'selected', kind: 'selection', keep: 'always' },
+  { title: 'Alga service', dataIndex: 'name', kind: 'name', keep: 'always' },
+  { title: 'Map to', dataIndex: 'kindId', kind: 'control', keep: 2 },
+  { title: 'Xero target', dataIndex: 'externalId', kind: 'control', keep: 1 },
+  { title: 'Ignore', dataIndex: 'ignored', kind: 'selection', keep: 'always' },
+  { title: 'Status', dataIndex: 'id', kind: 'status', keep: 'always' },
 ];
+// What the browser measures for the two checkbox columns, whose header is the widest part.
+const measured = { selected: 56, ignored: 66 };
+const fit = (width: number) => computeColumnFit(columns, width, getColumnLayout(columns, width), { measured });
 
-const run = (width: number) => {
-  const result = computeColumnFit(columns, width, getColumnLayout(columns, width));
-  const sizes = columns.map(c => result.sizeOverrides[c.dataIndex as string] ?? getColumnSizeConfig(c).size);
-  return { result, sizes };
-};
+const visible = (width: number) => fit(width).visibleColumnIds;
 
 describe('bulk mapping grid column fit', () => {
-  it.each([824, 874, 1066, 1320, 1510])('keeps all six columns visible at %ipx', (width) => {
-    const { result, sizes } = run(width);
-    expect(result.visibleColumnIds).toEqual(['selected', 'name', 'kindId', 'externalId', 'ignored', 'id']);
-    expect(sizes[3]).toBeGreaterThanOrEqual(240);
-    // At or below the 1224px preferred total the table is exactly filled.
-    if (width <= 1224) expect(sizes.reduce((a, b) => a + b, 0)).toBe(width);
-    else expect(sizes.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(width);
+  it.each([786, 966, 1134, 1510])('keeps all six columns visible at %ipx', (width) => {
+    expect(visible(width)).toEqual(['selected', 'name', 'kindId', 'externalId', 'ignored', 'id']);
   });
 
-  it('shrinks to 72/168/148/274/72/140 at 874px', () => {
-    expect(run(874).sizes).toEqual([72, 168, 148, 274, 72, 140]);
+  it('hides Map to first, then the target', () => {
+    expect(visible(640)).toEqual(['selected', 'name', 'externalId', 'ignored', 'id']);
+    expect(visible(590)).toEqual(['selected', 'name', 'ignored', 'id']);
+  });
+
+  // Status is the only place that shows a row's save error, so it scrolls rather than hides.
+  it.each([400, 278])('keeps Save, the service, Ignore and Status at %ipx, with Ignore in view', (width) => {
+    const { visibleColumnIds, widths } = fit(width);
+    expect(visibleColumnIds).toEqual(['selected', 'name', 'ignored', 'id']);
+    expect(widths.selected + widths.name + widths.ignored).toBeLessThanOrEqual(width);
   });
 });

@@ -4,7 +4,7 @@ import React, { useEffect, useState, useTransition } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import type { TFunction } from "i18next";
-import { Crown, ExternalLink, RefreshCw, Sparkles } from "lucide-react";
+import { ExternalLink, RefreshCw, Sparkles } from "lucide-react";
 import { Button } from "@alga-psa/ui/components/Button";
 import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
 import { Badge, type BadgeVariant } from "@alga-psa/ui/components/Badge";
@@ -510,46 +510,38 @@ export default function LicenseManagementPage() {
       ) : null}
 
       {canStartTrial ? (
-        <section className="flex flex-col gap-toolbar rounded-lg border border-[rgb(var(--color-primary-300))] bg-[rgb(var(--color-primary-50))] p-card dark:border-[rgb(var(--color-primary-400)/0.35)] dark:bg-[rgb(var(--color-primary-400)/0.12)] md:flex-row md:items-center md:justify-between">
-          <div className="space-y-title">
-            <h2 className="flex items-center gap-2 font-semibold text-[rgb(var(--color-text-900))]">
-              <Crown className="h-4 w-4 text-[rgb(var(--color-primary-600))]" aria-hidden="true" />
-              {t("managementPage.trialCta.title", {
-                defaultValue: "Try Pro for 15 days",
-              })}
-            </h2>
-            <p className="max-w-prose text-sm text-[rgb(var(--color-text-600))]">
-              {t("managementPage.trialCta.description", {
-                defaultValue:
-                  "Unlock automation, advanced integrations, and the full Pro feature set. No credit card required; the appliance returns to Essentials when the trial ends.",
-              })}
-            </p>
-          </div>
-          <Button
-            id="license-start-enterprise-trial"
-            onClick={handleStartTrial}
-            disabled={isPending}
-            className="gap-2"
-          >
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
-            {isPending
-              ? t("managementPage.actions.startingTrial", {
-                  defaultValue: "Starting…",
-                })
-              : t("managementPage.actions.startTrial", {
-                  defaultValue: "Start 15-day Pro trial",
-                })}
-          </Button>
-        </section>
+        <SettingsSection
+          title={t("managementPage.trialCta.title", {
+            defaultValue: "Try Pro for 15 days",
+          })}
+          description={t("managementPage.trialCta.description", {
+            defaultValue:
+              "Unlock automation, advanced integrations, and the full Pro feature set. No credit card required; the appliance returns to Essentials when the trial ends.",
+          })}
+        >
+          <SettingsRow>
+            <Button
+              id="license-start-enterprise-trial"
+              onClick={handleStartTrial}
+              disabled={isPending}
+              className="gap-2"
+            >
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              {isPending
+                ? t("managementPage.actions.startingTrial", {
+                    defaultValue: "Starting…",
+                  })
+                : t("managementPage.actions.startTrial", {
+                    defaultValue: "Start 15-day Pro trial",
+                  })}
+            </Button>
+          </SettingsRow>
+        </SettingsSection>
       ) : null}
 
       <SettingsSection
-        title={(
-          <span className="flex flex-wrap items-center gap-2">
-            {presentation.title}
-            <Badge variant={TONE_BADGE[presentation.tone]}>{presentation.badge}</Badge>
-          </span>
-        )}
+        title={presentation.title}
+        badges={<Badge variant={TONE_BADGE[presentation.tone]}>{presentation.badge}</Badge>}
         description={presentation.description}
       >
         {status.subscription ? (
@@ -931,7 +923,7 @@ export default function LicenseManagementPage() {
                 "Support may ask for this ID when issuing a manual license key.",
             })}
           >
-            <code className="block break-all rounded bg-[rgb(var(--color-border-50))] px-2 py-1 font-mono text-xs text-[rgb(var(--color-text-700))] dark:bg-[rgb(var(--color-border-100))]/40">
+            <code className="block break-all rounded bg-[rgb(var(--color-border-50))] px-label py-fact font-mono text-xs text-[rgb(var(--color-text-700))] dark:bg-[rgb(var(--color-border-100))]/40">
               {status.tenantId}
             </code>
           </SettingsPart>

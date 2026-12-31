@@ -4,6 +4,7 @@ import React from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import {
@@ -49,7 +50,6 @@ import {
   CheckCircle2,
   ExternalLink,
   Pencil,
-  Plus,
   RefreshCw,
   ShieldCheck,
   Star,
@@ -906,10 +906,13 @@ export function MicrosoftIntegrationSettings({
         </div>
       )}
       <SettingsRow>
-        <Button id="microsoft-settings-add-profile" type="button" onClick={openCreateDialog} disabled={loading}>
-          <Plus className="mr-2 h-4 w-4" />
-          {t('integrations.microsoft.settings.actions.newProfile', { defaultValue: 'New app registration' })}
-        </Button>
+        <CreateButton
+          id="microsoft-settings-add-profile"
+          type="button"
+          onClick={openCreateDialog}
+          disabled={loading}
+          label={t('integrations.microsoft.settings.actions.newProfile', { defaultValue: 'New app registration' })}
+        />
         <Button
           id="microsoft-entra-console-link"
           type="button"
@@ -993,7 +996,9 @@ export function MicrosoftIntegrationSettings({
                     ? t('integrations.microsoft.settings.binding.noCapablePlaceholder', { defaultValue: 'No enabled app' })
                     : t('integrations.microsoft.settings.binding.createFirst', { defaultValue: 'Create an app first' })
               }
-              disabled={savingBindingConsumer === consumer.consumerType || capableProfiles.length === 0}
+              // A reload changes the height above these pickers. An open list locks page scroll,
+              // so its trigger could be pushed out of view with no way to scroll back.
+              disabled={loading || savingBindingConsumer === consumer.consumerType || capableProfiles.length === 0}
             />
             {warning && (
               <Alert variant="warning">

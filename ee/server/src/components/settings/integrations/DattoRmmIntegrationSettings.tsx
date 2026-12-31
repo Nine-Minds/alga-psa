@@ -596,7 +596,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
     {
       title: t('integrations.rmm.datto.mappings.site', { defaultValue: 'Datto site' }),
       dataIndex: 'external_organization_name',
-      minWidth: '160px',
+      kind: 'name',
       render: (_v, m) => (
         <div className="min-w-0">
           <div className="text-sm font-medium truncate">
@@ -626,7 +626,8 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
     {
       title: t('integrations.rmm.datto.mappings.client', { defaultValue: 'Alga client' }),
       dataIndex: 'client_id',
-      minWidth: '230px',
+      kind: 'control',
+      keep: 1,
       sortable: false,
       render: (_v, m) => (
         <div className="space-y-1">
@@ -687,7 +688,8 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
     {
       title: t('integrations.rmm.datto.mappings.defaultContact', { defaultValue: 'Default contact' }),
       dataIndex: 'default_contact_id',
-      minWidth: '230px',
+      kind: 'control',
+      keep: 4,
       sortable: false,
       render: (_v, m) => (
         <ContactPicker
@@ -708,7 +710,8 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
       // What sync does with the device's signed-in user.
       title: t('integrations.rmm.peopleMode.label', { defaultValue: 'People' }),
       dataIndex: 'contact_assignment_mode',
-      minWidth: '150px',
+      kind: 'control',
+      keep: 3,
       sortable: false,
       render: (_v, m) => (
         <CustomSelect
@@ -723,7 +726,8 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
       // Which profile this site's alert tickets bill to.
       title: t('integrations.rmm.billingProfile.label', { defaultValue: 'Billing profile' }),
       dataIndex: 'billing_profile_id',
-      minWidth: '150px',
+      kind: 'control',
+      keep: 5,
       sortable: false,
       render: (_v, m) => (
         <RmmOrganizationBillingProfileSelect
@@ -737,7 +741,8 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
     {
       title: t('integrations.rmm.datto.autoSync', { defaultValue: 'Auto-sync' }),
       dataIndex: 'auto_sync_assets',
-      minWidth: '80px',
+      kind: 'selection',
+      keep: 2,
       sortable: false,
       render: (_v, m) => (
         <Switch

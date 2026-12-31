@@ -14,7 +14,6 @@
       "select": "Auswählen",
       "getStarted": "Loslegen",
       "addItem": "Element hinzufügen",
-      "addEntry": "Eintrag",
       "addComment": "Kommentar hinzufügen",
       "adding": "Hinzufügen...",
       "approve": "Genehmigen",
@@ -166,7 +165,7 @@
   },
   "workItemPicker": {
     "actions": {
-      "createAdHocEntry": "Ad-hoc-Eintrag erstellen"
+      "createAdHocEntry": "Ad-hoc-Eintrag hinzufügen"
     },
     "placeholders": {
       "search": "Arbeitsaufträge suchen...",

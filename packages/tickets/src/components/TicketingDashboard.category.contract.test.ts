@@ -12,11 +12,11 @@ describe('ticketing dashboard category creation wiring contract', () => {
   it('T044: TicketingDashboard keeps add-new category wired to QuickAddCategory', () => {
     const source = read('./TicketingDashboard.tsx');
 
-    expect(source).toContain('onAddNew={() => setIsQuickAddCategoryOpen(true)}');
+    expect(source).toContain('onAddCategory: () => setIsQuickAddCategoryOpen(true),');
+    expect(read('./ticketListFilters.tsx')).toContain('onAddNew={source.onAddCategory}');
     expect(source).toContain('isOpen={isQuickAddCategoryOpen}');
     expect(source).toContain('preselectedBoardId={selectedBoard || undefined}');
-    // Category selection state was lifted into filter values; the new category
-    // is still auto-selected via onFilterChange({ categoryIds: [...] }).
-    expect(source).toContain('categoryIds: [newCategory.category_id],');
+    // The new category becomes the chosen one of the category filter.
+    expect(source).toMatch(/list\.setFilter\('category', \{\s*include: \[newCategory\.category_id\],/);
   });
 });

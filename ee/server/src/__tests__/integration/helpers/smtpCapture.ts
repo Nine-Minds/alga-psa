@@ -25,7 +25,10 @@ export interface SmtpCapture {
   close(): Promise<void>;
 }
 
-export async function startSmtpCapture(host = '127.0.0.1'): Promise<SmtpCapture> {
+export async function startSmtpCapture(
+  host = '127.0.0.1',
+  acknowledgement: 'accept' | 'disconnect' | 'reject' = 'accept',
+): Promise<SmtpCapture> {
   const messages: CapturedMail[] = [];
   const server = new SMTPServer({
     authOptional: true,
@@ -43,7 +46,16 @@ export async function startSmtpCapture(host = '127.0.0.1'): Promise<SmtpCapture>
               html: typeof parsed.html === 'string' ? parsed.html : '',
               text: parsed.text ?? '',
             });
-            callback();
+            if (acknowledgement === 'disconnect') {
+              // The complete DATA arrived. Close before the relay sends any final reply.
+              const connection = [...server.connections].find(({ session: active }) => active.id === session.id);
+              if (!connection) throw new Error('SMTP capture lost the DATA connection');
+              connection.close();
+            } else if (acknowledgement === 'reject') {
+              callback(Object.assign(new Error('Fixture rejected DATA'), { responseCode: 550 }));
+            } else {
+              callback();
+            }
           })
           .catch((error) => callback(error as Error));
       });

@@ -127,8 +127,7 @@
         "placeholder": "smtp.example.com"
       },
       "port": {
-        "label": "Puerto",
-        "placeholder": "587"
+        "label": "Puerto"
       },
       "username": {
         "label": "Nombre de usuario",
@@ -253,7 +252,7 @@
         "unknownBoard": "Tablero desconocido"
       },
       "actions": {
-        "add": "Añadir remitente",
+        "add": "Agregar remitente",
         "verify": "Verificar",
         "delete": "Eliminar"
       },
@@ -321,7 +320,7 @@
       "description": "Configure los valores predeterminados para los tickets creados a partir del procesamiento de correos"
     },
     "actions": {
-      "addDefaults": "Agregar valores predeterminados"
+      "addDefaults": "Nuevos valores predeterminados"
     },
     "form": {
       "editTitle": "Editar valores predeterminados del ticket",
@@ -354,6 +353,7 @@
     },
     "help": {
       "title": "Cómo funciona",
+      "description": "Cuándo se aplican estos valores predeterminados a un ticket.",
       "items": {
         "providerReference": "• Cada proveedor de correo puede hacer referencia a una configuración de valores predeterminados de tickets",
         "requiredValues": "• Cuando un correo crea un ticket, estos valores predeterminados proporcionan los campos requeridos",
@@ -529,8 +529,8 @@
         "boardTitle": "Ámbitos de tablero seleccionados",
         "selectClient": "Seleccionar cliente",
         "selectBoard": "Seleccionar tablero",
-        "addClientScope": "Añadir ámbito de cliente",
-        "addBoardScope": "Añadir ámbito de tablero",
+        "addClientScope": "Agregar ámbito de cliente",
+        "addBoardScope": "Agregar ámbito de tablero",
         "noClientScopes": "Aún no se han añadido ámbitos de cliente.",
         "noBoardScopes": "Aún no se han añadido ámbitos de tablero.",
         "remove": "Eliminar"
@@ -702,10 +702,8 @@
       "startDate": "Fecha de inicio",
       "endDate": "Fecha de fin",
       "status": "Estado",
-      "recipient": "Destinatario",
-      "recipientPlaceholder": "Buscar email…",
-      "ticket": "Ticket",
-      "ticketPlaceholder": "Ticket #…",
+      "recipientPlaceholder": "Buscar por destinatario…",
+      "ticket": "Número de ticket",
       "statusOptions": {
         "all": "Todos",
         "sent": "Enviado",

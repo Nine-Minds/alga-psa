@@ -393,7 +393,6 @@ export function InboundTicketDefaultsForm({
   if (loadingOptions) {
     return (
       <LoadingIndicator
-        className="py-8"
         layout="stacked"
         text={t('inboundDefaultsForm.feedback.loading', {
           defaultValue: 'Loading form options...',

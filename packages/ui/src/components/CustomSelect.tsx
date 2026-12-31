@@ -1,9 +1,9 @@
 'use client';
 
 import React, { useEffect, useMemo, useId, useRef } from 'react';
-import { ChevronDown, Plus } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import * as RadixSelect from '@radix-ui/react-select';
-import { Button } from './Button';
+import { CreateButton } from './CreateButton';
 import { useModality } from './ModalityContext';
 import { FormFieldComponent, AutomationProps } from '../ui-reflection/types';
 import { useAutomationIdAndRegister } from '../ui-reflection/useAutomationIdAndRegister';
@@ -423,12 +423,12 @@ const CustomSelect = ({
             {onAddNew && (
               <>
                 <div className="border-t border-border" />
-                <Button
+                <CreateButton
                   id="custom-select-add-new-btn"
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="w-full justify-start gap-2 rounded-none text-primary"
+                  className="w-full justify-start rounded-none text-primary"
                   onPointerDown={(e) => {
                     e.preventDefault();
                     // Close dropdown by dispatching Escape on the trigger, then open the add-new UI
@@ -440,10 +440,8 @@ const CustomSelect = ({
                       onAddNew?.();
                     });
                   }}
-                >
-                  <Plus className="h-4 w-4" />
-                  {addNewLabel ?? t('form.addNew', { defaultValue: 'Add new' })}
-                </Button>
+                  label={addNewLabel ?? t('actions.add')}
+                />
               </>
             )}
           </RadixSelect.Content>

@@ -4,8 +4,6 @@
   },
   "moduleFrame": {
     "title": "Klanttevredenheidsenquêtes",
-    "description": "Bewaak de kwaliteit van reacties, analyseer tevredenheidstrends en volg feedback op.",
-    "badge": "Tevredenheidsinzichten",
     "nav": {
       "dashboard": "Dashboard",
       "responses": "Reacties",
@@ -260,16 +258,13 @@
       },
       "placeholders": {
         "allTemplates": "Alle sjablonen",
-        "allTechnicians": "Alle technici",
-        "allClients": "Alle klanten"
+        "allTechnicians": "Alle technici"
       },
       "actions": {
-        "apply": "Toepassen",
         "reset": "Resetten"
       }
     },
     "page": {
-      "filterTitle": "Reacties filteren",
       "loading": "Reacties vernieuwen...",
       "error": "Kan enquêtereacties niet laden. Probeer het opnieuw.",
       "pageSizeOptions": {

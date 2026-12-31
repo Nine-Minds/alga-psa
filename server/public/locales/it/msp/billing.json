@@ -30,7 +30,6 @@
       "description": "Il nostro sistema di fatturazione rinnovato è attualmente in versione beta. Potresti riscontrare problemi o funzionalità incomplete. Apprezziamo la tua pazienza mentre continuiamo a migliorare l'esperienza."
     },
     "errorPrefix": "Errore:",
-    "quoteTemplatesHeading": "Modelli di preventivo",
     "tabs": {
       "quotes": "Preventivi",
       "quoteLayouts": "Layout di preventivo",
@@ -143,20 +142,17 @@
     "bucketHoursOverview": "Panoramica dei pacchetti ore",
     "bucketLoadError": "Impossibile caricare i saldi dei pacchetti ore. Riprova per visualizzare i saldi attuali.",
     "retryBucketBalances": "Ricarica i saldi dei pacchetti ore",
-    "usageRecords": "Registrazioni di utilizzo",
     "actions": {
       "addUsage": "Aggiungi utilizzo",
+      "newUsage": "Nuovo record di utilizzo",
       "updateUsage": "Aggiorna utilizzo",
       "edit": "Modifica",
-      "delete": "Elimina",
-      "resetFilters": "Reimposta"
+      "delete": "Elimina"
     },
     "filters": {
       "client": "Cliente",
       "service": "Servizio",
       "clientPlaceholder": "Filtra per cliente",
-      "servicePlaceholder": "Filtra per servizio",
-      "allClients": "Tutti i clienti",
       "allServices": "Tutti i servizi"
     },
     "table": {
@@ -217,8 +213,7 @@
     "periodReport": "Report di utilizzo del periodo",
     "periodAlreadyInvoiced": "Questo periodo è già fatturato. Correggilo tramite il processo di rettifica della fattura.",
     "periodFilter": {
-      "notice": "Visualizzazione dell'utilizzo per il periodo di servizio dal {{start}} al {{end}}",
-      "clear": "Rimuovi"
+      "notice": "Visualizzazione dell'utilizzo per il periodo di servizio dal {{start}} al {{end}}"
     }
   },
   "lineItem": {
@@ -396,7 +391,6 @@
     }
   },
   "accountingExports": {
-    "title": "Esportazioni contabili",
     "description": "Crea batch di esportazione, convalida le mappature e consegna file per l'importazione manuale nel tuo sistema contabile.",
     "table": {
       "batch": "Lotto",
@@ -831,22 +825,17 @@
   },
   "cadenceFrequencyAudit": {
     "amount": "{{amount}} per periodo {{cycle}}; valore mensile {{billedMonthly}} (frequenza inserita: {{authoredMonthly}}/mese).",
-    "amountDormant": "Oggi non fattura: la riga di contratto, il suo contratto o la sua assegnazione al cliente è inattiva, oppure le sue date non includono oggi. Quando è attiva, la tariffa viene addebitata una volta per periodo di fatturazione del cliente.",
+    "amountDormant": "Oggi non fattura: la riga di contratto, il suo contratto o la sua assegnazione al cliente è inattiva, oppure le sue date non includono oggi. Quando è attiva, la tariffa viene addebitata una volta per periodo di fatturazione.",
     "amountUnavailable": "Importo per periodo non disponibile; apri la riga del contratto per i dettagli delle tariffe.",
     "loadError": "Impossibile caricare altre righe di contratto. Riprova.",
     "initialLoadError": "Impossibile caricare la verifica della frequenza di fatturazione delle righe di contratto. Riprova.",
     "title": "Righe di contratto fatturate con una frequenza diversa da quella impostata",
-    "description": "{{count}} riga/e di contratto vengono fatturate sulla pianificazione di fatturazione del cliente ma indicano un'altra frequenza di fatturazione. Ciascuna addebita la tariffa completa una volta per periodo di fatturazione del cliente finché è attiva. Aprire la riga di contratto e fatturarla sulla pianificazione propria del contratto oppure confermare la tariffa per periodo del cliente.",
+    "description": "{{count}} riga/e di contratto vengono fatturate sulla pianificazione di fatturazione del cliente ma indicano un'altra frequenza di fatturazione. Ciascuna addebita la tariffa completa una volta per periodo di fatturazione finché è attiva. Il periodo è quello del cliente, o quello del profilo di fatturazione se ha un ciclo proprio. Aprire la riga di contratto e fatturarla sulla pianificazione propria del contratto oppure confermare la tariffa per periodo di fatturazione.",
     "row": "{{client}} — {{contract}} / {{line}}: impostata su {{frequency}}, fattura per ogni periodo {{cycle}}",
     "rowDormant": "{{client}} — {{contract}} / {{line}}: impostata su {{frequency}}, fatturerebbe per ogni periodo {{cycle}}",
     "more": "e altre {{count}}"
   },
   "payments": {
-    "header": {
-      "title": "Pagamenti AlgaPay",
-      "description": "Monitora incassi, accrediti, stato di sincronizzazione e conflitti di revisione, e gestisci la tua connessione esercente AlgaPay.",
-      "staffDescription": "Monitora incassi, accrediti, stato di sincronizzazione e conflitti di riconciliazione AlgaPay."
-    },
     "tabs": {
       "collections": "Incassi",
       "payouts": "Accrediti",
@@ -1174,15 +1163,7 @@
       "withdrawing": "Ritiro in corso...",
       "confirmWithdraw": "Conferma ritiro",
       "filters": {
-        "all": "Tutti",
-        "upcoming": "Imminenti",
-        "processing": "In elaborazione",
-        "settled": "Regolati",
-        "failed": "Non riusciti",
-        "returned": "Stornati",
-        "disputed": "Contestati",
-        "refunded": "Rimborsati",
-        "ariaLabel": "Filtri per stato dell'incasso"
+        "all": "Tutti"
       },
       "status": {
         "upcoming": "Imminente",
@@ -1270,7 +1251,7 @@
         "open": "Aperti",
         "resolved": "Risolti",
         "all": "Tutti",
-        "ariaLabel": "Filtri per stato della coda di revisione"
+        "kind": "Tipo di conflitto"
       },
       "status": {
         "open": "Aperto",
@@ -1349,8 +1330,6 @@
     },
     "filters": {
       "searchPlaceholder": "Cerca per cliente, contratto, prodotto o elemento...",
-      "statusLabel": "Filtro per stato dell’anomalia",
-      "severityLabel": "Filtro per gravità dell’anomalia",
       "openAndAcknowledged": "Aperte e confermate",
       "openOnly": "Solo aperte",
       "acknowledgedOnly": "Solo confermate",
@@ -1358,7 +1337,9 @@
       "allStatuses": "Tutti gli stati",
       "allSeverities": "Tutte le gravità",
       "blockingHolds": "Con blocco",
-      "warnings": "Avvisi"
+      "warnings": "Avvisi",
+      "status": "Stato",
+      "severity": "Gravità"
     },
     "history": {
       "title": "Cronologia dell’anomalia",
@@ -1514,7 +1495,6 @@
       "unmappedSubjects": "Elementi non mappati / ambigui",
       "expectedUnusedCapacity": "Capacità inutilizzata attesa"
     },
-    "title": "Coda anomalie di fatturazione marketplace",
     "varianceCodes": {
       "expected_pool_residual": "Residuo del pool atteso",
       "expected_contracted_commitment": "Impegno contrattuale atteso",

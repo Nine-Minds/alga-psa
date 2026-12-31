@@ -124,6 +124,23 @@ describe('ticket list view adapter', () => {
     expect(adapter.differs({ ...applied, columnSizing: { title: 200 } }, captured)).toBe(true);
   });
 
+  it.each([
+    ['nothing stored', {}],
+    ['a board default', { board: { densityLevel: 30, columnVisibility: { client: false }, filters: { priorityId: 'p1' } } }],
+  ])('starts unchanged without a view, with %s, and shows every change but a column width', (_title, documents) => {
+    const defaults = resolveTicketViewSettings(documents);
+    const adapter = createTicketListViewAdapter({
+      ...context,
+      baseline: (live) => ({ ...context.baseline(live), filters: { ...context.baseline(live).filters, ...defaults.filters }, presentation: defaults }),
+    });
+    const live = adapter.apply(null, liveState());
+
+    expect(adapter.differs({ ...live, columnSizing: { title: 200 } }, null)).toBe(false);
+    expect(adapter.differs({ ...live, presentation: { ...live.presentation, densityLevel: 80 } }, null)).toBe(true);
+    expect(adapter.differs({ ...live, presentation: { ...live.presentation, columnOrder: [...live.presentation.columnOrder].reverse() } }, null)).toBe(true);
+    expect(adapter.differs({ ...live, filters: { ...live.filters, tags: ['vip'] } }, null)).toBe(true);
+  });
+
   it('drops references to boards, statuses, users and tags that no longer exist', () => {
     const captured = adapter.capture(liveState({
       filters: {

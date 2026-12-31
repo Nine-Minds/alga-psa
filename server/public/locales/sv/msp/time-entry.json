@@ -14,7 +14,6 @@
       "select": "Välj",
       "getStarted": "Kom igång",
       "addItem": "Lägg till post",
-      "addEntry": "Tidpost",
       "addComment": "Lägg till kommentar",
       "adding": "Lägger till…",
       "approve": "Godkänn",
@@ -166,7 +165,7 @@
   },
   "workItemPicker": {
     "actions": {
-      "createAdHocEntry": "Skapa ad hoc-post"
+      "createAdHocEntry": "Lägg till ad hoc-post"
     },
     "placeholders": {
       "search": "Sök arbetsposter…",

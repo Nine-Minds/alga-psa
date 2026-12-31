@@ -34,6 +34,7 @@ vi.mock('../../lib/billingHelpers', () => ({
 }));
 vi.mock('react-hot-toast', () => ({ toast, default: toast }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({}),
   useTranslation: () => ({
     t: (key: string, options?: string | { defaultValue?: string }) =>
       (typeof options === 'string' ? options : options?.defaultValue) ?? key,

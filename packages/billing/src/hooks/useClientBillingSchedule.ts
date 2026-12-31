@@ -1,21 +1,29 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { getClientBillingCycleAnchor } from '@alga-psa/billing/actions/billingCycleAnchorActions';
+import { getClientBillingCycleAnchor, type NewLineContract } from '@alga-psa/billing/actions/billingCycleAnchorActions';
+import { withBillingCycle } from '@alga-psa/shared/billingClients/billingCycleAnchors';
 import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { FirstInvoiceClientSchedule } from '../lib/firstInvoiceDate';
 
 export type ClientBillingScheduleState = {
-  /** True while a fetch for the current `clientId` is outstanding. */
+  /** True while a fetch for the current client and contract is outstanding. */
   isLoading: boolean;
   /** The client's billing cycle and anchor, or `null` if there is none to load or the fetch failed/was forbidden. */
   schedule: FirstInvoiceClientSchedule | null;
+  /** The schedule a new line of `contract` bills on: `schedule`, on the cycle of the profile that invoices it. */
+  newLineSchedule: FirstInvoiceClientSchedule | null;
 };
 
 type InternalState =
   | { status: 'idle' }
-  | { status: 'loading'; clientId: string }
-  | { status: 'ready'; clientId: string; schedule: FirstInvoiceClientSchedule | null };
+  | { status: 'loading'; key: string }
+  | {
+      status: 'ready';
+      key: string;
+      schedule: FirstInvoiceClientSchedule | null;
+      newLineSchedule: FirstInvoiceClientSchedule | null;
+    };
 
 /**
  * Loads the client's billing schedule once per call site. Surfaces call this
@@ -26,8 +34,11 @@ type InternalState =
 export function useClientBillingSchedule(
   clientId: string | null | undefined,
   enabled: boolean = true,
+  contract?: NewLineContract,
 ): ClientBillingScheduleState {
   const [state, setState] = useState<InternalState>({ status: 'idle' });
+  const contractKey = contract ? JSON.stringify([contract.contractId, contract.contractProfileId]) : '';
+  const key = `${clientId}|${contractKey}`;
 
   useEffect(() => {
     if (!enabled || !clientId) {
@@ -36,30 +47,36 @@ export function useClientBillingSchedule(
     }
 
     let cancelled = false;
-    setState({ status: 'loading', clientId });
-    getClientBillingCycleAnchor(clientId)
+    setState({ status: 'loading', key });
+    (contract ? getClientBillingCycleAnchor(clientId, contract) : getClientBillingCycleAnchor(clientId))
       .then((config) => {
         if (cancelled) return;
         const usable = !isActionMessageError(config) && !isActionPermissionError(config);
+        const schedule = usable ? { billingCycle: config.billingCycle, anchor: config.anchor } : null;
         setState({
           status: 'ready',
-          clientId,
-          schedule: usable ? { billingCycle: config.billingCycle, anchor: config.anchor } : null,
+          key,
+          schedule,
+          newLineSchedule: usable && schedule ? withBillingCycle(schedule, config.newLineBillingCycle) : null,
         });
       })
       .catch((error) => {
         console.error('Failed to load client billing schedule', error);
         if (!cancelled) {
-          setState({ status: 'ready', clientId, schedule: null });
+          setState({ status: 'ready', key, schedule: null, newLineSchedule: null });
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [enabled, clientId]);
+    // `key` carries `contract`, which callers build inline.
+  }, [enabled, clientId, key]);
 
-  const isLoading = enabled && !!clientId && (state.status !== 'ready' || state.clientId !== clientId);
-  const schedule = state.status === 'ready' && state.clientId === clientId ? state.schedule : null;
-  return { isLoading, schedule };
+  const current = state.status === 'ready' && state.key === key ? state : null;
+  return {
+    isLoading: enabled && !!clientId && !current,
+    schedule: current?.schedule ?? null,
+    newLineSchedule: current?.newLineSchedule ?? null,
+  };
 }

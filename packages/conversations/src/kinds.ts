@@ -33,6 +33,14 @@ const registry = (): Map<string, ConversationKindRegistration> => {
   return (host[REGISTRY] ??= new Map());
 };
 
+const boundDefinitions = new WeakMap<ConversationKindRegistration, ConversationKindRegistration>();
+
+/** The defining server module holds the original object. A registry read grants metadata only. */
+export function getBoundConversationKind(definition: ConversationKindRegistration): ConversationKindRegistration | undefined {
+  const registered = boundDefinitions.get(definition);
+  return registered === getConversationKind(definition.kind) ? registered : undefined;
+}
+
 /** Idempotent: registering a kind again replaces its definition. */
 export function registerConversationKind(definition: ConversationKindRegistration): void {
   const { kind, audiences, publish, composer } = definition;
@@ -45,7 +53,9 @@ export function registerConversationKind(definition: ConversationKindRegistratio
   if (publish === 'reviewed_send' && !definition.prepareCreation) {
     throw new Error('A reviewed-send kind needs creation admission');
   }
-  registry().set(kind, Object.freeze({ ...definition, audiences: Object.freeze([...audiences]) }));
+  const registration = Object.freeze({ ...definition, audiences: Object.freeze([...audiences]) });
+  registry().set(kind, registration);
+  boundDefinitions.set(definition, registration);
 }
 export const unregisterConversationKind = (kind: string): boolean => registry().delete(kind);
 export const getConversationKind = (kind: string): ConversationKindRegistration | undefined => registry().get(kind);

@@ -291,7 +291,7 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
     {
       title: t('integrations.rmm.ninjaone.columns.organization', { defaultValue: 'NinjaOne organization' }),
       dataIndex: 'external_organization_name',
-      minWidth: '150px',
+      kind: 'name',
       render: (_v, mapping) => (
         <>
           <div className="font-medium">
@@ -306,7 +306,8 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
     {
       title: t('integrations.rmm.ninjaone.columns.company', { defaultValue: 'Alga company' }),
       dataIndex: 'client_id',
-      minWidth: '220px',
+      kind: 'control',
+      keep: 1,
       sortable: false,
       render: (_v, mapping) => {
         const isSaving = savingMappingId === mapping.mapping_id;
@@ -332,7 +333,8 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
     {
       title: t('integrations.rmm.ninjaone.columns.defaultContact', { defaultValue: 'Default contact' }),
       dataIndex: 'default_contact_id',
-      minWidth: '220px',
+      kind: 'control',
+      keep: 5,
       sortable: false,
       render: (_v, mapping) => {
         const isSaving = savingMappingId === mapping.mapping_id;
@@ -359,7 +361,8 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
       // FR-D8: what sync does with the device's signed-in user.
       title: t('integrations.rmm.peopleMode.label', { defaultValue: 'People' }),
       dataIndex: 'contact_assignment_mode',
-      minWidth: '150px',
+      kind: 'control',
+      keep: 4,
       sortable: false,
       render: (_v, mapping) => (
         <CustomSelect
@@ -374,7 +377,8 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
       // F090: which profile this organization's alert tickets bill to.
       title: t('integrations.rmm.billingProfile.label', { defaultValue: 'Billing profile' }),
       dataIndex: 'billing_profile_id',
-      minWidth: '150px',
+      kind: 'control',
+      keep: 6,
       sortable: false,
       render: (_v, mapping) => (
         <RmmOrganizationBillingProfileSelect
@@ -388,7 +392,8 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
     {
       title: t('integrations.rmm.ninjaone.columns.autoSync', { defaultValue: 'Auto-sync' }),
       dataIndex: 'auto_sync_assets',
-      minWidth: '80px',
+      kind: 'selection',
+      keep: 2,
       sortable: false,
       headerClassName: 'text-center',
       cellClassName: 'text-center',
@@ -411,9 +416,9 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
       title: t('integrations.rmm.ninjaone.columns.status', { defaultValue: 'Status' }),
       id: 'mapping_status',
       dataIndex: 'client_id',
-      minWidth: '90px',
+      kind: 'status',
+      keep: 3,
       sortable: false,
-      width: '4rem',
       headerClassName: 'text-center',
       cellClassName: 'text-center',
       render: (_v, mapping) =>

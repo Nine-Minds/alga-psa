@@ -514,7 +514,7 @@ describe('Header i18n wiring', () => {
     );
 
     expect(screen.getByRole('link', { name: 'Co-managed archive' })).toHaveAttribute('href', '/msp/co-managed/archive');
-    expect(screen.getByText('Emerald City')).toHaveAttribute('aria-current', 'page');
+    expect(document.querySelector('[aria-current=\"page\"]')).toHaveTextContent('Emerald City');
   });
 
   it('names the screen and the tab the query string opens', () => {
@@ -534,7 +534,7 @@ describe('Header i18n wiring', () => {
     );
 
     expect(screen.getByRole('link', { name: 'Ticketing' })).toHaveAttribute('href', '/msp/settings?tab=ticketing');
-    expect(screen.getByText('Boards')).toHaveAttribute('aria-current', 'page');
+    expect(document.querySelector('[aria-current=\"page\"]')).toHaveTextContent('Boards');
   });
 
   it('T030: theme toggle labels are translated before being passed to the shared toggle', () => {

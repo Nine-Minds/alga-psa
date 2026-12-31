@@ -176,13 +176,12 @@
     "showingOfTotal": "{{shown}} van {{total}} word gewys — tik om die resultate te beperk",
     "selected": "Gekies",
     "selectedOption": "{{label}} gekies",
-    "useCustomValue": "Gebruik “{{value}}”",
-    "addNew": "Voeg nuwe by"
+    "useCustomValue": "Gebruik “{{value}}”"
   },
   "pickers": {
-    "addNewClient": "Voeg nuwe kliënt by",
+    "addNewClient": "Nuwe kliënt",
     "clientsSelectedCount": "{{count}} kliënte",
-    "addNewContact": "Voeg nuwe kontakpersoon by",
+    "addNewContact": "Nuwe kontakpersoon",
     "loadingUsers": "Gebruikers word gelaai...",
     "errorLoadingUsers": "Die gebruikers kon nie gelaai word nie.",
     "searchUsers": "Soek gebruikers...",
@@ -234,7 +233,7 @@
   "serviceTypeSelect": {
     "placeholder": "Kies dienstipe...",
     "newNamePlaceholder": "Naam van nuwe dienstipe...",
-    "addNew": "Voeg nuwe dienstipe by",
+    "addNew": "Nuwe dienstipe",
     "deleteTitle": "Skrap dienstipe",
     "deleteConfirm": "Is u seker u wil hierdie dienstipe skrap? Dit kan nie ongedaan gemaak word nie.",
     "errors": {
@@ -1726,7 +1725,7 @@
     "teamsTab": {
       "signedInAs": "Aangemeld as {{name}}",
       "openInFullPsa": "Maak in die volledige PSA oop",
-      "iframeTitle": "{{destination}} in AlgaPSA",
+      "iframeTitle": "{{destination}} in {{appName}}",
       "fullPsaHint": "Kies “Maak in die volledige PSA oop” vir meer konteks as wat ’n Teams-kaart kan wys.",
       "fallback": {
         "label": "Versoekte rekord nie beskikbaar nie:",
@@ -1792,7 +1791,6 @@
       "returnLink": "Keer terug na AlgaPSA"
     },
     "descriptions": {
-      "emailLogs": "Gaan uitgaande e-posaktiwiteit na en los probleme met die aflewering van kennisgewings op.",
       "accountManagement": "Bestuur u plan, lisensies, byvoegings en betaalbesonderhede."
     }
   },
@@ -2007,8 +2005,7 @@
     "skip": "Slaan hierdie item oor",
     "rename": "Voer met ’n ander naam in",
     "newNamePlaceholder": "Voer nuwe naam in",
-    "reorder": "Voer met ’n ander volgordenommer in",
-    "newOrderPlaceholder": "Voer nuwe volgordenommer in"
+    "reorder": "Voer met ’n ander volgordenommer in"
   },
   "tags": {
     "editTitle": "Wysig etiket",
@@ -2074,6 +2071,7 @@
     },
     "actions": {
       "removeTag": "Verwyder etiket {{tag}}",
+      "addTag": "Voeg etiket by",
       "saving": "..."
     },
     "errors": {
@@ -2148,9 +2146,36 @@
     "mixed": "Gedeeltelik geaktiveer",
     "empty": "Geen kategorieë vir e-poskennisgewings beskikbaar nie."
   },
+  "listToolbar": {
+    "filters": "Filters",
+    "removeFilter": "Verwyder filter: {{label}}"
+  },
   "listViews": {
+    "columns": {
+      "title": "Kolomme",
+      "hidden": "Versteek",
+      "someHidden": "Sommige kolomme is versteek",
+      "alwaysShown": "Altyd sigbaar",
+      "move": "Skuif {{column}}: sleep, of gebruik die op- en af-pyltjiesleutels",
+      "moved": "{{column}}, posisie {{position}} van {{total}}"
+    },
+    "density": "Digtheid",
+    "display": {
+      "title": "Vertoon"
+    },
     "defaultView": "Verstekaansig",
-    "unsavedChanges": "Hierdie aansig bevat wysigings wat nog nie gestoor is nie.",
+    "view": "Aansig",
+    "changed": {
+      "view": "Gewysig sedert hierdie aansig gestoor is",
+      "default": "Verskil van die verstekaansig"
+    },
+    "defaults": {
+      "board": "Verstek vir hierdie bord",
+      "everyone": "Verstek vir almal",
+      "saveBoard": "Stoor as verstek vir hierdie bord",
+      "saveEveryone": "Stoor as verstek vir almal",
+      "resetBoard": "Stel hierdie bord terug na die verstek vir almal"
+    },
     "searchPlaceholder": "Soek aansigte",
     "noMatches": "Geen ooreenstemmende aansigte nie",
     "sections": {
@@ -2160,7 +2185,7 @@
       "sharedEmpty": "Nog geen gedeelde aansigte nie"
     },
     "labels": {
-      "myDefault": "My verstekaansig",
+      "startView": "My beginaansig",
       "sharedByYou": "Deur u gedeel"
     },
     "visibility": {
@@ -2170,8 +2195,8 @@
     "actions": {
       "delete": "Skrap",
       "manage": "Bestuur",
-      "setDefault": "Stel as my verstekaansig",
-      "clearDefault": "Verwyder my verstekkeuse",
+      "setStartView": "Stel as my beginaansig",
+      "clearStartView": "Moet nie meer as my beginaansig gebruik nie",
       "copyLink": "Kopieer skakel",
       "saveChangesTo": "Stoor wysigings aan “{{name}}”",
       "saveAsNew": "Stoor as nuwe aansig…",
@@ -2206,8 +2231,8 @@
       "saved": "“{{name}}” gestoor",
       "updated": "“{{name}}” bygewerk",
       "deleted": "Aansig geskrap",
-      "defaultSet": "Verstekaansig ingestel",
-      "defaultCleared": "Verstekkeuse vir aansig verwyder",
+      "startViewSet": "Beginaansig ingestel",
+      "startViewCleared": "Beginaansig verwyder",
       "linkCopied": "Skakel gekopieer",
       "droppedReferences": "Sommige items in “{{name}}” bestaan nie meer nie en is oorgeslaan: {{fields}}"
     },
@@ -2223,7 +2248,7 @@
       "cannotReadList": "U het nie toestemming om hierdie lys te bekyk nie.",
       "saveFailed": "Die aansig kon nie gestoor word nie.",
       "deleteFailed": "Die aansig kon nie geskrap word nie.",
-      "defaultFailed": "U verstekaansig kon nie verander word nie.",
+      "startViewFailed": "U beginaansig kon nie verander word nie.",
       "copyFailed": "Die skakel kon nie gekopieer word nie."
     },
     "searchNotSavedNote": "Aansigte behou nie u soekteks nie."
@@ -2614,6 +2639,7 @@
   },
   "backTo": {
     "previous": "Terug",
+    "ticket": "Terug na kaartjie",
     "tickets": "Terug na ondersteuningskaartjies",
     "cannedResponses": "Terug na standaardantwoorde",
     "ticketTemplates": "Terug na sjablone vir ondersteuningskaartjies",

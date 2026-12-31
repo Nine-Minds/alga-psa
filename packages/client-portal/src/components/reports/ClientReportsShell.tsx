@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { Card } from '@alga-psa/ui/components/Card';
 import { CsvExportButton } from '@alga-psa/ui/components/CsvExportButton';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { ReportCsvProvider, type CsvBuilder } from '@alga-psa/ui/lib/reportCsv';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { useSetClientPortalHeader } from '../layout/ClientPortalPageContext';
 import {
   clientPortalReport,
@@ -92,64 +93,61 @@ export function ClientReportsShell({
   const getCsv = useMemo(() => (hasCsv ? () => csvBuilder.current!() : null), [hasCsv]);
 
   return (
-    <div id={id} className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
-      <Card className="h-fit lg:sticky lg:top-4">
-        <CardContent className="p-3">
-          <ul className="space-y-0.5">
-            {entries.map((entry) => {
-              const Icon = entry.icon;
-              const isSelected = entry.key === selectedKey;
-              // A link, not a button: every report is a real URL the reader can bookmark or send on.
-              return (
-                <li key={entry.key}>
-                  <Link
-                    prefetch={false}
-                    id={`${id}-select-${entry.key}`}
-                    href={entry.href}
-                    aria-current={isSelected ? 'page' : undefined}
-                    className={`flex items-center gap-2 rounded-md px-2 py-2 text-sm ${
-                      isSelected
-                        ? 'bg-[rgb(var(--color-primary-500)/0.12)] font-medium text-[rgb(var(--color-text-900))]'
-                        : 'text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-100))]'
-                    }`}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <span className="truncate">{t(entry.titleKey, { defaultValue: entry.titleDefault })}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <CardTitle>{title ?? t(selected.titleKey, { defaultValue: selected.titleDefault })}</CardTitle>
-              <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
-                {subtitle ?? t(selected.descriptionKey, { defaultValue: selected.descriptionDefault })}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {actions}
-              <PrintButton id={`${id}-print-button`} size="sm" variant="outline" disabled={!canPrint} />
-              <CsvExportButton
-                id={`${id}-export-button`}
-                size="sm"
-                variant="outline"
-                getCsv={getCsv}
-                label={t('reports.actions.exportCsv', { defaultValue: 'Export CSV' })}
-              />
-            </div>
+    <ListPage edge="shell" id={id}>
+      <ListPageHeading
+        title={title ?? t(selected.titleKey, { defaultValue: selected.titleDefault })}
+        subtitle={subtitle ?? t(selected.descriptionKey, { defaultValue: selected.descriptionDefault })}
+        actions={
+          <>
+            {actions}
+            <PrintButton id={`${id}-print-button`} variant="outline" disabled={!canPrint} />
+            <CsvExportButton
+              id={`${id}-export-button`}
+              variant="outline"
+              getCsv={getCsv}
+              label={t('reports.actions.exportCsv', { defaultValue: 'Export CSV' })}
+            />
+          </>
+        }
+      />
+      <div className="grid gap-block lg:grid-cols-[240px_minmax(0,1fr)]">
+        <Card className="h-fit lg:sticky lg:top-0">
+          <div className="p-tile">
+            <ul className="space-y-0.5">
+              {entries.map((entry) => {
+                const Icon = entry.icon;
+                const isSelected = entry.key === selectedKey;
+                // A link, not a button: every report is a real URL the reader can bookmark or send on.
+                return (
+                  <li key={entry.key}>
+                    <Link
+                      prefetch={false}
+                      id={`${id}-select-${entry.key}`}
+                      href={entry.href}
+                      aria-current={isSelected ? 'page' : undefined}
+                      className={`flex items-center gap-toolbar rounded-md px-2 py-2 text-sm ${
+                        isSelected
+                          ? 'bg-[rgb(var(--color-primary-500)/0.12)] font-medium text-[rgb(var(--color-text-900))]'
+                          : 'text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-100))]'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{t(entry.titleKey, { defaultValue: entry.titleDefault })}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
-        </CardHeader>
-        <CardContent ref={paneRef}>
-          <ReportCsvProvider register={register}>{children}</ReportCsvProvider>
-        </CardContent>
-      </Card>
-    </div>
+        </Card>
+
+        <Card>
+          <div className="p-card" ref={paneRef}>
+            <ReportCsvProvider register={register}>{children}</ReportCsvProvider>
+          </div>
+        </Card>
+      </div>
+    </ListPage>
   );
 }
 

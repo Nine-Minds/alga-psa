@@ -139,25 +139,25 @@ export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
   const undecided = status.settings?.opportunities.enabled ? status.counts?.opportunity.review ?? 0 : 0;
   const phaseColumns: ColumnDefinition<PhaseRow>[] = [
     {
-      title: t('integrations.salesbuildr.status.columns.type'), dataIndex: 'phase', minWidth: '110px', sortable: false,
+      title: t('integrations.salesbuildr.status.columns.type'), dataIndex: 'phase', kind: 'text', sortable: false,
       render: (_value, row) => t(`integrations.salesbuildr.phases.${row.phase}`),
     },
     {
-      title: t('integrations.salesbuildr.status.columns.result'), dataIndex: 'outcome', minWidth: '130px', sortable: false,
+      title: t('integrations.salesbuildr.status.columns.result'), dataIndex: 'outcome', kind: 'status', keep: 1, sortable: false,
       render: (_value, row) => (
         <Badge variant={row.outcome === 'failed' ? 'error' : row.outcome === 'ok' ? 'success' : 'secondary'}>
           {t(`integrations.salesbuildr.status.outcomes.${row.outcome}`)}
         </Badge>
       ),
     },
-    { title: t('integrations.salesbuildr.status.columns.checked'), dataIndex: 'checked', minWidth: '90px', sortable: false },
-    { title: t('integrations.salesbuildr.status.columns.sent'), dataIndex: 'pushed', minWidth: '80px', sortable: false },
+    { title: t('integrations.salesbuildr.status.columns.checked'), dataIndex: 'checked', kind: 'number', keep: 5, sortable: false },
+    { title: t('integrations.salesbuildr.status.columns.sent'), dataIndex: 'pushed', kind: 'number', keep: 3, sortable: false },
     {
-      title: t('integrations.salesbuildr.status.columns.attention'), dataIndex: 'failed', minWidth: '120px', sortable: false,
+      title: t('integrations.salesbuildr.status.columns.attention'), dataIndex: 'failed', kind: 'number', keep: 2, sortable: false,
       render: (_value, row) => row.failed + row.issues,
     },
-    { title: t('integrations.salesbuildr.status.columns.conflicts'), dataIndex: 'conflicts', minWidth: '90px', sortable: false, render: (_value, row) => row.conflicts ?? 0 },
-    { title: t('integrations.salesbuildr.status.columns.finished'), dataIndex: 'at', minWidth: '160px', sortable: false, render: (_value, row) => when(row.at) },
+    { title: t('integrations.salesbuildr.status.columns.conflicts'), dataIndex: 'conflicts', kind: 'number', keep: 4, sortable: false, render: (_value, row) => row.conflicts ?? 0 },
+    { title: t('integrations.salesbuildr.status.columns.finished'), dataIndex: 'at', kind: 'date', keep: 6, sortable: false, render: (_value, row) => when(row.at) },
   ];
 
   return (

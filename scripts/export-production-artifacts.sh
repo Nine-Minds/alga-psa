@@ -23,9 +23,21 @@ cd "$root"
 
 # A stale chunk from an earlier build must not survive next to the new BUILD_ID.
 rm -rf server/.next
+
+build_args=(
+  --platform "${ALGA_IMAGE_PLATFORM:-linux/amd64}"
+  --build-arg "NEXT_BUILD_MAX_OLD_SPACE_SIZE=${NEXT_BUILD_MAX_OLD_SPACE_SIZE:-12288}"
+)
+if [[ "$edition" == enterprise ]]; then
+  for name in NEXT_PUBLIC_BASE_URL NEXT_PUBLIC_HOCUSPOCUS_URL NEXT_PUBLIC_FORCE_FEATURE_FLAGS; do
+    if [[ ${!name+x} ]]; then
+      build_args+=(--build-arg "$name=${!name}")
+    fi
+  done
+fi
+
 docker buildx build \
-  --platform "${ALGA_IMAGE_PLATFORM:-linux/amd64}" \
-  --build-arg "NEXT_BUILD_MAX_OLD_SPACE_SIZE=${NEXT_BUILD_MAX_OLD_SPACE_SIZE:-12288}" \
+  "${build_args[@]}" \
   --target artifacts \
   --output "type=local,dest=." \
   --file "$dockerfile" \

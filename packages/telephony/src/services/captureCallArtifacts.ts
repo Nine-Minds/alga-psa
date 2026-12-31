@@ -52,13 +52,17 @@ export type CallArtifactProviderFetcher = (input: {
 }) => Promise<CallArtifactProviderFetchResult>;
 
 export interface CaptureCallArtifactsDependencies {
-  /** Provider fetch (Teams ad hoc call artifacts); injected so the core stays vendor-neutral. */
+  /**
+   * Provider fetch (Teams ad hoc call artifacts); injected so the core stays
+   * vendor-neutral. `complete: false` means the provider refused or failed part
+   * of it: what arrived is stored and the call is polled again inside the window.
+   */
   fetchArtifacts?: (input: {
     tenantId: string;
     providerCallId: string;
     organizerUserId: string;
     startedAt?: Date | string | null;
-  }) => Promise<CallArtifactPayload[]>;
+  }) => Promise<CallArtifactPayload[] | { artifacts: CallArtifactPayload[]; complete?: boolean }>;
   /**
    * Providers with their own artifact lookup. A call whose provider is listed
    * here bypasses `fetchArtifacts` (and its Entra-organizer requirement).
@@ -290,13 +294,15 @@ async function capturePendingArtifacts(
     }
 
     try {
-      fetched = await fetchArtifacts({
+      const result = await fetchArtifacts({
         tenantId: input.tenantId,
         providerCallId: call.provider_call_id,
         organizerUserId: call.organizer_user_id,
         // Windows the getAll enumeration to this call's lifetime.
         startedAt: call.started_at ?? null,
       });
+      fetched = Array.isArray(result) ? result : result.artifacts;
+      complete = Array.isArray(result) || result.complete !== false;
     } catch (error) {
       await recordFailedAttempt();
       throw error;

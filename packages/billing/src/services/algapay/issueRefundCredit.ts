@@ -4,10 +4,12 @@ import {
   algapayTables,
   tenantDb,
   withTransaction,
+  type AlgapayAdjustmentAttemptRow,
   type AlgapayAdjustmentEffectRow,
   type AlgapayAdjustmentRow,
 } from '@alga-psa/db';
 import { lockTenantBilling } from '../../lib/billing/billingMutationLock';
+import { prepareAdjustmentAccounting, queueAdjustmentAccounting } from '../accountingSync/algapayAccounting';
 import { numberCreditNote, postNegativeInvoiceCredit } from '../../lib/negativeInvoiceCredit';
 
 interface RefundCreditRequest {
@@ -15,7 +17,27 @@ interface RefundCreditRequest {
   adjustmentId: string;
   legId: string;
   attemptId: string;
+  leaseToken?: string;
 }
+
+/** Prepare before taking billing, invoice, fulfillment or AlgaPay sync locks. */
+export async function prepareRefundCreditAccounting(tenant: string) {
+  return { tenant, connections: await prepareAdjustmentAccounting(tenant) };
+}
+
+type PreparedRefundCreditAccounting = Awaited<ReturnType<typeof prepareRefundCreditAccounting>>;
+
+export async function creditWorkTime(trx: Knex.Transaction): Promise<Date> {
+  const result = await trx.raw('SELECT clock_timestamp() AS now');
+  return result.rows[0].now;
+}
+
+export function ownsCreditWork(attempt: AlgapayAdjustmentAttemptRow, leaseToken: string, now: Date) {
+  return attempt.state === 'processing' && attempt.lease_token === leaseToken &&
+    attempt.lease_expires_at !== null && attempt.lease_expires_at > now;
+}
+
+export class RefundCreditClaimLost extends Error {}
 
 function issuanceResult(effect: AlgapayAdjustmentEffectRow) {
   if (!effect.credit_note_invoice_id || !effect.credit_tracking_id) {
@@ -69,17 +91,30 @@ async function resolveLegacyProfile(
  * winning attempt succeeded. The caller supplies persisted identities only.
  * A replay returns the winning attempt and financial IDs, even when invoked
  * with another attempt for the same leg. Errors propagate to the transaction
- * owner. A caller supplying a transaction must let it roll back on error.
+ * owner. A caller supplying a transaction must pass the result of
+ * prepareRefundCreditAccounting for this tenant from before taking posting
+ * locks, and must let the transaction roll back on error.
  */
 export async function issueRefundCredit(
   connection: Knex | Knex.Transaction,
-  { tenant, adjustmentId, legId, attemptId }: RefundCreditRequest,
+  { tenant, adjustmentId, legId, attemptId, leaseToken }: RefundCreditRequest,
+  preparedAccounting?: PreparedRefundCreditAccounting,
 ) {
+  const accounting = connection.isTransaction
+    ? preparedAccounting
+    : await prepareRefundCreditAccounting(tenant);
+  if (!accounting) {
+    throw new Error('Prepare refund credit accounting before acquiring caller-owned transaction locks');
+  }
+  if (accounting.tenant !== tenant) {
+    throw new Error('Prepared refund credit accounting belongs to a different tenant');
+  }
   return withTransaction(connection, async (trx) => {
     const ledger = algapayAdjustmentTables(trx, tenant);
     const db = tenantDb(trx, tenant);
     const adjustment = await ledger.adjustments().findOne({ adjustment_id: adjustmentId });
     if (!adjustment) throw new Error('Refund credit adjustment not found');
+    if (adjustment.mode === 'repayment') throw new Error('Repayment adjustments are cash-only');
 
     // Follow billing mutation lock order: tenant billing, source invoice,
     // fulfillment leg, then attempt. Read the effect after acquiring the leg.
@@ -96,6 +131,15 @@ export async function issueRefundCredit(
     const existing = await ledger.effects().findOne({ leg_id: legId, effect_kind: 'credit_issuance' });
     if (existing) return issuanceResult(existing);
 
+    if (leaseToken) {
+      const latest = await ledger.attempts().latest(adjustmentId, legId);
+      if (latest?.attempt_id !== attemptId || !ownsCreditWork(attempt, leaseToken, await creditWorkTime(trx))) {
+        throw new RefundCreditClaimLost('Refund credit attempt ownership changed');
+      }
+    } else if (attempt.lease_token) {
+      throw new RefundCreditClaimLost('Refund credit attempt has a worker lease');
+    }
+
     const canIssue = (state: string) => state === 'reserved' || state === 'processing';
     if (!canIssue(leg.state) || !canIssue(attempt.state) || attempt.command_id || attempt.remote_ref) {
       throw new Error('Refund credit requires an active local issuance attempt');
@@ -105,7 +149,7 @@ export async function issueRefundCredit(
     let entitledAmount = Number(adjustment.credit_minor);
     if (leg.replaces_leg_id) {
       const replaced = await ledger.legs().findOne({ adjustment_id: adjustmentId, leg_id: leg.replaces_leg_id });
-      if (replaced?.kind !== 'cash' || replaced.state !== 'replaced' || adjustment.mode === 'repayment') {
+      if (replaced?.kind !== 'cash' || replaced.state !== 'replaced') {
         throw new Error('Refund credit does not have a valid replacement entitlement');
       }
       entitledAmount = Number(replaced.reserved_minor);
@@ -223,9 +267,17 @@ export async function issueRefundCredit(
       amount_minor: amount,
     });
 
-    const resolved = { state: 'succeeded' as const, resolved_at: now, updated_at: now };
+    await queueAdjustmentAccounting(trx, { adjustment, effect, kind: 'algapay_spendable_credit' }, accounting.connections);
+
+    const resolvedAt = leaseToken ? await creditWorkTime(trx) : new Date();
+    if (leaseToken && !ownsCreditWork(attempt, leaseToken, resolvedAt)) {
+      throw new RefundCreditClaimLost('Refund credit lease expired during issuance');
+    }
+    const resolved = { state: 'succeeded' as const, resolved_at: resolvedAt, updated_at: resolvedAt };
     await ledger.legs().update({ leg_id: legId }, resolved);
-    await ledger.attempts().update({ adjustment_id: adjustmentId, leg_id: legId, attempt_id: attemptId }, resolved);
+    await ledger.attempts().update({ adjustment_id: adjustmentId, leg_id: legId, attempt_id: attemptId }, {
+      ...resolved, lease_token: null, lease_expires_at: null,
+    });
     return issuanceResult(effect);
   });
 }

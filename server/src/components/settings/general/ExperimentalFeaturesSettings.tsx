@@ -148,7 +148,6 @@ export default function ExperimentalFeaturesSettings(): React.JSX.Element {
         isSaving={saving}
         saveDisabled={!hasChanges}
         onSave={handleSave}
-        className="justify-start"
       />
     </SettingsSection>
   );
