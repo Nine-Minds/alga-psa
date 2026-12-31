@@ -5,6 +5,7 @@ import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import type {
+  ExternalSystemOption as SharedExternalSystemOption,
   ITenantExternalSystem,
   ITicketExternalEntityLink,
   IUserWithRoles,
@@ -17,14 +18,12 @@ import {
   TICKET_ACTIVITY_SOURCE,
   writeTicketActivity,
 } from '@alga-psa/shared/lib/ticketActivity';
-import {
-  listExternalSystems as buildSystemDefinitions,
-  resolveExternalSystem,
-} from '../../lib/externalSystems';
+import { resolveExternalSystem } from '../../lib/externalSystems';
 import {
   CUSTOM_EXTERNAL_SYSTEM_KEY_PATTERN,
   TICKET_LINK_ENTITY_TYPES,
   isMspPrincipalUserType,
+  toExternalSystemOptions,
 } from '@alga-psa/types';
 import { authorizeTicketRecordAccess } from '../../lib/ticketRecordAuthorization';
 import {
@@ -64,21 +63,7 @@ export interface ITicketExternalLinkView extends ExternalLinkView {
   entity_type: TicketLinkEntityType;
 }
 
-export interface ExternalSystemOption {
-  key: string;
-  label: string;
-  labelKey?: string;
-  icon: string;
-  urlTemplate?: string;
-  alternateUrlTemplates?: readonly string[];
-  realmPathSegments?: number;
-  allowTextIdentity?: boolean;
-  realmLabel?: string;
-  realmLabelKey?: string;
-  originCategory: string;
-  isCustom: boolean;
-  url_template: string | null;
-}
+export type ExternalSystemOption = SharedExternalSystemOption;
 
 function tenantTable(conn: Knex | Knex.Transaction, tenant: string, table: string) {
   return tenantDb(conn, tenant).table(table);
@@ -402,23 +387,7 @@ export const listExternalSystems = withAuth(
       }
       const { knex } = await createTenantKnex();
       const rows = await loadTenantExternalSystems(knex, tenant);
-      const definitions = buildSystemDefinitions(rows);
-      const customKeys = new Set(rows.map((row) => row.key));
-      return definitions.map((definition) => ({
-        key: definition.key,
-        label: definition.label,
-        labelKey: definition.labelKey,
-        icon: definition.icon,
-        urlTemplate: definition.urlTemplate,
-        alternateUrlTemplates: definition.alternateUrlTemplates,
-        realmPathSegments: definition.realmPathSegments,
-        allowTextIdentity: definition.allowTextIdentity,
-        realmLabel: definition.realmLabel,
-        realmLabelKey: definition.realmLabelKey,
-        originCategory: definition.originCategory,
-        isCustom: customKeys.has(definition.key),
-        url_template: rows.find((row) => row.key === definition.key)?.url_template ?? null,
-      }));
+      return toExternalSystemOptions(rows);
     } catch (error) {
       const expected = externalLinkActionErrorFrom(error);
       if (expected) {

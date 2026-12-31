@@ -49,6 +49,20 @@ export function resolveExternalSystem(
   return custom ? customExternalSystemToDefinition(custom) : null;
 }
 
+/** A system as a link form offers it: its definition, and the template a tenant stored for its own system. */
+export interface ExternalSystemOption extends ExternalSystemDefinition {
+  isCustom: boolean;
+  url_template: string | null;
+}
+
+/** Every system a tenant can link to, built-in ones first. */
+export function toExternalSystemOptions(tenantSystems: readonly ITenantExternalSystem[]): ExternalSystemOption[] {
+  return listExternalSystems(tenantSystems).map((definition) => {
+    const custom = tenantSystems.find((row) => row.key === definition.key);
+    return { ...definition, isCustom: custom !== undefined, url_template: custom?.url_template ?? null };
+  });
+}
+
 export function listExternalSystems(
   tenantSystems: readonly ITenantExternalSystem[] | null | undefined,
 ): ExternalSystemDefinition[] {
@@ -88,6 +102,11 @@ function urlTemplatesFor(definition: ExternalSystemDefinition | null, link: Link
   const rendered = isProject ? definition?.projectUrlTemplate : definition?.urlTemplate;
   const alternates = isProject ? [] : definition?.alternateUrlTemplates ?? [];
   return { rendered, recognised: [...(rendered ? [rendered] : []), ...alternates] };
+}
+
+/** The address template a link of this level is rendered with; none means the link needs its own URL. */
+export function externalLinkUrlTemplate(definition: ExternalSystemDefinition | null, link: LinkLevel = {}): string | undefined {
+  return urlTemplatesFor(definition, link).rendered;
 }
 
 export function renderExternalLinkUrl(
