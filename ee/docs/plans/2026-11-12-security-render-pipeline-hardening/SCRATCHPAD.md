@@ -941,3 +941,11 @@ Verified executable revision `4a34c541e00bb228c914140a40d65d9ea4001a4f`. Logs an
 | Sequential Community and Enterprise offline Turbopack | Each generated 78 static pages on disk-backed output. Both edition-output guards and compiled PDF queue guards passed. |
 
 The source reconciler briefly restarted the application after the initial stop. The server was stopped again before baseline verification, the reconciliation hold was restored, and the source timer was stopped. All verification used standalone fixtures and offline builds. The managed server remains stopped.
+
+### Scheduled AlgaPay resend replay
+
+A job alias resolves the original AlgaPay operation before reading Redis. The receipt must match the registered attempt ID. An explicit resend observing a prior attempt retains its deferred status while that attempt is filing. A matching manual acceptance receipt retains Sent and its original reconciliation reference on both invocations.
+
+The two regressions failed independently on `183946f00f` and passed on `f2b72478a03935514445aad193ec36e9a208f9f2`. Four isolated recovery runs exercised immediate, background, delayed, and Redis manual acceptance scenarios with two invocations per resend. The runs checked returned and persisted outcomes and verified zero extra dispatches. The receipt regression also checked that a mismatched attempt ID cannot establish acceptance.
+
+The remaining 47 migrated journeys passed. PostgreSQL and distributed Citus each passed 108 provenance tests with real Redis. All 101 focused and 657 email tests passed. Billing, billing tooling, jobs, email, and the 16 GiB server typechecks passed. Both disk-backed Turbopack builds generated 78 static pages and passed their edition-output and compiled PDF queue guards. Logs are under `/tmp/invoice-alias-replay`. The application stayed stopped.
