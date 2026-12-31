@@ -394,6 +394,37 @@ describe('XeroAdapter Xero-assigned numbering delivery', () => {
     expect((await invoiceRow(invoiceId)).invoice_number).toBe('INV-0213');
   });
 
+  it('refuses to adopt a Xero invoice already mapped to a different Alga invoice in the same organisation (needs_attention, nothing sent, nothing written)', async () => {
+    const { invoiceId: otherInvoiceId } = await seedInvoice({ number: 'INV-0500', source: 'external', withPdf: false });
+    await db('tenant_external_entity_mappings').insert({
+      id: uuidv4(), tenant: tenantId, integration_type: 'xero', alga_entity_type: 'invoice',
+      alga_entity_id: otherInvoiceId, external_entity_id: 'xero-owned', external_realm_id: REALM,
+    });
+    const { invoiceId } = await seedInvoice({ number: 'PROV-000014' });
+    const transform = transformFor(invoiceId, 'PROV-000014');
+    findByReferenceSpy.mockResolvedValue([
+      {
+        invoiceId: 'xero-owned', invoiceNumber: 'INV-0500', reference: 'PROV-000014', status: 'DRAFT',
+        total: 1000, totalTax: 0, subTotal: 1000, lineItems: [{ lineItemId: 'xero-line-14' }],
+        raw: { Contact: { ContactID: CONTACT } },
+      },
+    ]);
+
+    const result = await adapter.deliver(transform, makeContext(transform.documents[0].lineIds));
+
+    expect(createInvoicesSpy).not.toHaveBeenCalled();
+    expect(result.deliveredLines).toHaveLength(0);
+    expect(result.failedDocuments).toHaveLength(1);
+    expect(result.failedDocuments![0].code).toBe('XERO_INVOICE_MAPPED_ELSEWHERE');
+    // remoteDocumentCreated is what makes the export service mark the batch needs_attention.
+    expect(result.failedDocuments![0].metadata?.remoteDocumentCreated).toBe(true);
+    expect(await mappingFor(invoiceId)).toBeUndefined();
+    const untouched = await invoiceRow(invoiceId);
+    expect(untouched.invoice_number).toBe('PROV-000014');
+    expect(untouched.invoice_number_source).toBe('pending_external');
+    expect((await mappingFor(otherInvoiceId)).external_entity_id).toBe('xero-owned');
+  });
+
   it('ignores deleted/voided matches and creates normally', async () => {
     const { invoiceId } = await seedInvoice({ number: 'PROV-000004' });
     const transform = transformFor(invoiceId, 'PROV-000004');

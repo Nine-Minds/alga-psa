@@ -1148,11 +1148,12 @@ export class XeroAdapter implements AccountingExportAdapter {
    * whole current Reference, so a PO edited after the lost create still matches.
    *
    * One GET per batch that contains pending creates; none otherwise.
-   * - exactly one live match with the same contact: adopt it (the create becomes an
+   * - exactly one live match with the same contact, not already mapped to another
+   *   Alga invoice in this Xero organisation: adopt it (the create becomes an
    *   update by InvoiceID, carrying the existing line ids);
    * - none: create as normal;
-   * - several (or one under another contact): fail that document and never create
-   *   another.
+   * - several, one under another contact, or one already mapped to a different
+   *   Alga invoice: fail that document and never create or update anything.
    *   Returns the ids of documents that must not be posted.
    *
    * Xero docs relied on:
@@ -1213,6 +1214,27 @@ export class XeroAdapter implements AccountingExportAdapter {
 
       const matchContact = (matches[0].raw as Record<string, any> | undefined)?.Contact?.ContactID;
       if (matches.length === 1 && matchContact === payload.invoice.contactId) {
+        // The invoice is Xero-side state that may already belong to another Alga
+        // invoice in this organisation (e.g. a restored copy reusing a provisional
+        // number). Adopting it would overwrite that invoice's Xero document.
+        const owner = await this.findOtherInvoiceMappedTo(
+          trx, tenantId, targetRealm, matches[0].invoiceId, payload.invoice.invoiceId
+        );
+        if (owner) {
+          skipped.add(document.documentId);
+          failedDocuments.push({
+            documentId: document.documentId,
+            lineIds: document.lineIds,
+            code: 'XERO_INVOICE_MAPPED_ELSEWHERE',
+            message:
+              `Xero invoice ${matches[0].invoiceNumber ?? matches[0].invoiceId} matches this invoice's reference, ` +
+              'but it is already linked to a different Alga invoice in this Xero organisation. ' +
+              'Nothing was sent to Xero and nothing was changed in Alga. Resolve the link, then retry the export.',
+            // The Xero invoice exists, so the batch needs a person, not a blind retry.
+            metadata: { remoteDocumentCreated: true, externalInvoiceId: matches[0].invoiceId, linkedInvoiceId: owner }
+          });
+          continue;
+        }
         this.adoptExistingXeroInvoice(payload, matches[0]);
         continue;
       }
@@ -1235,6 +1257,28 @@ export class XeroAdapter implements AccountingExportAdapter {
     }
 
     return skipped;
+  }
+
+  /** The other Alga invoice (if any) whose live mapping already points at this Xero InvoiceID in this organisation. */
+  private async findOtherInvoiceMappedTo(
+    trx: Knex.Transaction,
+    tenantId: string,
+    targetRealm: string,
+    xeroInvoiceId: string,
+    algaInvoiceId: string
+  ): Promise<string | null> {
+    const aliases = await resolveXeroRealmAliases(tenantId, targetRealm);
+    const realms = aliases.length > 0 ? aliases : [targetRealm];
+    const row = await tenantDb(trx, tenantId).table<MappingRowRaw>('tenant_external_entity_mappings')
+      .select('alga_entity_id')
+      .where('integration_type', this.type)
+      .where('alga_entity_type', 'invoice')
+      .where('external_entity_id', xeroInvoiceId)
+      .whereIn('external_realm_id', realms)
+      .whereNot('alga_entity_id', algaInvoiceId)
+      .whereNull('deleted_at')
+      .first();
+    return row ? String(row.alga_entity_id) : null;
   }
 
   private adoptExistingXeroInvoice(payload: XeroDocumentPayload, existing: XeroInvoiceDetails): void {
