@@ -95,7 +95,6 @@ vi.mock('../src/components/billing-dashboard/service-configurations/FixedService
 }));
 
 import { ContractLineDialog } from '../src/components/billing-dashboard/ContractLineDialog';
-import { reindexRateInputs } from '../src/lib/serviceRateInputs';
 
 const presetService = (serviceId: string, customRate: number) => ({
   service_id: serviceId,
@@ -120,24 +119,6 @@ const renderDialog = (contractLineType: 'Hourly' | 'Usage') => render(
 
 const rateInput = (prefix: string, index: number) =>
   document.getElementById(`${prefix}-${index}`) as HTMLInputElement | null;
-
-describe('reindexRateInputs', () => {
-  it('shifts entries above the removed index down one and drops the removed one', () => {
-    const inputs = { 0: '100.00', 1: '200.00', 2: '300.00' };
-
-    expect(reindexRateInputs(inputs, 0)).toEqual({ 0: '200.00', 1: '300.00' });
-    expect(reindexRateInputs(inputs, 1)).toEqual({ 0: '100.00', 1: '300.00' });
-    expect(reindexRateInputs(inputs, 2)).toEqual({ 0: '100.00', 1: '200.00' });
-  });
-
-  it('leaves sparse maps aligned when a row without a typed rate is removed', () => {
-    expect(reindexRateInputs({ 0: '100.00', 2: '300.00' }, 1)).toEqual({ 0: '100.00', 1: '300.00' });
-  });
-
-  it('returns an empty map when the only row is removed', () => {
-    expect(reindexRateInputs({ 0: '100.00' }, 0)).toEqual({});
-  });
-});
 
 describe('ContractLineDialog service removal keeps rates with their rows', () => {
   beforeEach(() => {
@@ -204,7 +185,7 @@ describe('ContractLineDialog number inputs ignore the mouse wheel', () => {
     actionMocks.getServiceById.mockResolvedValue({ service_name: 'Service A', item_kind: 'service' });
   });
 
-  it('blurs the hourly rounding fields instead of stepping their value', async () => {
+  it('does not step the hourly rounding fields', async () => {
     renderDialog('Hourly');
 
     const minimumBillable = await waitFor(() => {
@@ -218,14 +199,12 @@ describe('ContractLineDialog number inputs ignore the mouse wheel', () => {
 
     fireEvent.wheel(minimumBillable, { deltaY: -100 });
 
-    expect(document.activeElement).not.toBe(minimumBillable);
     expect(minimumBillable.value).toBe('15');
 
     const roundUp = document.getElementById('round-up-to-nearest') as HTMLInputElement;
     fireEvent.change(roundUp, { target: { value: '30' } });
     roundUp.focus();
     fireEvent.wheel(roundUp, { deltaY: 100 });
-    expect(document.activeElement).not.toBe(roundUp);
     expect(roundUp.value).toBe('30');
   });
 });

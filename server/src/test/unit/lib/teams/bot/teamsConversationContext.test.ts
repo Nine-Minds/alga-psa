@@ -20,9 +20,88 @@ const hoisted = vi.hoisted(() => {
         if (!columns) return Promise.resolve(row);
         return Promise.resolve(Object.fromEntries(columns.map((column) => [column, row[column]])));
       },
+      select: (columns?: string[]) => {
+        if (!columns) return Promise.resolve([...rows]);
+        return Promise.resolve(
+          rows.map((row) => Object.fromEntries(columns.map((column) => [column, row[column]])))
+        );
+      },
+      insert: (row: Record<string, unknown>) => ({
+        onConflict: () => ({
+          merge: (update: Record<string, unknown>) => {
+            const existing = state.rows.find(
+              (candidate) =>
+                candidate.tenant === row.tenant &&
+                candidate.microsoft_user_id === row.microsoft_user_id &&
+                candidate.conversation_id === row.conversation_id
+            );
+            if (existing) {
+              const resolvedUpdate = { ...update };
+              const rawContext = resolvedUpdate.context as
+                | { __raw?: boolean; sql?: string; bindings?: unknown[] }
+                | undefined;
+              if (rawContext && rawContext.__raw && rawContext.sql?.includes("'{channelMetadata}'")) {
+                const existingObj =
+                  typeof existing.context === 'string'
+                    ? JSON.parse(existing.context)
+                    : existing.context && typeof existing.context === 'object'
+                      ? { ...(existing.context as Record<string, unknown>) }
+                      : {};
+                const existingMeta =
+                  existingObj.channelMetadata && typeof existingObj.channelMetadata === 'object'
+                    ? { ...(existingObj.channelMetadata as Record<string, unknown>) }
+                    : {
+                        teamId: null,
+                        teamAadGroupId: null,
+                        teamName: null,
+                        channelId: null,
+                        channelName: null,
+                      };
+                const incomingMeta = JSON.parse(String(rawContext.bindings?.[0] ?? '{}')) as Record<
+                  string,
+                  unknown
+                >;
+                for (const [k, v] of Object.entries(incomingMeta)) {
+                  if (v !== null && v !== undefined) {
+                    existingMeta[k] = v;
+                  }
+                }
+                resolvedUpdate.context = JSON.stringify({
+                  ...existingObj,
+                  channelMetadata: existingMeta,
+                });
+              }
+              Object.assign(existing, resolvedUpdate);
+            } else {
+              state.rows.push(row);
+            }
+            return Promise.resolve(undefined);
+          },
+        }),
+      }),
       update: (patch: Record<string, unknown>) => {
         for (const row of rows) {
-          Object.assign(row, patch);
+          const resolvedPatch = { ...patch };
+          const rawContext = resolvedPatch.context as
+            | { __raw?: boolean; sql?: string; bindings?: unknown[] }
+            | undefined;
+          if (rawContext && rawContext.__raw && rawContext.sql?.includes("COALESCE(context, '{}'::jsonb) ||")) {
+            const existingObj =
+              typeof row.context === 'string'
+                ? JSON.parse(row.context)
+                : row.context && typeof row.context === 'object'
+                  ? { ...(row.context as Record<string, unknown>) }
+                  : {};
+            const incomingObj = JSON.parse(String(rawContext.bindings?.[0] ?? '{}')) as Record<
+              string,
+              unknown
+            >;
+            resolvedPatch.context = JSON.stringify({
+              ...existingObj,
+              ...incomingObj,
+            });
+          }
+          Object.assign(row, resolvedPatch);
         }
         return Promise.resolve(rows.length);
       },
@@ -34,7 +113,12 @@ const hoisted = vi.hoisted(() => {
     state,
     makeBuilder,
     warnMock: vi.fn(),
-    createTenantKnexMock: vi.fn(async (tenant: string) => ({ knex: {}, tenant })),
+    createTenantKnexMock: vi.fn(async (tenant: string) => ({
+      knex: {
+        raw: (sql: string, bindings: unknown[] = []) => ({ __raw: true, sql, bindings }),
+      },
+      tenant,
+    })),
   };
 });
 
@@ -52,8 +136,10 @@ vi.mock('@alga-psa/core/logger', () => ({
 }));
 
 import {
+  findTeamsConversationReferenceByConversationId,
   getTeamsConversationContext,
   saveTeamsConversationContext,
+  upsertTeamsChannelConversationReference,
 } from '@alga-psa/ee-microsoft-teams/lib/teams/bot/teamsConversationReferences';
 
 function seedReferenceRow(tenant: string, conversationId: string): Record<string, unknown> {
@@ -171,5 +257,80 @@ describe('Teams conversation context (last-listed entities, T065)', () => {
       items: [],
     });
     expect(saved).toBe(false);
+  });
+
+  it('preserves channelMetadata when saving ordinal list context and preserves ordinal list context when updating channelMetadata', async () => {
+    const channelId = '19:channel-triage@thread.tacv2';
+    const upserted = await upsertTeamsChannelConversationReference({
+      tenantId: 'tenant-1',
+      activity: {
+        serviceUrl: 'https://smba.trafficmanager.net/amer/',
+        conversation: { id: channelId, conversationType: 'channel' },
+        channelData: {
+          tenant: { id: 'aad-tenant-1' },
+          team: { id: '19:team-1@thread.tacv2', aadGroupId: 'group-1', name: 'Service Desk' },
+          channel: { id: channelId, name: 'Triage' },
+        },
+      },
+    });
+    expect(upserted).toBe(true);
+
+    // Channel metadata alone has no items and no TTL -> getTeamsConversationContext returns null.
+    await expect(
+      getTeamsConversationContext({ tenantId: 'tenant-1', conversationId: channelId })
+    ).resolves.toBeNull();
+
+    // Saving ordinal items preserves channelMetadata.
+    const saved = await saveTeamsConversationContext({
+      tenantId: 'tenant-1',
+      conversationId: channelId,
+      items: [{ entityType: 'ticket', id: 'ticket-1', displayId: 'ALGA-100' }],
+    });
+    expect(saved).toBe(true);
+
+    await expect(
+      getTeamsConversationContext({ tenantId: 'tenant-1', conversationId: channelId })
+    ).resolves.toMatchObject({
+      items: [{ entityType: 'ticket', id: 'ticket-1', displayId: 'ALGA-100' }],
+    });
+
+    const refAfterList = await findTeamsConversationReferenceByConversationId({
+      tenantId: 'tenant-1',
+      conversationId: channelId,
+    });
+    expect(refAfterList?.channelMetadata).toEqual({
+      teamId: '19:team-1@thread.tacv2',
+      teamAadGroupId: 'group-1',
+      teamName: 'Service Desk',
+      channelId,
+      channelName: 'Triage',
+    });
+
+    // Re-upserting channel metadata merges cleanly without clobbering existing ordinal items.
+    await upsertTeamsChannelConversationReference({
+      tenantId: 'tenant-1',
+      activity: {
+        serviceUrl: 'https://smba.trafficmanager.net/emea/',
+        conversation: { id: channelId, conversationType: 'channel' },
+        channelData: {
+          tenant: { id: 'aad-tenant-1' },
+          team: { id: '19:team-1@thread.tacv2', name: 'Service Desk' },
+          channel: { id: channelId, name: 'Tier 1 Triage' },
+        },
+      },
+    });
+
+    await expect(
+      getTeamsConversationContext({ tenantId: 'tenant-1', conversationId: channelId })
+    ).resolves.toMatchObject({
+      items: [{ entityType: 'ticket', id: 'ticket-1', displayId: 'ALGA-100' }],
+    });
+
+    const refAfterReinstall = await findTeamsConversationReferenceByConversationId({
+      tenantId: 'tenant-1',
+      conversationId: channelId,
+    });
+    expect(refAfterReinstall?.channelName).toBe('Tier 1 Triage');
+    expect(refAfterReinstall?.teamAadGroupId).toBe('group-1');
   });
 });

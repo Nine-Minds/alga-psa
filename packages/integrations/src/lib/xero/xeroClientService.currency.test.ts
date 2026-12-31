@@ -96,6 +96,22 @@ describe('XeroClientService invoice money scaling', () => {
     expect(usd.LineItems[0]).toMatchObject({ Quantity: 2, UnitAmount: 5.25, LineAmount: 10.5, TaxAmount: 0.84 });
   });
 
+  it('opts into four-decimal prices while retaining integer minor-unit amounts and tax', async () => {
+    const requestMock = vi.spyOn(axios, 'request').mockImplementation(async (config: any) => ({
+      data: { Invoices: config.data.Invoices }
+    }) as any);
+    const client = await XeroClientService.create(TENANT, 'conn-a');
+    const invoice = invoicePayload('USD', { unit: 1399.75, amount: 5599, tax: 560 });
+    invoice.lines[0].quantity = 4;
+    await client.createInvoices([invoice]);
+    const sent = requestMock.mock.calls[0][0] as any;
+    expect(sent.method).toBe('POST');
+    expect(sent.url).toMatch(/\/Invoices\?unitdp=4$/);
+    expect(sent.data.Invoices[0].LineItems[0]).toMatchObject({
+      Quantity: 4, UnitAmount: 13.9975, LineAmount: 55.99, TaxAmount: 5.6
+    });
+  });
+
   it('reads a JPY invoice back in whole-yen minor units and a USD invoice in cents', async () => {
     const xeroInvoice = (currency: string, scale: number) => ({
       InvoiceID: `xero-${currency}`,

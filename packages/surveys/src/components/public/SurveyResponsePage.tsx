@@ -182,7 +182,9 @@ export function SurveyResponsePage({ token, invitation, initialRating }: SurveyR
 
           <div className="space-y-2">
             <label className="text-sm font-medium text-gray-700" htmlFor={`${formInstanceId}-comment`}>
-              {t('response.commentLabel', { defaultValue: 'Additional comments (optional)' })}
+              {/* The template's own prompt, which the fixed label used to bury. */}
+              {invitation.template.commentPrompt?.trim()
+                || t('response.commentLabel', { defaultValue: 'Additional comments (optional)' })}
             </label>
             <TextArea
               id={`${formInstanceId}-comment`}

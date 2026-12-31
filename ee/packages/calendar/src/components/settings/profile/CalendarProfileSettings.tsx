@@ -1,5 +1,6 @@
 'use client';
 
+import { SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import CalendarSharingSettings from '@alga-psa/scheduling/components/schedule/sharing/CalendarSharingSettings';
 import {
   CalendarIntegrationsSettings,
@@ -8,9 +9,9 @@ import {
 
 export default function CalendarProfileSettings({ getMicrosoftAdminConsentUrl }: CalendarIntegrationsSettingsProps = {}) {
   return (
-    <div className="space-y-6">
+    <SettingsSections>
       <CalendarSharingSettings />
       <CalendarIntegrationsSettings getMicrosoftAdminConsentUrl={getMicrosoftAdminConsentUrl} />
-    </div>
+    </SettingsSections>
   );
 }

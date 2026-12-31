@@ -1,5 +1,6 @@
 /**
- * GET /api/labels/templates?labelClass=ticket-work-tag|asset-identity|stock-unit-identity|staging-container|rma-work-tag
+ * GET /api/labels/templates?labelClass=ticket-work-tag|asset-identity|stock-unit-identity|staging-container
+ *                            |rma-work-tag|product-identity
  *
  * Read-only lookup for the print dialog: the templates a tenant can print a label class with and the
  * one that is the default. Session-authenticated in-handler (withAuth), internal users only, and the
@@ -19,6 +20,8 @@ const RBAC_RESOURCE_BY_CLASS: Record<LabelClass, string> = {
   'staging-container': 'project',
   // RMA read access is `warranty:read` OR `inventory:read`: this is the primary grant, the alternate is below.
   'rma-work-tag': 'inventory',
+  // A product label prints from Billing -> Products and from Stock: `service:read` OR `inventory:read`.
+  'product-identity': 'service',
 };
 
 const json = (status: number, body: unknown) =>
@@ -28,7 +31,8 @@ const listTemplates = withAuth(async (user, { tenant }, labelClass: LabelClass) 
   if (user.user_type !== 'internal') return null;
   const allowed =
     (await hasPermission(user, RBAC_RESOURCE_BY_CLASS[labelClass], 'read')) ||
-    (labelClass === 'rma-work-tag' && (await hasPermission(user, 'warranty', 'read')));
+    (labelClass === 'rma-work-tag' && (await hasPermission(user, 'warranty', 'read'))) ||
+    (labelClass === 'product-identity' && (await hasPermission(user, 'inventory', 'read')));
   if (!allowed) return null;
   return listLabelTemplatesForTenant(tenant, labelClass);
 });

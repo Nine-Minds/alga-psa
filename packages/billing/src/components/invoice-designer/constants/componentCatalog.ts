@@ -1,4 +1,5 @@
 import { DesignerComponentType, Size } from '../state/designerStore';
+import { designerLabelFallback } from '../fields/fieldTranslationKey';
 import { DesignerComponentCategory, getComponentSchema } from '../schema/componentSchema';
 
 type CatalogCategory = DesignerComponentCategory;
@@ -17,6 +18,7 @@ const PALETTE_TYPES: ComponentDefinition['type'][] = [
   'container',
   'divider',
   'spacer',
+  'page-break',
   'text',
   'richText',
   'totals',
@@ -40,7 +42,7 @@ export const COMPONENT_CATALOG: ComponentDefinition[] = PALETTE_TYPES.map((type)
   const schema = getComponentSchema(type);
   return {
     type,
-    label: schema.label,
+    label: designerLabelFallback(schema.label),
     description: schema.description,
     category: schema.category,
     defaultSize: schema.defaults.size ?? { width: 160, height: 64 },

@@ -104,7 +104,6 @@ export const getMicrosoftCalendarSetupStatus = withAuth(async (
       tenant,
       provider: 'microsoft',
       secretProvider,
-      hosted: false,
     });
 
     // Bring a consented supplied-app profile up to what the platform app serves

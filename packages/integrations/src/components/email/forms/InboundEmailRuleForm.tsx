@@ -2,16 +2,20 @@
 
 import React, { useEffect, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
-import { Switch } from '@alga-psa/ui/components/Switch';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import {
+  SettingsField,
+  SettingsPart,
+  SettingsRow,
+  SettingsSwitchField,
+} from '@alga-psa/ui/components/SettingsSection';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { CheckCircle, FlaskConical, Plus, Trash2, XCircle } from 'lucide-react';
+import { CheckCircle, Trash2, XCircle } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   addClientNameAliasFromRuleTester,
@@ -21,7 +25,10 @@ import {
   updateInboundEmailRule,
   type InboundEmailRuleRecord,
 } from '../../../actions/email-actions/inboundEmailRulesActions';
-import { getEmailProviders, getInboundTicketDefaults, getTicketFieldOptions } from '@alga-psa/integrations/actions';
+import { getEmailProviders, getInboundTicketDefaults } from '@alga-psa/integrations/actions';
+import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
+import { useClientPickerSearch } from '@alga-psa/ui/context';
+import { useClientNames } from '@alga-psa/ui/hooks/useClientNames';
 import {
   getErrorMessage,
   isActionMessageError,
@@ -110,7 +117,6 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
 
   const [providers, setProviders] = useState<Array<{ id: string; providerName: string; mailbox: string }>>([]);
   const [defaultsOptions, setDefaultsOptions] = useState<Array<{ id: string; display_name: string }>>([]);
-  const [clients, setClients] = useState<Array<{ id: string; name: string }>>([]);
   const [aiAvailability, setAiAvailability] = useState<{ enterprise: boolean; aiAddonActive: boolean }>({
     enterprise: false,
     aiAddonActive: false,
@@ -136,11 +142,10 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
   useEffect(() => {
     const load = async () => {
       try {
-        const [providerData, defaultsData, availability, fieldOptions] = await Promise.all([
+        const [providerData, defaultsData, availability] = await Promise.all([
           getEmailProviders(),
           getInboundTicketDefaults(),
           getInboundEmailRuleAiAvailability(),
-          getTicketFieldOptions(),
         ]);
         if (isReturnedActionError(providerData)) {
           setError(getErrorMessage(providerData));
@@ -162,11 +167,6 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
           setAiAvailability({ enterprise: false, aiAddonActive: false });
           return;
         }
-        if (isReturnedActionError(fieldOptions)) {
-          setError(getErrorMessage(fieldOptions));
-          setAiAvailability({ enterprise: false, aiAddonActive: false });
-          return;
-        }
         setProviders(
           (providerData.providers ?? []).map((p: any) => ({
             id: p.id,
@@ -180,7 +180,6 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
             .map((d: any) => ({ id: d.id, display_name: d.display_name ?? d.short_name ?? d.id }))
         );
         setAiAvailability(availability);
-        setClients(fieldOptions.options?.clients ?? []);
       } catch {
         // Pickers degrade to empty lists; saving still validates server-side.
       }
@@ -334,6 +333,10 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
 
   const testTrace = testEvaluation?.trace?.[0] ?? null;
   const testOutcome = testEvaluation?.outcome ?? null;
+  // The tester names the assigned client from a by-id lookup; the tenant's client list is never loaded.
+  const { searchClients } = useClientPickerSearch();
+  const assignedClientId = testOutcome?.kind === 'assign_client' ? (testOutcome.clientId as string | undefined) ?? null : null;
+  const { clients: assignedClients } = useClientNames(assignedClientId ? [assignedClientId] : [], searchClients);
   const showAliasQuickAdd = Boolean(
     testTrace &&
       testTrace.conditionsMatched &&
@@ -371,7 +374,8 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
       case 'skip':
         return t('inboundRules.tester.outcome.skip', { defaultValue: 'Email skipped — no ticket created' });
       case 'assign_client': {
-        const clientName = clients.find((c) => c.id === outcome.clientId)?.name ?? outcome.clientId;
+        const clientName = assignedClients[outcome.clientId]?.client_name
+          ?? t('inboundRules.tester.outcome.matchedClient', { defaultValue: 'the matched client' });
         return t('inboundRules.tester.outcome.assignClient', {
           defaultValue: 'Ticket assigned to client "{{client}}"',
           client: clientName,
@@ -393,44 +397,42 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={handleSubmit} className="space-y-field">
       {error && (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
-      {/* Name + active */}
-      <div className="flex items-end gap-4">
-        <div className="flex-1">
-          <Label htmlFor="rule-name">{t('inboundRules.form.name', { defaultValue: 'Rule name' })}</Label>
-          <Input
-            id="rule-name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={t('inboundRules.form.namePlaceholder', {
-              defaultValue: 'e.g. Huntress customer routing',
-            })}
-            required
-          />
-        </div>
-        <div className="flex items-center gap-2 pb-2">
-          <Switch id="rule-active" checked={isActive} onCheckedChange={setIsActive} />
-          <Label htmlFor="rule-active">{t('inboundRules.form.active', { defaultValue: 'Active' })}</Label>
-        </div>
-      </div>
+      <SettingsField label={t('inboundRules.form.name', { defaultValue: 'Rule name' })} htmlFor="rule-name">
+        <Input
+          id="rule-name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder={t('inboundRules.form.namePlaceholder', {
+            defaultValue: 'e.g. Huntress customer routing',
+          })}
+          required
+        />
+      </SettingsField>
+
+      <SettingsSwitchField
+        id="rule-active"
+        checked={isActive}
+        onCheckedChange={setIsActive}
+        label={t('inboundRules.form.active', { defaultValue: 'Active' })}
+      />
 
       {/* Mailbox filter */}
-      <div>
-        <Label>{t('inboundRules.form.mailboxes', { defaultValue: 'Apply to mailboxes' })}</Label>
-        <p className="text-xs text-muted-foreground mb-2">
-          {t('inboundRules.form.mailboxesHint', {
-            defaultValue: 'Leave all unchecked to apply this rule to every mailbox.',
-          })}
-        </p>
-        <div className="flex flex-wrap gap-4">
+      <SettingsField
+        label={t('inboundRules.form.mailboxes', { defaultValue: 'Apply to mailboxes' })}
+        help={t('inboundRules.form.mailboxesHint', {
+          defaultValue: 'Leave all unchecked to apply this rule to every mailbox.',
+        })}
+      >
+        <div className="flex flex-wrap gap-field">
           {providers.map((provider) => (
-            <label key={provider.id} className="flex items-center gap-2 text-sm">
+            <label key={provider.id} className="flex items-center gap-toolbar text-sm">
               <Checkbox
                 id={`rule-mailbox-${provider.id}`}
                 checked={providerIds.includes(provider.id)}
@@ -450,14 +452,13 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
             </span>
           )}
         </div>
-      </div>
+      </SettingsField>
 
       {/* Conditions */}
-      <div className="space-y-2">
-        <Label>{t('inboundRules.form.conditions', { defaultValue: 'Conditions (all must match)' })}</Label>
-        {conditions.map((condition, index) => (
-          <div key={index} className="flex items-center gap-2">
-            <div className="w-44">
+      <SettingsField label={t('inboundRules.form.conditions', { defaultValue: 'Conditions (all must match)' })}>
+        <div className="space-y-head">
+          {conditions.map((condition, index) => (
+            <SettingsRow key={index}>
               <CustomSelect
                 id={`rule-condition-field-${index}`}
                 options={fieldOptionsList}
@@ -468,8 +469,6 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
                   )
                 }
               />
-            </div>
-            <div className="w-40">
               <CustomSelect
                 id={`rule-condition-operator-${index}`}
                 options={operatorOptionsList}
@@ -480,450 +479,435 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
                   )
                 }
               />
-            </div>
-            <Input
-              id={`rule-condition-value-${index}`}
-              className="flex-1"
-              value={condition.value}
-              placeholder={
-                condition.operator === 'matches_regex'
-                  ? t('inboundRules.form.regexPlaceholder', { defaultValue: 'Regular expression' })
-                  : t('inboundRules.form.valuePlaceholder', { defaultValue: 'Value' })
-              }
-              onChange={(e) =>
-                setConditions((prev) =>
-                  prev.map((c, i) => (i === index ? { ...c, value: e.target.value } : c))
-                )
-              }
-              required
-            />
-            <Button
-              id={`rule-condition-remove-${index}`}
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={conditions.length === 1}
-              onClick={() => setConditions((prev) => prev.filter((_, i) => i !== index))}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          </div>
-        ))}
-        <Button
-          id="rule-add-condition"
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => setConditions((prev) => [...prev, { ...DEFAULT_CONDITION }])}
-        >
-          <Plus className="h-4 w-4 mr-1" />
-          {t('inboundRules.form.addCondition', { defaultValue: 'Add condition' })}
-        </Button>
-      </div>
-
-      {/* Action */}
-      <div className="space-y-3">
-        <div className="w-80">
-          <CustomSelect
-            id="rule-action-type"
-            label={t('inboundRules.form.action', { defaultValue: 'Action' })}
-            options={actionOptionsList}
-            value={actionType}
-            onValueChange={(value) => setActionType(value as ActionType)}
+              <Input
+                id={`rule-condition-value-${index}`}
+                containerClassName="min-w-0 flex-[1_1_12rem]"
+                value={condition.value}
+                placeholder={
+                  condition.operator === 'matches_regex'
+                    ? t('inboundRules.form.regexPlaceholder', { defaultValue: 'Regular expression' })
+                    : t('inboundRules.form.valuePlaceholder', { defaultValue: 'Value' })
+                }
+                onChange={(e) =>
+                  setConditions((prev) =>
+                    prev.map((c, i) => (i === index ? { ...c, value: e.target.value } : c))
+                  )
+                }
+                required
+              />
+              <Button
+                id={`rule-condition-remove-${index}`}
+                type="button"
+                variant="ghost"
+                className="h-control w-control p-0"
+                disabled={conditions.length === 1}
+                onClick={() => setConditions((prev) => prev.filter((_, i) => i !== index))}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </SettingsRow>
+          ))}
+          <CreateButton
+            id="rule-add-condition"
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setConditions((prev) => [...prev, { ...DEFAULT_CONDITION }])}
+            label={t('inboundRules.form.addCondition', { defaultValue: 'Add condition' })}
           />
         </div>
-        {!aiEnabled && (
-          <p className="text-xs text-muted-foreground">
-            {t('inboundRules.form.aiUpsell', {
-              defaultValue:
-                'Classify with AI is available with the Enterprise AI Assistant add-on — emails are classified by intent with no patterns to maintain.',
-            })}
-          </p>
-        )}
+      </SettingsField>
 
-        {actionType === 'extract_assign_client' && (
-          <div className="space-y-3 rounded-md border border-[rgb(var(--color-border-200))] p-4">
-            <div className="flex gap-4">
-              <div className="w-44">
-                <CustomSelect
-                  id="rule-extraction-source"
-                  label={t('inboundRules.form.extractFrom', { defaultValue: 'Extract from' })}
-                  options={[
-                    { value: 'subject', label: t('inboundRules.fields.subject', { defaultValue: 'Subject' }) },
-                    { value: 'body_text', label: t('inboundRules.fields.bodyText', { defaultValue: 'Body text' }) },
-                  ]}
-                  value={extractionSource}
-                  onValueChange={(value) => setExtractionSource(value as 'subject' | 'body_text')}
-                />
-              </div>
-              <div className="w-64">
-                <CustomSelect
-                  id="rule-extraction-type"
-                  label={t('inboundRules.form.extractionTemplate', { defaultValue: 'Extraction' })}
-                  options={extractionTypeOptions}
-                  value={extractionType}
-                  onValueChange={(value) => setExtractionType(value as ExtractionType)}
-                />
-              </div>
-              {extractionType !== 'regex' && (
-                <div className="w-40">
-                  <CustomSelect
-                    id="rule-extraction-occurrence"
-                    label={t('inboundRules.form.occurrence', { defaultValue: 'Occurrence' })}
-                    options={[
-                      { value: 'first', label: t('inboundRules.form.first', { defaultValue: 'First' }) },
-                      { value: 'last', label: t('inboundRules.form.last', { defaultValue: 'Last' }) },
-                    ]}
-                    value={extractionOccurrence}
-                    onValueChange={(value) => setExtractionOccurrence(value as 'first' | 'last')}
-                  />
-                </div>
-              )}
-            </div>
+      {/* Action */}
+      <SettingsField
+        help={aiEnabled ? undefined : t('inboundRules.form.aiUpsell', {
+          defaultValue:
+            'Classify with AI is available with the Enterprise AI Assistant add-on — emails are classified by intent with no patterns to maintain.',
+        })}
+      >
+        <CustomSelect
+          id="rule-action-type"
+          containerClassName="mb-0"
+          label={t('inboundRules.form.action', { defaultValue: 'Action' })}
+          options={actionOptionsList}
+          value={actionType}
+          onValueChange={(value) => setActionType(value as ActionType)}
+        />
+      </SettingsField>
 
-            {extractionType === 'between' && (
-              <div className="flex gap-4">
-                <div className="w-40">
-                  <Label htmlFor="rule-extraction-start">
-                    {t('inboundRules.form.startDelimiter', { defaultValue: 'Start delimiter' })}
-                  </Label>
-                  <Input
-                    id="rule-extraction-start"
-                    value={extractionStart}
-                    onChange={(e) => setExtractionStart(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="w-40">
-                  <Label htmlFor="rule-extraction-end">
-                    {t('inboundRules.form.endDelimiter', { defaultValue: 'End delimiter' })}
-                  </Label>
-                  <Input
-                    id="rule-extraction-end"
-                    value={extractionEnd}
-                    onChange={(e) => setExtractionEnd(e.target.value)}
-                    required
-                  />
-                </div>
-              </div>
-            )}
-            {(extractionType === 'after' || extractionType === 'before') && (
-              <div className="w-80">
-                <Label htmlFor="rule-extraction-marker">
-                  {t('inboundRules.form.marker', { defaultValue: 'Marker text' })}
-                </Label>
-                <Input
-                  id="rule-extraction-marker"
-                  value={extractionMarker}
-                  onChange={(e) => setExtractionMarker(e.target.value)}
-                  placeholder={t('inboundRules.form.markerPlaceholder', { defaultValue: "e.g. Customer:" })}
-                  required
-                />
-              </div>
-            )}
-            {extractionType === 'regex' && (
-              <div>
-                <Label htmlFor="rule-extraction-pattern">
-                  {t('inboundRules.form.pattern', { defaultValue: 'Pattern (capture group 1 is the value to match)' })}
-                </Label>
-                <Input
-                  id="rule-extraction-pattern"
-                  value={extractionPattern}
-                  onChange={(e) => setExtractionPattern(e.target.value)}
-                  placeholder="Alert \(([^)]+)\)"
-                  required
-                />
-              </div>
-            )}
-            <div>
-              <Label>{t('inboundRules.form.matchTargets', { defaultValue: 'Match extracted value against' })}</Label>
-              <div className="mt-2 flex flex-wrap gap-4">
-                {([
-                  ['client_name', t('inboundRules.form.matchClientName', { defaultValue: 'Client name or alias' })],
-                  ['contact_email', t('inboundRules.form.matchContactEmail', { defaultValue: 'Contact email' })],
-                  ['asset_name', t('inboundRules.form.matchAssetName', { defaultValue: 'Device (asset) name' })],
-                ] as Array<[MatchTarget, string]>).map(([target, label]) => (
-                  <label key={target} className="flex items-center gap-2 text-sm">
-                    <Checkbox id={`rule-match-${target}`} checked={matchTargets.includes(target)} onChange={(event) => {
-                      const checked = (event.target as HTMLInputElement).checked;
-                      setMatchTargets((current) => checked
-                        ? [...current, target]
-                        : current.length > 1 ? current.filter((item) => item !== target) : current);
-                    }} />
-                    {label}
-                  </label>
-                ))}
-              </div>
-              <p className="mt-2 text-xs text-muted-foreground">
-                {t('inboundRules.form.matchHint', { defaultValue: 'The extracted value is checked against the selected targets. Contact email matching accepts an address in display-name format.' })}
-              </p>
-            </div>
-          </div>
-        )}
-
-        {actionType === 'set_destination' && (
-          <div className="w-80">
+      {actionType === 'extract_assign_client' && (
+        <div className="space-y-field rounded-md border border-border p-tile">
+          <SettingsRow>
             <CustomSelect
-              id="rule-destination"
-              label={t('inboundRules.form.destination', { defaultValue: 'Destination (ticket defaults)' })}
-              options={defaultsSelectOptions}
-              value={destinationDefaultsId || null}
-              onValueChange={setDestinationDefaultsId}
-              placeholder={t('inboundRules.form.destinationPlaceholder', { defaultValue: 'Select a defaults set' })}
-              required
-            />
-          </div>
-        )}
-
-        {actionType === 'ai_classify' && (
-          <div className="space-y-3 rounded-md border border-[rgb(var(--color-border-200))] p-4">
-            <div>
-              <Label htmlFor="rule-ai-instruction">
-                {t('inboundRules.form.aiInstruction', { defaultValue: 'Instruction' })}
-              </Label>
-              <TextArea
-                id="rule-ai-instruction"
-                value={aiInstruction}
-                onChange={(e) => setAiInstruction(e.target.value)}
-                placeholder={t('inboundRules.form.aiInstructionPlaceholder', {
-                  defaultValue: 'e.g. Determine which customer this monitoring alert is about.',
-                })}
-                required
-              />
-            </div>
-            <div className="flex gap-6">
-              <label className="flex items-center gap-2 text-sm">
-                <Checkbox
-                  id="rule-ai-allow-skip"
-                  checked={aiAllowSkip}
-                  onChange={(event) => setAiAllowSkip((event.target as HTMLInputElement).checked)}
-                />
-                {t('inboundRules.form.aiAllowSkip', { defaultValue: 'May skip emails' })}
-              </label>
-              <label className="flex items-center gap-2 text-sm">
-                <Checkbox
-                  id="rule-ai-allow-assign"
-                  checked={aiAllowAssign}
-                  onChange={(event) => setAiAllowAssign((event.target as HTMLInputElement).checked)}
-                />
-                {t('inboundRules.form.aiAllowAssign', { defaultValue: 'May assign clients' })}
-              </label>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Non-match behavior */}
-      {showNoMatchControls && (
-        <div className="flex gap-4">
-          <div className="w-80">
-            <CustomSelect
-              id="rule-on-no-match"
-              label={t('inboundRules.form.onNoMatch', { defaultValue: 'If no client matches' })}
+              id="rule-extraction-source"
+              label={t('inboundRules.form.extractFrom', { defaultValue: 'Extract from' })}
               options={[
-                {
-                  value: 'proceed',
-                  label: t('inboundRules.form.noMatchProceed', {
-                    defaultValue: 'Continue with later rules / normal processing',
-                  }),
-                },
-                {
-                  value: 'fallback_destination',
-                  label: t('inboundRules.form.noMatchFallback', {
-                    defaultValue: 'Route to a fallback destination',
-                  }),
-                },
-                {
-                  value: 'skip',
-                  label: t('inboundRules.form.noMatchSkip', { defaultValue: 'Skip the email' }),
-                },
+                { value: 'subject', label: t('inboundRules.fields.subject', { defaultValue: 'Subject' }) },
+                { value: 'body_text', label: t('inboundRules.fields.bodyText', { defaultValue: 'Body text' }) },
               ]}
-              value={onNoMatch}
-              onValueChange={(value) => setOnNoMatch(value as OnNoMatch)}
+              value={extractionSource}
+              onValueChange={(value) => setExtractionSource(value as 'subject' | 'body_text')}
             />
-          </div>
-          {onNoMatch === 'fallback_destination' && (
-            <div className="w-80">
+            <CustomSelect
+              id="rule-extraction-type"
+              label={t('inboundRules.form.extractionTemplate', { defaultValue: 'Extraction' })}
+              options={extractionTypeOptions}
+              value={extractionType}
+              onValueChange={(value) => setExtractionType(value as ExtractionType)}
+            />
+            {extractionType !== 'regex' && (
               <CustomSelect
-                id="rule-fallback-destination"
-                label={t('inboundRules.form.fallbackDestination', { defaultValue: 'Fallback destination' })}
-                options={defaultsSelectOptions}
-                value={fallbackDefaultsId || null}
-                onValueChange={setFallbackDefaultsId}
-                placeholder={t('inboundRules.form.destinationPlaceholder', {
-                  defaultValue: 'Select a defaults set',
-                })}
-                required
+                id="rule-extraction-occurrence"
+                label={t('inboundRules.form.occurrence', { defaultValue: 'Occurrence' })}
+                options={[
+                  { value: 'first', label: t('inboundRules.form.first', { defaultValue: 'First' }) },
+                  { value: 'last', label: t('inboundRules.form.last', { defaultValue: 'Last' }) },
+                ]}
+                value={extractionOccurrence}
+                onValueChange={(value) => setExtractionOccurrence(value as 'first' | 'last')}
               />
+            )}
+          </SettingsRow>
+
+          {extractionType === 'between' && (
+            <div className="grid grid-cols-1 gap-field sm:grid-cols-2">
+              <SettingsField
+                label={t('inboundRules.form.startDelimiter', { defaultValue: 'Start delimiter' })}
+                htmlFor="rule-extraction-start"
+              >
+                <Input
+                  id="rule-extraction-start"
+                  value={extractionStart}
+                  onChange={(e) => setExtractionStart(e.target.value)}
+                  required
+                />
+              </SettingsField>
+              <SettingsField
+                label={t('inboundRules.form.endDelimiter', { defaultValue: 'End delimiter' })}
+                htmlFor="rule-extraction-end"
+              >
+                <Input
+                  id="rule-extraction-end"
+                  value={extractionEnd}
+                  onChange={(e) => setExtractionEnd(e.target.value)}
+                  required
+                />
+              </SettingsField>
             </div>
           )}
+          {(extractionType === 'after' || extractionType === 'before') && (
+            <SettingsField
+              label={t('inboundRules.form.marker', { defaultValue: 'Marker text' })}
+              htmlFor="rule-extraction-marker"
+            >
+              <Input
+                id="rule-extraction-marker"
+                value={extractionMarker}
+                onChange={(e) => setExtractionMarker(e.target.value)}
+                placeholder={t('inboundRules.form.markerPlaceholder', { defaultValue: "e.g. Customer:" })}
+                required
+              />
+            </SettingsField>
+          )}
+          {extractionType === 'regex' && (
+            <SettingsField
+              label={t('inboundRules.form.pattern', { defaultValue: 'Pattern (capture group 1 is the client name)' })}
+              htmlFor="rule-extraction-pattern"
+            >
+              <Input
+                id="rule-extraction-pattern"
+                value={extractionPattern}
+                onChange={(e) => setExtractionPattern(e.target.value)}
+                placeholder="Alert \(([^)]+)\)"
+                required
+              />
+            </SettingsField>
+          )}
+          <SettingsField
+            label={t('inboundRules.form.matchTargets', { defaultValue: 'Match extracted value against' })}
+            help={t('inboundRules.form.matchHint', { defaultValue: 'The extracted value is checked against the selected targets. Contact email matching accepts an address in display-name format.' })}
+          >
+            <div className="flex flex-wrap gap-field">
+              {([
+                ['client_name', t('inboundRules.form.matchClientName', { defaultValue: 'Client name or alias' })],
+                ['contact_email', t('inboundRules.form.matchContactEmail', { defaultValue: 'Contact email' })],
+                ['asset_name', t('inboundRules.form.matchAssetName', { defaultValue: 'Device (asset) name' })],
+              ] as Array<[MatchTarget, string]>).map(([target, label]) => (
+                <label key={target} className="flex items-center gap-toolbar text-sm">
+                  <Checkbox id={`rule-match-${target}`} checked={matchTargets.includes(target)} onChange={(event) => {
+                    const checked = (event.target as HTMLInputElement).checked;
+                    setMatchTargets((current) => checked
+                      ? [...current, target]
+                      : current.length > 1 ? current.filter((item) => item !== target) : current);
+                  }} />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </SettingsField>
         </div>
       )}
 
-      {/* Live tester */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <FlaskConical className="h-4 w-4" />
-            {t('inboundRules.tester.title', { defaultValue: 'Test this rule' })}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label htmlFor="rule-test-from">{t('inboundRules.tester.from', { defaultValue: 'From' })}</Label>
-              <Input
-                id="rule-test-from"
-                value={sampleFrom}
-                onChange={(e) => setSampleFrom(e.target.value)}
-                placeholder="alerts@huntress.com"
-              />
-            </div>
-            <div>
-              <Label htmlFor="rule-test-to">{t('inboundRules.tester.to', { defaultValue: 'To' })}</Label>
-              <Input
-                id="rule-test-to"
-                value={sampleTo}
-                onChange={(e) => setSampleTo(e.target.value)}
-                placeholder="support@yourmsp.com"
-              />
-            </div>
-          </div>
-          <div>
-            <Label htmlFor="rule-test-subject">
-              {t('inboundRules.tester.subject', { defaultValue: 'Subject' })}
-            </Label>
-            <Input
-              id="rule-test-subject"
-              value={sampleSubject}
-              onChange={(e) => setSampleSubject(e.target.value)}
-              placeholder="Critical Alert (Acme Corp) - EDR detection"
-            />
-          </div>
-          <div>
-            <Label htmlFor="rule-test-body">{t('inboundRules.tester.body', { defaultValue: 'Body text' })}</Label>
+      {actionType === 'set_destination' && (
+        <CustomSelect
+          id="rule-destination"
+          containerClassName="mb-0"
+          label={t('inboundRules.form.destination', { defaultValue: 'Destination (ticket defaults)' })}
+          options={defaultsSelectOptions}
+          value={destinationDefaultsId || null}
+          onValueChange={setDestinationDefaultsId}
+          placeholder={t('inboundRules.form.destinationPlaceholder', { defaultValue: 'Select a defaults set' })}
+          required
+        />
+      )}
+
+      {actionType === 'ai_classify' && (
+        <div className="space-y-field rounded-md border border-border p-tile">
+          <SettingsField
+            label={t('inboundRules.form.aiInstruction', { defaultValue: 'Instruction' })}
+            htmlFor="rule-ai-instruction"
+          >
             <TextArea
-              id="rule-test-body"
-              value={sampleBody}
-              onChange={(e) => setSampleBody(e.target.value)}
+              id="rule-ai-instruction"
+              value={aiInstruction}
+              onChange={(e) => setAiInstruction(e.target.value)}
+              placeholder={t('inboundRules.form.aiInstructionPlaceholder', {
+                defaultValue: 'e.g. Determine which customer this monitoring alert is about.',
+              })}
+              required
+              wrapperClassName="mb-0"
             />
+          </SettingsField>
+          <div className="flex flex-wrap gap-field">
+            <label className="flex items-center gap-toolbar text-sm">
+              <Checkbox
+                id="rule-ai-allow-skip"
+                checked={aiAllowSkip}
+                onChange={(event) => setAiAllowSkip((event.target as HTMLInputElement).checked)}
+              />
+              {t('inboundRules.form.aiAllowSkip', { defaultValue: 'May skip emails' })}
+            </label>
+            <label className="flex items-center gap-toolbar text-sm">
+              <Checkbox
+                id="rule-ai-allow-assign"
+                checked={aiAllowAssign}
+                onChange={(event) => setAiAllowAssign((event.target as HTMLInputElement).checked)}
+              />
+              {t('inboundRules.form.aiAllowAssign', { defaultValue: 'May assign clients' })}
+            </label>
           </div>
-          <Button id="rule-test-run" type="button" variant="outline" onClick={handleTest} disabled={testing}>
-            {testing
-              ? t('inboundRules.tester.running', { defaultValue: 'Testing…' })
-              : t('inboundRules.tester.run', { defaultValue: 'Run test' })}
-          </Button>
+        </div>
+      )}
 
-          {testError && (
-            <Alert variant="destructive">
-              <AlertDescription>{testError}</AlertDescription>
-            </Alert>
+      {/* Non-match behavior */}
+      {showNoMatchControls && (
+        <>
+          <CustomSelect
+            containerClassName="mb-0"
+            id="rule-on-no-match"
+            label={t('inboundRules.form.onNoMatch', { defaultValue: 'If no client matches' })}
+            options={[
+              {
+                value: 'proceed',
+                label: t('inboundRules.form.noMatchProceed', {
+                  defaultValue: 'Continue with later rules / normal processing',
+                }),
+              },
+              {
+                value: 'fallback_destination',
+                label: t('inboundRules.form.noMatchFallback', {
+                  defaultValue: 'Route to a fallback destination',
+                }),
+              },
+              {
+                value: 'skip',
+                label: t('inboundRules.form.noMatchSkip', { defaultValue: 'Skip the email' }),
+              },
+            ]}
+            value={onNoMatch}
+            onValueChange={(value) => setOnNoMatch(value as OnNoMatch)}
+          />
+          {onNoMatch === 'fallback_destination' && (
+            <CustomSelect
+              containerClassName="mb-0"
+              id="rule-fallback-destination"
+              label={t('inboundRules.form.fallbackDestination', { defaultValue: 'Fallback destination' })}
+              options={defaultsSelectOptions}
+              value={fallbackDefaultsId || null}
+              onValueChange={setFallbackDefaultsId}
+              placeholder={t('inboundRules.form.destinationPlaceholder', {
+                defaultValue: 'Select a defaults set',
+              })}
+              required
+            />
           )}
+        </>
+      )}
 
-          {testTrace && (
-            <div className="space-y-2 text-sm">
-              <div className="space-y-1">
-                {(testTrace.conditionResults ?? []).map((result: any, index: number) => (
-                  <div key={index} className="flex items-center gap-2">
-                    {result.passed ? (
-                      <CheckCircle className="h-4 w-4 text-green-600" />
-                    ) : (
-                      <XCircle className="h-4 w-4 text-red-600" />
-                    )}
-                    <span>
-                      {result.condition.field} {result.condition.operator.replace('_', ' ')} "
-                      {result.condition.value}"
-                    </span>
-                  </div>
-                ))}
-              </div>
-              {testTrace.conditionsMatched && typeof testTrace.extractedValue === 'string' && (
-                <div>
-                  {t('inboundRules.tester.extracted', { defaultValue: 'Extracted value:' })}{' '}
-                  <Badge variant="secondary">{testTrace.extractedValue || '—'}</Badge>{' '}
-                  {testTrace.clientMatch ? (
-                    <Badge variant="default">
-                      {t('inboundRules.tester.clientMatched', {
-                        defaultValue: 'Matched client via {{source}}',
-                        source:
-                          testTrace.clientMatch.matchedBy === 'alias'
-                            ? t('inboundRules.tester.alias', { defaultValue: 'alias' })
-                            : testTrace.clientMatch.matchedBy === 'contact_email'
-                              ? t('inboundRules.tester.contactEmail', { defaultValue: 'contact email' })
-                              : testTrace.clientMatch.matchedBy === 'asset_name'
-                                ? t('inboundRules.tester.deviceName', { defaultValue: 'device name' })
-                                : t('inboundRules.tester.clientName', { defaultValue: 'client name' }),
-                      })}
-                    </Badge>
+      {/* Live tester */}
+      <SettingsPart title={t('inboundRules.tester.title', { defaultValue: 'Test this rule' })}>
+        <div className="grid grid-cols-1 gap-field sm:grid-cols-2">
+          <SettingsField
+            label={t('inboundRules.tester.from', { defaultValue: 'From' })}
+            htmlFor="rule-test-from"
+          >
+            <Input
+              id="rule-test-from"
+              value={sampleFrom}
+              onChange={(e) => setSampleFrom(e.target.value)}
+              placeholder="alerts@huntress.com"
+            />
+          </SettingsField>
+          <SettingsField
+            label={t('inboundRules.tester.to', { defaultValue: 'To' })}
+            htmlFor="rule-test-to"
+          >
+            <Input
+              id="rule-test-to"
+              value={sampleTo}
+              onChange={(e) => setSampleTo(e.target.value)}
+              placeholder="support@yourmsp.com"
+            />
+          </SettingsField>
+        </div>
+        <SettingsField
+          label={t('inboundRules.tester.subject', { defaultValue: 'Subject' })}
+          htmlFor="rule-test-subject"
+        >
+          <Input
+            id="rule-test-subject"
+            value={sampleSubject}
+            onChange={(e) => setSampleSubject(e.target.value)}
+            placeholder={t('inboundRules.tester.subjectPlaceholder', { defaultValue: 'Critical alert (Acme Corp) - EDR detection' })}
+          />
+        </SettingsField>
+        <SettingsField
+          label={t('inboundRules.tester.body', { defaultValue: 'Body text' })}
+          htmlFor="rule-test-body"
+        >
+          <TextArea
+            id="rule-test-body"
+            value={sampleBody}
+            onChange={(e) => setSampleBody(e.target.value)}
+            wrapperClassName="mb-0"
+          />
+        </SettingsField>
+        <Button id="rule-test-run" type="button" variant="outline" onClick={handleTest} disabled={testing}>
+          {testing
+            ? t('inboundRules.tester.running', { defaultValue: 'Testing…' })
+            : t('inboundRules.tester.run', { defaultValue: 'Run test' })}
+        </Button>
+
+        {testError && (
+          <Alert variant="destructive">
+            <AlertDescription>{testError}</AlertDescription>
+          </Alert>
+        )}
+
+        {testTrace && (
+          <div className="space-y-head text-sm">
+            <div className="space-y-fact">
+              {(testTrace.conditionResults ?? []).map((result: any, index: number) => (
+                <div key={index} className="flex items-center gap-toolbar">
+                  {result.passed ? (
+                    <CheckCircle className="h-4 w-4 text-green-600" />
                   ) : (
-                    <Badge variant="secondary">
-                      {t('inboundRules.tester.noClient', { defaultValue: 'No client matched' })}
-                    </Badge>
+                    <XCircle className="h-4 w-4 text-red-600" />
                   )}
+                  <span>
+                    {result.condition.field} {result.condition.operator.replace('_', ' ')} "
+                    {result.condition.value}"
+                  </span>
                 </div>
-              )}
-              {(testTrace.clientMatchAmbiguity ?? []).map((item: any, index: number) => (
-                <Alert key={`${item.target}-${index}`}>
-                  <AlertDescription>{t('inboundRules.tester.ambiguous', {
-                    defaultValue: '{{target}} matches at {{count}} clients — not assigned',
-                    target: item.target === 'asset_name'
-                      ? t('inboundRules.tester.deviceName', { defaultValue: 'Device name' })
-                      : t('inboundRules.tester.contactEmail', { defaultValue: 'Contact email' }),
-                    count: item.clientCount,
-                  })}</AlertDescription>
-                </Alert>
               ))}
-              <p className="font-medium">{describeOutcome(testOutcome)}</p>
-
-              {showAliasQuickAdd && (
-                <div className="flex items-end gap-3 rounded-md border border-[rgb(var(--color-border-200))] p-3">
-                  <div className="w-72">
-                    <CustomSelect
-                      id="rule-test-alias-client"
-                      label={t('inboundRules.tester.aliasLabel', {
-                        defaultValue: 'Add "{{value}}" as an alias of',
-                        value: testTrace.extractedValue,
-                      })}
-                      options={clients.map((c) => ({ value: c.id, label: c.name }))}
-                      value={aliasClientId || null}
-                      onValueChange={setAliasClientId}
-                      placeholder={t('inboundRules.tester.aliasClientPlaceholder', {
-                        defaultValue: 'Select a client',
-                      })}
-                    />
-                  </div>
-                  <Button
-                    id="rule-test-alias-add"
-                    type="button"
-                    variant="outline"
-                    disabled={!aliasClientId || aliasSaving}
-                    onClick={handleAliasQuickAdd}
-                  >
-                    {aliasSaving
-                      ? t('inboundRules.tester.aliasAdding', { defaultValue: 'Adding…' })
-                      : t('inboundRules.tester.aliasAdd', { defaultValue: 'Add alias' })}
-                  </Button>
-                </div>
-              )}
-              {aliasNotice && <p className="text-xs text-muted-foreground">{aliasNotice}</p>}
             </div>
-          )}
-        </CardContent>
-      </Card>
+            {testTrace.conditionsMatched && typeof testTrace.extractedValue === 'string' && (
+              <div>
+                {t('inboundRules.tester.extracted', { defaultValue: 'Extracted value:' })}{' '}
+                <Badge variant="secondary">{testTrace.extractedValue || '—'}</Badge>{' '}
+                {testTrace.clientMatch ? (
+                  <Badge variant="default">
+                    {t('inboundRules.tester.clientMatched', {
+                      defaultValue: 'Matched client via {{source}}',
+                      source:
+                        testTrace.clientMatch.matchedBy === 'alias'
+                          ? t('inboundRules.tester.alias', { defaultValue: 'alias' })
+                          : testTrace.clientMatch.matchedBy === 'contact_email'
+                            ? t('inboundRules.tester.contactEmail', { defaultValue: 'Contact email' })
+                            : testTrace.clientMatch.matchedBy === 'asset_name'
+                              ? t('inboundRules.tester.deviceName', { defaultValue: 'device name' })
+                              : t('inboundRules.tester.clientName', { defaultValue: 'client name' }),
+                    })}
+                  </Badge>
+                ) : (
+                  <Badge variant="secondary">
+                    {t('inboundRules.tester.noClient', { defaultValue: 'No client matched' })}
+                  </Badge>
+                )}
+              </div>
+            )}
+            {(testTrace.clientMatchAmbiguity ?? []).map((item: any, index: number) => (
+              <Alert key={`${item.target}-${index}`}>
+                <AlertDescription>{t('inboundRules.tester.ambiguous', {
+                  defaultValue: '{{target}} matches at {{count}} clients — not assigned',
+                  target: item.target === 'asset_name'
+                    ? t('inboundRules.tester.deviceName', { defaultValue: 'device name' })
+                    : t('inboundRules.tester.contactEmail', { defaultValue: 'Contact email' }),
+                  count: item.clientCount,
+                })}</AlertDescription>
+              </Alert>
+            ))}
+            <p className="font-medium">{describeOutcome(testOutcome)}</p>
+
+            {showAliasQuickAdd && (
+              <SettingsRow className="rounded-md border border-border p-tile">
+                <SettingsField
+                  label={t('inboundRules.tester.aliasLabel', {
+                    defaultValue: 'Add "{{value}}" as an alias of',
+                    value: testTrace.extractedValue,
+                  })}
+                  htmlFor="rule-test-alias-client-trigger"
+                >
+                  <ClientPicker
+                    id="rule-test-alias-client"
+                    selectedClientId={aliasClientId || null}
+                    onSelect={(clientId) => setAliasClientId(clientId ?? '')}
+                    placeholder={t('inboundRules.tester.aliasClientPlaceholder', {
+                      defaultValue: 'Select a client',
+                    })}
+                  />
+                </SettingsField>
+                <Button
+                  id="rule-test-alias-add"
+                  type="button"
+                  variant="outline"
+                  disabled={!aliasClientId || aliasSaving}
+                  onClick={handleAliasQuickAdd}
+                >
+                  {aliasSaving
+                    ? t('inboundRules.tester.aliasAdding', { defaultValue: 'Adding…' })
+                    : t('inboundRules.tester.aliasAdd', { defaultValue: 'Add alias' })}
+                </Button>
+              </SettingsRow>
+            )}
+            {aliasNotice && <p className="text-muted-foreground">{aliasNotice}</p>}
+          </div>
+        )}
+      </SettingsPart>
 
       {/* Save / cancel */}
-      <div className="flex justify-end gap-2">
+      <SettingsRow className="border-t border-border pt-field">
         <Button id="rule-cancel" type="button" variant="outline" onClick={onCancel} disabled={saving}>
           {t('inboundRules.form.cancel', { defaultValue: 'Cancel' })}
         </Button>
         <Button id="rule-save" type="submit" disabled={saving}>
           {saving
-            ? t('inboundRules.form.saving', { defaultValue: 'Saving…' })
+            ? t('common:actions.saving')
             : rule
               ? t('inboundRules.form.update', { defaultValue: 'Update rule' })
               : t('inboundRules.form.create', { defaultValue: 'Create rule' })}
         </Button>
-      </div>
+      </SettingsRow>
     </form>
   );
 }

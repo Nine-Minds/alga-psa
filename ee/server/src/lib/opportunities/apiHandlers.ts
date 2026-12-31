@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import type { NextRequest } from 'next/server';
-import { createTenantKnex, runWithTenant, withTransaction } from '@alga-psa/db';
+import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import { TIER_FEATURES } from '@alga-psa/types';
 import type { OpportunityPeriod } from '@alga-psa/types';
 import { assertTenantTierAccess } from 'server/src/lib/tier-gating/assertTierAccess';
 import { ApiBaseController } from 'server/src/lib/api/controllers/ApiBaseController';
+import { runWithApiContext } from 'server/src/lib/api/middleware/apiWriteOrigin';
 import { OpportunityService } from 'server/src/lib/api/services/OpportunityService';
 import {
   createSuccessResponse,
@@ -80,7 +81,7 @@ class OpportunityManagementApiController extends ApiBaseController {
   ): Promise<Response> {
     try {
       const apiRequest = await this.authenticate(request as NextRequest);
-      return await runWithTenant(apiRequest.context.tenant, async () => {
+      return await runWithApiContext(apiRequest.context, async () => {
         const permission = operation === 'qbr-create'
           ? 'create'
           : operation === 'commitment-delete'

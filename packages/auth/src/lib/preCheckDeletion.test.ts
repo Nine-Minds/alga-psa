@@ -10,7 +10,7 @@ const gateFixtures = vi.hoisted(() => ({ ticket: null as any, bundleRules: [] as
 const resolveBundleRulesMock = vi.hoisted(() => vi.fn(async () => gateFixtures.bundleRules));
 const getVisibilityMock = vi.hoisted(() => vi.fn(async () => ({
   effectiveTicketScope: 'contact', ticketScope: 'contact', contactId: 'contact-1', clientId: 'client-1',
-  visibleBoardIds: ['board-1'], isClientAdmin: false, visibilityGroupId: null,
+  visibleBoardIds: ['board-1'], isClientAdmin: false, visibilityGroupIds: [],
 })));
 const clientPrincipal = {
   user_id: 'client-u', tenant: 't1', user_type: 'client', contact_id: 'contact-1', clientId: 'client-1',
@@ -132,6 +132,20 @@ describe('preCheckDeletion permission mapping', () => {
     const [, resource, action] = hasPermissionMock.mock.calls[0];
     expect(resource).toBe('settings');
     expect(action).toBe('delete');
+  });
+
+  it('checks service:delete (not service_request_definition:delete) for service_request_definition and denies without it', async () => {
+    getDeletionConfigMock.mockReturnValue({ entityType: 'service_request_definition', dependencies: [] });
+    hasPermissionMock.mockResolvedValueOnce(false);
+
+    const result = await preCheckDeletion('service_request_definition', 'def-1');
+
+    const [, resource, action] = hasPermissionMock.mock.calls[0];
+    expect(resource).toBe('service');
+    expect(action).toBe('delete');
+    expect(result.canDelete).toBe(false);
+    expect(result.code).toBe('PERMISSION_DENIED');
+    expect(validateDeletionMock).not.toHaveBeenCalled();
   });
 
   it('checks billing:delete (not quote:delete) when validating quote deletion', async () => {

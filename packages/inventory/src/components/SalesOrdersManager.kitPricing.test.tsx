@@ -3,6 +3,8 @@
 import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ClientPickerSearchProvider } from '@alga-psa/ui/context';
+import { listSalesOrders } from '../actions';
 import { SalesOrdersManager } from './SalesOrdersManager';
 
 const createSalesOrder = vi.fn(async (_input: any) => ({ so_id: 'so-1', lines: [] }));
@@ -17,7 +19,7 @@ vi.mock('../actions', () => ({
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
-  useSearchParams: () => ({ get: (key: string) => navigationState.params[key] ?? null }),
+  useSearchParams: () => new URLSearchParams(navigationState.params),
 }));
 
 vi.mock('react-hot-toast', () => ({
@@ -25,10 +27,14 @@ vi.mock('react-hot-toast', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
-  const t = (_key: string, fallback?: string, values?: Record<string, unknown>) =>
-    (fallback ?? _key).replace(/{{(\w+)}}/g, (_match, name) => String(values?.[name] ?? ''));
+  const t = (_key: string, fallback?: string | Record<string, unknown>, values?: Record<string, unknown>) => {
+    const [text, inserts] = typeof fallback === 'object' ? [String(fallback.defaultValue), fallback] : [fallback ?? _key, values];
+    return text.replace(/{{(\w+)}}/g, (_match, name) => String(inserts?.[name] ?? ''));
+  };
   // CurrencyInput (used for the kit line price) reads the locale via useOptionalI18n.
-  return { useTranslation: () => ({ t }), useOptionalI18n: () => null };
+  return {
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useTranslation: () => ({ t }), useOptionalI18n: () => null };
 });
 
 vi.mock('@alga-psa/ui/components/DataTable', () => ({ DataTable: () => <div /> }));
@@ -64,10 +70,10 @@ vi.mock('@alga-psa/ui/components/SearchableSelect', () => ({
   ),
 }));
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
-  ClientPicker: ({ id, selectedClientId, clients, onSelect }: any) => (
+  ClientPicker: ({ id, selectedClientId, onSelect }: any) => (
     <select id={id} value={selectedClientId ?? ''} onChange={(event) => onSelect(event.target.value || null)}>
       <option value="">Select</option>
-      {clients.map((client: any) => <option key={client.client_id} value={client.client_id}>{client.client_name}</option>)}
+      <option value="client-1">Acme</option>
     </select>
   ),
 }));
@@ -91,7 +97,6 @@ afterEach(() => {
 const props = {
   initialSos: [],
   locations: [],
-  clients: [{ client_id: 'client-1', client_name: 'Acme', default_currency_code: 'USD' } as any],
   services: [{
     service_id: 'kit-1',
     service_name: 'Desk setup kit',
@@ -121,11 +126,16 @@ describe('SalesOrdersManager kit price override', () => {
     expect(screen.getByText('Calculated from components')).toBeTruthy();
   });
 
-  it('explains when the sales-order list is scoped to kit usage', () => {
+  it('says when the sales-order list is scoped to kit usage, and loads every order once that is removed', async () => {
     navigationState.params = { service_id: 'kit-1' };
     render(<SalesOrdersManager {...props} />);
-    expect(screen.getByText('Showing sales orders using Desk setup kit.')).toBeTruthy();
-    expect(document.querySelector('#sales-orders-clear-service-filter')).not.toBeNull();
+    expect(screen.getByText('Kit: Desk setup kit')).toBeTruthy();
+    expect(document.querySelector('#sales-orders-filter-service_id-remove')).not.toBeNull();
+    expect(listSalesOrders).not.toHaveBeenCalled();
+
+    fireEvent.click(document.querySelector('#sales-orders-filter-service_id-remove')!);
+    await waitFor(() => expect(listSalesOrders).toHaveBeenCalledWith({ serviceId: undefined }));
+    expect(screen.queryByText('Kit: Desk setup kit')).toBeNull();
   });
 
   it('marks an edited kit price as an override and reset clears override intent', async () => {
@@ -164,5 +174,26 @@ describe('SalesOrdersManager kit price override', () => {
     const submitted = createSalesOrder.mock.calls[0][0] as any;
     expect(submitted.lines[0].unit_price).toBeUndefined();
     expect(submitted.lines[0].kit_unit_price_override).toBe(45000);
+  });
+
+  it("takes the order currency from the picked client, read by id through the shell's searcher", async () => {
+    const searchClients = vi.fn(async () => ({
+      clients: [{ client_id: 'client-1', client_name: 'Acme', default_currency_code: 'EUR' }],
+      total: 1,
+    }));
+    render(
+      <ClientPickerSearchProvider value={{ searchClients }}>
+        <SalesOrdersManager {...props} services={[{ ...props.services[0], kit_currency: 'EUR' }]} defaultCurrencyCode="USD" />
+      </ClientPickerSearchProvider>,
+    );
+    fireEvent.click(document.querySelector('#sales-orders-add-button')!);
+    fireEvent.change(document.querySelector('#sales-order-client')!, { target: { value: 'client-1' } });
+    fireEvent.change(document.querySelector('#sales-order-line-service-0')!, { target: { value: 'kit-1' } });
+
+    await waitFor(() => expect(searchClients).toHaveBeenCalledWith({ ids: ['client-1'], status: 'all' }));
+    fireEvent.click(document.querySelector('#sales-order-save')!);
+
+    await waitFor(() => expect(createSalesOrder).toHaveBeenCalledTimes(1));
+    expect((createSalesOrder.mock.calls[0][0] as any).currency_code).toBe('EUR');
   });
 });

@@ -41,17 +41,15 @@ describe('ContractLineEditDialog i18n wiring contract', () => {
       'billingTimingField.nonFixedHelp',
       'contractLineEdit.timingDescriptions.arrears',
       'contractLineEdit.timingDescriptions.advance',
-      'contractLineEdit.validation.validRateRequired',
       'contractLineEdit.errors.failedToSaveChanges',
-      'contractLineEdit.actions.cancel',
-      'contractLineEdit.actions.saveChanges',
-      'contractLineEdit.actions.saving',
     ];
 
     for (const key of keyChecks) {
       expect(source).toContain(`t('${key}'`);
       expect(getLeaf(en, key)).toBeDefined();
     }
+
+    expect(source).toMatch(/<FormActions[^>]*mode="edit"/);
 
     // Timing options now come from the shared BillingTimingField.
     expect(source).toContain('<BillingTimingField');

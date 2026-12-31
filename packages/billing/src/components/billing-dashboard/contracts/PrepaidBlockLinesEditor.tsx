@@ -1,8 +1,9 @@
 'use client';
 
 import React from 'react';
-import { Plus, X, Coins } from 'lucide-react';
+import { X, Coins } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
@@ -132,7 +133,7 @@ export function PrepaidBlockLinesEditor({
                 <Input
                   id={`${linePrefix}-name`}
                   value={line.name ?? ''}
-                  placeholder={t('wizardPrepaidBlock.lineNamePlaceholder', { defaultValue: 'Prepaid Block' })}
+                  placeholder={t('wizardPrepaidBlock.lineNamePlaceholder', { defaultValue: 'Prepaid block' })}
                   onChange={(e) => updateLine(lineIndex, { name: e.target.value })}
                 />
               </div>
@@ -202,7 +203,7 @@ export function PrepaidBlockLinesEditor({
               </div>
             ))}
 
-            <Button
+            <CreateButton
               id={`${linePrefix}-add-service`}
               type="button"
               variant="outline"
@@ -212,10 +213,8 @@ export function PrepaidBlockLinesEditor({
                   services: [...line.services, { service_id: '', service_name: '', hourly_rate: undefined }],
                 })
               }
-            >
-              <Plus className="mr-2 h-4 w-4" />
-              {t('wizardPrepaidBlock.addService', { defaultValue: 'Add service to this line' })}
-            </Button>
+              label={t('wizardPrepaidBlock.addService', { defaultValue: 'Add service' })}
+            />
 
             <PrepaidBlockConfigFields
               idPrefix={linePrefix}
@@ -230,16 +229,14 @@ export function PrepaidBlockLinesEditor({
         );
       })}
 
-      <Button
+      <CreateButton
         id={`${idPrefix}-add-line`}
         type="button"
         variant="outline"
         className="w-full"
         onClick={() => onChange([...lines, emptyPrepaidBlockLineDraft()])}
-      >
-        <Plus className="mr-2 h-4 w-4" />
-        {t('wizardPrepaidBlock.addLine', { defaultValue: 'Add Prepaid Block Line' })}
-      </Button>
+        label={t('wizardPrepaidBlock.addLine', { defaultValue: 'Add prepaid block line' })}
+      />
     </div>
   );
 }

@@ -6,7 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 (globalThis as unknown as { React?: typeof React }).React = React;
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useOptionalI18n: () => null,
   useTranslation: () => ({
     t: (key: string, o?: Record<string, unknown>) =>
       `${key}${o ? `:${Object.entries(o).map(([k, v]) => `${k}=${v}`).join(',')}` : ''}`,
@@ -33,6 +39,9 @@ const tactical: any = {
   workstation: { installed_software: [] },
 };
 
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
+
 describe('AssetSoftwareInventory (EE drawer panel)', () => {
   beforeEach(() => {
     getAssetSoftware.mockReset();
@@ -55,7 +64,7 @@ describe('AssetSoftwareInventory (EE drawer panel)', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       fireEvent.change(screen.getByPlaceholderText('assetSoftwareInventory.searchPlaceholder'), { target: { value: 'zo' } });
-      await act(async () => { vi.advanceTimersByTime(350); });
+      await act(async () => { vi.advanceTimersByTime(550); });
     } finally {
       vi.useRealTimers();
     }

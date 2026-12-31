@@ -55,3 +55,24 @@ extraEnv:
     value: temporal-frontend.msp.svc.cluster.local:7233
   - name: TEMPORAL_NAMESPACE
     value: default
+  # Teams workflow action steps run here (workflow-runtime-v2 queue), and the
+  # appliance has no TEAMS_BOT_APP_* variables: the bot credentials come from
+  # the Microsoft profile the tenant selected for Teams, which needs the
+  # appliance profile plus the shared tenant-secret store below.
+  - name: DEPLOYMENT_PROFILE
+    value: appliance
+  - name: SECRET_FS_BASE_PATH
+    value: /shared-tenant-secrets
+
+# Same hostPath store alga-core, email-service and temporal-worker share. The
+# chart runs as uid 1000, matching the owner alga-core's fix-permissions init
+# container sets, so no extra permission handling is needed here.
+extraVolumes:
+  - name: shared-tenant-secrets
+    hostPath:
+      path: /var/lib/alga-appliance/tenant-secrets
+      type: DirectoryOrCreate
+
+extraVolumeMounts:
+  - name: shared-tenant-secrets
+    mountPath: /shared-tenant-secrets

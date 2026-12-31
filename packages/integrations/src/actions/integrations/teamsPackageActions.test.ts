@@ -18,6 +18,9 @@ const hoisted = vi.hoisted(() => {
     app_id?: string | null;
     bot_id?: string | null;
     package_metadata?: Record<string, unknown> | null;
+    branding_enabled?: boolean;
+    branding?: Record<string, unknown> | null;
+    branding_revision?: number;
     updated_by?: string | null;
     updated_at?: string | Date;
   };
@@ -67,7 +70,11 @@ const hoisted = vi.hoisted(() => {
       },
       async update(values: Record<string, unknown>) {
         const rows = filteredRows();
-        rows.forEach((row) => Object.assign(row, values));
+        // The column is jsonb: what is written as text is read back as an object.
+        const stored = typeof values.package_metadata === 'string'
+          ? { ...values, package_metadata: JSON.parse(values.package_metadata) }
+          : values;
+        rows.forEach((row) => Object.assign(row, stored));
         return rows.length;
       },
       async select(..._args: unknown[]) {
@@ -134,6 +141,7 @@ vi.mock('@alga-psa/integrations/actions/integrations/providerReadiness', () => (
 }));
 
 import { getTeamsAppPackageStatus } from './teamsPackageActions';
+import unbrandedManifest from './__fixtures__/teamsUnbrandedManifest.json';
 import {
   buildTeamsBotResultDeepLinkFromPsaUrl,
   buildTeamsMessageExtensionResultDeepLinkFromPsaUrl,
@@ -228,8 +236,8 @@ describe('Teams app package actions', () => {
       selectedProfileId: 'profile-1',
       appId: 'teams-client-id',
       botId: 'teams-client-id',
-      manifestVersion: '1.24',
-      packageVersion: '1.0.0',
+      manifestVersion: '1.25',
+      packageVersion: '1.2.0',
       fileName: 'alga-psa-teams-tenant-1.zip',
       baseUrl: 'https://tenant.example.com',
       validDomains: ['tenant.example.com', 'token.botframework.com'],
@@ -247,6 +255,11 @@ describe('Teams app package actions', () => {
       },
     });
 
+    expect(result.package?.manifest).toMatchObject({
+      $schema: 'https://developer.microsoft.com/json-schemas/teams/v1.25/MicrosoftTeams.schema.json',
+      manifestVersion: '1.25',
+      supportsChannelFeatures: 'tier1',
+    });
     expect(result.package?.manifest.staticTabs[0]).toMatchObject({
       entityId: 'alga-psa-personal-tab',
       scopes: ['personal'],
@@ -292,8 +305,8 @@ describe('Teams app package actions', () => {
       app_id: 'teams-client-id',
       bot_id: 'teams-client-id',
       package_metadata: {
-        manifestVersion: '1.24',
-        packageVersion: '1.0.0',
+        manifestVersion: '1.25',
+        packageVersion: '1.2.0',
         fileName: 'alga-psa-teams-tenant-1.zip',
         baseUrl: 'https://tenant.example.com',
         validDomains: ['tenant.example.com', 'token.botframework.com'],
@@ -356,6 +369,76 @@ describe('Teams app package actions', () => {
     expect(unreadyProfile).toEqual({
       success: false,
       error: 'Selected Microsoft profile is not ready for Teams package generation',
+    });
+  });
+
+  describe('branding', () => {
+    const branding = {
+      appName: 'Contoso IT Desk',
+      accentColor: '#123ABC',
+      iconOrigin: 'default',
+      iconFileId: null,
+      iconHash: null,
+    };
+
+    const generateWith = async (columns: Record<string, unknown>) => {
+      appSecrets.set('NEXT_PUBLIC_BASE_URL', 'https://tenant.example.com/');
+      addMicrosoftProfile({
+        tenant: 'tenant-1',
+        profileId: 'profile-1',
+        displayName: 'Teams Production Profile',
+        clientId: 'teams-client-id',
+        tenantId: 'teams-tenant-guid',
+        secretRef: 'teams-secret-ref',
+      });
+      tenantSecrets.set('tenant-1:teams-secret-ref', 'super-secret');
+      teamsIntegrations.push({
+        tenant: 'tenant-1',
+        selected_profile_id: 'profile-1',
+        install_status: 'active',
+        ...columns,
+      });
+      return getTeamsAppPackageStatus();
+    };
+
+    it('gives the package exactly as before when branding was never used', async () => {
+      const result = await generateWith({ branding_enabled: false, branding: null, branding_revision: 0 });
+
+      expect(result.package?.manifest).toEqual(unbrandedManifest);
+      expect(result.package).toMatchObject({ packageVersion: '1.2.0', brandingRevision: 0 });
+    });
+
+    it('puts the saved branding in the manifest and records its revision', async () => {
+      const result = await generateWith({ branding_enabled: true, branding, branding_revision: 2 });
+
+      expect(result.package?.manifest).toMatchObject({
+        version: '1.2.2',
+        name: { short: 'Contoso IT Desk', full: 'Contoso IT Desk for Microsoft Teams' },
+        accentColor: '#123ABC',
+        staticTabs: [{ name: 'Contoso IT Desk', contentUrl: 'https://tenant.example.com/teams/tab?tenantId=tenant-1' }],
+      });
+      // Teams updates an installed app only while these stay the same.
+      expect(result.package?.manifest.id).toBe(unbrandedManifest.id);
+      expect(result.package?.manifest.bots).toEqual(unbrandedManifest.bots);
+      expect(result.package?.manifest.developer).toEqual(unbrandedManifest.developer);
+      expect(result.package).toMatchObject({ packageVersion: '1.2.2', brandingRevision: 2 });
+      expect(teamsIntegrations[0].package_metadata).toMatchObject({ packageVersion: '1.2.2', brandingRevision: 2 });
+    });
+
+    it('goes back to AlgaPSA with a higher version once branding is off', async () => {
+      const result = await generateWith({ branding_enabled: false, branding, branding_revision: 3 });
+
+      expect(result.package?.manifest).toEqual({ ...unbrandedManifest, version: '1.2.3' });
+    });
+
+    it('does not show internal errors', async () => {
+      hasPermissionMock.mockRejectedValueOnce(new Error('connect ECONNREFUSED 10.0.0.1'));
+      vi.spyOn(console, 'error').mockImplementationOnce(() => undefined);
+
+      await expect(getTeamsAppPackageStatus()).resolves.toEqual({
+        success: false,
+        error: 'Failed to build Teams app package',
+      });
     });
   });
 

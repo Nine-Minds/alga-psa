@@ -1,0 +1,110 @@
+{
+  "listPaymentsResponse": {
+    "data": [
+      {
+        "payment_id": "pay_sandbox_001",
+        "transaction_id": "txn_sandbox_001",
+        "allocation_id": "alloc_sandbox_001",
+        "request_id": "pr_sandbox_demo_001",
+        "external_reference": "demo-invoice",
+        "customer_reference": "demo-profile",
+        "revision": 1,
+        "status": "succeeded",
+        "method": "card",
+        "amount": 345000,
+        "fee_amount": 10035,
+        "net_amount": 334965,
+        "currency": "USD",
+        "attempt_id": "att_guest_001",
+        "original_transaction_id": null,
+        "failure_code": null,
+        "failure_message": null,
+        "return_code": null,
+        "return_reason": null,
+        "created_at": "2027-01-01T12:10:00Z",
+        "settled_at": "2027-01-01T12:10:02Z",
+        "updated_at": "2027-01-01T12:10:02Z"
+      }
+    ],
+    "next_page_token": null,
+    "has_more": false
+  },
+  "getPaymentResponse": {
+    "payment_id": "pay_sandbox_001",
+    "transaction_id": "txn_sandbox_001",
+    "allocation_id": "alloc_sandbox_001",
+    "request_id": "pr_sandbox_demo_001",
+    "external_reference": "demo-invoice",
+    "customer_reference": "demo-profile",
+    "revision": 1,
+    "status": "succeeded",
+    "method": "card",
+    "amount": 345000,
+    "fee_amount": 10035,
+    "net_amount": 334965,
+    "currency": "USD",
+    "attempt_id": "att_guest_001",
+    "original_transaction_id": null,
+    "failure_code": null,
+    "failure_message": null,
+    "return_code": null,
+    "return_reason": null,
+    "created_at": "2027-01-01T12:10:00Z",
+    "settled_at": "2027-01-01T12:10:02Z",
+    "updated_at": "2027-01-01T12:10:02Z"
+  },
+  "listPayoutsResponse": {
+    "data": [
+      {
+        "payout_id": "po_sandbox_001",
+        "status": "paid",
+        "currency": "USD",
+        "gross_amount": 345000,
+        "fee_amount": 10035,
+        "net_amount": 334965,
+        "payment_ids": ["pay_sandbox_001"],
+        "transaction_ids": ["txn_sandbox_001"],
+        "arrival_date": "2027-01-04",
+        "created_at": "2027-01-02T08:00:00Z",
+        "paid_at": "2027-01-04T08:00:00Z"
+      }
+    ],
+    "next_page_token": null,
+    "has_more": false
+  },
+  "getPayoutResponse": {
+    "payout_id": "po_sandbox_001",
+    "status": "paid",
+    "currency": "USD",
+    "gross_amount": 345000,
+    "fee_amount": 10035,
+    "net_amount": 334965,
+    "payment_ids": ["pay_sandbox_001"],
+    "transaction_ids": ["txn_sandbox_001"],
+    "arrival_date": "2027-01-04",
+    "created_at": "2027-01-02T08:00:00Z",
+    "paid_at": "2027-01-04T08:00:00Z"
+  },
+  "createRefundRequest": {
+    "payment_id": "pay_sandbox_001",
+    "amount": 45000,
+    "currency": "USD",
+    "reason": "Partial SLA service credit refund",
+    "initiator_reference": "actor_opaque_billing_01"
+  },
+  "createRefundResponse": {
+    "refund_id": "ref_sandbox_001",
+    "transaction_id": "txn_sandbox_ref_001",
+    "allocation_id": "alloc_sandbox_ref_001",
+    "payment_id": "pay_sandbox_001",
+    "original_transaction_id": "txn_sandbox_001",
+    "request_id": "pr_sandbox_demo_001",
+    "external_reference": "demo-invoice",
+    "amount": 45000,
+    "currency": "USD",
+    "reason": "Partial SLA service credit refund",
+    "status": "succeeded",
+    "created_at": "2027-01-04T11:00:00Z",
+    "settled_at": "2027-01-04T11:00:02Z"
+  }
+}

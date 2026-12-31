@@ -1,4 +1,5 @@
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
+import { resolveDeploymentCapabilities } from '@alga-psa/shared/core/deploymentProfile';
 
 // Self-contained Teams support for workflow actions. The workflows package
 // cannot depend on @alga-psa/ee-microsoft-teams (that package depends on
@@ -31,7 +32,10 @@ const TRUSTED_SERVICE_URL_HOSTS = new Set(['smba.trafficmanager.net']);
 const TRUSTED_SERVICE_URL_SUFFIXES = ['.botframework.com', '.botplatform.cloudes.microsoft.com'];
 const TOKEN_EXPIRY_BUFFER_MS = 60_000;
 
-let cachedBotToken: { accessToken: string; expiresAt: number } | null = null;
+// Keyed by app id + directory id: credentials may come from the workflow
+// tenant's Microsoft profile, so one worker process holds more than one bot
+// identity and two identities must never share a token.
+const botTokenCache = new Map<string, { accessToken: string; expiresAt: number }>();
 
 const normalizeString = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 
@@ -49,21 +53,54 @@ export function isTrustedServiceUrl(serviceUrl: string): boolean {
   }
 }
 
-export function readBotCredentialsFromEnv(): { appId: string; tenantId: string; password: string } | null {
+export interface BotCredentials {
+  appId: string;
+  tenantId: string;
+  password: string;
+  source: 'env' | 'profile';
+}
+
+export function readBotCredentialsFromEnv(): BotCredentials | null {
   const appId = process.env.TEAMS_BOT_APP_ID?.trim();
   const tenantId = process.env.TEAMS_BOT_APP_TENANT_ID?.trim();
   const password = process.env.TEAMS_BOT_APP_PASSWORD?.trim();
   if (!appId || !tenantId || !password) return null;
-  return { appId, tenantId, password };
+  return { appId, tenantId, password, source: 'env' };
 }
 
-async function getBotAccessToken(): Promise<string> {
-  const credentials = readBotCredentialsFromEnv();
-  if (!credentials) {
-    throw new Error('Teams bot credentials are not configured (TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD).');
-  }
-  if (cachedBotToken && cachedBotToken.expiresAt > Date.now()) {
-    return cachedBotToken.accessToken;
+/**
+ * Same precedence the Teams package applies: the three `TEAMS_BOT_APP_*`
+ * variables win whenever all are set, and only a deployment whose capability
+ * allows it falls back to the Microsoft profile the tenant selected for Teams.
+ * The caller already loaded that profile to reach Graph, so the fallback costs
+ * one secret read and no extra query.
+ */
+export async function resolveBotCredentials(
+  context: TeamsIntegrationContext,
+  tenantId: string
+): Promise<BotCredentials | null> {
+  const envCredentials = readBotCredentialsFromEnv();
+  if (envCredentials) return envCredentials;
+
+  if (resolveDeploymentCapabilities().teamsBot.credentialSource === 'env') return null;
+
+  const appId = normalizeString(context.profile.clientId);
+  const directoryId = normalizeString(context.profile.tenantAuthority);
+  const secretRef = normalizeString(context.profile.clientSecretRef);
+  if (!appId || !directoryId || !secretRef) return null;
+
+  const secretProvider = await getSecretProviderInstance();
+  const password = normalizeString(await secretProvider.getTenantSecret(tenantId, secretRef));
+  if (!password) return null;
+
+  return { appId, tenantId: directoryId, password, source: 'profile' };
+}
+
+async function getBotAccessToken(credentials: BotCredentials): Promise<string> {
+  const cacheKey = `${credentials.appId} ${credentials.tenantId}`;
+  const cached = botTokenCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.accessToken;
   }
 
   const response = await fetch(
@@ -87,10 +124,10 @@ async function getBotAccessToken(): Promise<string> {
   if (!payload.access_token) {
     throw new Error('Bot Framework token response did not include access_token.');
   }
-  cachedBotToken = {
+  botTokenCache.set(cacheKey, {
     accessToken: payload.access_token,
     expiresAt: Date.now() + (payload.expires_in ?? 3600) * 1000 - TOKEN_EXPIRY_BUFFER_MS
-  };
+  });
   return payload.access_token;
 }
 
@@ -197,8 +234,12 @@ export class TeamsBotApiError extends Error {
   }
 }
 
-const botRequest = async (url: string, body: unknown): Promise<unknown> => {
-  const token = await getBotAccessToken();
+const botRequest = async (
+  url: string,
+  body: unknown,
+  credentials: BotCredentials
+): Promise<unknown> => {
+  const token = await getBotAccessToken(credentials);
   const response = await fetch(url, {
     method: 'POST',
     headers: {
@@ -208,7 +249,7 @@ const botRequest = async (url: string, body: unknown): Promise<unknown> => {
     body: JSON.stringify(body)
   });
   if (response.status === 401) {
-    cachedBotToken = null;
+    botTokenCache.delete(`${credentials.appId} ${credentials.tenantId}`);
   }
   if (!response.ok) {
     const detail = await response.text().catch(() => '');
@@ -226,7 +267,23 @@ const botRequest = async (url: string, body: unknown): Promise<unknown> => {
   }
 };
 
+const BOT_NOT_CONFIGURED_MESSAGE =
+  'Teams bot credentials are not configured. Set TEAMS_BOT_APP_ID / TEAMS_BOT_APP_TENANT_ID / TEAMS_BOT_APP_PASSWORD, or select a Microsoft profile with a client secret for Teams on a deployment that reads them from the profile.';
+
+async function requireBotCredentials(
+  context: TeamsIntegrationContext,
+  tenantId: string
+): Promise<BotCredentials> {
+  const credentials = await resolveBotCredentials(context, tenantId);
+  if (!credentials) {
+    throw new Error(BOT_NOT_CONFIGURED_MESSAGE);
+  }
+  return credentials;
+}
+
 export async function sendConversationMessage(input: {
+  tenantId: string;
+  context: TeamsIntegrationContext;
   serviceUrl: string;
   conversationId: string;
   text: string;
@@ -234,15 +291,19 @@ export async function sendConversationMessage(input: {
   if (!isTrustedServiceUrl(input.serviceUrl)) {
     throw new TeamsBotApiError(`Untrusted Teams service URL: ${input.serviceUrl}`);
   }
+  const credentials = await requireBotCredentials(input.context, input.tenantId);
   const base = input.serviceUrl.replace(/\/+$/, '');
   const data = (await botRequest(
     `${base}/v3/conversations/${encodeURIComponent(input.conversationId)}/activities`,
-    { type: 'message', text: input.text }
+    { type: 'message', text: input.text },
+    credentials
   )) as { id?: string } | null;
   return { activityId: data?.id ? String(data.id) : null };
 }
 
 export async function createChannelConversation(input: {
+  tenantId: string;
+  context: TeamsIntegrationContext;
   serviceUrl: string;
   channelId: string;
   text: string;
@@ -250,14 +311,19 @@ export async function createChannelConversation(input: {
   if (!isTrustedServiceUrl(input.serviceUrl)) {
     throw new TeamsBotApiError(`Untrusted Teams service URL: ${input.serviceUrl}`);
   }
-  const credentials = readBotCredentialsFromEnv();
+  const credentials = await requireBotCredentials(input.context, input.tenantId);
   const base = input.serviceUrl.replace(/\/+$/, '');
-  const data = (await botRequest(`${base}/v3/conversations`, {
-    isGroup: true,
-    channelData: { channel: { id: input.channelId } },
-    ...(credentials ? { bot: { id: `28:${credentials.appId}` } } : {}),
-    activity: { type: 'message', text: input.text }
-  })) as { id?: string; activityId?: string } | null;
+  const data = (await botRequest(
+    `${base}/v3/conversations`,
+    {
+      isGroup: true,
+      channelData: { channel: { id: input.channelId } },
+      // Teams requires the posting bot's id on a channel conversation create.
+      bot: { id: `28:${credentials.appId}` },
+      activity: { type: 'message', text: input.text }
+    },
+    credentials
+  )) as { id?: string; activityId?: string } | null;
   return {
     conversationId: data?.id ? String(data.id) : null,
     activityId: data?.activityId ? String(data.activityId) : null

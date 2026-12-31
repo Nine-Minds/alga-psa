@@ -1,6 +1,8 @@
 import type { ZodTypeAny } from 'zod';
 import {
+  createProjectMaterialSchema,
   createProjectTaskSchema,
+  projectMaterialResponseSchema,
   projectTaskStatusMappingResponseSchema,
   projectTaskResponseSchema,
   updateProjectTaskSchema,
@@ -351,7 +353,7 @@ export function registerProjectRoutes(
     path: '/api/v1/projects/tasks/{taskId}',
     summary: 'Delete project task',
     description:
-      'Permanently deletes a project task by task UUID. The controller resolves the task\'s parent project through project_tasks.phase_id and project_phases.project_id, checks project:delete permission, and verifies row-level read access to that project before deleting the task. Returns 204 No Content on success.',
+      'Permanently deletes a project task by task UUID. The controller resolves the task\'s parent project through project_tasks.phase_id and project_phases.project_id, checks project:delete permission, and verifies row-level read access to that project before deleting the task. The task\'s comments, checklist items, resources, dependencies, ticket links and tags are deleted with it. A task with logged time entries is not deleted: the request fails with 409. Returns 204 No Content on success.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: {
@@ -374,6 +376,10 @@ export function registerProjectRoutes(
         description: 'Project task not found, or its parent project could not be resolved.',
         schema: deps.ErrorResponse,
       },
+      409: {
+        description: 'Time entries are logged on the task, so it cannot be deleted. Nothing was changed.',
+        schema: deps.ErrorResponse,
+      },
     },
     extensions: {
       'x-tenant-header-required': true,
@@ -383,6 +389,102 @@ export function registerProjectRoutes(
       'x-chat-rbac-resource': 'project',
       'x-chat-approval-required': true,
     },
+    edition: 'both',
+  });
+
+  // ---------------------------------------------------------------------------
+  // Project materials (shared inventory cores; same behaviour as the MSP UI and ticket materials).
+  // ---------------------------------------------------------------------------
+  const ProjectMaterialParams = registry.registerSchema(
+    'ProjectMaterialParams',
+    zOpenApi.object({
+      id: zOpenApi.string().guid().describe('Project UUID.'),
+      materialId: zOpenApi.string().guid().describe('Project material UUID.'),
+    }),
+  );
+  const ProjectMaterialResource = registry.registerSchema('ProjectMaterialResource', projectMaterialResponseSchema);
+  const ProjectMaterialEnvelope = registry.registerSchema(
+    'ProjectMaterialEnvelope',
+    zOpenApi.object({ data: ProjectMaterialResource }),
+  );
+  const ProjectMaterialListEnvelope = registry.registerSchema(
+    'ProjectMaterialListEnvelope',
+    zOpenApi.object({ data: zOpenApi.array(ProjectMaterialResource) }),
+  );
+  const ProjectMaterialCreateBody = registry.registerSchema(
+    'ProjectMaterialCreateBody',
+    createProjectMaterialSchema.describe(
+      'Material to add to a project. client_id is taken from the project and is rejected if sent; allow_reserved_override is not accepted. rate is integer minor units. unit_id is required for serialized stock-tracked products.',
+    ),
+  );
+  const materialExtensions = (rbacAction: 'read' | 'update', approvalRequired: boolean, displayName: string) => ({
+    'x-tenant-header-required': true,
+    'x-rbac-resource': 'project',
+    'x-rbac-action': rbacAction,
+    'x-chat-callable': true,
+    'x-chat-display-name': displayName,
+    'x-chat-rbac-resource': 'project',
+    'x-chat-approval-required': approvalRequired,
+  });
+
+  registry.registerRoute({
+    method: 'get',
+    path: '/api/v1/projects/{id}/materials',
+    summary: 'List project materials',
+    description:
+      'Returns the materials (products) recorded against a project, newest first, with product name and SKU. Requires project:read and read access to the project.',
+    tags: [tag],
+    security: [{ ApiKeyAuth: [] }],
+    request: { params: ProjectIdParams },
+    responses: {
+      200: { description: 'Project materials returned successfully.', schema: ProjectMaterialListEnvelope },
+      400: { description: 'Invalid project identifier.', schema: deps.ErrorResponse },
+      401: { description: 'Authentication failed.', schema: deps.ErrorResponse },
+      403: { description: 'Authenticated user lacks project read permission.', schema: deps.ErrorResponse },
+      404: { description: 'Project not found.', schema: deps.ErrorResponse },
+    },
+    extensions: materialExtensions('read', false, 'List Project Materials'),
+    edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'post',
+    path: '/api/v1/projects/{id}/materials',
+    summary: 'Add a project material',
+    description:
+      'Adds a product to a project with quantity, rate and currency. A stock-tracked product consumes stock and a serialized product delivers the picked unit_id. Insufficient stock, or stock reserved or held for a sales order, is refused with 400 on quantity and nothing is written. Requires project:update. Returns the created material.',
+    tags: [tag],
+    security: [{ ApiKeyAuth: [] }],
+    request: { params: ProjectIdParams, body: { schema: ProjectMaterialCreateBody } },
+    responses: {
+      201: { description: 'Material added.', schema: ProjectMaterialEnvelope },
+      400: { description: 'Invalid body (field path reported), insufficient or reserved stock (path: quantity).', schema: deps.ErrorResponse },
+      401: { description: 'Authentication failed.', schema: deps.ErrorResponse },
+      403: { description: 'Authenticated user lacks project update permission.', schema: deps.ErrorResponse },
+      404: { description: 'Project not found.', schema: deps.ErrorResponse },
+    },
+    extensions: materialExtensions('update', true, 'Add Project Material'),
+    edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'delete',
+    path: '/api/v1/projects/{id}/materials/{materialId}',
+    summary: 'Delete a project material',
+    description:
+      'Deletes an unbilled material from the project and restores the stock it consumed. Returns 404 if the material does not belong to the project, and 409 if it has been billed. Requires project:update.',
+    tags: [tag],
+    security: [{ ApiKeyAuth: [] }],
+    request: { params: ProjectMaterialParams },
+    responses: {
+      204: { description: 'Material deleted and stock restored.', emptyBody: true },
+      400: { description: 'Invalid identifier.', schema: deps.ErrorResponse },
+      401: { description: 'Authentication failed.', schema: deps.ErrorResponse },
+      403: { description: 'Authenticated user lacks project update permission.', schema: deps.ErrorResponse },
+      404: { description: 'Project not found, or the material does not belong to it.', schema: deps.ErrorResponse },
+      409: { description: 'The material has been billed and cannot be deleted.', schema: deps.ErrorResponse },
+    },
+    extensions: materialExtensions('update', true, 'Delete Project Material'),
     edition: 'both',
   });
 
@@ -506,4 +608,101 @@ export function registerProjectRoutes(
     extensions: commentExtensions,
     edition: 'both',
   });
+
+  // ---------------------------------------------------------------------------
+  // Task documents (file attachments).
+  // ---------------------------------------------------------------------------
+  const ProjectTaskDocumentParams = registry.registerSchema(
+    'ProjectTaskDocumentParams',
+    zOpenApi.object({
+      taskId: zOpenApi.string().guid().describe('Project task UUID.'),
+      documentId: zOpenApi.string().guid().describe('Document UUID.'),
+    }),
+  );
+  const ProjectTaskDocumentResource = registry.registerSchema(
+    'ProjectTaskDocumentResource',
+    zOpenApi.object({
+      document_id: zOpenApi.string().guid(),
+      document_name: zOpenApi.string(),
+      type_name: zOpenApi.string().nullable().optional(),
+      type_icon: zOpenApi.string().nullable().optional(),
+      mime_type: zOpenApi.string().nullable().optional(),
+      file_size: zOpenApi.union([zOpenApi.number(), zOpenApi.string()]).nullable().optional(),
+      file_id: zOpenApi.string().guid().nullable().optional(),
+      created_by_full_name: zOpenApi.string().nullable().optional(),
+      updated_at: zOpenApi.string().nullable().optional(),
+    }),
+  );
+  const documentErrors = (notFound: string) => ({
+    400: { description: 'Invalid identifiers or request payload.', schema: deps.ErrorResponse },
+    401: { description: 'Authentication failed.', schema: deps.ErrorResponse },
+    403: { description: 'Caller lacks the required project or document permission.', schema: deps.ErrorResponse },
+    404: { description: notFound, schema: deps.ErrorResponse },
+  });
+  const documentExtensions = (action: 'read' | 'update') => ({
+    'x-tenant-header-required': true,
+    'x-rbac-resource': 'project',
+    'x-rbac-action': action,
+  });
+
+  registry.registerRoute({
+    method: 'get',
+    path: '/api/v1/projects/tasks/{taskId}/documents',
+    summary: 'List project task documents',
+    description: 'Returns the files attached to a task, newest first, including images pasted into its description. Requires project:read and document:read.',
+    tags: [tag],
+    security: [{ ApiKeyAuth: [] }],
+    request: { params: ProjectTaskIdParams },
+    responses: {
+      200: {
+        description: 'Task documents returned.',
+        schema: registry.registerSchema('ProjectTaskDocumentListEnvelope', zOpenApi.object({ data: zOpenApi.array(ProjectTaskDocumentResource) })),
+      },
+      ...documentErrors('Task not found.'),
+    },
+    extensions: documentExtensions('read'),
+    edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'post',
+    path: '/api/v1/projects/tasks/{taskId}/documents',
+    summary: 'Upload a project task document',
+    description: 'Attaches a file to a task. Send multipart/form-data with a `file` field. The document is internal only. Requires project:update and document:create. Multipart only: MCP and JSON clients should use `POST /api/v1/documents` (or the `attach_file` MCP tool) instead.',
+    tags: [tag],
+    security: [{ ApiKeyAuth: [] }],
+    request: { params: ProjectTaskIdParams },
+    responses: {
+      201: {
+        description: 'Document uploaded.',
+        schema: registry.registerSchema('ProjectTaskDocumentEnvelope', zOpenApi.object({ data: ProjectTaskDocumentResource })),
+      },
+      ...documentErrors('Task not found.'),
+      413: { description: 'File exceeds the upload size limit.', schema: deps.ErrorResponse },
+    },
+    extensions: { ...documentExtensions('update'), 'x-request-content-type': 'multipart/form-data' },
+    edition: 'both',
+  });
+
+  for (const file of [
+    { suffix: '', summary: 'Download a project task document', description: 'Downloads a file attached to a task as binary data.', type: 'application/octet-stream' },
+    { suffix: '/thumbnail', summary: 'Get a project task document thumbnail', description: 'Serves the cached 200x200 thumbnail of an image, PDF or video document. Returns 404 for types that have none.', type: 'image/jpeg' },
+    { suffix: '/preview', summary: 'Get a project task document preview', description: 'Serves the cached 800x600 preview of an image, PDF or video document. Returns 404 for types that have none.', type: 'image/jpeg' },
+  ]) {
+    registry.registerRoute({
+      method: 'get',
+      path: `/api/v1/projects/tasks/{taskId}/documents/{documentId}${file.suffix}`,
+      summary: file.summary,
+      description: `${file.description} Requires project:read and document:read.`,
+      tags: [tag],
+      security: [{ ApiKeyAuth: [] }],
+      request: { params: ProjectTaskDocumentParams },
+      responses: {
+        200: { description: 'Binary file content.', contentType: file.type, schema: zOpenApi.string() },
+        ...documentErrors('Task not found, or the document is not on this task.'),
+      },
+      extensions: documentExtensions('read'),
+      edition: 'both',
+    });
+  }
 }

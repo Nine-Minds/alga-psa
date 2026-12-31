@@ -14,6 +14,33 @@ export type OnlineMeetingStatus =
 
 export type OnlineMeetingArtifactType = 'recording' | 'transcript';
 
+/** Why the last recording/transcript fetch was incomplete. Stored in `error_code`. */
+export type OnlineMeetingCaptureFailureCode =
+  | 'recording_permission_denied'
+  | 'transcript_access_disabled'
+  | 'transcript_permission_denied'
+  | 'meeting_not_found'
+  | 'capture_temporarily_failed';
+
+/** Adds the note left on a complete fetch whose transcript came without speaker names. */
+export type OnlineMeetingCaptureCode =
+  | OnlineMeetingCaptureFailureCode
+  | 'transcript_without_speaker_names';
+
+export interface OnlineMeetingArtifactFailure {
+  artifactType: OnlineMeetingArtifactType;
+  /** `list`/`content` are provider requests; `store` is our own persistence. */
+  stage: 'list' | 'content' | 'store';
+  /** HTTP status, or null when there was no response. */
+  status: number | null;
+  code: OnlineMeetingCaptureFailureCode;
+  /** Retrying will not help until somebody changes a setting. */
+  permanent: boolean;
+  /** Short description for logs; never the provider's raw response. */
+  message: string;
+  providerArtifactId?: string;
+}
+
 export interface IOnlineMeetingArtifact extends TenantEntity {
   artifact_id: string;
   meeting_id: string;
@@ -41,7 +68,10 @@ export interface IOnlineMeeting extends TenantEntity {
   start_time: Date;
   end_time: Date;
   status: OnlineMeetingStatus;
-  /** Graph error code recorded for failed creation / cleanup outcomes. */
+  /**
+   * Graph error code for failed creation / cleanup outcomes, or an
+   * `OnlineMeetingCaptureCode` from the last recording/transcript fetch.
+   */
   error_code: string | null;
   recording_fetch_attempts: number;
   last_fetch_at: Date | null;

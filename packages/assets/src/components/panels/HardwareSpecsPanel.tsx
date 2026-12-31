@@ -36,7 +36,7 @@ export const HardwareSpecsPanel: React.FC<HardwareSpecsPanelProps> = ({
     return (
       <Card className="bg-white">
         <CardHeader>
-          <CardTitle>{t('hardwareSpecsPanel.title', { defaultValue: 'Hardware Specifications' })}</CardTitle>
+          <CardTitle>{t('hardwareSpecsPanel.title', { defaultValue: 'Hardware specifications' })}</CardTitle>
         </CardHeader>
         <CardContent>
           <p className="text-gray-400 text-center py-8">
@@ -54,7 +54,7 @@ export const HardwareSpecsPanel: React.FC<HardwareSpecsPanelProps> = ({
   return (
     <Card className="bg-white">
       <CardHeader>
-        <CardTitle>{t('hardwareSpecsPanel.title', { defaultValue: 'Hardware Specifications' })}</CardTitle>
+        <CardTitle>{t('hardwareSpecsPanel.title', { defaultValue: 'Hardware specifications' })}</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="flex flex-col gap-4">
@@ -90,7 +90,7 @@ export const HardwareSpecsPanel: React.FC<HardwareSpecsPanelProps> = ({
                <span className="text-sm text-gray-900 min-w-[120px]">
                  {effectiveData.memory_total_gb
                    ? t('hardwareSpecsPanel.values.unifiedMemory', {
-                     defaultValue: '{{size}}GB Unified Memory',
+                     defaultValue: '{{size}}GB unified memory',
                      size: effectiveData.memory_total_gb
                    })
                    : t('hardwareSpecsPanel.values.unknown', { defaultValue: 'Unknown' })}
@@ -110,7 +110,7 @@ export const HardwareSpecsPanel: React.FC<HardwareSpecsPanelProps> = ({
                    {effectiveData.memory_utilization_percent ?? '—'}{effectiveData.memory_utilization_percent != null ? '%' : ''} 
                    {effectiveData.memory_used_gb
                      ? t('hardwareSpecsPanel.values.memoryUsed', {
-                       defaultValue: ' ({{size}}GB Used)',
+                       defaultValue: ' ({{size}}GB used)',
                        size: effectiveData.memory_used_gb.toFixed(1)
                      })
                      : ''}
@@ -139,7 +139,7 @@ export const HardwareSpecsPanel: React.FC<HardwareSpecsPanelProps> = ({
                      <span className="text-sm text-gray-900">
                        {drive.free_gb != null
                          ? t('hardwareSpecsPanel.values.freeStorage', {
-                             defaultValue: '{{size}} GB Free',
+                             defaultValue: '{{size}} GB free',
                              size: drive.free_gb.toFixed(1)
                            })
                          : t('hardwareSpecsPanel.values.totalStorage', {

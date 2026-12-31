@@ -1,4 +1,4 @@
-import { admitOperationalWrite } from '@alga-psa/db';
+import { admitOperationalWrite, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import type {
   IProjectStagingLine,
@@ -85,7 +85,8 @@ const BILLING_DESTINATIONS: ProjectMaterialBillingDestination[] = [
 interface ProductStagingMeta {
   service_name: string;
   item_kind: string;
-  default_rate: number;
+  /** Null: the product has no catalog price yet. */
+  default_rate: number | null;
   track_stock: boolean;
   is_serialized: boolean;
   is_kit: boolean;
@@ -111,7 +112,7 @@ async function loadProductMeta(trx: Knex.Transaction, tenant: string, serviceId:
   return {
     service_name: row.service_name ?? 'product',
     item_kind: row.item_kind,
-    default_rate: Number(row.default_rate ?? 0),
+    default_rate: row.default_rate == null ? null : Number(row.default_rate),
     track_stock: Boolean(row.track_stock),
     is_serialized: Boolean(row.track_stock && row.is_serialized),
     is_kit: Boolean(row.is_kit),
@@ -187,7 +188,11 @@ async function plannedRate(
   meta: ProductStagingMeta,
 ): Promise<number> {
   const price = await trx('service_prices').where({ tenant, service_id: serviceId, currency_code: currency }).first('rate');
-  return Math.round(Number(price?.rate ?? meta.default_rate ?? 0));
+  const rate = price?.rate ?? meta.default_rate;
+  if (rate == null) {
+    throw new StagingError(`${meta.service_name} has no catalog price. Enter a rate.`, 'invalid_input');
+  }
+  return Math.round(Number(rate));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -706,7 +711,7 @@ export async function releaseAllProjectClaims(
 // Install
 
 export type InstallLineResult =
-  | { staging_line_id: string; ok: true; project_material_id: string | null }
+  | { staging_line_id: string; ok: true; project_material_id: string | null; warnings?: string[] }
   | { staging_line_id: string; ok: false; message: string; stockConflict?: StockConflictResult['stockConflict'] };
 
 /**
@@ -764,11 +769,21 @@ export async function installLines(
       // Each line is atomic on its own. Handed a transaction (tests, composed callers), the line runs
       // in a savepoint of it; handed a knex instance, addMaterial opens the line's own transaction.
       const isTransaction = typeof (db as unknown as { commit?: unknown }).commit === 'function';
+      // Asset-link problems land here from addMaterial's after-commit hook. With a knex instance the hook has
+      // run once withTransaction resolves; in a savepoint it defers to the owning transaction, so the array is
+      // attached by reference and is complete only after that transaction commits.
+      const assetWarnings: string[] = [];
+      const internal = { fromStagingLineId: id, assetWarnings };
       const material = isTransaction
         ? await (db as unknown as Knex.Transaction).transaction((sp) =>
-            addMaterial(sp as unknown as Knex, tenant, materialInput, performedBy, { fromStagingLineId: id }))
-        : await addMaterial(db, tenant, materialInput, performedBy, { fromStagingLineId: id });
-      results.push({ staging_line_id: id, ok: true, project_material_id: (material as { project_material_id: string }).project_material_id });
+            addMaterial(sp as unknown as Knex, tenant, materialInput, performedBy, internal))
+        : await withTransaction(db, (trx) => addMaterial(trx, tenant, materialInput, performedBy, internal));
+      results.push({
+        staging_line_id: id,
+        ok: true,
+        project_material_id: (material as { project_material_id: string }).project_material_id,
+        ...(isTransaction || assetWarnings.length ? { warnings: assetWarnings } : {}),
+      });
     } catch (error) {
       const conflict = stockConflictResultFrom(error);
       if (conflict) {

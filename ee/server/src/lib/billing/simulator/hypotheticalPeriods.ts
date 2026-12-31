@@ -68,6 +68,16 @@ export function normalizeBillingCycle(
   }
 }
 
+/** Client cadence also supports week-based periods; contract cadence does not. */
+export function normalizeClientBillingCycle(
+  frequency: string | null | undefined,
+): SimulatorBillingCycle | 'weekly' | 'bi-weekly' {
+  const normalized = (frequency ?? '').trim().toLowerCase();
+  return normalized === 'weekly' || normalized === 'bi-weekly'
+    ? normalized
+    : normalizeBillingCycle(normalized);
+}
+
 export function isSupportedBillingFrequency(
   frequency: string | null | undefined,
 ): boolean {
@@ -257,10 +267,11 @@ export function generateLineServicePeriods(
 
   const lineCycle = normalizeBillingCycle(line.billing_frequency);
   const cadenceOwner = resolveCadenceOwner(line.cadence_owner);
-  // A client-owned stream follows the CLIENT's cycle (as the production
-  // regeneration does), not the line's frequency.
+  // A client-owned stream follows the CLIENT's cycle, or its billing profile's
+  // (as the production regeneration does), not the line's frequency.
+  const lineSchedule = line.billing_schedule ?? invoiceSchedule;
   const streamCycle =
-    cadenceOwner === 'client' ? normalizeBillingCycle(invoiceSchedule.billing_cycle) : lineCycle;
+    cadenceOwner === 'client' ? normalizeClientBillingCycle(lineSchedule.billing_cycle) : lineCycle;
   const asOf = toUtcMidnight(horizon.start_date);
   const anchorDate = toUtcMidnight(contractStartDate ?? horizon.start_date);
 
@@ -272,8 +283,10 @@ export function generateLineServicePeriods(
     toPlainDate(finalInvoiceEnd),
     { largestUnit: 'days' },
   ).days;
-  const targetHorizonDays =
-    invoiceHorizonDays + monthsPerCycle(streamCycle) * 31 + 60;
+  const extraPeriodDays = streamCycle === 'weekly' ? 7
+    : streamCycle === 'bi-weekly' ? 14
+    : monthsPerCycle(streamCycle) * 31;
+  const targetHorizonDays = invoiceHorizonDays + extraPeriodDays + 60;
 
   return contractLineRecurringStreams(line, line.prepaid_block).map(
     ({ stream, family, duePosition }) => {
@@ -303,12 +316,12 @@ export function generateLineServicePeriods(
                 ...common,
                 billingCycle: streamCycle,
                 anchorSettings: {
-                  dayOfMonth: invoiceSchedule.anchor.day_of_month,
-                  monthOfYear: invoiceSchedule.anchor.month_of_year,
-                  dayOfWeek: invoiceSchedule.anchor.day_of_week,
-                  referenceDate: invoiceSchedule.anchor.reference_date,
+                  dayOfMonth: lineSchedule.anchor.day_of_month,
+                  monthOfYear: lineSchedule.anchor.month_of_year,
+                  dayOfWeek: lineSchedule.anchor.day_of_week,
+                  referenceDate: lineSchedule.anchor.reference_date,
                 },
-                historicalCycles: scheduleHistoricalCycles(invoiceSchedule),
+                historicalCycles: scheduleHistoricalCycles(lineSchedule),
               }).records,
       };
     },

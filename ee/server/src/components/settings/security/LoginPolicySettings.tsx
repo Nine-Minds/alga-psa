@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@alga-psa/ui/components/Card";
 import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
-import { Switch } from "@alga-psa/ui/components/Switch";
+import { SettingsPart, SettingsSection, SettingsSwitchField } from "@alga-psa/ui/components/SettingsSection";
 import { Checkbox } from "@alga-psa/ui/components/Checkbox";
 import { Button } from "@alga-psa/ui/components/Button";
 import { useTranslation } from "@alga-psa/ui/lib/i18n/client";
@@ -14,7 +13,11 @@ import {
   type LoginPolicyUpdate,
 } from "@ee/lib/actions/auth/loginPolicy";
 
-type GuardErrorCode = "sso_provider_required" | "break_glass_required" | "break_glass_invalid_user";
+type GuardErrorCode =
+  | "sso_provider_required"
+  | "break_glass_required"
+  | "break_glass_invalid_user"
+  | "client_portal_sso_provider_invalid";
 type SaveErrorCode = GuardErrorCode | "save_failed";
 
 /**
@@ -77,6 +80,10 @@ export default function LoginPolicySettings() {
 
   const { policy, eligibleBreakGlassAdmins } = state;
   const ineligibleBreakGlassUsers = state.ineligibleBreakGlassUsers ?? [];
+  const availableClientPortalSsoProviders = state.availableClientPortalSsoProviders ?? [];
+  // No saved list means every available provider is offered.
+  const effectiveClientPortalSsoProviders =
+    policy.clientPortalSsoProviders ?? availableClientPortalSsoProviders;
 
   const toggles: Array<{
     id: string;
@@ -117,66 +124,54 @@ export default function LoginPolicySettings() {
   ];
 
   return (
-    <Card id="login-policy-card">
-      <CardHeader>
-        <CardTitle>{t("loginPolicy.title")}</CardTitle>
-        <CardDescription>{t("loginPolicy.description")}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {toggles.map((toggle) => (
-          <div
-            key={toggle.id}
-            className="flex items-center justify-between rounded-lg border border-muted-foreground/20 p-4"
-          >
-            <div className="max-w-xl space-y-1">
-              <p className="text-sm font-medium">{toggle.title}</p>
-              <p className="text-sm text-muted-foreground">{toggle.body}</p>
-            </div>
-            <Switch
-              id={toggle.id}
-              checked={toggle.checked}
-              disabled={pending || toggle.disabled}
-              aria-label={toggle.title}
-              onCheckedChange={(checked) => void save({ [toggle.key]: checked })}
-            />
-          </div>
-        ))}
+    <SettingsSection
+      id="login-policy-card"
+      title={t("loginPolicy.title")}
+      description={t("loginPolicy.description")}
+    >
+      {toggles.map((toggle) => (
+        <SettingsSwitchField
+          key={toggle.id}
+          id={toggle.id}
+          checked={toggle.checked}
+          disabled={pending || toggle.disabled}
+          onCheckedChange={(checked) => void save({ [toggle.key]: checked })}
+          label={toggle.title}
+          help={toggle.body}
+        />
+      ))}
 
-        <Alert variant="warning" id="login-policy-signout-warning">
-          <AlertDescription>{t("loginPolicy.requireSso.signOutWarning")}</AlertDescription>
-        </Alert>
+      <Alert variant="warning" id="login-policy-signout-warning">
+        <AlertDescription>{t("loginPolicy.requireSso.signOutWarning")}</AlertDescription>
+      </Alert>
 
-        <div className="space-y-2 rounded-lg border border-muted-foreground/20 p-4">
-          <p className="text-sm font-medium">{t("loginPolicy.breakGlass.title")}</p>
-          <p className="text-sm text-muted-foreground">{t("loginPolicy.breakGlass.body")}</p>
-          {eligibleBreakGlassAdmins.length === 0 ? (
-            <p className="text-sm text-muted-foreground" id="login-policy-break-glass-empty">
-              {t("loginPolicy.breakGlass.noEligible")}
-            </p>
-          ) : (
-            eligibleBreakGlassAdmins.map((admin) => {
-              const selected = policy.passwordBreakGlassUserIds.includes(admin.userId);
-              return (
-                <Checkbox
-                  key={admin.userId}
-                  id={`login-policy-break-glass-${admin.userId}`}
-                  checked={selected}
-                  disabled={pending}
-                  label={`${admin.name} (${admin.email})`}
-                  onChange={(event) => {
-                    const ids = new Set(policy.passwordBreakGlassUserIds);
-                    if (event.target.checked) ids.add(admin.userId);
-                    else ids.delete(admin.userId);
-                    void save({ passwordBreakGlassUserIds: Array.from(ids) });
-                  }}
-                />
-              );
-            })
-          )}
-        </div>
-
+      <SettingsPart title={t("loginPolicy.breakGlass.title")} help={t("loginPolicy.breakGlass.body")}>
+        {eligibleBreakGlassAdmins.length === 0 ? (
+          <p className="text-sm text-muted-foreground" id="login-policy-break-glass-empty">
+            {t("loginPolicy.breakGlass.noEligible")}
+          </p>
+        ) : (
+          eligibleBreakGlassAdmins.map((admin) => {
+            const selected = policy.passwordBreakGlassUserIds.includes(admin.userId);
+            return (
+              <Checkbox
+                key={admin.userId}
+                id={`login-policy-break-glass-${admin.userId}`}
+                checked={selected}
+                disabled={pending}
+                label={`${admin.name} (${admin.email})`}
+                onChange={(event) => {
+                  const ids = new Set(policy.passwordBreakGlassUserIds);
+                  if (event.target.checked) ids.add(admin.userId);
+                  else ids.delete(admin.userId);
+                  void save({ passwordBreakGlassUserIds: Array.from(ids) });
+                }}
+              />
+            );
+          })
+        )}
         {ineligibleBreakGlassUsers.length > 0 && (
-          <div className="space-y-2 rounded-lg border border-muted-foreground/20 p-4" id="login-policy-break-glass-stale-list">
+          <div className="space-y-field" id="login-policy-break-glass-stale-list">
             {ineligibleBreakGlassUsers.map((stale) => (
               <div
                 key={stale.userId}
@@ -212,24 +207,63 @@ export default function LoginPolicySettings() {
             ))}
           </div>
         )}
+      </SettingsPart>
 
-        {guardErrors.length > 0 && (
-          <Alert variant="destructive" id="login-policy-guard-errors">
-            <AlertDescription>
-              <ul className="list-disc pl-4">
-                {guardErrors.map((code) => (
-                  <li key={code}>{t(`loginPolicy.guard.${code}`)}</li>
-                ))}
-              </ul>
-            </AlertDescription>
-          </Alert>
-        )}
-        {saveFailed && (
-          <Alert variant="destructive" id="login-policy-save-error">
-            <AlertDescription>{t("loginPolicy.errors.save")}</AlertDescription>
-          </Alert>
-        )}
-      </CardContent>
-    </Card>
+      <SettingsPart
+        title={<span id="login-policy-client-portal-sso-title">{t("loginPolicy.clientPortalSso.title")}</span>}
+        help={t("loginPolicy.clientPortalSso.body")}
+      >
+        <div
+          className="space-y-field"
+          id="login-policy-client-portal-sso"
+          role="group"
+          aria-labelledby="login-policy-client-portal-sso-title"
+        >
+          {availableClientPortalSsoProviders.length === 0 ? (
+            <p className="text-sm text-muted-foreground" id="login-policy-client-portal-sso-none">
+              {t("loginPolicy.clientPortalSso.noneAvailable")}
+            </p>
+          ) : (
+            availableClientPortalSsoProviders.map((providerId) => (
+              <Checkbox
+                key={providerId}
+                id={`login-policy-client-portal-sso-${providerId}`}
+                checked={effectiveClientPortalSsoProviders.includes(providerId)}
+                disabled={pending}
+                label={t(`loginPolicy.clientPortalSso.providers.${providerId}`)}
+                onChange={(event) => {
+                  const chosen = new Set(effectiveClientPortalSsoProviders);
+                  if (event.target.checked) chosen.add(providerId);
+                  else chosen.delete(providerId);
+                  // Save the full resulting list; the server normalizes the order.
+                  void save({
+                    clientPortalSsoProviders: availableClientPortalSsoProviders.filter((id) =>
+                      chosen.has(id)
+                    ),
+                  });
+                }}
+              />
+            ))
+          )}
+        </div>
+      </SettingsPart>
+
+      {guardErrors.length > 0 && (
+        <Alert variant="destructive" id="login-policy-guard-errors">
+          <AlertDescription>
+            <ul className="list-disc pl-4">
+              {guardErrors.map((code) => (
+                <li key={code}>{t(`loginPolicy.guard.${code}`)}</li>
+              ))}
+            </ul>
+          </AlertDescription>
+        </Alert>
+      )}
+      {saveFailed && (
+        <Alert variant="destructive" id="login-policy-save-error">
+          <AlertDescription>{t("loginPolicy.errors.save")}</AlertDescription>
+        </Alert>
+      )}
+    </SettingsSection>
   );
 }

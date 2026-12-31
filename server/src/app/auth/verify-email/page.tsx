@@ -44,7 +44,7 @@ export default async function VerifyEmailPage({ searchParams }: VerifyEmailPageP
             </>
           ) : (
             <>
-              <h1 className="text-3xl font-bold text-[rgb(var(--color-primary-500))] mb-4">{t('verifyEmail.processErrorTitle', 'Process Error!')}</h1>
+              <h1 className="text-3xl font-bold text-[rgb(var(--color-primary-500))] mb-4">{t('verifyEmail.processErrorTitle', 'Process error!')}</h1>
               <p className="text-[rgb(var(--color-text-700))] mb-6">
                 {verificationMessage}
               </p>

@@ -12,9 +12,9 @@ describe('projects contact filter creation wiring contract', () => {
   it('T013: Projects keeps the contact filter add-new action wired to QuickAddContact', () => {
     const source = read('./Projects.tsx');
 
-    expect(source).toContain('onAddNew={() => setIsQuickAddContactOpen(true)}');
+    expect(source).toContain('onAddNew: () => setIsQuickAddContactOpen(true)');
     expect(source).toContain('isOpen: isQuickAddContactOpen,');
-    expect(source).toContain('selectedClientId: activeFilters.clientId || undefined,');
-    expect(source).toContain('handleFilterChange({ contactId: newContact.contact_name_id });');
+    expect(source).toContain('selectedClientId: filterValues.clientId || undefined,');
+    expect(source).toContain("list.setFilter('contactId', newContact.contact_name_id);");
   });
 });

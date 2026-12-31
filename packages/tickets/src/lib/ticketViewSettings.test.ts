@@ -8,14 +8,13 @@ import {
   captureTicketViewSettings,
   resolveTicketViewSettings,
   sanitizeStoredTicketView,
-  ticketViewDiffersFromSaved,
   validateCapturedFilters,
   TICKET_VIEW_DENSITY_DEFAULT,
   type TicketViewSettings,
 } from './ticketViewSettings';
 import { resolveTicketColumnOrder, TICKET_COLUMNS } from './ticketColumnCatalog';
 
-const CATALOG_KEYS = TICKET_COLUMNS.map((column) => column.key);
+const CATALOG_KEYS = TICKET_COLUMNS.map((column) => column.id);
 
 const USER_A = '11111111-2222-4333-8444-555555555555';
 const USER_B = 'aaaaaaaa-bbbb-4ccc-9ddd-eeeeeeeeeeee';
@@ -81,12 +80,17 @@ describe('resolveTicketViewSettings', () => {
 
 describe('resolveTicketColumnOrder', () => {
   it('honours the stored order for the keys it names', () => {
+    const order = resolveTicketColumnOrder(['client', 'title', 'status']);
+    expect(order.slice(0, 3)).toEqual(['client', 'title', 'status']);
+  });
+
+  it('keeps the title first when the stored order does not name it', () => {
     const order = resolveTicketColumnOrder(['client', 'status']);
-    expect(order.slice(0, 2)).toEqual(['client', 'status']);
+    expect(order.slice(0, 3)).toEqual(['title', 'client', 'status']);
   });
 
   it('drops stored keys the catalog no longer knows', () => {
-    const order = resolveTicketColumnOrder(['client', 'a_column_that_was_deleted', 'status']);
+    const order = resolveTicketColumnOrder(['client', 'a_column_that_was_deleted', 'status', 'title']);
     expect(order).not.toContain('a_column_that_was_deleted');
     expect(order.slice(0, 2)).toEqual(['client', 'status']);
   });
@@ -103,9 +107,9 @@ describe('resolveTicketColumnOrder', () => {
   });
 
   it('appends the unnamed remainder in catalog order', () => {
-    const order = resolveTicketColumnOrder(['due_date']);
-    const remainder = order.slice(1);
-    const expectedRemainder = CATALOG_KEYS.filter((key) => key !== 'due_date');
+    const order = resolveTicketColumnOrder(['due_date', 'title']);
+    const remainder = order.slice(2);
+    const expectedRemainder = CATALOG_KEYS.filter((key) => key !== 'due_date' && key !== 'title');
     expect(remainder).toEqual(expectedRemainder);
   });
 
@@ -116,8 +120,8 @@ describe('resolveTicketColumnOrder', () => {
   });
 
   it('de-duplicates a stored order that names a key twice', () => {
-    const order = resolveTicketColumnOrder(['status', 'status', 'client']);
-    expect(order.slice(0, 2)).toEqual(['status', 'client']);
+    const order = resolveTicketColumnOrder(['status', 'title', 'status', 'client']);
+    expect(order.slice(0, 3)).toEqual(['status', 'title', 'client']);
     expect(order).toHaveLength(CATALOG_KEYS.length);
   });
 });
@@ -179,14 +183,14 @@ describe('captureTicketViewSettings', () => {
     const captured = captureTicketViewSettings({
       filters: liveFilters,
       columnVisibility: { created_by: true },
-      columnOrder: ['client', 'status'],
+      columnOrder: ['client', 'title', 'status'],
       densityLevel: 30,
     });
     const resolved = resolveTicketViewSettings({ board: captured, tenant: null });
 
     expect(resolved.densityLevel).toBe(30);
     expect(resolved.columnVisibility.created_by).toBe(true);
-    expect(resolved.columnOrder.slice(0, 2)).toEqual(['client', 'status']);
+    expect(resolved.columnOrder.slice(0, 3)).toEqual(['client', 'title', 'status']);
     expect(resolved.filters.priorityId).toBe('priority-1');
   });
 
@@ -287,6 +291,12 @@ describe('validateCapturedFilters (validate-on-read)', () => {
     );
     expect(validated.assignedToIds).toEqual([USER_A]);
     expect(validated.includeUnassigned).toBe(true);
+  });
+
+  it('keeps the "Me" sentinel whatever the known-user universe is', () => {
+    expect(validateCapturedFilters({ assignedToIds: ['me', USER_A] }, { userIds: [USER_B] }).assignedToIds).toEqual(['me']);
+    expect(validateCapturedFilters({ assignedToIds: ['me'] }, { userIds: [] }).assignedToIds).toEqual(['me']);
+    expect(validateCapturedFilters({ assignedToIds: ['me', USER_A] }, {}).assignedToIds).toEqual(['me', USER_A]);
   });
 
   it('leaves a value alone when its universe is unknown', () => {
@@ -407,44 +417,18 @@ describe('buildBoardArrivalFilters', () => {
   });
 });
 
-describe('ticketViewDiffersFromSaved', () => {
-  it('is false when the live view matches what is stored', () => {
-    const saved: TicketViewSettings = { densityLevel: 30, filters: { priorityId: 'high' } };
-    expect(ticketViewDiffersFromSaved({ ...saved }, saved)).toBe(false);
-  });
-
-  it('ignores excluded keys, so a search or a board scope never looks dirty', () => {
-    const saved: TicketViewSettings = { filters: { priorityId: 'high' } };
-    const live: TicketViewSettings = {
-      filters: { priorityId: 'high', searchQuery: 'typing', boardIds: ['board-1'] },
-    };
-    expect(ticketViewDiffersFromSaved(live, saved)).toBe(false);
-  });
-
-  it('is true when a stored board view exists and the live view diverges', () => {
-    expect(ticketViewDiffersFromSaved(
-      { densityLevel: 30 },
-      { densityLevel: 50 },
-    )).toBe(true);
-  });
-
-  it('is true against a null saved view once the user has arranged anything', () => {
-    expect(ticketViewDiffersFromSaved({ densityLevel: 30 }, null)).toBe(true);
-  });
-});
-
 describe('sanitizeStoredTicketView (read-side leniency)', () => {
   it('keeps a good document intact', () => {
     const doc = {
       columnVisibility: { status: false, client: true },
-      columnOrder: ['client', 'status'],
+      columnOrder: ['client', 'title', 'status'],
       tagsInlineUnderTitle: false,
       densityLevel: 30,
       filters: { priorityId: 'p1', tags: ['urgent'], showOpenOnly: true },
     };
     const clean = sanitizeStoredTicketView(doc)!;
     expect(clean.columnVisibility).toMatchObject({ status: false, client: true });
-    expect(clean.columnOrder?.slice(0, 2)).toEqual(['client', 'status']);
+    expect(clean.columnOrder?.slice(0, 3)).toEqual(['client', 'title', 'status']);
     expect(clean.densityLevel).toBe(30);
     expect(clean.filters).toEqual({ priorityId: 'p1', tags: ['urgent'], showOpenOnly: true });
   });

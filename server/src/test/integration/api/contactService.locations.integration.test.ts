@@ -12,6 +12,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 import { tenantDb } from '@alga-psa/db';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
+import { grantUserPermissions, revokeTestRole } from '../../../../test-utils/rbacTestHelpers';
 import { ContactService } from '@/lib/api/services/ContactService';
 import { ClientService } from '@/lib/api/services/ClientService';
 import { createContactSchema, updateContactSchema } from '@/lib/api/schemas/contact';
@@ -31,6 +32,7 @@ const HOOK_TIMEOUT = 240_000;
 let db: Knex;
 let tenantId: string;
 let userId: string;
+let contactCreateRoleId: string | undefined;
 let acmeId: string;
 let acmeHeadOfficeId: string;
 let acmeWarehouseId: string;
@@ -98,6 +100,8 @@ describe('REST contact locations (integration)', () => {
     expect(seededUser).toBeTruthy();
     tenantId = seededUser.tenant;
     userId = seededUser.user_id;
+    // REST creates run the contact create command, which checks `contact:create` like the route middleware does.
+    contactCreateRoleId = await grantUserPermissions(db, tenantId, userId, [{ resource: 'contact', action: 'create' }]);
 
     acmeId = await insertClient('REST Acme');
     acmeHeadOfficeId = await insertLocation(acmeId, 'Head office', true);
@@ -107,6 +111,7 @@ describe('REST contact locations (integration)', () => {
   }, HOOK_TIMEOUT);
 
   afterAll(async () => {
+    if (db && contactCreateRoleId) await revokeTestRole(db, tenantId, contactCreateRoleId).catch(() => undefined);
     await db?.destroy().catch(() => undefined);
   });
 

@@ -74,11 +74,12 @@ describe('search reconciliation', () => {
     expect(mocks.upsertSearchDoc).toHaveBeenCalledWith(knex, newerDoc);
   });
 
-  it('T086 deletes indexed rows whose source row is missing', async () => {
+  it.each([false, true])('T086 deletes missing or superseded category index keys (superseded: %s)', async (superseded) => {
+    const objectType = superseded ? 'category' : 'client';
     const existingDoc: SearchDoc = {
       tenant: 'tenant-1',
-      objectType: 'client',
-      objectId: 'client-present',
+      objectType,
+      objectId: superseded ? 'standard-category' : 'client-present',
       title: 'Present client',
       url: '/msp/clients/client-present',
       acl: { requiredPermission: 'client:read' },
@@ -104,7 +105,7 @@ describe('search reconciliation', () => {
       return query;
     });
     const indexer: EntityIndexer = {
-      objectType: 'client',
+      objectType,
       sourceEvents: [],
       loadOne: vi.fn(async (_knex, _tenant, id) => (
         id === 'client-present' ? existingDoc : null
@@ -115,14 +116,16 @@ describe('search reconciliation', () => {
     const result = await deleteRowsMissingFromSource(knex as never, 'tenant-1', indexer);
 
     expect(query.where).toHaveBeenCalledWith('app_search_index.tenant', 'tenant-1');
-    expect(query.andWhere).toHaveBeenCalledWith('object_type', 'client');
+    expect(query.andWhere).toHaveBeenCalledWith('object_type', objectType);
     expect(indexer.loadOne).toHaveBeenNthCalledWith(1, knex, 'tenant-1', 'client-present');
     expect(indexer.loadOne).toHaveBeenNthCalledWith(2, knex, 'tenant-1', 'client-missing');
-    expect(result).toEqual({ checked: 2, deleted: 1 });
+    if (superseded) expect(mocks.upsertSearchDoc).toHaveBeenCalledWith(knex, existingDoc);
+    expect(result).toEqual({ checked: 2, deleted: superseded ? 2 : 1 });
+    if (superseded) expect(mocks.deleteSearchDoc).toHaveBeenCalledWith(knex, 'tenant-1', objectType, 'client-present');
     expect(mocks.deleteSearchDoc).toHaveBeenCalledWith(
       knex,
       'tenant-1',
-      'client',
+      objectType,
       'client-missing',
     );
   });

@@ -1,0 +1,21 @@
+# 2026-12-06T06:56:25Z full journey suite (after T008b fix)
+ ✓ |node| src/test/integration/accounting/xeroDelegatedTaxSync.integration.test.ts (18 tests) 72287ms 203 MB heap used
+     ✓ T002/T003: a scheduled cycle exports a ready delegated draft with mapped TaxType and imports nonzero tax  3589ms 195 MB heap used
+     ✓ T002: auto-sync off does not enqueue a delegated draft  3554ms 205 MB heap used
+     ✓ T004: explicit non-taxable stays zero and unresolved intended-taxable fails without export/import  3931ms 203 MB heap used
+     ✓ T004b: the generated/non-manual path persists delegated tax intent and fails without a mapping  3599ms 203 MB heap used
+     ✓ T005: a later tax-only Xero edit imports exactly once across overlapping polls  3747ms 196 MB heap used
+     ✓ T006: a material Xero edit stays drift and leaves Alga amounts intact  3606ms 203 MB heap used
+     ✓ T002: cutoff date, blocked status, missing connection and an in-progress edit do not enqueue  3705ms 193 MB heap used
+     ✓ T006: a Xero document-number edit stays drift and leaves Alga amounts intact  3899ms 200 MB heap used
+     ✓ T006: a Xero line added stays drift and leaves Alga amounts intact  3793ms 199 MB heap used
+     ✓ T006: a Xero line removed/replaced stays drift and leaves Alga amounts intact  3918ms 202 MB heap used
+     ✓ T005b: tax-only refresh is refused (drift) once credit is applied  3801ms 206 MB heap used
+     ✓ T005b: tax-only refresh is refused (drift) once a payment is recorded  3636ms 193 MB heap used
+     ✓ SYMPTOM-1: a scheduled cycle exports a ready tax-pending draft without Sync Now  3568ms 202 MB heap used
+     ✓ SYMPTOM-2: a manually exported delegated draft is not sent as NoTax and imports nonzero tax  3790ms 197 MB heap used
+     ✓ SYMPTOM-3: a tax-only Xero edit refreshes Alga tax instead of becoming drift  4125ms 203 MB heap used
+     ✓ F020: the documented targeted remediation re-exports one zero-tax draft, replaces its tax once, and creates no duplicate  3963ms 194 MB heap used
+     ✓ T008b: drift re-export after a tax-only refresh keeps the Xero-confirmed tax, so Alga and Xero agree  3876ms 199 MB heap used
+     ✓ T008: re-export updates the same Xero draft with line identity, no duplicate  3865ms 206 MB heap used
+      Tests  18 passed (18)

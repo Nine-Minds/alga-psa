@@ -10,10 +10,12 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function Home() {
+export default async function Home() {
+  const { t } = await getServerTranslation(undefined, 'metadata');
+
   return (
     <>
-      Chat Page
+      {t('msp.chat.title', { defaultValue: 'Chat' })}
     </>
   );
 }

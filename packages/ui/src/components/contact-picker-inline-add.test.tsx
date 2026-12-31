@@ -63,7 +63,7 @@ describe('ContactPicker', () => {
         contacts={contacts}
         value=""
         onValueChange={vi.fn()}
-        placeholder="Select Contact"
+        placeholder="Select contact"
         {...props}
       />,
     );
@@ -78,7 +78,7 @@ describe('ContactPicker', () => {
 
     openPicker();
 
-    const addButton = screen.getByRole('button', { name: /add new contact/i });
+    const addButton = screen.getByRole('button', { name: /new contact/i });
     expect(addButton).toBeTruthy();
     expect(addButton.previousElementSibling?.className).toContain('border-t');
   });
@@ -88,7 +88,7 @@ describe('ContactPicker', () => {
 
     openPicker();
 
-    expect(screen.queryByRole('button', { name: /add new contact/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /new contact/i })).toBeNull();
   });
 
   it('T003: renders add button with Plus icon and expected styling classes', () => {
@@ -96,12 +96,12 @@ describe('ContactPicker', () => {
 
     openPicker();
 
-    const addButton = screen.getByRole('button', { name: /add new contact/i });
+    const addButton = screen.getByRole('button', { name: /new contact/i });
     expect(addButton.className).toContain('w-full');
     expect(addButton.className).toContain('flex');
     expect(addButton.className).toContain('items-center');
     expect(addButton.className).toContain('gap-2');
-    expect(addButton.className).toContain('px-3');
+    expect(addButton.className).toContain('px-control-x-sm');
     expect(addButton.querySelector('svg')?.getAttribute('class')).toContain('lucide-plus');
   });
 
@@ -110,7 +110,7 @@ describe('ContactPicker', () => {
     renderPicker({ onAddNew });
 
     openPicker();
-    fireEvent.click(screen.getByRole('button', { name: /add new contact/i }));
+    fireEvent.click(screen.getByRole('button', { name: /new contact/i }));
 
     expect(onAddNew).toHaveBeenCalledTimes(1);
   });
@@ -119,11 +119,11 @@ describe('ContactPicker', () => {
     renderPicker({ onAddNew: vi.fn() });
 
     openPicker();
-    expect(screen.getByRole('button', { name: /add new contact/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /new contact/i })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: /add new contact/i }));
+    fireEvent.click(screen.getByRole('button', { name: /new contact/i }));
 
-    expect(screen.queryByRole('button', { name: /add new contact/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /new contact/i })).toBeNull();
   });
 
   it('opens with ArrowDown from the trigger and focuses search', async () => {
@@ -145,7 +145,7 @@ describe('ContactPicker', () => {
             contacts={contacts}
             value=""
             onValueChange={vi.fn()}
-            placeholder="Select Contact"
+            placeholder="Select contact"
           />
         </DialogContent>
       </Dialog>,

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ApiClient } from "../../../api";
-import { uploadTicketDocument, type TicketDocumentUpload } from "../../../api/documents";
+import { uploadDocument, type DocumentUpload } from "../../../api/documents";
 import { logger } from "../../../logging/logger";
 
 export type UploadQueueItem = {
   id: string;
-  file: TicketDocumentUpload;
+  file: DocumentUpload;
   status: "pending" | "uploading" | "failed";
   error: string | null;
 };
@@ -15,20 +15,20 @@ export type UploadQueueProgress = { current: number; total: number };
 let nextItemId = 0;
 
 /**
- * Sequential upload queue for ticket attachments. Files picked together (or
+ * Sequential upload queue for ticket and task attachments. Files picked together (or
  * picked while an earlier upload is still running) are uploaded one after
  * another; successes drop off the queue, failures stay visible with retry.
  */
 export function useDocumentUploadQueue({
   client,
   apiKey,
-  ticketId,
+  documentsPath,
   onUploaded,
   fallbackError,
 }: {
   client: ApiClient | null;
   apiKey: string;
-  ticketId: string;
+  documentsPath: string;
   onUploaded: () => Promise<void> | void;
   fallbackError: string;
 }) {
@@ -63,7 +63,7 @@ export function useDocumentUploadQueue({
 
         let error: string | null = null;
         try {
-          const result = await uploadTicketDocument(client, { apiKey, ticketId, file: next.file });
+          const result = await uploadDocument(client, { apiKey, documentsPath, file: next.file });
           if (!result.ok) error = result.error.message || fallbackError;
         } catch (e) {
           logger.error("[useDocumentUploadQueue] upload threw", { error: e });
@@ -84,9 +84,9 @@ export function useDocumentUploadQueue({
       batchRef.current = { done: 0, total: 0 };
       if (mountedRef.current) setProgress(null);
     }
-  }, [apiKey, client, commit, fallbackError, patch, ticketId]);
+  }, [apiKey, client, commit, fallbackError, patch, documentsPath]);
 
-  const enqueue = useCallback((files: TicketDocumentUpload[]) => {
+  const enqueue = useCallback((files: DocumentUpload[]) => {
     if (files.length === 0) return;
     const added = files.map<UploadQueueItem>((file) => ({
       id: `upload-${++nextItemId}`,

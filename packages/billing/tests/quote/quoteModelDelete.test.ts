@@ -12,6 +12,8 @@ vi.mock('@alga-psa/db', () => ({
           deleteCalls.push({ table, where });
           return 1;
         },
+        // The lines' pictures, read before the rows are gone; this quote has none.
+        whereNotNull: () => ({ pluck: async () => [] }),
       }),
     }),
   }),

@@ -1,21 +1,20 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import type { IClient } from '@alga-psa/types';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { MessageSquare, PhoneMissed, PhoneIncoming, PhoneOutgoing } from 'lucide-react';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { formatDuration } from '@alga-psa/telephony/lib/callDuration';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   createTicketFromTelephonyCall,
   getTelephonyOverview,
   linkTelephonyCallToTicket,
   listTelephonyChats,
   listTelephonyLinkableTickets,
-  listTelephonyResolutionTargets,
   resolveTelephonyCall,
   resolveTelephonyChat,
 } from '../../actions/integrations/telephonyActions';
@@ -24,7 +23,6 @@ import type {
   TelephonyChatSummary,
   TelephonyLinkableTicket,
   TelephonyOverview,
-  TelephonyResolutionTarget,
 } from '../../actions/integrations/telephonyActions';
 
 function DirectionIcon({ direction }: { direction: string }) {
@@ -33,10 +31,17 @@ function DirectionIcon({ direction }: { direction: string }) {
   return <PhoneIncoming className="h-4 w-4 text-muted-foreground" />;
 }
 
-function formatDuration(seconds: number | null): string {
-  if (typeof seconds !== 'number') return '—';
-  const minutes = Math.floor(seconds / 60);
-  return `${minutes}m ${String(seconds % 60).padStart(2, '0')}s`;
+// Legacy actions return messages. Translate known guidance without rendering
+// arbitrary database or provider errors in the panel.
+function panelError(message?: string) {
+  if (message?.startsWith('That contact is not associated with a client')) return 'chooseClient';
+  if (message?.startsWith('Resolve this call')) return 'assignToLink';
+  if (message?.startsWith('That ticket does not belong')) return 'ticketClient';
+  if (message?.startsWith('The interaction does not match')) return 'partyMismatch';
+  if (message?.startsWith('This call is already linked')) return 'alreadyLinked';
+  if (message?.startsWith('Permission denied') || message === 'Forbidden') return 'actionDenied';
+  if (message?.endsWith('not found.') || message?.endsWith('no longer active.')) return 'changed';
+  return 'failed';
 }
 
 export interface TelephonyCallsPanelProps {
@@ -49,14 +54,13 @@ export function TelephonyCallsPanel({
   showHeading = true,
 }: TelephonyCallsPanelProps) {
   const { t } = useTranslation('msp/integrations');
+  const { locale } = useFormatters();
   const [overview, setOverview] = useState<TelephonyOverview | null>(initialOverview);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Call currently showing the ticket picker, and the options loaded for it.
   const [linkingCallId, setLinkingCallId] = useState<string | null>(null);
   const [linkableTickets, setLinkableTickets] = useState<TelephonyLinkableTicket[]>([]);
-  // Active clients backing the standard attribution picker shared by all rows.
-  const [targets, setTargets] = useState<TelephonyResolutionTarget[]>([]);
   // Chats the matcher could not place; they share the assign picker with calls.
   const [chats, setChats] = useState<TelephonyChatSummary[]>([]);
 
@@ -69,8 +73,8 @@ export function TelephonyCallsPanel({
     try {
       const [next] = await Promise.all([getTelephonyOverview(), loadChats()]);
       setOverview(next);
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : String(loadError));
+    } catch {
+      setError('failed');
     }
   }, [loadChats]);
 
@@ -84,6 +88,7 @@ export function TelephonyCallsPanel({
   }, [initialOverview, load, loadChats]);
 
   const canResolve = Boolean(overview?.canResolve);
+  const canResolveChats = overview?.canResolveChats ?? canResolve;
 
   const createTicket = async (call: TelephonyCallSummary) => {
     setBusy(true);
@@ -91,9 +96,11 @@ export function TelephonyCallsPanel({
     try {
       const result = await createTicketFromTelephonyCall({ callRecordId: call.callRecordId });
       if (!result.success) {
-        setError(result.error ?? null);
+        setError(result.error ?? 'failed');
       }
       await load();
+    } catch {
+      setError('failed');
     } finally {
       setBusy(false);
     }
@@ -105,11 +112,13 @@ export function TelephonyCallsPanel({
     try {
       const result = await listTelephonyLinkableTickets({ callRecordId: call.callRecordId });
       if (!result.success) {
-        setError(result.error ?? null);
+        setError(panelError(result.error));
         return;
       }
       setLinkableTickets(result.tickets);
       setLinkingCallId(call.callRecordId);
+    } catch {
+      setError('failed');
     } finally {
       setBusy(false);
     }
@@ -121,50 +130,18 @@ export function TelephonyCallsPanel({
     try {
       const result = await linkTelephonyCallToTicket({ callRecordId: call.callRecordId, ticketId });
       if (!result.success) {
-        setError(result.error ?? null);
+        setError(panelError(result.error));
         return;
       }
       setLinkingCallId(null);
       setLinkableTickets([]);
       await load();
+    } catch {
+      setError('failed');
     } finally {
       setBusy(false);
     }
   };
-
-  const loadResolutionClients = useCallback(async () => {
-    const result = await listTelephonyResolutionTargets({ clientsOnly: true });
-    if (!result.success) {
-      setError(result.error ?? null);
-      setTargets([]);
-      return;
-    }
-    setTargets(result.targets);
-  }, []);
-
-  useEffect(() => {
-    if (!canResolve || (!overview?.unresolvedCalls.length && !chats.length)) {
-      setTargets([]);
-      return;
-    }
-    void loadResolutionClients();
-  }, [canResolve, overview?.unresolvedCalls.length, chats.length, loadResolutionClients]);
-
-  const resolutionClients = useMemo<IClient[]>(() => targets.flatMap((target) => {
-    if (target.contactId || !target.clientId) return [];
-    return [{
-      client_id: target.clientId,
-      client_name: target.label,
-      client_type: target.clientType ?? null,
-      url: '',
-      is_inactive: false,
-      created_at: '',
-      updated_at: '',
-      billing_cycle: 'monthly',
-      is_tax_exempt: false,
-      tenant: '',
-    }];
-  }), [targets]);
 
   const resolveCall = async (call: TelephonyCallSummary, contactId: string | null, clientId: string | null) => {
     setBusy(true);
@@ -172,9 +149,11 @@ export function TelephonyCallsPanel({
     try {
       const result = await resolveTelephonyCall({ callRecordId: call.callRecordId, contactId, clientId });
       if (!result.success) {
-        setError(result.error ?? null);
+        setError(panelError(result.error));
       }
       await load();
+    } catch {
+      setError('failed');
     } finally {
       setBusy(false);
     }
@@ -186,9 +165,11 @@ export function TelephonyCallsPanel({
     try {
       const result = await resolveTelephonyChat({ chatRecordId: chat.chatRecordId, contactId, clientId });
       if (!result.success) {
-        setError(result.error ?? null);
+        setError(panelError(result.error));
       }
       await load();
+    } catch {
+      setError('failed');
     } finally {
       setBusy(false);
     }
@@ -210,7 +191,7 @@ export function TelephonyCallsPanel({
 
       {error && (
         <p className="text-sm text-[rgb(var(--color-accent-600))]" id="telephony-calls-error-message">
-          {error}
+          {t(`integrations.telephony.callsPanel.errors.${error}`)}
         </p>
       )}
 
@@ -221,7 +202,7 @@ export function TelephonyCallsPanel({
           </CardTitle>
           <CardDescription>
             {t('integrations.telephony.recentCalls.description', {
-              defaultValue: 'Captured after each call ends — Microsoft Graph publishes call records post-call, so this is history rather than a live feed.',
+              defaultValue: 'Calls appear here after they end.',
             })}
           </CardDescription>
         </CardHeader>
@@ -236,7 +217,7 @@ export function TelephonyCallsPanel({
                 <li key={call.callRecordId} className="flex items-center gap-3 py-2 text-sm" id={`telephony-call-row-${call.callRecordId}`}>
                   <DirectionIcon direction={call.direction} />
                   <span className="font-medium">{call.counterpartyNumber ?? t('integrations.telephony.unknownNumber', { defaultValue: 'Unknown number' })}</span>
-                  <span className="text-muted-foreground">{formatDuration(call.durationSeconds)}</span>
+                  <span className="text-muted-foreground">{call.durationSeconds == null ? '—' : formatDuration(call.durationSeconds, locale)}</span>
                   <span className="ml-auto text-xs text-muted-foreground">
                     {call.matchedContactName ?? call.matchedClientName ?? t(`integrations.telephony.matchStatus.${call.matchStatus}`, { defaultValue: call.matchStatus })}
                   </span>
@@ -248,18 +229,20 @@ export function TelephonyCallsPanel({
                     >
                       {t('integrations.telephony.recentCalls.openTicket', { defaultValue: 'Open ticket' })}
                     </a>
-                  ) : call.matchedClientId ? (
+                  ) : call.matchedClientId && !call.hasTicket ? (
                     <>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => void createTicket(call)}
-                        id={`telephony-call-create-ticket-${call.callRecordId}`}
-                      >
-                        {t('integrations.telephony.recentCalls.createTicket', { defaultValue: 'Create ticket' })}
-                      </Button>
-                      {linkingCallId === call.callRecordId ? (
+                      {overview.canCreateCallTicket && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => void createTicket(call)}
+                          id={`telephony-call-create-ticket-${call.callRecordId}`}
+                        >
+                          {t('integrations.telephony.recentCalls.createTicket', { defaultValue: 'Create ticket' })}
+                        </Button>
+                      )}
+                      {overview.canLinkCallTicket && call.interactionId && (linkingCallId === call.callRecordId ? (
                         <CustomSelect
                           id={`telephony-call-ticket-picker-${call.callRecordId}`}
                           value={null}
@@ -285,7 +268,7 @@ export function TelephonyCallsPanel({
                         >
                           {t('integrations.telephony.recentCalls.linkTicket', { defaultValue: 'Link to ticket' })}
                         </Button>
-                      )}
+                      ))}
                     </>
                   ) : null}
                 </li>
@@ -301,13 +284,17 @@ export function TelephonyCallsPanel({
             {t('integrations.telephony.unmatched.title', { defaultValue: 'Calls needing attribution' })}
           </CardTitle>
           <CardDescription>
-            {t('integrations.telephony.unmatched.description', {
-              defaultValue: 'Numbers we could not match, and numbers shared by more than one contact. Resolving a call files it on the right timeline.',
-            })}
+            {overview.canReadQueue
+              ? t('integrations.telephony.unmatched.description', {
+                  defaultValue: 'Numbers we could not match, and numbers shared by more than one contact. Resolving a call files it on the right timeline.',
+                })
+              : t('integrations.telephony.unmatched.restricted', {
+                  defaultValue: 'You do not have permission to view calls needing attribution.',
+                })}
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {overview && overview.unresolvedCalls.length === 0 && chats.length === 0 ? (
+          {overview.unresolvedCalls.length === 0 && chats.length === 0 ? overview.canReadQueue && (
             <p className="text-sm text-muted-foreground" id="telephony-unmatched-empty">
               {t('integrations.telephony.unmatched.empty', { defaultValue: 'Every captured call is attributed.' })}
             </p>
@@ -322,7 +309,7 @@ export function TelephonyCallsPanel({
                       {t(`integrations.telephony.matchStatus.${call.matchStatus}`, { defaultValue: call.matchStatus })}
                     </Badge>
                     <span className="ml-auto text-xs text-muted-foreground">
-                      {call.startedAt ? new Date(call.startedAt).toLocaleString() : '—'}
+                      {call.startedAt ? new Date(call.startedAt).toLocaleString(locale) : '—'}
                     </span>
                   </div>
                   {call.candidates.length > 0 && (
@@ -345,7 +332,6 @@ export function TelephonyCallsPanel({
                   <div className="max-w-sm">
                     <ClientPicker
                       id={`telephony-resolve-client-${call.callRecordId}`}
-                      clients={resolutionClients}
                       selectedClientId={null}
                       onSelect={(clientId) => {
                         if (clientId) void resolveCall(call, null, clientId);
@@ -370,7 +356,7 @@ export function TelephonyCallsPanel({
                       {t(`integrations.telephony.matchStatus.${chat.matchStatus}`, { defaultValue: chat.matchStatus })}
                     </Badge>
                     <span className="ml-auto text-xs text-muted-foreground">
-                      {chat.startedAt ? new Date(chat.startedAt).toLocaleString() : '—'}
+                      {chat.startedAt ? new Date(chat.startedAt).toLocaleString(locale) : '—'}
                     </span>
                   </div>
                   <p className="truncate text-xs text-muted-foreground" id={`telephony-unmatched-chat-preview-${chat.chatRecordId}`}>{chat.preview}</p>
@@ -381,7 +367,7 @@ export function TelephonyCallsPanel({
                           key={`${chat.chatRecordId}-${candidate.contactId ?? candidate.clientId ?? index}`}
                           size="sm"
                           variant="outline"
-                          disabled={!canResolve || busy}
+                          disabled={!canResolveChats || busy}
                           onClick={() => void resolveChat(chat, candidate.contactId ?? null, candidate.clientId ?? null)}
                           id={`telephony-resolve-chat-candidate-${chat.chatRecordId}-${index}`}
                         >
@@ -394,7 +380,6 @@ export function TelephonyCallsPanel({
                   <div className="max-w-sm">
                     <ClientPicker
                       id={`telephony-resolve-chat-client-${chat.chatRecordId}`}
-                      clients={resolutionClients}
                       selectedClientId={null}
                       onSelect={(clientId) => {
                         if (clientId) void resolveChat(chat, null, clientId);
@@ -402,7 +387,7 @@ export function TelephonyCallsPanel({
                       placeholder={t('integrations.telephony.unmatched.chooseTarget', {
                         defaultValue: 'Assign to client…',
                       })}
-                      disabled={!canResolve || busy}
+                      disabled={!canResolveChats || busy}
                     />
                   </div>
                 </li>

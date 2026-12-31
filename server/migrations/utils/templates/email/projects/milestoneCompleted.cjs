@@ -118,6 +118,7 @@ const COPY = {
   },
 };
 SUBJECTS.pt = 'Meta concluída: {{milestone.name}}';
+SUBJECTS.af = 'Mylpaal voltooi: {{milestone.name}}';
 SUBJECTS.sv = 'Milstolpe slutförd: {{milestone.name}}';
 COPY.pt = {
   headerLabel: 'Meta concluída',
@@ -131,6 +132,19 @@ COPY.pt = {
   textHeader: 'Meta concluída',
   textIntro: 'Uma meta foi concluída no projeto {{project.name}}:',
   textView: 'Ver projeto em',
+};
+COPY.af = {
+  headerLabel: 'Mylpaal voltooi',
+  intro: '’n Mylpaal in die projek {{project.name}} is voltooi:',
+  milestone: 'Mylpaal',
+  completionDate: 'Voltooiingsdatum',
+  completedBy: 'Voltooi deur',
+  projectProgress: 'Projekvordering',
+  viewButton: 'Bekyk projek',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
+  textHeader: 'Mylpaal voltooi',
+  textIntro: '’n Mylpaal in die projek {{project.name}} is voltooi:',
+  textView: 'Bekyk die projek hier',
 };
 COPY.sv = {
   headerLabel: 'Milstolpe slutförd',

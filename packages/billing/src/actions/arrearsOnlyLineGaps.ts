@@ -122,6 +122,8 @@ export async function fetchStrandedArrearsOnlyLineGaps(
   db.tenantJoin(ownerQuery, 'clients as c', 'c.client_id', 'cc.client_id');
   const owners = await ownerQuery
     .whereIn('cl.contract_line_id', Array.from(new Set(candidates.map(({ row }) => row.obligation_id))))
+    // A catch-up charge on an inactive line would never be invoiced.
+    .where('cl.is_active', true)
     .select('cl.contract_line_id as contract_line_id', 'cc.client_id as client_id', 'c.client_name as client_name');
   for (const owner of owners as Array<{ contract_line_id: string; client_id: string; client_name: string | null }>) {
     if (!clientByLineId.has(owner.contract_line_id)) {

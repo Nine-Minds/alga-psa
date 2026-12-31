@@ -1,11 +1,13 @@
 import type { Knex } from 'knex';
+import { parseCalendarDateTime, toCalendarDateString } from '@alga-psa/core';
 import { tenantDb, withTransaction, registerAfterCommit } from '@alga-psa/db';
 import { assertCoManagedOperationalWrite } from '@alga-psa/licensing/lifecycle';
 import { createAuthorizationKernel, BuiltinAuthorizationKernelProvider, BundleAuthorizationKernelProvider, resolveBundleNarrowingRulesForEvaluation,
   type AuthorizationRecord, type AuthorizationSubject } from '@alga-psa/authorization';
 import ScheduleEntry, { validateAllDayInterval } from '@alga-psa/shared/models/scheduleEntry';
-import { generateOccurrences } from '@alga-psa/shared/utils/recurrenceUtils';
-import type { IEditScope } from '@alga-psa/types';
+import { generateOccurrences, scheduleRecurrenceEndsBeforeStart } from '@alga-psa/shared/utils/recurrenceUtils';
+import { resolveScheduleWeekStarts } from '@alga-psa/shared/utils/scheduleWeekStart';
+import type { IEditScope, IRecurrencePattern, ScheduleOccurrenceException } from '@alga-psa/types';
 import { retainCoManagedWorkspace } from './nativeWorkspace';
 import { hasNativeTimeReferences } from './nativeTimeReferences';
 import { retainScheduleSource, isScheduleFieldHidden, scheduleView } from './nativeScheduleRead';
@@ -26,23 +28,44 @@ function instant(value: unknown) {
   if (!(typeof value === 'string' || value instanceof Date)) return invalid();
   const date = new Date(value); if (!Number.isFinite(date.getTime())) return invalid(); return date;
 }
-function recurrence(value: unknown) {
+function occurrenceException(value: unknown): ScheduleOccurrenceException {
+  if (!value || typeof value !== 'object' || !('kind' in value) || !('value' in value) ||
+      typeof value.value !== 'string') return invalid();
+  try {
+    if (value.kind === 'instant') return { kind: 'instant', value: parseCalendarDateTime(value.value).toISOString() };
+    if (value.kind !== 'date' || !/^\d{4}-\d{2}-\d{2}$/.test(value.value)) return invalid();
+    const date = toCalendarDateString(value.value);
+    return date ? { kind: 'date', value: date } : invalid();
+  } catch {
+    return invalid();
+  }
+}
+function recurrence(value: unknown, isAllDay: boolean): IRecurrencePattern | null {
   if (value == null || value === '') return null;
   let pattern: any; try { pattern = typeof value === 'string' ? JSON.parse(value) : value; } catch { return invalid(); }
   if (!pattern || typeof pattern !== 'object' || Array.isArray(pattern) || !['daily', 'weekly', 'monthly', 'yearly'].includes(pattern.frequency) || !Number.isSafeInteger(pattern.interval) || pattern.interval < 1) return invalid();
   const startDate = instant(pattern.startDate), endDate = pattern.endDate == null ? undefined : instant(pattern.endDate);
-  if (endDate && endDate < startDate) return invalid();
+  const { endDateKind } = pattern;
+  if (endDateKind !== undefined && (!endDate || (endDateKind !== 'date' && endDateKind !== 'instant'))) return invalid();
   for (const [name, min, max] of [['dayOfMonth', 1, 31], ['monthOfYear', 1, 12], ['count', 1, 2147483647]] as const) if (pattern[name] != null && (!Number.isSafeInteger(pattern[name]) || pattern[name] < min || pattern[name] > max)) return invalid();
   if (pattern.daysOfWeek !== undefined && (!Array.isArray(pattern.daysOfWeek) || !pattern.daysOfWeek.length || !pattern.daysOfWeek.every((day: unknown) => Number.isInteger(day) && Number(day) >= 0 && Number(day) <= 6))) return invalid();
   if (pattern.weekOfMonth !== undefined && ![1, 2, 3, 4, -1].includes(pattern.weekOfMonth)) return invalid();
+  if (pattern.weekStartsOn !== undefined && (!Number.isInteger(pattern.weekStartsOn) || pattern.weekStartsOn < 0 || pattern.weekStartsOn > 6)) return invalid();
   if (pattern.timeZone !== undefined && (typeof pattern.timeZone !== 'string' || !pattern.timeZone.trim())) return invalid();
   if (pattern.exceptions !== undefined && !Array.isArray(pattern.exceptions)) return invalid();
+  if (pattern.occurrenceExceptions !== undefined && !Array.isArray(pattern.occurrenceExceptions)) return invalid();
   if (pattern.workdaysOnly !== undefined && typeof pattern.workdaysOnly !== 'boolean') return invalid();
-  return { frequency: pattern.frequency, interval: pattern.interval, startDate, ...(endDate ? { endDate } : {}),
-    ...Object.fromEntries(['dayOfMonth', 'monthOfYear', 'count', 'workdaysOnly', 'weekOfMonth', 'timeZone'].filter(key => pattern[key] != null).map(key => [key, pattern[key]])),
-    ...(pattern.daysOfWeek ? { daysOfWeek: [...new Set(pattern.daysOfWeek)] } : {}),
+  const result: IRecurrencePattern = { frequency: pattern.frequency, interval: pattern.interval, startDate, ...(endDate ? { endDate } : {}),
+    ...(endDateKind ? { endDateKind } : {}),
+    ...Object.fromEntries(['dayOfMonth', 'monthOfYear', 'count', 'workdaysOnly', 'weekOfMonth', 'weekStartsOn', 'timeZone'].filter(key => pattern[key] != null).map(key => [key, pattern[key]])),
+    ...(pattern.daysOfWeek ? { daysOfWeek: [...new Set<number>(pattern.daysOfWeek)] } : {}),
     ...(pattern.exceptions ? { exceptions: pattern.exceptions.map(instant) } : {}),
+    ...(pattern.occurrenceExceptions ? { occurrenceExceptions: pattern.occurrenceExceptions.map(occurrenceException) } : {}),
   };
+  if (endDate && scheduleRecurrenceEndsBeforeStart({
+    scheduled_start: startDate, recurrence_pattern: result, is_all_day: isAllDay,
+  })) return invalid();
+  return result;
 }
 function normalize(input: Record<string, any>, existing: any, actor: CoManagedAuthenticatedActor) {
   const fields: Record<string, any> = Object.fromEntries(writable.filter(key => input[key] !== undefined).map(key => [key, input[key]]));
@@ -61,7 +84,7 @@ function normalize(input: Record<string, any>, existing: any, actor: CoManagedAu
   else if (!isCoManagedUuid(merged.work_item_id)) return invalid();
   if (!Array.isArray(merged.assigned_user_ids) || !merged.assigned_user_ids.every(isCoManagedUuid)) return invalid();
   merged.assigned_user_ids = [...new Set(merged.assigned_user_ids)].sort();
-  merged.recurrence_pattern = recurrence(merged.recurrence_pattern);
+  merged.recurrence_pattern = recurrence(merged.recurrence_pattern, merged.is_all_day);
   if (input.work_item_type !== undefined) fields.work_item_id = merged.work_item_id;
   return { merged, patch: Object.fromEntries(Object.keys(fields).map(key => [key, merged[key]])) };
 }
@@ -127,13 +150,19 @@ export async function commandCoManagedNativeSchedule(db: Knex, tenant: string, i
     if (occurrence !== null || recurring && scope && scope !== 'all') {
       if (!recurring) throw new NativeScheduleError('SCHEDULE_OCCURRENCE_NOT_FOUND');
       occurrence ??= new Date(row.scheduled_start).getTime();
-      const pattern = recurrence(row.recurrence_pattern);
+      const [resolved] = await resolveScheduleWeekStarts(trx, tenant, [row]);
+      if (!resolved) throw new NativeScheduleError('SCHEDULE_OCCURRENCE_NOT_FOUND');
+      const pattern = recurrence(resolved.recurrence_pattern, row.is_all_day);
       const holidays = (await owner.table('holidays').whereNull('schedule_id').orderBy('holiday_id').forShare().select('*')).map(holiday => ({
         ...holiday, holiday_date: holiday.holiday_date instanceof Date ? holiday.holiday_date.toISOString().slice(0, 10) : holiday.holiday_date,
       }));
       const candidates = generateOccurrences({ ...row, recurrence_pattern: pattern }, new Date(occurrence), new Date(occurrence), { includeMaster: true, holidays });
       if (!candidates.some(date => date.getTime() === occurrence)) throw new NativeScheduleError('SCHEDULE_OCCURRENCE_NOT_FOUND');
       if (isScheduleFieldHidden([...fields, ...(previous?.fields ?? [])], ['recurrence_pattern', 'is_recurring', 'original_entry_id'])) throw new CoManagedSharedWorkError();
+      if (resolved !== row) {
+        await owner.table('schedule_entries').where('entry_id', row.entry_id).update({ recurrence_pattern: JSON.stringify(pattern) });
+        row.recurrence_pattern = pattern;
+      }
       if (scope === 'future' && occurrence === new Date(row.scheduled_start).getTime()) scope = 'all';
       effectiveId = scope === 'all' ? masterId : `${masterId}_${occurrence}`;
     }
@@ -182,7 +211,7 @@ export async function commandCoManagedNativeSchedule(db: Knex, tenant: string, i
     if (saved) {
       const retained = await owner.table('schedule_entries').where('entry_id', saved.entry_id).forShare().first();
       if (!retained || retained.work_item_id !== normalized!.merged.work_item_id || retained.work_item_type !== normalized!.merged.work_item_type) throw new CoManagedSharedWorkError();
-      recurrence(retained.recurrence_pattern);
+      recurrence(retained.recurrence_pattern, retained.is_all_day);
       const ids = (await owner.table('schedule_entry_assignees').where('entry_id', saved.entry_id).orderBy('user_id').forShare().select('user_id')).map(item => item.user_id);
       if (ids.join(',') !== normalized!.merged.assigned_user_ids.join(',')) throw new CoManagedSharedWorkError();
       const read = await authorizeCoManagedLocalRecord(trx, actor, credential.subject, 'user_schedule', 'read', { ...next.record, id: saved.entry_id, ownerUserId: ids.length === 1 ? ids[0] : undefined, assignedUserIds: ids });

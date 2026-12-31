@@ -369,11 +369,14 @@ export const DrawerProvider: React.FC<{ children: ReactNode }> = ({ children }) 
  * Renders the managed drawer UI for DrawerProvider.
  * Place this inside all context providers so drawer content inherits the full provider tree.
  */
-export const DrawerOutlet: React.FC = () => {
+export const DrawerOutlet: React.FC<{
+  wrapContent?: (content: React.ReactNode) => React.ReactNode;
+}> = ({ wrapContent }) => {
   const { t } = useTranslation('common');
   const { closeDrawer, goBack, goForward, canGoBack, canGoForward, currentEntry, history, registerOutlet } = useDrawer();
   useEffect(() => registerOutlet?.(), [registerOutlet]);
   const isOpen = history.length > 0 && currentEntry !== null;
+  const body = currentEntry && <DrawerContent content={currentEntry.content} onMount={currentEntry.onMount} />;
   const title = currentEntry?.type === 'form' && !currentEntry.title
     ? t('drawer.formTitle', { title: currentEntry.metadata?.activity.title, defaultValue: `${currentEntry.metadata?.activity.title} - Form` })
     : currentEntry?.title;
@@ -445,10 +448,7 @@ export const DrawerOutlet: React.FC = () => {
             </div>
           )}
           <div className="flex-1 overflow-auto">
-            <DrawerContent
-              content={currentEntry.content}
-              onMount={currentEntry.onMount}
-            />
+            {wrapContent ? wrapContent(body) : body}
           </div>
         </div>
       )}

@@ -58,6 +58,9 @@ describe('marketingFanoutWorkflow', () => {
       jobName: MARKETING_FLIP_DUE_POSTS_JOB,
     });
 
+    expect(listMarketingTenantIdsMock).toHaveBeenCalledExactlyOnceWith({
+      jobName: MARKETING_FLIP_DUE_POSTS_JOB,
+    });
     expect(runMarketingJobForTenantMock).toHaveBeenCalledTimes(3);
     expect(runMarketingJobForTenantMock.mock.calls.map(([input]) => input.tenantId).sort())
       .toEqual(['tenant-1', 'tenant-2', 'tenant-3']);
@@ -67,6 +70,20 @@ describe('marketingFanoutWorkflow', () => {
       succeeded: 3,
       failed: 0,
     });
+  });
+
+  it('completes without tenant activities when no tenant has due work', async () => {
+    listMarketingTenantIdsMock.mockResolvedValue([]);
+    const { marketingFanoutWorkflow } = await import('../marketing-fanout-workflow');
+
+    await expect(marketingFanoutWorkflow({ jobName: MARKETING_FLIP_DUE_POSTS_JOB })).resolves.toEqual({
+      jobName: MARKETING_FLIP_DUE_POSTS_JOB,
+      total: 0,
+      succeeded: 0,
+      failed: 0,
+      results: [],
+    });
+    expect(runMarketingJobForTenantMock).not.toHaveBeenCalled();
   });
 
   it('never runs more than ten tenant activities concurrently', async () => {

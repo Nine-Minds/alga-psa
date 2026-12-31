@@ -48,7 +48,7 @@ test('EE build: workflows page loads without CE/OSS stub messaging', async ({ pa
     await workflowPage.goto(TEST_CONFIG.baseUrl);
 
     await expect(page.getByText('Workflow designer requires Pro. Please upgrade to access this feature.')).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: 'Pro Feature' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Pro feature' })).toHaveCount(0);
     await expect(workflowPage.header).toBeVisible();
   } finally {
     if (tenantData) {

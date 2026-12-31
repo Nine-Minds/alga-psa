@@ -113,6 +113,7 @@ const COPY = {
   },
 };
 SUBJECTS.pt = 'Nova fatura #{{invoice.number}}';
+SUBJECTS.af = 'Nuwe faktuur #{{invoice.number}}';
 SUBJECTS.sv = 'Ny faktura nr {{invoice.number}}';
 COPY.pt = {
   headerLabel: 'Nova fatura',
@@ -125,6 +126,18 @@ COPY.pt = {
   footer: 'Powered by AlgaPSA &middot; Mantendo as equipes alinhadas',
   textHeader: 'Fatura {{invoice.number}}',
   textIntro: 'Uma nova fatura foi gerada para sua revisão:',
+};
+COPY.af = {
+  headerLabel: 'Nuwe faktuur',
+  intro: '’n Nuwe faktuur is geskep wat u kan nagaan.',
+  invoiceNumberLabel: 'Faktuurnommer',
+  amountLabel: 'Bedrag',
+  dueDateLabel: 'Uiterste betaaldatum',
+  clientLabel: 'Kliënt',
+  viewButton: 'Bekyk faktuur',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
+  textHeader: 'Faktuur {{invoice.number}}',
+  textIntro: '’n Nuwe faktuur is geskep wat u kan nagaan:',
 };
 COPY.sv = {
   headerLabel: 'Ny faktura',
