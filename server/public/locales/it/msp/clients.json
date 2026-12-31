@@ -2138,6 +2138,7 @@
     "cardOnFileLabel": "Carta salvata",
     "cardOnFileHint": "Le carte salvate sono gestite dal cliente nel portale clienti.",
     "noCardOnFile": "Nessuna carta salvata",
+    "cardOnFileStopped": "Non è possibile effettuare addebiti su questa carta. Il cliente deve aggiungere di nuovo questa carta o usarne un'altra nel portale clienti.",
     "cardType": {
       "card": "Carta",
       "bankAccount": "Conto bancario"

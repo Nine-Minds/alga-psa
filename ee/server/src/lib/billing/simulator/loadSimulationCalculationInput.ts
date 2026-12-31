@@ -420,7 +420,7 @@ export async function loadSimulationCalculationInput(
 /* Per-line diagnostics                                               */
 /* ------------------------------------------------------------------ */
 
-function simulateLineDiagnostics(
+export function simulateLineDiagnostics(
   line: ScenarioLine,
   diagnostics: SimulationDiagnostic[],
   currencyCode: string,
@@ -449,7 +449,13 @@ function simulateLineDiagnostics(
     diagnostics.push({
       severity: "warning",
       line_key: line.key,
+      service_id: service.service_id,
+      service_name: service.service_name,
       message: `${service.service_name} has no ${currencyCode} ${chargeType} price. Add a catalog or service rate to include it.`,
+      message_key: service.is_license
+        ? "contractSimulator.diagnostics.missingLicensePrice"
+        : "contractSimulator.diagnostics.missingProductPrice",
+      message_params: { serviceName: service.service_name, currencyCode },
     });
   }
 }

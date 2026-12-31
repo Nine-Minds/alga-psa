@@ -1945,6 +1945,7 @@
       "cost_currency_code": "USD",
       "location_package_record_id": "loc-acme-hq",
       "catalog_description": "catalog_description example",
+      "catalog_description_edited": 0,
       "unit_code": "unit_code example",
       "image_document_package_record_id": "documents-example",
       "image_file_package_record_id": "files-example",

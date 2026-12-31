@@ -15,6 +15,8 @@
 #                                   node:24-bookworm-slim; needs bash, find,
 #                                   setpriv and python3-free coreutils)
 #   RUNTIME_PERMISSIONS_SCRIPT      installed script to exercise inside an image
+#   RUNTIME_PERMISSIONS_CHECK_EE_IMAGE_SECRETS
+#                                   true in Enterprise fresh-install CI
 #   ALGA_NO_NEW_PRIVILEGES          true (default) | false. Set false on
 #                                   snap-installed Docker.
 #   TMPDIR                          sandbox parent; Docker must be able to
@@ -34,6 +36,7 @@ if [ "$(id -u)" != "0" ]; then
     --cap-drop ALL \
     --cap-add CHOWN --cap-add FOWNER --cap-add DAC_OVERRIDE --cap-add SETUID --cap-add SETGID \
     --security-opt "no-new-privileges:${NNP}" \
+    -e RUNTIME_PERMISSIONS_CHECK_EE_IMAGE_SECRETS \
     -v "$REPO_ROOT/scripts:/scripts:ro" \
     --entrypoint /bin/bash \
     "$IMAGE" /scripts/tests/runtime-permissions.test.sh
@@ -51,6 +54,16 @@ FAILED=0
 
 pass() { PASSED=$((PASSED + 1)); echo "  ok - $1"; }
 fail() { FAILED=$((FAILED + 1)); echo "  FAIL - $1"; }
+
+if [ "${RUNTIME_PERMISSIONS_CHECK_EE_IMAGE_SECRETS:-false}" = true ]; then
+  # The CI test mounts runtime secrets at /host-secrets, leaving the candidate's
+  # /app/secrets path visible. Check before exercising the permissions script.
+  if output="$(bash "$(dirname "${BASH_SOURCE[0]}")/ee-image-secrets.test.sh" --check-filesystem 2>&1)"; then
+    pass "$output"
+  else
+    fail "$output"
+  fi
+fi
 
 assert_eq() {
   if [ "$2" = "$3" ]; then pass "$1"; else fail "$1 (expected '$3', got '$2')"; fi

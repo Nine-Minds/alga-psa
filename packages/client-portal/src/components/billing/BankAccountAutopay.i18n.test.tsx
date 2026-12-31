@@ -103,6 +103,16 @@ describe('bank-account auto-pay text in German', () => {
     expectNoMissingKeys();
   });
 
+  it('warns on the row of a stopped card', async () => {
+    renderPaymentMethods(
+      { methods: [{ ...card, status: 'requires_update' }] },
+      [{ id: 'card-a', billingProfileId: 'profile-1', type: 'credit_card', last4: '4242', expMonth: '12', expYear: '2030', isDefault: true }],
+    );
+
+    expect(await screen.findByText('Kann nicht belastet werden. Fügen Sie diese Karte erneut hinzu oder verwenden Sie eine andere.')).toBeInTheDocument();
+    expectNoMissingKeys();
+  });
+
   it('asks for an eligible payment method when none can be charged', async () => {
     renderPaymentMethods({});
 

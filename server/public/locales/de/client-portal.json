@@ -618,6 +618,7 @@
         "update": "Autorisierung aktualisieren oder erneuern",
         "usdOnly": "Die automatische Zahlung erfordert eine Abrechnung in USD"
       },
+      "cardStopped": "Kann nicht belastet werden. Fügen Sie diese Karte erneut hinzu oder verwenden Sie eine andere.",
       "loadError": "Abrechnungsdaten konnten nicht geladen werden",
       "addPaymentError": "Zahlungsmethode konnte nicht hinzugefügt werden",
       "removePaymentError": "Zahlungsmethode konnte nicht entfernt werden",
