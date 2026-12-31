@@ -564,7 +564,7 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/tickets/src/components/BulkSetDueDateDialog.tsx', 1],
   ['packages/tickets/src/components/BundleStatusPropagationDialog.tsx', 2],
   ['packages/tickets/src/components/CategoryPicker.tsx', 6],
-  ['packages/tickets/src/components/QuickAddTicket.tsx', 128],
+  ['packages/tickets/src/components/QuickAddTicket.tsx', 89],
   ['packages/tickets/src/components/ResponseStateSelect.tsx', 4],
   ['packages/tickets/src/components/TicketExportDialog.tsx', 6],
   ['packages/tickets/src/components/TicketImportDialog.tsx', 48],

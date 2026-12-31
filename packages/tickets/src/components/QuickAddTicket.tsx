@@ -3,14 +3,19 @@
 'use client';
 
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
-import { HelpCircle, X } from 'lucide-react';
+import { Table2, X } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Link2, Copy, LayoutTemplate } from 'lucide-react';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { Form, type FormHandle } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormFieldBoundary } from '@alga-psa/ui/components/FormFieldContext';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { addTicket, updateTicket } from '../actions/ticketActions';
@@ -91,14 +96,6 @@ export interface QuickAddAssetPickerProps {
   disabled?: boolean;
 }
 
-/** Renders a <form> normally, or a plain <div> when embedded to avoid nested form tags. */
-function FormOrDiv({ isEmbedded, onSubmit, children }: { isEmbedded: boolean; onSubmit: (e: React.FormEvent) => void; children: React.ReactNode }) {
-  if (isEmbedded) {
-    return <div className="space-y-4">{children}</div>;
-  }
-  return <form onSubmit={onSubmit} className="space-y-4" noValidate>{children}</form>;
-}
-
 const isReturnedActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
   isActionMessageError(value) || isActionPermissionError(value);
 
@@ -154,7 +151,7 @@ interface QuickAddTicketProps {
   onOpenChange: (open: boolean) => void;
   onTicketAdded: (ticket: ITicket) => void;
   /**
-   * Optional handler for the "Create + View Ticket" action. When provided, this component
+   * Optional handler for the "Save and open" action. When provided, this component
    * delegates the post-create navigation entirely to the host instead of calling
    * onTicketAdded + onOpenChange + its own router.push. The intercepting-route modal
    * (CreateTicketRouteClient) supplies this so closing the modal and navigating to the new
@@ -229,9 +226,8 @@ export function QuickAddTicket({
   const { renderQuickAddClient, renderQuickAddContact } = useQuickAddClient();
   const { t } = useTranslation('features/tickets');
   const [error, setError] = useState<string | null>(null);
-  const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  // True once a "Create + View" navigation has been handed to onViewCreatedTicket. The
+  // True once a "Save and open" navigation has been handed to onViewCreatedTicket. The
   // navigation is a slow RSC fetch during which this modal is still mounted; keep the actions
   // disabled so the operator can't fire a second create before the page swaps.
   const [isNavigatingToTicket, setIsNavigatingToTicket] = useState(false);
@@ -372,6 +368,7 @@ export function QuickAddTicket({
   const [extraAssetIds, setExtraAssetIds] = useState<string[]>([]);
   const [watcherIds, setWatcherIds] = useState<string[]>([]);
   const [attachments, setAttachments] = useState<File[]>([]);
+  const formRef = useRef<FormHandle>(null);
   const attachmentInputRef = useRef<HTMLInputElement>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
 
@@ -420,7 +417,7 @@ export function QuickAddTicket({
     type: 'dialog',
     label: t('quickAdd.dialogLabel', 'Quick add ticket dialog'),
     helperText: "",
-    title: t('quickAdd.dialogTitle', 'Quick add ticket'),
+    title: t('quickAdd.dialogTitle', 'New ticket'),
   });
 
   const descriptionUploadSession = useQuickAddRichTextUploadSession({
@@ -732,15 +729,14 @@ export function QuickAddTicket({
     if (!updateMetadata) return;
 
     updateMetadata({
-      helperText: error || validationErrors.join('\n') || undefined,
+      helperText: error || undefined,
       open: open,
     });
-  }, [error, validationErrors, open]);
+  }, [error, open]);
 
   const clearErrorIfSubmitted = () => {
     if (hasAttemptedSubmit) {
       setError(null);
-      setValidationErrors([]);
     }
   };
 
@@ -1129,7 +1125,6 @@ export function QuickAddTicket({
       setDueDate(undefined);
     }
     setError(null);
-    setValidationErrors([]);
     setHasAttemptedSubmit(false);
     ticketCreatedRef.current = false;
     setTicketCreated(false);
@@ -1203,36 +1198,19 @@ export function QuickAddTicket({
     !ticketCreated &&
     (attachments.length > 0 || watcherIds.length > 0 || extraAssetIds.length > 0);
 
-  const validateForm = () => {
-    const validationErrors: string[] = [];
-    if (!title.trim()) validationErrors.push(t('create.errors.titleRequired', 'Title is required'));
-    if (!boardId) validationErrors.push(t('validation.quickAdd.boardRequired', 'Please select a board'));
-    if (!statusId) validationErrors.push(t('validation.quickAdd.statusRequired', 'Please select a status'));
-
-    // Validate priority based on board type
-    if (boardConfig.priority_type === 'custom') {
-      // Custom priority boards require priority_id
-      if (!priorityId) {
-        validationErrors.push(t('validation.quickAdd.priorityRequired', 'Please select a priority'));
-      }
-    } else if (boardConfig.priority_type === 'itil') {
-      // R4: Impact and Urgency go together or not at all. A ticket prefilled from a duplicate or a
-      // template may carry an ITIL priority with no assessment ("Not assessed", D5); that is a
-      // valid ticket, so the pair is only required when neither it nor a priority is there.
-      if (needsItilAssessment) {
-        if (!itilImpact) validationErrors.push(t('validation.quickAdd.impactRequired', 'Please select an impact'));
-        if (!itilUrgency) validationErrors.push(t('validation.quickAdd.urgencyRequired', 'Please select an urgency'));
-      }
-    } else {
-      // Default to custom behavior if priority_type is undefined
-      if (!priorityId) {
-        validationErrors.push(t('validation.quickAdd.priorityRequired', 'Please select a priority'));
-      }
-    }
-
-    if (!clientId) validationErrors.push(t('validation.quickAdd.clientRequired', 'Please select a client'));
-    return validationErrors;
-  };
+  const usesItilPriority = boardConfig.priority_type === 'itil';
+  // Without a board there is no status to pick; the board is what is missing then.
+  const statusError = !boardId || statusId ? null : t('validation.quickAdd.statusRequired', 'Select a status.');
+  const priorityError = priorityId ? null : t('validation.quickAdd.priorityRequired', 'Select a priority.');
+  // R4: Impact and Urgency go together or not at all. A ticket prefilled from a duplicate or a
+  // template may carry an ITIL priority with no assessment ("Not assessed", D5); that is a valid
+  // ticket, so the pair is only required when neither it nor a priority is there.
+  const impactError = needsItilAssessment && !itilImpact
+    ? t('validation.quickAdd.impactRequired', 'Select an impact.')
+    : null;
+  const urgencyError = needsItilAssessment && !itilUrgency
+    ? t('validation.quickAdd.urgencyRequired', 'Select an urgency.')
+    : null;
 
   const finalizeDescriptionForCreatedTicket = async (newTicket: ITicket) => {
     if (!newTicket.ticket_id || descriptionUploadSession.stagedClipboardImages.length === 0) {
@@ -1327,13 +1305,8 @@ export function QuickAddTicket({
     }
     setHasAttemptedSubmit(true);
 
-    const missingFields = validateForm();
-    setValidationErrors(missingFields);
-    if (missingFields.length > 0) {
-      setError(null);
-      return;
-    }
     setError(null);
+    if (!formRef.current?.check()) return;
 
     createInFlightRef.current = true;
     setIsSubmitting(true);
@@ -1504,7 +1477,7 @@ export function QuickAddTicket({
         tags: createdTags,
       };
 
-      // "Create + View": when the host owns navigation (the intercepting-route modal does),
+      // "Save and open": when the host owns navigation (the intercepting-route modal does),
       // hand the new ticket to it and stop. Doing onTicketAdded + onOpenChange + router.push
       // here as well would fire a second, competing navigation that aborts the first — that
       // race is what stranded the user on the tickets list (or left this dialog stuck over the
@@ -1533,23 +1506,10 @@ export function QuickAddTicket({
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    await handleCreateTicket();
-  };
-
   useDialogSubmitShortcut(
     () => { void handleCreateTicket(); },
     { active: open && !isEmbedded, enabled: !isSubmitting && !isLoading && !ticketCreated && !isNavigatingToTicket },
   );
-
-  const hasRequiredFieldErrors = !title.trim() || !boardId || !statusId ||
-    (boardConfig.priority_type === 'custom' && !priorityId) ||
-    (boardConfig.priority_type === 'itil' && needsItilAssessment) ||
-    (boardConfig.priority_type === undefined && !priorityId) ||
-    !clientId;
-
 
   const memoizedStatusOptions = useMemo(
     () =>
@@ -1586,44 +1546,29 @@ export function QuickAddTicket({
   );
 
   const footer = (
-    <div className="flex justify-end space-x-2">
-      <Button
-        id={`${id}-cancel-btn`}
-        type="button"
-        variant="outline"
-        onClick={handleClose}
-      >
-        {t('actions.cancel', 'Cancel')}
-      </Button>
-      <Button
-        id={`${id}-create-open-btn`}
-        type="button"
-        variant="secondary"
-        disabled={isSubmitting || isNavigatingToTicket || ticketCreated}
-        onClick={() => {
-          void handleCreateTicket({ openAfterCreate: true });
-        }}
-        className={hasRequiredFieldErrors ? 'opacity-50' : ''}
-      >
-        {isNavigatingToTicket
-          ? t('quickAdd.openingTicket', 'Opening ticket…')
-          : isSubmitting
-            ? t('quickAdd.submitting', 'Adding...')
-            : t('quickAdd.createAndView', 'Create + View ticket')}
-      </Button>
-      <Button
-        id={`${id}-submit-btn`}
-        type="button"
-        variant="default"
-        disabled={isSubmitting || isNavigatingToTicket || ticketCreated}
-        onClick={() => { void handleCreateTicket(); }}
-        className={hasRequiredFieldErrors ? 'opacity-50' : ''}
-      >
-        {isSubmitting
-          ? t('quickAdd.submitting', 'Adding...')
-          : t('actions.create', 'Create')}
-      </Button>
-    </div>
+    <FormActions
+      id={id}
+      cancelId={`${id}-cancel-btn`}
+      saveId={`${id}-submit-btn`}
+      mode="create"
+      isSaving={isSubmitting}
+      saveDisabled={isNavigatingToTicket || ticketCreated}
+      onCancel={handleClose}
+      onSave={() => { void handleCreateTicket(); }}
+      extra={
+        <Button
+          id={`${id}-create-open-btn`}
+          type="button"
+          variant="outline"
+          disabled={isSubmitting || isNavigatingToTicket || ticketCreated}
+          onClick={() => { void handleCreateTicket({ openAfterCreate: true }); }}
+        >
+          {isNavigatingToTicket
+            ? t('quickAdd.openingTicket', 'Opening ticket…')
+            : t('quickAdd.saveAndOpen', 'Save and open')}
+        </Button>
+      }
+    />
   );
 
   return (
@@ -1633,49 +1578,35 @@ export function QuickAddTicket({
         isOpen={open}
         onClose={handleClose}
         hasUnsavedChanges={hasUnsavedDraftText || hasUnsavedExtras}
-        className="w-full max-w-2xl max-h-[90vh]"
         title={duplicateSource
           ? t('quickAdd.duplicateDialogTitle', {
               defaultValue: 'Duplicate ticket #{{number}}',
               number: duplicateSource.ticket_number,
             })
-          : t('quickAdd.dialogTitle', 'Quick add ticket')}
+          : t('quickAdd.dialogTitle', 'New ticket')}
         footer={footer}
       >
-        <DialogContent>
-          {isLoading ? (
-            <div className="p-6">
-              <Spinner size="sm" />
-            </div>
-          ) : (
-            <>
-              {hasAttemptedSubmit && validationErrors.length > 0 && (
-                <Alert variant="destructive" className="mb-4">
-                  <AlertDescription>
-                    <p className="font-medium mb-2">{t('quickAdd.requiredFieldsHeading', 'Please fill in the required fields:')}</p>
-                    <ul className="list-disc list-inside space-y-1">
-                      {validationErrors.map((err, index) => (
-                        <li key={index}>{err}</li>
-                      ))}
-                    </ul>
-                  </AlertDescription>
-                </Alert>
-              )}
-
-              {hasAttemptedSubmit && error && (
-                <Alert variant="destructive" className="mb-4" data-testid="quick-add-ticket-error">
-                  <AlertDescription>{error}</AlertDescription>
-                </Alert>
-              )}
-
+        {isLoading ? (
+          <div className="p-6">
+            <Spinner size="sm" />
+          </div>
+        ) : (
+          <ReflectionContainer id={`${id}-form`} label={t('quickAdd.formLabel', 'Quick add ticket form')}>
+            {/* Embedded in another form, it must not draw a second <form> tag. */}
+            <Form
+              ref={formRef}
+              nested={isEmbedded}
+              onSubmit={() => { void handleCreateTicket(); }}
+              error={hasAttemptedSubmit ? error : null}
+            >
               {duplicateLoadError && (
-                <Alert variant="destructive" className="mb-4" data-testid="quick-add-ticket-duplicate-error">
+                <Alert variant="destructive" data-testid="quick-add-ticket-duplicate-error">
                   <AlertDescription>{duplicateLoadError}</AlertDescription>
                 </Alert>
               )}
 
               {duplicateSource && (
-                <div className="mb-4 flex pb-2">
+                <div className="flex">
                   <Badge
                     variant="secondary"
                     className="inline-flex items-center gap-1.5 rounded-full"
@@ -1691,13 +1622,13 @@ export function QuickAddTicket({
               )}
 
               {templateLoadError && (
-                <Alert variant="destructive" className="mb-4" data-testid="quick-add-ticket-template-error">
+                <Alert variant="destructive" data-testid="quick-add-ticket-template-error">
                   <AlertDescription>{templateLoadError}</AlertDescription>
                 </Alert>
               )}
 
               {templateSource && (
-                <div className="mb-4 flex pb-2">
+                <div className="flex">
                   <Badge
                     variant="secondary"
                     className="inline-flex items-center gap-1.5 rounded-full"
@@ -1713,7 +1644,7 @@ export function QuickAddTicket({
               )}
 
               {templateSource && templateSource.warnings.length > 0 && (
-                <Alert className="mb-4" data-testid="quick-add-ticket-template-warnings">
+                <Alert data-testid="quick-add-ticket-template-warnings">
                   <AlertDescription>
                     <ul className="list-disc list-inside space-y-1">
                       {templateSource.warnings.map((warning, index) => (
@@ -1725,10 +1656,12 @@ export function QuickAddTicket({
               )}
 
               {!duplicateSource && availableTemplateOptions.length > 0 && (
-                <div className="mb-4">
-                  <label htmlFor={`${id}-template-select`} className="block text-sm font-medium text-gray-700 mb-1">
-                    {t('quickAdd.templateLabel', 'Template')}
-                  </label>
+                <FormField
+                  label={t('quickAdd.templateLabel', 'Template')}
+                  help={templateSource && titleHasTokens(templateSource.title)
+                    ? t('quickAdd.templateTokenHint', 'The title fills in the client, contact and due date you pick, until you edit it.')
+                    : undefined}
+                >
                   <CustomSelect
                     id={`${id}-template-select`}
                     value={templateSource?.template_id ?? ''}
@@ -1739,16 +1672,11 @@ export function QuickAddTicket({
                       ...availableTemplateOptions.map((option) => ({ value: option.template_id, label: option.name })),
                     ]}
                   />
-                  {templateSource && titleHasTokens(templateSource.title) && (
-                    <p className="mt-1 text-xs text-gray-500" data-testid="quick-add-ticket-template-token-hint">
-                      {t('quickAdd.templateTokenHint', 'The title fills in the client, contact and due date you pick, until you edit it.')}
-                    </p>
-                  )}
-                </div>
+                </FormField>
               )}
 
               {effectiveAssetId && (
-                <div className="mb-4 flex pb-2">
+                <div className="flex">
                   <Badge
                     variant="secondary"
                     className="inline-flex items-center gap-1.5 rounded-full"
@@ -1767,469 +1695,479 @@ export function QuickAddTicket({
                 </div>
               )}
 
-              <ReflectionContainer id={`${id}-form`} label={t('quickAdd.formLabel', 'Quick add ticket form')}>
-                {/* Use a div instead of form when embedded to avoid nested <form> tags */}
-                <FormOrDiv isEmbedded={isEmbedded} onSubmit={handleSubmit}>
+              <FormField
+                label={t('fields.title', 'Title')}
+                required
+                error={title.trim() ? null : t('validation.quickAdd.titleRequired', 'Enter a title.')}
+              >
+                <Input
+                  id={`${id}-title`}
+                  ref={titleInputRef}
+                  value={title}
+                  onChange={(e) => {
+                    setTitle(e.target.value);
+                    clearErrorIfSubmitted();
+                  }}
+                  placeholder={t('quickAdd.titlePlaceholder', 'Ticket title')}
+                  autoFocus
+                />
+              </FormField>
+              <FormField label={t('quickAdd.descriptionLabel', 'Description')}>
+                <TextEditor
+                  key={`${id}-description-editor-${open ? descriptionEditorInstanceKey : 'closed'}`}
+                  id={`${id}-description`}
+                  initialContent={descriptionContent}
+                  onContentChange={(content) => {
+                    setDescriptionContent(content);
+                    clearErrorIfSubmitted();
+                  }}
+                  placeholder={t('quickAdd.descriptionPlaceholder', 'Description')}
+                  searchMentions={searchUsersForMentions}
+                  uploadFile={descriptionUploadSession.uploadFile}
+                />
+              </FormField>
 
-                  <Input
-                    id={`${id}-title`}
-                    ref={titleInputRef}
-                    value={title}
-                    onChange={(e) => {
-                      setTitle(e.target.value);
-                      clearErrorIfSubmitted();
-                    }}
-                    placeholder={t('quickAdd.titlePlaceholder', 'Ticket title *')}
-                    className={hasAttemptedSubmit && !title.trim() ? 'border-red-500' : ''}
-                    autoFocus
-                  />
-                  <div className="space-y-2">
-                    <div className="text-sm font-medium text-gray-700">{t('quickAdd.descriptionLabel', 'Description')}</div>
-                    <div className="min-w-0 w-full">
-                      <TextEditor
-                        key={`${id}-description-editor-${open ? descriptionEditorInstanceKey : 'closed'}`}
-                        id={`${id}-description`}
-                        initialContent={descriptionContent}
-                        onContentChange={(content) => {
-                          setDescriptionContent(content);
-                          clearErrorIfSubmitted();
-                        }}
-                        placeholder={t('quickAdd.descriptionPlaceholder', 'Description')}
-                        searchMentions={searchUsersForMentions}
-                        uploadFile={descriptionUploadSession.uploadFile}
-                      />
-                    </div>
-                  </div>
+              <FormField
+                label={t('fields.client', 'Client')}
+                required
+                error={clientId ? null : t('validation.quickAdd.clientRequired', 'Select a client.')}
+              >
+                <ClientPicker
+                  id={`${id}-client`}
+                  searchClients={searchClientsForPicker}
+                  onSelect={handleClientChange}
+                  selectedClientId={clientId}
+                  filterState={clientFilterState}
+                  onFilterStateChange={setClientFilterState}
+                  clientTypeFilter={clientTypeFilter}
+                  onClientTypeFilterChange={setClientTypeFilter}
+                  placeholder={t('quickAdd.clientPlaceholder', 'Select client')}
+                  onAddNew={() => setIsQuickAddClientOpen(true)}
+                />
+              </FormField>
 
-                  <div className={hasAttemptedSubmit && !clientId ? 'ring-1 ring-red-500 rounded-lg' : ''}>
-                    <ClientPicker
-                      id={`${id}-client`}
-                      searchClients={searchClientsForPicker}
-                      onSelect={handleClientChange}
-                      selectedClientId={clientId}
-                      filterState={clientFilterState}
-                      onFilterStateChange={setClientFilterState}
-                      clientTypeFilter={clientTypeFilter}
-                      onClientTypeFilterChange={setClientTypeFilter}
-                      placeholder={t('quickAdd.clientPlaceholder', 'Select client *')}
-                      onAddNew={() => setIsQuickAddClientOpen(true)}
-                    />
-                  </div>
-
-                  {clientId && selectedClientType && (
-                    <ContactPicker
-                      id={`${id}-contact`}
-                      contacts={contacts}
-                      value={contactId || ''}
-                      onValueChange={(value) => {
-                        handleContactSelect(value || null);
-                        clearErrorIfSubmitted();
-                      }}
-                      clientId={clientId}
-                      placeholder={
-                        contacts.length === 0
-                          ? t('quickAdd.noContactsForClient', 'No contacts for selected client')
-                          : t('quickAdd.selectContact', 'Select contact')
-                      }
-                      buttonWidth="full"
-                      onAddNew={canCreateContact ? () => setIsQuickAddContactOpen(true) : undefined}
-                    />
-                  )}
-                  <TicketContactGroupField
-                    id={`${id}-contact-group`}
-                    clientId={clientId}
-                    boardId={boardId}
-                    value={contactGroup?.id}
-                    valueName={contactGroup?.name}
-                    onChange={(groupId) => {
-                      setContactGroupChoice({ group: groupId ? { id: groupId, name: null } : null });
-                      clearErrorIfSubmitted();
-                    }}
-                    loadOptions={listTicketContactGroupOptions}
-                    onOptionsLoaded={handleContactGroupsLoaded}
-                  />
-                  {clientId && (
-                    <CustomSelect
-                      id={`${id}-location`}
-                      value={locationId || ''}
-                      onValueChange={(value) => {
-                        // Including an explicit None: the dispatcher said it, so nothing overwrites it.
-                        applyLocation(value === 'none' ? null : value || null, 'user');
-                        clearErrorIfSubmitted();
-                      }}
-                      options={locationOptions}
-                      placeholder={locations.length === 0
-                        ? t('quickAdd.noLocationsForClient', 'No locations for selected client')
-                        : t('quickAdd.selectLocation', 'Select location')}
-                      showPlaceholderInDropdown={false}
-                    />
-                  )}
-                  <div className={hasAttemptedSubmit && !boardId ? 'ring-1 ring-red-500 rounded-lg' : ''}>
-                    <BoardPicker
-                      id={`${id}-board-picker`}
-                      boards={boards}
-                      onSelect={handleBoardChange}
-                      selectedBoardId={boardId}
-                      onFilterStateChange={setQuickAddBoardFilterState}
-                      filterState={quickAddBoardFilterState}
-                      placeholder={t('quickAdd.boardPlaceholder', 'Select board *')}
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">{t('quickAdd.assignedTo', 'Assigned to')}</label>
-                      <UserAndTeamPicker
-                        value={assignedTo}
-                        onValueChange={(value) => {
-                          setAssignedTo(value);
-                          setAssignedToWasEdited(true);
-                          setAssignedTeamId(null);
-                          clearErrorIfSubmitted();
-                        }}
-                        onTeamSelect={(teamId) => {
-                          setAssignedToWasEdited(true);
-                          const team = teams.find(t => t.team_id === teamId);
-                          if (team?.manager_id) {
-                            setAssignedTo(team.manager_id);
-                            setAssignedToWasEdited(true);
-                          }
-                          setAssignedTeamId(teamId);
-                          // Expand team members into additional agents
-                          const members = team?.members || [];
-                          const managerId = team?.manager_id || '';
-                          const newAgents = members
-                            .filter(m => m.user_id !== managerId)
-                            .filter(m => !tempAdditionalAgents.some(a => a.user_id === m.user_id))
-                            .map(m => ({
-                              user_id: m.user_id,
-                              first_name: m.first_name || '',
-                              last_name: m.last_name || '',
-                              temp_id: `temp-${Date.now()}-${m.user_id}`,
-                            }));
-                          if (newAgents.length > 0) {
-                            setTempAdditionalAgents(prev => [...prev, ...newAgents]);
-                          }
-                          clearErrorIfSubmitted();
-                        }}
-                        users={users
-                          .filter(u => !tempAdditionalAgents.some(a => a.user_id === u.user_id))
-                          .map(user => ({ ...user, roles: [] }))}
-                        teams={teams}
-                        getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
-                        getTeamAvatarUrlsBatch={getTeamAvatarUrlsBatchAction}
-                        buttonWidth="full"
-                        size="sm"
-                        placeholder={t('quickAdd.assignTo', 'Assign to')}
-                      />
-                      {assignedTeamId && (() => {
-                        const assignedTeam = teams.find(t => t.team_id === assignedTeamId);
-                        return assignedTeam ? (
-                          <div className="flex items-center gap-1.5 mt-1.5">
-                            <TeamAvatar
-                              teamId={assignedTeam.team_id}
-                              teamName={assignedTeam.team_name}
-                              avatarUrl={teamAvatarUrl}
-                              size="xs"
-                            />
-                            <span className="text-xs text-gray-500 truncate">{assignedTeam.team_name}</span>
-                          </div>
-                        ) : null;
-                      })()}
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">{t('quickAdd.additionalAgents', 'Additional agents')}</label>
-                      <MultiUserAndTeamPicker
-                        id={`${id}-additional-agents`}
-                        values={tempAdditionalAgents.map(a => a.user_id)}
-                        getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
-                        getTeamAvatarUrlsBatch={getTeamAvatarUrlsBatchAction}
-                        teams={teams}
-                        teamSectionLabel={t('quickAdd.addTeamMembers', 'Add team members')}
-                        onTeamValuesChange={(selectedTeamIds) => {
-                          for (const teamId of selectedTeamIds) {
-                            const team = teams.find(t => t.team_id === teamId);
-                            if (team?.manager_id) {
-                              setAssignedTo(team.manager_id);
-                              setAssignedToWasEdited(true);
-                            }
-                            setAssignedTeamId(teamId);
-                            const members = team?.members || [];
-                            const newAgents = members
-                              .filter(m => m.user_id !== (team?.manager_id || assignedTo))
-                              .filter(m => !tempAdditionalAgents.some(a => a.user_id === m.user_id))
-                              .map(m => ({
-                                user_id: m.user_id,
-                                first_name: m.first_name || '',
-                                last_name: m.last_name || '',
-                                temp_id: `temp-${Date.now()}-${m.user_id}`,
-                              }));
-                            if (newAgents.length > 0) {
-                              setTempAdditionalAgents(prev => [...prev, ...newAgents]);
-                            }
-                          }
-                        }}
-                        onValuesChange={(newUserIds) => {
-                          const currentUserIds = tempAdditionalAgents.map(a => a.user_id);
-                          const addedUserIds = newUserIds.filter(uid => !currentUserIds.includes(uid));
-                          const newAgents = addedUserIds.map(uid => {
-                            const user = users.find(u => u.user_id === uid);
-                            return {
-                              user_id: uid,
-                              first_name: user?.first_name || '',
-                              last_name: user?.last_name || '',
-                              temp_id: `temp-${Date.now()}-${uid}`,
-                            };
-                          });
-                          const removedUserIds = currentUserIds.filter(uid => !newUserIds.includes(uid));
-                          setTempAdditionalAgents(prev => [
-                            ...prev.filter(a => !removedUserIds.includes(a.user_id)),
-                            ...newAgents,
-                          ]);
-                        }}
-                        users={users.filter(u => u.user_id !== assignedTo)}
-                        size="sm"
-                        placeholder={t('quickAdd.additionalAgentsPlaceholder', 'Additional agents...')}
-                      />
-                    </div>
-                  </div>
-
-                  {boardId && boardConfig.category_type && (
-                    <CategoryPicker
-                      id={`${id}-category-picker`}
-                      categories={categories}
-                      selectedCategories={selectedCategories}
-                      onSelect={(categoryIds) => {
-                        setSelectedCategories(categoryIds);
-                        clearErrorIfSubmitted();
-                      }}
-                      placeholder={boardConfig.category_type === 'custom'
-                        ? t('quickAdd.selectCategory', 'Select category')
-                        : t('quickAdd.selectItilCategory', 'Select ITIL category')}
-                      multiSelect={false}
-                      className="w-full"
-                      onAddNew={canCreateCategory ? () => setIsQuickAddCategoryOpen(true) : undefined}
-                    />
-                  )}
-
-                  <CustomSelect
-                    id={`${id}`}
-                    value={statusId}
+              {clientId && selectedClientType && (
+                <FormField label={t('fields.contact', 'Contact')}>
+                  <ContactPicker
+                    id={`${id}-contact`}
+                    contacts={contacts}
+                    value={contactId || ''}
                     onValueChange={(value) => {
-                      setStatusId(value);
+                      handleContactSelect(value || null);
                       clearErrorIfSubmitted();
                     }}
-                    options={memoizedStatusOptions}
-                    placeholder={t('quickAdd.statusPlaceholder', 'Select status *')}
-                    className={hasAttemptedSubmit && !statusId ? 'border-red-500' : ''}
-                    disabled={!boardId || isLoadingStatuses}
+                    clientId={clientId}
+                    placeholder={
+                      contacts.length === 0
+                        ? t('quickAdd.noContactsForClient', 'No contacts for selected client')
+                        : t('quickAdd.selectContact', 'Select contact')
+                    }
+                    buttonWidth="full"
+                    onAddNew={canCreateContact ? () => setIsQuickAddContactOpen(true) : undefined}
                   />
+                </FormField>
+              )}
+              <TicketContactGroupField
+                id={`${id}-contact-group`}
+                clientId={clientId}
+                boardId={boardId}
+                value={contactGroup?.id}
+                valueName={contactGroup?.name}
+                onChange={(groupId) => {
+                  setContactGroupChoice({ group: groupId ? { id: groupId, name: null } : null });
+                  clearErrorIfSubmitted();
+                }}
+                loadOptions={listTicketContactGroupOptions}
+                onOptionsLoaded={handleContactGroupsLoaded}
+              />
+              {clientId && (
+                <FormField label={t('fields.location', 'Location')}>
+                  <CustomSelect
+                    id={`${id}-location`}
+                    value={locationId || ''}
+                    onValueChange={(value) => {
+                      // Including an explicit None: the dispatcher said it, so nothing overwrites it.
+                      applyLocation(value === 'none' ? null : value || null, 'user');
+                      clearErrorIfSubmitted();
+                    }}
+                    options={locationOptions}
+                    placeholder={locations.length === 0
+                      ? t('quickAdd.noLocationsForClient', 'No locations for selected client')
+                      : t('quickAdd.selectLocation', 'Select location')}
+                    showPlaceholderInDropdown={false}
+                  />
+                </FormField>
+              )}
+              <FormField
+                label={t('fields.board', 'Board')}
+                required
+                error={boardId ? null : t('validation.quickAdd.boardRequired', 'Select a board.')}
+              >
+                <BoardPicker
+                  id={`${id}-board-picker`}
+                  boards={boards}
+                  onSelect={handleBoardChange}
+                  selectedBoardId={boardId}
+                  onFilterStateChange={setQuickAddBoardFilterState}
+                  filterState={quickAddBoardFilterState}
+                  placeholder={t('quickAdd.boardPlaceholder', 'Select board')}
+                />
+              </FormField>
 
-                  {/* Priority Section - Show different UI based on board priority type */}
-                  {boardId && (
+              <FormRow>
+                <FormField label={t('quickAdd.assignedTo', 'Assigned to')}>
+                  <UserAndTeamPicker
+                    value={assignedTo}
+                    onValueChange={(value) => {
+                      setAssignedTo(value);
+                      setAssignedToWasEdited(true);
+                      setAssignedTeamId(null);
+                      clearErrorIfSubmitted();
+                    }}
+                    onTeamSelect={(teamId) => {
+                      setAssignedToWasEdited(true);
+                      const team = teams.find(t => t.team_id === teamId);
+                      if (team?.manager_id) {
+                        setAssignedTo(team.manager_id);
+                        setAssignedToWasEdited(true);
+                      }
+                      setAssignedTeamId(teamId);
+                      // Expand team members into additional agents
+                      const members = team?.members || [];
+                      const managerId = team?.manager_id || '';
+                      const newAgents = members
+                        .filter(m => m.user_id !== managerId)
+                        .filter(m => !tempAdditionalAgents.some(a => a.user_id === m.user_id))
+                        .map(m => ({
+                          user_id: m.user_id,
+                          first_name: m.first_name || '',
+                          last_name: m.last_name || '',
+                          temp_id: `temp-${Date.now()}-${m.user_id}`,
+                        }));
+                      if (newAgents.length > 0) {
+                        setTempAdditionalAgents(prev => [...prev, ...newAgents]);
+                      }
+                      clearErrorIfSubmitted();
+                    }}
+                    users={users
+                      .filter(u => !tempAdditionalAgents.some(a => a.user_id === u.user_id))
+                      .map(user => ({ ...user, roles: [] }))}
+                    teams={teams}
+                    getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
+                    getTeamAvatarUrlsBatch={getTeamAvatarUrlsBatchAction}
+                    buttonWidth="full"
+                    size="sm"
+                    placeholder={t('quickAdd.assignTo', 'Assign to')}
+                  />
+                  {assignedTeamId && (() => {
+                    const assignedTeam = teams.find(t => t.team_id === assignedTeamId);
+                    return assignedTeam ? (
+                      <div className="flex items-center gap-1.5 mt-1.5">
+                        <TeamAvatar
+                          teamId={assignedTeam.team_id}
+                          teamName={assignedTeam.team_name}
+                          avatarUrl={teamAvatarUrl}
+                          size="xs"
+                        />
+                        <span className="text-xs text-muted-foreground truncate">{assignedTeam.team_name}</span>
+                      </div>
+                    ) : null;
+                  })()}
+                </FormField>
+                <FormField label={t('quickAdd.additionalAgents', 'Additional agents')}>
+                  <MultiUserAndTeamPicker
+                    id={`${id}-additional-agents`}
+                    values={tempAdditionalAgents.map(a => a.user_id)}
+                    getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
+                    getTeamAvatarUrlsBatch={getTeamAvatarUrlsBatchAction}
+                    teams={teams}
+                    teamSectionLabel={t('quickAdd.addTeamMembers', 'Add team members')}
+                    onTeamValuesChange={(selectedTeamIds) => {
+                      for (const teamId of selectedTeamIds) {
+                        const team = teams.find(t => t.team_id === teamId);
+                        if (team?.manager_id) {
+                          setAssignedTo(team.manager_id);
+                          setAssignedToWasEdited(true);
+                        }
+                        setAssignedTeamId(teamId);
+                        const members = team?.members || [];
+                        const newAgents = members
+                          .filter(m => m.user_id !== (team?.manager_id || assignedTo))
+                          .filter(m => !tempAdditionalAgents.some(a => a.user_id === m.user_id))
+                          .map(m => ({
+                            user_id: m.user_id,
+                            first_name: m.first_name || '',
+                            last_name: m.last_name || '',
+                            temp_id: `temp-${Date.now()}-${m.user_id}`,
+                          }));
+                        if (newAgents.length > 0) {
+                          setTempAdditionalAgents(prev => [...prev, ...newAgents]);
+                        }
+                      }
+                    }}
+                    onValuesChange={(newUserIds) => {
+                      const currentUserIds = tempAdditionalAgents.map(a => a.user_id);
+                      const addedUserIds = newUserIds.filter(uid => !currentUserIds.includes(uid));
+                      const newAgents = addedUserIds.map(uid => {
+                        const user = users.find(u => u.user_id === uid);
+                        return {
+                          user_id: uid,
+                          first_name: user?.first_name || '',
+                          last_name: user?.last_name || '',
+                          temp_id: `temp-${Date.now()}-${uid}`,
+                        };
+                      });
+                      const removedUserIds = currentUserIds.filter(uid => !newUserIds.includes(uid));
+                      setTempAdditionalAgents(prev => [
+                        ...prev.filter(a => !removedUserIds.includes(a.user_id)),
+                        ...newAgents,
+                      ]);
+                    }}
+                    users={users.filter(u => u.user_id !== assignedTo)}
+                    size="sm"
+                    placeholder={t('quickAdd.additionalAgentsPlaceholder', 'Additional agents...')}
+                  />
+                </FormField>
+              </FormRow>
+
+              {boardId && boardConfig.category_type && (
+                <FormField label={t('fields.category', 'Category')}>
+                  <CategoryPicker
+                    id={`${id}-category-picker`}
+                    categories={categories}
+                    selectedCategories={selectedCategories}
+                    onSelect={(categoryIds) => {
+                      setSelectedCategories(categoryIds);
+                      clearErrorIfSubmitted();
+                    }}
+                    placeholder={boardConfig.category_type === 'custom'
+                      ? t('quickAdd.selectCategory', 'Select category')
+                      : t('quickAdd.selectItilCategory', 'Select ITIL category')}
+                    multiSelect={false}
+                    className="w-full"
+                    onAddNew={canCreateCategory ? () => setIsQuickAddCategoryOpen(true) : undefined}
+                  />
+                </FormField>
+              )}
+
+              <FormField
+                label={t('fields.status', 'Status')}
+                required
+                error={statusError}
+              >
+                <CustomSelect
+                  id={`${id}`}
+                  value={statusId}
+                  onValueChange={(value) => {
+                    setStatusId(value);
+                    clearErrorIfSubmitted();
+                  }}
+                  options={memoizedStatusOptions}
+                  placeholder={t('quickAdd.statusPlaceholder', 'Select status')}
+                  disabled={!boardId || isLoadingStatuses}
+                />
+              </FormField>
+
+              {/* Priority Section - Show different UI based on board priority type */}
+              {boardId && (
+                <>
+                  {!usesItilPriority && (
+                    <FormField label={t('fields.priority', 'Priority')} required error={priorityError}>
+                      <CustomSelect
+                        id={`${id}-priority`}
+                        value={priorityId}
+                        onValueChange={(value) => {
+                          setPriorityId(value);
+                          clearErrorIfSubmitted();
+                        }}
+                        options={memoizedPriorityOptions}
+                        placeholder={t('quickAdd.selectPriority', 'Select priority')}
+                      />
+                    </FormField>
+                  )}
+
+                  {/* ITIL Priority - Show Impact and Urgency fields */}
+                  {usesItilPriority && (
                     <>
-                      {/* Custom Priority - Editable dropdown (only show if explicitly custom, not by default) */}
-                      {boardConfig.priority_type && boardConfig.priority_type === 'custom' && (
+                      <FormField label={t('itil.impact', 'Impact')} required error={impactError}>
                         <CustomSelect
-                          id={`${id}-priority`}
-                          value={priorityId}
+                          options={itilImpactOptions}
+                          value={itilImpact?.toString() || null}
                           onValueChange={(value) => {
-                            setPriorityId(value);
+                            setItilImpact(value ? parseInt(value) : undefined);
                             clearErrorIfSubmitted();
                           }}
-                          options={memoizedPriorityOptions}
-                          placeholder={t('quickAdd.selectPriority', 'Select priority *')}
-                          className={hasAttemptedSubmit && !priorityId ? 'border-red-500' : ''}
+                          placeholder={t('itil.selectImpact', 'Select impact')}
                         />
-                      )}
+                      </FormField>
 
-                      {/* ITIL Priority - Show Impact and Urgency fields */}
-                      {boardConfig.priority_type === 'itil' && (
-                        <>
-                          <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">{t('itil.impact', 'Impact')} *</label>
-                            <CustomSelect
-                              options={itilImpactOptions}
-                              value={itilImpact?.toString() || null}
-                              onValueChange={(value) => {
-                                setItilImpact(value ? parseInt(value) : undefined);
-                                clearErrorIfSubmitted();
-                              }}
-                              placeholder={t('itil.selectImpact', 'Select impact')}
-                              className={hasAttemptedSubmit && !itilImpact ? 'border-red-500' : ''}
-                            />
-                          </div>
+                      <FormField label={t('itil.urgency', 'Urgency')} required error={urgencyError}>
+                        <CustomSelect
+                          options={itilUrgencyOptions}
+                          value={itilUrgency?.toString() || null}
+                          onValueChange={(value) => {
+                            setItilUrgency(value ? parseInt(value) : undefined);
+                            clearErrorIfSubmitted();
+                          }}
+                          placeholder={t('itil.selectUrgency', 'Select urgency')}
+                        />
+                      </FormField>
 
-                          <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">{t('itil.urgency', 'Urgency')} *</label>
-                            <CustomSelect
-                              options={itilUrgencyOptions}
-                              value={itilUrgency?.toString() || null}
-                              onValueChange={(value) => {
-                                setItilUrgency(value ? parseInt(value) : undefined);
-                                clearErrorIfSubmitted();
-                              }}
-                              placeholder={t('itil.selectUrgency', 'Select urgency')}
-                              className={hasAttemptedSubmit && !itilUrgency ? 'border-red-500' : ''}
-                            />
-                          </div>
-
-                          {/* Read-only Priority field showing calculated value */}
-                          <div>
-                            <div className="flex items-center gap-2 mb-1">
-                              <label className="block text-sm font-medium text-gray-700">{t('quickAdd.priorityCalculated', 'Priority (calculated)')}</label>
-                              <button
-                                type="button"
-                                onClick={() => setShowPriorityMatrix(!showPriorityMatrix)}
-                                className="text-gray-400 hover:text-gray-600 transition-colors"
-                                title={t('quickAdd.showPriorityMatrix', 'Show ITIL priority matrix')}
-                              >
-                                <HelpCircle className="w-4 h-4" />
-                              </button>
-                            </div>
-                            <div className={`w-full px-3 py-2 border rounded-md bg-gray-50 ${
-                              hasAttemptedSubmit && (!itilImpact || !itilUrgency) ? 'border-red-500' : 'border-gray-300'
-                            }`}>
-                              {calculatedItilPriority ? (
-                                <div className="flex items-center gap-2">
-                                  <div
-                                    className="w-3 h-3 rounded-full border border-gray-300"
-                                    style={{ backgroundColor:
-                                      calculatedItilPriority === 1 ? '#DC2626' : // Red
-                                      calculatedItilPriority === 2 ? '#EA580C' : // Orange
-                                      calculatedItilPriority === 3 ? '#F59E0B' : // Amber
-                                      calculatedItilPriority === 4 ? '#3B82F6' : // Blue
-                                      '#6B7280' // Gray
-                                    }}
-                                  />
-                                  <span className="text-gray-900">
-                                    {t(`itil.priorityLevels.${calculatedItilPriority}` as const, ItilLabels.priority[calculatedItilPriority])}
-                                  </span>
-                                  <span className="text-sm text-gray-500">
-                                    ({t('itil.impact', 'Impact')} {itilImpact} × {t('itil.urgency', 'Urgency')} {itilUrgency})
-                                  </span>
-                                </div>
-                              ) : priorityId ? (
-                                /* A prefill can carry an ITIL priority with no assessment (D5). */
-                                <div className="flex items-center gap-2" id="quick-add-itil-not-assessed">
-                                  <div
-                                    className="w-3 h-3 rounded-full border border-border"
-                                    style={{ backgroundColor: priorities.find((priority) => priority.priority_id === priorityId)?.color || '#6B7280' }}
-                                  />
-                                  <span className="text-foreground">
-                                    {priorities.find((priority) => priority.priority_id === priorityId)?.priority_name
-                                      ?? t('itil.notAssessed', 'Not assessed')}
-                                  </span>
-                                  <span className="text-sm text-muted-foreground">({t('itil.notAssessed', 'Not assessed')})</span>
-                                </div>
-                              ) : (
-                                <span className="text-gray-500">{t('itil.calculatePrompt', 'Select impact and urgency to calculate priority')}</span>
-                              )}
-                            </div>
-
-                            {/* ITIL Priority Matrix - Show when help icon is clicked */}
-                            {showPriorityMatrix && (
-                              <div className="mt-3 p-4 bg-gray-500/10 border rounded-lg">
-                                <h4 className="text-sm font-medium mb-3">{t('itil.matrixTitle', 'ITIL priority matrix (impact × urgency)')}</h4>
-                                <div className="overflow-x-auto">
-                                  <table className="min-w-full text-xs">
-                                    <thead>
-                                      <tr>
-                                        <th className="px-2 py-1 text-left text-gray-600 border-b"></th>
-                                        <th className="px-2 py-1 text-center text-gray-600 border-b">{t('itil.urgencyAxis.1', 'High\nUrgency (1)').split('\n').map((line, index) => <React.Fragment key={`urgency-1-${index}`}>{index > 0 && <br />}{line}</React.Fragment>)}</th>
-                                        <th className="px-2 py-1 text-center text-gray-600 border-b">{t('itil.urgencyAxis.2', 'Medium-high\nUrgency (2)').split('\n').map((line, index) => <React.Fragment key={`urgency-2-${index}`}>{index > 0 && <br />}{line}</React.Fragment>)}</th>
-                                        <th className="px-2 py-1 text-center text-gray-600 border-b">{t('itil.urgencyAxis.3', 'Medium\nUrgency (3)').split('\n').map((line, index) => <React.Fragment key={`urgency-3-${index}`}>{index > 0 && <br />}{line}</React.Fragment>)}</th>
-                                        <th className="px-2 py-1 text-center text-gray-600 border-b">{t('itil.urgencyAxis.4', 'Medium-low\nUrgency (4)').split('\n').map((line, index) => <React.Fragment key={`urgency-4-${index}`}>{index > 0 && <br />}{line}</React.Fragment>)}</th>
-                                        <th className="px-2 py-1 text-center text-gray-600 border-b">{t('itil.urgencyAxis.5', 'Low\nUrgency (5)').split('\n').map((line, index) => <React.Fragment key={`urgency-5-${index}`}>{index > 0 && <br />}{line}</React.Fragment>)}</th>
-                                      </tr>
-                                    </thead>
-                                    <tbody>
-                                      <tr>
-                                        <td className="px-2 py-1 text-gray-600 border-r font-medium">{t('itil.impactAxis.1', 'High impact (1)')}</td>
-                                        <td className="px-2 py-1 text-center bg-red-500/15 text-red-600 dark:text-red-400 font-semibold">{t('itil.priorityLevels.1', 'Critical (1)')}</td>
-                                        <td className="px-2 py-1 text-center bg-orange-500/15 text-orange-600 dark:text-orange-400 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
-                                        <td className="px-2 py-1 text-center bg-orange-500/15 text-orange-600 dark:text-orange-400 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
-                                        <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
-                                        <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
-                                      </tr>
-                                      <tr>
-                                        <td className="px-2 py-1 text-gray-600 border-r font-medium">{t('itil.impactAxis.2', 'Medium-high impact (2)')}</td>
-                                        <td className="px-2 py-1 text-center bg-orange-500/15 text-orange-600 dark:text-orange-400 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
-                                        <td className="px-2 py-1 text-center bg-orange-500/15 text-orange-600 dark:text-orange-400 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
-                                        <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
-                                        <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
-                                        <td className="px-2 py-1 text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
-                                      </tr>
-                                      <tr>
-                                        <td className="px-2 py-1 text-gray-600 border-r font-medium">{t('itil.impactAxis.3', 'Medium impact (3)')}</td>
-                                        <td className="px-2 py-1 text-center bg-orange-500/15 text-orange-600 dark:text-orange-400 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
-                                        <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
-                                        <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
-                                        <td className="px-2 py-1 text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
-                                        <td className="px-2 py-1 text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
-                                      </tr>
-                                      <tr>
-                                        <td className="px-2 py-1 text-gray-600 border-r font-medium">{t('itil.impactAxis.4', 'Medium-low impact (4)')}</td>
-                                        <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
-                                        <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
-                                        <td className="px-2 py-1 text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
-                                        <td className="px-2 py-1 text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
-                                        <td className="px-2 py-1 text-center bg-gray-500/15 text-gray-600 dark:text-gray-400 font-semibold">{t('itil.priorityLevels.5', 'Planning (5)')}</td>
-                                      </tr>
-                                      <tr>
-                                        <td className="px-2 py-1 text-gray-600 border-r font-medium">{t('itil.impactAxis.5', 'Low impact (5)')}</td>
-                                        <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
-                                        <td className="px-2 py-1 text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
-                                        <td className="px-2 py-1 text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
-                                        <td className="px-2 py-1 text-center bg-gray-500/15 text-gray-600 dark:text-gray-400 font-semibold">{t('itil.priorityLevels.5', 'Planning (5)')}</td>
-                                        <td className="px-2 py-1 text-center bg-gray-500/15 text-gray-600 dark:text-gray-400 font-semibold">{t('itil.priorityLevels.5', 'Planning (5)')}</td>
-                                      </tr>
-                                    </tbody>
-                                  </table>
-                                </div>
-                                <div className="mt-2 text-xs text-gray-600">
-                                  <p><strong>{t('itil.impact', 'Impact')}:</strong> {t('itil.impactHelp', 'How many users/business functions are affected?')}</p>
-                                  <p><strong>{t('itil.urgency', 'Urgency')}:</strong> {t('itil.urgencyHelp', 'How quickly does this need to be resolved?')}</p>
-                                </div>
+                      {/* Read-only Priority field showing calculated value */}
+                      <FormField label={t('quickAdd.priorityCalculated', 'Priority (calculated)')}>
+                        <div className="flex items-center gap-2">
+                          <div className="flex min-h-control min-w-0 flex-1 items-center rounded-md border border-[rgb(var(--color-border-400))] bg-[rgb(var(--color-border-50))] px-control-x">
+                            {calculatedItilPriority ? (
+                              <div className="flex items-center gap-2">
+                                <div
+                                  className="w-3 h-3 rounded-full border border-border"
+                                  style={{ backgroundColor:
+                                    calculatedItilPriority === 1 ? '#DC2626' : // Red
+                                    calculatedItilPriority === 2 ? '#EA580C' : // Orange
+                                    calculatedItilPriority === 3 ? '#F59E0B' : // Amber
+                                    calculatedItilPriority === 4 ? '#3B82F6' : // Blue
+                                    '#6B7280' // Gray
+                                  }}
+                                />
+                                <span className="text-foreground">
+                                  {t(`itil.priorityLevels.${calculatedItilPriority}` as const, ItilLabels.priority[calculatedItilPriority])}
+                                </span>
+                                <span className="text-sm text-muted-foreground">
+                                  ({t('itil.impact', 'Impact')} {itilImpact} × {t('itil.urgency', 'Urgency')} {itilUrgency})
+                                </span>
                               </div>
+                            ) : priorityId ? (
+                              /* A prefill can carry an ITIL priority with no assessment (D5). */
+                              <div className="flex items-center gap-2" id="quick-add-itil-not-assessed">
+                                <div
+                                  className="w-3 h-3 rounded-full border border-border"
+                                  style={{ backgroundColor: priorities.find((priority) => priority.priority_id === priorityId)?.color || '#6B7280' }}
+                                />
+                                <span className="text-foreground">
+                                  {priorities.find((priority) => priority.priority_id === priorityId)?.priority_name
+                                    ?? t('itil.notAssessed', 'Not assessed')}
+                                </span>
+                                <span className="text-sm text-muted-foreground">({t('itil.notAssessed', 'Not assessed')})</span>
+                              </div>
+                            ) : (
+                              <span className="text-muted-foreground">{t('itil.calculatePrompt', 'Select impact and urgency to calculate priority')}</span>
                             )}
                           </div>
-                        </>
-                      )}
+                          <Button
+                            id={`${id}-priority-matrix-toggle`}
+                            type="button"
+                            variant="icon"
+                            size="icon"
+                            aria-label={t('quickAdd.showPriorityMatrix', 'Show ITIL priority matrix')}
+                            aria-expanded={showPriorityMatrix}
+                            onClick={() => setShowPriorityMatrix(!showPriorityMatrix)}
+                          >
+                            <Table2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+
+                        {/* ITIL Priority Matrix - Show when its button is pressed */}
+                        {showPriorityMatrix && (
+                          <div className="mt-3 p-4 bg-gray-500/10 border rounded-lg">
+                            <div className="overflow-x-auto">
+                              <table className="min-w-full text-xs">
+                                <caption className="mb-2 text-left text-sm font-medium">{t('itil.matrixTitle', 'ITIL priority matrix (impact × urgency)')}</caption>
+                                <thead>
+                                  <tr>
+                                    <th className="px-2 py-1 text-left text-gray-600 border-b"></th>
+                                    <th className="px-2 py-1 text-center text-gray-600 border-b">{t('itil.urgencyAxis.1', 'High\nUrgency (1)').split('\n').map((line, index) => <React.Fragment key={`urgency-1-${index}`}>{index > 0 && <br />}{line}</React.Fragment>)}</th>
+                                    <th className="px-2 py-1 text-center text-gray-600 border-b">{t('itil.urgencyAxis.2', 'Medium-high\nUrgency (2)').split('\n').map((line, index) => <React.Fragment key={`urgency-2-${index}`}>{index > 0 && <br />}{line}</React.Fragment>)}</th>
+                                    <th className="px-2 py-1 text-center text-gray-600 border-b">{t('itil.urgencyAxis.3', 'Medium\nUrgency (3)').split('\n').map((line, index) => <React.Fragment key={`urgency-3-${index}`}>{index > 0 && <br />}{line}</React.Fragment>)}</th>
+                                    <th className="px-2 py-1 text-center text-gray-600 border-b">{t('itil.urgencyAxis.4', 'Medium-low\nUrgency (4)').split('\n').map((line, index) => <React.Fragment key={`urgency-4-${index}`}>{index > 0 && <br />}{line}</React.Fragment>)}</th>
+                                    <th className="px-2 py-1 text-center text-gray-600 border-b">{t('itil.urgencyAxis.5', 'Low\nUrgency (5)').split('\n').map((line, index) => <React.Fragment key={`urgency-5-${index}`}>{index > 0 && <br />}{line}</React.Fragment>)}</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  <tr>
+                                    <td className="px-2 py-1 text-gray-600 border-r font-medium">{t('itil.impactAxis.1', 'High impact (1)')}</td>
+                                    <td className="px-2 py-1 text-center bg-red-500/15 text-red-600 dark:text-red-400 font-semibold">{t('itil.priorityLevels.1', 'Critical (1)')}</td>
+                                    <td className="px-2 py-1 text-center bg-orange-500/15 text-orange-600 dark:text-orange-400 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
+                                    <td className="px-2 py-1 text-center bg-orange-500/15 text-orange-600 dark:text-orange-400 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
+                                    <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
+                                    <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
+                                  </tr>
+                                  <tr>
+                                    <td className="px-2 py-1 text-gray-600 border-r font-medium">{t('itil.impactAxis.2', 'Medium-high impact (2)')}</td>
+                                    <td className="px-2 py-1 text-center bg-orange-500/15 text-orange-600 dark:text-orange-400 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
+                                    <td className="px-2 py-1 text-center bg-orange-500/15 text-orange-600 dark:text-orange-400 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
+                                    <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
+                                    <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
+                                    <td className="px-2 py-1 text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
+                                  </tr>
+                                  <tr>
+                                    <td className="px-2 py-1 text-gray-600 border-r font-medium">{t('itil.impactAxis.3', 'Medium impact (3)')}</td>
+                                    <td className="px-2 py-1 text-center bg-orange-500/15 text-orange-600 dark:text-orange-400 font-semibold">{t('itil.priorityLevels.2', 'High (2)')}</td>
+                                    <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
+                                    <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
+                                    <td className="px-2 py-1 text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
+                                    <td className="px-2 py-1 text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
+                                  </tr>
+                                  <tr>
+                                    <td className="px-2 py-1 text-gray-600 border-r font-medium">{t('itil.impactAxis.4', 'Medium-low impact (4)')}</td>
+                                    <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
+                                    <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
+                                    <td className="px-2 py-1 text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
+                                    <td className="px-2 py-1 text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
+                                    <td className="px-2 py-1 text-center bg-gray-500/15 text-gray-600 dark:text-gray-400 font-semibold">{t('itil.priorityLevels.5', 'Planning (5)')}</td>
+                                  </tr>
+                                  <tr>
+                                    <td className="px-2 py-1 text-gray-600 border-r font-medium">{t('itil.impactAxis.5', 'Low impact (5)')}</td>
+                                    <td className="px-2 py-1 text-center bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 font-semibold">{t('itil.priorityLevels.3', 'Medium (3)')}</td>
+                                    <td className="px-2 py-1 text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
+                                    <td className="px-2 py-1 text-center bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">{t('itil.priorityLevels.4', 'Low (4)')}</td>
+                                    <td className="px-2 py-1 text-center bg-gray-500/15 text-gray-600 dark:text-gray-400 font-semibold">{t('itil.priorityLevels.5', 'Planning (5)')}</td>
+                                    <td className="px-2 py-1 text-center bg-gray-500/15 text-gray-600 dark:text-gray-400 font-semibold">{t('itil.priorityLevels.5', 'Planning (5)')}</td>
+                                  </tr>
+                                </tbody>
+                              </table>
+                            </div>
+                            <div className="mt-2 text-xs text-gray-600">
+                              <p><strong>{t('itil.impact', 'Impact')}:</strong> {t('itil.impactHelp', 'How many users/business functions are affected?')}</p>
+                              <p><strong>{t('itil.urgency', 'Urgency')}:</strong> {t('itil.urgencyHelp', 'How quickly does this need to be resolved?')}</p>
+                            </div>
+                          </div>
+                        )}
+                      </FormField>
                     </>
                   )}
+                </>
+              )}
 
-                  {/* ITIL Categories are now handled by the unified CategoryPicker above */}
+              {/* ITIL Categories are now handled by the unified CategoryPicker above */}
 
-                  {/* Due Date */}
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('quickAdd.dueDate', 'Due date')}</label>
-                    <div className="w-72">
-                      <DateTimePicker
-                        id={`${id}-due-date`}
-                        value={dueDate}
-                        onChange={(date) => setDueDate(date)}
-                        clearable
-                        placeholder={t('quickAdd.selectDate', 'Select date')}
-                        label={t('quickAdd.dueDate', 'Due date')}
-                      />
-                    </div>
-                  </div>
+              {/* Due Date */}
+              <FormField label={t('quickAdd.dueDate', 'Due date')}>
+                <div className="w-72">
+                  <DateTimePicker
+                    id={`${id}-due-date`}
+                    value={dueDate}
+                    onChange={(date) => setDueDate(date)}
+                    clearable
+                    placeholder={t('quickAdd.selectDate', 'Select date')}
+                  />
+                </div>
+              </FormField>
 
-                  {duplicateSource && duplicateSource.checklist.length > 0 && (
-                    <div className="space-y-2" data-testid="quick-add-ticket-duplicate-checklist">
-                      <div className="text-sm font-medium text-gray-700">
-                        {t('quickAdd.duplicateChecklistHeading', {
-                          defaultValue: 'Checklist from #{{number}}',
-                          number: duplicateSource.ticket_number,
-                        })}
-                      </div>
-                      <ul className="list-disc list-inside space-y-0.5 text-sm text-gray-600">
+              {duplicateSource && duplicateSource.checklist.length > 0 && (
+                <div data-testid="quick-add-ticket-duplicate-checklist">
+                  <FormField
+                    label={t('quickAdd.duplicateChecklistHeading', {
+                      defaultValue: 'Checklist from #{{number}}',
+                      number: duplicateSource.ticket_number,
+                    })}
+                  >
+                    <FormFieldBoundary>
+                      <ul className="list-disc list-inside mb-2 space-y-0.5 text-sm text-muted-foreground">
                         {duplicateSource.checklist.map((item, index) => (
                           <li key={`${index}-${item.item_name}`}>
                             {item.item_name}
                             {item.is_required && (
-                              <span className="ml-1 text-xs text-gray-500">
+                              <span className="ml-1 text-xs text-muted-foreground">
                                 {t('quickAdd.duplicateChecklistRequired', '(required)')}
                               </span>
                             )}
@@ -2243,31 +2181,34 @@ export function QuickAddTicket({
                         label={t('quickAdd.duplicateCopyChecklist', 'Copy checklist items (unchecked)')}
                         disabled={isSubmitting}
                       />
-                    </div>
-                  )}
-                  {duplicateSource && duplicateSource.custom_field_count > 0 && (
-                    <p className="text-xs text-gray-500" data-testid="quick-add-ticket-duplicate-custom-fields">
-                      {t('quickAdd.duplicateCustomFieldsNote', {
-                        defaultValue: 'Custom field values are copied from #{{number}}.',
-                        number: duplicateSource.ticket_number,
-                      })}
-                    </p>
-                  )}
+                    </FormFieldBoundary>
+                  </FormField>
+                </div>
+              )}
+              {duplicateSource && duplicateSource.custom_field_count > 0 && (
+                <p className="text-xs text-muted-foreground" data-testid="quick-add-ticket-duplicate-custom-fields">
+                  {t('quickAdd.duplicateCustomFieldsNote', {
+                    defaultValue: 'Custom field values are copied from #{{number}}.',
+                    number: duplicateSource.ticket_number,
+                  })}
+                </p>
+              )}
 
-                  {templateSource && templateSource.checklist.length > 0 && (
-                    <div className="space-y-2" data-testid="quick-add-ticket-template-checklist">
-                      <div className="text-sm font-medium text-gray-700">
-                        {t('quickAdd.templateChecklistHeading', {
-                          defaultValue: 'Checklist from template: {{name}}',
-                          name: templateSource.name,
-                        })}
-                      </div>
-                      <ul className="list-disc list-inside space-y-0.5 text-sm text-gray-600">
+              {templateSource && templateSource.checklist.length > 0 && (
+                <div data-testid="quick-add-ticket-template-checklist">
+                  <FormField
+                    label={t('quickAdd.templateChecklistHeading', {
+                      defaultValue: 'Checklist from template: {{name}}',
+                      name: templateSource.name,
+                    })}
+                  >
+                    <FormFieldBoundary>
+                      <ul className="list-disc list-inside mb-2 space-y-0.5 text-sm text-muted-foreground">
                         {templateSource.checklist.map((item, index) => (
                           <li key={`${index}-${item.item_name}`}>
                             {item.item_name}
                             {item.is_required && (
-                              <span className="ml-1 text-xs text-gray-500">
+                              <span className="ml-1 text-xs text-muted-foreground">
                                 {t('quickAdd.duplicateChecklistRequired', '(required)')}
                               </span>
                             )}
@@ -2281,41 +2222,45 @@ export function QuickAddTicket({
                         label={t('quickAdd.duplicateCopyChecklist', 'Copy checklist items (unchecked)')}
                         disabled={isSubmitting}
                       />
-                    </div>
-                  )}
-                  {templateSource && templateSource.custom_field_count > 0 && (
-                    <p className="text-xs text-gray-500" data-testid="quick-add-ticket-template-custom-fields">
-                      {t('quickAdd.templateCustomFieldsNote', {
-                        defaultValue: 'Custom field values are copied from the template.',
-                      })}
-                    </p>
-                  )}
+                    </FormFieldBoundary>
+                  </FormField>
+                </div>
+              )}
+              {templateSource && templateSource.custom_field_count > 0 && (
+                <p className="text-xs text-muted-foreground" data-testid="quick-add-ticket-template-custom-fields">
+                  {t('quickAdd.templateCustomFieldsNote', {
+                    defaultValue: 'Custom field values are copied from the template.',
+                  })}
+                </p>
+              )}
 
-                  <div className="space-y-4" data-testid="quick-add-ticket-extras">
-                    {!isAlgaDeskMode && (
-                      <div id={`${id}-assets-section`} className="space-y-2" data-testid="quick-add-ticket-assets">
-                        <div className="text-sm font-medium text-gray-700">{t('quickAdd.assets.heading', 'Assets')}</div>
-                        {renderAssetPicker && clientId ? (
-                          renderAssetPicker({
-                            id: `${id}-assets`,
-                            clientId,
-                            value: extraAssetIds,
-                            onChange: setExtraAssetIds,
-                            label: '',
-                            disabled: isSubmitting,
-                          })
-                        ) : (
-                          <p className="text-xs text-gray-500">
-                            {renderAssetPicker
-                              ? t('quickAdd.assets.selectClientFirst', 'Select a client to link assets.')
-                              : t('quickAdd.assets.unavailable', 'Assets can be linked from the ticket after it is created.')}
-                          </p>
-                        )}
-                      </div>
-                    )}
+              <div className="space-y-field" data-testid="quick-add-ticket-extras">
+                {!isAlgaDeskMode && (
+                  <div id={`${id}-assets-section`} data-testid="quick-add-ticket-assets">
+                    <FormField label={t('quickAdd.assets.heading', 'Assets')}>
+                      {renderAssetPicker && clientId ? (
+                        renderAssetPicker({
+                          id: `${id}-assets`,
+                          clientId,
+                          value: extraAssetIds,
+                          onChange: setExtraAssetIds,
+                          label: '',
+                          disabled: isSubmitting,
+                        })
+                      ) : (
+                        <p className="text-xs text-muted-foreground">
+                          {renderAssetPicker
+                            ? t('quickAdd.assets.selectClientFirst', 'Select a client to link assets.')
+                            : t('quickAdd.assets.unavailable', 'Assets can be linked from the ticket after it is created.')}
+                        </p>
+                      )}
+                    </FormField>
+                  </div>
+                )}
 
-                    <div id={`${id}-attachments-section`} className="space-y-2" data-testid="quick-add-ticket-attachments">
-                      <div className="text-sm font-medium text-gray-700">{t('quickAdd.attachments.heading', 'Attachments')}</div>
+                <div id={`${id}-attachments-section`} data-testid="quick-add-ticket-attachments">
+                  <FormField label={t('quickAdd.attachments.heading', 'Attachments')}>
+                    <FormFieldBoundary>
                       <input
                         ref={attachmentInputRef}
                         id={`${id}-attachments-input`}
@@ -2338,9 +2283,9 @@ export function QuickAddTicket({
                         label={t('quickAdd.attachments.add', 'Add files')}
                       />
                       {attachments.length > 0 && (
-                        <ul className="space-y-1" id={`${id}-attachments-list`}>
+                        <ul className="mt-2 space-y-1" id={`${id}-attachments-list`}>
                           {attachments.map((file, index) => (
-                            <li key={`${index}-${file.name}-${file.size}`} className="flex items-center gap-2 text-sm text-gray-700">
+                            <li key={`${index}-${file.name}-${file.size}`} className="flex items-center gap-2 text-sm text-foreground">
                               <span className="truncate">{file.name}</span>
                               <Button
                                 id={`${id}-attachment-remove-${index}`}
@@ -2357,38 +2302,39 @@ export function QuickAddTicket({
                           ))}
                         </ul>
                       )}
-                    </div>
+                    </FormFieldBoundary>
+                  </FormField>
+                </div>
 
-                    {(
-                      <div id={`${id}-watchers-section`} className="space-y-2" data-testid="quick-add-ticket-watchers">
-                        <div className="text-sm font-medium text-gray-700">{t('quickAdd.watchers.heading', 'Watchers')}</div>
-                        <MultiUserPicker
-                          id={`${id}-watchers`}
-                          values={watcherIds}
-                          onValuesChange={setWatcherIds}
-                          users={users}
-                          getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
-                          disabled={isSubmitting}
-                          placeholder={t('quickAdd.watchers.placeholder', 'Add watchers...')}
-                        />
-                      </div>
-                    )}
+                {(
+                  <div id={`${id}-watchers-section`} data-testid="quick-add-ticket-watchers">
+                    <FormField label={t('quickAdd.watchers.heading', 'Watchers')}>
+                      <MultiUserPicker
+                        id={`${id}-watchers`}
+                        values={watcherIds}
+                        onValuesChange={setWatcherIds}
+                        users={users}
+                        getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
+                        disabled={isSubmitting}
+                        placeholder={t('quickAdd.watchers.placeholder', 'Add watchers...')}
+                      />
+                    </FormField>
                   </div>
+                )}
+              </div>
 
-                  <QuickAddTagPicker
-                    id="quick-add-ticket-tags"
-                    entityType="ticket"
-                    pendingTags={pendingTags}
-                    onPendingTagsChange={setPendingTags}
-                    disabled={isSubmitting}
-                  />
+              <QuickAddTagPicker
+                id="quick-add-ticket-tags"
+                entityType="ticket"
+                pendingTags={pendingTags}
+                onPendingTagsChange={setPendingTags}
+                disabled={isSubmitting}
+              />
 
-                  {renderBeforeFooter?.()}
-                </FormOrDiv>
-              </ReflectionContainer>
-            </>
-          )}
-        </DialogContent>
+              {renderBeforeFooter?.()}
+            </Form>
+          </ReflectionContainer>
+        )}
       </Dialog>
       {renderQuickAddContact({
         isOpen: isQuickAddContactOpen,
