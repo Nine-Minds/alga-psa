@@ -633,6 +633,36 @@ describe('AccountingMappingModuleView bulk grid after a failed save request', ()
     expect(screen.getByTestId(`${P}-status-svc-host`)).not.toHaveTextContent('Saved');
   });
 
+  // Next.js throws a plain-text gateway body as the message of an ordinary Error.
+  const ENVOY_BODY =
+    'upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection termination';
+
+  it('explains a plain-text gateway body instead of showing it', async () => {
+    createManyMock.mockRejectedValue(new Error(ENVOY_BODY));
+    await openBulk();
+    await showAllRows();
+    loadMock.mockResolvedValue(reloaded([['svc-basic', 'M365-BASIC', 'item']]));
+    fireEvent.click(saveAll());
+
+    await waitFor(() => expect(screen.getByTestId(`${P}-status-svc-basic`)).toHaveTextContent('Saved'));
+    expect(screen.getByTestId(`${P}-error-svc-std`)).toHaveTextContent(LOST);
+    expect(screen.getByTestId(`${P}-error-svc-host`)).toHaveTextContent(LOST);
+    expect(document.body).not.toHaveTextContent('upstream connect error');
+  });
+
+  it('shows no gateway text when the save and the reload both get one', async () => {
+    createManyMock.mockRejectedValue(new Error(ENVOY_BODY));
+    await openBulk();
+    loadMock.mockRejectedValue(new Error('503 Service Unavailable\n'));
+    fireEvent.click(saveAll());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(RELOAD_FAILED);
+    expect(screen.getByTestId(`${P}-grid`)).toBeInTheDocument();
+    expect(screen.getByTestId(`${P}-error-svc-host`)).toHaveTextContent(LOST);
+    expect(document.body).not.toHaveTextContent('upstream connect error');
+    expect(document.body).not.toHaveTextContent('Service Unavailable');
+  });
+
   it('keeps a permission error as its own message', async () => {
     const denied = 'Permission denied: You do not have permission to manage accounting mappings.';
     createManyMock.mockRejectedValue(new Error(denied));
