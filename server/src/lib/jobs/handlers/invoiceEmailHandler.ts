@@ -172,15 +172,12 @@ export class InvoiceEmailHandler {
             pdfStep: pdfStep.stepName, emailStep: emailStep.stepName,
           };
           const recordObservedOutcome = async (replay: PreparedPdfSendResult, deferred = false) => {
-            const outcome = mapInvoiceDeliveryOutcome(replay);
             let progressRecordingFailed: true | undefined;
             if (replay.deliveryAttemptId) {
               try {
-                const registered = await observePreparedPdfDelivery(tenantId, replay.deliveryAttemptId, jobOperationId, observer, deferred);
-                // The observer may see an older journal state than the transport receipt.
-                if (registered && (outcome.status !== 'sent' || mapInvoiceDeliveryOutcome(registered).status === 'sent')) {
-                  replay = registered;
-                }
+                replay = await observePreparedPdfDelivery(
+                  tenantId, replay.deliveryAttemptId, jobOperationId, observer, deferred, replay,
+                ) ?? replay;
               } catch (error) {
                 progressRecordingFailed = true;
                 logger.warn('[InvoiceEmailHandler] Could not reconcile replay progress', { tenantId, invoiceId, error });

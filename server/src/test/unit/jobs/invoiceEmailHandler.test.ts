@@ -282,7 +282,7 @@ describe('InvoiceEmailHandler', () => {
       results: [{ invoiceId: 'invoice-1', status, deliveryAttemptId: 'attempt-1' }],
     });
     expect(mocks.observePreparedPdfDelivery).toHaveBeenCalledWith(TENANT, 'attempt-1', 'job:pg-replay:invoice-1',
-      expect.objectContaining({ id: job.jobServiceId }), false);
+      expect.objectContaining({ id: job.jobServiceId }), false, attempt);
     expect(mocks.createJobDetail).not.toHaveBeenCalled();
     expect(mocks.updateJobDetailRecord).not.toHaveBeenCalled();
     expect(mocks.generateAndStore).not.toHaveBeenCalled();

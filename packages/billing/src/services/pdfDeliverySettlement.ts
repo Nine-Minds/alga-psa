@@ -191,6 +191,7 @@ export async function observePreparedPdfDelivery(
   operationId: string,
   job: PdfDeliveryJob,
   resendDeferred = false,
+  observed?: PreparedPdfSendResult,
 ): Promise<PreparedPdfSendResult | undefined> {
   return withPdfJournal(tenant, (knex) => knex.transaction(async (trx) => {
     const attempt = pdfAttempts(trx, tenant).where({ attempt_id: attemptId });
@@ -203,6 +204,14 @@ export async function observePreparedPdfDelivery(
     const binding = await bindings.where({ operation_id: operationId }).first('attempt_id');
     if (binding?.attempt_id !== attemptId) return undefined;
     await attempt.update({ jobs: { ...row.jobs, [job.id]: job } });
+    // A Redis receipt may be newer than the dispatch state in PostgreSQL.
+    // Use it only for this attempt and only while the locked row has no verdict.
+    if ((row.state === 'dispatching' || row.state === 'uncertain') &&
+        observed?.deliveryAttemptId === row.attempt_id && observed.success && !observed.queued) {
+      const outcome = observed.finalizationPending ? 'finalizing' : observed.manualReconciliationReference ? 'manual' : 'accepted';
+      await recordAttemptJobs(row, outcome, trx, [job], resendDeferred);
+      return observed;
+    }
     await recordAttemptJobs(row, scheduledOutcome(row), trx, [job], resendDeferred);
     return replayAttempt(row);
   }));

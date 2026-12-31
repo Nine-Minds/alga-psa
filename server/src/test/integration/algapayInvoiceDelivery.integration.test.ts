@@ -986,10 +986,15 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     expect(await isInvoiceDocumentClientVisible(tenant, nonpayInv.invoiceId)).toBe(true);
   });
 
-  it.each(['immediate', 'background', 'delayed'] as const)(
-    'recovers a locally accepted %s email when acknowledgement fails',
-    async (mode) => {
-      const tenant = await createTenant(db, `Delivery recovery ${mode}`);
+  it.each([
+    ['immediate', 'acknowledgement'],
+    ['background', 'acknowledgement'],
+    ['delayed', 'acknowledgement'],
+    ['immediate', 'journal acceptance'],
+  ] as const)(
+    'recovers a locally accepted %s email when %s fails',
+    async (mode, fault) => {
+      const tenant = await createTenant(db, `Delivery recovery ${mode} ${fault}`);
       const userId = await seedTenantUser(tenant);
       testRuntime.tenant = tenant;
       testRuntime.userId = userId;
@@ -1008,38 +1013,46 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
         await expect(sendInvoiceEmailAction([invoiceId])).resolves.toMatchObject({ pendingCount: 1 });
         testRuntime.sentEmails = [];
       }
+      const interruptedTable = fault === 'journal acceptance' ? 'pdf_delivery_attempts' : 'algapay_delivery_records';
+      const restoreDatabase = async () => {
+        await db.raw('ALTER TABLE ?? DROP CONSTRAINT IF EXISTS fixture_ack_outage', [interruptedTable]);
+      };
+      onTestFinished(restoreDatabase);
       testRuntime.sendEmailBehavior.mockImplementationOnce(async () => {
-        await db.raw('ALTER TABLE algapay_delivery_records ADD CONSTRAINT fixture_ack_outage CHECK (acknowledged_at IS NULL) NOT VALID');
+        if (fault === 'journal acceptance') {
+          await db.raw("ALTER TABLE pdf_delivery_attempts ADD CONSTRAINT fixture_ack_outage CHECK (state <> 'accepting') NOT VALID");
+        } else {
+          await db.raw('ALTER TABLE algapay_delivery_records ADD CONSTRAINT fixture_ack_outage CHECK (acknowledged_at IS NULL) NOT VALID');
+        }
         return { success: true, queued: false, providerMessageId: 'fixture-accepted' };
       });
       const record = () => db('algapay_delivery_records')
         .where({ tenant, delegation_id: delegation.delegation_id, communication_key: 'original' }).first();
-      let documentId: string;
-      let sendReference: string;
-      try {
-        if (mode === 'delayed') {
-          expect(await worker.processReady()).toBe(0);
-        } else {
-          const result = mode === 'immediate'
-            ? await sendInvoiceEmailAction([invoiceId])
-            : await InvoiceEmailHandler.handle('recover-local', job);
-          expect(result).toMatchObject({
-            successCount: 1, failureCount: 0, results: [expect.objectContaining({ finalizationPending: true })],
-          });
-        }
-        expect(testRuntime.sentEmails).toHaveLength(1);
-        const reservation = testRuntime.sentEmails[0].invoicePdfReservation;
-        documentId = reservation.documentId;
-        sendReference = (await record()).send_reference;
-        expect(await record()).toMatchObject({ acknowledged_at: null });
-        expect(await db('documents').where({ tenant, document_id: documentId }).first()).toMatchObject({
-          is_client_visible: false, invoice_delivery_attempts: [reservation.attemptId],
+      if (mode === 'delayed') {
+        expect(await worker.processReady()).toBe(0);
+      } else {
+        const result = mode === 'immediate'
+          ? await sendInvoiceEmailAction([invoiceId])
+          : await InvoiceEmailHandler.handle('recover-local', job);
+        expect(result).toMatchObject({
+          successCount: 1, failureCount: 0, results: [expect.objectContaining({ finalizationPending: true })],
         });
-        expect(await worker.getStats()).toMatchObject({ pendingCount: 1 });
-      } finally {
-        await db.raw('ALTER TABLE algapay_delivery_records DROP CONSTRAINT IF EXISTS fixture_ack_outage');
       }
+      expect(testRuntime.sentEmails).toHaveLength(1);
+      const reservation = testRuntime.sentEmails[0].invoicePdfReservation;
+      const { documentId } = reservation;
+      const { send_reference: sendReference } = await record();
+      expect(await record()).toMatchObject({ acknowledged_at: null });
+      expect(await db('documents').where({ tenant, document_id: documentId }).first()).toMatchObject({
+        is_client_visible: false, invoice_delivery_attempts: [reservation.attemptId],
+      });
+      expect(await worker.getStats()).toMatchObject({ pendingCount: 1 });
       const params = testRuntime.sentEmails[0];
+      const attemptId = params.invoicePdfReservation.attemptId;
+      const attempt = () => db('pdf_delivery_attempts').where({ tenant, attempt_id: attemptId }).first();
+      if (fault === 'journal acceptance') {
+        expect(await attempt()).toMatchObject({ state: 'dispatching', receipt: null });
+      }
       if (mode === 'delayed') {
         expect(params).not.toHaveProperty('templateProcessor');
         expect(params).toMatchObject({
@@ -1057,7 +1070,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       const jobModule = await import('server/src/services/job.service');
       const pending = {
         pendingCount: 1, successCount: 0, uncertainCount: 0, failureCount: 0,
-        results: [{ invoiceId, status: 'pending', deliveryAttemptId: params.invoicePdfReservation.attemptId }],
+        results: [{ invoiceId, status: 'pending', deliveryAttemptId: attemptId }],
       };
       for (let replay = 0; replay < 2; replay++) {
         vi.mocked(jobModule.JobService.create).mockResolvedValueOnce(service);
@@ -1066,13 +1079,38 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
         expect(summary.results[0]).not.toHaveProperty('manualReconciliationReference');
         const stored = await db('jobs').where({ tenant, job_id: resend.jobServiceId }).first();
         expect(stored.metadata.deliverySummary).toMatchObject(pending);
+        const details = await service.getJobDetails(resend.jobServiceId, db);
+        expect(details).toEqual(expect.arrayContaining([expect.objectContaining({
+          stepName: resend.steps[1].stepName,
+          metadata: expect.objectContaining({ deliveryOutcome: 'pending', deliveryAttemptId: attemptId }),
+        })]));
         expect(testRuntime.sentEmails).toHaveLength(1);
       }
       expect(testRuntime.sentEmails).toHaveLength(1);
       expect(await record()).toMatchObject({ send_reference: sendReference, resend_count: 0 });
       expect(await worker.getStats()).toMatchObject({ pendingCount: 1 });
+      const billing = await import('@alga-psa/billing/services');
+      const evidenceBeforeSettlement = await billing.readPreparedPdfDeliveryOutcome(tenant, `job:intervening-resend:${invoiceId}`);
+      await restoreDatabase();
       await freshDeliveryWorker();
       expect(await worker.processReady()).toBe(1);
+      expect(await worker.processReady()).toBe(0);
+      expect(await attempt()).toMatchObject({ state: 'accepted', receipt: { providerMessageId: 'fixture-accepted' } });
+      const sent = {
+        successCount: 1, pendingCount: 0, uncertainCount: 0, failureCount: 0,
+        results: [{ invoiceId, status: 'sent', deliveryAttemptId: attemptId }],
+      };
+      const resendRow = () => db('jobs').where({ tenant, job_id: resend.jobServiceId }).first();
+      expect((await resendRow()).metadata.deliverySummary).toMatchObject(sent);
+      // Let a replay read pre-settlement evidence just before it registers the observer.
+      const read = vi.spyOn(billing, 'readPreparedPdfDeliveryOutcome').mockResolvedValueOnce(evidenceBeforeSettlement);
+      try {
+        vi.mocked(jobModule.JobService.create).mockResolvedValueOnce(service);
+        await expect(InvoiceEmailHandler.handle('intervening-resend', resend)).resolves.toMatchObject(sent);
+        expect((await resendRow()).metadata.deliverySummary).toMatchObject(sent);
+      } finally {
+        read.mockRestore();
+      }
       expect(await record()).toMatchObject({
         send_reference: sendReference, status: 'sent', acknowledged_at: expect.any(Date),
         provider_message_id: 'fixture-accepted', invoice_attachment: { documentId },
