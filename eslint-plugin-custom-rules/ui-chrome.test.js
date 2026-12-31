@@ -10,6 +10,7 @@ import uiCreateButton from './ui-create-button.js';
 import uiListSpacing from './ui-list-spacing.js';
 import uiListFilter from './ui-list-filter.js';
 import uiOverlaySpacing from './ui-overlay-spacing.js';
+import uiPaddingName, { PADDING_NAMES } from './ui-padding-name.js';
 import uiPageHeading from './ui-page-heading.js';
 import uiPageSpacing from './ui-page-spacing.js';
 import uiRawButton from './ui-raw-button.js';
@@ -113,6 +114,27 @@ ruleTester.run('ui-raw-number-field has no baseline', uiRawNumberField, {
       ].map((line) => ({ messageId: 'found', line })),
     },
   ],
+});
+
+ruleTester.run('ui-padding-name has no baseline', uiPaddingName, {
+  valid: [{ name: 'shared controls and look-alikes', ...fixtureCase('clean') }],
+  invalid: [
+    {
+      name: 'reports every occurrence',
+      ...fixtureCase('padding-name'),
+      errors: ['pt-card', 'gap-tile', 'sm:py-card-header', '-mx-card', '!space-y-card', 'pb-tile'].map((className, i) => ({
+        messageId: 'found',
+        data: { className },
+        line: i + 3,
+      })),
+    },
+  ],
+});
+
+it('ui-padding-name knows every whole-box name', () => {
+  const sizes = fs.readFileSync(path.join(FIXTURES, '../../../packages/ui/src/lib/uiSizes.ts'), 'utf8');
+  const body = sizes.match(/UI_PADDINGS = \{([^}]*)\}/)[1];
+  assert.deepEqual([...body.matchAll(/^\s*'?([\w-]+)'?:/gm)].map(([, name]) => name), PADDING_NAMES);
 });
 
 for (const [name, rule, lines] of [
@@ -274,6 +296,7 @@ it('the failure message links to the guideline section of the rule', () => {
   const link = ({ meta: { messages } }) => (messages.overCeiling ?? messages.found).match(/design_guidelines\.md#[\w-]+/)[0];
   assert.equal(link(uiRawButton), 'design_guidelines.md#page-chrome');
   assert.equal(link(uiRawNumberField), 'design_guidelines.md#number-fields');
+  assert.equal(link(uiPaddingName), 'design_guidelines.md#spacing-rules');
   for (const rule of [uiTableColumnFixedWidth, uiTableColumnKind, uiTableColumnPercent]) {
     assert.equal(link(rule), 'design_guidelines.md#tables-column-widths');
   }

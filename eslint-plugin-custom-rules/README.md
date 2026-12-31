@@ -65,6 +65,8 @@ Five rules count the same classes: a margin, padding, gap or control height with
 
 `ui-overlay-spacing` and `ui-page-spacing` have no list of files and no way for a screen to opt out. They read one file at a time: a form that a dialog draws from another file is counted by `ui-page-spacing`.
 
+`ui-padding-name` reports `card`, `card-header` and `tile` used with anything but `p-` (`pt-card`, `py-tile`, `gap-card`): each holds the padding of a whole box, so on one side the CSS is invalid and the distance is 0. It has no baseline and checks `packages/ui` too.
+
 #### `ui-settings-group`
 
 Stops hand-made groups on settings screens. It counts:

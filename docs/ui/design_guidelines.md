@@ -124,7 +124,8 @@ row, footer, collapse button and loading rows. Both take them from `sideMenu` in
 `packages/ui/src/components/sideMenu.tsx`. Change a measure there, never in one menu.
 
 A step is a normal Tailwind spacing name: `gap-block`, `space-y-field`, `mb-page-head`,
-`px-page-edge`. `p-card`, `p-card-header` and `p-tile` set a whole box.
+`px-page-edge`. `p-card`, `p-card-header` and `p-tile` set a whole box and work with `p-` only; one
+side takes `card-x`, `card-y`, `tile-x` or `tile-y`.
 
 - Named classes come after the numbered ones in the stylesheet. In a component that
   joins its classes as text, `h-control` therefore beats a caller's `h-8`.
@@ -860,6 +861,7 @@ fall but never rise. The same check runs the rules' own tests.
 | `custom-rules/ui-record-spacing` | In a file that renders `<RecordPage>`, `<RecordHeading>` or `<BentoBoard>`: the same classes. Not inside a dialog, drawer or alert | The named steps, see [Record pages](#record-pages) | same file |
 | `custom-rules/ui-overlay-spacing` | Inside a dialog, wizard, drawer or alert, on every page: the same classes | The frame gives the sides, see [Dialogs and drawers](#dialogs-and-drawers); the gaps inside take the named steps | same file |
 | `custom-rules/ui-page-spacing` | The same classes in every other file. A class is counted by one rule only | The named steps, see [Spacing rules](#spacing-rules) | same file |
+| `custom-rules/ui-padding-name` | A whole-box name (`card`, `card-header`, `tile`) with anything but `p-`: `pt-card`, `py-tile`, `gap-card`. Such a class sets nothing | The step of that side, see [Spacing rules](#spacing-rules) | none: every occurrence is an error; `packages/ui` is checked too |
 | `custom-rules/ui-settings-spacing` | Inside a `SettingsSection`, its `className` and `actions` included: the same classes. Not inside a dialog, drawer or alert | The named steps, or no class where the group already gives the distance, see [Spacing rules](#spacing-rules) | same file |
 | `custom-rules/ui-create-button` | A button holding a plain plus icon (`Plus`, `PlusCircle`, …) or text that starts with "+ ". Icons like `UserPlus` don't count | `CreateButton`, see [Create buttons](#create-buttons) | same file |
 | `custom-rules/ui-table-column-kind` | A column of a `DataTable` (an object with a `title` and a `dataIndex`) without a `kind` of its own | The kind, see [Tables: column widths](#tables-column-widths) | none: every occurrence is an error |

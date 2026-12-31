@@ -416,7 +416,7 @@ export function TimeSheetApproval({
         badges={<StatusBadge status={timeSheet.approval_status} t={t} />}
       />
       <Card>
-        <CardContent className="pt-card">
+        <CardContent className="pt-card-y">
           <div className="grid grid-cols-2 gap-y-2 text-sm text-[rgb(var(--color-text-700))]">
             <span className="font-medium text-[rgb(var(--color-text-900))]">
               {t('approval.labels.period', { defaultValue: 'Period' })}

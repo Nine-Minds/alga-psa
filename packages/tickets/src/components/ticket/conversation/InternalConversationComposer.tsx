@@ -69,7 +69,7 @@ export const InternalConversationComposer = forwardRef<ConversationComposerHandl
       <div
         ref={section}
         id={id}
-        className="min-w-0 space-y-title border-t border-border pt-tile"
+        className="min-w-0 space-y-title border-t border-border pt-tile-y"
         onKeyDownCapture={(event) => {
           if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
             event.preventDefault();
