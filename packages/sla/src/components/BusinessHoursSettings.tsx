@@ -1,15 +1,18 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Plus, MoreVertical, Clock, Calendar, Star } from 'lucide-react';
+import { MoreVertical, Clock, Calendar, Star } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { toCalendarDateString, toCalendarDisplayDate } from '@alga-psa/core';
 import { formatHolidayDate } from './holidayDateDisplay';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { SettingsFact, SettingsFacts, SettingsPart, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
+import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -432,8 +435,9 @@ export function BusinessHoursSettings() {
     {
       title: t('sla.businessHours.columns.name', { defaultValue: 'Name' }),
       dataIndex: 'schedule_name',
+      kind: 'name',
       render: (value: string, record: IBusinessHoursSchedule) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Clock className="h-4 w-4 text-muted-foreground" />
           <span className="font-medium">{value}</span>
           {record.is_default && (
@@ -448,6 +452,8 @@ export function BusinessHoursSettings() {
     {
       title: t('sla.businessHours.columns.timezone', { defaultValue: 'Timezone' }),
       dataIndex: 'timezone',
+      kind: 'text',
+      keep: 1,
       render: (value: string) => (
         <span className="text-muted-foreground">{value}</span>
       ),
@@ -455,7 +461,8 @@ export function BusinessHoursSettings() {
     {
       title: t('sla.businessHours.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'schedule_id',
-      width: '80px',
+      keep: 'always',
+      kind: 'actions',
       render: (_: unknown, record: IBusinessHoursSchedule) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -514,8 +521,9 @@ export function BusinessHoursSettings() {
     {
       title: t('sla.businessHours.columns.holidayName', { defaultValue: 'Holiday name' }),
       dataIndex: 'holiday_name',
+      kind: 'name',
       render: (value: string, record: IHoliday) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Calendar className="h-4 w-4 text-muted-foreground" />
           <span>{value}</span>
           {record.is_recurring && (
@@ -527,6 +535,8 @@ export function BusinessHoursSettings() {
     {
       title: t('sla.businessHours.columns.date', { defaultValue: 'Date' }),
       dataIndex: 'holiday_date',
+      kind: 'date',
+      keep: 1,
       render: (value: string) => (
         <span className="text-muted-foreground">
           {formatHolidayDate(value)}
@@ -536,7 +546,8 @@ export function BusinessHoursSettings() {
     {
       title: t('sla.businessHours.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'holiday_id',
-      width: '80px',
+      keep: 'always',
+      kind: 'actions',
       render: (_: unknown, record: IHoliday) => (
         <Button
           variant="ghost"
@@ -560,30 +571,22 @@ export function BusinessHoursSettings() {
 
   if (loading && schedules.length === 0) {
     return (
-      <div className="bg-background p-6 rounded-lg shadow-sm">
-        <div className="flex items-center justify-center py-8">
-          <LoadingIndicator
-            layout="stacked"
-            text={t('sla.businessHours.loading', { defaultValue: 'Loading business hours schedules...' })}
-            spinnerProps={{ size: 'md' }}
-          />
-        </div>
+      <div className="flex items-center justify-center py-8">
+        <LoadingIndicator
+          layout="stacked"
+          text={t('sla.businessHours.loading', { defaultValue: 'Loading business hours schedules...' })}
+          spinnerProps={{ size: 'md' }}
+        />
       </div>
     );
   }
 
   return (
-    <div className="bg-background p-6 rounded-lg shadow-sm space-y-6" id="business-hours-settings">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="text-lg font-semibold text-foreground">{t('sla.businessHours.title', { defaultValue: 'Business hours schedules' })}</h3>
-          <p className="text-sm text-muted-foreground mt-1">
-            {t('sla.businessHours.description', { defaultValue: 'Define when your support team is available for SLA calculations' })}
-          </p>
-        </div>
-      </div>
-
+    <SettingsSection
+      id="business-hours-settings"
+      title={t('sla.businessHours.title', { defaultValue: 'Business hours schedules' })}
+      description={t('sla.businessHours.description', { defaultValue: 'Define when your support team is available for SLA calculations' })}
+    >
       {error && (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
@@ -592,31 +595,28 @@ export function BusinessHoursSettings() {
 
       {/* Empty state */}
       {schedules.length === 0 && !loading && (
-        <div className="text-center p-8 border border-dashed rounded-lg">
-          <Clock className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-          <h3 className="text-lg font-medium text-foreground mb-2">{t('sla.businessHours.empty.title', { defaultValue: 'No business hours schedules' })}</h3>
-          <p className="text-sm text-muted-foreground mb-4">
-            {t('sla.businessHours.empty.description', { defaultValue: 'Create your first business hours schedule to start calculating SLA times.' })}
-          </p>
-          <div className="flex gap-2 justify-center">
-            <Button
-              id="create-default-schedule"
-              onClick={handleCreateDefaultSchedule}
-              className="bg-primary-500 text-white hover:bg-primary-600"
-            >
-              <Star className="h-4 w-4 mr-2" />
-              {t('sla.businessHours.actions.createDefault', { defaultValue: 'Create default schedule' })}
-            </Button>
-            <Button
-              id="create-custom-schedule"
-              variant="outline"
-              onClick={handleOpenCreateScheduleDialog}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              {t('sla.businessHours.actions.createCustom', { defaultValue: 'Create custom schedule' })}
-            </Button>
-          </div>
-        </div>
+        <EmptyState
+          icon={<Clock className="h-6 w-6" />}
+          title={t('sla.businessHours.empty.title', { defaultValue: 'No business hours schedules' })}
+          description={t('sla.businessHours.empty.description', { defaultValue: 'Create your first business hours schedule to start calculating SLA times.' })}
+          action={(
+            <SettingsRow className="justify-center">
+              <Button
+                id="create-default-schedule"
+                onClick={handleCreateDefaultSchedule}
+              >
+                <Star className="h-4 w-4 mr-2" />
+                {t('sla.businessHours.actions.createDefault', { defaultValue: 'Create default schedule' })}
+              </Button>
+              <CreateButton
+                id="create-custom-schedule"
+                variant="outline"
+                onClick={handleOpenCreateScheduleDialog}
+                label={t('sla.businessHours.actions.addSchedule', { defaultValue: 'New schedule' })}
+              />
+            </SettingsRow>
+          )}
+        />
       )}
 
       {/* Schedules list */}
@@ -633,93 +633,66 @@ export function BusinessHoursSettings() {
             onItemsPerPageChange={handlePageSizeChange}
             onRowClick={(row) => fetchScheduleDetails(row.schedule_id)}
           />
-          <div className="flex gap-2">
-            <Button
+          <SettingsRow>
+            <CreateButton
               id="add-schedule-button"
               onClick={handleOpenCreateScheduleDialog}
-              className="bg-primary-500 text-white hover:bg-primary-600"
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              {t('sla.businessHours.actions.addSchedule', { defaultValue: 'Add schedule' })}
-            </Button>
-          </div>
+              label={t('sla.businessHours.actions.addSchedule', { defaultValue: 'New schedule' })}
+            />
+          </SettingsRow>
         </>
       )}
 
       {/* Selected schedule details */}
       {selectedSchedule && (
-        <div className="border-t pt-6 mt-6">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h4 className="text-lg font-medium text-foreground">
+        <>
+          <SettingsPart
+            title={(
+              <span className="flex flex-wrap items-center gap-toolbar">
                 {selectedSchedule.schedule_name}
                 {selectedSchedule.is_default && (
-                  <Badge variant="info" className="ml-2">{t('sla.businessHours.default', { defaultValue: 'Default' })}</Badge>
+                  <Badge variant="info">{t('sla.businessHours.default', { defaultValue: 'Default' })}</Badge>
                 )}
-              </h4>
-              <p className="text-sm text-muted-foreground">{t('sla.businessHours.timezoneLabel', { defaultValue: 'Timezone: {{timezone}}', timezone: selectedSchedule.timezone })}</p>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setSelectedSchedule(null)}
-              id="close-schedule-details"
-            >
-              {t('sla.businessHours.actions.close', { defaultValue: 'Close' })}
-            </Button>
-          </div>
-
-          {/* Daily hours */}
-          {!selectedSchedule.is_24x7 && (
-            <div className="mb-6">
-              <h5 className="text-sm font-medium text-foreground mb-3">{t('sla.businessHours.workingHours', { defaultValue: 'Working hours' })}</h5>
-              <div className="space-y-2">
-                {selectedSchedule.entries.sort((a, b) => a.day_of_week - b.day_of_week).map((entry) => (
-                  <div
-                    key={entry.entry_id}
-                    className={`flex items-center gap-4 p-2 rounded ${
-                      entry.is_enabled ? '' : 'bg-muted'
-                    }`}
-                  >
-                    <span className="w-24 font-medium">{dayName(entry.day_of_week)}</span>
-                    {entry.is_enabled ? (
-                      <span className="text-foreground">
-                        {formatTime(entry.start_time)} - {formatTime(entry.end_time)}
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground italic">{t('sla.businessHours.closed', { defaultValue: 'Closed' })}</span>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {selectedSchedule.is_24x7 && (
-            <div className="mb-6 p-4 bg-[rgb(var(--badge-info-bg))] rounded-lg">
-              <p className="text-[rgb(var(--badge-info-text))] font-medium">{t('sla.businessHours.alwaysOpen', { defaultValue: 'This is a 24/7 schedule - available all day, every day.' })}</p>
-            </div>
-          )}
-
-          {/* Holidays */}
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <h5 className="text-sm font-medium text-foreground">{t('sla.businessHours.holidays', { defaultValue: 'Holidays' })}</h5>
+              </span>
+            )}
+            help={t('sla.businessHours.timezoneLabel', { defaultValue: 'Timezone: {{timezone}}', timezone: selectedSchedule.timezone })}
+          >
+            {selectedSchedule.is_24x7 && (
+              <Alert variant="info">
+                <AlertDescription>
+                  {t('sla.businessHours.alwaysOpen', { defaultValue: 'This is a 24/7 schedule - available all day, every day.' })}
+                </AlertDescription>
+              </Alert>
+            )}
+            <SettingsRow>
               <Button
                 variant="outline"
                 size="sm"
-                onClick={handleOpenHolidayDialog}
-                id="add-holiday-button"
+                onClick={() => setSelectedSchedule(null)}
+                id="close-schedule-details"
               >
-                <Plus className="h-4 w-4 mr-1" />
-                {t('sla.businessHours.actions.addHoliday', { defaultValue: 'Add holiday' })}
+                {t('sla.businessHours.actions.close', { defaultValue: 'Close' })}
               </Button>
-            </div>
+            </SettingsRow>
+          </SettingsPart>
 
+          {!selectedSchedule.is_24x7 && (
+            <SettingsPart title={t('sla.businessHours.workingHours', { defaultValue: 'Working hours' })}>
+              <SettingsFacts>
+                {selectedSchedule.entries.sort((a, b) => a.day_of_week - b.day_of_week).map((entry) => (
+                  <SettingsFact key={entry.entry_id} label={dayName(entry.day_of_week)}>
+                    {entry.is_enabled
+                      ? `${formatTime(entry.start_time)} - ${formatTime(entry.end_time)}`
+                      : t('sla.businessHours.closed', { defaultValue: 'Closed' })}
+                  </SettingsFact>
+                ))}
+              </SettingsFacts>
+            </SettingsPart>
+          )}
+
+          <SettingsPart title={t('sla.businessHours.holidays', { defaultValue: 'Holidays' })}>
             {(!selectedSchedule.holidays || selectedSchedule.holidays.length === 0) ? (
-              <div className="text-center p-4 border border-dashed rounded-lg">
-                <p className="text-sm text-muted-foreground">{t('sla.businessHours.noHolidays', { defaultValue: 'No holidays defined for this schedule.' })}</p>
-              </div>
+              <p className="text-sm text-muted-foreground">{t('sla.businessHours.noHolidays', { defaultValue: 'No holidays defined for this schedule.' })}</p>
             ) : (
               <DataTable
                 id="holidays-table"
@@ -728,8 +701,16 @@ export function BusinessHoursSettings() {
                 pagination={false}
               />
             )}
-          </div>
-        </div>
+            <SettingsRow>
+              <CreateButton
+                variant="outline"
+                onClick={handleOpenHolidayDialog}
+                id="add-holiday-button"
+                label={t('sla.businessHours.actions.addHoliday', { defaultValue: 'Add holiday' })}
+              />
+            </SettingsRow>
+          </SettingsPart>
+        </>
       )}
 
       {/* Schedule Dialog */}
@@ -952,7 +933,7 @@ export function BusinessHoursSettings() {
         confirmLabel={t('sla.businessHours.actions.delete', { defaultValue: 'Delete' })}
         cancelLabel={t('sla.businessHours.actions.cancel', { defaultValue: 'Cancel' })}
       />
-    </div>
+    </SettingsSection>
   );
 }
 

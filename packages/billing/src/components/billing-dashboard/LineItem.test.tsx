@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { LineItem, resolveLineItemAmount, type EditableItem } from './LineItem';
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({
     t: (_key: string, options?: Record<string, unknown>) => {
       const template = (options?.defaultValue as string | undefined) ?? _key;
@@ -112,6 +113,22 @@ it('keeps in-progress edits when an unrelated parent re-render passes an identic
   expect(onChange).toHaveBeenCalledWith(
     expect.objectContaining({ service_id: 'svc-1', quantity: 3, rate: 1250 }),
   );
+});
+
+it('emptied quantity and rate stay empty while typing and are saved as 0', () => {
+  const { onChange } = renderLineItem({ ...baseItem, service_id: 'svc-1', quantity: 4, rate: 1250 });
+  const quantity = document.getElementById('quantity-input') as HTMLInputElement;
+  const rate = document.getElementById('rate-input') as HTMLInputElement;
+
+  fireEvent.change(quantity, { target: { value: '' } });
+  fireEvent.change(rate, { target: { value: '' } });
+  expect([quantity.value, rate.value]).toEqual(['', '']);
+  fireEvent.blur(quantity);
+  fireEvent.blur(rate);
+  expect([quantity.value, rate.value]).toEqual(['0', '0.00']);
+  fireEvent.click(document.getElementById('collapse-line-item-button')!);
+
+  expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ quantity: 0, rate: 0 }));
 });
 
 it('publishes the current expanded editor draft immediately without collapsing', () => {
@@ -251,7 +268,7 @@ it('re-syncs the editor when the item data genuinely changes', () => {
 
   expect((document.getElementById('service-select-item-1') as HTMLSelectElement).value).toBe('svc-2');
   expect((document.getElementById('quantity-input') as HTMLInputElement).value).toBe('5');
-  expect((document.getElementById('rate-input') as HTMLInputElement).value).toBe('9');
+  expect((document.getElementById('rate-input') as HTMLInputElement).value).toBe('9.00');
 });
 
 it('resolves a quantity-derived credit as quantity × rate', () => {

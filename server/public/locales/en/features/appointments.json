@@ -12,7 +12,8 @@
     "nextMonth": "Next month",
     "cellWithCount": "{{date}}, {{count}} appointments",
     "moreAria": "Show {{count}} more on {{date}}",
-    "requestOnDate": "Request appointment on {{date}}"
+    "requestOnDate": "Request appointment on {{date}}",
+    "eventAtTime": "{{name}} at {{time}}"
   },
   "modal": {
     "title": "Request appointment",
@@ -140,7 +141,8 @@
     "approved": "Approved",
     "cancelButton": "Cancel appointment",
     "downloadRecording": "Download recording",
-    "viewTranscript": "View transcript"
+    "viewTranscript": "View transcript",
+    "approvedBy": "Approved: {{date}} by {{name}}"
   },
   "cancel": {
     "title": "Cancel appointment",
@@ -159,5 +161,6 @@
     "on": "on",
     "declined": "Declined:",
     "invalidDateTime": "Invalid date/time"
-  }
+  },
+  "notAvailable": "N/A"
 }

@@ -9,6 +9,10 @@ const mocks = vi.hoisted(() => ({
   pref: { value: null as any, loaded: false, resolved: false },
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('@alga-psa/user-composition/hooks', () => ({
   useUserPreference: (_key: string, opts: any) => ({
     value: mocks.pref.value ?? opts.defaultValue,
@@ -25,6 +29,7 @@ const edit = { types: [ActivityType.SCHEDULE], isClosed: false, search: 'edit' }
 const override = { types: [ActivityType.PROJECT_TASK], isClosed: false } as any;
 
 beforeEach(() => {
+  window.history.replaceState(null, '', '/msp/user-activities');
   mocks.setSaved.mockReset();
   mocks.pref.value = null;
   mocks.pref.loaded = false;
@@ -115,6 +120,24 @@ describe('useActivityFilterState', () => {
     expect(result.current.isReady).toBe(false);
     act(() => result.current.setFilters(edit));
     expect(result.current.isReady).toBe(true);
+  });
+
+  it('uses the filters of the address before the saved ones, and persists them with the first edit only', () => {
+    window.history.replaceState(null, '', '/msp/user-activities?types=ticket&closed=1');
+    mocks.pref.value = saved;
+    const { result } = renderHook(() => useActivityFilterState());
+    expect(result.current.isReady).toBe(true);
+    expect(result.current.filters).toEqual({ types: [ActivityType.TICKET], isClosed: true });
+    expect(mocks.setSaved).not.toHaveBeenCalled();
+
+    act(() => result.current.setAddressFilters(null));
+    expect(result.current.filters).toEqual(saved);
+
+    act(() => result.current.setAddressFilters(edit));
+    expect(result.current.filters).toEqual(edit);
+    act(() => result.current.setFilters({ ...edit, isClosed: true }));
+    expect(result.current.filters).toEqual({ ...edit, isClosed: true });
+    expect(mocks.setSaved).toHaveBeenCalledWith({ ...edit, isClosed: true });
   });
 
   it('keeps targetUserId in memory', () => {

@@ -39,6 +39,9 @@ import { TicketCredentialsSection } from "./TicketCredentialsSection";
 import { TicketExternalLinksSection } from "./TicketExternalLinksSection";
 import TicketEmailNotifications from "./TicketEmailNotifications";
 import TicketConversation from "./TicketConversation";
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { useOpenEmailConversationWarning } from './useOpenEmailConversationWarning';
+import { TicketConversationNavigator } from './TicketConversationNavigator';
 import type { CommentEmailRecipientsPayload } from "./CommentEmailRecipientsControl";
 import type { ComposerAudience, NativeComposerAudience } from "./CommentAudienceControl";
 import { TicketActivityTimeline } from "./TicketActivityTimeline";
@@ -72,13 +75,14 @@ import { isTeamActionError } from '@alga-psa/teams/actions';
 import AgentScheduleDrawer from "./AgentScheduleDrawer";
 import type { WorkItemScheduleContext } from '@alga-psa/ui/context';
 import { Button } from "@alga-psa/ui/components/Button";
+import { CreateButton } from "@alga-psa/ui/components/CreateButton";
 import BatchDuplicateTicketDialog from "./BatchDuplicateTicketDialog";
 import Drawer from '@alga-psa/ui/components/Drawer';
 import { Input } from "@alga-psa/ui/components/Input";
 import CustomSelect from "@alga-psa/ui/components/CustomSelect";
 import { Label } from "@alga-psa/ui/components/Label";
 import { PresenceBar } from '@alga-psa/ui/presence/PresenceBar';
-import { ExternalLink, Printer, Mail, History, Trash2, Copy, Users, MoreHorizontal, LayoutTemplate, Workflow } from 'lucide-react';
+import { ExternalLink, Printer, Mail, History, Trash2, Copy, Users, MoreHorizontal, Plus } from 'lucide-react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@alga-psa/ui/components/DropdownMenu';
 import { useTicketTemplatePermissions } from '../templates/useTicketTemplatePermissions';
 import { WorkItemType } from "@alga-psa/types";
@@ -135,8 +139,10 @@ import { persistResolutionComment } from './resolutionCommentPersistence';
 import {
     useAddTicketComment,
     type AddTicketCommentHandler,
+    type OnPreparedDraftPublished,
     type TicketCommentStatusAfterPosting,
 } from './useAddTicketComment';
+
 
 interface PendingCommentDelete {
     commentId: string;
@@ -152,6 +158,7 @@ interface PendingResolutionClose {
     audienceId?: NativeComposerAudience | null;
     /** Typed in the conversation composer, whose draft is cleared once the write lands. */
     fromComposer?: boolean;
+    onPreparedDraftPublished?: OnPreparedDraftPublished;
     /** Time to log with the resolution; an override re-submit still carries it. */
     timeEntry?: TicketCommentTimeEntryInput;
 }
@@ -510,7 +517,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const effectiveAssociatedAssets = capabilities.assets ? associatedAssets : null;
     const effectiveRenderCreateProjectTask = capabilities.createProjectTask ? renderCreateProjectTask : undefined;
     const effectiveRenderQuickInvoice = capabilities.quickInvoice && !effectiveHideBilling ? renderQuickInvoice : undefined;
-    // Gates the header "Create template from ticket" item and the template link; server actions are authoritative.
+    // Gates the header "New template from ticket" item and the template link; server actions are authoritative.
     const templatePermissions = useTicketTemplatePermissions();
     // Gates the header "Create workflow from ticket" item: EE slot present, workflow:manage, not Alga Desk.
     const canCreateWorkflowFromTicket = Boolean(renderCreateWorkflowFromTicket) && capabilities.createWorkflow && canManageWorkflows && !isAlgaDeskMode;
@@ -544,7 +551,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const tenant = initialTicket.tenant;
 
     const [ticket, setTicket] = useState(initialTicket);
-    useRecordCrumb(ticket.ticket_number && `#${ticket.ticket_number}`);
+    useRecordCrumb(ticket.title || ticket.ticket_number, { number: ticket.title ? ticket.ticket_number : null });
     const [bundle, setBundle] = useState<any>(capabilities.bundles ? initialBundle : null);
     // Children lock their workflow fields only under a sync_updates master;
     // bundle.mode is the master's ticket_bundle_settings.mode from the detail load.
@@ -552,8 +559,6 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         isBundledChild: Boolean(bundle?.isBundleChild),
         masterSettings: { mode: bundle?.mode },
     });
-    const [cardTitleVisible, setCardTitleVisible] = useState(true);
-    const cardTitleRef = useRef<HTMLHeadingElement>(null);
     const [isEmailNotificationLogsDrawerOpen, setIsEmailNotificationLogsDrawerOpen] = useState(false);
     const [isActivityLogDrawerOpen, setIsActivityLogDrawerOpen] = useState(false);
     const [activityLogRefreshKey, setActivityLogRefreshKey] = useState(0);
@@ -591,6 +596,14 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     }>({ isOpen: false, statusId: null, suppression: defaultNotificationSuppression() });
     const [isSubmittingResolutionClosePrompt, setIsSubmittingResolutionClosePrompt] = useState(false);
 
+    const { warnOnDirectClose, warning: openEmailWarning } = useOpenEmailConversationWarning({
+        id,
+        ticketId: ticket.ticket_id,
+        countOpenEmailConversations: dataSource.screen.readOnly
+            ? undefined
+            : dataSource.namedConversations?.countOpenTicketEmailConversations,
+        showingCloseDialog: isResolutionCloseDialogOpen || resolutionClosePrompt.isOpen || closeBlockedDialog.isOpen,
+    });
     // Bundle status propagation confirmation. The preview is fetched first; when
     // it crosses the open/closed boundary with affected children we suspend the
     // caller on a promise until the operator chooses propagate / master-only /
@@ -744,6 +757,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                         ...closeSuppressionAfterPosting(pendingResolution.suppression),
                     },
                     pendingResolution.timeEntry,
+                    pendingResolution.onPreparedDraftPublished,
                 );
                 refreshAfterCommentTime(pendingResolution.timeEntry, saved);
                 if (!saved) {
@@ -834,6 +848,13 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         () => statusOptions.some((option) => option.value === ticket.status_id && option.is_closed),
         [statusOptions, ticket.status_id],
     );
+    const warnForClosingStatus = useCallback((statusId: string) => {
+        const current = statusOptions.find((status) => status.value === ticket.status_id);
+        const alreadyClosed = current?.is_closed ?? Boolean(ticket.is_closed || ticket.closed_at);
+        if (!alreadyClosed && statusOptions.some((status) => status.value === statusId && status.is_closed)) {
+            warnOnDirectClose();
+        }
+    }, [statusOptions, ticket.status_id, ticket.is_closed, ticket.closed_at, warnOnDirectClose]);
 
     /**
      * One transaction writes the resolution and the close, so the TICKET_CLOSED event can name the
@@ -848,6 +869,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         audienceId?: NativeComposerAudience | null,
         statusAfterPosting?: AddTicketCommentStatusAfterPostingInput | null,
         timeEntry?: TicketCommentTimeEntryInput,
+        onPreparedDraftPublished?: OnPreparedDraftPublished,
     ): Promise<boolean> => {
         const ticketId = ticket.ticket_id;
         if (!ticketId) {
@@ -876,6 +898,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                     if (isReturnedActionError(result)) {
                         throw result;
                     }
+                    if (result.comment_id) onPreparedDraftPublished?.(result.comment_id);
                 },
                 refreshComments: async () => {
                     const updatedComments = await findCommentsByTicketId(ticketId);
@@ -1060,22 +1083,6 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     }, []);
 
     const useGridLayout = layoutMode === 'grid' && !isInDrawer;
-
-    // Show title in sticky header only when the card title scrolls out of view.
-    // Entry and grid render different title nodes, so re-attach on layout flips.
-    useEffect(() => {
-        const el = cardTitleRef.current;
-        if (!el) {
-            setCardTitleVisible(true);
-            return;
-        }
-        const observer = new IntersectionObserver(
-            ([entry]) => setCardTitleVisible(entry.isIntersecting),
-            { threshold: 0 }
-        );
-        observer.observe(el);
-        return () => observer.disconnect();
-    }, [useGridLayout]);
     const [ticketPropertiesDirtyFields, setTicketPropertiesDirtyFields] = useState<string[]>([]);
     const [liveHighlightedFields, setLiveHighlightedFields] = useState<string[]>([]);
     const [liveFieldConflicts, setLiveFieldConflicts] = useState<Partial<Record<string, TicketLiveConflictState>>>({});
@@ -1229,6 +1236,8 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 return t('fields.client', 'Client').toLowerCase();
             case 'contact_name_id':
                 return t('properties.contact', 'Contact').toLowerCase();
+            case 'contact_group_id':
+                return t('fields.contactGroup', 'Contact group').toLowerCase();
             case 'location_id':
                 return t('properties.location', 'Location').toLowerCase();
             case 'response_state':
@@ -2070,6 +2079,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             if (!propagationDecision.proceed) {
                 return;
             }
+            warnForClosingStatus(normalizedValue);
         }
 
         // Store the previous value before updating
@@ -2302,6 +2312,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         emailRecipients?: CommentEmailRecipientsPayload,
         audienceId?: ComposerAudience | null,
         requestedTimeEntry?: TicketCommentTimeEntryInput,
+        onPreparedDraftPublished?: OnPreparedDraftPublished,
     ): Promise<boolean> => {
         // Time never rides with a scheduled comment, nor on a source whose writer drops it. An internal
         // note's text never becomes the entry's notes, so the typed work description goes along.
@@ -2425,6 +2436,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                                 // of its own values.
                                 audienceId: (audienceId ?? null) as NativeComposerAudience | null,
                                 fromComposer: true,
+                                onPreparedDraftPublished,
                                 timeEntry,
                             },
                         });
@@ -2440,6 +2452,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 if (!propagationDecision.proceed) {
                     return false;
                 }
+                warnForClosingStatus(closeStatusId!);
             }
 
             const statusAfterPosting: TicketCommentStatusAfterPosting | undefined = closeWithComment
@@ -2465,6 +2478,8 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 }
                 : undefined;
 
+            const timeAndPrepared: [timeEntry?: TicketCommentTimeEntryInput, onPublished?: OnPreparedDraftPublished] =
+                onPreparedDraftPublished && !schedule ? [timeEntry, onPreparedDraftPublished] : timeEntry ? [timeEntry] : [];
             const confirmed = await publishComment(
                 JSON.stringify(newCommentContent),
                 isInternal,
@@ -2477,7 +2492,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 // A close carries its suppression on `statusAfterPosting`: the comment's own email
                 // is skipped entirely, so nothing is left for the comment flags to govern.
                 openStatusChangeRequested ? options : undefined,
-                ...(timeEntry ? [timeEntry] as const : []),
+                ...timeAndPrepared,
             );
             refreshAfterCommentTime(timeEntry, confirmed);
             // An unconfirmed publish (rejected or unknown outcome) has already been
@@ -3053,8 +3068,8 @@ const handleClose = () => {
         setTags(updatedTags);
     };
 
-    // Changing the contact is a ticket update that notifies the contact, assignee
-    // and watchers, so it asks the same notification question status changes do.
+    // Changing the contact is a ticket update that notifies the contact, contact group,
+    // assignee and watchers, so it asks the same notification question status changes do.
     const [contactChangePrompt, setContactChangePrompt] = useState<{
         isOpen: boolean;
         contactId: string | null;
@@ -3237,6 +3252,7 @@ const handleClose = () => {
                     return false;
                 }
                 propagateToChildren = propagationDecision.propagateToChildren;
+                warnForClosingStatus(targetStatusId);
             }
             const batchOptions = propagateToChildren === undefined
                 ? options
@@ -3277,6 +3293,7 @@ const handleClose = () => {
             // fields in one mirror-action call so the flags reach the event.
             if (options?.suppressContactNotifications && ticketEntries.length > 0) {
                 const ticketChanges = Object.fromEntries(ticketEntries) as Partial<ITicket>;
+                if (targetStatusId) warnForClosingStatus(targetStatusId);
                 const result = await runWithPendingLiveFields(
                     ticketEntries.map(([field]) => field),
                     () => updateTicket(ticket.ticket_id || '', ticketChanges, options)
@@ -3325,6 +3342,7 @@ const handleClose = () => {
         refreshTicketSnapshot,
         runWithPendingLiveFields,
         ticket.ticket_id,
+        warnForClosingStatus,
     ]);
 
     // Shared by the composer's resolution toggle and the edit-to-resolution
@@ -3494,7 +3512,7 @@ const handleClose = () => {
 
     const handleClientChange = async (newClientId: string) => {
         try {
-            await runWithPendingLiveFields(['client_id', 'contact_name_id', 'location_id'], async () => {
+            await runWithPendingLiveFields(['client_id', 'contact_name_id', 'location_id', 'contact_group_id'], async () => {
                 const result = await updateTicket(ticket.ticket_id!, {
                     client_id: newClientId,
                     contact_name_id: null, // Reset contact when client changes
@@ -3521,7 +3539,7 @@ const handleClose = () => {
             setLocations(locationData || []);
             setContactInfo(null); // Reset contact info
             // LEVERAGE: friction ticket-save-echo — the update action returns 'success', not the row it wrote, so fields the server settled must be re-read
-            await refreshTicketSnapshot(['client_id', 'contact_name_id', 'location_id']);
+            await refreshTicketSnapshot(['client_id', 'contact_name_id', 'location_id', 'contact_group_id']);
 
             setIsChangeClientDialogOpen(false);
             toast.success(t('messages.clientUpdated'));
@@ -3555,6 +3573,33 @@ const handleClose = () => {
             toast.success(t('messages.locationUpdated'));
         } catch (error) {
             handleTicketActionError(error, t('messages.updateLocationFailed'));
+        }
+    };
+
+    const handleContactGroupChange = async (newContactGroupId: string | null) => {
+        try {
+            await runWithPendingLiveFields(['contact_group_id'], async () => {
+                const result = await updateTicket(ticket.ticket_id!, {
+                    contact_group_id: newContactGroupId
+                });
+                if (isReturnedActionError(result)) {
+                    throw result;
+                }
+                return result;
+            });
+
+            setTicket(prevTicket => ({
+                ...prevTicket,
+                contact_group_id: newContactGroupId,
+                contact_group_name: null,
+                updated_at: new Date().toISOString()
+            }));
+            setUpdatedByUser(localActor);
+            onSaved?.();
+
+            toast.success(t('messages.contactGroupUpdated', 'Contact group updated'));
+        } catch (error) {
+            handleTicketActionError(error, t('messages.updateContactGroupFailed', 'Failed to update the contact group'));
         }
     };
 
@@ -3793,6 +3838,10 @@ const handleClose = () => {
         }
     }, [ticket.ticket_id, ticket.client_id, addChildTicketNumber, selectedChildTicket, beginAddChildToBundle]);
 
+    const bundleModeLabel = bundle?.mode === 'link_only'
+        ? t('details.bundle.modes.link_only', 'Link only')
+        : t('details.bundle.modes.sync_updates', 'Sync updates');
+
     const bundleHasMultipleClients = useMemo(() => {
         if (!bundle?.isBundleMaster || !Array.isArray(bundle.children)) return false;
         const ids = new Set<string>();
@@ -4003,15 +4052,19 @@ const handleClose = () => {
             ? t('liveUpdates.connection.unavailable', 'Live updates unavailable')
             : null;
 
+    const [bundledUnderLead, bundledUnderTail = ''] = t('details.bundle.childBanner', 'This ticket is bundled under {{ticket}}.', {
+        ticket: '\u0000',
+    }).split('\u0000');
+
     const bundleAndCloseBanners = (
         <>
                                 {bundle?.isBundleChild && bundle?.masterTicket ? (
                                     <div className="mb-3 rounded-lg border border-amber-200 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/30 px-4 py-2 text-sm text-amber-900 dark:text-amber-200" id="ticket-bundle-child-banner">
-                                        This ticket is bundled under{' '}
+                                        {bundledUnderLead}
                                         <a className="font-medium underline" href={`/msp/tickets/${bundle.masterTicket.ticket_id}`}>
                                             {bundle.masterTicket.ticket_number}
                                         </a>
-                                        .{' '}
+                                        {bundledUnderTail}{' '}
                                         {bundleWorkflowLocked
                                             ? t('details.bundle.childLockedNotice', 'Workflow fields are locked; work from the master ticket.')
                                             : t('details.bundle.childLinkedNotice', 'It is linked to the master and managed on its own.')}
@@ -4022,7 +4075,7 @@ const handleClose = () => {
                                     <div className="mb-3 rounded-lg border border-indigo-200 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-900/30 px-4 py-2 text-sm text-indigo-900 dark:text-indigo-200" id="ticket-bundle-master-banner">
                                         {t('details.bundle.masterBanner', 'This ticket is the master of a bundle ({{count}} children). Mode: {{mode}}.', {
                                             count: Array.isArray(bundle.children) ? bundle.children.length : 0,
-                                            mode: (bundle.mode || 'sync_updates').split('_').map((word: string) => word.charAt(0).toUpperCase() + word.slice(1)).join(' '),
+                                            mode: bundleModeLabel,
                                         })}
                                         {bundleHasMultipleClients ? (
                                             <span className="ml-2 inline-flex items-center rounded bg-amber-100 dark:bg-amber-900/30 px-2 py-0.5 text-[11px] font-medium text-amber-900 dark:text-amber-200">
@@ -4052,7 +4105,7 @@ const handleClose = () => {
                                                     onClick={handleToggleBundleMode}
                                                     disabled={isUpdatingBundleSettings}
                                                 >
-                                                    {t('details.bundle.mode', 'Mode: {{mode}}', { mode: (bundle.mode || 'sync_updates').split('_').map((word: string) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ') })}
+                                                    {t('details.bundle.mode', 'Mode: {{mode}}', { mode: bundleModeLabel })}
                                                 </Button>
                                                 <Button
                                                     id="ticket-bundle-unbundle-button"
@@ -4076,7 +4129,6 @@ const handleClose = () => {
                                                     onChange={handleSearchInputChange}
                                                     onFocus={() => addChildTicketNumber.trim() && setShowSearchResults(true)}
                                                     placeholder={t('details.bundle.searchPlaceholder', 'Search ticket number or title…')}
-                                                    className="h-8"
                                                     containerClassName="mb-0"
                                                     autoComplete="off"
                                                 />
@@ -4203,7 +4255,10 @@ const handleClose = () => {
                                                         ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
                                                 }
                                             >
-                                                {`${checklistSummary.requiredDone} of ${checklistSummary.requiredTotal} required checklist items done`}
+                                                {t('details.checklistProgress', '{{done}} of {{count}} required checklist items done', {
+                                                    done: checklistSummary.requiredDone,
+                                                    count: checklistSummary.requiredTotal,
+                                                })}
                                             </button>
                                         )}
                                     </div>
@@ -4259,8 +4314,8 @@ const handleClose = () => {
                             `/msp/tickets/templates/new?fromTicket=${encodeURIComponent(ticket.ticket_id ?? "")}`
                         )}
                     >
-                        <LayoutTemplate className="h-4 w-4 mr-2" />
-                        {t('actions.createTemplate', { defaultValue: 'Create template from ticket' })}
+                        <Plus className="h-4 w-4 mr-2" />
+                        {t('actions.createTemplate', { defaultValue: 'New template from ticket' })}
                     </DropdownMenuItem>
                 ) : null}
                 {canCreateWorkflowFromTicket ? (
@@ -4268,8 +4323,8 @@ const handleClose = () => {
                         id="create-workflow-from-ticket-menu-item"
                         onSelect={() => setCreateWorkflowOpen(true)}
                     >
-                        <Workflow className="mr-2 h-4 w-4" />
-                        {t('actions.createWorkflowFromTicket', { defaultValue: 'Create workflow from ticket' })}
+                        <Plus className="mr-2 h-4 w-4" />
+                        {t('actions.createWorkflowFromTicket', { defaultValue: 'New workflow from ticket' })}
                     </DropdownMenuItem>
                 ) : null}
                 {capabilities.delete ? (
@@ -4363,138 +4418,131 @@ const handleClose = () => {
     return (
         <ReflectionContainer id={id} label={`Ticket Details - ${ticket.ticket_number}`}>
             <div className="bg-[rgb(var(--color-app-ground))]">
-                <div className="sticky top-0 z-10 bg-[rgb(var(--color-app-ground))] py-2 flex items-start gap-2">
+                <div className={`${isInDrawer ? 'pt-page-top' : ''} pb-page-head flex items-center gap-2`}>
                     {!isInDrawer && (
                         <div className="flex-shrink-0 self-start">
                             <BackNav href={ticketsListHref} backTo={dataSource.screen.backTo ?? 'tickets'} />
                         </div>
                     )}
-                    <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex items-center justify-between gap-3">
-                            <div className="flex items-center gap-3 min-w-0 flex-wrap">
-                                {!isInDrawer && capabilities.navigation && ticket.ticket_id && (
-                                    <TicketNavigation currentTicketId={ticket.ticket_id} initialAdjacent={bootstrap?.streams?.adjacentTickets} />
-                                )}
-                                {!useGridLayout ? (
-                                    <h6 className="text-sm font-medium whitespace-nowrap">#{ticket.ticket_number}</h6>
-                                ) : null}
-                                {/* Grid shows reply status as a hero field; don't repeat it here. */}
-                                {!useGridLayout && responseStateTrackingEnabled && ticket.response_state ? (
-                                    <ResponseStateBadge
-                                        responseState={ticket.response_state}
-                                        size="sm"
-                                        showTooltip={false}
-                                        className="flex-shrink-0"
-                                    />
-                                ) : null}
-                                {!useGridLayout ? ticketOriginBadge : null}
-                                {!useGridLayout ? seatResponsibilityControl : null}
-                                {recurringSource ? (
+                    <div className="flex min-h-control min-w-0 flex-1 items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0 flex-wrap">
+                            {!isInDrawer && capabilities.navigation && ticket.ticket_id && (
+                                <TicketNavigation currentTicketId={ticket.ticket_id} initialAdjacent={bootstrap?.streams?.adjacentTickets} />
+                            )}
+                            {!useGridLayout ? (
+                                <h6 className="text-sm font-medium whitespace-nowrap">#{ticket.ticket_number}</h6>
+                            ) : null}
+                            {/* Grid shows reply status as a hero field; don't repeat it here. */}
+                            {!useGridLayout && responseStateTrackingEnabled && ticket.response_state ? (
+                                <ResponseStateBadge
+                                    responseState={ticket.response_state}
+                                    size="sm"
+                                    showTooltip={false}
+                                    className="flex-shrink-0"
+                                />
+                            ) : null}
+                            {!useGridLayout ? ticketOriginBadge : null}
+                            {!useGridLayout ? seatResponsibilityControl : null}
+                            {recurringSource ? (
+                                <Link
+                                    id="ticket-recurring-source-link"
+                                    href={`/msp/tickets/recurring/${recurringSource.definition_id}`}
+                                    className="flex-shrink-0 text-xs text-[rgb(var(--color-primary-600))] hover:underline"
+                                >
+                                    {t('recurring.badge.source', 'Recurring: {{name}}', { name: recurringSource.name })}
+                                </Link>
+                            ) : null}
+                            {ticket.duplicated_from_ticket_id && ticket.duplicated_from_ticket_number ? (
+                                <Link
+                                    href={`/msp/tickets/${ticket.duplicated_from_ticket_id}`}
+                                    id={`${id}-duplicated-from-link`}
+                                    className="flex-shrink-0 text-xs text-[rgb(var(--color-primary-600))] hover:underline whitespace-nowrap"
+                                >
+                                    {t('details.duplicatedFrom', {
+                                        defaultValue: 'Duplicated from #{{number}}',
+                                        number: ticket.duplicated_from_ticket_number,
+                                    })}
+                                </Link>
+                            ) : null}
+                            {ticket.created_from_template_id && ticket.created_from_template_name ? (
+                                templatePermissions.read ? (
                                     <Link
-                                        id="ticket-recurring-source-link"
-                                        href={`/msp/tickets/recurring/${recurringSource.definition_id}`}
-                                        className="flex-shrink-0 text-xs text-[rgb(var(--color-primary-600))] hover:underline"
-                                    >
-                                        {t('recurring.badge.source', 'Recurring: {{name}}', { name: recurringSource.name })}
-                                    </Link>
-                                ) : null}
-                                {ticket.duplicated_from_ticket_id && ticket.duplicated_from_ticket_number ? (
-                                    <Link
-                                        href={`/msp/tickets/${ticket.duplicated_from_ticket_id}`}
-                                        id={`${id}-duplicated-from-link`}
+                                        id={`${id}-created-from-template-link`}
+                                        href={`/msp/tickets/templates/${ticket.created_from_template_id}`}
                                         className="flex-shrink-0 text-xs text-[rgb(var(--color-primary-600))] hover:underline whitespace-nowrap"
                                     >
-                                        {t('details.duplicatedFrom', {
-                                            defaultValue: 'Duplicated from #{{number}}',
-                                            number: ticket.duplicated_from_ticket_number,
+                                        {t('details.fromTemplate', {
+                                            defaultValue: 'From template: {{name}}',
+                                            name: ticket.created_from_template_name,
                                         })}
                                     </Link>
-                                ) : null}
-                                {ticket.created_from_template_id && ticket.created_from_template_name ? (
-                                    templatePermissions.read ? (
-                                        <Link
-                                            id={`${id}-created-from-template-link`}
-                                            href={`/msp/tickets/templates/${ticket.created_from_template_id}`}
-                                            className="flex-shrink-0 text-xs text-[rgb(var(--color-primary-600))] hover:underline whitespace-nowrap"
-                                        >
-                                            {t('details.fromTemplate', {
-                                                defaultValue: 'From template: {{name}}',
-                                                name: ticket.created_from_template_name,
-                                            })}
-                                        </Link>
-                                    ) : (
-                                        <span
-                                            id={`${id}-created-from-template`}
-                                            className="flex-shrink-0 text-xs text-gray-600 whitespace-nowrap"
-                                        >
-                                            {t('details.fromTemplate', {
-                                                defaultValue: 'From template: {{name}}',
-                                                name: ticket.created_from_template_name,
-                                            })}
-                                        </span>
-                                    )
-                                ) : null}
-                            </div>
-
-                            <div className="flex items-center gap-2">
-                                {/* Popout button: first in the row and visually prominent, only in the drawer */}
-                                {isInDrawer && (
-                                    <Button
-                                        id="ticket-popout-button"
-                                        data-testid="ticket-popout-button"
-                                        variant="default"
-                                        size="sm"
-                                        onClick={openTicketInNewWindow}
-                                        className="flex shrink-0 items-center gap-2 whitespace-nowrap"
-                                        aria-label={t('fields.openFullTicketInNewTab', 'Open full ticket in new tab')}
-                                    >
-                                        <ExternalLink className="h-4 w-4" />
-                                        <span>{t('fields.openFullTicketInNewTab', 'Open full ticket in new tab')}</span>
-                                    </Button>
-                                )}
-                                {capabilities.live && ticketLive.enabled && ticketLive.connectionStatus === 'connected' && livePresenceUsers.length > 0 ? (
-                                    <PresenceBar users={livePresenceUsers} />
-                                ) : null}
-                                {capabilities.live && useGridLayout && ticketLive.enabled && connectionStatusLabel ? (
+                                ) : (
                                     <span
-                                        className="inline-flex h-6 w-6 items-center justify-center"
-                                        data-testid="ticket-live-connection-status"
-                                        title={connectionStatusLabel}
-                                        aria-label={connectionStatusLabel}
+                                        id={`${id}-created-from-template`}
+                                        className="flex-shrink-0 text-xs text-gray-600 whitespace-nowrap"
                                     >
-                                        <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />
+                                        {t('details.fromTemplate', {
+                                            defaultValue: 'From template: {{name}}',
+                                            name: ticket.created_from_template_name,
+                                        })}
                                     </span>
-                                ) : null}
-                                {capabilities.live && !useGridLayout && ticketLive.enabled && connectionStatusLabel ? (
-                                    <span
-                                        className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 whitespace-nowrap"
-                                        data-testid="ticket-live-connection-status"
-                                        title={connectionStatusLabel}
-                                    >
-                                        <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
-                                        {t('liveUpdates.connection.offlineShort', 'Offline')}
-                                    </span>
-                                ) : null}
-                                {!isInDrawer ? (
-                                    <LayoutToggle value={layoutMode} onChange={handleLayoutModeChange} />
-                                ) : null}
-                                {!useGridLayout ? moreActionsMenu : null}
-                                {renderCreateWorkflowFromTicket && canCreateWorkflowFromTicket
-                                    ? renderCreateWorkflowFromTicket({
-                                        ticketId: ticket.ticket_id as string,
-                                        ticketNumber: ticket.ticket_number ?? '',
-                                        title: ticket.title,
-                                        open: createWorkflowOpen,
-                                        onOpenChange: setCreateWorkflowOpen,
-                                    })
-                                    : null}
-                            </div>
+                                )
+                            ) : null}
                         </div>
-                        <h1
-                            className={`text-lg font-bold truncate transition-all duration-200 ${cardTitleVisible ? 'opacity-0 max-h-0 overflow-hidden' : 'opacity-100 max-h-8'}`}
-                        >
-                            {ticket.title}
-                        </h1>
+
+                        <div className="flex items-center gap-2">
+                            {/* Popout button: first in the row and visually prominent, only in the drawer */}
+                            {isInDrawer && (
+                                <Button
+                                    id="ticket-popout-button"
+                                    data-testid="ticket-popout-button"
+                                    variant="default"
+                                    size="sm"
+                                    onClick={openTicketInNewWindow}
+                                    className="flex shrink-0 items-center gap-2 whitespace-nowrap"
+                                    aria-label={t('fields.openFullTicketInNewTab', 'Open full ticket in new tab')}
+                                >
+                                    <ExternalLink className="h-4 w-4" />
+                                    <span>{t('fields.openFullTicketInNewTab', 'Open full ticket in new tab')}</span>
+                                </Button>
+                            )}
+                            {capabilities.live && ticketLive.enabled && ticketLive.connectionStatus === 'connected' && livePresenceUsers.length > 0 ? (
+                                <PresenceBar users={livePresenceUsers} />
+                            ) : null}
+                            {capabilities.live && useGridLayout && ticketLive.enabled && connectionStatusLabel ? (
+                                <span
+                                    className="inline-flex h-6 w-6 items-center justify-center"
+                                    data-testid="ticket-live-connection-status"
+                                    title={connectionStatusLabel}
+                                    aria-label={connectionStatusLabel}
+                                >
+                                    <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />
+                                </span>
+                            ) : null}
+                            {capabilities.live && !useGridLayout && ticketLive.enabled && connectionStatusLabel ? (
+                                <span
+                                    className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 whitespace-nowrap"
+                                    data-testid="ticket-live-connection-status"
+                                    title={connectionStatusLabel}
+                                >
+                                    <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
+                                    {t('liveUpdates.connection.offlineShort', 'Offline')}
+                                </span>
+                            ) : null}
+                            {!isInDrawer ? (
+                                <LayoutToggle value={layoutMode} onChange={handleLayoutModeChange} />
+                            ) : null}
+                            {!useGridLayout ? moreActionsMenu : null}
+                            {renderCreateWorkflowFromTicket && canCreateWorkflowFromTicket
+                                ? renderCreateWorkflowFromTicket({
+                                    ticketId: ticket.ticket_id as string,
+                                    ticketNumber: ticket.ticket_number ?? '',
+                                    title: ticket.title,
+                                    open: createWorkflowOpen,
+                                    onOpenChange: setCreateWorkflowOpen,
+                                })
+                                : null}
+                        </div>
                     </div>
                 </div>
 
@@ -4534,6 +4582,7 @@ const handleClose = () => {
 
                 <TicketResolutionDialog
                     id={`${id}-resolution-close`}
+                    warning={!closeBlockedDialog.isOpen ? openEmailWarning : null}
                     isOpen={isResolutionCloseDialogOpen}
                     ticketId={ticket.ticket_id!}
                     currentUserId={userId}
@@ -4566,6 +4615,11 @@ const handleClose = () => {
                     title={t('info.closeTicketNowTitle', 'Close the ticket now?')}
                 >
                     <DialogContent>
+                        {openEmailWarning && !closeBlockedDialog.isOpen && !isResolutionCloseDialogOpen && (
+                            <Alert id={`${id}-open-email-warning`} variant="warning">
+                                <AlertDescription>{openEmailWarning}</AlertDescription>
+                            </Alert>
+                        )}
                         <p className="mb-4 text-sm text-[rgb(var(--color-text-600))]">
                             {t(
                                 'info.closeTicketNowPrompt',
@@ -4633,10 +4687,15 @@ const handleClose = () => {
                 >
                     <DialogContent>
                         <p className="mb-4 text-sm text-[rgb(var(--color-text-600))]">
-                            {t(
-                                'info.changeContactPrompt',
-                                'The contact, assignee and watchers are told about this update unless you turn their notifications off.',
-                            )}
+                            {ticket.contact_group_id
+                                ? t(
+                                    'info.changeContactPromptWithGroup',
+                                    'The contact, contact group, assignee and watchers are told about this update unless you turn their notifications off.',
+                                )
+                                : t(
+                                    'info.changeContactPrompt',
+                                    'The contact, assignee and watchers are told about this update unless you turn their notifications off.',
+                                )}
                         </p>
                         <TicketNotificationSuppressionControl
                             idPrefix={`${id}-contact-change-prompt-notification-suppression`}
@@ -4697,6 +4756,11 @@ const handleClose = () => {
                     title={t('info.cannotCloseYet', "This ticket can't be closed yet")}
                 >
                     <DialogContent>
+                        {openEmailWarning && (
+                            <Alert id={`${id}-open-email-warning`} variant="warning">
+                                <AlertDescription>{openEmailWarning}</AlertDescription>
+                            </Alert>
+                        )}
                         <p className="text-sm text-gray-600 dark:text-gray-300 mb-3">
                             {t('info.closeRulesIntro', "The board's close rules require the following before this ticket can be closed:")}
                         </p>
@@ -4724,7 +4788,7 @@ const handleClose = () => {
                                         </Button>
                                     )}
                                     {failure.rule === 'resolution_comment' && (
-                                        <Button
+                                        <CreateButton
                                             id={`${id}-close-blocked-add-comment`}
                                             type="button"
                                             variant="outline"
@@ -4735,9 +4799,8 @@ const handleClose = () => {
                                                     .getElementById(`${id}-conversation`)
                                                     ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                                             }}
-                                        >
-                                            {t('info.addComment', 'Add comment')}
-                                        </Button>
+                                            label={t('info.addComment', 'Add comment')}
+                                        />
                                     )}
                                 </li>
                             ))}
@@ -4940,7 +5003,6 @@ const handleClose = () => {
                     }
                     heroMoreActions={moreActionsMenu}
                     id={`${id}-bento`}
-                    titleRef={cardTitleRef}
                     ticket={ticket as any}
                     statusOptions={statusOptions}
                     priorityOptions={priorityOptions}
@@ -4978,6 +5040,7 @@ const handleClose = () => {
                     onAgentClick={handleAgentClick}
                     locations={locations}
                     conversations={conversations}
+                    externalComments={bundle?.isBundleMaster ? aggregatedChildClientComments : []}
                     userMap={conversationUserMap}
                     contactMap={conversationContactMap}
                     timelineRefreshKey={`${conversations.length}-${activityLogRefreshKey}-${timeEntriesRefreshKey}`}
@@ -5026,6 +5089,7 @@ const handleClose = () => {
                     onChangeContact={handleContactChange}
                     onChangeClient={handleClientChange}
                     onChangeLocation={handleLocationChange}
+                    onChangeContactGroup={capabilities.contactGroups ? handleContactGroupChange : undefined}
                     onChangeBillingProfile={capabilities.billing ? handleBillingProfileChange : undefined}
                     checklistItems={checklistItems ?? []}
                     onChecklistItemsChanged={setChecklistItems}
@@ -5084,7 +5148,6 @@ const handleClose = () => {
                             <div className="mb-6">
                                 <TicketInfo
                                     id={`${id}-info`}
-                                    titleRef={cardTitleRef}
                                     ticket={ticket}
                                     conversations={conversations}
                                     statusOptions={statusOptions}
@@ -5144,6 +5207,7 @@ const handleClose = () => {
                         </Suspense>
                         <Suspense fallback={<div id="ticket-conversation-skeleton" className="animate-pulse skeleton-fill h-96 rounded-lg mb-6"></div>}>
                             <div className="mb-6">
+                                <TicketConversationNavigator id={`${id}-conversation-navigator`} ticketId={ticket.ticket_id ?? ''} readOnly={dataSource.screen.readOnly} isInDrawer={isInDrawer}>
                                 <TicketConversation
                                     id={`${id}-conversation`}
                                     ticket={ticket}
@@ -5190,6 +5254,7 @@ const handleClose = () => {
                                     externalLinksByCommentId={externalLinksByCommentId}
                                     allowEmailRecipients
                                 />
+                                </TicketConversationNavigator>
                             </div>
                         </Suspense>
                         
@@ -5279,6 +5344,7 @@ const handleClose = () => {
                                 onChangeContact={handleContactChange}
                                 onChangeClient={handleClientChange}
                                 onChangeLocation={handleLocationChange}
+                                onChangeContactGroup={capabilities.contactGroups ? handleContactGroupChange : undefined}
                                 onChangeBillingProfile={capabilities.billing ? handleBillingProfileChange : undefined}
                                 onClientFilterStateChange={setClientFilterState}
                                 onClientTypeFilterChange={setClientTypeFilter}
@@ -5469,7 +5535,7 @@ const handleClose = () => {
                 // 72rem. Drawer applies `width` inline on a `fixed right-0` panel with
                 // no clamp of its own, so a fixed 72rem would hang off the left edge of
                 // any window under ~1150px; the vw term keeps it on screen and the 48rem
-                // floor keeps every column visible (see TicketActivityTimeline.columnFit).
+                // floor hides Source alone (see TicketActivityTimeline.columnFit).
                 width="clamp(48rem, 92vw, 72rem)"
             >
                 <div className="space-y-4 pr-8">

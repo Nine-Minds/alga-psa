@@ -2,7 +2,7 @@
   "namedTerms": {
     "title": "Named payment terms",
     "help": "Edits apply to future invoices. Archived terms still apply where assigned. You can reuse an archived name.",
-    "add": "Add term",
+    "add": "New payment term",
     "name": "Term name",
     "rule": "Due date rule",
     "days": "Days after invoice",
@@ -123,7 +123,12 @@
       "adjustment": "Adjustment",
       "prorated": "Prorated",
       "proratedDays": "Prorated · {{coveredDays}}/{{periodDays}} days"
-    }
+    },
+    "creditAppliedAmount": "Credit applied: {{amount}}",
+    "sending": "Sending...",
+    "preparing": "Preparing...",
+    "productBadge": "Product",
+    "sendEmailShort": "Send email"
   },
   "invoices": {
     "locations": {
@@ -131,7 +136,6 @@
       "subtotal": "Location subtotal",
       "unassigned": "Items without a location",
       "pickerPlaceholder": "Select a location",
-      "addLocationButton": "+ Add location",
       "removeGroup": "Remove location",
       "emptyGroup": "No items yet for this location.",
       "needMoreLocations": "This client only has one active location. Add a second location in Client settings to enable multi-site invoicing.",
@@ -225,7 +229,6 @@
       "notSet": "No location selected",
       "groupHeading": "Location",
       "pickerPlaceholder": "Select a location",
-      "addLocationButton": "+ Add location",
       "removeGroup": "Remove location",
       "needMoreLocations": "This client only has one active location. Add a second location in Client settings to enable multi-site quoting.",
       "emptyGroup": "No items yet for this location.",
@@ -287,7 +290,10 @@
       "tax": "Tax",
       "termsAndConditions": "Terms & conditions",
       "total": "Total",
-      "validUntil": "Valid until"
+      "validUntil": "Valid until",
+      "loadFailed": "Failed to load quote details. You may not have access to this quote.",
+      "acceptFailed": "Failed to accept the quote. Please try again.",
+      "rejectFailed": "Failed to reject the quote. Please try again."
     },
     "publicDecision": {
       "accepted": {
@@ -305,7 +311,7 @@
       },
       "changed": {
         "title": "This quote has changed",
-        "body": "This quote has changed since you opened it. Please contact us."
+        "body": "This quote has changed since you opened it. Please reload the page to see the updated total."
       },
       "optionalItems": "Optional items",
       "optionalHint": "Choose the optional items you want. Your choices are sent when you accept.",
@@ -361,6 +367,10 @@
         "signIn": "Sign in to the client portal",
         "signInHint": "Already have a client portal account?"
       }
+    },
+    "document": {
+      "notAvailable": "N/A",
+      "invalidDate": "Invalid date"
     }
   },
   "quoteForm": {
@@ -439,7 +449,6 @@
       "mixBoth": "recurring and one-time",
       "mixRecurring": "recurring",
       "mixOneTime": "one-time",
-      "addLocation": "+ Add location",
       "fromTemplate": "+ From template"
     },
     "clientFacing": {
@@ -612,5 +621,11 @@
       "creditCard": "Credit card"
     },
     "tenantDefault": "Tenant default ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "N/A",
+    "invalidDate": "Invalid date",
+    "unknownStart": "Unknown start",
+    "unknownEnd": "Unknown end"
   }
 }

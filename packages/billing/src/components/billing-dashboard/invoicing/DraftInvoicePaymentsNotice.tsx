@@ -59,7 +59,7 @@ const DraftInvoicePaymentsNotice: React.FC<DraftInvoicePaymentsNoticeProps> = ({
   }) < 0;
 
   return (
-    <div className="mb-4 space-y-2" id="draft-invoice-payments-notice">
+    <div className="mb-block space-y-head" id="draft-invoice-payments-notice">
       <Alert variant="info" id="draft-invoice-amount-paid">
         <AlertDescription>
           {t('draftInvoicePayments.amountPaid', {

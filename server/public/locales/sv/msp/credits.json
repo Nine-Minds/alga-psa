@@ -38,6 +38,7 @@
     "edit": "Redigera",
     "expire": "Låt löpa ut",
     "addCredit": "Lägg till tillgodohavande",
+    "newCredit": "Nytt tillgodohavande",
     "cancel": "Avbryt",
     "viewAllCredits": "Visa alla tillgodohavanden",
     "running": "Körs…",
@@ -76,7 +77,6 @@
       "expirationDate": "Utgångsdatum (valfritt)"
     },
     "placeholders": {
-      "amount": "Ange belopp",
       "description": "Orsak till tillgodohavandet",
       "expirationDate": "Välj utgångsdatum"
     },

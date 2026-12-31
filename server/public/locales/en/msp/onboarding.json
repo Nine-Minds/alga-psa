@@ -137,7 +137,7 @@
       "actions": {
         "manage": "Manage service types",
         "import": "Import from standard",
-        "add": "Add new",
+        "add": "Add service type",
         "confirmAdd": "Add service type"
       },
       "noteLabel": "Note:",
@@ -393,6 +393,17 @@
     },
     "footer": {
       "note": "All fields on this page are required to proceed."
+    },
+    "validation": {
+      "email": {
+        "required": "Email address is required",
+        "spacesOnly": "Email address cannot contain only spaces",
+        "noEmoji": "Email address cannot contain emojis",
+        "invalid": "Please enter a valid email address",
+        "permanentBusiness": "Please use a permanent business email address",
+        "business": "Please enter a valid business email address",
+        "domain": "Please enter a valid email domain"
+      }
     }
   },
   "teamMembersStep": {
@@ -480,7 +491,7 @@
     },
     "actions": {
       "saveCurrentFirst": "Save current team member first",
-      "addAnother": "Add another team member"
+      "addAnother": "Add team member"
     },
     "unsaved": {
       "title": "Unsaved team member",
@@ -520,7 +531,7 @@
       "tip": "Click the star in the Default column to change which board is the default.",
       "actions": {
         "import": "Import from standard",
-        "add": "Add new board",
+        "add": "Add board",
         "confirmAdd": "Add board"
       },
       "addForm": {
@@ -602,7 +613,7 @@
       "description": "Categories help organize tickets by type of issue or request. You can create parent categories with subcategories for better organization. Examples include Technical Support (with subcategories like Hardware, Software, Network) or Service Requests.",
       "actions": {
         "import": "Import from standard",
-        "add": "Add new category",
+        "add": "Add category",
         "confirmAdd": "Add category"
       },
       "addForm": {
@@ -670,7 +681,7 @@
       "noBoardWarning": "Create or import a board before configuring statuses. Each board needs its own open default status.",
       "actions": {
         "import": "Import from standard",
-        "add": "Add new status",
+        "add": "Add status",
         "confirmAdd": "Add status"
       },
       "addForm": {
@@ -745,7 +756,7 @@
       "description": "Priorities help determine the urgency of tickets and service level agreements (SLAs). Each priority has a color for quick visual identification. Typical priorities include Critical (red), High (orange), Medium (blue), and Low (green).",
       "actions": {
         "import": "Import from standard",
-        "add": "Add new priority",
+        "add": "Add priority",
         "confirmAdd": "Add priority"
       },
       "addForm": {

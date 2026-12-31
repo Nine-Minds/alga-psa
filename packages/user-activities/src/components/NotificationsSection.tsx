@@ -3,18 +3,20 @@
 
 import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { ActivityFilters, NotificationActivity } from "@alga-psa/types";
+import { ActivityFilters, ActivityPriority, NotificationActivity } from "@alga-psa/types";
 import { Button } from "@alga-psa/ui/components/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@alga-psa/ui/components/Card";
 import { NotificationCard } from "./NotificationCard";
 import { fetchNotificationActivities, fetchNotificationActivitiesPaged } from "@alga-psa/user-activities/actions";
-import { NotificationInlineFilters } from "./filters/NotificationInlineFilters";
 import { useActivityDrawer } from "./ActivityDrawerProvider";
 import { getCurrentUser } from "@alga-psa/user-composition/actions";
 import { Badge } from "@alga-psa/ui/components/Badge";
 import Pagination from '@alga-psa/ui/components/Pagination';
 import { useInternalNotifications } from "@alga-psa/notifications/hooks";
 import { useSession } from 'next-auth/react';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { dateRangeFilter, selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import CustomTabs from '@alga-psa/ui/components/CustomTabs';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -33,6 +35,13 @@ const DEFAULT_TAB = 'unread';
 // Page size for the full-view server-side pagination.
 const FULL_MODE_PAGE_SIZE = 20;
 
+// Stored notification priority 'normal' is ActivityPriority.MEDIUM.
+const PRIORITIES = {
+  high: ActivityPriority.HIGH,
+  normal: ActivityPriority.MEDIUM,
+  low: ActivityPriority.LOW,
+};
+
 export function NotificationsSection({ limit = 5, onViewAll, noCard = false, fullMode = false }: NotificationsSectionProps) {
   const { t } = useTranslation('msp/user-activities');
   const { data: session } = useSession();
@@ -50,12 +59,61 @@ export function NotificationsSection({ limit = 5, onViewAll, noCard = false, ful
   }, [notificationTabParam]);
 
   const [activeTab, setActiveTab] = useState<string>(initialTab);
-  const [notificationFilters, setNotificationFilters] = useState<Partial<ActivityFilters>>({
-    isClosed: false // Default: show unread only
+
+  // The Unread/All/Read tabs are the read-state control, so there is no filter for it.
+  const list = useListController({
+    id: 'notification-activities',
+    filters: [
+      selectFilter({
+        key: 'category',
+        name: t('sections.notifications.filterDialog.fields.category', { defaultValue: 'Category' }),
+        all: 'all',
+        options: [
+          { value: 'all', label: t('sections.notifications.filterDialog.fields.allCategories', { defaultValue: 'All categories' }) },
+          ...(['tickets', 'projects', 'invoices', 'system'] as const).map((value) => ({
+            value,
+            label: t(`sections.notifications.filterDialog.fields.categories.${value}`, {
+              defaultValue: value.charAt(0).toUpperCase() + value.slice(1),
+            }),
+          })),
+        ],
+      }),
+      selectFilter({
+        key: 'priority',
+        name: t('sections.notifications.priority.label', { defaultValue: 'Priority' }),
+        all: 'all',
+        options: (['all', 'high', 'normal', 'low'] as const).map((value) => ({
+          value,
+          label: t(`sections.notifications.priority.${value}`, {
+            defaultValue: value.charAt(0).toUpperCase() + value.slice(1),
+          }),
+        })),
+      }),
+      dateRangeFilter({
+        key: 'period',
+        name: t('sections.notifications.filterDialog.fields.dateRange', { defaultValue: 'Date range' }),
+      }),
+    ],
+    address: { prefix: 'notifications.' },
   });
+  const { query, setPage } = list;
+  const currentPage = query.page;
+  const notificationFilters = useMemo<Partial<ActivityFilters>>(() => {
+    const { category, priority, period } = query.values;
+    // A period without a start is its last day.
+    const from = period.from || period.to;
+    return {
+      // The default tab: show unread only
+      ...(activeTab === 'all' ? {} : { isClosed: activeTab === 'read' }),
+      // LEVERAGE: friction notification-category-in-search — category is smuggled through ActivityFilters.search, which processActivities also treats as a title/description substring
+      ...(category !== 'all' ? { search: category } : {}),
+      ...(priority !== 'all' ? { priority: [PRIORITIES[priority]] } : {}),
+      ...(from ? { dateRangeStart: `${from}T00:00:00.000Z` } : {}),
+      ...(period.to ? { dateRangeEnd: `${period.to}T23:59:59.000Z` } : {}),
+    };
+  }, [query.values, activeTab]);
 
   // Full-view (flag-on) server-side pagination state.
-  const [currentPage, setCurrentPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
 
   // Use real-time notifications hook to detect changes
@@ -108,14 +166,6 @@ export function NotificationsSection({ limit = 5, onViewAll, noCard = false, ful
     }
   }, [limit, fullMode, currentPage]);
 
-  // In full view, reset to the first page whenever the effective filters change so
-  // the user is never stranded on an out-of-range page.
-  useEffect(() => {
-    if (fullMode) {
-      setCurrentPage(1);
-    }
-  }, [notificationFilters, fullMode]);
-
   // Load activities initially and when filters change
   useEffect(() => {
     loadActivities(notificationFilters);
@@ -123,21 +173,11 @@ export function NotificationsSection({ limit = 5, onViewAll, noCard = false, ful
 
   // Follow the URL when it changes (back/forward, deep links). A click sets the
   // tab first and the router reports the new URL later, so this must not run on
-  // tab changes: it would put the old tab back and reset its filters.
+  // tab changes: it would put the old tab back.
   useEffect(() => {
     const tabId = notificationTabParam?.toLowerCase() || DEFAULT_TAB;
     if (tabId !== activeTab) {
       setActiveTab(tabId);
-      if (tabId === 'unread') {
-        setNotificationFilters(prev => ({ ...prev, isClosed: false }));
-      } else if (tabId === 'read') {
-        setNotificationFilters(prev => ({ ...prev, isClosed: true }));
-      } else if (tabId === 'all') {
-        setNotificationFilters(prev => {
-          const { isClosed, ...rest } = prev;
-          return rest;
-        });
-      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on URL changes only; see above
   }, [notificationTabParam]);
@@ -169,21 +209,10 @@ export function NotificationsSection({ limit = 5, onViewAll, noCard = false, ful
     // Real-time hook will automatically update unread count
   };
 
-  // Handle tab change to update filters and URL
+  // Handle tab change to update URL
   const handleTabChange = (tabId: string) => {
     setActiveTab(tabId);
-
-    if (tabId === 'unread') {
-      // Show unread notifications
-      setNotificationFilters(prev => ({ ...prev, isClosed: false }));
-    } else if (tabId === 'read') {
-      // Show read notifications
-      setNotificationFilters(prev => ({ ...prev, isClosed: true }));
-    } else if (tabId === 'all') {
-      // Show all notifications
-      const { isClosed, ...rest } = notificationFilters;
-      setNotificationFilters(rest);
-    }
+    setPage(1);
 
     // Update URL with the new tab
     if (typeof window !== 'undefined') {
@@ -274,13 +303,7 @@ export function NotificationsSection({ limit = 5, onViewAll, noCard = false, ful
       );
     })();
 
-    const inlineFilters = (
-      <NotificationInlineFilters
-        filters={notificationFilters}
-        onChange={setNotificationFilters}
-        disabled={loading}
-      />
-    );
+    const inlineFilters = <ListFilterToolbar controller={list} className="mb-block" />;
 
     // Preview mode: inline filters above the fixed-size list.
     if (!fullMode) {
@@ -303,8 +326,9 @@ export function NotificationsSection({ limit = 5, onViewAll, noCard = false, ful
             totalItems={totalCount}
             itemsPerPage={FULL_MODE_PAGE_SIZE}
             currentPage={currentPage}
-            onPageChange={setCurrentPage}
+            onPageChange={setPage}
             variant="clients"
+            className="mt-block"
           />
         )}
       </div>

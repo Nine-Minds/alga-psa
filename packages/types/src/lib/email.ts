@@ -28,6 +28,8 @@ export interface EmailMessage {
   /** Internal provider selection for routed Microsoft send-as identities. */
   microsoftProviderId?: string;
   replyTo?: EmailAddress;
+  /** Disable provider POST replay and suppress provider diagnostics that may echo message data. */
+  singleAttempt?: boolean;
 }
 
 export interface EmailProviderConfig {

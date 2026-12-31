@@ -6,6 +6,7 @@ import TicketChargeEditDialog from '@alga-psa/tickets/components/ticket/TicketCh
 import type { Dialog } from '@alga-psa/ui/components/Dialog';
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
@@ -37,6 +38,6 @@ describe('serialized charge editing', () => {
       onSave={vi.fn()} onClose={vi.fn()} />);
     expect(document.getElementById('edit-service-increase-button')).not.toBeDisabled();
     fireEvent.click(document.getElementById('edit-service-increase-button')!);
-    expect(screen.getByLabelText('fixedFeeServices.quantity')).toHaveValue(2);
+    expect(screen.getByLabelText('fixedFeeServices.quantity')).toHaveValue('2');
   });
 });

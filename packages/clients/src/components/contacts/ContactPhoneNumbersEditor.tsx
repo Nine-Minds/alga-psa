@@ -9,6 +9,7 @@ import type {
 import { CONTACT_PHONE_CANONICAL_TYPES } from '@alga-psa/types';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Card } from '@alga-psa/ui/components/Card';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { FieldWarnings } from '@alga-psa/ui/components/FieldWarnings';
@@ -17,7 +18,7 @@ import { PhoneInput } from '@alga-psa/ui/components/PhoneInput';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import { isUnchangedFromStored, translateFieldValidation, validatePhoneNumberField } from '@alga-psa/validation';
 import type { ICountry } from '@alga-psa/clients/actions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -107,7 +108,7 @@ export function compactContactPhoneNumbers(
  */
 export type PhoneValidationTranslator = (key: string, options?: Record<string, unknown>) => string;
 
-const englishPhoneFallback: PhoneValidationTranslator = (_key, options) => {
+export const englishPhoneFallback: PhoneValidationTranslator = (_key, options) => {
   const { defaultValue = '', ...params } = (options ?? {}) as Record<string, unknown>;
   return String(defaultValue).replace(/\{\{(\w+)\}\}/g, (_match, name: string) =>
     String(params[name] ?? '')
@@ -381,7 +382,7 @@ const ContactPhoneRow: React.FC<ContactPhoneRowProps> = ({
 
   return (
     <Card
-      className="p-4"
+      className="p-tile"
       data-testid={`${id}-row-${index}`}
     >
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
@@ -469,7 +470,7 @@ const ContactPhoneRow: React.FC<ContactPhoneRowProps> = ({
         </div>
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(240px,0.9fr)] xl:items-start">
+      <div className="mt-head grid gap-field xl:grid-cols-[minmax(0,1.6fr)_minmax(240px,0.9fr)] xl:items-start">
         <div>
           <PhoneInput
             id={`${id}-phone-${index}`}
@@ -515,7 +516,7 @@ const ContactPhoneRow: React.FC<ContactPhoneRowProps> = ({
             }}
             options={phoneTypeOptions}
             disabled={disabled}
-            className="h-[42px] rounded-md"
+            className="rounded-md"
           />
           {typeValue === 'custom' && (
             <div className="space-y-1">
@@ -550,7 +551,7 @@ const ContactPhoneRow: React.FC<ContactPhoneRowProps> = ({
                   value,
                 })}
                 disabled={disabled}
-                className="h-[42px] rounded-md"
+                className="rounded-md"
                 dropdownMode="overlay"
                 data-automation-id={`${id}-custom-type-${index}`}
               />
@@ -780,7 +781,7 @@ const ContactPhoneNumbersEditor: React.FC<ContactPhoneNumbersEditorProps> = ({
   };
 
   return (
-    <div className="space-y-4" data-testid={id}>
+    <div className="space-y-head" data-testid={id}>
       <div className="flex items-center justify-between gap-3">
         <div>
           <Label className="text-sm font-medium text-gray-900">
@@ -792,17 +793,15 @@ const ContactPhoneNumbersEditor: React.FC<ContactPhoneNumbersEditorProps> = ({
             })}
           </p>
         </div>
-        <Button
+        <CreateButton
           type="button"
           variant="secondary"
           size="sm"
           onClick={handleAddPhone}
           disabled={disabled}
           id={`${id}-add-phone`}
-        >
-          <Plus className="mr-2 h-4 w-4" />
-          {t('contactPhoneNumbersEditor.actions.addPhone', { defaultValue: 'Add phone' })}
-        </Button>
+          label={t('contactPhoneNumbersEditor.actions.addPhone', { defaultValue: 'Add phone' })}
+        />
       </div>
 
       {draftRows.length === 0 ? (

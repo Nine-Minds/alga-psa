@@ -25,7 +25,6 @@
     "runReport": "Run report",
     "running": "Running…",
     "saveFailed": "Save failed",
-    "search": "Search",
     "status": "Status",
     "to": "To",
     "today": "Today",
@@ -524,10 +523,6 @@
       "returnLocationRequired": "Choose a return location.",
       "sharedMailboxContact": "Shared mailbox contacts can't hold a loaner. Choose a person contact or leave Contact blank."
     },
-    "openingBalance": {
-      "conflict": "The import conflicts with existing inventory records. Validate the file again and retry.",
-      "recordInvalid": "One of the selected opening-balance records is no longer valid. Validate the file again and retry."
-    },
     "permissions": {
       "inventoryRead": "Permission denied: inventory read required",
       "inventoryUpdate": "Permission denied: inventory update required",
@@ -817,39 +812,70 @@
     "actions": {
       "import": "Import",
       "importRows": "Import {{count}} rows",
-      "importing": "Importing…",
       "validate": "Validate",
       "validating": "Validating…"
     },
     "andMore": "…and {{count}} more",
     "andMoreValidRows": "…and {{count}} more valid rows",
-    "apply": {
-      "receipt": "{{count}} receipt",
-      "receipts": "{{count}} receipts",
-      "success": "Imported {{receipts}} ({{units}}, {{value}}) as \"{{label}}\".",
-      "unit": "{{count}} unit",
-      "units": "{{count}} units"
-    },
     "chooseFileFirst": "Choose a CSV file first.",
     "dialogTitle": "Import opening balances",
     "errors": {
-      "headingPlural": "{{count}} errors — nothing will be imported until every row is clean:",
-      "headingSingular": "{{count}} error — nothing will be imported until every row is clean:"
+      "heading": "Rows that cannot be imported: {{count}}"
     },
     "fields": {
       "batchLabel": "Batch label",
       "csvFile": "CSV file",
       "enableTracking": "Enable stock tracking for products not yet tracked"
     },
-    "importFailed": "Import failed — nothing was written.",
     "intro": {
       "downloadTemplate": "Download the template",
       "forColumns": "for the expected columns.",
-      "text": "Stand up day-one stock from a CSV. Every row lands as a real ledger receipt tagged with the batch label — rows with a serial number become individual units, rows without become bulk quantities."
+      "text": "Stand up day-one stock from a CSV. Every row lands as a real ledger receipt tagged with the batch label — rows with a serial number become individual units, rows without become bulk quantities.",
+      "repeat": "A product at a location is added once per batch label, and a serial number once, so the same file can be imported again safely."
     },
     "openButton": "Import opening balances",
     "readFileFailed": "Couldn't read the file.",
     "rowPrefix": "Row {{row}}: ",
+    "rows": {
+      "headerRowMissing": "The file needs a header row",
+      "tooManyRows": "A file can hold at most {{max}} rows",
+      "columnMissing": "Missing column: {{column}}",
+      "rowTooLong": "This row is too long to import",
+      "productMissing": "SKU or product is required",
+      "locationMissing": "Location is required",
+      "quantityInvalid": "Quantity must be a positive whole number",
+      "serialQuantity": "A row with a serial number must have a quantity of 1 or none",
+      "quantityMissing": "Quantity is required for a row without a serial number",
+      "costInvalid": "Unit cost must be zero or a positive amount",
+      "locationNotFound": "Stock location not found, or you cannot add stock to it",
+      "productNotFound": "Product not found",
+      "alreadyImported": "This product already has an opening balance at this location under this batch label",
+      "alreadyImportedOther": "This batch label already added {{imported}} at this location, and the row says {{quantity}}. The stock stays as it is. Import a missing quantity under a different batch label",
+      "serialExists": "A unit with this serial number already exists",
+      "macExists": "A unit with this MAC address already exists",
+      "trackingMissing": "Stock tracking is not set up for this product",
+      "trackingOff": "Stock tracking is turned off for this product",
+      "serialNeeded": "This product is tracked by serial number, and the row has none",
+      "serialNotAllowed": "This product is not tracked by serial number",
+      "mixedKinds": "Some rows of this product have a serial number and some do not. Use one kind for the whole product",
+      "duplicatePair": "Same product and location as row {{row}}. None of these rows is imported: put the total on one line",
+      "duplicateSerial": "Same product and serial number as row {{row}}",
+      "duplicateMac": "Same MAC address as row {{row}}",
+      "willAdd": "The location already has {{quantity}} on hand. The import will add to it",
+      "conflict": "The row conflicts with an existing unit. Import it again.",
+      "referenceMissing": "The product or location of this row no longer exists. Import the file again.",
+      "invalidValue": "One of the values in this row is invalid.",
+      "created": "Stock added"
+    },
+    "skipInvalid": {
+      "label": "Skip invalid rows",
+      "off": "Turn this on to import only the valid rows, or correct the file and choose it again.",
+      "on": "The rows listed above are left out. Correct them and import the file again: rows that are already in are not added twice."
+    },
+    "skipped": {
+      "heading": "Rows that are already in and will be skipped: {{count}}"
+    },
+    "skippedHelp": "Stock that was already in was not added again. To add another batch of the same products, import it under a different batch label.",
     "summary": {
       "bulkQuantity": "Bulk quantity:",
       "locations": "Locations:",
@@ -884,7 +910,8 @@
       "component": "Component",
       "componentPlaceholder": "Select a product…",
       "sku": "SKU",
-      "unit": "Unit"
+      "unit": "Unit",
+      "defaultUnit": "Kit"
     },
     "loadComponentsFailed": "Failed to load components",
     "loadKitsFailed": "Failed to load kits",
@@ -897,7 +924,8 @@
     "actions": {
       "addComponent": "Add component",
       "createKit": "Create kit",
-      "createSalesOrder": "Create sales order",
+      "newKit": "New kit",
+      "createSalesOrder": "New sales order",
       "productSettings": "Open product settings",
       "updateQuantity": "Update quantity",
       "viewSalesOrders": "View sales orders"
@@ -1064,8 +1092,6 @@
       "overdueSuffix": " · {{n}} overdue"
     },
     "filter": {
-      "label": "Show",
-      "all": "All loaners",
       "overdue": "Overdue only"
     },
     "empty": {
@@ -1094,6 +1120,7 @@
   },
   "locations": {
     "addLocation": "Add location",
+    "newLocation": "New location",
     "addressLabel": "Address (optional)",
     "assignedPlaceholder": "Whose location is this?",
     "cityPlaceholder": "City",
@@ -1243,6 +1270,7 @@
       "submit": "Submit"
     },
     "addPurchaseOrder": "Add purchase order",
+    "newPurchaseOrder": "New purchase order",
     "allVendors": "All vendors",
     "amountOnOrder": "{{amount}} on order",
     "mixedCurrencyOnOrder": "{{count}} purchase orders on order across multiple currencies",
@@ -1391,9 +1419,6 @@
       "repaired": "Repaired"
     },
     "ageAtVendor": "{{days}}d at vendor",
-    "filters": {
-      "statusActive": "Showing {{status}} RMA cases."
-    },
     "detail": {
       "title": "RMA {{id}}",
       "reference": "RMA reference",
@@ -1532,7 +1557,7 @@
       "confirmShipment": "Confirm shipment",
       "confirming": "Confirming…",
       "createBackorderPo": "Create draft PO for backorder",
-      "createDropShipPo": "Create drop-ship PO",
+      "createDropShipPo": "Add drop-ship PO",
       "createPo": "Create PO",
       "creating": "Creating…",
       "document": "Document",
@@ -1550,6 +1575,7 @@
       "printLabel": "Print label"
     },
     "addSalesOrder": "Add sales order",
+    "newSalesOrder": "New sales order",
     "allocationMode": {
       "hard": "Hard",
       "soft": "Soft"
@@ -1648,8 +1674,8 @@
       "unitPriceIn": "Unit price ({{currency}})"
     },
     "filters": {
-      "kitUsageActive": "Showing sales orders using {{kit}}.",
-      "invoiceableActive": "Showing sales orders with fulfilled, uninvoiced items."
+      "invoiceable": "Fulfilled, not invoiced",
+      "kit": "Kit: {{kit}}"
     },
     "fromQuote": "From quote",
     "fulfillDialog": {
@@ -2019,7 +2045,7 @@
       "open": "Open",
       "void": "Void"
     },
-    "addBill": "Add bill",
+    "addBill": "New bill",
     "allStatuses": "All statuses",
     "billCreated": "Bill created (draft).",
     "billLoadError": "Couldn't load the bill.",
@@ -2117,6 +2143,7 @@
   },
   "vendors": {
     "addVendor": "Add vendor",
+    "newVendor": "New vendor",
     "columns": {
       "contact": "Contact",
       "email": "Email",

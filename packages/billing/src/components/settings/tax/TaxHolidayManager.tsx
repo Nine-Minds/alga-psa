@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import type { TFunction } from 'i18next';
 import * as z from 'zod';
 import toast from 'react-hot-toast';
 import {
@@ -12,9 +13,10 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { MoreVertical, PlusCircle, Info, Calendar, CalendarDays } from 'lucide-react';
+import { MoreVertical, Calendar, CalendarDays } from 'lucide-react';
 
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -30,7 +32,8 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from '@alga-psa/ui/components/DropdownMenu';
-import { Tooltip } from '@alga-psa/ui/components/Tooltip';
+import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
+import { SettingsPart, SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 import { ITaxHoliday } from '@alga-psa/types';
@@ -43,10 +46,14 @@ import {
 } from '../../../actions/taxSettingsActions';
 
 // Zod schema for form validation
-const taxHolidaySchema = z.object({
-  start_date: z.string().min(1, 'Start date is required'),
-  end_date: z.string().min(1, 'End date is required'),
-  description: z.string().max(255, 'Description max 255 characters').optional(),
+const buildTaxHolidaySchema = (t: TFunction) => z.object({
+  start_date: z.string().min(1, t('tax.holidays.validation.startDateRequired', {
+    defaultValue: 'Start date is required',
+  })),
+  end_date: z.string().min(1, t('tax.holidays.validation.endDateRequired', { defaultValue: 'End date is required' })),
+  description: z.string().max(255, t('tax.holidays.validation.descriptionMax', {
+    defaultValue: 'Description max 255 characters',
+  })).optional(),
 }).refine(
   (data) => {
     const start = new Date(data.start_date);
@@ -54,12 +61,12 @@ const taxHolidaySchema = z.object({
     return end > start;
   },
   {
-    message: 'End date must be after start date',
+    message: t('tax.holidays.validation.endAfterStart', { defaultValue: 'End date must be after start date' }),
     path: ['end_date'],
   }
 );
 
-type TaxHolidayFormData = z.infer<typeof taxHolidaySchema>;
+type TaxHolidayFormData = z.infer<ReturnType<typeof buildTaxHolidaySchema>>;
 
 type ReturnedActionError = ActionMessageError | ActionPermissionError;
 
@@ -93,6 +100,7 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
     setCurrentPage(1);
   };
 
+  const taxHolidaySchema = useMemo(() => buildTaxHolidaySchema(t), [t]);
   const form = useForm<TaxHolidayFormData>({
     resolver: zodResolver(taxHolidaySchema),
     defaultValues: {
@@ -268,27 +276,34 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
     {
       title: t('common.columns.startDate', { defaultValue: 'Start date' }),
       dataIndex: 'start_date',
+      kind: 'date',
       render: (value: string) => formatDate(value),
     },
     {
       title: t('common.columns.endDate', { defaultValue: 'End date' }),
       dataIndex: 'end_date',
+      kind: 'date',
+      keep: 1,
       render: (value: string) => formatDate(value),
     },
     {
       title: t('common.columns.description', { defaultValue: 'Description' }),
       dataIndex: 'description',
+      kind: 'longText',
+      keep: 2,
       render: (value: string | undefined) => value || t('common.emptyValue', { defaultValue: '-' }),
     },
     {
       title: t('common.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
+      keep: 3,
       render: (_: any, holiday: ITaxHoliday) => getStatusBadge(getHolidayStatus(holiday)),
     },
     {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'actions',
-      width: '80px',
+      kind: 'actions',
       render: (_: any, holiday: ITaxHoliday) => {
         if (isReadOnly) return null;
         return (
@@ -336,90 +351,85 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
   ];
 
   return (
-    <div className="space-y-4" id="tax-holiday-manager">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <h4 className="text-sm font-medium">
-            {taxRateName
-              ? t('tax.holidays.titleWithName', {
-                  name: taxRateName,
-                  defaultValue: 'Tax holidays for {{name}}'
-                })
-              : t('tax.holidays.title', { defaultValue: 'Tax holidays' })}
-          </h4>
-          <Tooltip content={t('tax.holidays.tooltip', {
-            defaultValue: 'Tax holidays are temporary periods where this tax is not applied. Use them for promotions, seasonal exemptions, or government-mandated tax holidays.'
-          })}>
-            <Info className="h-4 w-4 text-muted-foreground cursor-help" />
-          </Tooltip>
-        </div>
-        {!isReadOnly && (
-          <Button
-            size="sm"
-            onClick={() => handleOpenDialog()}
-            id="add-tax-holiday-button"
-            disabled={isSubmitting}
-          >
-            <PlusCircle className="mr-2 h-4 w-4" />
-            {t('tax.holidays.actions.add', { defaultValue: 'Add holiday' })}
-          </Button>
+    <div className="space-y-field" id="tax-holiday-manager">
+      <SettingsPart
+        title={taxRateName
+          ? t('tax.holidays.titleWithName', {
+              name: taxRateName,
+              defaultValue: 'Tax holidays for {{name}}'
+            })
+          : t('tax.holidays.title', { defaultValue: 'Tax holidays' })}
+        help={t('tax.holidays.help', {
+          defaultValue: 'Tax holidays are temporary periods where this tax is not applied. Use them for promotions, seasonal exemptions, or government-mandated tax holidays.'
+        })}
+      >
+        {/* Status summary */}
+        {!isLoading && holidays.length > 0 && (
+          <div className="flex flex-wrap gap-toolbar text-sm text-muted-foreground">
+            <span className="flex items-center gap-fact">
+              <Calendar className="h-4 w-4 text-green-500" />
+              {t('tax.holidays.summary.active', {
+                count: holidayStats.active,
+                defaultValue: '{{count}} active'
+              })}
+            </span>
+            <span className="flex items-center gap-fact">
+              <CalendarDays className="h-4 w-4 text-blue-500" />
+              {t('tax.holidays.summary.upcoming', {
+                count: holidayStats.upcoming,
+                defaultValue: '{{count}} upcoming'
+              })}
+            </span>
+            <span className="flex items-center gap-fact">
+              <CalendarDays className="h-4 w-4 text-muted-foreground" />
+              {t('tax.holidays.summary.expired', {
+                count: holidayStats.expired,
+                defaultValue: '{{count}} expired'
+              })}
+            </span>
+          </div>
         )}
-      </div>
 
-      {/* Status summary */}
-      {!isLoading && holidays.length > 0 && (
-        <div className="flex gap-4 text-sm text-muted-foreground">
-          <span className="flex items-center gap-1">
-            <Calendar className="h-4 w-4 text-green-500" />
-            {t('tax.holidays.summary.active', {
-              count: holidayStats.active,
-              defaultValue: '{{count}} active'
+        {isLoading && (
+          <LoadingIndicator
+            spinnerProps={{ size: 'sm' }}
+            text={t('tax.holidays.loading', { defaultValue: 'Loading holidays...' })}
+          />
+        )}
+
+        {!isLoading && holidays.length === 0 && (
+          <p className="text-sm text-muted-foreground">
+            {t('tax.holidays.empty', {
+              defaultValue: 'No tax holidays defined. Add holidays to temporarily exempt this tax during specific periods.'
             })}
-          </span>
-          <span className="flex items-center gap-1">
-            <CalendarDays className="h-4 w-4 text-blue-500" />
-            {t('tax.holidays.summary.upcoming', {
-              count: holidayStats.upcoming,
-              defaultValue: '{{count}} upcoming'
-            })}
-          </span>
-          <span className="flex items-center gap-1">
-            <CalendarDays className="h-4 w-4 text-muted-foreground" />
-            {t('tax.holidays.summary.expired', {
-              count: holidayStats.expired,
-              defaultValue: '{{count}} expired'
-            })}
-          </span>
-        </div>
-      )}
+          </p>
+        )}
 
-      {isLoading && (
-        <div className="text-center p-4 text-muted-foreground">
-          {t('tax.holidays.loading', { defaultValue: 'Loading holidays...' })}
-        </div>
-      )}
+        {!isLoading && holidays.length > 0 && (
+          <DataTable
+            id="tax-holidays-table"
+            columns={columns}
+            data={holidays}
+            onRowClick={isReadOnly ? undefined : (row) => handleOpenDialog(row)}
+            pagination={true}
+            currentPage={currentPage}
+            onPageChange={setCurrentPage}
+            pageSize={pageSize}
+            onItemsPerPageChange={handlePageSizeChange}
+          />
+        )}
 
-      {!isLoading && holidays.length === 0 && (
-        <div className="text-center p-4 text-muted-foreground border border-dashed rounded-lg">
-          {t('tax.holidays.empty', {
-            defaultValue: 'No tax holidays defined. Add holidays to temporarily exempt this tax during specific periods.'
-          })}
-        </div>
-      )}
-
-      {!isLoading && holidays.length > 0 && (
-        <DataTable
-          id="tax-holidays-table"
-          columns={columns}
-          data={holidays}
-          onRowClick={isReadOnly ? undefined : (row) => handleOpenDialog(row)}
-          pagination={true}
-          currentPage={currentPage}
-          onPageChange={setCurrentPage}
-          pageSize={pageSize}
-          onItemsPerPageChange={handlePageSizeChange}
-        />
-      )}
+        {!isReadOnly && (
+          <SettingsRow>
+            <CreateButton
+              onClick={() => handleOpenDialog()}
+              id="add-tax-holiday-button"
+              disabled={isSubmitting}
+              label={t('tax.holidays.actions.add', { defaultValue: 'Add holiday' })}
+            />
+          </SettingsRow>
+        )}
+      </SettingsPart>
 
       {/* Add/Edit Dialog */}
       <GenericDialog

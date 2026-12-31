@@ -1,6 +1,7 @@
 'use client';
 
 import React, { Suspense } from 'react';
+import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 const LazyEntraIntegrationPage = React.lazy(() =>
@@ -14,7 +15,13 @@ export const EntraIntegrationPage = (props: { canUseCipp?: boolean; back?: React
   const { t } = useTranslation('msp/integrations');
 
   return (
-    <Suspense fallback={<div className="py-8 text-center text-muted-foreground">{t('integrations.entra.loading')}</div>}>
+    <Suspense
+      fallback={
+        <SettingsPageFrame back={props.back} title={t('integrations.entra.summary.title')}>
+          <div className="py-8 text-center text-muted-foreground">{t('integrations.entra.loading')}</div>
+        </SettingsPageFrame>
+      }
+    >
       <LazyEntraIntegrationPage {...props} />
     </Suspense>
   );

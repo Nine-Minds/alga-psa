@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Copy, Plus, RefreshCcw, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Copy, RefreshCcw, Trash2 } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Card } from '@alga-psa/ui/components/Card';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -142,8 +143,12 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
     : { label: [], stableKey: [], document: [] };
   const referenceTreeContext = useMemo(() => buildDataTreeContext(dataContext), [dataContext]);
   const referenceSourceModel = useMemo(
-    () => buildReferenceSourceModel(referenceTreeContext, [], dataContext.payloadSchema ?? undefined),
-    [dataContext.payloadSchema, referenceTreeContext]
+    () => buildReferenceSourceModel(referenceTreeContext, [], dataContext.payloadSchema ?? undefined, {
+      firstItem: t('inputMappingEditor.reference.firstItem', { defaultValue: '(first item)' }),
+      lastItem: t('inputMappingEditor.reference.lastItem', { defaultValue: '(last item)' }),
+      wholeResult: t('inputMappingEditor.reference.wholeResult', { defaultValue: 'Entire result' }),
+    }),
+    [dataContext.payloadSchema, referenceTreeContext, t]
   );
 
   const resetReferenceSelection = useCallback(() => {
@@ -267,16 +272,14 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
             })}
           </p>
         </div>
-        <Button
+        <CreateButton
           id={`${stepId}-compose-text-add-output`}
           type="button"
           size="sm"
           disabled={disabled}
           onClick={addOutput}
-        >
-          <Plus className="mr-1 h-3.5 w-3.5" />
-          {t('composeText.addOutput', { defaultValue: 'Add output' })}
-        </Button>
+          label={t('composeText.addOutput', { defaultValue: 'Add output' })}
+        />
       </div>
 
       <div className="space-y-4">

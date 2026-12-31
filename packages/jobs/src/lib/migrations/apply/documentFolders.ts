@@ -3,6 +3,7 @@ import { v5 as uuidv5 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
 import { AMP_BILLING_TABLES, type AmpEntityType } from '@alga-psa/migration-spec';
 import { MIGRATION_PHASE_ORDER } from '../types';
+import { narrowestAudience } from './documentAudience';
 import { linkedEntityType } from './documentTargetTypes';
 import { SET_ASIDE, importNote } from './seededRowMatching';
 import type { ApplierContext } from './context';
@@ -26,6 +27,14 @@ const comesLater = (owner: string): boolean =>
 const standIn = (context: ApplierContext, payload: Row): string =>
   uuidv5(`${payload.target_type}:${payload.target_id}`, context.migrationJobId);
 
+/** The native kind under which a document or a folder of this packaged record is filed. */
+export async function nativeOwnerType(trx: Knex.Transaction, context: ApplierContext, target: AmpEntityType, packageRecordId: string): Promise<string | undefined> {
+  if (target !== 'services') return linkedEntityType(target);
+  const staged = await tenantDb(trx, context.tenant).table('migration_staged_records')
+    .where({ migration_job_id: context.migrationJobId, entity_type: target, package_record_id: packageRecordId }).first('payload');
+  return linkedEntityType(target, typeof staged?.payload === 'string' ? JSON.parse(staged.payload) : staged?.payload);
+}
+
 /** Sets the owner on the row about to be written, or says which row or outcome takes its place. */
 export async function settleFolder(trx: Knex.Transaction, context: ApplierContext, id: string, payload: Row, native: Row): Promise<AppliedTarget | null> {
   const folders = () => tenantDb(trx, context.tenant).table('document_folders');
@@ -33,7 +42,7 @@ export async function settleFolder(trx: Knex.Transaction, context: ApplierContex
   native.entity_type = null;
   if (payload.target_type != null) {
     const target = payload.target_type as AmpEntityType;
-    const type = linkedEntityType(target);
+    const type = await nativeOwnerType(trx, context, target, String(payload.target_id));
     const restored = type && (context.targetPolicies?.transfer || !(AMP_BILLING_TABLES as readonly string[]).includes(target))
       && await tenantDb(trx, context.tenant).table('migration_staged_records').where({ migration_job_id: context.migrationJobId,
         entity_type: target, package_record_id: String(payload.target_id), validation_state: 'valid' }).first('package_record_id');
@@ -49,11 +58,19 @@ export async function settleFolder(trx: Knex.Transaction, context: ApplierContex
   if (native.parent_folder_id && !await folders().where({ folder_id: native.parent_folder_id }).first('folder_id')) native.parent_folder_id = null;
   // A package made before folders named their owner has one path many times. Those become one folder.
   const same = await folders().where({ folder_path: native.folder_path, entity_id: native.entity_id, entity_type: native.entity_type })
-    .first('folder_id', 'is_client_visible');
+    .first('folder_id', 'is_client_visible', ...(native.audience === undefined ? [] : ['audience']));
   if (!same) return null;
-  // Clients see a combined folder only when they saw each of them.
-  if (same.is_client_visible && !native.is_client_visible && !await context.wasThereBefore(trx, 'document_folders', same.folder_id)) {
-    await folders().where({ folder_id: same.folder_id }).update({ is_client_visible: false });
+  // A combined folder is for those who saw each of them.
+  const audience = native.audience === undefined ? undefined : narrowestAudience(same.audience, native.audience);
+  const is_client_visible = audience === undefined
+    ? same.is_client_visible && native.is_client_visible === true
+    : audience === 'requester';
+  if ((audience !== same.audience || is_client_visible !== same.is_client_visible)
+    && !await context.wasThereBefore(trx, 'document_folders', same.folder_id)) {
+    await folders().where({ folder_id: same.folder_id }).update({
+      is_client_visible,
+      ...(audience === undefined ? {} : { audience }),
+    });
   }
   return { targetEntityType: 'document_folders', targetEntityId: same.folder_id, matchedExisting: true };
 }
@@ -82,7 +99,7 @@ export async function assertFolderPlace(trx: Knex.Transaction, context: ApplierC
   if (!folder) throw new Error('Restored folder is gone');
   const owner = payload.target_type == null ? null : payload.target_type === 'workspaces' ? context.tenant
     : await context.resolveReference(trx, payload.target_type, String(payload.target_id));
-  if (folder.entity_id !== owner || (owner && folder.entity_type !== linkedEntityType(payload.target_type))) throw new Error('Folder owner mismatch');
+  if (folder.entity_id !== owner || (owner && folder.entity_type !== await nativeOwnerType(trx, context, payload.target_type, String(payload.target_id)))) throw new Error('Folder owner mismatch');
   if (payload.parent_package_record_id == null) return;
   const mappings = () => tenantDb(trx, context.tenant).table('migration_identity_mappings').where({ migration_job_id: context.migrationJobId, entity_type: 'document_folders' });
   const parent = await context.resolveReference(trx, 'document_folders', payload.parent_package_record_id);

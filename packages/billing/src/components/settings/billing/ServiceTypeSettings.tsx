@@ -2,17 +2,18 @@
 
 import React, { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@alga-psa/ui/components/Card';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
-import { MoreVertical, Plus } from 'lucide-react';
+import { MoreVertical } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import {
   DropdownMenu,
@@ -38,6 +39,8 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { ListPage, ListPageActions } from '@alga-psa/ui/components/ListToolbar';
+import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
 
 // Type for the data returned by getServiceTypesForSelection
 type ServiceTypeSelectionItem = {
@@ -331,23 +334,26 @@ const ServiceTypeSettings: React.FC = () => {
     { 
       title: t('common.columns.name', { defaultValue: 'Name' }),
       dataIndex: 'name',
-      width: '35%'
+      kind: 'name',
     },
     {
       title: t('common.columns.description', { defaultValue: 'Description' }),
       dataIndex: 'description',
-      width: '20%',
+      kind: 'longText',
+      keep: 1,
       render: (value) => value || t('common.emptyValue', { defaultValue: '-' }) 
     },
     { 
       title: t('common.columns.order', { defaultValue: 'Order' }),
       dataIndex: 'order_number',
-      width: '10%' 
+      kind: 'number',
+      keep: 2,
     },
     {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'id',
-      width: '5%',
+      kind: 'actions',
+      keep: 'always',
       render: (id, record) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -357,7 +363,7 @@ const ServiceTypeSettings: React.FC = () => {
               id={`servicetype-actions-${id}`}
               onClick={(e) => e.stopPropagation()}
             >
-              <span className="sr-only">Open menu</span>
+              <span className="sr-only">{t('common.a11y.openMenu', { defaultValue: 'Open menu' })}</span>
               <MoreVertical className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>
@@ -392,55 +398,38 @@ const ServiceTypeSettings: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Main card - only for custom types now */}
-      <Card>
-        <CardHeader>
-          <div className="flex justify-between items-center">
-            <div>
-              <CardTitle>{t('serviceTypes.title', { defaultValue: 'Custom service types' })}</CardTitle>
-              <CardDescription>
-                {t('serviceTypes.description', {
-                  defaultValue: "Manage your organization's custom service types."
-                })}
-              </CardDescription>
-            </div>
-            <div className="flex gap-2">
-              <Button 
-                id="import-service-types-button" 
-                variant="outline"
-                onClick={async () => {
-                  const available = await getAvailableReferenceData('service_types');
-                  setAvailableReferenceTypes(available);
-                  setSelectedImportTypes([]);
-                  setShowImportDialog(true);
-                }}
-              >
-                {t('serviceTypes.actions.importFromStandard', {
-                  defaultValue: 'Import from standard service types'
-                })}
-              </Button>
-              <Button id="add-custom-service-type-button" onClick={handleOpenAddDialog}>
-                <Plus className="mr-2 h-4 w-4" />
-                {t('serviceTypes.actions.add', { defaultValue: 'Add custom type' })}
-              </Button>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <DataTable
-            columns={tenantColumns}
-            data={tenantTypes}
-            pagination={true}
-            currentPage={currentPage}
-            onPageChange={setCurrentPage}
-            pageSize={pageSize}
-            onItemsPerPageChange={handlePageSizeChange}
-            onRowClick={handleOpenEditDialog}
-            id="service-types-table"
-          />
-        </CardContent>
-      </Card>
+    <ListPage edge="shell">
+      <PageHeaderActions>
+        <ListPageActions
+          id="service-types"
+          secondary={[{
+            id: 'import-service-types-button',
+            label: t('serviceTypes.actions.importFromStandard', {
+              defaultValue: 'Import from standard service types'
+            }),
+            onSelect: async () => {
+              const available = await getAvailableReferenceData('service_types');
+              setAvailableReferenceTypes(available);
+              setSelectedImportTypes([]);
+              setShowImportDialog(true);
+            },
+          }]}
+          primary={
+            <CreateButton id="add-custom-service-type-button" onClick={handleOpenAddDialog} label={t('serviceTypes.actions.add', { defaultValue: 'New service type' })} />
+          }
+        />
+      </PageHeaderActions>
+      <DataTable
+        columns={tenantColumns}
+        data={tenantTypes}
+        pagination={true}
+        currentPage={currentPage}
+        onPageChange={setCurrentPage}
+        pageSize={pageSize}
+        onItemsPerPageChange={handlePageSizeChange}
+        onRowClick={handleOpenEditDialog}
+        id="service-types-table"
+      />
 
       {/* Add/Edit Dialog */}
       <Dialog
@@ -512,20 +501,16 @@ const ServiceTypeSettings: React.FC = () => {
               <Label htmlFor="order-number">
                 {t('serviceTypes.fields.displayOrder.label', { defaultValue: 'Display order *' })}
               </Label>
-              <Input
+              <NumericInput
                 id="order-number"
-                type="number"
-                value={editingType?.order_number || ''}
-                onChange={(e) => {
-                  const value = e.target.value ? parseInt(e.target.value) : undefined;
-                  setEditingType({ ...editingType, order_number: value });
-                  clearErrorIfSubmitted();
-                }}
-                placeholder={t('serviceTypes.fields.displayOrder.placeholder', {
-                  defaultValue: 'e.g., 1, 2, 3...'
-                })}
                 required
                 className={hasAttemptedSubmit && !editingType?.order_number ? 'border-red-500' : ''}
+                maxDecimals={0}
+                value={editingType?.order_number || undefined}
+                onChange={(order) => {
+                  setEditingType({ ...editingType, order_number: order });
+                  clearErrorIfSubmitted();
+                }}
               />
               <p className="text-sm text-muted-foreground mt-1">
                 {t('serviceTypes.fields.displayOrder.help', {
@@ -770,15 +755,15 @@ const ServiceTypeSettings: React.FC = () => {
                           />
                           <span>{t('serviceTypes.conflicts.reorder', { defaultValue: 'Import with different order:' })}</span>
                           {resolution.action === 'reorder' && (
-                            <Input
-                              type="number"
-                              value={resolution.newOrder || ''}
-                              onChange={(e) => setConflictResolutions({
-                                ...conflictResolutions,
-                                [itemId]: { ...resolution, newOrder: parseInt(e.target.value) }
-                              })}
+                            <NumericInput
                               className="ml-2 w-24"
                               onClick={(e) => e.stopPropagation()}
+                              maxDecimals={0}
+                              value={resolution.newOrder || undefined}
+                              onChange={(order) => setConflictResolutions({
+                                ...conflictResolutions,
+                                [itemId]: { ...resolution, newOrder: order }
+                              })}
                             />
                           )}
                         </label>
@@ -791,7 +776,7 @@ const ServiceTypeSettings: React.FC = () => {
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </ListPage>
   );
 };
 

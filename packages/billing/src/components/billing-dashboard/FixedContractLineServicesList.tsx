@@ -4,7 +4,8 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Plus, MoreVertical, HelpCircle } from 'lucide-react';
 import {
   DropdownMenu,
@@ -324,6 +325,7 @@ const planServiceColumns: ColumnDefinition<SimplePlanService>[] = [
     {
       title: t('contractLineServices.table.serviceName', { defaultValue: 'Service name' }),
       dataIndex: 'service_name',
+      kind: 'name',
       render: (_value, record) => (
         <div className="flex items-center gap-2">
           <span>{record.service_name}</span>
@@ -344,16 +346,22 @@ const planServiceColumns: ColumnDefinition<SimplePlanService>[] = [
     },
     {
       title: t('contractLineServices.table.category', { defaultValue: 'Category' }),
-      dataIndex: 'service_category', // Now displays the name
+      dataIndex: 'service_category',
+      kind: 'text',
+      keep: 4, // Now displays the name
     },
     {
       title: t('contractLineServices.table.billingMethod', { defaultValue: 'Billing method' }),
       dataIndex: 'billing_method',
+      kind: 'text',
+      keep: 3,
       render: (value) => getBillingMethodLabel(value),
     },
     {
       title: t('contractLineServices.table.quantity', { defaultValue: 'Quantity' }),
       dataIndex: 'quantity',
+      kind: 'number',
+      keep: 1,
       render: (value) => value ?? 1, // Display quantity, default to 1 if null/undefined
     },
     // Removed UoM, Custom Rate, Config Type columns
@@ -374,6 +382,8 @@ const planServiceColumns: ColumnDefinition<SimplePlanService>[] = [
         </Tooltip>
       ),
       dataIndex: 'default_rate',
+      kind: 'number',
+      keep: 2,
       render: (_value, record) => {
         if (record.item_kind === 'product') {
           const overrideCents =
@@ -403,6 +413,8 @@ const planServiceColumns: ColumnDefinition<SimplePlanService>[] = [
     {
       title: t('contractLineServices.table.actions', { defaultValue: 'Actions' }),
       dataIndex: 'service_id',
+      kind: 'actions',
+      keep: 'always',
       render: (value, record) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -580,25 +592,15 @@ const planServiceColumns: ColumnDefinition<SimplePlanService>[] = [
                                             currency: contractCurrency,
                                           })}
                                         </span>
-                                        <div className="relative w-28">
-                                          <span className="absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">
-                                            {currencySymbol}
-                                          </span>
-                                          <Input
-                                            id={`fixed-add-product-rate-${service.service_id}`}
-                                            type="text"
-                                            inputMode="decimal"
-                                            value={customRates[service.service_id] ?? ''}
-                                            onChange={(e) => {
-                                              const sanitized = e.target.value.replace(/[^0-9.]/g, '');
-                                              const decimalCount = (sanitized.match(/\\./g) || []).length;
-                                              if (decimalCount <= 1) {
-                                                setCustomRates((prev) => ({ ...prev, [service.service_id!]: sanitized }));
-                                              }
-                                            }}
-                                            className="pl-6 h-8 text-sm"
-                                          />
-                                        </div>
+                                        <CurrencyInput
+                                          id={`fixed-add-product-rate-${service.service_id}`}
+                                          currencyCode={contractCurrency}
+                                          min={0}
+                                          size="sm"
+                                          containerClassName="w-28"
+                                          value={textToNumber(customRates[service.service_id])}
+                                          onChange={(rate) => setCustomRates((prev) => ({ ...prev, [service.service_id!]: numberToText(rate) }))}
+                                        />
                                       </div>
                                     )}
                                 </div>
@@ -639,7 +641,7 @@ const planServiceColumns: ColumnDefinition<SimplePlanService>[] = [
           serviceId={selectedService.service_id}
           serviceName={selectedService.service_name || t('contractLineServices.unknownService', { defaultValue: 'Unknown service' })}
           currentQuantity={selectedService.quantity || 1}
-          currencySymbol={selectedService.item_kind === 'product' ? currencySymbol : undefined}
+          currencyCode={selectedService.item_kind === 'product' ? contractCurrency : undefined}
           currentUnitRateCents={
             selectedService.item_kind === 'product' ? (selectedService.custom_rate ?? null) : undefined
           }

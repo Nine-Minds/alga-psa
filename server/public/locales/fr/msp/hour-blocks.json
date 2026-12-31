@@ -30,7 +30,8 @@
     "expiration": "Expiration",
     "source": "Source",
     "actions": "Actions",
-    "validFrom": "Valide à partir du {{date}}"
+    "validFrom": "Valide à partir du {{date}}",
+    "remainingOfTotal": "{{remaining}} / {{total}} h"
   },
   "status": {
     "pending": "En attente",
@@ -44,7 +45,6 @@
   "sell": {
     "expirationLabel": "Expiration (facultatif)",
     "hoursLabel": "Heures",
-    "hoursPlaceholder": "par ex. 10",
     "hoursRequired": "Saisissez le nombre d'heures.",
     "invoiceError": "Impossible de créer la facture d'achat du bloc.",
     "noServices": "Aucun service disponible",
@@ -131,7 +131,8 @@
     "unknownUser": "Système",
     "sourceContract": "Contrat : {{contract}}",
     "remainingValue": "Valeur des heures restantes : {{value}}",
-    "validFrom": "Valide à partir du {{date}}"
+    "validFrom": "Valide à partir du {{date}}",
+    "hours": "{{hours}} h"
   },
   "expire": {
     "error": "Impossible de faire expirer le bloc d'heures.",

@@ -24,6 +24,7 @@ interface AssetCommandPaletteProps {
   isOpen: boolean;
   assets: Asset[];
   filteredAssets: Asset[];
+  getTypeLabel: (type: string) => string;
   hasActiveFilters: boolean;
   onClose: () => void;
   onSelectAsset: (asset: Asset) => void;
@@ -36,6 +37,7 @@ export function AssetCommandPalette({
   isOpen,
   assets,
   filteredAssets,
+  getTypeLabel,
   hasActiveFilters,
   onClose,
   onSelectAsset,
@@ -82,7 +84,7 @@ export function AssetCommandPalette({
   const quickActions: QuickAction[] = useMemo(() => [
     {
       id: 'create-asset',
-      label: t('assetCommandPalette.actions.createAsset.label', { defaultValue: 'Create asset' }),
+      label: t('assetCommandPalette.actions.createAsset.label', { defaultValue: 'New asset' }),
       description: t('assetCommandPalette.actions.createAsset.description', {
         defaultValue: 'Open quick add to register a new asset'
       }),
@@ -247,9 +249,7 @@ export function AssetCommandPalette({
                   </span>
                   <span className="flex items-center gap-2 text-xs text-gray-400">
                     <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-gray-600">
-                      {t(`assetCommandPalette.assetTypes.${asset.asset_type}`, {
-                        defaultValue: asset.asset_type.replace('_', ' ')
-                      })}
+                      {getTypeLabel(asset.asset_type)}
                     </span>
                     <ArrowUpRight className="h-4 w-4" />
                   </span>

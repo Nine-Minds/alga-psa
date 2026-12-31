@@ -93,6 +93,7 @@ function Harness({
   initialDiscounts = [],
   onDiscounts,
   currencyCode = 'USD',
+  catalogUnit = {},
 }: {
   clientBillingCycle?: string | null;
   onLines?: (lines: ScenarioLine[]) => void;
@@ -102,6 +103,7 @@ function Harness({
   initialDiscounts?: ScenarioDiscount[];
   onDiscounts?: (discounts: ScenarioDiscount[]) => void;
   currencyCode?: string;
+  catalogUnit?: { unit_code?: string; unit_of_measure?: string };
 } = {}) {
   const pristine = useMemo(() => structuredClone(initialLines), []);
   const [lines, setLines] = useState(() => structuredClone(pristine));
@@ -160,6 +162,7 @@ function Harness({
           tax_rate_id: null,
           item_kind: "product",
           is_license: true,
+          ...catalogUnit,
         },
       ]}
       pricingSchedules={schedules}
@@ -191,6 +194,24 @@ function Harness({
 }
 
 describe("contract simulator ScenarioPanel", () => {
+  it("carries the catalog unit onto a service added in the simulator", () => {
+    let lines: ScenarioLine[] = [];
+    render(
+      <Harness
+        catalogUnit={{ unit_code: "C62", unit_of_measure: "Endpoint" }}
+        onLines={(next) => { lines = next; }}
+      />,
+    );
+    fireEvent.click(screen.getByText("Edit rules"));
+    fireEvent.change(screen.getByLabelText("Add catalog service"), {
+      target: { value: "product-1" },
+    });
+    expect(lines[0].services.find((service) => service.service_id === "product-1")).toMatchObject({
+      unit_code: "C62",
+      unit_of_measure: "Endpoint",
+    });
+  });
+
   it.each([
     { minimum: null, rounding: null },
     { minimum: 0, rounding: null },
@@ -294,7 +315,7 @@ describe("contract simulator ScenarioPanel", () => {
     );
 
     fireEvent.click(screen.getByText("tiered pricing"));
-    fireEvent.click(screen.getByText("+ add tier"));
+    fireEvent.click(screen.getByRole("button", { name: "Add tier" }));
     expect(screen.getByLabelText("Tier minimum")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Tier rate"), {
       target: { value: "4.25" },
@@ -321,7 +342,7 @@ describe("contract simulator ScenarioPanel", () => {
     ).toHaveTextContent("$12.34");
 
     fireEvent.click(screen.getByText("Advanced contract changes"));
-    expect(screen.getByText("+ add schedule")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Add schedule" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Reset" })).toBeEnabled();
 
     fireEvent.click(screen.getByRole("button", { name: "Reset" }));
@@ -452,29 +473,28 @@ function scheduleState() {
 describe('simulator schedule line selection', () => {
   // The first “Applies to” picker adds a schedule. The remaining pickers edit the rows in order.
   it.each([
-    ['JPY', 900, '950', 950, '1'],
-    ['KWD', 0.9, '0.951', 951, '0.001'],
-    ['USD', 9, '9.51', 951, '0.01'],
-  ])('round-trips schedule edits in %s minor units', (currencyCode, displayed, edited, stored, step) => {
+    ['JPY', '900', '950', 950],
+    ['KWD', '0.900', '0.951', 951],
+    ['USD', '9.00', '9.51', 951],
+  ])('round-trips schedule edits in %s minor units', (currencyCode, displayed, edited, stored) => {
     render(<Harness currencyCode={currencyCode} initialLines={[fixedLine('line-a'), fixedLine('line-b')]} initialSchedules={[
       { effective_date: '2026-06-01', end_date: null, custom_rate: 900 },
     ]} />);
     const input = screen.getByLabelText('Schedule rate');
     expect(input).toHaveValue(displayed);
-    expect(input).toHaveAttribute('step', step);
     fireEvent.change(input, { target: { value: edited } });
     expect(scheduleState()[0]).toEqual({ effective_date: '2026-06-01', end_date: null, custom_rate: stored });
-    expect(input).toHaveValue(Number(edited));
+    expect(input).toHaveValue(edited);
     fireEvent.change(input, { target: { value: '' } });
     expect(scheduleState()[0].custom_rate).toBeNull();
-    expect(input).toHaveValue(null);
+    expect(input).toHaveValue('');
     fireEvent.change(input, { target: { value: '0' } });
     expect(scheduleState()[0].custom_rate).toBe(0);
-    expect(input).toHaveValue(0);
+    expect(input).toHaveValue('0');
     fireEvent.change(screen.getAllByLabelText('Applies to')[1], { target: { value: 'line-a' } });
     fireEvent.change(input, { target: { value: edited } });
     expect(scheduleState()[0]).toEqual({ effective_date: '2026-06-01', end_date: null, custom_rate: stored, contract_line_key: 'line-a' });
-    expect(input).toHaveValue(Number(edited));
+    expect(input).toHaveValue(edited);
   });
 
   it('preselects a non-product fallback service and excludes ineligible lines', () => {
@@ -493,7 +513,7 @@ describe('simulator schedule line selection', () => {
     const picker = screen.getByLabelText('Applies to');
     expect(within(picker).getAllByRole('option').map((option) => option.textContent)).toEqual(['Select a fixed-fee line', 'fallback']);
     expect(picker).toHaveValue('fallback');
-    fireEvent.click(screen.getByText('+ add schedule'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add schedule' }));
     expect(scheduleState()[0].contract_line_key).toBe('fallback');
   });
 
@@ -506,9 +526,9 @@ describe('simulator schedule line selection', () => {
       { effective_date: '2026-06-01', end_date: null, custom_rate: 90000 },
     ]} />);
     expect(screen.getByRole('status')).toHaveTextContent('fallback fee of $900.00 per active fixed-fee line per billing period (3 lines)');
-    expect(screen.getByText('+ add schedule')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add schedule' })).toBeDisabled();
     fireEvent.change(screen.getAllByLabelText('Applies to')[0], { target: { value: 'fallback' } });
-    fireEvent.click(screen.getByText('+ add schedule'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add schedule' }));
     expect(scheduleState()[1].contract_line_key).toBe('fallback');
     expect(scheduleState()[0].contract_line_key).toBeUndefined();
     fireEvent.change(screen.getAllByLabelText('Applies to')[1], { target: { value: 'fallback' } });
@@ -542,6 +562,19 @@ describe('simulator schedule line selection', () => {
     expect(scheduleState()[0].contract_line_key).toBeUndefined();
   });
 
+  it('marks only inactive lines, collapsed and expanded', () => {
+    render(<Harness initialLines={[
+      fixedLine('added'),
+      { ...fixedLine('active'), is_active: true },
+      { ...fixedLine('removed'), is_active: false },
+    ]} />);
+    const badges = () => screen.getAllByTestId(/^scenario-line-inactive-/).map((badge) => badge.dataset.testid);
+    expect(badges()).toEqual(['scenario-line-inactive-removed']);
+    expect(screen.getByTestId('scenario-line-inactive-removed')).toHaveTextContent('Inactive');
+    fireEvent.click(screen.getByTestId('scenario-line-inactive-removed').closest('button')!);
+    expect(badges()).toEqual(['scenario-line-inactive-removed']);
+  });
+
   it('omits the multi-line effect when only one eligible line is active', () => {
     render(<Harness initialLines={[
       { ...fixedLine('active'), is_active: true },
@@ -560,7 +593,7 @@ describe('simulator schedule line selection', () => {
     expect(within(picker).queryByRole('option', { name: 'product' })).toBeNull();
     expect(within(picker).queryByRole('option', { name: 'units' })).toBeNull();
     expect(within(picker).queryByRole('option', { name: 'Whole contract' })).toBeNull();
-    fireEvent.click(screen.getByText('+ add schedule'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add schedule' }));
     expect(scheduleState()[0].contract_line_key).toBe('bundle');
   });
 
@@ -569,9 +602,9 @@ describe('simulator schedule line selection', () => {
       { effective_date: '2026-06-01', end_date: null, custom_rate: 90000, contract_line_key: 'line-a' },
     ]} />);
     expect(screen.getAllByLabelText('Applies to')[1]).toHaveValue('line-a');
-    expect(screen.getByText('+ add schedule')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add schedule' })).toBeDisabled();
     fireEvent.change(screen.getAllByLabelText('Applies to')[0], { target: { value: 'line-b' } });
-    fireEvent.click(screen.getByText('+ add schedule'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add schedule' }));
     expect(scheduleState().map((row: ScenarioPricingSchedule) => row.contract_line_key)).toEqual(['line-a', 'line-b']);
     fireEvent.change(screen.getAllByLabelText('Applies to')[1], { target: { value: 'line-b' } });
     expect(scheduleState()[0].contract_line_key).toBe('line-b');
@@ -585,7 +618,7 @@ describe('simulator schedule line selection', () => {
     expect(screen.getByRole('status')).toHaveTextContent('fallback fee of $900.00');
     expect(screen.getByRole('status')).toHaveTextContent('Line-specific schedules take precedence.');
     expect(screen.getByRole('status')).not.toHaveTextContent('each of the 2 fixed-fee lines bills');
-    expect(screen.getAllByLabelText('Schedule rate')[1]).toHaveValue(700);
+    expect(screen.getAllByLabelText('Schedule rate')[1]).toHaveValue('700.00');
     expect(scheduleState()[0].contract_line_key).toBeUndefined();
   });
 
@@ -603,7 +636,7 @@ describe('simulator schedule line selection', () => {
 
   it('disables authoring when no bundle fee exists', () => {
     render(<Harness initialLines={[fixedLine('product', 'product'), { ...fixedLine('empty'), services: [] }]} />);
-    expect(screen.getByText('+ add schedule')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add schedule' })).toBeDisabled();
     expect(screen.getByText('This contract has no fixed-fee line, so a pricing schedule has nothing to reprice.')).toBeInTheDocument();
   });
 });

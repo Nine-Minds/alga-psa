@@ -30,7 +30,8 @@
     "expiration": "Vencimiento",
     "source": "Origen",
     "actions": "Acciones",
-    "validFrom": "Válido desde {{date}}"
+    "validFrom": "Válido desde {{date}}",
+    "remainingOfTotal": "{{remaining}} / {{total}} h"
   },
   "status": {
     "pending": "Pendiente",
@@ -44,7 +45,6 @@
   "sell": {
     "expirationLabel": "Vencimiento (opcional)",
     "hoursLabel": "Horas",
-    "hoursPlaceholder": "p. ej., 10",
     "hoursRequired": "Introduce el número de horas.",
     "invoiceError": "No se pudo crear la factura de compra del bloque.",
     "noServices": "No hay servicios disponibles",
@@ -131,7 +131,8 @@
     "unknownUser": "Sistema",
     "sourceContract": "Contrato: {{contract}}",
     "remainingValue": "Valor de las horas restantes: {{value}}",
-    "validFrom": "Válido desde {{date}}"
+    "validFrom": "Válido desde {{date}}",
+    "hours": "{{hours}} h"
   },
   "expire": {
     "error": "No se pudo caducar el bloque de horas.",

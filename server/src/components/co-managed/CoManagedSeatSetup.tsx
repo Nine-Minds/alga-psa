@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { enableCoManagedSeatArrangementAction, getCoManagedSeatAdminOptions } from '@/lib/actions/coManagedSeatActions';
@@ -47,7 +47,7 @@ export default function CoManagedSeatSetup({ clientId, idPrefix, available, purc
   const { t } = useTranslation('msp/licensing');
   const [boards, setBoards] = useState<Array<{ boardId: string; name: string }>>([]);
   const [scope, setScope] = useState<SeatBoardChoice>({});
-  const [seats, setSeats] = useState(1);
+  const [seats, setSeats] = useState<number | undefined>(1);
   const [contactId, setContactId] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -82,7 +82,7 @@ export default function CoManagedSeatSetup({ clientId, idPrefix, available, purc
     onDirtyChange?.(true);
   }, [seats, contactId, scope, onDirtyChange]);
 
-  const valid = Number.isInteger(seats) && seats >= 1 && (purchaseOpen || seats <= available) && contactId !== '';
+  const valid = seats !== undefined && seats >= 1 && (purchaseOpen || seats <= available) && contactId !== '';
   const boardChoices = () => Object.entries(scope).map(([boardId, entry]) => ({ boardId, canCreate: entry.canCreate }));
 
   /** Runs the allocation. The operation id makes a replay return the same arrangement, whoever completes it. */
@@ -266,8 +266,8 @@ export default function CoManagedSeatSetup({ clientId, idPrefix, available, purc
       <fieldset disabled={busy || phase.kind !== 'idle'} className="space-y-4">
         <div className="space-y-2">
           <Label htmlFor={`${idPrefix}-seat-count`}>{t('coManaged.seat.setup.seats', { defaultValue: 'Number of seats' })}</Label>
-          <Input id={`${idPrefix}-seat-count`} type="number" required min={1} max={purchaseOpen ? undefined : Math.max(1, available)} step={1} value={seats}
-            onChange={(event) => setSeats(Number(event.target.value))} />
+          <NumericInput id={`${idPrefix}-seat-count`} required maxDecimals={0} min={1} max={purchaseOpen ? undefined : Math.max(1, available)} value={seats}
+            onChange={setSeats} />
         </div>
         <div className="space-y-2">
           <Label>{t('coManaged.seat.setup.boards', { defaultValue: 'Boards in scope' })}</Label>

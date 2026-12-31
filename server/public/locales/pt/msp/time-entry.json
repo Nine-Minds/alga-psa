@@ -14,7 +14,6 @@
       "select": "Selecione",
       "getStarted": "Comece",
       "addItem": "Adicionar item",
-      "addEntry": "Entrada",
       "addComment": "Adicionar comentário",
       "adding": "Adicionando...",
       "approve": "Aprovar",
@@ -165,7 +164,7 @@
   },
   "workItemPicker": {
     "actions": {
-      "createAdHocEntry": "Criar entrada ad hoc"
+      "createAdHocEntry": "Adicionar entrada ad hoc"
     },
     "placeholders": {
       "search": "Pesquisar itens de trabalho...",
@@ -318,7 +317,10 @@
     },
     "reverseApproval": {
       "reason": "Aprovação revertida pelo gerente",
-      "error": "Falha ao reverter a aprovação: {{error}}"
+      "error": "Falha ao reverter a aprovação: {{error}}",
+      "unknownError": "Erro desconhecido",
+      "confirmNamed": "Tem certeza de que deseja reverter a aprovação desta planilha de horas de {{name}}?",
+      "confirm": "Tem certeza de que deseja reverter a aprovação desta planilha de horas?"
     },
     "bulk": {
       "actionBar": {
@@ -579,6 +581,17 @@
     "reflectionLabel": "Gerenciamento de planilhas de horas",
     "delegationDisabledPrefix": "O lançamento de horas delegado está desabilitado no momento. Ative a sinalização de recurso",
     "delegationDisabledSuffix": "para editar as planilhas de horas de outros usuários."
+  },
+  "timeEntryDialog": {
+    "saveFailed": "Falha ao salvar o lançamento de horas. Tente novamente.",
+    "deleteFailed": "Falha ao excluir o lançamento de horas. Tente novamente.",
+    "addTitle": "Adicionar novo lançamento de horas para {{name}}",
+    "editTitle": "Editar lançamento de horas de {{name}}",
+    "viewTitle": "Ver lançamento de horas de {{name}}",
+    "deleteConfirm": "Tem certeza de que deseja excluir este lançamento de horas?",
+    "discardTitle": "Descartar alterações",
+    "discardConfirm": "Você tem alterações não salvas. Tem certeza de que deseja descartá-las?",
+    "discard": "Descartar"
   },
   "stopwatch": {
     "pausedNotice_one": "{{active}} registrado em {{count}} segmento (pausado {{paused}})",

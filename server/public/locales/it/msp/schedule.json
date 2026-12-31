@@ -91,7 +91,9 @@
       "views": {
         "month": "Mese",
         "week": "Settimana",
-        "day": "Giorno"
+        "day": "Giorno",
+        "agenda": "Agenda",
+        "work_week": "Settimana lavorativa"
       }
     },
     "event": {
@@ -143,7 +145,8 @@
       "title": "Occupato",
       "close": "Chiudi",
       "timeRange": "{{start}} – {{end}}"
-    }
+    },
+    "loadMore": "Carica altri appuntamenti"
   },
   "weeklyEvent": {
     "actions": {
@@ -173,14 +176,14 @@
       "teamsMeetingGenerated": "Riunione di Microsoft Teams creata"
     },
     "filters": {
-      "statusLabel": "Filtra per stato",
       "statusOptions": {
         "all": "Tutto",
         "pending": "In attesa di",
         "approved": "Approvato",
         "declined": "Rifiutato",
         "cancelled": "Annullato"
-      }
+      },
+      "status": "Stato"
     },
     "fallbacks": {
       "invalidDateTime": "Data/ora non valida"
@@ -369,8 +372,7 @@
           "placeholder": "Lascia vuoto per utilizzare l'impostazione predefinita del servizio"
         },
         "bufferAfter": {
-          "label": "Tempo buffer tra gli appuntamenti (minuti)",
-          "placeholder": "15"
+          "label": "Tempo buffer tra gli appuntamenti (minuti)"
         },
         "defaultApprover": {
           "label": "Approvatori",
@@ -418,7 +420,8 @@
         "saveSuccess": "Ore utente salvate",
         "saveError": "Impossibile salvare le ore utente",
         "deleteSuccess": "Disponibilità utente eliminata",
-        "deleteError": "Impossibile eliminare la disponibilità dell'utente"
+        "deleteError": "Impossibile eliminare la disponibilità dell'utente",
+        "loadError": "Impossibile caricare le ore utente"
       },
       "deleteDialog": {
         "title": "Elimina disponibilità utente",

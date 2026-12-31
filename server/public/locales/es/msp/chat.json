@@ -104,7 +104,12 @@
       "autoApprovalEnabled": "Aprobación automática habilitada para solicitudes {{method}}.",
       "reviewAndApprove": "Revise y apruebe cuando esté listo.",
       "completedNoDetails": "La acción se completó sin detalles adicionales.",
-      "emDash": "—"
+      "emDash": "—",
+      "bundleTitle_one": "Se ejecutó {{count}} llamada de solo lectura",
+      "bundleTitle_other": "Se ejecutaron {{count}} llamadas de solo lectura",
+      "bundleSummary_one": "{{count}} búsqueda/llamada a la API",
+      "bundleSummary_other": "{{count}} búsquedas/llamadas a la API",
+      "bundlePreview": "Alga recopiló automáticamente contexto de solo lectura. Despliegue para revisar cada llamada."
     },
     "continuation": {
       "badge": "CONTINUAR",
@@ -154,7 +159,24 @@
     "bundleMore": "+{{remaining}} más"
   },
   "mention": {
-    "noResultsFound": "No se encontraron resultados"
+    "noResultsFound": "No se encontraron resultados",
+    "categories": {
+      "ticket": "Tickets",
+      "client": "Clientes",
+      "contact": "Contactos",
+      "project": "Proyectos",
+      "asset": "Activos",
+      "user": "Usuarios"
+    },
+    "searching": "Buscando...",
+    "types": {
+      "ticket": "Ticket",
+      "client": "Cliente",
+      "contact": "Contacto",
+      "project": "Proyecto",
+      "asset": "Activo",
+      "user": "Usuario"
+    }
   },
   "aiCredits": {
     "indicatorTooltip": "{{credits}} créditos de IA restantes",

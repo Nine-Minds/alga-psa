@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog'
 import { Button } from '@alga-psa/ui/components/Button'
+import { CreateButton } from '@alga-psa/ui/components/CreateButton'
 import { Input } from '@alga-psa/ui/components/Input'
 import { UnitOfMeasureInput, type UnitSelection } from '@alga-psa/ui/components/UnitOfMeasureInput'
 import { listTenantUnitsOfMeasure, registerTenantUnitOfMeasure } from '@alga-psa/billing/actions/unitOfMeasureActions'
@@ -13,10 +14,13 @@ import { Switch } from '@alga-psa/ui/components/Switch'
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert'
 import { createServiceWithPricing, type CreateServiceInput, createServiceTypeInline, updateServiceTypeInline, deleteServiceTypeInline } from '@alga-psa/billing/actions/serviceActions'
 import { getDefaultBillingSettings } from '@alga-psa/billing/actions/billingSettingsActions'
-import { CURRENCY_OPTIONS, getCurrencySymbol } from '@alga-psa/core'
-import { minorUnitsToRateText, rateTextToMinorUnits } from '@alga-psa/billing/lib/currency/rateInput'
+import { CURRENCY_OPTIONS } from '@alga-psa/core'
+import { rateTextToMinorUnits } from '@alga-psa/billing/lib/currency/rateInput'
 // Import getTaxRates and ITaxRate instead
 import { getTaxRates } from '@alga-psa/billing/actions/taxRateActions'; // Removed getActiveTaxRegions
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { getTenantTaxSettings } from '@alga-psa/billing/actions/taxSettingsActions';
 import {
   INHERIT_TAX_RATE_VALUE,
@@ -424,13 +428,12 @@ if (isActionMessageError(createdService)) {
     <>
       {/* Only render trigger button in uncontrolled mode */}
       {!isControlled && (
-        <Button
+        <CreateButton
           ref={setTriggerButton}
           id={triggerId}
           onClick={() => setInternalOpen(true)}
-        >
-          {t('quickAddService.actions.trigger', { defaultValue: 'Add service' })}
-        </Button>
+          label={t('quickAddService.actions.trigger', { defaultValue: 'New service' })}
+        />
       )}
       <Dialog
         isOpen={dialogOpen}
@@ -584,7 +587,7 @@ if (isActionMessageError(createdService)) {
                     )
                   </span>
                 </label>
-                <Button
+                <CreateButton
                   id="add-currency-btn"
                   type="button"
                   variant="outline"
@@ -599,9 +602,8 @@ if (isActionMessageError(createdService)) {
                     }
                   }}
                   disabled={!prices[0].currency_code || prices.length >= CURRENCY_OPTIONS.length}
-                >
-                  {t('quickAddService.actions.addCurrency', { defaultValue: '+ Add currency' })}
-                </Button>
+                  label={t('quickAddService.actions.addCurrency', { defaultValue: 'Add currency' })}
+                />
               </div>
 
               <div className="space-y-3">
@@ -625,46 +627,23 @@ if (isActionMessageError(createdService)) {
                         })}
                       />
                     </div>
-                    <div className="relative flex-1">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
-                        {getCurrencySymbol(price.currency_code)}
-                      </span>
-                      <Input
-                        id={`price-rate-${index}`}
-                        type="text"
-                        inputMode="decimal"
-                        value={priceInputs[index] ?? ''}
-                        onChange={(e) => {
-                          // Allow any input during editing - only filter non-numeric except decimal
-                          const value = e.target.value.replace(/[^0-9.]/g, '');
-                          const decimalCount = (value.match(/\./g) || []).length;
-                          if (decimalCount <= 1) {
-                            const newInputs = [...priceInputs];
-                            newInputs[index] = value;
-                            setPriceInputs(newInputs);
-                          }
-                        }}
-                        onBlur={() => {
-                          if (!price.currency_code) return;
-                          // Convert to the currency's minor units and update prices on blur
-                          const inputValue = priceInputs[index] ?? '';
-                          const minorUnits = rateTextToMinorUnits(inputValue, price.currency_code);
-                          const newPrices = [...prices];
-                          newPrices[index] = { ...newPrices[index], rate: minorUnits };
-                          setPrices(newPrices);
-                          // Format the display value
-                          const newInputs = [...priceInputs];
-                          newInputs[index] = inputValue.trim() !== ''
-                            ? minorUnitsToRateText(minorUnits, price.currency_code)
-                            : '';
-                          setPriceInputs(newInputs);
-                        }}
-                        placeholder={t('quickAddService.fields.pricing.placeholders.rate', {
-                          defaultValue: '0.00'
-                        })}
-                        className={`pl-10 ${hasAttemptedSubmit && index === 0 && (priceInputs[0] ?? '').trim() === '' ? 'border-red-500' : ''}`}
-                      />
-                    </div>
+                    <CurrencyInput
+                      id={`price-rate-${index}`}
+                      containerClassName="flex-1"
+                      className={hasAttemptedSubmit && index === 0 && (priceInputs[0] ?? '').trim() === '' ? 'border-red-500' : ''}
+                      currencyCode={price.currency_code}
+                      min={0}
+                      value={textToNumber(priceInputs[index])}
+                      onChange={(rate) => {
+                        const newInputs = [...priceInputs];
+                        newInputs[index] = numberToText(rate);
+                        setPriceInputs(newInputs);
+                        if (!price.currency_code) return;
+                        const newPrices = [...prices];
+                        newPrices[index] = { ...newPrices[index], rate: rateTextToMinorUnits(rate ?? 0, price.currency_code) };
+                        setPrices(newPrices);
+                      }}
+                    />
                     {prices.length > 1 && (
                       <Button
                         id={`remove-price-${index}`}
@@ -803,14 +782,11 @@ if (isActionMessageError(createdService)) {
                       defaultValue: 'Inventory count'
                     })}
                   </Label>
-                  <Input
+                  <NumericInput
                     id="inventoryCount"
-                    type="number"
-                    value={serviceData.inventory_count || 0}
-                    onChange={(e) => setServiceData({ ...serviceData, inventory_count: parseInt(e.target.value) })}
-                    placeholder={t('quickAddService.fields.inventoryCount.placeholder', {
-                      defaultValue: 'Inventory count'
-                    })}
+                    maxDecimals={0}
+                    value={serviceData.inventory_count || undefined}
+                    onChange={(count) => setServiceData({ ...serviceData, inventory_count: count ?? 0 })}
                   />
                 </div>
               </>
@@ -823,14 +799,11 @@ if (isActionMessageError(createdService)) {
                   <Label htmlFor="seatLimit" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
                     {t('quickAddService.fields.seatLimit.label', { defaultValue: 'Seat limit' })}
                   </Label>
-                  <Input
+                  <NumericInput
                     id="seatLimit"
-                    type="number"
-                    value={serviceData.seat_limit || 0}
-                    onChange={(e) => setServiceData({ ...serviceData, seat_limit: parseInt(e.target.value) })}
-                    placeholder={t('quickAddService.fields.seatLimit.placeholder', {
-                      defaultValue: 'Seat limit'
-                    })}
+                    maxDecimals={0}
+                    value={serviceData.seat_limit || undefined}
+                    onChange={(count) => setServiceData({ ...serviceData, seat_limit: count ?? 0 })}
                   />
                 </div>
                 <div>

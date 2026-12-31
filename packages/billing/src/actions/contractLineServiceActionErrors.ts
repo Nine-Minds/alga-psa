@@ -1,4 +1,8 @@
 import {
+  BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY,
+  isBundledServiceRateNotAllowedError,
+} from '@alga-psa/shared/billingClients/bundledServiceRateError';
+import {
   actionError,
   permissionError,
   getActionErrorMessageKey,
@@ -7,17 +11,27 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { FixedMemberRatePairError } from '@alga-psa/shared/billingClients/fixedMemberRate';
 import { TEMPLATE_RATE_TIERS_UNSUPPORTED } from '../lib/billing/contractLineMembership';
+import { FixedServiceBasisError } from '../lib/fixedServiceBasis';
 import { isRecurringUnitRevisionError } from '../lib/billing/recurringUnitRevisionError';
+import { fixedServiceBasisActionError } from './fixedServiceBasisActionError';
 
 export type ContractLineServiceActionError = ActionMessageError | ActionPermissionError;
 
 export function contractLineServiceActionErrorFrom(error: unknown): ContractLineServiceActionError | null {
+  if (isBundledServiceRateNotAllowedError(error)) {
+    return actionError(error.message, BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY, { service: error.serviceName });
+  }
+
   if (error instanceof Error && error.message.startsWith('Permission denied:')) {
     return permissionError(error.message, getActionErrorMessageKey(error));
   }
 
   if (isRecurringUnitRevisionError(error)) {
     return actionError(error.message);
+  }
+
+  if (error instanceof FixedServiceBasisError) {
+    return fixedServiceBasisActionError(error);
   }
 
   if (error instanceof Error) {

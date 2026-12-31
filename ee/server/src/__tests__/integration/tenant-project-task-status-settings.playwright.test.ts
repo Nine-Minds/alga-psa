@@ -517,7 +517,7 @@ test.describe('Tenant Task Status Library Management', () => {
       await page
         .locator(`input[name="conflict-${orderConflictStandardId}"][value="reorder"]`)
         .check();
-      await page.locator('#conflict-resolution-dialog input[type="number"]').first().fill('3');
+      await page.locator('#conflict-resolution-dialog input[inputmode="numeric"]').first().fill('3');
 
       // Apply resolutions
       await page.locator('#apply-resolutions-button').click();

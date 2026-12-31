@@ -125,7 +125,8 @@
     "teamsMeeting": "Reunión de Teams",
     "joinTeamsMeeting": "Unirse a la reunión de Teams",
     "downloadRecording": "Descargar grabación",
-    "viewTranscript": "Ver transcripción"
+    "viewTranscript": "Ver transcripción",
+    "approvedBy": "Aprobada: {{date}} por {{name}}"
   },
   "cancel": {
     "title": "Cancelar cita",
@@ -158,6 +159,8 @@
     "nextMonth": "Mes siguiente",
     "cellWithCount": "{{date}}, {{count}} citas",
     "moreAria": "Mostrar {{count}} más el {{date}}",
-    "requestOnDate": "Solicitar cita el {{date}}"
-  }
+    "requestOnDate": "Solicitar cita el {{date}}",
+    "eventAtTime": "{{name}} a las {{time}}"
+  },
+  "notAvailable": "N/D"
 }

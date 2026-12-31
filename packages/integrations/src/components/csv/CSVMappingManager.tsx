@@ -23,7 +23,6 @@ export function CSVMappingManager() {
       modules={modules}
       context={context}
       tabStyles={tabStyles}
-      defaultTabId="Clients"
       urlParamKey="mappingTab"
     />
   );

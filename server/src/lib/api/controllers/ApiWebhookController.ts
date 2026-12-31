@@ -34,9 +34,7 @@ import {
   ApiKeyServiceForApi 
 } from '../../services/apiKeyServiceForApi';
 import { findUserByIdForApi } from '@alga-psa/users/actions';
-import { 
-  runWithTenant 
-} from '../../db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import { 
   getConnection 
 } from '../../db/db';
@@ -214,7 +212,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'read');
 
@@ -259,7 +257,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'read');
 
@@ -288,7 +286,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'create');
 
@@ -326,7 +324,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'update');
 
@@ -362,7 +360,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'delete');
 
@@ -398,7 +396,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'test');
 
@@ -425,7 +423,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'test');
 
@@ -528,7 +526,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'read');
 
@@ -561,7 +559,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'read');
 
@@ -593,7 +591,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'read');
 
@@ -644,7 +642,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
 
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'retry');
 
@@ -677,7 +675,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
 
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'retry');
 
@@ -708,7 +706,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'read');
 
@@ -748,7 +746,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'read');
 
@@ -772,7 +770,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions - webhook templates require system settings permissions
           await this.checkPermission(apiRequest, 'system_settings');
 
@@ -804,7 +802,7 @@ export class ApiWebhookController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'read');
 
           const templateId = this.extractTemplateIdFromPath(apiRequest);
@@ -826,7 +824,7 @@ export class ApiWebhookController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'system_settings');
 
           const templateId = this.extractTemplateIdFromPath(apiRequest);
@@ -859,7 +857,7 @@ export class ApiWebhookController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'system_settings');
 
           const templateId = this.extractTemplateIdFromPath(apiRequest);
@@ -887,7 +885,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'create');
 
@@ -931,7 +929,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'analytics');
 
@@ -965,7 +963,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'analytics');
 
@@ -1000,7 +998,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'read');
 
@@ -1053,7 +1051,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'read');
 
@@ -1090,7 +1088,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'bulk_update');
 
@@ -1126,7 +1124,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'read');
 
@@ -1157,7 +1155,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'manage_subscriptions');
 
@@ -1195,7 +1193,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'test');
 
@@ -1248,7 +1246,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'test');
 
@@ -1300,7 +1298,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'test');
 
@@ -1362,7 +1360,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'test');
 
@@ -1427,7 +1425,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'verify');
 
@@ -1462,7 +1460,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'manage_security');
 
@@ -1501,7 +1499,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'read');
 
@@ -1533,7 +1531,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'export');
 
@@ -1610,7 +1608,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'read');
 
@@ -1634,7 +1632,7 @@ export class ApiWebhookController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'trigger');
 

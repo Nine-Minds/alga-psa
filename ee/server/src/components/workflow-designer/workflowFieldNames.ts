@@ -1,3 +1,5 @@
+import type { TFunction } from 'i18next';
+
 /**
  * Plain-language names for workflow fields that have no description in their schema, so every
  * field list reads the same way: "Client name (client_name)", "Client name (clientName)",
@@ -36,6 +38,34 @@ export const formatWorkflowFieldLabel = (description: string | undefined, path: 
 
 /** "ticket-priority" → "ticket priority": a record kind as words. */
 export const humanizeWorkflowRecordKind = (kind: string): string => kind.replace(/[-_]+/g, ' ').trim();
+
+/** A record kind in the reader's language; a kind without a label falls back to its words. */
+export const workflowRecordKindLabel = (kind: string, t: TFunction): string => {
+  const labels: Record<string, string> = {
+    asset: t('recordKinds.asset', { defaultValue: 'asset' }),
+    board: t('recordKinds.board', { defaultValue: 'board' }),
+    client: t('recordKinds.client', { defaultValue: 'client' }),
+    'client-location': t('recordKinds.clientLocation', { defaultValue: 'client location' }),
+    contact: t('recordKinds.contact', { defaultValue: 'contact' }),
+    contract: t('recordKinds.contract', { defaultValue: 'contract' }),
+    'email-sender': t('recordKinds.emailSender', { defaultValue: 'email sender' }),
+    opportunity: t('recordKinds.opportunity', { defaultValue: 'opportunity' }),
+    project: t('recordKinds.project', { defaultValue: 'project' }),
+    'project-phase': t('recordKinds.projectPhase', { defaultValue: 'project phase' }),
+    'project-task': t('recordKinds.projectTask', { defaultValue: 'project task' }),
+    'project-task-status': t('recordKinds.projectTaskStatus', { defaultValue: 'project task status' }),
+    role: t('recordKinds.role', { defaultValue: 'role' }),
+    ticket: t('recordKinds.ticket', { defaultValue: 'ticket' }),
+    'ticket-category': t('recordKinds.ticketCategory', { defaultValue: 'ticket category' }),
+    'ticket-category-any': t('recordKinds.ticketCategory', { defaultValue: 'ticket category' }),
+    'ticket-priority': t('recordKinds.ticketPriority', { defaultValue: 'ticket priority' }),
+    'ticket-status': t('recordKinds.ticketStatus', { defaultValue: 'ticket status' }),
+    'ticket-subcategory': t('recordKinds.ticketSubcategory', { defaultValue: 'ticket subcategory' }),
+    user: t('recordKinds.user', { defaultValue: 'user' }),
+    'user-or-team': t('recordKinds.userOrTeam', { defaultValue: 'user or team' }),
+  };
+  return labels[kind] ?? humanizeWorkflowRecordKind(kind);
+};
 
 /** Whether a word takes "an" (an opportunity, an asset) rather than "a". */
 export const takesAnArticle = (word: string): boolean => /^[aeiou]/i.test(word.trim());

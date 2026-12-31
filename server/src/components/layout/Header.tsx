@@ -6,6 +6,8 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   Activity,
   BookOpen,
+  Check,
+  Copy,
   ExternalLink,
   HelpCircle,
   Home,
@@ -30,6 +32,7 @@ import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
 import { NotificationBell } from '@alga-psa/notifications/components/NotificationBell';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { copyTextToClipboard } from '@alga-psa/ui/lib/clipboard';
 import { isLicensedUserType } from '@alga-psa/types';
 import {
   billingNavigationSections,
@@ -198,6 +201,8 @@ type HeaderTranslator = (key: string, options?: Record<string, unknown>) => stri
 
 export interface BreadcrumbTrailItem {
   name: string;
+  /** The number of the open record, before its name. */
+  number?: string;
   /**
    * Absent on the current page, on a page the user's product does not include, and on a crumb whose
    * page a later crumb names too.
@@ -317,8 +322,10 @@ export const getBreadcrumbTrailByPath = (
 ): BreadcrumbTrailItem[] => {
   const label = (item: MenuItem): string =>
     item.translationKey ? t(item.translationKey, { defaultValue: item.name }) : item.name;
+  const number = page.record && page.number ? { number: page.number } : null;
   const fallback = [{
     name: page.record || page.title || t('header.breadcrumb.dashboard', { defaultValue: 'Dashboard' }),
+    ...number,
   }];
 
   if (!path) {
@@ -358,7 +365,7 @@ export const getBreadcrumbTrailByPath = (
     const isNamedAgain = crumbs.slice(index + 1).some((later) => later.target && isSamePage(later.target, target));
     return { name, href: isOpenPage || isNamedAgain ? undefined : href };
   });
-  return [...trail, ...[pageName, tab].flatMap((name) => (name ? [{ name }] : []))];
+  return [...trail, ...(pageName ? [{ name: pageName, ...number }] : []), ...(tab ? [{ name: tab }] : [])];
 };
 
 export const getMenuItemNameByPath = (
@@ -369,21 +376,54 @@ export const getMenuItemNameByPath = (
   return trail[trail.length - 1].name;
 };
 
-const TenantBadge: React.FC<{
-  tenant?: string | null;
-  ariaLabel: string;
-}> = ({ tenant, ariaLabel }) => {
-  if (!tenant) {
-    return null;
-  }
+const TenantIdCopyBlock: React.FC<{ tenant: string }> = ({ tenant }) => {
+  const { t } = useTranslation('msp/core');
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+  }, []);
+
+  const handleCopy = async () => {
+    // Falls back to execCommand on plain-http origins, where navigator.clipboard is absent. The fallback
+    // textarea goes inside the open menu so Radix's focus trap does not pull focus away from it.
+    if (!(await copyTextToClipboard(tenant, containerRef.current))) return;
+    setCopied(true);
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => setCopied(false), 2000);
+  };
 
   return (
-    <span
-      className="inline-flex items-center rounded-full bg-slate-100 dark:bg-[rgb(var(--color-border-100))] px-3 py-1 text-xs font-medium text-slate-700 dark:text-[rgb(var(--color-text-600))] border border-slate-200 dark:border-[rgb(var(--color-border-200))]"
-      aria-label={ariaLabel}
-    >
-      {tenant}
-    </span>
+    <div ref={containerRef} className="px-3 py-2">
+      <p className="text-xs text-[rgb(var(--color-text-500))]">
+        {t('header.tenantId.label', { defaultValue: 'Tenant ID' })}
+      </p>
+      <div className="mt-1 flex items-start gap-2">
+        <span
+          className="min-w-0 flex-1 break-all font-mono text-xs select-all text-[rgb(var(--color-text-700))]"
+          title={tenant}
+        >
+          {tenant}
+        </span>
+        {/* A menu item so arrow keys reach it; preventDefault keeps the menu open for the Copied feedback. */}
+        <DropdownMenuItem
+          id="user-tenant-id-copy-button"
+          aria-label={t('header.tenantId.copyAriaLabel', { defaultValue: 'Copy tenant ID' })}
+          onSelect={(event) => {
+            event.preventDefault();
+            void handleCopy();
+          }}
+          className="shrink-0 gap-1 rounded border border-[rgb(var(--color-border-200))] px-1.5 py-0.5 text-xs text-[rgb(var(--color-text-600))] hover:bg-[rgb(var(--color-border-100))] focus:bg-[rgb(var(--color-border-100))] focus:ring-2 focus:ring-[rgb(var(--color-primary-500))]"
+        >
+          {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+          <span aria-live="polite">
+            {copied ? t('header.tenantId.copied', { defaultValue: 'Copied' }) : ''}
+          </span>
+        </DropdownMenuItem>
+      </div>
+    </div>
   );
 };
 
@@ -546,7 +586,7 @@ const ResourcesMenu: React.FC<{ t: HeaderTranslator; userEmail?: string }> = ({ 
             variant="ghost"
             size="icon"
             aria-label={t('header.resources.ariaLabel', { defaultValue: 'Resources and help' })}
-            className="h-9 w-9"
+            className="h-control w-control"
           >
             <HelpCircle className="h-5 w-5" />
           </Button>
@@ -639,7 +679,7 @@ const JobActivityIndicator: React.FC<{
           variant="ghost"
           size="icon"
           aria-label={t('header.jobs.ariaLabel', { defaultValue: 'View background job activity' })}
-          className="relative h-9 w-9"
+          className="relative h-control w-control"
         >
           <Activity className={`h-5 w-5 ${hasAttention ? 'text-amber-600' : 'text-gray-600'}`} />
           {(activeJobs > 0 || failedJobs > 0) && (
@@ -761,7 +801,7 @@ export default function Header({
     analytics.capture('ui.workflow_designer.quick_ask.opened', { source: 'header' });
     openQuickAsk();
   };
-  const { record, under, title, tab } = usePageCrumb();
+  const { record, number, under, title, tab } = usePageCrumb();
   const { productCode, surfaceKind, edition } = useProduct();
   const breadcrumbItems = useMemo(() => {
     const items: BreadcrumbItem[] = [{
@@ -776,18 +816,12 @@ export default function Header({
       { productCode, surfaceKind },
       [{ items: filterMenuItemsByEdition([item], edition) }],
     ).length > 0;
-    const trail = getBreadcrumbTrailByPath(pathname, t, isReachable, { record, under, title, tab }, searchParams);
-    return [...items, ...trail.map(({ name, href }) => ({ label: name, href }))];
-  }, [pathname, searchParams, t, record, under, title, tab, productCode, surfaceKind, edition, isOnPrem]);
-  const tenantBadgeAriaLabel = userData?.tenant
-    ? t('header.tenantBadge.ariaLabel', {
-        defaultValue: 'Active tenant {{tenant}}',
-        tenant: userData.tenant,
-      })
-    : '';
+    const trail = getBreadcrumbTrailByPath(pathname, t, isReachable, { record, number, under, title, tab }, searchParams);
+    return [...items, ...trail.map(({ name, number: recordNumber, href }) => ({ label: name, number: recordNumber, href }))];
+  }, [pathname, searchParams, t, record, number, under, title, tab, productCode, surfaceKind, edition, isOnPrem]);
 
   return (
-    <header className="flex flex-wrap items-center justify-between gap-y-2 border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-4 py-3 shadow-sm md:flex-nowrap">
+    <header className="flex flex-wrap items-center justify-between min-h-topbar gap-y-2 border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-4 py-1 shadow-sm md:flex-nowrap">
       {/* The trail fits the width it is given, so the row and not the trail's text sets that width. */}
       <div className="min-w-0 basis-full md:grow md:basis-80">
         <Breadcrumbs items={breadcrumbItems} />
@@ -796,7 +830,6 @@ export default function Header({
       <div className="flex max-w-full flex-wrap items-center gap-2 md:flex-nowrap md:gap-3">
         <PaymentFailedBanner />
         <TrialBanner />
-        <TenantBadge tenant={userData?.tenant} ariaLabel={tenantBadgeAriaLabel} />
         {showWorkflowQuickAsk ? (
           <button
             id="workflow-designer-ask-ai"
@@ -832,7 +865,7 @@ export default function Header({
               variant="ghost"
               size="icon"
               aria-label={t('header.openUserMenu')}
-              className="relative h-10 w-10 rounded-full"
+              className="relative h-control w-control rounded-full"
             >
               {userData?.user_type === 'client' ? (
                 <ContactAvatar
@@ -853,7 +886,7 @@ export default function Header({
             </Button>
           </DropdownMenuTrigger>
 
-          <DropdownMenuContent align="end" className="min-w-[220px]">
+          <DropdownMenuContent align="end" className="w-72">
             <div className="px-3 py-2">
               <p className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
                 {userData
@@ -864,6 +897,12 @@ export default function Header({
                 {t('header.quickAccess', { defaultValue: 'Quick access to profile & account.' })}
               </p>
             </div>
+            {userData?.tenant && (
+              <>
+                <DropdownMenuSeparator />
+                <TenantIdCopyBlock tenant={userData.tenant} />
+              </>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem
               id="user-profile-menu-item"

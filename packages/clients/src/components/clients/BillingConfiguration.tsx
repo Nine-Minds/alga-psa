@@ -13,6 +13,9 @@ import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
 import {
   getClientTaxRates,
   getClientBillingSetupBundle,
+  getInvoiceCopyRecipients,
+  saveInvoiceCopyRecipients,
+  type InvoiceCopyRecipientsState,
   type ClientBillingSetupBundle,
   type BillingSetupBundlePart,
   addClientTaxRate,
@@ -24,6 +27,8 @@ import {
   setClientTemplateAsync,
 } from '../../lib/billingHelpers';
 import BillingConfigForm from './BillingConfigForm';
+import { toCopyRecipientInputs } from './InvoiceCopyRecipientsField';
+import { loadInvoiceCopyGroups, type InvoiceCopyGroup } from './loadInvoiceCopyGroups';
 import ClientTaxRates from './ClientTaxRates';
 import ClientZeroDollarInvoiceSettings from './ClientZeroDollarInvoiceSettings';
 import ClientDefaultTimeEntryServiceSettings from './ClientDefaultTimeEntryServiceSettings';
@@ -153,6 +158,55 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [client.client_id, bundleState, bundle]);
 
+    const [copyRecipients, setCopyRecipients] = useState<InvoiceCopyRecipientsState | null>(null);
+    const [copyRecipientsChanged, setCopyRecipientsChanged] = useState(false);
+    const [copyGroups, setCopyGroups] = useState<InvoiceCopyGroup[]>([]);
+
+    React.useEffect(() => {
+        if (bundleState === 'loading') return;
+        let cancelled = false;
+        setCopyGroups([]);
+        const load = async () => {
+            try {
+                const loaded = part(bundle?.invoiceCopyRecipients)
+                    ?? await getInvoiceCopyRecipients({ clientId: client.client_id });
+                if (cancelled) return;
+                if (isReturnedActionError(loaded)) {
+                    // Without billing:read the list is left out, like the client's other billing fields.
+                    if (!isActionPermissionError(loaded)) handleError(loaded);
+                    return;
+                }
+                setCopyRecipients(loaded);
+                setCopyRecipientsChanged(false);
+                const groups = await loadInvoiceCopyGroups(client.client_id);
+                if (!cancelled) setCopyGroups(groups);
+            } catch (error) {
+                if (!cancelled) console.error('Failed to load invoice copy recipients:', error);
+            }
+        };
+        void load();
+        return () => {
+            cancelled = true;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [client.client_id, bundleState, bundle]);
+
+    /** Counts saved changes to the billing profiles: they decide what the billing schedule applies to. */
+    const [profilesVersion, setProfilesVersion] = useState(0);
+
+    // The default billing profile can hold the main recipient, and it is edited further down this screen.
+    // Only that answer is taken over: the list itself may have unsaved changes.
+    const refreshMainRecipient = async () => {
+        if (!copyRecipients) return;
+        try {
+            const latest = await getInvoiceCopyRecipients({ clientId: client.client_id });
+            if (isReturnedActionError(latest)) return;
+            setCopyRecipients((current) => current && { ...current, hasOtherMainRecipient: latest.hasOtherMainRecipient });
+        } catch (error) {
+            console.error('Failed to refresh the main invoice recipient:', error);
+        }
+    };
+
     const handleSelectChange = (name: string) => async (value: string) => {
         setBillingConfig(prev => ({ ...prev, [name]: value }));
     };
@@ -175,6 +229,20 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                 region_code,
                 default_currency_code,
             } = billingConfig;
+
+            // First, because the server can refuse it: nothing else is saved when it does.
+            if (copyRecipients && copyRecipientsChanged) {
+                const saved = await saveInvoiceCopyRecipients({
+                    clientId: client.client_id,
+                    recipients: toCopyRecipientInputs(copyRecipients.recipients),
+                });
+                if (isReturnedActionError(saved)) {
+                    setErrorMessage(getErrorMessage(saved));
+                    return;
+                }
+                setCopyRecipients({ ...copyRecipients, recipients: saved });
+                setCopyRecipientsChanged(false);
+            }
 
             await onSave({
                 payment_terms,
@@ -322,17 +390,29 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                             initialTemplates={part(bundle?.invoiceTemplates)}
                             initialDefaultTemplate={part(bundle?.defaultInvoiceTemplate)}
                             initialTaxRegions={part(bundle?.taxRegions)}
+                            copyRecipients={copyRecipients}
+                            copyGroups={copyGroups}
+                            onCopyRecipientsChange={(recipients) => {
+                                setCopyRecipients((current) => current && { ...current, recipients });
+                                setCopyRecipientsChanged(true);
+                            }}
                         />
 
                         <ClientBillingSchedule
                             clientId={client.client_id}
                             initialConfig={part(bundle?.billingCycleAnchor)}
+                            initialProfileCycles={part(bundle?.billingProfileCycles)}
+                            profilesVersion={profilesVersion}
                         />
 
                         <ClientBillingProfiles
                             clientId={client.client_id}
                             initialProfiles={part(bundle?.billingProfiles)}
                             initialAutopayByProfileId={part(bundle?.billingProfiles) ? bundle?.autopayByProfileId : undefined}
+                            onChanged={() => {
+                                setProfilesVersion((version) => version + 1);
+                                void refreshMainRecipient();
+                            }}
                         />
 
                         <ClientZeroDollarInvoiceSettings

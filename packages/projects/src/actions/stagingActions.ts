@@ -51,7 +51,9 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { assertProjectMutationAllowed, assertProjectReadAllowed } from '../lib/projectReadAuthorization';
+import { assertProjectMutationAllowed, readProjectRecord } from '../lib/projectReadAuthorization';
+import { projectFamilyRows } from '../lib/projectFamilyProjection';
+import { projectStagingBoxes, projectStagingLines } from '../lib/stagingProjection';
 
 /**
  * Project staging actions (alga-2026-0002683 C6, design D12). Thin wrappers over the inventory staging
@@ -63,6 +65,8 @@ import { assertProjectMutationAllowed, assertProjectReadAllowed } from '../lib/p
  *  - Any step that writes equipment custody for a client asset (add, pack, unpack, seal/reopen, install,
  *    release): additionally `asset:update` on each affected asset (C6 follow-up, D7). A refusal is typed
  *    and scoped to the line; in a multi-line install it fails only that line.
+ *
+ * Reads drop the project and task fields the caller's project read decision hides.
  *
  * A project the caller may not read answers like a missing one. Every id the caller passes (line, box)
  * is checked to belong to the project named in the call.
@@ -105,22 +109,23 @@ async function run<T>(work: () => Promise<T>): Promise<T | StagingActionError | 
   }
 }
 
+/** `redactedFields` is what the caller's read decision hides; it is empty for an update gate, which returns no project fields. */
 async function gate(
   user: IUserWithRoles,
   tenant: string,
   projectId: string,
   action: 'read' | 'update',
-): Promise<{ db: Knex } | StagingActionError> {
+): Promise<{ db: Knex; redactedFields: readonly string[] } | StagingActionError> {
   if (!(await hasPermission(user, 'project', action))) {
     return permissionError(action === 'read' ? READ_DENIED : UPDATE_DENIED, `projects:staging.errors.permission.${action}`);
   }
   const { knex: db } = await createTenantKnex();
   if (action === 'update') {
     await assertProjectMutationAllowed(db, tenant, user, projectId, 'update');
-  } else {
-    await assertProjectReadAllowed(db, tenant, user, projectId);
+    return { db, redactedFields: [] };
   }
-  return { db };
+  const { decision } = await readProjectRecord(db, tenant, user, projectId);
+  return { db, redactedFields: decision.redactedFields };
 }
 
 const isGateError = (value: unknown): value is StagingActionError =>
@@ -193,7 +198,13 @@ export const getProjectStaging = withAuth(async (
         custody_location_name: null,
         custody_bin: null,
       }));
-  return { lines, containers, canReadInventory, canUpdate, canReadAssets };
+  return {
+    lines: projectStagingLines(lines, g.redactedFields),
+    containers: projectStagingBoxes(containers, g.redactedFields),
+    canReadInventory,
+    canUpdate,
+    canReadAssets,
+  };
 }));
 
 export interface ReserveProjectStagingInput {
@@ -532,10 +543,10 @@ export const listProjectStagingTasks = withAuth(async (
   user,
   { tenant },
   projectId: string,
-): Promise<Array<{ task_id: string; task_name: string; phase_name: string }> | StagingActionError | StockConflictResult> => run(async () => {
+): Promise<Array<{ task_id: string; task_name?: string; phase_name?: string }> | StagingActionError | StockConflictResult> => run(async () => {
   const g = await gate(user, tenant, projectId, 'read');
   if (isGateError(g)) return g;
-  return g.db('project_tasks as t')
+  const tasks = await g.db('project_tasks as t')
     .join('project_phases as ph', function () {
       this.on('ph.phase_id', '=', 't.phase_id').andOn('ph.tenant', '=', 't.tenant');
     })
@@ -544,6 +555,7 @@ export const listProjectStagingTasks = withAuth(async (
     .orderBy('ph.order_number', 'asc')
     .orderBy('t.wbs_code', 'asc')
     .limit(1000);
+  return projectFamilyRows('task', tasks, g.redactedFields);
 }));
 
 /** Active stock locations, for where a box physically is. Informational only: staging moves no stock. */

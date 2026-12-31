@@ -72,7 +72,9 @@ export const UsageLegacyTransitionDialog: React.FC<UsageLegacyTransitionDialogPr
         void getNextContractServiceBoundary(contractLineId).then(result => {
           if (typeof result === 'string') setEffectiveBoundary(result);
           else if (result) setError(getErrorMessage(result));
-        }).catch(err => setError(err instanceof Error ? err.message : 'Could not load the effective boundary.'))
+        }).catch(err => setError(err instanceof Error ? err.message : t('contractOverview.legacyTransition.errors.boundaryLoadFailed', {
+          defaultValue: 'Could not load the effective boundary.',
+        })))
           .finally(() => setBoundaryLoading(false));
       }
     }
@@ -196,7 +198,7 @@ export const UsageLegacyTransitionDialog: React.FC<UsageLegacyTransitionDialogPr
             <p>
               {t('contractOverview.legacyTransition.recurringSeats.manualHandoff', {
                 defaultValue:
-                  'Go to Contract lines → Create custom, choose Fixed, add this service, and select “Recurring seats/units”. Review the quantity, unit rate and billing schedule before saving. This creates a separate recurring commitment; it does not convert or close this Usage service. Coordinate its start with the end of usage billing and review outstanding usage before enabling both for the same period.',
+                  'Go to Contract lines → Add custom line, choose Fixed, add this service, and select “Recurring seats/units”. Review the quantity, unit rate and billing schedule before saving. This creates a separate recurring commitment; it does not convert or close this Usage service. Coordinate its start with the end of usage billing and review outstanding usage before enabling both for the same period.',
               })}
             </p>
           </div>

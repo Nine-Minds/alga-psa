@@ -91,7 +91,9 @@
       "views": {
         "month": "Month",
         "week": "Week",
-        "day": "Day"
+        "day": "Day",
+        "agenda": "Agenda",
+        "work_week": "Work week"
       }
     },
     "event": {
@@ -143,7 +145,8 @@
       "title": "Busy",
       "close": "Close",
       "timeRange": "{{start}} – {{end}}"
-    }
+    },
+    "loadMore": "Load more schedules"
   },
   "weeklyEvent": {
     "actions": {
@@ -173,14 +176,14 @@
       "teamsMeetingGenerated": "Microsoft Teams meeting created"
     },
     "filters": {
-      "statusLabel": "Filter by status",
       "statusOptions": {
         "all": "All",
         "pending": "Pending",
         "approved": "Approved",
         "declined": "Declined",
         "cancelled": "Cancelled"
-      }
+      },
+      "status": "Status"
     },
     "fallbacks": {
       "invalidDateTime": "Invalid date/time"
@@ -369,8 +372,7 @@
           "placeholder": "Leave empty to use service default"
         },
         "bufferAfter": {
-          "label": "Buffer time between appointments (minutes)",
-          "placeholder": "15"
+          "label": "Buffer time between appointments (minutes)"
         },
         "defaultApprover": {
           "label": "Approvers",
@@ -418,7 +420,8 @@
         "saveSuccess": "User hours saved",
         "saveError": "Failed to save user hours",
         "deleteSuccess": "User availability deleted",
-        "deleteError": "Failed to delete user availability"
+        "deleteError": "Failed to delete user availability",
+        "loadError": "Failed to load user hours"
       },
       "deleteDialog": {
         "title": "Delete user availability",

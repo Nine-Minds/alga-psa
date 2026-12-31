@@ -30,7 +30,8 @@
     "expiration": "Expiration",
     "source": "Source",
     "actions": "Actions",
-    "validFrom": "Valid from {{date}}"
+    "validFrom": "Valid from {{date}}",
+    "remainingOfTotal": "{{remaining}} / {{total}} hrs"
   },
   "status": {
     "pending": "Pending",
@@ -44,7 +45,6 @@
   "sell": {
     "expirationLabel": "Expiration (optional)",
     "hoursLabel": "Hours",
-    "hoursPlaceholder": "e.g. 10",
     "hoursRequired": "Enter the number of hours.",
     "invoiceError": "Could not create the block purchase invoice.",
     "noServices": "No services available",
@@ -131,7 +131,8 @@
     "unknownUser": "System",
     "sourceContract": "Contract: {{contract}}",
     "remainingValue": "Value of remaining hours: {{value}}",
-    "validFrom": "Valid from {{date}}"
+    "validFrom": "Valid from {{date}}",
+    "hours": "{{hours}} hrs"
   },
   "expire": {
     "error": "Could not expire the hour block.",

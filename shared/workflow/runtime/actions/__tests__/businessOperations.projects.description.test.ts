@@ -15,6 +15,18 @@ function query(table: string): any {
 }
 vi.mock('../../../../lib/taskDescriptionUploadSession', () => ({ associateCopiedTaskDescriptionImages: (...args: any[]) => state.share(...args) }));
 vi.mock('@alga-psa/db', () => ({ tenantDb: () => ({ table: query, tenantJoin: (_query: any) => _query }) }));
+vi.mock('../../../../lib/projects/projectTaskWriteCore', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../../lib/projects/projectTaskWriteCore')>()),
+  createProjectTask: async (_trx: unknown, _tenant: string, _actor: unknown, { data }: any) => {
+    const task = { ...data, task_id: '0a6c1f5e-7a53-4d0f-9b1d-6d2f1c1c7a11', created_at: new Date() };
+    state.inserts(task);
+    return task;
+  },
+  updateProjectTask: async (_trx: unknown, _tenant: string, _actor: unknown, { patch }: any) => {
+    state.updates(patch);
+    Object.assign(state.task, patch);
+  },
+}));
 vi.mock('@alga-psa/authorization/kernel', () => ({
   BuiltinAuthorizationKernelProvider: class {}, BundleAuthorizationKernelProvider: class {}, RequestLocalAuthorizationCache: class {},
   createAuthorizationKernel: () => ({ authorizeResource: async () => ({ allowed: true }) }),
@@ -26,6 +38,7 @@ vi.mock('../businessOperations/shared', async () => {
   return {
     uuidSchema: z.string().uuid(), isoDateTimeSchema: z.string(), actionProvidedKey: () => 'key',
     withTenantTransaction: (_ctx: unknown, fn: any) => fn({ tenantId: 'tenant', actorUserId: 'actor', trx: query }),
+    workflowProvenance: () => ({ workflowRunId: 'run', workflowLineage: ['workflow'] }),
     requirePermission: async () => {}, writeRunAudit: (...args: any[]) => state.audit(...args),
     throwActionError: (_ctx: unknown, error: unknown) => { throw error; },
     rethrowAsStandardError: (_ctx: unknown, error: unknown) => { throw error; },

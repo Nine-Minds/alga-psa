@@ -91,7 +91,9 @@
       "views": {
         "month": "Mês",
         "week": "Semana",
-        "day": "Dia"
+        "day": "Dia",
+        "agenda": "Agenda",
+        "work_week": "Semana de trabalho"
       }
     },
     "event": {
@@ -143,7 +145,8 @@
       "title": "Ocupado",
       "close": "Fechar",
       "timeRange": "{{start}} – {{end}}"
-    }
+    },
+    "loadMore": "Carregar mais compromissos"
   },
   "weeklyEvent": {
     "actions": {
@@ -173,14 +176,14 @@
       "teamsMeetingGenerated": "Reunião do Microsoft Teams criada"
     },
     "filters": {
-      "statusLabel": "Filtrar por status",
       "statusOptions": {
         "all": "Todos",
         "pending": "Pendente",
         "approved": "Aprovado",
         "declined": "Recusado",
         "cancelled": "Cancelado"
-      }
+      },
+      "status": "Status"
     },
     "fallbacks": {
       "invalidDateTime": "Data/hora inválida"
@@ -369,8 +372,7 @@
           "placeholder": "Deixe em branco para usar o serviço padrão"
         },
         "bufferAfter": {
-          "label": "Tempo de buffer entre compromissos (minutos)",
-          "placeholder": "15"
+          "label": "Tempo de buffer entre compromissos (minutos)"
         },
         "defaultApprover": {
           "label": "Aprovadores",
@@ -418,7 +420,8 @@
         "saveSuccess": "Horas do usuário economizadas",
         "saveError": "Falha ao salvar horas do usuário",
         "deleteSuccess": "Disponibilidade do usuário excluída",
-        "deleteError": "Falha ao excluir a disponibilidade do usuário"
+        "deleteError": "Falha ao excluir a disponibilidade do usuário",
+        "loadError": "Falha ao carregar as horas do usuário"
       },
       "deleteDialog": {
         "title": "Excluir disponibilidade do usuário",

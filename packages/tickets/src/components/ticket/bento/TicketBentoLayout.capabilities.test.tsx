@@ -3,6 +3,8 @@
 /// <reference types="@testing-library/jest-dom/vitest" />
 
 import React from 'react';
+import { FeatureFlagBootstrapProvider } from '@alga-psa/ui/capability/bootstrapContext';
+import { listTicketConversations, getTicketConversation, getTicketConversationAttention } from '../../../actions/ticketConversationActions';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { TicketBentoLayout, type TicketBentoLayoutProps } from './TicketBentoLayout';
@@ -78,6 +80,7 @@ vi.mock('@alga-psa/ui/context', () => ({
 
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: String }),
   useTranslation: () => ({
     t: (_key: string, fallback?: string) => (typeof fallback === 'string' ? fallback : _key),
   }),
@@ -93,7 +96,7 @@ vi.mock('@alga-psa/ui/components/bento/BentoTile', () => ({
 }));
 
 vi.mock('./BentoHero', () => ({ BentoHero: () => <div data-testid="bento-hero" /> }));
-vi.mock('./BentoTimelineTile', () => ({ BentoTimelineTile: () => <div data-testid="bento-timeline" /> }));
+vi.mock('./BentoTimelineTile', () => ({ BentoTimelineTile: () => <div data-testid="bento-timeline"><input aria-label="Grid draft" defaultValue="" /></div> }));
 vi.mock('./SlaClocksTile', () => ({ SlaClocksTile: () => <div data-testid="sla-clocks" /> }));
 vi.mock('./dataTiles', () => ({
   ScheduledWorkTile: (props: { onSchedule?: () => void }) => <div data-testid="s-scheduling" data-can-schedule={String(Boolean(props.onSchedule))} />,
@@ -167,6 +170,14 @@ function baseProps(overrides: Partial<TicketBentoLayoutProps> = {}): TicketBento
   } as TicketBentoLayoutProps;
 }
 
+
+vi.mock('../../../actions/ticketConversationActions', () => ({
+  createTicketConversation: vi.fn(),
+  getTicketConversation: vi.fn(),
+  getTicketConversationCreationAudiences: vi.fn(),
+  listTicketConversations: vi.fn(),
+  getTicketConversationAttention: vi.fn(),
+}));
 
 const SECTIONS: Array<[TicketCapabilityKey, string]> = [
   ['checklist', 's-checklist'],
@@ -311,4 +322,44 @@ describe('contact:create seed from the page bootstrap', () => {
     expect(screen.queryByTestId('picker-add-new')).toBeNull();
     expect(checkCurrentUserPermissionsMock).not.toHaveBeenCalled();
   });
+});
+
+it('Grid shows attention, records navigation and keeps the native composer mounted', async () => {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 700 } as DOMRect);
+  const ticketId = baseProps().ticket.ticket_id ?? 'ticket-1';
+  const row = {
+    conversationId: 'conversation-1', name: 'Escalation', audience: 'organization_private',
+    kind: 'internal', ownerType: 'ticket', ownerId: ticketId, tenant: 'tenant-1',
+    status: 'open', revision: 1, attentionVersion: 0, createdBy: 'user-1',
+    createdAt: '2026-12-24T12:00:00.000Z', updatedAt: '2026-12-24T12:00:00.000Z',
+    kindRegistered: true, canPost: true,
+  } as const;
+  vi.mocked(listTicketConversations).mockResolvedValue([row]);
+  vi.mocked(getTicketConversation).mockResolvedValue({ conversation: row, messages: [] });
+  vi.mocked(getTicketConversationAttention).mockResolvedValue([{
+    conversationId: row.conversationId, unreadCount: 2, hasDraft: true, status: 'done', follow: 'on', readPosition: 0,
+  }]);
+  const url = window.location.href;
+  const historyLength = window.history.length;
+  render(
+    <FeatureFlagBootstrapProvider initialFeatureFlags={{ 'capability:ticket-conversations': true }}>
+      <TicketDataSourceProvider dataSource={nativeTicketDataSource}>
+        <TicketBentoLayout {...baseProps()} />
+      </TicketDataSourceProvider>
+    </FeatureFlagBootstrapProvider>,
+  );
+  const composer = screen.getByRole('textbox', { name: 'Grid draft' });
+  fireEvent.change(composer, { target: { value: 'Unsent native draft' } });
+  fireEvent.click(await screen.findByRole('button', { name: /navigator.choice.*navigator.unread.*navigator.draft.*navigator.done/ }));
+  expect(await screen.findByRole('heading', { name: 'Escalation' })).toBeVisible();
+  expect(new URL(window.location.href).searchParams.get('conversation')).toBe(row.conversationId);
+  expect(await screen.findByRole('button', { name: 'navigator.unfollow' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'navigator.reopen' })).toBeVisible();
+  expect(composer).not.toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'navigator.ticket' }));
+  expect(screen.getByRole('textbox', { name: 'Grid draft' })).toBe(composer);
+  expect(composer).toHaveValue('Unsent native draft');
+  expect(window.location.href).toBe(url);
+  expect(window.history.length).toBe(historyLength + 2);
+  expect(listTicketConversations).toHaveBeenCalledWith(ticketId);
 });

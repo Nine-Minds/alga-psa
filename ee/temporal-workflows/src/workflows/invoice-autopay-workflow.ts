@@ -5,7 +5,7 @@ export interface InvoiceAutopayAttempt { attemptId: string; scheduledFor: string
 export type AutopayOutcome =
   | { status: 'succeeded' | 'requires_action' }
   | { status: 'cancelled'; reason: 'invoice_settled' | 'no_balance' | 'no_chargeable_method' | 'not_direct_owner' }
-  | { status: 'processing'; processingStartedAt?: string }
+  | { status: 'processing'; processingStartedAt?: string; durablePending?: boolean }
   | { status: 'failed'; retryAt: string | null; hard: boolean };
 export type EnrollmentEvaluation = { status: 'enabled'; paymentMethodId: string } | { status: 'disabled' | 'none' | 'unchanged' | 'changed'; paymentMethodId?: string };
 
@@ -19,7 +19,7 @@ const activities = proxyActivities<{
   executeAutopayAttempt(input: InvoiceAutopayInput & { attemptId: string }): Promise<AutopayOutcome>;
   reconcileAutopayAttempt(input: InvoiceAutopayInput & { attemptId: string; noIntentFound?: boolean }): Promise<AutopayOutcome | { status: 'unresolved' }>;
   evaluateEnrollmentForInvoice(input: InvoiceAutopayInput & { attemptId: string }): Promise<EnrollmentEvaluation>;
-  createRetryAttempt(input: InvoiceAutopayInput & { previousAttemptId: string; retryAt: string }): Promise<InvoiceAutopayAttempt>;
+  createRetryAttempt(input: InvoiceAutopayInput & { previousAttemptId: string; retryAt: string }): Promise<InvoiceAutopayAttempt | { status: 'skip' }>;
   finishAutopayWithFallback(input: InvoiceAutopayInput & { attemptId?: string; reason: string }): Promise<void>;
   cancelAutopayAttempt(input: InvoiceAutopayInput & { attemptId: string }): Promise<void>;
   listAutopayReconcileWork(): Promise<Array<{ tenantId: string; invoiceId: string }>>;
@@ -71,6 +71,7 @@ export async function invoiceAutopayWorkflow(input: InvoiceAutopayInput): Promis
         }
         if (enrollment.status === 'changed') {
           const next = await activities.createRetryAttempt({ ...input, previousAttemptId: attempt.attemptId, retryAt: new Date().toISOString() });
+          if ('status' in next) return;
           attempt = next;
           continue;
         }
@@ -115,11 +116,15 @@ export async function invoiceAutopayWorkflow(input: InvoiceAutopayInput): Promis
       }
       if (outcome.status === 'processing') {
         const marked = await activities.reconcileAutopayAttempt({ ...input, attemptId: attempt.attemptId, noIntentFound: true });
+        // The hourly activity reconciles submitted ACH independently of this
+        // workflow's history and reuse policy, including successful completions.
+        if (marked.status === 'processing' && marked.durablePending) return;
         outcome = marked.status === 'unresolved' ? { status: 'failed', retryAt: null, hard: false } : marked;
       }
     }
       if (outcome.status === 'failed' && outcome.retryAt) {
       const next = await activities.createRetryAttempt({ ...input, previousAttemptId: attempt.attemptId, retryAt: outcome.retryAt });
+      if ('status' in next) return;
       attempt = next;
       continue;
     }

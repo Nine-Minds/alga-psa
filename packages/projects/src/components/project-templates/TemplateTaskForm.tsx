@@ -13,8 +13,10 @@ import { searchUsersForMentions } from '@alga-psa/user-composition/actions';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import UserAndTeamPicker from '@alga-psa/ui/components/UserAndTeamPicker';
@@ -75,6 +77,9 @@ interface LocalDependency {
   dependencyType: DependencyType;
   isNew: boolean;
 }
+
+/** The form keeps its numbers as text, so blank and 0 stay apart. */
+const numberFromText = (text: string): number | undefined => (text === '' ? undefined : Number(text));
 
 interface TemplateTaskFormProps {
   open: boolean;
@@ -817,14 +822,12 @@ export function TemplateTaskForm({
                 <Label htmlFor="estimated-hours" className="block text-sm font-medium text-gray-700 mb-1">
                   {t('templates.taskForm.estimatedHoursLabel', 'Estimated hours')}
                 </Label>
-                <Input
+                <NumericInput
                   id="estimated-hours"
-                  type="number"
-                  step="0.5"
-                  min="0"
-                  value={estimatedHours}
-                  onChange={(e) => setEstimatedHours(e.target.value)}
-                  placeholder="0"
+                  step={0.5}
+                  min={0}
+                  value={numberFromText(estimatedHours)}
+                  onChange={(value) => setEstimatedHours(value?.toString() ?? '')}
                   disabled={isSubmitting}
                 />
               </div>
@@ -834,12 +837,12 @@ export function TemplateTaskForm({
                 <Label htmlFor="start-offset-days" className="block text-sm font-medium text-gray-700 mb-1">
                   {t('templates.taskForm.startOffsetLabel', 'Start offset (days)')}
                 </Label>
-                <Input
+                <NumericInput
                   id="start-offset-days"
-                  type="number"
-                  min="0"
-                  value={startOffsetDays}
-                  onChange={(e) => setStartOffsetDays(e.target.value)}
+                  maxDecimals={0}
+                  min={0}
+                  value={numberFromText(startOffsetDays)}
+                  onChange={(value) => setStartOffsetDays(formatStartOffsetDays(value))}
                   placeholder={t('templates.taskForm.startOffsetPlaceholder', 'No start date')}
                   disabled={isSubmitting}
                 />
@@ -850,13 +853,12 @@ export function TemplateTaskForm({
                 <Label htmlFor="duration-days" className="block text-sm font-medium text-gray-700 mb-1">
                   {t('templates.taskForm.durationLabel', 'Duration (days)')}
                 </Label>
-                <Input
+                <NumericInput
                   id="duration-days"
-                  type="number"
-                  min="0"
-                  value={durationDays}
-                  onChange={(e) => setDurationDays(e.target.value)}
-                  placeholder="0"
+                  maxDecimals={0}
+                  min={0}
+                  value={numberFromText(durationDays)}
+                  onChange={(value) => setDurationDays(value?.toString() ?? '')}
                   disabled={isSubmitting}
                 />
               </div>
@@ -1009,18 +1011,17 @@ export function TemplateTaskForm({
               <div className="flex items-center gap-2 mb-2">
                 <ListChecks className="h-5 w-5 text-gray-500" />
                 <h3 className="font-semibold">{t('templates.taskForm.checklist', 'Checklist')}</h3>
-                <Button
+                <CreateButton
                   id="add-checklist-item-header"
-                  type="button"
                   variant="soft"
                   size="sm"
+                  collapse="always"
                   onClick={() => {
                     const newId = addChecklistItem();
                     setEditingChecklistItemId(newId);
                   }}
-                >
-                  <Plus className="h-4 w-4" />
-                </Button>
+                  label={t('taskForm.addChecklistItem', 'Add checklist item')}
+                />
               </div>
 
               <div className="flex flex-col space-y-2">
@@ -1204,7 +1205,7 @@ export function TemplateTaskForm({
                             <span className="text-sm font-medium">{dep.relatedTaskName}</span>
                             {dep.isNew && (
                               <Badge variant="success" size="sm">
-                                New
+                                {t('templates.taskForm.newDependency', 'New')}
                               </Badge>
                             )}
                           </div>
@@ -1248,16 +1249,15 @@ export function TemplateTaskForm({
                       className="flex-1"
                       placeholder={t('templates.taskForm.selectTaskPlaceholder', 'Select task...')}
                     />
-                    <Button
+                    <CreateButton
                       id="add-dependency"
-                      type="button"
                       variant="soft"
                       size="sm"
+                      collapse="always"
                       onClick={addDependency}
                       disabled={!newDependencyTask}
-                    >
-                      <Plus className="h-4 w-4" />
-                    </Button>
+                      label={t('taskDependencies.add', 'Add dependency')}
+                    />
                   </div>
                 )}
 

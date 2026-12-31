@@ -4,6 +4,9 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -241,14 +244,12 @@ export default function ScheduleEntryDialog({
               <Label htmlFor="billing-entry-amount">
                 {t('billing.entry.amount', 'Amount ({{currency}})', { currency: resolvedCurrency })}
               </Label>
-              <Input
+              <CurrencyInput
                 id="billing-entry-amount"
-                type="number"
-                min="0"
-                step="0.01"
-                value={amountText}
-                onChange={(e) => setAmountText(e.target.value)}
-                placeholder="0.00"
+                currencyCode={resolvedCurrency}
+                min={0}
+                value={textToNumber(amountText)}
+                onChange={(amount) => setAmountText(numberToText(amount))}
               />
               {!isEdit && Number(amountText) > 0 && (
                 <div className="mt-3 rounded-md border border-[rgb(var(--color-border-200))] p-3">
@@ -273,15 +274,13 @@ export default function ScheduleEntryDialog({
           ) : (
             <div>
               <Label htmlFor="billing-entry-percentage">{t('billing.entry.percentage', 'Percentage')}</Label>
-              <Input
+              <NumericInput
                 id="billing-entry-percentage"
-                type="number"
-                min="0.1"
-                max="100"
-                step="0.1"
-                value={percentageText}
-                onChange={(e) => setPercentageText(e.target.value)}
-                placeholder="0"
+                maxDecimals={4}
+                min={0}
+                max={100}
+                value={textToNumber(percentageText)}
+                onChange={(value) => setPercentageText(numberToText(value))}
               />
             </div>
           )}

@@ -20,7 +20,7 @@ export default function FormCardsSkeleton({ id, label, sections = 2, fields = 3 
   return (
     <div id={id} role="status" aria-label={label} className="space-y-6 p-6">
       <div className="space-y-3">
-        <Skeleton className="h-10 w-40" />
+        <Skeleton className="h-control w-40" />
         <Skeleton className="h-8 w-72" />
       </div>
       {Array.from({ length: sections }).map((_, section) => (
@@ -30,7 +30,7 @@ export default function FormCardsSkeleton({ id, label, sections = 2, fields = 3 
             {Array.from({ length: fields }).map((_, field) => (
               <div key={`field-${field}`} className="space-y-2">
                 <Skeleton className="h-4 w-28" />
-                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-control w-full" />
               </div>
             ))}
           </CardContent>

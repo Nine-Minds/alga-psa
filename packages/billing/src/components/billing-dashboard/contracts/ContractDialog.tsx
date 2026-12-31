@@ -5,6 +5,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Label } from '@alga-psa/ui/components/Label';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -22,14 +25,13 @@ import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { BillingProfilePicker } from '@alga-psa/ui/components/BillingProfilePicker';
 import { getClientBillingProfilesForBilling } from '@alga-psa/billing/actions/billingProfileActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { useQuickAddClient } from '@alga-psa/ui/context';
 import {
   getErrorMessage,
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { useBillingClient } from '../../../hooks/useBillingClient';
+import { billsOnProfileCycle, lineBillingCycleOf, useBillingClient } from '../../../hooks/useBillingClient';
 import { ContractLinePresetPicker } from './ContractLinePresetPicker';
 import { useContractLinePresetSelection } from './useContractLinePresetSelection';
 import {
@@ -64,7 +66,6 @@ export function ContractDialog({
   initialClientId,
 }: ContractDialogProps) {
   const { t } = useTranslation('msp/contracts');
-  const { symbol } = useCurrencyFormat();
   const { renderQuickAddClient } = useQuickAddClient();
   const renewalModeOptions = [
     { value: 'manual', label: t('renewal.modes.manual', { defaultValue: 'Manual renewal' }) },
@@ -98,9 +99,11 @@ export function ContractDialog({
   const [renewalTermMonths, setRenewalTermMonths] = useState<string>('');
   const [poRequired, setPoRequired] = useState<boolean>(false);
   const [poNumber, setPoNumber] = useState<string>('');
-  const [poAmountInput, setPoAmountInput] = useState<string>('');
   const [poAmount, setPoAmount] = useState<number | undefined>(undefined);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
+  // Why a complete form was not saved; shown without the "required fields" heading.
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   // One save per click: the second submit of a double-click used to create a
   // second contract. The ref holds within a single tick, before React re-renders
@@ -113,11 +116,11 @@ export function ContractDialog({
 
   // The selected client (currency source), looked up by id; the picker searches the server.
   const { client: selectedClient, isLoading: isLoadingSelectedClient, prime: primeSelectedClient } =
-    useBillingClient(clientId || null);
+    useBillingClient(clientId || null, billingProfileId);
   // What the engine will bill these lines on. A subject without `billing:read`
   // gets the client row with its billing columns stripped, so this can be null
   // even for a client that has a cycle (see the PR body's known gaps).
-  const clientBillingCycle = selectedClient?.billing_cycle ?? null;
+  const clientBillingCycle = lineBillingCycleOf(selectedClient);
 
   // Contract line preset selection, rate editing and overrides (shared with
   // AddContractLinesDialog).
@@ -170,9 +173,15 @@ export function ContractDialog({
     }
   }, [editingContract]);
 
+  // The reason sits at the top of a form that scrolls; presets are at the bottom.
+  useEffect(() => {
+    if (saveError) formRef.current?.scrollIntoView?.({ block: 'start' });
+  }, [saveError]);
+
   const clearErrorIfSubmitted = () => {
     if (hasAttemptedSubmit) {
       setValidationErrors([]);
+      setSaveError(null);
     }
   };
 
@@ -232,6 +241,7 @@ export function ContractDialog({
       }
     }
 
+    setSaveError(null);
     if (errors.length > 0) {
       setValidationErrors(errors);
       return;
@@ -279,7 +289,7 @@ export function ContractDialog({
         save_as_active: saveAsActive,
       });
       if (isReturnedActionError(saved)) {
-        setValidationErrors([getErrorMessage(saved)]);
+        setSaveError(getErrorMessage(saved));
         return;
       }
 
@@ -294,7 +304,7 @@ export function ContractDialog({
       const errorMessage = error instanceof Error
         ? error.message
         : t('contractDialog.validation.failedToSave', { defaultValue: 'Failed to save contract' });
-      setValidationErrors([errorMessage]);
+      setSaveError(errorMessage);
     } finally {
       savingRef.current = false;
       setIsSaving(false);
@@ -315,11 +325,11 @@ export function ContractDialog({
     setRenewalTermMonths('');
     setPoRequired(false);
     setPoNumber('');
-    setPoAmountInput('');
     setPoAmount(undefined);
     resetPresetSelection();
     setHasAttemptedSubmit(false);
     setValidationErrors([]);
+    setSaveError(null);
   };
 
   const handleClose = () => {
@@ -402,7 +412,7 @@ export function ContractDialog({
         )}
       >
         <DialogContent>
-          <form id="contract-dialog-form" onSubmit={handleSubmit} className="space-y-4" noValidate>
+          <form ref={formRef} id="contract-dialog-form" onSubmit={handleSubmit} className="space-y-4" noValidate>
             {hasAttemptedSubmit && validationErrors.length > 0 && (
               <Alert variant="destructive" className="mb-4">
                 <AlertDescription>
@@ -417,6 +427,11 @@ export function ContractDialog({
                     ))}
                   </ul>
                 </AlertDescription>
+              </Alert>
+            )}
+            {saveError && (
+              <Alert variant="destructive" className="mb-4">
+                <AlertDescription>{saveError}</AlertDescription>
               </Alert>
             )}
 
@@ -502,6 +517,7 @@ export function ContractDialog({
               <div>
                 <ClientCadenceFrequencyNotice
                   clientBillingCycle={clientBillingCycle ?? null}
+                  fromBillingProfile={billsOnProfileCycle(selectedClient)}
                   // Quick add has no cadence control of its own, so the pointer
                   // names the screen that does rather than a control that is not here.
                   pointerTarget="contract-wizard"
@@ -527,7 +543,7 @@ export function ContractDialog({
               </Label>
               {clientId ? (
                 <>
-                  <div className="flex items-center h-10 px-3 bg-muted border rounded-md text-sm">
+                  <div className="flex items-center h-control px-3 bg-muted border rounded-md text-sm">
                     {(() => {
                       const currencyCode = resolvedContractCurrency;
                       const currencyOption = CURRENCY_OPTIONS.find(c => c.value === currencyCode);
@@ -541,7 +557,7 @@ export function ContractDialog({
                   </p>
                 </>
               ) : (
-                <div className="flex items-center h-10 px-3 bg-muted border border-border rounded-md text-sm text-muted-foreground">
+                <div className="flex items-center h-control px-3 bg-muted border border-border rounded-md text-sm text-muted-foreground">
                   {t('contractDialog.form.selectClientFirst', { defaultValue: 'Select a client first' })}
                 </div>
               )}
@@ -636,16 +652,12 @@ export function ContractDialog({
                   <Label htmlFor="quick-add-notice-period-days">
                     {t('contractDialog.form.noticePeriodLabel', { defaultValue: 'Notice period (days)' })}
                   </Label>
-                  <Input
+                  <NumericInput
                     id="quick-add-notice-period-days"
-                    type="number"
+                    maxDecimals={0}
                     min={0}
-                    step={1}
-                    value={noticePeriodDays}
-                    onChange={(e) => setNoticePeriodDays(e.target.value)}
-                    placeholder={t('contractDialog.form.noticePeriodPlaceholder', {
-                      defaultValue: 'e.g., 30',
-                    })}
+                    value={textToNumber(noticePeriodDays)}
+                    onChange={(value) => setNoticePeriodDays(numberToText(value))}
                   />
                 </div>
               )}
@@ -655,16 +667,12 @@ export function ContractDialog({
                   <Label htmlFor="quick-add-renewal-term-months">
                     {t('contractDialog.form.renewalTermLabel', { defaultValue: 'Renewal term (months)' })}
                   </Label>
-                  <Input
+                  <NumericInput
                     id="quick-add-renewal-term-months"
-                    type="number"
+                    maxDecimals={0}
                     min={1}
-                    step={1}
-                    value={renewalTermMonths}
-                    onChange={(e) => setRenewalTermMonths(e.target.value)}
-                    placeholder={t('contractDialog.form.renewalTermPlaceholder', {
-                      defaultValue: 'e.g., 12',
-                    })}
+                    value={textToNumber(renewalTermMonths)}
+                    onChange={(value) => setRenewalTermMonths(numberToText(value))}
                   />
                 </div>
               )}
@@ -802,31 +810,12 @@ export function ContractDialog({
                     <Label htmlFor="po_amount">
                       {t('contractDialog.po.amountLabel', { defaultValue: 'PO amount (optional)' })}
                     </Label>
-                    <Input
-                      leadingAdornment={symbol(resolvedContractCurrency)}
+                    <CurrencyInput
                       id="po_amount"
-                      type="text"
-                      inputMode="decimal"
-                      value={poAmountInput}
-                      onChange={(e) => {
-                        const value = e.target.value.replace(/[^0-9.]/g, '');
-                        const decimalCount = (value.match(/\./g) || []).length;
-                        if (decimalCount <= 1) {
-                          setPoAmountInput(value);
-                        }
-                      }}
-                      onBlur={() => {
-                        if (poAmountInput.trim() === '' || poAmountInput === '.') {
-                          setPoAmountInput('');
-                          setPoAmount(undefined);
-                        } else {
-                          const dollars = parseFloat(poAmountInput) || 0;
-                          const cents = Math.round(dollars * 100);
-                          setPoAmount(cents);
-                          setPoAmountInput((cents / 100).toFixed(2));
-                        }
-                      }}
-                      placeholder={t('contractDialog.po.amountPlaceholder', { defaultValue: '0.00' })}
+                      currencyCode={resolvedContractCurrency}
+                      min={0}
+                      value={poAmount === undefined ? undefined : poAmount / 100}
+                      onChange={(amount) => setPoAmount(amount === undefined ? undefined : Math.round(amount * 100))}
                     />
                   </div>
                 </div>

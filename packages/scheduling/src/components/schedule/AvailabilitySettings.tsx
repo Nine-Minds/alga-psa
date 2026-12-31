@@ -6,7 +6,9 @@ import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@alga-psa/ui/components/Tabs';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -18,10 +20,10 @@ import { Calendar } from '@alga-psa/ui/components/Calendar';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { ColumnDefinition } from '@alga-psa/types';
+import { ColumnDefinition, normalizeDateOnly } from '@alga-psa/types';
 import toast from 'react-hot-toast';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
-import { Plus, Trash2, Save } from 'lucide-react';
+import { Trash2, Save } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getAvailabilitySettings,
@@ -73,8 +75,8 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
   const [isManager, setIsManager] = useState(false);
 
   // General settings state
-  const [defaultAdvanceBookingDays, setDefaultAdvanceBookingDays] = useState('30');
-  const [defaultMinimumNoticeHours, setDefaultMinimumNoticeHours] = useState('24');
+  const [defaultAdvanceBookingDays, setDefaultAdvanceBookingDays] = useState(30);
+  const [defaultMinimumNoticeHours, setDefaultMinimumNoticeHours] = useState(24);
   // Company-wide approvers (multiple users and/or teams)
   const [approverUserIds, setApproverUserIds] = useState<string[]>([]);
   const [approverTeamIds, setApproverTeamIds] = useState<string[]>([]);
@@ -99,9 +101,9 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
   const [isUserHoursLoading, setIsUserHoursLoading] = useState(false);
   const [userHoursError, setUserHoursError] = useState<string | null>(null);
   const [isSavingUserHours, setIsSavingUserHours] = useState(false);
-  const [userDefaultDuration, setUserDefaultDuration] = useState('60');
+  const [userDefaultDuration, setUserDefaultDuration] = useState<number | undefined>(60);
   const [userBufferBefore, setUserBufferBefore] = useState('0');
-  const [userBufferAfter, setUserBufferAfter] = useState('15');
+  const [userBufferAfter, setUserBufferAfter] = useState<number | undefined>(15);
   const [userAllowClientPreference, setUserAllowClientPreference] = useState(true);
   // Per-technician approver override (multiple users and/or teams)
   const [userApproverUserIds, setUserApproverUserIds] = useState<string[]>([]);
@@ -239,8 +241,8 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
   const processSettings = (settings: IAvailabilitySetting[]) => {
     settings.forEach(setting => {
       if (setting.setting_type === 'general_settings') {
-        if (setting.advance_booking_days) setDefaultAdvanceBookingDays(String(setting.advance_booking_days));
-        if (setting.minimum_notice_hours) setDefaultMinimumNoticeHours(String(setting.minimum_notice_hours));
+        if (setting.advance_booking_days) setDefaultAdvanceBookingDays(Number(setting.advance_booking_days));
+        if (setting.minimum_notice_hours) setDefaultMinimumNoticeHours(Number(setting.minimum_notice_hours));
         const generalApprovers = readApproverIdsFromConfig(setting.config_json);
         setApproverUserIds(generalApprovers.userIds);
         setApproverTeamIds(generalApprovers.teamIds);
@@ -279,16 +281,16 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
       setUserHours(hydrated.hours);
       setUserHoursSource(hydrated.source);
       const first = result.data[0];
-      setUserDefaultDuration(first?.config_json?.default_duration !== undefined ? String(first.config_json.default_duration) : '');
+      setUserDefaultDuration(first?.config_json?.default_duration);
       setUserBufferBefore(first?.buffer_before_minutes !== undefined ? String(first.buffer_before_minutes) : '0');
-      setUserBufferAfter(first?.buffer_after_minutes !== undefined ? String(first.buffer_after_minutes) : '15');
+      setUserBufferAfter(first?.buffer_after_minutes !== undefined ? Number(first.buffer_after_minutes) : 15);
       setUserAllowClientPreference(first?.config_json?.allow_client_preference ?? true);
       const userApprovers = readApproverIdsFromConfig(first?.config_json);
       setUserApproverUserIds(userApprovers.userIds);
       setUserApproverTeamIds(userApprovers.teamIds);
     } catch (error) {
       if (requestId !== userHoursRequestRef.current) return;
-      setUserHoursError(error instanceof Error ? error.message : 'Failed to load user hours');
+      setUserHoursError(error instanceof Error ? error.message : t('availabilitySettings.userHours.feedback.loadError', { defaultValue: 'Failed to load user hours' }));
     } finally {
       if (requestId === userHoursRequestRef.current) setIsUserHoursLoading(false);
     }
@@ -359,8 +361,8 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
       const result = await createOrUpdateAvailabilitySetting({
         setting_type: 'general_settings',
         is_available: true,
-        advance_booking_days: parseInt(defaultAdvanceBookingDays) || 30,
-        minimum_notice_hours: parseInt(defaultMinimumNoticeHours) || 24,
+        advance_booking_days: defaultAdvanceBookingDays || 30,
+        minimum_notice_hours: defaultMinimumNoticeHours || 24,
         config_json: {
           approver_user_ids: approverUserIds,
           approver_team_ids: approverTeamIds,
@@ -409,15 +411,15 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
       };
 
       // Only include default_duration if user has explicitly set it
-      if (userDefaultDuration && userDefaultDuration.trim() !== '') {
-        configJson.default_duration = parseInt(userDefaultDuration);
+      if (userDefaultDuration !== undefined) {
+        configJson.default_duration = userDefaultDuration;
       }
 
       const result = await saveUserAvailabilityWeek({
         user_id: targetUserId,
         days: userHoursToOrderedWeek(userHours),
         buffer_before_minutes: parseInt(userBufferBefore) || 0,
-        buffer_after_minutes: parseInt(userBufferAfter) || 0,
+        buffer_after_minutes: userBufferAfter ?? 0,
         config_json: configJson,
       });
       if (!result.success || !result.data || result.data.length !== 7) {
@@ -477,7 +479,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
     }
 
     try {
-      const dateStr = selectedDate.toISOString().split('T')[0];
+      const dateStr = normalizeDateOnly(selectedDate);
       const result = await addAvailabilityException({
         date: dateStr,
         user_id: exceptionUserId && exceptionUserId !== '__company_wide__' ? exceptionUserId : undefined,
@@ -650,17 +652,20 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
     {
       title: t('availabilitySettings.userHours.configuredUsers.columns.userName', { defaultValue: 'User name' }),
       dataIndex: 'first_name' as any,
+      kind: 'name',
       render: (_, user: Omit<IUser, 'tenant'>) => `${user.first_name} ${user.last_name}`
     },
     {
       title: t('availabilitySettings.userHours.configuredUsers.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'user_id' as any,
+      kind: 'status',
       render: () => <Badge variant="default">{t('availabilitySettings.userHours.configuredUsers.status.configured', { defaultValue: 'Configured' })}</Badge>
     },
     {
       title: t('availabilitySettings.common.columns.action', { defaultValue: 'Action' }),
       id: 'actions',
       dataIndex: 'user_id' as any,
+      kind: 'actions',
       sortable: false,
       render: (_, user: Omit<IUser, 'tenant'>) => (
         <div className="flex items-center gap-1">
@@ -699,16 +704,21 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
     {
       title: t('availabilitySettings.serviceRules.configuredServices.columns.serviceName', { defaultValue: 'Service name' }),
       dataIndex: 'service_name' as any,
+      kind: 'name',
     },
     {
       title: t('availabilitySettings.serviceRules.configuredServices.columns.duration', { defaultValue: 'Duration (min)' }),
       dataIndex: 'service_id' as any,
+      kind: 'number',
+      keep: 1,
       render: (_, service: IService) => serviceSettings[service.service_id]?.config_json?.default_duration || '-'
     },
     {
       title: t('availabilitySettings.serviceRules.configuredServices.columns.withoutContract', { defaultValue: 'Without contract' }),
       id: 'without_contract',
       dataIndex: 'service_id' as any,
+      kind: 'status',
+      keep: 2,
       sortable: false,
       render: (_, service: IService) => serviceSettings[service.service_id]?.allow_without_contract ? t('availabilitySettings.common.yes', { defaultValue: 'Yes' }) : t('availabilitySettings.common.no', { defaultValue: 'No' })
     },
@@ -716,6 +726,8 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
       title: t('availabilitySettings.serviceRules.configuredServices.columns.maxPerDay', { defaultValue: 'Max per day' }),
       id: 'max_per_day',
       dataIndex: 'service_id' as any,
+      kind: 'number',
+      keep: 3,
       sortable: false,
       render: (_, service: IService) => serviceSettings[service.service_id]?.max_appointments_per_day || t('availabilitySettings.serviceRules.common.noLimit', { defaultValue: 'No limit' })
     },
@@ -723,6 +735,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
       title: t('availabilitySettings.common.columns.action', { defaultValue: 'Action' }),
       id: 'actions',
       dataIndex: 'service_id' as any,
+      kind: 'actions',
       sortable: false,
       render: (_, service: IService) => canManageSystemSettings ? (
         <div className="flex items-center gap-1">
@@ -882,20 +895,22 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="advance-booking-days">{t('availabilitySettings.general.advanceBookingDays.label', { defaultValue: 'Default advance booking (days)' })}</Label>
-                <Input
+                <NumericInput
                   id="advance-booking-days"
-                  type="number"
+                  maxDecimals={0}
+                  min={0}
                   value={defaultAdvanceBookingDays}
-                  onChange={(e) => setDefaultAdvanceBookingDays(e.target.value)}
+                  onChange={(value) => setDefaultAdvanceBookingDays(value ?? 30)}
                 />
               </div>
               <div>
                 <Label htmlFor="minimum-notice-hours">{t('availabilitySettings.general.minimumNoticeHours.label', { defaultValue: 'Minimum notice (hours)' })}</Label>
-                <Input
+                <NumericInput
                   id="minimum-notice-hours"
-                  type="number"
+                  maxDecimals={0}
+                  min={0}
                   value={defaultMinimumNoticeHours}
-                  onChange={(e) => setDefaultMinimumNoticeHours(e.target.value)}
+                  onChange={(value) => setDefaultMinimumNoticeHours(value ?? 24)}
                 />
               </div>
             </div>
@@ -997,22 +1012,23 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                       <p className="text-xs text-gray-600 mb-2">
                         {t('availabilitySettings.userHours.appointmentSettings.defaultDuration.help', { defaultValue: 'Technician-specific duration override. Leave empty to use the service-specific duration from Service rules.' })}
                       </p>
-                      <Input
+                      <NumericInput
                         id="user-default-duration"
-                        type="number"
+                        maxDecimals={0}
+                        min={1}
                         value={userDefaultDuration}
-                        onChange={(e) => setUserDefaultDuration(e.target.value)}
+                        onChange={setUserDefaultDuration}
                         placeholder={t('availabilitySettings.userHours.appointmentSettings.defaultDuration.placeholder', { defaultValue: 'Leave empty to use service default' })}
                       />
                     </div>
                     <div>
                       <Label htmlFor="user-buffer-after">{t('availabilitySettings.userHours.appointmentSettings.bufferAfter.label', { defaultValue: 'Buffer time between appointments (minutes)' })}</Label>
-                      <Input
+                      <NumericInput
                         id="user-buffer-after"
-                        type="number"
+                        maxDecimals={0}
+                        min={0}
                         value={userBufferAfter}
-                        onChange={(e) => setUserBufferAfter(e.target.value)}
-                        placeholder={t('availabilitySettings.userHours.appointmentSettings.bufferAfter.placeholder', { defaultValue: '15' })}
+                        onChange={setUserBufferAfter}
                       />
                     </div>
                   </div>
@@ -1192,16 +1208,17 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
 
                     <div>
                       <Label htmlFor="max-appointments-per-day">{t('availabilitySettings.serviceRules.editor.maxAppointmentsPerDay.label', { defaultValue: 'Max appointments per day' })}</Label>
-                      <Input
+                      <NumericInput
                         id="max-appointments-per-day"
-                        type="number"
-                        value={serviceSettings[selectedServiceId]?.max_appointments_per_day || ''}
-                        onChange={(e) => {
+                        maxDecimals={0}
+                        min={1}
+                        value={serviceSettings[selectedServiceId]?.max_appointments_per_day || undefined}
+                        onChange={(value) => {
                           setServiceSettings(prev => ({
                             ...prev,
                             [selectedServiceId]: {
                               ...(prev[selectedServiceId] || {} as IAvailabilitySetting),
-                              max_appointments_per_day: parseInt(e.target.value) || undefined
+                              max_appointments_per_day: value || undefined
                             }
                           }));
                         }}
@@ -1214,18 +1231,19 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                       <p className="text-xs text-gray-600 mb-2">
                         {t('availabilitySettings.serviceRules.editor.defaultDuration.help', { defaultValue: 'Default duration for appointments of this service type. Can be overridden by technician-specific settings in User hours.' })}
                       </p>
-                      <Input
+                      <NumericInput
                         id="service-default-duration"
-                        type="number"
-                        value={serviceSettings[selectedServiceId]?.config_json?.default_duration || ''}
-                        onChange={(e) => {
+                        maxDecimals={0}
+                        min={1}
+                        value={serviceSettings[selectedServiceId]?.config_json?.default_duration || undefined}
+                        onChange={(value) => {
                           setServiceSettings(prev => ({
                             ...prev,
                             [selectedServiceId]: {
                               ...(prev[selectedServiceId] || {} as IAvailabilitySetting),
                               config_json: {
                                 ...(prev[selectedServiceId]?.config_json || {}),
-                                default_duration: parseInt(e.target.value) || undefined
+                                default_duration: value || undefined
                               }
                             }
                           }));
@@ -1397,10 +1415,11 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                     />
                   </div>
 
-                  {canManageSystemSettings && <Button id="add-exception" onClick={handleAddException}>
-                    <Plus className="h-4 w-4 mr-2" />
-                    {t('availabilitySettings.exceptions.actions.add', { defaultValue: 'Add exception' })}
-                  </Button>}
+                  {canManageSystemSettings && <CreateButton
+                    id="add-exception"
+                    onClick={handleAddException}
+                    label={t('availabilitySettings.exceptions.actions.add', { defaultValue: 'Add exception' })}
+                  />}
                 </div>
               </div>
 
@@ -1412,18 +1431,10 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                   ) : (
                     exceptions.map(exception => {
                       const user = users.find(u => u.user_id === exception.user_id);
-                      // Format date properly - handle both string and Date object
-                      const dateValue: any = exception.date;
-                      const dateStr = dateValue instanceof Date
-                        ? dateValue.toISOString().split('T')[0]
-                        : typeof dateValue === 'string'
-                        ? dateValue.split('T')[0] // Handle ISO strings
-                        : String(dateValue);
-
                       return (
                         <div key={exception.exception_id} className="border rounded p-3 flex justify-between items-start">
                           <div className="flex-1">
-                            <div className="font-medium">{dateStr}</div>
+                            <div className="font-medium">{exception.date}</div>
                             <div className="text-sm text-gray-600">
                               {user ? `${user.first_name} ${user.last_name}` : t('availabilitySettings.exceptions.common.companyWide', { defaultValue: 'Company-wide' })}
                             </div>

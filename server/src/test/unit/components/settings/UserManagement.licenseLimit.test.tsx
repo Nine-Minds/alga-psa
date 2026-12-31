@@ -20,7 +20,7 @@ const actions = vi.hoisted(() => ({
   push: vi.fn(),
 }));
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: actions.push }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: actions.push }), useSearchParams: () => new URLSearchParams() }));
 vi.mock('@alga-psa/ui/hooks', () => ({
   useCapability: () => ({ enabled: false, admitted: false, resolved: true }),
   useFeatureFlag: () => ({ enabled: false }),
@@ -36,6 +36,9 @@ vi.mock('@alga-psa/user-composition/actions/avatarActions', () => ({ getUserAvat
 vi.mock('@alga-psa/users/actions/user-actions/userActions', () => ({ addUser: actions.addUser }));
 vi.mock('@alga-psa/users/actions/user-actions/userInvitationActions', () => ({
   sendUserInvitation: actions.invite, getUserInvitations: vi.fn(async () => []), revokeUserInvitation: vi.fn(),
+}));
+vi.mock('@alga-psa/client-portal/actions/client-portal-actions/clientPortalFeatureSettingsActions', () => ({
+  getClientPortalFeatureSettings: vi.fn(async () => ({ invitationValidityDays: 7 })), updateClientPortalFeatureSettings: vi.fn(),
 }));
 vi.mock('@alga-psa/users/actions/user-actions/userInvitationSettingsActions', () => ({
   getUserInvitationSettings: vi.fn(async () => ({ invitationValidityDays: 7 })), updateUserInvitationSettings: vi.fn(),
@@ -66,6 +69,7 @@ vi.mock('@/components/settings/general/UserList', () => ({ default: () => <ul ar
 vi.mock('@/components/settings/general/SeatTechnicianUsers', () => ({ default: () => null }));
 vi.mock('react-hot-toast', () => ({ default: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }) }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: String }),
   useTranslation: () => ({
     t: (key: string, options?: any) => {
       if (options?.defaultValue !== undefined) return options.defaultValue;

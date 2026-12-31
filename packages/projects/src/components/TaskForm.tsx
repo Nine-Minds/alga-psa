@@ -39,19 +39,20 @@ import { QuickAddTagPicker, TagManager } from '@alga-psa/tags/components';
 import type { PendingTag } from '@alga-psa/types';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { TextEditor } from '@alga-psa/ui/editor';
 import type { BlockNoteEditor } from '@blocknote/core';
 import { PartialBlock } from '@blocknote/core';
-import { ListChecks, Pencil, Plus, Trash2, Clock, Ticket, GripVertical } from 'lucide-react';
+import { ListChecks, Pencil, Plus, Trash2, Ticket, GripVertical } from 'lucide-react';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import UserAndTeamPicker from '@alga-psa/ui/components/UserAndTeamPicker';
 import MultiUserAndTeamPicker from '@alga-psa/ui/components/MultiUserAndTeamPicker';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import DuplicateTaskDialog, { DuplicateOptions } from './DuplicateTaskDialog';
 import RemoveTeamDialog from './RemoveTeamDialog';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { toast } from 'react-hot-toast';
 import {
   getErrorMessage,
@@ -241,6 +242,29 @@ export default function TaskForm({
   };
   const [checklistItems, setChecklistItems] = useState<Omit<ITaskChecklistItem, 'tenant'>[]>(task?.checklist_items || []);
   const [isEditingChecklist, setIsEditingChecklist] = useState(false);
+  // The rows of the last checklist save, kept so a retry can tell which of its new rows were stored.
+  const sentChecklistRef = useRef<typeof checklistItems>([]);
+  /**
+   * A save can commit and still leave the form open. Give the rows it stored
+   * their stored ids, or the next save would delete and re-create those items.
+   */
+  const checklistForSave = async (savedTaskId: string | undefined) => {
+    let items = checklistItems;
+    const sentIds = new Set(sentChecklistRef.current.map(item => item.checklist_item_id));
+    const sentNew = sentChecklistRef.current.filter(item => item.checklist_item_id.startsWith('temp-'));
+    if (savedTaskId && sentNew.length > 0) {
+      const stored = await projectSource.tasks.checklist(savedTaskId);
+      if (isReturnedActionError(stored)) throw new Error(getErrorMessage(stored));
+      // A new row is stored with the order and name it was sent with, whatever the form shows by now.
+      const storedIds = new Map(sentNew.map(item => [item.checklist_item_id, stored.find(row =>
+        !sentIds.has(row.checklist_item_id) && row.order_number === item.order_number && row.item_name === item.item_name
+      )?.checklist_item_id]));
+      items = items.map(item => ({ ...item, checklist_item_id: storedIds.get(item.checklist_item_id) ?? item.checklist_item_id }));
+      setChecklistItems(items);
+    }
+    sentChecklistRef.current = items;
+    return items;
+  };
   const [assignedUser, setAssignedUser] = useState<string | null>(task?.assigned_to ?? prefillData?.assigned_to ?? null);
   const [assignedTeamId, setAssignedTeamId] = useState<string | null>(task?.assigned_team_id ?? null);
   const [teamAvatarUrl, setTeamAvatarUrl] = useState<string | null>(null);
@@ -259,10 +283,11 @@ export default function TaskForm({
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const { launchTimeEntry } = useSchedulingCallbacks();
   // Convert from minutes to hours for display
-  const [estimatedHours, setEstimatedHours] = useState<number>(
-    task?.estimated_hours !== undefined && task?.estimated_hours !== null
+  // No estimate is an empty field; it is stored as 0 minutes.
+  const [estimatedHours, setEstimatedHours] = useState<number | undefined>(
+    (task?.estimated_hours !== undefined && task?.estimated_hours !== null
       ? Number(task?.estimated_hours) / 60
-      : prefillData?.estimated_hours ?? 0
+      : prefillData?.estimated_hours) || undefined
   );
   const actualHours = Number(task?.actual_hours) / 60 || 0;
   const [startDate, setStartDate] = useState<Date | undefined>(
@@ -423,7 +448,7 @@ export default function TaskForm({
     setAssignedUser(prefillData.assigned_to);
     setStartDate(undefined);
     setDueDate(prefillData.due_date ?? undefined);
-    setEstimatedHours(prefillData.estimated_hours);
+    setEstimatedHours(prefillData.estimated_hours || undefined);
 
     if (prefillData.additional_agents?.length) {
       setTempTaskResources(prefillData.additional_agents.map(agent => {
@@ -448,7 +473,7 @@ export default function TaskForm({
         project_id: phase.project_id,
         phase_id: phase.phase_id,
         bill_under_project: true,
-        status_name: ticket.status_name || 'New',
+        status_name: ticket.status_name || t('taskTicketLinks.defaultNewStatus', 'New'),
         is_closed: ticket.is_closed ?? ticket.closed_at != null
       };
       // Use the ref to inject the link into TaskTicketLinks' internal state,
@@ -798,16 +823,17 @@ export default function TaskForm({
           setSelectedStatusId(movedTask.project_status_mapping_id);
         }
 
+        const checklistToSave = await checklistForSave(movedTask.task_id);
         // Update task with all fields preserved
         const taskData: Partial<IProjectTask> = {
           task_name: taskName,
           ...liveDescription(),
           assigned_to: assignedUser || null,
           assigned_team_id: assignedTeamId || null,
-          estimated_hours: Math.round(estimatedHours * 60), // Convert hours to minutes for storage
+          estimated_hours: Math.round((estimatedHours ?? 0) * 60), // Convert hours to minutes for storage
           start_date: startDate || null,
           due_date: dueDate || null,
-          checklist_items: checklistItems,
+          checklist_items: checklistToSave,
           phase_id: selectedPhaseId,
           project_status_mapping_id: movedTask.project_status_mapping_id, // Always use the mapping from moveTaskToPhase
           task_type_key: selectedTaskType
@@ -1035,7 +1061,7 @@ export default function TaskForm({
           phaseId: selectedPhaseId,
           assignedTo: finalAssignedTo,
           assignedTeamId,
-          estimatedHours,
+          estimatedHours: estimatedHours ?? 0,
           startDate,
           dueDate,
           priorityId: selectedPriorityId,
@@ -1116,17 +1142,18 @@ export default function TaskForm({
           }
         }
 
+        const checklistToSave = await checklistForSave(taskToUpdate.task_id);
         // Always update the task data (whether moved or not)
         const taskData: Partial<IProjectTask> = {
           task_name: taskName,
           ...liveDescription(),
           assigned_to: finalAssignedTo,
           assigned_team_id: assignedTeamId || null,
-          estimated_hours: Math.round(estimatedHours * 60), // Convert hours to minutes for storage
+          estimated_hours: Math.round((estimatedHours ?? 0) * 60), // Convert hours to minutes for storage
           start_date: startDate || null,
           due_date: dueDate || null,
           priority_id: selectedPriorityId,
-          checklist_items: checklistItems,
+          checklist_items: checklistToSave,
           project_status_mapping_id: statusChanged ? taskToUpdate.project_status_mapping_id : task.project_status_mapping_id,
           task_type_key: selectedTaskType,
           order_key: task.order_key, // Always preserve the original order_key
@@ -1165,7 +1192,7 @@ export default function TaskForm({
           ...liveDescription(),
           assigned_to: finalAssignedTo,
           assigned_team_id: assignedTeamId || null,
-          estimated_hours: Math.round(estimatedHours * 60), // Convert hours to minutes for storage
+          estimated_hours: Math.round((estimatedHours ?? 0) * 60), // Convert hours to minutes for storage
           start_date: startDate || null,
           due_date: dueDate || null, // Use selected due date or null
           priority_id: selectedPriorityId,
@@ -1174,10 +1201,11 @@ export default function TaskForm({
           service_id: selectedServiceId
         };
 
+        const checklistToSave = await checklistForSave(recoveredTask?.task_id);
         // Create the task first
         resultTask = recoveredTask
-          ? await updateTaskWithChecklist(recoveredTask.task_id, { ...taskData, wbs_code: recoveredTask.wbs_code, checklist_items: checklistItems }, ...descriptionUploads.saveArgs())
-          : await addTaskToPhase(phase.phase_id, taskData, checklistItems, ...descriptionUploads.saveArgs());
+          ? await updateTaskWithChecklist(recoveredTask.task_id, { ...taskData, wbs_code: recoveredTask.wbs_code, checklist_items: checklistToSave }, ...descriptionUploads.saveArgs())
+          : await addTaskToPhase(phase.phase_id, taskData, checklistToSave, ...descriptionUploads.saveArgs());
         if (isReturnedActionError(resultTask)) {
           toast.error(getErrorMessage(resultTask));
           return;
@@ -1350,7 +1378,7 @@ export default function TaskForm({
       if (assignedUser !== null && assignedUser !== currentUserId) return true; // Only if explicitly selected
       if (assignedTeamId !== null) return true;
       if (checklistItems.length > 0) return true;
-      if (estimatedHours > 0) return true; // Only if actually entered a value
+      if ((estimatedHours ?? 0) > 0) return true; // Only if actually entered a value
       if (dueDate !== undefined) return true;
       if (tempTaskResources.length > 0) return true;
       if (pendingTicketLinks.length > 0) return true;
@@ -1387,7 +1415,7 @@ export default function TaskForm({
     if (selectedPhaseId !== task.phase_id) return true;
     if (selectedStatusId !== task.project_status_mapping_id) return true;
     // Use || 0 to handle null/undefined consistently with initial state
-    if (estimatedHours !== (Number(task.estimated_hours) / 60 || 0)) return true;
+    if ((estimatedHours ?? 0) !== (Number(task.estimated_hours) / 60 || 0)) return true;
     if (normalizeNullable(assignedUser) !== normalizeNullable(task.assigned_to)) return true;
     if (normalizeNullable(assignedTeamId) !== normalizeNullable(task.assigned_team_id)) return true;
     if (normalizeNullable(selectedPriorityId) !== normalizeNullable(task.priority_id)) return true;
@@ -1925,16 +1953,13 @@ export default function TaskForm({
   };
 
   const addTimeEntryButton = mode === 'edit' && !sharedMode && (
-    <Button
+    <CreateButton
       id='add-time-entry-button'
-      type="button"
       variant="soft"
       onClick={handleAddTimeEntry}
       disabled={isSubmitting || !task?.task_id}
-    >
-      <Clock className="h-4 w-4 mr-2" />
-      {taskFormT('addTimeEntry', 'Add time entry')}
-    </Button>
+      label={taskFormT('addTimeEntry', 'Add time entry')}
+    />
   );
 
   // Action buttons used in both dialog footer and drawer inline
@@ -2285,13 +2310,12 @@ export default function TaskForm({
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 {taskFormT('estimatedHoursLabel', 'Estimated hours')}
               </label>
-              <Input
+              <NumericInput
                 id="task-estimated-hours-input"
-                type="number"
-                min="0"
-                step="0.5"
+                min={0}
+                step={0.5}
                 value={estimatedHours}
-                onChange={(e) => setEstimatedHours(Number(e.target.value))}
+                onChange={setEstimatedHours}
                 className="w-full"
                 disabled={frozen('estimated_hours')}
               />
@@ -2469,19 +2493,18 @@ export default function TaskForm({
             <div className="flex items-center gap-2 mb-2">
               <ListChecks className="h-5 w-5 text-gray-500" />
               <h3 className='font-semibold'>{taskFormT('checklistTitle', 'Checklist')}</h3>
-              <Button
+              <CreateButton
                 id="add-checklist-item-header"
-                type="button"
                 variant="soft"
                 size="sm"
+                collapse="always"
                 onClick={() => {
                   const newId = addChecklistItem();
                   setEditingChecklistItemId(newId);
                   setIsEditingChecklist(true);
                 }}
-              >
-                <Plus className="h-4 w-4" />
-              </Button>
+                label={taskFormT('addChecklistItem', 'Add checklist item')}
+              />
             </div>
 
                 <div className="flex flex-col space-y-2">

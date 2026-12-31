@@ -6,6 +6,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
@@ -315,7 +316,7 @@ function PickerInline({
         value={searchQuery}
         onChange={(e) => setSearchQuery(e.target.value)}
         onClear={() => setSearchQuery('')}
-        className="h-8 text-sm w-full"
+        className="text-sm w-full"
       />
       <div className="max-h-40 overflow-y-auto rounded border bg-background shadow-sm">
         {filtered.length === 0 ? (
@@ -423,7 +424,7 @@ export function QboCustomerMappingPanel() {
       )}
 
       {exactCount > 0 && (
-        <div className="flex items-center justify-between rounded-lg border bg-muted/20 px-4 py-2">
+        <SettingsRow>
           <span className="text-sm">
             {t('integrations.accounting.customerMapping.exactReady', { defaultValue: '{{count}} exact name matches ready to accept', count: exactCount })}
           </span>
@@ -438,7 +439,7 @@ export function QboCustomerMappingPanel() {
               ? t('integrations.accounting.customerMapping.accepting', { defaultValue: 'Accepting…' })
               : t('integrations.accounting.customerMapping.acceptExact', { defaultValue: 'Accept {{count}} exact matches', count: exactCount })}
           </Button>
-        </div>
+        </SettingsRow>
       )}
 
       {loading ? (

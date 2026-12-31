@@ -243,6 +243,7 @@
     "subtitle": "Verwalten Sie die Funktionsstufe für diese selbst gehostete Appliance.",
     "notSelfHost": {
       "title": "Lizenz",
+      "sectionDescription": "Die Lizenz bestimmt, welche Funktionen eine selbst gehostete Installation hat.",
       "description": "Die Lizenzverwaltung ist nur für selbst gehostete Installationen verfügbar."
     },
     "tiers": {
@@ -253,7 +254,6 @@
     },
     "status": {
       "trial": {
-        "eyebrow": "Pro-Testversion",
         "title": "Ihre Pro-Testversion ist aktiv",
         "description_one": "Ihnen bleibt noch {{count}} Tag, um alle Pro-Funktionen zu nutzen.",
         "description_other": "Ihnen bleiben noch {{count}} Tage, um alle Pro-Funktionen zu nutzen.",
@@ -263,7 +263,6 @@
         "description_many": "Ihnen bleiben noch {{count}} Tage, um alle Pro-Funktionen zu nutzen."
       },
       "licensed": {
-        "eyebrow": "Kostenpflichtige Lizenz",
         "title": "{{tier}} ist aktiv",
         "description": "Ihre kostenpflichtige Lizenz ist auf dieser Appliance aktiv.",
         "descriptionWithExpiry": "Ihre Lizenz ist bis zum {{date}} aktiv.",
@@ -274,31 +273,26 @@
         "descriptionPaymentFailedEnded": "Ihr Pro-Abonnement wurde beendet — Zahlung fehlgeschlagen. Pro bleibt bis zum {{date}} aktiv."
       },
       "licenseExpired": {
-        "eyebrow": "Lizenz erfordert Ihre Aufmerksamkeit",
         "title": "Ihre Lizenz ist abgelaufen",
         "description": "Die Appliance verwendet Essentials-Funktionen, bis Sie einen neuen Lizenzschlüssel oder Aktivierungscode aktivieren.",
         "badge": "Abgelaufen"
       },
       "licenseWrongTenant": {
-        "eyebrow": "Lizenz erfordert Ihre Aufmerksamkeit",
         "title": "Diese Lizenz ist hier nicht gültig",
         "description": "Die gespeicherte Lizenz wurde für einen anderen Appliance-Mandanten ausgestellt. Aktivieren Sie die richtige Lizenz, um kostenpflichtige Funktionen freizuschalten.",
         "badge": "Falsche Installation"
       },
       "trialExpired": {
-        "eyebrow": "Essentials-Tarif",
         "title": "Sie verwenden Essentials",
         "description": "Ihre Pro-Testversion ist abgelaufen. Essentials bleibt für den zentralen PSA-Funktionsumfang aktiv.",
         "badge": "Essentials aktiv"
       },
       "essentials": {
-        "eyebrow": "Essentials-Tarif",
         "title": "Sie verwenden Essentials",
         "description": "Essentials ist auf dieser Appliance aktiv. Nutzen Sie weiterhin den zentralen Funktionsumfang oder starten Sie einmalig eine 15-tägige Pro-Testversion.",
         "badge": "Essentials aktiv"
       },
       "subscriptionLapsed": {
-        "eyebrow": "Abonnement beendet",
         "title": "Sie nutzen jetzt die kostenlose Edition",
         "description": "Ihr Pro-Abonnement ist beendet. Ihre Daten bleiben erhalten, und die Pro-Funktionen werden mit einem neuen Abonnement wieder aktiviert.",
         "badge": "Kostenlose Edition"
@@ -329,6 +323,7 @@
     },
     "advanced": {
       "summary": "Haben Sie einen Lizenzcode oder -schlüssel?",
+      "description": "Aktivieren Sie diese Installation mit einem Aktivierungscode oder, wenn sie nicht mit dem Internet verbunden ist, mit einem Lizenzschlüssel.",
       "introPrefix": "Geben Sie den Aktivierungscode oder Offline-Lizenzschlüssel ein, den Sie vom",
       "introLink": "Lizenzportal",
       "introSuffix": "oder vom Nine-Minds-Support erhalten haben.",
@@ -662,7 +657,6 @@
       "client": "Kunde",
       "empty": "Keine Co-Managed-Kunden entsprechen dieser Suche.",
       "loadError": "Co-Managed-Kunden konnten nicht geladen werden.",
-      "search": "Kunden suchen",
       "seats": "Plätze",
       "status": "Status",
       "unnamed": "Kunde",
@@ -870,7 +864,15 @@
       "target": "Datensatz",
       "technician": "Techniker",
       "unavailable": "Nicht mehr verfügbar",
-      "userProfile": "Benutzerprofil"
+      "userProfile": "Benutzerprofil",
+      "fields": {
+        "board_name": "Board-Name",
+        "description": "Beschreibung",
+        "enable_live_ticket_timer": "Live-Ticket-Timer",
+        "first_name": "Vorname",
+        "last_name": "Nachname",
+        "timezone": "Zeitzone"
+      }
     },
     "policy": {
       "access": "Zugriff",
@@ -929,7 +931,21 @@
       "viewOnly": "Nur Ansicht",
       "visibility": "Ticket-Sichtbarkeit",
       "whyTitle": "Warum kann jemand dies nicht sehen?",
-      "readOnly": "Sie können diese Konfiguration ansehen, aber nicht ändern."
+      "readOnly": "Sie können diese Konfiguration ansehen, aber nicht ändern.",
+      "reasons": {
+        "relationship_not_active": "Die Beziehung ist nicht aktiv.",
+        "workspace_unavailable": "Einer der Workspaces ist nicht verfügbar.",
+        "no_staff_assignment": "Diese Person ist dem Kunden nicht zugewiesen.",
+        "no_customer_grant": "Der Kunde hat dieses Board nicht geteilt.",
+        "grant_dormant_escalation_only": "Der Kunde teilt nur einzelne Tickets, die er eskaliert; die Board-Freigabe ruht.",
+        "home_permission_denied": "Dieser Person fehlt die Ticket-Berechtigung in Ihrem Workspace."
+      },
+      "layers": {
+        "lifecycle": "Beziehung",
+        "staff": "Zuweisung",
+        "grant": "Freigabe durch den Kunden",
+        "home": "Ihre Berechtigungen"
+      }
     },
     "sharedTasks": {
       "link": "Geteilte Aufgaben",
@@ -1078,7 +1094,6 @@
       "direction": "Reihenfolge",
       "asc": "Aufsteigend",
       "desc": "Absteigend",
-      "search": "Tickets suchen",
       "loadError": "Tickets konnten nicht geladen werden. Aktualisieren Sie die Ansicht, um Ihren Zugriff zu prüfen.",
       "counts_one": "{{count}} Ticket · {{open}} offen · {{closed}} geschlossen",
       "counts_other": "{{count}} Tickets · {{open}} offen · {{closed}} geschlossen",
@@ -1128,7 +1143,11 @@
       "searchPlaceholder": "Nach Nummer oder Titel suchen",
       "mspAlsoAssigned": "MSP ebenfalls zugewiesen",
       "unavailableWorkspace": "Nicht verfügbarer Arbeitsbereich",
-      "reset": "Zurücksetzen"
+      "signals": {
+        "escalatedUnassigned": "Eskaliert, nicht zugewiesen",
+        "awaitingReply": "Wartet auf Ihre Antwort"
+      },
+      "client": "Kunde"
     },
     "projects": {
       "assignment": {

@@ -3,6 +3,8 @@
 import React from 'react';
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -50,7 +52,7 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
   currencyCode,
 }) => {
   const { t } = useTranslation('msp/contracts');
-  const { money, symbol } = useCurrencyFormat();
+  const { money } = useCurrencyFormat();
   const contractLineTypeOptions = useContractLineTypeOptions();
   const formatContractLineType = useFormatContractLineType();
   const formatBillingFrequency = useFormatBillingFrequency();
@@ -71,17 +73,16 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
     presetServices,
     presetFixedConfigs,
     presetServiceCounts,
-    getRateInput,
-    handleRateInputChange,
-    handleRateInputBlur,
-    getServiceRateInput,
-    handleServiceRateChange,
-    handleServiceRateBlur,
-    getHourlyInput,
+    getPresetRate,
+    setPresetRate,
+    getServiceRate,
+    setServiceRate,
     getEffectiveHourlyMinutes,
-    handleHourlyInputChange,
-    handleHourlyInputBlur,
+    setHourlyMinutes,
   } = selection;
+
+  const toMajor = (cents: number | undefined) => (cents === undefined ? undefined : cents / 100);
+  const toCents = (amount: number | undefined) => (amount === undefined ? undefined : Math.round(amount * 100));
 
   // Effective hourly terms stated in words, with an explicit 0 as "none".
   const minimumSummary = (minutes: number) =>
@@ -264,15 +265,9 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
                             <Label htmlFor={`rate-override-${presetId}`} className="text-sm font-medium text-[rgb(var(--color-text-700))]">
                               {t('addLines.fixedConfig.overrideBaseRate', { defaultValue: 'Override base rate' })}
                             </Label>
-                            <Input
-                              leadingAdornment={symbol(currencyCode)}
+                            <CurrencyInput
                               containerClassName="mt-1.5"
                               id={`rate-override-${presetId}`}
-                              type="text"
-                              inputMode="decimal"
-                              value={getRateInput(presetId)}
-                              onChange={(e) => handleRateInputChange(presetId, e.target.value)}
-                              onBlur={() => handleRateInputBlur(presetId)}
                               placeholder={fixedConfig?.base_rate
                                 ? t('addLines.fixedConfig.defaultRatePlaceholder', {
                                   defaultValue: 'Default: {{rate}}',
@@ -280,6 +275,10 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
                                 })
                                 : t('addLines.fixedConfig.enterBaseRate', { defaultValue: 'Enter base rate' })}
                               className="h-9 text-sm"
+                              currencyCode={currencyCode}
+                              min={0}
+                              value={toMajor(getPresetRate(presetId))}
+                              onChange={(rate) => setPresetRate(presetId, toCents(rate))}
                             />
                             <p className="text-xs text-muted-foreground mt-1">
                               {t('addLines.fixedConfig.leaveBlankDefault', {
@@ -304,30 +303,26 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
                             <Label htmlFor={`min-billable-${presetId}`} className="text-xs font-medium text-[rgb(var(--color-text-700))]">
                               {t('addLines.hourlyConfig.minimumBillableMinutes', { defaultValue: 'Minimum billable minutes' })}
                             </Label>
-                            <Input
+                            <NumericInput
                               id={`min-billable-${presetId}`}
-                              type="number"
-                              min="0"
-                              step="1"
-                              value={getHourlyInput(presetId, 'minimum_billable_time')}
-                              onChange={(e) => handleHourlyInputChange(presetId, 'minimum_billable_time', e.target.value)}
-                              onBlur={() => handleHourlyInputBlur(presetId, 'minimum_billable_time')}
                               className="h-9 text-sm mt-1"
+                              maxDecimals={0}
+                              min={0}
+                              value={getEffectiveHourlyMinutes(preset, 'minimum_billable_time') || undefined}
+                              onChange={(minutes) => setHourlyMinutes(presetId, 'minimum_billable_time', minutes ?? 0)}
                             />
                           </div>
                           <div>
                             <Label htmlFor={`round-up-${presetId}`} className="text-xs font-medium text-[rgb(var(--color-text-700))]">
                               {t('addLines.hourlyConfig.roundUpToNearest', { defaultValue: 'Round up to nearest (minutes)' })}
                             </Label>
-                            <Input
+                            <NumericInput
                               id={`round-up-${presetId}`}
-                              type="number"
-                              min="0"
-                              step="1"
-                              value={getHourlyInput(presetId, 'round_up_to_nearest')}
-                              onChange={(e) => handleHourlyInputChange(presetId, 'round_up_to_nearest', e.target.value)}
-                              onBlur={() => handleHourlyInputBlur(presetId, 'round_up_to_nearest')}
                               className="h-9 text-sm mt-1"
+                              maxDecimals={0}
+                              min={0}
+                              value={getEffectiveHourlyMinutes(preset, 'round_up_to_nearest') || undefined}
+                              onChange={(minutes) => setHourlyMinutes(presetId, 'round_up_to_nearest', minutes ?? 0)}
                             />
                           </div>
                         </div>
@@ -389,17 +384,15 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
                                   <Label htmlFor={`hourly-rate-${presetId}-${service.service_id}`} className="text-xs font-medium text-[rgb(var(--color-text-700))]">
                                     {t('addLines.hourlyConfig.hourlyRate', { defaultValue: 'Hourly rate' })}
                                   </Label>
-                                  <Input
-                                    leadingAdornment={symbol(currencyCode)}
+                                  <CurrencyInput
                                     containerClassName="mt-1"
                                     id={`hourly-rate-${presetId}-${service.service_id}`}
-                                    type="text"
-                                    inputMode="decimal"
-                                    value={getServiceRateInput(presetId, service)}
-                                    onChange={(e) => handleServiceRateChange(presetId, service.service_id, e.target.value)}
-                                    onBlur={() => handleServiceRateBlur(presetId, service)}
-                                    placeholder={service.default_rate == null ? '—' : (service.default_rate / 100).toFixed(2)}
+                                    placeholder={service.default_rate == null ? '—' : undefined}
                                     className="h-9 text-sm"
+                                    currencyCode={currencyCode}
+                                    min={0}
+                                    value={toMajor(getServiceRate(presetId, service))}
+                                    onChange={(rate) => setServiceRate(presetId, service.service_id, toCents(rate))}
                                   />
                                   <p className="text-xs text-muted-foreground mt-0.5">
                                     {t('addLines.hourlyConfig.defaultRate', {
@@ -429,17 +422,15 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
                                   <Label htmlFor={`rate-${presetId}-${service.service_id}`} className="text-xs font-medium text-[rgb(var(--color-text-700))]">
                                     {t('addLines.usageConfig.ratePerUnit', { defaultValue: 'Rate (per unit)' })}
                                   </Label>
-                                  <Input
-                                    leadingAdornment={symbol(currencyCode)}
+                                  <CurrencyInput
                                     containerClassName="mt-1"
                                     id={`rate-${presetId}-${service.service_id}`}
-                                    type="text"
-                                    inputMode="decimal"
-                                    value={getServiceRateInput(presetId, service)}
-                                    onChange={(e) => handleServiceRateChange(presetId, service.service_id, e.target.value)}
-                                    onBlur={() => handleServiceRateBlur(presetId, service)}
-                                    placeholder={service.default_rate == null ? '—' : (service.default_rate / 100).toFixed(2)}
+                                    placeholder={service.default_rate == null ? '—' : undefined}
                                     className="h-9 text-sm"
+                                    currencyCode={currencyCode}
+                                    min={0}
+                                    value={toMajor(getServiceRate(presetId, service))}
+                                    onChange={(rate) => setServiceRate(presetId, service.service_id, toCents(rate))}
                                   />
                                   <p className="text-xs text-muted-foreground mt-0.5">
                                     {t('addLines.usageConfig.defaultRate', {

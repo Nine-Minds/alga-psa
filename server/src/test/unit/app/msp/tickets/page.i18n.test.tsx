@@ -35,7 +35,6 @@ const translations = {
       'filters.allPriorities': '__EN All Priorities__',
       'dashboard.filters.dueDate': '__EN Due Date__',
       'filters.category': '__EN Category Filter__',
-      'resetFilters': '__EN Reset__',
       'quickAdd.dialogTitle': '__EN Quick Add Ticket__',
       'quickAdd.titlePlaceholder': '__EN Ticket Title *__',
       'quickAdd.descriptionLabel': '__EN Description__',
@@ -72,7 +71,6 @@ const translations = {
       'filters.allPriorities': 'Alle Prioritäten',
       'dashboard.filters.dueDate': 'Fälligkeitsdatum',
       'filters.category': 'Nach Kategorie filtern',
-      'resetFilters': 'Zurücksetzen',
       'quickAdd.dialogTitle': 'Ticket schnell hinzufügen',
       'quickAdd.titlePlaceholder': 'Ticket-Titel *',
       'quickAdd.descriptionLabel': 'Beschreibung',
@@ -311,7 +309,6 @@ vi.mock('@alga-psa/msp-composition/tickets/MspTicketsPageClient', async () => {
           <span>{t('filters.allPriorities', 'All priorities')}</span>
           <span>{t('dashboard.filters.dueDate', 'Due date')}</span>
           <span>{t('filters.category', 'Filter by category')}</span>
-          <button type="button">{t('resetFilters', 'Reset')}</button>
           <div aria-label={t('quickAdd.dialogTitle', 'Quick add ticket')}>
             <h2>{t('quickAdd.dialogTitle', 'Quick add ticket')}</h2>
             <span>{t('quickAdd.titlePlaceholder', 'Ticket title *')}</span>
@@ -404,7 +401,6 @@ describe('/msp/tickets i18n integration', () => {
     expect(screen.getByText('__EN All Priorities__')).toBeInTheDocument();
     expect(screen.getByText('__EN Due Date__')).toBeInTheDocument();
     expect(screen.getByText('__EN Category Filter__')).toBeInTheDocument();
-    expect(screen.getByText('__EN Reset__')).toBeInTheDocument();
 
     expect(screen.queryByText('Ticketing dashboard')).not.toBeInTheDocument();
     expect(screen.queryByText('Add ticket')).not.toBeInTheDocument();
@@ -414,7 +410,6 @@ describe('/msp/tickets i18n integration', () => {
     expect(screen.queryByText('All priorities')).not.toBeInTheDocument();
     expect(screen.queryByText('Due date')).not.toBeInTheDocument();
     expect(screen.queryByText('Filter by category')).not.toBeInTheDocument();
-    expect(screen.queryByText('Reset')).not.toBeInTheDocument();
   });
 
   it('T101: /msp/tickets loads the dashboard frame in de with translated title, add button, and filters', async () => {
@@ -428,7 +423,6 @@ describe('/msp/tickets i18n integration', () => {
     expect(screen.getByText('Alle Prioritäten')).toBeInTheDocument();
     expect(screen.getAllByText('Fälligkeitsdatum').length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText('Nach Kategorie filtern')).toBeInTheDocument();
-    expect(screen.getByText('Zurücksetzen')).toBeInTheDocument();
 
     expect(screen.queryByText('Ticketing dashboard')).not.toBeInTheDocument();
     expect(screen.queryByText('Add ticket')).not.toBeInTheDocument();
@@ -438,7 +432,6 @@ describe('/msp/tickets i18n integration', () => {
     expect(screen.queryByText('All priorities')).not.toBeInTheDocument();
     expect(screen.queryByText('Due date')).not.toBeInTheDocument();
     expect(screen.queryByText('Filter by category')).not.toBeInTheDocument();
-    expect(screen.queryByText('Reset')).not.toBeInTheDocument();
   });
 
   it('T102: /msp/tickets renders the quick-add dialog shell in de with translated labels and actions', async () => {

@@ -18,3 +18,10 @@ export function conversationFileUploadLimit(bodyLimit: string = process.env.SERV
   const bytes = Number(match[1]) * units[(match[2] || 'b').toLowerCase()];
   return Number.isFinite(bytes) ? Math.max(0, Math.min(CONVERSATION_FILE_MAX_BYTES, Math.floor(bytes) - BODY_ENVELOPE_BYTES)) : 0;
 }
+
+/** Matches the character count in conversations_name_check. */
+export const CONVERSATION_NAME_MAX_CHARACTERS = 160;
+
+export const CONVERSATION_SHARE_READ_BATCH_SIZE = 100;
+
+export const EMPTY_CONVERSATION_EDITOR_CONTENT = JSON.stringify([{ type: 'paragraph', content: [] }]);

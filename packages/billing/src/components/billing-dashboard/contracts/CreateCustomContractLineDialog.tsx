@@ -6,18 +6,20 @@ import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Label } from '@alga-psa/ui/components/Label';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { createCustomContractLine, CreateCustomContractLineInput, CustomContractLineServiceConfig } from '@alga-psa/billing/actions/contractLinePresetActions';
-import { Package, Clock, Activity, Plus, X, Coins, Layers } from 'lucide-react';
+import { Package, Clock, Activity, X, Coins, Layers } from 'lucide-react';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { BucketOverlayFields } from './BucketOverlayFields';
 import { BucketOverlayInput } from './ContractWizard';
 import { ServiceCatalogPicker } from './ServiceCatalogPicker';
-import { reindexRateInputs } from '../../../lib/serviceRateInputs';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { BillingTimingField } from './BillingTimingField';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
@@ -70,18 +72,19 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
   onCreated,
 }) => {
   const { t } = useTranslation('msp/contracts');
-  const { money: formatMoney, symbol: currencySymbol } = useCurrencyFormat();
+  const { money: formatMoney } = useCurrencyFormat();
   const money = (cents: number) => formatMoney(cents, currencyCode);
-  const symbol = () => currencySymbol(currencyCode);
   const formatFrequency = useFormatClientBillingCycleLabel();
   const [planName, setPlanName] = useState('');
   const [planType, setPlanType] = useState<PlanType | null>(null);
   const [billingFrequency, setBillingFrequency] = useState<string>('monthly');
   const [billingTiming, setBillingTiming] = useState<'arrears' | 'advance'>('arrears');
   // Loaded whenever the dialog is open: a client-cadence line bills once per
-  // CLIENT billing period, so the cycle is both the first-invoice input and the
+  // CLIENT billing period, on the cycle of the profile that invoices it when
+  // that one has its own. The cycle is both the first-invoice input and the
   // frequency this dialog persists.
-  const { schedule: clientSchedule, isLoading: isClientScheduleLoading } = useClientBillingSchedule(clientId, isOpen);
+  const { schedule: ownClientSchedule, newLineSchedule: clientSchedule, isLoading: isClientScheduleLoading } =
+    useClientBillingSchedule(clientId, isOpen, { contractId });
   const clientBillingCycle = clientSchedule?.billingCycle ?? null;
   // The dialog has always created lines that invoice on the client's schedule.
   // Choosing the contract's own schedule is what unlocks a frequency choice.
@@ -102,7 +105,6 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
 
   // Fixed plan state
   const [baseRate, setBaseRate] = useState<number | undefined>(undefined);
-  const [baseRateInput, setBaseRateInput] = useState<string>('');
   const [billingCycleAlignment, setBillingCycleAlignment] = useState<'start' | 'end' | 'prorated'>('start');
   const [enableProration, setEnableProration] = useState<boolean>(false);
 
@@ -114,7 +116,6 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     hourly_rate: number | undefined;
     bucket_overlay?: BucketOverlayInput | null;
   }>>([]);
-  const [hourlyServiceRateInputs, setHourlyServiceRateInputs] = useState<Record<number, string>>({});
   const [usageServices, setUsageServices] = useState<Array<{
     service_id: string;
     service_name: string;
@@ -126,7 +127,6 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     rate_tiers: IContractLineServiceRateTier[];
     bucket_overlay?: BucketOverlayInput | null;
   }>>([]);
-  const [usageServiceRateInputs, setUsageServiceRateInputs] = useState<Record<number, string>>({});
 
   const [prepaidBlockDraft, setPrepaidBlockDraft] = useState<PrepaidBlockConfigDraft>(emptyPrepaidBlockDraft());
 
@@ -410,7 +410,6 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     setStartDate('');
     setEndDate('');
     setBaseRate(undefined);
-    setBaseRateInput('');
     setEnableProration(false);
     setBillingCycleAlignment('start');
     setMinimumBillableTime(DEFAULT_HOURLY_MINUTES);
@@ -418,9 +417,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     setPrepaidBlockDraft(emptyPrepaidBlockDraft());
     setFixedServices([]);
     setHourlyServices([]);
-    setHourlyServiceRateInputs({});
     setUsageServices([]);
-    setUsageServiceRateInputs({});
     setValidationErrors([]);
     setHasAttemptedSubmit(false);
   };
@@ -509,14 +506,13 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                       defaultValue: service.pricing_basis === 'unit' ? 'Recurring quantity' : 'Allocation quantity',
                     })}
                   </Label>
-                  <Input
+                  <NumericInput
                     id={`quantity-${index}`}
-                    type="number"
-                    value={service.quantity}
-                    onChange={(e) => handleQuantityChange(index, Number(e.target.value))}
-                    min="0"
-                    onWheel={(e) => (e.target as HTMLInputElement).blur()}
                     className="w-24"
+                    maxDecimals={0}
+                    min={0}
+                    value={service.quantity}
+                    onChange={(quantity) => handleQuantityChange(index, quantity ?? 0)}
                   />
                 </div>
                 <FixedServiceConfigPanel
@@ -556,18 +552,14 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
             </div>
           ))}
 
-          <Button
+          <CreateButton
             id="add-fixed-service-button"
             type="button"
             variant="outline"
             onClick={handleAddFixedService}
             className="w-full"
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            {t('createCustomLine.addItem', {
-              defaultValue: 'Add item',
-            })}
-          </Button>
+            label={t('createCustomLine.addItem', { defaultValue: 'Add item' })}
+          />
         </div>
 
         {fixedServices.length === 0 && (
@@ -591,7 +583,6 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     const handleRemoveHourlyService = (index: number) => {
       const newServices = hourlyServices.filter((_, i) => i !== index);
       setHourlyServices(newServices);
-      setHourlyServiceRateInputs((prev) => reindexRateInputs(prev, index));
     };
 
     const handleHourlyRateChange = (index: number, rate: number) => {
@@ -625,15 +616,14 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                   defaultValue: 'Minimum billable time (minutes)',
                 })}
               </Label>
-              <Input
+              <NumericInput
                 id="minimum-billable-time"
-                type="number"
-                value={minimumBillableTime}
-                onChange={(e) => setMinimumBillableTime(wholeMinutes(e.target.value))}
-                min="0"
-                step="15"
-                onWheel={(e) => (e.target as HTMLInputElement).blur()}
                 className="w-32"
+                maxDecimals={0}
+                min={0}
+                step={15}
+                value={minimumBillableTime || undefined}
+                onChange={(minutes) => setMinimumBillableTime(wholeMinutes(minutes))}
               />
             </div>
 
@@ -644,15 +634,14 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                   defaultValue: 'Round up to nearest (minutes)',
                 })}
               </Label>
-              <Input
+              <NumericInput
                 id="round-up-to-nearest"
-                type="number"
-                value={roundUpToNearest}
-                onChange={(e) => setRoundUpToNearest(wholeMinutes(e.target.value))}
-                min="0"
-                step="15"
-                onWheel={(e) => (e.target as HTMLInputElement).blur()}
                 className="w-32"
+                maxDecimals={0}
+                min={0}
+                step={15}
+                value={roundUpToNearest || undefined}
+                onChange={(minutes) => setRoundUpToNearest(wholeMinutes(minutes))}
               />
               <p className="text-xs text-muted-foreground">
                 {t('createCustomLine.hourlyTermsZeroHint', {
@@ -693,12 +682,6 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                         hourly_rate: item.default_rate || undefined
                       };
                       setHourlyServices(next);
-                      if (item.default_rate) {
-                        setHourlyServiceRateInputs((prev) => ({
-                          ...prev,
-                          [index]: (item.default_rate / 100).toFixed(2)
-                        }));
-                      }
                     }}
                     itemKinds={['service']}
                     placeholder={t('createCustomLine.selectServicePlaceholder', {
@@ -715,32 +698,12 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                       defaultValue: 'Hourly rate',
                     })}
                   </Label>
-                  <Input
-                    leadingAdornment={symbol()}
+                  <CurrencyInput
                     id={`hourly-rate-${index}`}
-                    type="text"
-                    inputMode="decimal"
-                    value={hourlyServiceRateInputs[index] || ''}
-                    onChange={(e) => {
-                      const value = e.target.value.replace(/[^0-9.]/g, '');
-                      const decimalCount = (value.match(/\./g) || []).length;
-                      if (decimalCount <= 1) {
-                        setHourlyServiceRateInputs(prev => ({ ...prev, [index]: value }));
-                      }
-                    }}
-                    onBlur={() => {
-                      const inputValue = hourlyServiceRateInputs[index] || '';
-                      if (inputValue.trim() === '' || inputValue === '.') {
-                        setHourlyServiceRateInputs(prev => ({ ...prev, [index]: '' }));
-                        handleHourlyRateChange(index, 0);
-                      } else {
-                        const dollars = parseFloat(inputValue) || 0;
-                        const cents = Math.round(dollars * 100);
-                        handleHourlyRateChange(index, cents);
-                        setHourlyServiceRateInputs(prev => ({ ...prev, [index]: (cents / 100).toFixed(2) }));
-                      }
-                    }}
-                    placeholder={t('createCustomLine.moneyPlaceholder', { defaultValue: '0.00' })}
+                    currencyCode={currencyCode}
+                    min={0}
+                    value={service.hourly_rate ? service.hourly_rate / 100 : undefined}
+                    onChange={(rate) => handleHourlyRateChange(index, Math.round((rate ?? 0) * 100))}
                   />
                   <p className="text-xs text-muted-foreground">
                     {service.hourly_rate
@@ -817,18 +780,14 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
             </div>
           ))}
 
-          <Button
+          <CreateButton
             id="add-hourly-service-button"
             type="button"
             variant="outline"
             onClick={handleAddHourlyService}
             className="w-full"
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            {t('createCustomLine.addHourlyService', {
-              defaultValue: 'Add hourly service',
-            })}
-          </Button>
+            label={t('createCustomLine.addHourlyService', { defaultValue: 'Add hourly service' })}
+          />
         </div>
 
         {hourlyServices.length === 0 && (
@@ -852,7 +811,6 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     const handleRemoveUsageService = (index: number) => {
       const newServices = usageServices.filter((_, i) => i !== index);
       setUsageServices(newServices);
-      setUsageServiceRateInputs((prev) => reindexRateInputs(prev, index));
     };
 
     const handleUsageRateChange = (index: number, rate: number) => {
@@ -908,12 +866,6 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                         unit_of_measure: item.unit_of_measure || resolveUnitOfMeasure({ fallback: 'C62' }).label
                       };
                       setUsageServices(next);
-                      if (item.default_rate) {
-                        setUsageServiceRateInputs((prev) => ({
-                          ...prev,
-                          [index]: (item.default_rate / 100).toFixed(2)
-                        }));
-                      }
                     }}
                     itemKinds={['service']}
                     placeholder={t('createCustomLine.selectServicePlaceholder', {
@@ -931,32 +883,12 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                         defaultValue: 'Rate per unit',
                       })}
                     </Label>
-                    <Input
-                      leadingAdornment={symbol()}
+                    <CurrencyInput
                       id={`unit-rate-${index}`}
-                      type="text"
-                      inputMode="decimal"
-                      value={usageServiceRateInputs[index] || ''}
-                      onChange={(e) => {
-                        const value = e.target.value.replace(/[^0-9.]/g, '');
-                        const decimalCount = (value.match(/\./g) || []).length;
-                        if (decimalCount <= 1) {
-                          setUsageServiceRateInputs(prev => ({ ...prev, [index]: value }));
-                        }
-                      }}
-                      onBlur={() => {
-                        const inputValue = usageServiceRateInputs[index] || '';
-                        if (inputValue.trim() === '' || inputValue === '.') {
-                          setUsageServiceRateInputs(prev => ({ ...prev, [index]: '' }));
-                          handleUsageRateChange(index, 0);
-                        } else {
-                          const dollars = parseFloat(inputValue) || 0;
-                          const cents = Math.round(dollars * 100);
-                          handleUsageRateChange(index, cents);
-                          setUsageServiceRateInputs(prev => ({ ...prev, [index]: (cents / 100).toFixed(2) }));
-                        }
-                      }}
-                      placeholder={t('createCustomLine.moneyPlaceholder', { defaultValue: '0.00' })}
+                      currencyCode={currencyCode}
+                      min={0}
+                      value={service.unit_rate ? service.unit_rate / 100 : undefined}
+                      onChange={(rate) => handleUsageRateChange(index, Math.round((rate ?? 0) * 100))}
                     />
                     <p className="text-xs text-muted-foreground">
                       {service.unit_rate
@@ -974,6 +906,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 </div>
                 <UsageServiceConfigPanel
                   idPrefix={`custom-usage-${index}-`}
+                  currencyCode={currencyCode}
                   configuration={service}
                   rateTiers={service.rate_tiers}
                   onConfigurationChange={updates => setUsageServices(current => current.map((item, i) => i === index ? { ...item, ...updates, measurement_mode: updates.measurement_mode ?? item.measurement_mode, minimum_usage: updates.minimum_usage ?? item.minimum_usage } : item))}
@@ -1043,18 +976,14 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
             </div>
           ))}
 
-          <Button
+          <CreateButton
             id="add-usage-service-button"
             type="button"
             variant="outline"
             onClick={handleAddUsageService}
             className="w-full"
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            {t('createCustomLine.addUsageService', {
-              defaultValue: 'Add usage-based service',
-            })}
-          </Button>
+            label={t('createCustomLine.addUsageService', { defaultValue: 'Add usage-based service' })}
+          />
         </div>
 
         {usageServices.length === 0 && (
@@ -1187,6 +1116,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
               {followsClientSchedule ? (
                 <ClientCadenceFrequencyNotice
                   clientBillingCycle={clientBillingCycle}
+                  fromBillingProfile={clientSchedule?.billingCycle !== ownClientSchedule?.billingCycle}
                   // The Cadence Owner select sits directly above this notice.
                   pointerTarget="cadence-above"
                   automationId="create-custom-line-client-cadence-frequency"
@@ -1381,31 +1311,12 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                         </span>
                       ) : null}
                     </Label>
-                    <Input
-                      leadingAdornment={symbol()}
+                    <CurrencyInput
                       id="base-rate"
-                      type="text"
-                      inputMode="decimal"
-                      value={baseRateInput}
-                      onChange={(e) => {
-                        const value = e.target.value.replace(/[^0-9.]/g, '');
-                        const decimalCount = (value.match(/\./g) || []).length;
-                        if (decimalCount <= 1) {
-                          setBaseRateInput(value);
-                        }
-                      }}
-                      onBlur={() => {
-                        if (baseRateInput.trim() === '' || baseRateInput === '.') {
-                          setBaseRateInput('');
-                          setBaseRate(undefined);
-                        } else {
-                          const dollars = parseFloat(baseRateInput) || 0;
-                          const cents = Math.round(dollars * 100);
-                          setBaseRate(cents);
-                          setBaseRateInput((cents / 100).toFixed(2));
-                        }
-                      }}
-                      placeholder={t('createCustomLine.moneyPlaceholder', { defaultValue: '0.00' })}
+                      currencyCode={currencyCode}
+                      min={0}
+                      value={baseRate === undefined ? undefined : baseRate / 100}
+                      onChange={(rate) => setBaseRate(rate === undefined ? undefined : Math.round(rate * 100))}
                     />
                     <p className="text-xs text-muted-foreground">
                       {t('createCustomLine.bundleBaseRateHelp', {

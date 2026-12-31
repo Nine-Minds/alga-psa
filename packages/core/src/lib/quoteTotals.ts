@@ -107,7 +107,7 @@ export function allocateIncludedQuoteDiscounts<T extends QuoteTotalsRowInput>(
 /**
  * The presented totals of a quote. `amountOf`/`taxOf` read a base row's price
  * and tax (persisted `tax_amount` for included rows; the hypothetical tax for
- * pending add-ons — see `quoteItemTax`).
+ * pending add-ons, supplied by the caller).
  */
 export function summarizeQuoteTotals<T extends QuoteItemInclusionInput & { is_discount?: boolean | null }>(
   items: T[],

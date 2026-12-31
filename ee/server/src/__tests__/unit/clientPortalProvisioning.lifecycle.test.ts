@@ -34,6 +34,8 @@ function buildUser(overrides: Partial<EntraSyncUser> = {}): EntraSyncUser {
 
 function setupLifecycleHarness(existingUser?: { user_id: string; is_inactive: boolean; client_portal_entra_metadata?: Record<string, unknown> | null }) {
   const updates: Array<Record<string, unknown>> = [];
+  const revokedSessionsForUserIds: string[] = [];
+  const clearedOttsForUserIds: string[] = [];
 
   const usersWhereMock = vi.fn(() => {
     const chain: any = {
@@ -49,10 +51,54 @@ function setupLifecycleHarness(existingUser?: { user_id: string; is_inactive: bo
   });
 
   const trxFn: any = vi.fn((table: string) => {
-    if (table !== 'users') {
-      throw new Error(`Unexpected table ${table}`);
+    if (table === 'users') {
+      return { where: usersWhereMock };
     }
-    return { where: usersWhereMock };
+    if (table === 'sessions') {
+      let currentUserId = '';
+      const chain: any = {
+        where: vi.fn((filter: Record<string, unknown>) => {
+          if (typeof filter?.user_id === 'string') {
+            currentUserId = filter.user_id;
+          }
+          return chain;
+        }),
+        whereNull: vi.fn(() => chain),
+        update: vi.fn(() => chain),
+        returning: vi.fn(async () => {
+          revokedSessionsForUserIds.push(currentUserId);
+          return [{ session_id: `sess-${currentUserId}` }];
+        }),
+      };
+      return chain;
+    }
+    if (table === 'portal_domain_session_otts') {
+      let currentUserId = '';
+      const chain: any = {
+        where: vi.fn((filter: Record<string, unknown>) => {
+          if (typeof filter?.user_id === 'string') {
+            currentUserId = filter.user_id;
+          }
+          return chain;
+        }),
+        whereNull: vi.fn(() => chain),
+        del: vi.fn(async () => {
+          clearedOttsForUserIds.push(currentUserId);
+          return 1;
+        }),
+      };
+      return chain;
+    }
+    if (table === 'password_reset_tokens') {
+      const chain: any = {
+        where: vi.fn(() => chain),
+        whereNull: vi.fn(() => chain),
+        select: vi.fn(async () => []),
+        update: vi.fn(async () => 0),
+      };
+      return chain;
+    }
+    throw new Error(`Unexpected table ${table}`);
   });
   trxFn.fn = { now: vi.fn(() => 'db-now') };
 
@@ -62,7 +108,7 @@ function setupLifecycleHarness(existingUser?: { user_id: string; is_inactive: bo
     },
   });
 
-  return { updates };
+  return { updates, revokedSessionsForUserIds, clearedOttsForUserIds };
 }
 
 describe('clientPortalProvisioning lifecycle handling', () => {
@@ -94,6 +140,8 @@ describe('clientPortalProvisioning lifecycle handling', () => {
     );
 
     expect(result).toEqual({ outcome: 'deactivated', reason: 'missing_entitlement' });
+    expect(harness.revokedSessionsForUserIds).toEqual(['managed-user-301']);
+    expect(harness.clearedOttsForUserIds).toEqual(['managed-user-301']);
     expect(harness.updates[0]).toMatchObject({
       is_inactive: true,
       client_portal_entra_metadata: expect.objectContaining({
@@ -126,6 +174,8 @@ describe('clientPortalProvisioning lifecycle handling', () => {
     );
 
     expect(result).toEqual({ outcome: 'deactivated', reason: 'account_disabled' });
+    expect(harness.revokedSessionsForUserIds).toEqual(['managed-user-302']);
+    expect(harness.clearedOttsForUserIds).toEqual(['managed-user-302']);
     expect(harness.updates).toHaveLength(1);
   });
 

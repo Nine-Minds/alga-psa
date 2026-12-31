@@ -710,7 +710,8 @@
       "closing": "Closing",
       "currencyHeading": "Currency",
       "noClients": "No clients with prepaid balances this month.",
-      "tenantTotal": "Tenant total"
+      "tenantTotal": "Tenant total",
+      "sectionLabel": "{{currency}} rollforward"
     },
     "detail": {
       "credits": "Credit balances",
@@ -750,7 +751,11 @@
       "client": "Client",
       "currency": "Currency"
     },
-    "month": "Month"
+    "month": "Month",
+    "printColumns": {
+      "credits": "Credits {{column}}",
+      "hours": "Hours {{column}}"
+    }
   },
   "errors": {
     "report": {

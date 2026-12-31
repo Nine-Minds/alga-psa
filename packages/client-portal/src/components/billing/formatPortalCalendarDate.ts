@@ -17,6 +17,8 @@ export interface PortalDateFormatContext {
   dateFormat?: CountryDateFormat;
   /** Intl options for a shorter shape, e.g. a day+month chart label. */
   intlOptions?: Intl.DateTimeFormatOptions;
+  /** What to write for a missing or unreadable date; English when a caller has no translator. */
+  labels?: { notAvailable: string; invalidDate: string };
 }
 
 export function formatPortalCalendarDate(
@@ -24,7 +26,8 @@ export function formatPortalCalendarDate(
   format: 'display' | 'iso' = 'display',
   context: PortalDateFormatContext = {},
 ): string {
-  if (!date) return 'N/A';
+  if (!date) return context.labels?.notAvailable ?? 'N/A';
+  const invalidDate = context.labels?.invalidDate ?? 'Invalid date';
   const locale = context.locale ?? LOCALE_CONFIG.defaultLocale;
   const dateFormat = context.dateFormat ?? SYSTEM_DATE_FORMAT;
   try {
@@ -38,7 +41,7 @@ export function formatPortalCalendarDate(
       const [year, month, day] = calendarDate.split('-').map(Number);
       const value = new Date(Date.UTC(year, month - 1, day));
       if (value.getUTCFullYear() !== year || value.getUTCMonth() !== month - 1 || value.getUTCDate() !== day) {
-        return 'Invalid date';
+        return invalidDate;
       }
       if (format === 'iso') return calendarDate;
       // A date-only string never carries a timezone, so formatDateValue pins it
@@ -46,7 +49,7 @@ export function formatPortalCalendarDate(
       return formatDateValue(calendarDate, locale, context.intlOptions, dateFormat);
     }
     const value = new Date(raw);
-    if (Number.isNaN(value.getTime())) return 'Invalid date';
+    if (Number.isNaN(value.getTime())) return invalidDate;
     if (format === 'iso') {
       return [value.getFullYear(), value.getMonth() + 1, value.getDate()]
         .map((part, index) => String(part).padStart(index === 0 ? 4 : 2, '0'))
@@ -55,6 +58,6 @@ export function formatPortalCalendarDate(
     return formatDateValue(value, locale, context.intlOptions, dateFormat);
   } catch (error) {
     console.error('Error formatting date:', error);
-    return 'Invalid date';
+    return invalidDate;
   }
 }

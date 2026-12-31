@@ -127,8 +127,7 @@
         "placeholder": "smtp.example.com"
       },
       "port": {
-        "label": "Port",
-        "placeholder": "587"
+        "label": "Port"
       },
       "username": {
         "label": "Username",
@@ -168,7 +167,8 @@
         "label": "Sending mailbox",
         "placeholder": "Select a connected Microsoft 365 mailbox",
         "none": "Add and authorize a Microsoft 365 provider on the Inbound email tab first.",
-        "help": "Messages are sent as this mailbox through Microsoft Graph and saved to Sent Items. Reconnect existing mailboxes to grant Mail.Send."
+        "help": "Messages are sent as this mailbox through Microsoft Graph and saved to Sent Items. Reconnect existing mailboxes to grant Mail.Send.",
+        "loadFailed": "Failed to load Microsoft 365 mailboxes"
       }
     },
     "domains": {
@@ -271,6 +271,11 @@
         "saveFailed": "Could not add sender. Check the address and try again.",
         "duplicateRoute": "That sender route already exists.",
         "saveRoutingFailed": "Could not save sender routing. Please try again."
+      },
+      "status": {
+        "unverified": "Unverified",
+        "verified": "Verified",
+        "failed": "Failed"
       }
     }
   },
@@ -315,7 +320,7 @@
       "description": "Configure default values for tickets created from email processing"
     },
     "actions": {
-      "addDefaults": "Add defaults"
+      "addDefaults": "New defaults"
     },
     "form": {
       "editTitle": "Edit ticket defaults",
@@ -348,6 +353,7 @@
     },
     "help": {
       "title": "How it works",
+      "description": "When these defaults apply to a ticket.",
       "items": {
         "providerReference": "• Each email provider can reference one ticket defaults configuration",
         "requiredValues": "• When an email creates a ticket, these defaults provide required field values",
@@ -377,7 +383,8 @@
       "clientPortfolio": "records for the principal client portfolio",
       "selectedClients": "records in selected client scopes",
       "sameTeam": "records owned by the same team",
-      "selectedBoards": "records in selected boards"
+      "selectedBoards": "records in selected boards",
+      "sameVisibilityGroup": "records for contacts who share a contact group with the viewer"
     },
     "constraintSummaries": {
       "notSelfApprover": "blocks self-approval",
@@ -396,7 +403,6 @@
       "description": "Advanced authorization bundle management is available on the Pro tier. Upgrade to manage reusable narrowing bundles."
     },
     "hero": {
-      "badge": "Pro workspace",
       "title": "Authorization bundles",
       "subtitle": "Manage Pro access narrowing with draft revisions, scoped assignments, and safe simulation from one control center.",
       "newBundle": "New bundle",
@@ -422,7 +428,6 @@
       }
     },
     "library": {
-      "eyebrow": "Library",
       "title": "Authorization bundle library",
       "description": "Browse bundle status, manage lifecycle changes, and open a focused workspace for one bundle at a time.",
       "searchPlaceholder": "Search bundles by name or description",
@@ -641,6 +646,7 @@
         "unsupportedAction": "The simulator supports only Read, Create, Update, Delete and Approve checks. Choose one of those actions and try again.",
         "unsupportedResource": "This record type is not available in the simulator yet. Choose a supported record type and try again.",
         "clientTicketNotSupported": "Ticket checks for client users are not available in the simulator yet because ticket board visibility is not included. Try an internal user, or verify client ticket access in the app.",
+        "serviceRequestNotSupported": "Service request checks are not available in the simulator yet because contact groups and reporting lines are not included. Verify access in the client portal.",
         "syntheticRecordRequired": "This record type has no stored records to pick. Use a synthetic record scenario and try again."
       },
       "saveBaseline": "Failed to change whether the bundle is closed."
@@ -656,7 +662,8 @@
       "client": "Clients",
       "contact": "Contacts",
       "interaction": "Interactions",
-      "schedule_entry": "Schedule entries"
+      "schedule_entry": "Schedule entries",
+      "service_request_submission": "Service requests"
     },
     "actions": {
       "read": "Read",
@@ -695,10 +702,8 @@
       "startDate": "Start date",
       "endDate": "End date",
       "status": "Status",
-      "recipient": "Recipient",
-      "recipientPlaceholder": "Search email…",
-      "ticket": "Ticket",
-      "ticketPlaceholder": "Ticket #…",
+      "recipientPlaceholder": "Search by recipient…",
+      "ticket": "Ticket number",
       "statusOptions": {
         "all": "All",
         "sent": "Sent",
@@ -854,7 +859,8 @@
           "pass": "Pass",
           "warn": "Warn",
           "fail": "Fail",
-          "skip": "Skip"
+          "skip": "Skip",
+          "info": "Info"
         },
         "steps": {
           "edition_tier_rbac": "Edition, tier, and access readiness",
@@ -932,8 +938,9 @@
             "other": "Other"
           },
           "details": {
-            "completed": "Complete",
-            "latestSyncFailure": "Latest sync failure"
+            "latestSyncFailure": "Latest sync failure",
+            "completeYes": "Complete: yes",
+            "completeNo": "Complete: no"
           },
           "columns": {
             "client": "Client",
@@ -944,7 +951,8 @@
             "details": "Details"
           },
           "complete": "Complete",
-          "partial": "Partial"
+          "partial": "Partial",
+          "partialRun": "(partial)"
         },
         "remedies": {
           "connectEntra": "Connect Microsoft Entra from Settings > Integrations > Entra.",
@@ -998,6 +1006,11 @@
           "schedulePaused": "Automatic sync is enabled but the Temporal schedule is paused; no runs will fire.",
           "temporalWorkerUnknown": "Temporal is reachable but worker poller evidence is unavailable; worker availability could not be confirmed.",
           "managedTenantConsentMissing": "Microsoft accepted the sign-in but refused the managed tenant list. A Global Administrator must grant admin consent for the requested permissions."
+        },
+        "connectionStatuses": {
+          "connected": "Connected",
+          "disconnected": "Disconnected",
+          "validation_failed": "Validation failed"
         }
       }
     }

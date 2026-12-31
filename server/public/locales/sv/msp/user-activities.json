@@ -22,6 +22,10 @@
       "status": "Status",
       "priority": "Prioritet",
       "dueDate": "Måldatum",
+      "client": "Kund",
+      "assignee": "Ansvarig",
+      "boardOrProject": "Tavla / projekt",
+      "created": "Skapad",
       "actions": "Åtgärder"
     },
     "values": {
@@ -33,7 +37,9 @@
     },
     "actions": {
       "refresh": "Uppdatera",
-      "print": "Skriv ut"
+      "print": "Skriv ut",
+      "loadingMore": "Läser in…",
+      "loadMoreSchedule": "Läs in fler schemalagda aktiviteter"
     },
     "viewSwitcher": {
       "flat": "Ogrupperad",
@@ -65,7 +71,7 @@
     },
     "adHoc": {
       "addPlaceholder": "Lägg till aktivitet",
-      "addButton": "Lägg till",
+      "addButton": "Lägg till aktivitet",
       "markDone": "Markera som klar",
       "markNotDone": "Markera som inte klar",
       "convertToTicket": "Omvandla till ärende",
@@ -154,7 +160,8 @@
     "contact": "Kontakt",
     "linkedQuotes": "Länkade offerter",
     "openOpportunity": "Öppna affärsmöjlighet",
-    "opportunityNotFound": "Affärsmöjligheten hittades inte."
+    "opportunityNotFound": "Affärsmöjligheten hittades inte.",
+    "scheduleEntrySearchTruncated": "Kalenderresultaten är ofullständiga. Öppna kalendern för att hitta den här posten."
   },
   "groupedView": {
     "addGroup": "Lägg till grupp",
@@ -247,7 +254,6 @@
       },
       "listDrawer": {
         "searchPlaceholder": "Sök uppgifter…",
-        "filters": "Filter",
         "refresh": "Uppdatera",
         "sortBy": "Sortera efter:",
         "sortOptions": {
@@ -287,7 +293,6 @@
       "title": "Aviseringar",
       "actions": {
         "refresh": "Uppdatera",
-        "reset": "Återställ",
         "viewAll": "Visa alla"
       },
       "ariaLabels": {
@@ -308,7 +313,6 @@
       "filterDialog": {
         "fields": {
           "category": "Kategori",
-          "categoryPlaceholder": "Välj kategori…",
           "allCategories": "Alla kategorier",
           "categories": {
             "tickets": "Ärenden",
@@ -344,7 +348,6 @@
   },
   "filters": {
     "labels": {
-      "types": "Typer:",
       "tickets": "Ärenden:",
       "tasks": "Uppgifter:",
       "priority": "Prioritet",
@@ -352,12 +355,8 @@
       "dueDate": "Måldatum",
       "showClosed": "Visa stängda",
       "client": "Kund",
-      "dueDateShort": "Måldatum",
       "createdShort": "Skapad",
       "tags": "Taggar",
-      "tagsSelected": "{{count}} taggar",
-      "tasksCompact": "Uppgifter",
-      "ticketsCompact": "Ärenden",
       "opportunityScope": "Arbete med affärer"
     },
     "activityTypeOptions": {
@@ -367,26 +366,10 @@
       "workflowTask": "Arbetsflödesuppgifter"
     },
     "placeholders": {
-      "allBoards": "Alla tavlor",
-      "allStatuses": "Alla statusar",
-      "allProjects": "Alla projekt",
-      "allPriorities": "Alla prioriteter",
-      "selectPriority": "Välj prioritet…",
       "search": "Sök aktiviteter…",
       "searchBoards": "Sök tavlor…",
       "searchStatuses": "Sök statusar…",
-      "searchProjects": "Sök projekt…",
-      "allClients": "Alla kunder",
-      "fromDateShort": "Från",
-      "projectTaskTags": "Filtrera uppgiftstaggar…",
-      "ticketTags": "Filtrera ärendetaggar…",
-      "toDateShort": "Till"
-    },
-    "actions": {
-      "reset": "Återställ",
-      "clearClient": "Rensa kundfilter",
-      "clearDueDate": "Rensa filter för måldatum",
-      "clearCreatedDate": "Rensa filter för skapandedatum"
+      "searchProjects": "Sök projekt…"
     },
     "statusClosedSuffix": " (stängd)",
     "summary": {
@@ -411,6 +394,15 @@
       "assigned": "Tilldelade affärssteg",
       "owned": "Steg i egna affärer",
       "all": "Tilldelade eller egna steg"
+    },
+    "names": {
+      "types": "Typer",
+      "ticketStatus": "Ärendestatus",
+      "ticketTags": "Ärendetaggar",
+      "taskTags": "Uppgiftstaggar",
+      "allTypes": "Alla typer",
+      "board": "Tavla",
+      "project": "Projekt"
     }
   },
   "actions": {

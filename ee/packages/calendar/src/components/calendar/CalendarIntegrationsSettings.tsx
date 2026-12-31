@@ -6,18 +6,24 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Plus, Settings, Trash2, CheckCircle, Clock, XCircle, RefreshCw, AlertTriangle } from 'lucide-react';
+import { Settings, Trash2, CheckCircle, Clock, XCircle, RefreshCw, AlertTriangle } from 'lucide-react';
 import { GoogleCalendarProviderForm } from './GoogleCalendarProviderForm';
-import { MicrosoftCalendarProviderForm } from './MicrosoftCalendarProviderForm';
+import { MicrosoftCalendarProviderForm, type GetMicrosoftAdminConsentUrl } from './MicrosoftCalendarProviderForm';
 import { getCalendarProviders, deleteCalendarProvider, syncCalendarProvider } from '../../actions';
 import { CalendarProviderConfig } from '@alga-psa/types';
 import { useTenant } from '@alga-psa/ui/components/providers/TenantProvider';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Dialog, DialogContent, DialogDescription } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import {
+  SettingsFact,
+  SettingsFacts,
+  SettingsRow,
+  SettingsSection,
+} from '@alga-psa/ui/components/SettingsSection';
 import { useToast } from '@alga-psa/ui/hooks/use-toast';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -26,7 +32,12 @@ type SyncFeedbackMap = Record<string, { variant: 'success' | 'error'; message: s
 
 type ProviderType = 'google' | 'microsoft';
 
-export function CalendarIntegrationsSettings() {
+export interface CalendarIntegrationsSettingsProps {
+  /** Host-supplied admin-consent link action; the link is hidden when omitted. */
+  getMicrosoftAdminConsentUrl?: GetMicrosoftAdminConsentUrl;
+}
+
+export function CalendarIntegrationsSettings({ getMicrosoftAdminConsentUrl }: CalendarIntegrationsSettingsProps = {}) {
   const tenant = useTenant();
   const { toast } = useToast();
   const { t } = useTranslation('msp/calendar');
@@ -247,267 +258,186 @@ export function CalendarIntegrationsSettings() {
 
   if (loading) {
     return (
-      <div className="space-y-6">
-        <Card>
-          <CardHeader className="pb-4">
-            <div className="flex items-center justify-between gap-4">
-              <div className="space-y-2 w-full max-w-2xl">
-                <Skeleton className="h-7 w-48" />
-                <div className="space-y-1">
-                  <Skeleton className="h-4 w-full" />
-                  <Skeleton className="h-4 w-3/4" />
-                </div>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {/* Pro Tip Skeleton */}
-            <Skeleton className="h-24 w-full rounded-md mb-6" />
-            
-            {/* Empty State / Provider List Skeleton */}
-            <Skeleton className="h-64 w-full rounded-lg" />
-          </CardContent>
-        </Card>
-      </div>
+      <SettingsSection
+        title={t('calendar.integrations.header.title', { defaultValue: 'Calendar integrations' })}
+        description={t('calendar.integrations.header.description', { defaultValue: "Connect your personal Google or Microsoft calendar to sync your assigned schedule entries. Events you create in Alga will appear on your external calendar when you're assigned to them." })}
+      >
+        <Skeleton className="h-24 w-full rounded-md" />
+      </SettingsSection>
     );
   }
 
   return (
-// ... rest of the component
-    <div className="space-y-6">
-      <Card>
-        <CardHeader className="pb-4">
-          <div className="flex items-center justify-between gap-4">
-            <div className="space-y-1">
-              <CardTitle id="calendar-integrations-heading" className="text-xl">{t('calendar.integrations.header.title', { defaultValue: 'Calendar integrations' })}</CardTitle>
-              <CardDescription className="max-w-2xl text-base">
-                {t('calendar.integrations.header.description', { defaultValue: "Connect your personal Google or Microsoft calendar to sync your assigned schedule entries. Events you create in Alga will appear on your external calendar when you're assigned to them." })}
-              </CardDescription>
-            </div>
-            {providers.length > 0 && (
-              <div className="flex items-center gap-2">
-                 <Button
-                  id="add-google-calendar-button-header"
-                  variant="outline"
-                  onClick={() => handleAddProvider('google')}
-                  className="flex items-center gap-2"
+    <>
+      <SettingsSection
+        title={t('calendar.integrations.header.title', { defaultValue: 'Calendar integrations' })}
+        description={t('calendar.integrations.header.description', { defaultValue: "Connect your personal Google or Microsoft calendar to sync your assigned schedule entries. Events you create in Alga will appear on your external calendar when you're assigned to them." })}
+      >
+        {error && (
+          <Alert variant="destructive" id="calendar-provider-error-alert">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        <div className="text-sm text-muted-foreground">
+          <span className="block font-semibold">{t('calendar.integrations.proTip.label', { defaultValue: 'Pro tip' })}</span>
+          {t('calendar.integrations.proTip.body', { defaultValue: 'To import an event from your external calendar into Alga, simply add' })} <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs font-medium">@alga</code> {t('calendar.integrations.proTipSuffix', { defaultValue: 'to its title or description.' })}
+        </div>
+
+        {providers.length === 0 && (
+          <div className="space-y-title text-sm">
+            <p className="font-medium">{t('calendar.integrations.empty.title', { defaultValue: 'No calendars connected' })}</p>
+            <p className="text-muted-foreground">
+              {t('calendar.integrations.empty.description', { defaultValue: 'Connect a calendar to automatically sync your schedule and never miss an assignment.' })}
+            </p>
+          </div>
+        )}
+
+        <SettingsRow>
+          <CreateButton
+            id="add-google-calendar-button"
+            variant="outline"
+            onClick={() => handleAddProvider('google')}
+            label={t('calendar.integrations.buttons.addGoogleCalendar', { defaultValue: 'Add Google Calendar' })}
+          />
+          <CreateButton
+            id="add-outlook-calendar-button"
+            variant="outline"
+            onClick={() => handleAddProvider('microsoft')}
+            label={t('calendar.integrations.buttons.addOutlookCalendar', { defaultValue: 'Add Outlook Calendar' })}
+          />
+        </SettingsRow>
+      </SettingsSection>
+
+      {providers.map((provider, index) => {
+        const syncNotice = syncFeedback[provider.id];
+        const needsAttention = provider.connection_status !== 'connected';
+
+        return (
+          <SettingsSection
+            key={provider.id}
+            id={`calendar-provider-${index}`}
+            title={<span id={`calendar-provider-${index}-name`}>{provider.name}</span>}
+            badges={(
+              <>
+                {renderConnectionBadge(provider, index)}
+                <Badge
+                  variant={needsAttention ? 'error' : 'success'}
+                  className="flex items-center gap-1"
+                  id={`calendar-provider-${index}-oauth-status-badge`}
                 >
-                  <Plus className="h-4 w-4" />
-                  {t('calendar.integrations.buttons.googleCalendar', { defaultValue: 'Google Calendar' })}
-                </Button>
-                <Button
-                  id="add-outlook-calendar-button-header"
-                  variant="outline"
-                  onClick={() => handleAddProvider('microsoft')}
-                  className="flex items-center gap-2"
+                  {needsAttention ? (
+                    <AlertTriangle className="h-3 w-3" />
+                  ) : (
+                    <CheckCircle className="h-3 w-3" />
+                  )}
+                  {needsAttention
+                    ? t('calendar.integrations.oauthStatus.actionRequired', { defaultValue: 'Action required' })
+                    : t('calendar.integrations.oauthStatus.complete', { defaultValue: 'OAuth complete' })}
+                </Badge>
+                <Badge
+                  variant={provider.active ? 'primary' : 'secondary'}
+                  id={`calendar-provider-${index}-active-badge`}
                 >
-                  <Plus className="h-4 w-4" />
-                  {t('calendar.integrations.buttons.outlookCalendar', { defaultValue: 'Outlook Calendar' })}
-                </Button>
-              </div>
+                  {provider.active
+                    ? t('calendar.integrations.active.active', { defaultValue: 'Active' })
+                    : t('calendar.integrations.active.inactive', { defaultValue: 'Inactive' })}
+                </Badge>
+              </>
             )}
-          </div>
-        </CardHeader>
-        <CardContent>
-          {error && (
-            <Alert variant="destructive" className="mb-6" id="calendar-provider-error-alert">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
+            description={t('calendar.integrations.connection.description', { defaultValue: 'How this calendar is connected, in which direction it syncs and when it last synced.' })}
+          >
+            <SettingsFacts>
+              <SettingsFact label={t('calendar.integrations.fields.type', { defaultValue: 'Type:' })}>
+                {provider.provider_type === 'google'
+                  ? t('calendar.integrations.providerType.google', { defaultValue: 'Google Calendar' })
+                  : t('calendar.integrations.providerType.microsoft', { defaultValue: 'Microsoft Outlook Calendar' })}
+              </SettingsFact>
+              <SettingsFact label={t('calendar.integrations.fields.calendarId', { defaultValue: 'Calendar ID:' })}>
+                {provider.calendar_id || t('calendar.integrations.values.notSet', { defaultValue: 'Not set' })}
+              </SettingsFact>
+              <SettingsFact label={t('calendar.integrations.fields.syncDirection', { defaultValue: 'Sync direction:' })}>
+                {provider.sync_direction === 'bidirectional'
+                  ? t('calendar.integrations.syncDirection.bidirectional', { defaultValue: 'Bidirectional' })
+                  : provider.sync_direction === 'to_external'
+                    ? t('calendar.integrations.syncDirection.toExternal', { defaultValue: 'Alga → External' })
+                    : t('calendar.integrations.syncDirection.fromExternal', { defaultValue: 'External → Alga' })}
+              </SettingsFact>
+              <SettingsFact label={t('calendar.integrations.fields.lastSync', { defaultValue: 'Last sync:' })}>
+                {provider.last_sync_at
+                  ? new Date(provider.last_sync_at).toLocaleString()
+                  : t('calendar.integrations.values.notYetRun', { defaultValue: 'Not yet run' })}
+              </SettingsFact>
+            </SettingsFacts>
 
-          <div className="mb-6 bg-[rgb(var(--color-secondary-50))] border border-[rgb(var(--color-secondary-200))] rounded-md p-4 flex items-start gap-3 text-sm text-[rgb(var(--color-text-700))]">
-            <div className="mt-0.5 min-w-[16px]">
-              <AlertTriangle className="h-4 w-4 text-[rgb(var(--color-secondary-500))]" />
-            </div>
-            <div>
-              <span className="font-semibold text-[rgb(var(--color-secondary-700))] block mb-0.5">{t('calendar.integrations.proTip.label', { defaultValue: 'Pro tip' })}</span>
-              {t('calendar.integrations.proTip.body', { defaultValue: 'To import an event from your external calendar into Alga, simply add' })} <code className="px-1.5 py-0.5 rounded bg-[rgb(var(--color-secondary-100))] text-[rgb(var(--color-secondary-900))] font-mono text-xs font-medium">@alga</code> {t('calendar.integrations.proTipSuffix', { defaultValue: 'to its title or description.' })}
-            </div>
-          </div>
+            {syncingProviderId === provider.id && (
+              <Badge
+                variant="secondary"
+                className="flex items-center gap-1 w-fit"
+                id={`calendar-provider-${index}-syncing-indicator`}
+              >
+                <RefreshCw className="h-3 w-3 animate-spin" />
+                {t('calendar.integrations.syncing.inProgress', { defaultValue: 'Sync in progress...' })}
+              </Badge>
+            )}
 
-          {providers.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 text-center border-2 border-dashed rounded-lg border-muted-foreground/25 bg-muted/5">
-              <div className="bg-background p-4 rounded-full mb-4 shadow-sm">
-                <Settings className="h-8 w-8 text-muted-foreground" />
-              </div>
-              <h3 className="text-lg font-semibold mb-2">{t('calendar.integrations.empty.title', { defaultValue: 'No calendars connected' })}</h3>
-              <p className="text-muted-foreground max-w-sm mb-8">
-                {t('calendar.integrations.empty.description', { defaultValue: 'Connect a calendar to automatically sync your schedule and never miss an assignment.' })}
-              </p>
-              <div className="flex flex-col sm:flex-row items-center gap-3">
-                <Button
-                  id="add-google-calendar-button-empty"
-                  variant="outline"
-                  onClick={() => handleAddProvider('google')}
-                  className="flex items-center gap-2 w-full sm:w-auto"
-                >
-                  <Plus className="h-4 w-4" />
-                  {t('calendar.integrations.buttons.addGoogleCalendar', { defaultValue: 'Add Google Calendar' })}
-                </Button>
-                <Button
-                  id="add-outlook-calendar-button-empty"
-                  variant="outline"
-                  onClick={() => handleAddProvider('microsoft')}
-                  className="flex items-center gap-2 w-full sm:w-auto"
-                >
-                  <Plus className="h-4 w-4" />
-                  {t('calendar.integrations.buttons.addOutlookCalendar', { defaultValue: 'Add Outlook Calendar' })}
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {providers.map((provider, index) => {
-                const syncNotice = syncFeedback[provider.id];
-                const needsAttention = provider.connection_status !== 'connected';
+            {provider.error_message && (
+              <Alert
+                variant="destructive"
+                id={`calendar-provider-${index}-status-error`}
+              >
+                <AlertDescription>
+                  {provider.error_message}
+                </AlertDescription>
+              </Alert>
+            )}
 
-                return (
-                  <Card key={provider.id}>
-                    <CardContent className="pt-6">
-                      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-                        <div className="flex-1 space-y-3">
-                          <div className="flex flex-wrap items-center gap-2" id={`calendar-provider-${index}-identifiers`}>
-                            <h3 className="font-semibold text-base" id={`calendar-provider-${index}-name`}>
-                              {provider.name}
-                            </h3>
-                            {renderConnectionBadge(provider, index)}
-                            <Badge
-                              variant={needsAttention ? 'error' : 'success'}
-                              className="flex items-center gap-1"
-                              id={`calendar-provider-${index}-oauth-status-badge`}
-                            >
-                              {needsAttention ? (
-                                <AlertTriangle className="h-3 w-3" />
-                              ) : (
-                                <CheckCircle className="h-3 w-3" />
-                              )}
-                              {needsAttention
-                                ? t('calendar.integrations.oauthStatus.actionRequired', { defaultValue: 'Action required' })
-                                : t('calendar.integrations.oauthStatus.complete', { defaultValue: 'OAuth complete' })}
-                            </Badge>
-                            <Badge
-                              variant={provider.active ? 'primary' : 'secondary'}
-                              id={`calendar-provider-${index}-active-badge`}
-                            >
-                              {provider.active
-                                ? t('calendar.integrations.active.active', { defaultValue: 'Active' })
-                                : t('calendar.integrations.active.inactive', { defaultValue: 'Inactive' })}
-                            </Badge>
-                          </div>
+            {syncNotice && (
+              <Alert
+                variant={syncNotice.variant === 'success' ? 'success' : 'destructive'}
+                id={`calendar-provider-${index}-sync-feedback`}
+              >
+                <AlertDescription>{syncNotice.message}</AlertDescription>
+              </Alert>
+            )}
 
-                          <div className="grid gap-2 text-sm text-muted-foreground sm:grid-cols-2" id={`calendar-provider-${index}-meta`}>
-                            <div className="flex items-center gap-2">
-                              <span className="font-medium text-foreground">{t('calendar.integrations.fields.type', { defaultValue: 'Type:' })}</span>
-                              <span>
-                                {provider.provider_type === 'google'
-                                  ? t('calendar.integrations.providerType.google', { defaultValue: 'Google Calendar' })
-                                  : t('calendar.integrations.providerType.microsoft', { defaultValue: 'Microsoft Outlook Calendar' })}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span className="font-medium text-foreground flex-shrink-0">{t('calendar.integrations.fields.calendarId', { defaultValue: 'Calendar ID:' })}</span>
-                              <span className="truncate" title={provider.calendar_id || t('calendar.integrations.values.notSet', { defaultValue: 'Not set' })}>{provider.calendar_id || t('calendar.integrations.values.notSet', { defaultValue: 'Not set' })}</span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <span className="font-medium text-foreground">{t('calendar.integrations.fields.syncDirection', { defaultValue: 'Sync direction:' })}</span>
-                              <span>
-                                {provider.sync_direction === 'bidirectional'
-                                  ? t('calendar.integrations.syncDirection.bidirectional', { defaultValue: 'Bidirectional' })
-                                  : provider.sync_direction === 'to_external'
-                                    ? t('calendar.integrations.syncDirection.toExternal', { defaultValue: 'Alga → External' })
-                                    : t('calendar.integrations.syncDirection.fromExternal', { defaultValue: 'External → Alga' })}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <span className="font-medium text-foreground">{t('calendar.integrations.fields.lastSync', { defaultValue: 'Last sync:' })}</span>
-                              <span>
-                                {provider.last_sync_at
-                                  ? new Date(provider.last_sync_at).toLocaleString()
-                                  : t('calendar.integrations.values.notYetRun', { defaultValue: 'Not yet run' })}
-                              </span>
-                            </div>
-                          </div>
-
-                          {syncingProviderId === provider.id && (
-                            <Badge
-                              variant="secondary"
-                              className="flex items-center gap-1 w-fit"
-                              id={`calendar-provider-${index}-syncing-indicator`}
-                            >
-                              <RefreshCw className="h-3 w-3 animate-spin" />
-                              {t('calendar.integrations.syncing.inProgress', { defaultValue: 'Sync in progress...' })}
-                            </Badge>
-                          )}
-
-                          {provider.error_message && (
-                            <Alert
-                              variant="destructive"
-                              className="mt-2"
-                              id={`calendar-provider-${index}-status-error`}
-                            >
-                              <AlertDescription>
-                                {provider.error_message}
-                              </AlertDescription>
-                            </Alert>
-                          )}
-
-                          {syncNotice && (
-                            <Alert
-                              variant={syncNotice.variant === 'success' ? 'success' : 'destructive'}
-                              className="mt-2"
-                              id={`calendar-provider-${index}-sync-feedback`}
-                            >
-                              <AlertDescription>{syncNotice.message}</AlertDescription>
-                            </Alert>
-                          )}
-                        </div>
-
-                        <div className="flex flex-col gap-2 md:items-end" id={`calendar-provider-${index}-actions`}>
-                          <Button
-                            id={`calendar-provider-${index}-sync-button`}
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleSyncProvider(provider.id)}
-                            disabled={syncingProviderId === provider.id}
-                            className="flex items-center gap-2"
-                          >
-                            <RefreshCw
-                              className={`h-4 w-4 ${syncingProviderId === provider.id ? 'animate-spin' : ''}`}
-                            />
-                            {syncingProviderId === provider.id
-                              ? t('calendar.integrations.actions.syncing', { defaultValue: 'Syncing…' })
-                              : t('calendar.integrations.actions.syncNow', { defaultValue: 'Sync now' })}
-                          </Button>
-                          <Button
-                            id={`calendar-provider-${index}-edit-button`}
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleEditProvider(provider)}
-                            className="flex items-center gap-2"
-                          >
-                            <Settings className="h-4 w-4" />
-                            {t('calendar.integrations.actions.edit', { defaultValue: 'Edit' })}
-                          </Button>
-                          <Button
-                            id={`calendar-provider-${index}-delete-button`}
-                            variant="outline"
-                            size="sm"
-                            onClick={() => openDeleteDialog(provider)}
-                            className="flex items-center gap-2 text-red-600"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                            {t('calendar.integrations.actions.delete', { defaultValue: 'Delete' })}
-                          </Button>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+            <SettingsRow>
+              <Button
+                id={`calendar-provider-${index}-sync-button`}
+                variant="outline"
+                size="sm"
+                onClick={() => handleSyncProvider(provider.id)}
+                disabled={syncingProviderId === provider.id}
+              >
+                <RefreshCw
+                  className={`mr-2 h-4 w-4 ${syncingProviderId === provider.id ? 'animate-spin' : ''}`}
+                />
+                {syncingProviderId === provider.id
+                  ? t('calendar.integrations.actions.syncing', { defaultValue: 'Syncing…' })
+                  : t('calendar.integrations.actions.syncNow', { defaultValue: 'Sync now' })}
+              </Button>
+              <Button
+                id={`calendar-provider-${index}-edit-button`}
+                variant="outline"
+                size="sm"
+                onClick={() => handleEditProvider(provider)}
+              >
+                <Settings className="mr-2 h-4 w-4" />
+                {t('calendar.integrations.actions.edit', { defaultValue: 'Edit' })}
+              </Button>
+              <Button
+                id={`calendar-provider-${index}-delete-button`}
+                variant="outline"
+                size="sm"
+                onClick={() => openDeleteDialog(provider)}
+              >
+                <Trash2 className="mr-2 h-4 w-4" />
+                {t('calendar.integrations.actions.delete', { defaultValue: 'Delete' })}
+              </Button>
+            </SettingsRow>
+          </SettingsSection>
+        );
+      })}
 
       <Dialog
         isOpen={showAddDialog}
@@ -528,6 +458,7 @@ export function CalendarIntegrationsSettings() {
           {providerType === 'microsoft' && (
             <MicrosoftCalendarProviderForm
               tenant={tenant}
+              getAdminConsentUrl={getMicrosoftAdminConsentUrl}
               onSuccess={handleFormSuccess}
               onCancel={closeAddDialog}
             />
@@ -555,6 +486,7 @@ export function CalendarIntegrationsSettings() {
           {selectedProvider && providerType === 'microsoft' && (
             <MicrosoftCalendarProviderForm
               tenant={tenant}
+              getAdminConsentUrl={getMicrosoftAdminConsentUrl}
               provider={selectedProvider}
               onSuccess={handleFormSuccess}
               onCancel={closeEditDialog}
@@ -581,6 +513,6 @@ export function CalendarIntegrationsSettings() {
         id="delete-calendar-provider-dialog"
         isConfirming={isDeletingProvider}
       />
-    </div>
+    </>
   );
 }

@@ -58,7 +58,7 @@ describe('BackNav', () => {
     expect(button.hasAttribute('data-back-nav')).toBe(true);
     expect(container.querySelectorAll('svg')).toHaveLength(1);
     expect(button.textContent).toBe('');
-    expect(button.className).toMatch(/\bh-8\b.*\bw-8\b/); // 32 px each way
+    expect(button.className).toMatch(/\bh-control\b.*\bw-control\b/); // square, the height of a control
     expect(button.className).toContain('bg-[rgb(var(--color-primary-500)/0.18)]'); // the soft variant
   });
 
@@ -89,6 +89,16 @@ describe('BackNav', () => {
     render(<BackNav href="/msp/tickets" backTo="tickets" />);
     fireEvent.click(screen.getByRole('button'));
     expect(push).toHaveBeenCalledWith('/msp/tickets?statusId=open&page=2');
+  });
+
+  it('restores the state of any other list, beside what its address already says', () => {
+    search = `returnFilters=${encodeURIComponent(encodeURIComponent('search=A%26B&page=2'))}`;
+    const { rerender } = render(<BackNav href="/msp/clients" backTo="clients" />);
+    fireEvent.click(screen.getByRole('button'));
+    expect(push).toHaveBeenLastCalledWith('/msp/clients?search=A%26B&page=2');
+    rerender(<BackNav href="/msp/settings?tab=billing" backTo="clients" />);
+    fireEvent.click(screen.getByRole('button'));
+    expect(push).toHaveBeenLastCalledWith('/msp/settings?tab=billing&search=A%26B&page=2');
   });
 
   it('calls onBack directly, leaving the guard to the caller', () => {

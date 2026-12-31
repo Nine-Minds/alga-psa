@@ -41,11 +41,14 @@ export default function JobHistoryTable({ initialData = [] }: JobHistoryTablePro
     {
       title: t('historyTable.columns.jobName', { defaultValue: 'Job name' }),
       dataIndex: 'type',
+      kind: 'name',
       render: (type: string) => type,
     },
     {
       title: t('historyTable.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
+      keep: 1,
       render: (status: string) => (
         <span className={`font-medium px-2 py-1 rounded ${
           status === 'completed' ? 'chip-primary' :
@@ -59,16 +62,22 @@ export default function JobHistoryTable({ initialData = [] }: JobHistoryTablePro
     {
       title: t('historyTable.columns.created', { defaultValue: 'Created' }),
       dataIndex: 'created_at',
+      kind: 'date',
+      keep: 4,
       render: (value?: Date) => formatDateTime(value),
     },
     {
       title: t('historyTable.columns.started', { defaultValue: 'Started' }),
       dataIndex: 'processed_at',
+      kind: 'date',
+      keep: 2,
       render: (value?: Date) => formatDateTime(value),
     },
     {
       title: t('historyTable.columns.completed', { defaultValue: 'Completed' }),
       dataIndex: 'updated_at',
+      kind: 'date',
+      keep: 3,
       render: (value?: Date) => formatDateTime(value),
     },
   ], [formatDateTime, getStatusLabel, t]);

@@ -243,6 +243,7 @@
     "subtitle": "Gestione el nivel de funciones de este dispositivo autohospedado.",
     "notSelfHost": {
       "title": "Licencia",
+      "sectionDescription": "La licencia determina qué funciones tiene una instalación autohospedada.",
       "description": "La gestión de licencias solo está disponible para instalaciones autohospedadas."
     },
     "tiers": {
@@ -253,7 +254,6 @@
     },
     "status": {
       "trial": {
-        "eyebrow": "Prueba de Pro",
         "title": "Su prueba de Pro está activa",
         "description_one": "Le queda {{count}} día para usar todas las funciones de Pro.",
         "description_many": "Le quedan {{count}} días para usar todas las funciones de Pro.",
@@ -263,7 +263,6 @@
         "description_few": "Le quedan {{count}} días para usar todas las funciones de Pro."
       },
       "licensed": {
-        "eyebrow": "Licencia de pago",
         "title": "{{tier}} está activo",
         "description": "Su licencia de pago está activa en este dispositivo.",
         "descriptionWithExpiry": "Su licencia está activa hasta el {{date}}.",
@@ -274,31 +273,26 @@
         "descriptionPaymentFailedEnded": "Su suscripción Pro ha finalizado — pago fallido. Pro sigue activo hasta el {{date}}."
       },
       "licenseExpired": {
-        "eyebrow": "La licencia requiere atención",
         "title": "Su licencia ha vencido",
         "description": "El dispositivo usa las funciones de Essentials hasta que active una nueva clave de licencia o un código de activación.",
         "badge": "Vencida"
       },
       "licenseWrongTenant": {
-        "eyebrow": "La licencia requiere atención",
         "title": "Esta licencia no es válida aquí",
         "description": "La licencia almacenada se emitió para un inquilino de dispositivo diferente. Active la licencia correcta para desbloquear las funciones de pago.",
         "badge": "Instalación incorrecta"
       },
       "trialExpired": {
-        "eyebrow": "Nivel Essentials",
         "title": "Está usando Essentials",
         "description": "Su prueba de Pro ha finalizado. Essentials sigue activo para el conjunto principal de funciones de PSA.",
         "badge": "Essentials activo"
       },
       "essentials": {
-        "eyebrow": "Nivel Essentials",
         "title": "Está usando Essentials",
         "description": "Essentials está activo en este dispositivo. Siga usando el conjunto principal de funciones o inicie una prueba única de Pro de 15 días.",
         "badge": "Essentials activo"
       },
       "subscriptionLapsed": {
-        "eyebrow": "Suscripción finalizada",
         "title": "Ahora usa la edición gratuita",
         "description": "Su suscripción Pro ha finalizado. Sus datos se conservan y las funciones Pro se reactivan al volver a suscribirse.",
         "badge": "Edición gratuita"
@@ -329,6 +323,7 @@
     },
     "advanced": {
       "summary": "¿Tiene un código o una clave de licencia?",
+      "description": "Active esta instalación con un código de activación, o con una clave de licencia si no está conectada a internet.",
       "introPrefix": "Introduzca el código de activación o la clave sin conexión que recibió del",
       "introLink": "portal de licencias",
       "introSuffix": "o del soporte de Nine Minds.",
@@ -662,7 +657,6 @@
       "client": "Cliente",
       "empty": "Ningún cliente cogestionado coincide con esta búsqueda.",
       "loadError": "No se pudieron cargar los clientes cogestionados.",
-      "search": "Buscar clientes",
       "seats": "Puestos",
       "status": "Estado",
       "unnamed": "Cliente",
@@ -870,7 +864,15 @@
       "target": "Registro",
       "technician": "Técnico",
       "unavailable": "Ya no está disponible",
-      "userProfile": "Perfil de usuario"
+      "userProfile": "Perfil de usuario",
+      "fields": {
+        "board_name": "Nombre del tablero",
+        "description": "Descripción",
+        "enable_live_ticket_timer": "Temporizador de tickets en vivo",
+        "first_name": "Nombre",
+        "last_name": "Apellido",
+        "timezone": "Zona horaria"
+      }
     },
     "policy": {
       "access": "Acceso",
@@ -929,7 +931,21 @@
       "viewOnly": "Solo lectura",
       "visibility": "Visibilidad de tickets",
       "whyTitle": "¿Por qué alguien no puede ver esto?",
-      "readOnly": "Puede ver esta configuración, pero no cambiarla."
+      "readOnly": "Puede ver esta configuración, pero no cambiarla.",
+      "reasons": {
+        "relationship_not_active": "La relación no está activa.",
+        "workspace_unavailable": "Uno de los espacios de trabajo no está disponible.",
+        "no_staff_assignment": "Esta persona no está asignada al cliente.",
+        "no_customer_grant": "El cliente no ha compartido este tablero.",
+        "grant_dormant_escalation_only": "El cliente solo comparte los tickets individuales que escala; el uso compartido de tableros está inactivo.",
+        "home_permission_denied": "Esta persona no tiene el permiso de tickets en su espacio de trabajo."
+      },
+      "layers": {
+        "lifecycle": "Relación",
+        "staff": "Asignación",
+        "grant": "Acceso concedido por el cliente",
+        "home": "Sus permisos"
+      }
     },
     "sharedTasks": {
       "link": "Tareas compartidas",
@@ -1078,7 +1094,6 @@
       "direction": "Orden",
       "asc": "Ascendente",
       "desc": "Descendente",
-      "search": "Buscar tickets",
       "loadError": "No se pudieron cargar los tickets. Actualice para comprobar su acceso.",
       "counts_one": "{{count}} ticket · {{open}} abierto · {{closed}} cerrado",
       "counts_other": "{{count}} tickets · {{open}} abiertos · {{closed}} cerrados",
@@ -1128,7 +1143,11 @@
       "searchPlaceholder": "Buscar por número o título",
       "mspAlsoAssigned": "MSP también asignado",
       "unavailableWorkspace": "Espacio de trabajo no disponible",
-      "reset": "Restablecer"
+      "signals": {
+        "escalatedUnassigned": "Escalados sin asignar",
+        "awaitingReply": "Esperando su respuesta"
+      },
+      "client": "Cliente"
     },
     "projects": {
       "assignment": {

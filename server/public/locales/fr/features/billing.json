@@ -2,7 +2,7 @@
   "namedTerms": {
     "title": "Conditions de paiement personnalisées",
     "help": "Les modifications concernent les prochaines factures. Les conditions archivées restent en vigueur là où elles sont attribuées. Vous pouvez réutiliser un nom archivé.",
-    "add": "Ajouter une condition",
+    "add": "Nouvelle condition de paiement",
     "name": "Nom",
     "rule": "Règle d’échéance",
     "days": "Jours après la facture",
@@ -63,7 +63,6 @@
       "subtotal": "Sous-total de l'emplacement",
       "unassigned": "Éléments sans emplacement",
       "pickerPlaceholder": "Sélectionnez un emplacement",
-      "addLocationButton": "+ Ajouter un emplacement",
       "removeGroup": "Retirer l'emplacement",
       "emptyGroup": "Aucun élément pour le moment pour cet emplacement.",
       "needMoreLocations": "Ce client n'a qu'un seul emplacement actif. Ajoutez un deuxième emplacement dans les paramètres du client pour activer la facturation multi-sites.",
@@ -136,7 +135,12 @@
       "adjustment": "Ajustement",
       "prorated": "Au prorata",
       "proratedDays": "Au prorata · {{coveredDays}}/{{periodDays}} jours"
-    }
+    },
+    "creditAppliedAmount": "Crédit appliqué : {{amount}}",
+    "sending": "Envoi...",
+    "preparing": "Préparation...",
+    "productBadge": "Produit",
+    "sendEmailShort": "Envoyer un e-mail"
   },
   "frequency": {
     "monthly": "Mensuel",
@@ -225,7 +229,6 @@
       "notSet": "Aucun emplacement sélectionné",
       "groupHeading": "Emplacement",
       "pickerPlaceholder": "Sélectionnez un emplacement",
-      "addLocationButton": "+ Ajouter un emplacement",
       "removeGroup": "Retirer l'emplacement",
       "needMoreLocations": "Ce client n'a qu'un seul emplacement actif. Ajoutez un deuxième emplacement dans les paramètres du client pour activer les devis multi-sites.",
       "emptyGroup": "Aucun élément pour le moment pour cet emplacement.",
@@ -287,7 +290,10 @@
       "tax": "Taxes",
       "termsAndConditions": "Conditions générales",
       "total": "Total",
-      "validUntil": "Valable jusqu'au"
+      "validUntil": "Valable jusqu'au",
+      "loadFailed": "Impossible de charger les détails du devis. Vous n’avez peut-être pas accès à ce devis.",
+      "acceptFailed": "Impossible d’accepter le devis. Veuillez réessayer.",
+      "rejectFailed": "Impossible de refuser le devis. Veuillez réessayer."
     },
     "publicDecision": {
       "accepted": {
@@ -305,7 +311,7 @@
       },
       "changed": {
         "title": "Ce devis a été modifié",
-        "body": "Ce devis a été modifié depuis que vous l'avez ouvert. Veuillez nous contacter."
+        "body": "Ce devis a été modifié depuis que vous l'avez ouvert. Veuillez recharger la page pour voir le total mis à jour."
       },
       "optionalItems": "Éléments facultatifs",
       "optionalHint": "Choisissez les éléments facultatifs souhaités. Votre choix est envoyé lors de l'acceptation.",
@@ -361,6 +367,10 @@
         "signIn": "Se connecter au portail client",
         "signInHint": "Vous avez déjà un compte sur le portail client ?"
       }
+    },
+    "document": {
+      "notAvailable": "N/D",
+      "invalidDate": "Date invalide"
     }
   },
   "enums": {
@@ -509,7 +519,6 @@
       "mixBoth": "récurrent et ponctuel",
       "mixRecurring": "récurrent",
       "mixOneTime": "ponctuel",
-      "addLocation": "+ Ajouter un emplacement",
       "fromTemplate": "+ À partir du modèle"
     },
     "clientFacing": {
@@ -612,5 +621,11 @@
       "creditCard": "Carte de crédit"
     },
     "tenantDefault": "Valeur par défaut du locataire ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "N/D",
+    "invalidDate": "Date invalide",
+    "unknownStart": "Début inconnu",
+    "unknownEnd": "Fin inconnue"
   }
 }

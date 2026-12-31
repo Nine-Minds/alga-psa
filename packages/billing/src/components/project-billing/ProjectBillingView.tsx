@@ -7,7 +7,8 @@ import { Loader2, Pencil } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { toast } from 'react-hot-toast';
@@ -315,14 +316,12 @@ function TermsDialog({
             <Label htmlFor="billing-terms-total">
               {t('billing.setup.total', 'Total price')} ({resolvedCurrency})
             </Label>
-            <Input
+            <CurrencyInput
               id="billing-terms-total"
-              type="number"
-              min="0"
-              step="0.01"
-              value={totalText}
-              onChange={(e) => setTotalText(e.target.value)}
-              onWheel={(e) => (e.target as HTMLInputElement).blur()}
+              currencyCode={resolvedCurrency}
+              min={0}
+              value={textToNumber(totalText)}
+              onChange={(total) => setTotalText(numberToText(total))}
             />
           </div>
           {frozenEntryCount > 0 && (

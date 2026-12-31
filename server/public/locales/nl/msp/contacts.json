@@ -34,13 +34,9 @@
     "description": "Hoofdpagina voor contactbeheer met zoeken, filters, lijstweergave en bulkacties",
     "heading": "Contacten",
     "sharedMailbox": "Gedeelde mailbox",
-    "addContact": "+ Contact toevoegen",
+    "addContact": "Nieuwe contactpersoon",
     "actions": "Acties",
     "searchPlaceholder": "Zoek contacten, notities en interacties",
-    "clientFilter": {
-      "placeholder": "Alle klanten"
-    },
-    "resetFilters": "Opnieuw instellen",
     "loadFailed": "Contacten konden niet worden geladen.",
     "unknownClient": "Onbekende klant",
     "noClient": "Geen klant",
@@ -297,6 +293,15 @@
       "customTypeSearchPlaceholder": "Zoek of voer een aangepast e-mailtype in...",
       "customTypeEmpty": "Geen overeenkomende aangepaste e-mailtypen.",
       "customTypeUseValue": "Gebruik \"{{value}}\""
+    },
+    "validation": {
+      "enterEmail": "Voer een e-mailadres in.",
+      "enterValidEmail": "Voer een geldig e-mailadres in.",
+      "enterCustomLabel": "Voer een aangepast e-maillabel in.",
+      "useTypePicker": "Gebruik de standaard typekiezer voor dit label.",
+      "matchesPrimary": "Het extra e-mailadres mag niet gelijk zijn aan het primaire e-mailadres.",
+      "duplicate": "Extra e-mailadressen moeten uniek zijn.",
+      "labeledMessage": "{{label}}: {{message}}"
     }
   },
   "contactPhoneNumbersEditor": {
@@ -566,7 +571,7 @@
       "reportsTo": "Rapporteert aan:",
       "reportsToPlaceholder": "Geen leidinggevende",
       "reportsToClear": "Wissen",
-      "reportsToHelp": "Moet iemand van dezelfde klant zijn. Wordt gebruikt voor de portalzichtbaarheid (“mijn team”) van tickets, apparaten en projecten."
+      "reportsToHelp": "Moet iemand van dezelfde klant zijn. In het portaal kan deze persoon de serviceaanvragen zien van iedereen die direct of indirect aan hem of haar rapporteert, inclusief de antwoorden. Dit geldt ook zonder contactgroep. Wordt ook gebruikt voor de portalzichtbaarheid (“mijn team”) van tickets, apparaten en projecten."
     },
     "loading": {
       "destinations": "Bestemmingen laden..."
@@ -643,7 +648,6 @@
       "portalInvitation": "Portaaluitnodiging"
     },
     "filter": {
-      "show": "Toon:",
       "active": "Actieve contacten",
       "inactive": "Inactieve contacten",
       "all": "Alle contacten",
@@ -658,7 +662,7 @@
     "actions": {
       "openMenu": "Menu openen",
       "quickView": "Snelle weergave",
-      "addNewContact": "Nieuwe contactpersoon toevoegen",
+      "addNewContact": "Contactpersoon toevoegen",
       "selectAll": "Alle contactpersonen selecteren",
       "selectContact": "{{name}} selecteren",
       "inviteSelected": "Uitnodigen voor portaal ({{selected}})",
@@ -687,7 +691,7 @@
     "loading": "Controleren wie kan worden uitgenodigd...",
     "inviteCount": "{{total}} contactpersonen worden uitgenodigd voor het klantportaal.",
     "skipCount": "{{total}} worden overgeslagen:",
-    "visibilityNote": "Elke uitnodiging geeft de toegang die de contactpersoon al heeft: {{grouped}} zijn beperkt tot een zichtbaarheidsgroep van het portaal, {{full}} krijgen volledige toegang tot de portaalgegevens van hun klant.",
+    "visibilityNote": "Elke uitnodiging geeft de toegang die de contactpersoon al heeft: {{grouped}} zijn beperkt door een contactgroep, {{full}} zien alle tickets, apparaten en projecten van hun klant. Serviceaanvragen blijven beperkt tot eigen aanvragen en die van medewerkers die aan hen rapporteren, tenzij een contactgroep meer deelt.",
     "skipReasons": {
       "alreadyHasPortalAccess": "heeft al portaaltoegang",
       "missingEmail": "geen bruikbaar e-mailadres",
@@ -777,12 +781,7 @@
       "addTicket": "Ticket toevoegen",
       "empty": "Geen tickets gevonden voor dit contact",
       "filters": {
-        "allAssignees": "Alle toegewezen personen",
-        "allPriorities": "Alle prioriteiten",
-        "categoryPlaceholder": "Filteren op categorie",
-        "reset": "Resetten",
-        "searchPlaceholder": "Tickets zoeken...",
-        "statusPlaceholder": "Status selecteren"
+        "searchPlaceholder": "Tickets zoeken..."
       },
       "loadMore": {
         "label": "Meer tickets laden",
@@ -877,8 +876,7 @@
     },
     "tickets": {
       "title": "Tickets",
-      "create": "Ticket aanmaken",
-      "createFirst": "Ticket aanmaken",
+      "create": "Ticket toevoegen",
       "empty": "Nog geen tickets",
       "fallbackTitle": "Ticket {{number}}"
     },
@@ -893,7 +891,6 @@
     "documents": {
       "title": "Documenten",
       "add": "Document toevoegen",
-      "addFirst": "Document toevoegen",
       "empty": "Nog geen documenten",
       "fallbackTitle": "Document",
       "dialogTitle": "Contactdocumenten"
@@ -935,11 +932,11 @@
       "invalidDataFields": "Ongeldige contactgegevens opgegeven. Controleer alle velden en probeer het opnieuw.",
       "bulkEmailExists": "Een of meer contactpersonen hebben dit e-mailadres al",
       "invalidReference": "Ongeldige verwijzing in de bijwerkgegevens",
-      "visibilityMissingField": "Er ontbreekt een verplicht veld van de zichtbaarheidsgroep.",
-      "visibilityMissingFieldNamed": "Er ontbreekt een verplicht veld van de zichtbaarheidsgroep: {{field}}.",
-      "visibilityReferenceInvalid": "De geselecteerde contactpersoon, zichtbaarheidsgroep of het bord is niet langer geldig. Vernieuw de pagina en probeer het opnieuw.",
-      "visibilityDuplicate": "Er bestaat al een zichtbaarheidsgroep met deze gegevens voor deze klant.",
-      "visibilityInvalidData": "Ongeldige gegevens voor de zichtbaarheidsgroep opgegeven. Controleer de groepsgegevens en de geselecteerde borden.",
+      "visibilityMissingField": "Er ontbreekt een verplicht veld van de contactgroep.",
+      "visibilityMissingFieldNamed": "Er ontbreekt een verplicht veld van de contactgroep: {{field}}.",
+      "visibilityReferenceInvalid": "De geselecteerde contactpersoon, contactgroep of het bord is niet langer geldig. Vernieuw de pagina en probeer het opnieuw.",
+      "visibilityDuplicate": "Er bestaat al een contactgroep met deze gegevens voor deze klant.",
+      "visibilityInvalidData": "Ongeldige gegevens voor de contactgroep opgegeven. Controleer de groepsgegevens en de geselecteerde borden.",
       "groupNameRequired": "Groepsnaam is verplicht",
       "readPermission": "Toestemming geweigerd: contacten kunnen niet worden gelezen",
       "idRequired": "Contact-ID is verplicht",
@@ -966,11 +963,9 @@
       "validEmailsRequired": "Geen geldige e-mailadressen opgegeven",
       "checkEmailsFailed": "Er is een onverwachte fout opgetreden bij het controleren van bestaande e-mailadressen",
       "portalAdminRequired": "Beheerderstoegang tot het klantportaal is vereist",
-      "assignedGroupInvalid": "De toegewezen zichtbaarheidsgroep is ongeldig voor dit contact",
-      "groupNotFound": "Zichtbaarheidsgroep niet gevonden",
+      "assignedGroupInvalid": "De toegewezen contactgroep is ongeldig voor dit contact",
+      "groupNotFound": "Contactgroep niet gevonden",
       "boardsInvalid": "Een of meer borden zijn ongeldig voor deze tenant",
-      "groupCreateFailed": "De zichtbaarheidsgroep is aangemaakt zonder een groeps-ID terug te geven",
-      "groupInUse": "De zichtbaarheidsgroep kan niet worden verwijderd zolang deze aan contacten is toegewezen",
       "importEmailInvalid": "Ongeldig e-mailformaat voor contact: {{name}}",
       "importClientMissing": "Klant niet gevonden voor contact: {{name}}",
       "importClientAmbiguous": "Meerdere klanten heten {{name}}, met verschillende hoofdletters",
@@ -1015,50 +1010,25 @@
   },
   "portal": {
     "visibilityGroups": {
-      "scopeLabel": "Ticketzichtbaarheid",
-      "scopeClient": "Alle tickets van deze klant",
-      "scopeContact": "Alleen hun eigen tickets",
-      "scopeClientDescription": "Leden zien alle tickets van deze klant op de geselecteerde borden.",
-      "scopeContactDescription": "Leden zien tickets waarvan zij het contact zijn, tickets van personen die aan hen rapporteren en tickets die ze volgen. Klantbeheerders zien op de geselecteerde borden altijd alles, inclusief tickets zonder contact.",
-      "assignmentHelp": "Wijs een groep toe om borden en wat deze persoon van tickets, apparaten en projecten ziet te beperken, of behoud volledige klanttoegang.",
-      "assetScopeLabel": "Zichtbaarheid van apparaten",
-      "assetScopeClient": "Alle apparaten van deze klant",
-      "assetScopeContact": "Alleen eigen apparaten",
-      "assetScopeClientDescription": "Leden zien alle apparaten van deze klant, ook niet-toegewezen apparaten.",
-      "assetScopeContactDescription": "Leden zien alleen apparaten die aan hen of aan personen die aan hen rapporteren zijn toegewezen. Niet-toegewezen apparaten zijn verborgen. Klantbeheerders zien altijd alles.",
-      "projectScopeLabel": "Zichtbaarheid van projecten",
-      "projectScopeClient": "Alle projecten van deze klant",
-      "projectScopeContact": "Alleen eigen projecten",
-      "projectScopeClientDescription": "Leden zien alle projecten van deze klant.",
-      "projectScopeContactDescription": "Leden zien alleen projecten waarvan het contact henzelf of iemand is die aan hen rapporteert. Projecten zonder contact zijn verborgen. Klantbeheerders zien altijd alles.",
-      "scopeSummary": "Tickets: {{tickets}} · Apparaten: {{devices}} · Projecten: {{projects}}",
-      "scopeSummaryAll": "Alle",
-      "scopeSummaryOwn": "Eigen",
+      "assignmentHelp": "Een groep kan beperken welke borden, tickets, apparaten en projecten deze persoon in het klantenportaal ziet, en kan serviceaanvragen met deze persoon delen.",
       "managerScopeNote_one": "Hun weergave bevat ook gegevens van {{count}} persoon die aan hen rapporteert.",
       "managerScopeNote_other": "Hun weergave bevat ook gegevens van {{count}} personen die aan hen rapporteren.",
-      "assignmentLabel": "Zichtbaarheidsgroep voor tickets",
-      "assignmentPlaceholder": "Selecteer een zichtbaarheidstoewijzing",
-      "assignmentUpdated": "Zichtbaarheidstoewijzing van contact bijgewerkt",
-      "assignFailed": "Zichtbaarheidsgroep toewijzen mislukt",
-      "manageLabel": "Zichtbaarheidsgroepen voor klant",
-      "manageHelp": "Maak of bewerk groepen van borden en wijs deze toe aan contacten.",
-      "nameLabel": "Groepsnaam",
-      "nameRequired": "Naam van zichtbaarheidsgroep is verplicht",
-      "descriptionLabel": "Beschrijving",
-      "descriptionPlaceholder": "Optionele beschrijving",
-      "boardsLabel": "Borden",
-      "noBoards": "Geen borden beschikbaar",
-      "createGroup": "Groep aanmaken",
-      "updateGroup": "Groep bijwerken",
-      "created": "Zichtbaarheidsgroep aangemaakt",
-      "updated": "Zichtbaarheidsgroep bijgewerkt",
-      "deleted": "Zichtbaarheidsgroep verwijderd",
-      "deleteConfirm": "Deze zichtbaarheidsgroep verwijderen?",
-      "deleteFailed": "Zichtbaarheidsgroep verwijderen mislukt",
-      "saveFailed": "Zichtbaarheidsgroep opslaan mislukt",
-      "loadFailed": "Zichtbaarheidsgroep kon niet worden geladen om te bewerken",
-      "empty": "Nog geen zichtbaarheidsgroepen",
-      "fullAccess": "Volledige toegang"
+      "managerScopeNote_few": "Hun weergave bevat ook gegevens van {{count}} personen die aan hen rapporteren.",
+      "managerScopeNote_many": "Hun weergave bevat ook gegevens van {{count}} personen die aan hen rapporteren.",
+      "assignmentLabel": "Contactgroepen",
+      "assignmentUpdated": "Contactgroepen bijgewerkt",
+      "assignFailed": "Contactgroepen wijzigen mislukt",
+      "scopeSummaryGroup": "Groep en team",
+      "serviceRequestSummary": "Serviceaanvragen: {{serviceRequests}}",
+      "serviceRequestSummaryClient": "Hele bedrijf",
+      "serviceRequestSummaryContact": "Eigen en team",
+      "notLimited": "niet beperkt",
+      "manageLink": "Contactgroepen van deze klant beheren",
+      "assignmentRules": "Elke beperkende groep geeft toegang tot de eigen borden met de eigen ticketzichtbaarheid, en de groepen vullen elkaar aan. Zonder zo’n groep ziet deze persoon alle tickets, apparaten en projecten van deze klant. Serviceaanvragen blijven beperkt tot eigen aanvragen en die van medewerkers die aan deze persoon rapporteren, tenzij een groep meer deelt.",
+      "noGroups": "Deze klant heeft nog geen contactgroepen.",
+      "scopeSummary": "Tickets: {{tickets}} · Apparaten: {{devices}} · Projecten: {{projects}} · Serviceaanvragen: {{serviceRequests}}",
+      "scopeSummaryAll": "Alle",
+      "scopeSummaryOwn": "Eigen"
     }
   },
   "messages": {
@@ -1103,7 +1073,8 @@
     "clientChange": {
       "title": "Klant wijzigen?",
       "message": "Hiermee worden {{count}} locatiekoppeling(en) verwijderd. Locaties horen bij een klant en kunnen het contact niet volgen.",
-      "confirm": "Klant wijzigen"
+      "confirm": "Klant wijzigen",
+      "groupsMessage": "Hiermee wordt het contact uit de contactgroepen verwijderd: {{groups}}. Contactgroepen horen bij een klant en kunnen het contact niet volgen."
     }
   }
 }

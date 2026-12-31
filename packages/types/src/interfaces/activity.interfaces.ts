@@ -83,7 +83,11 @@ export interface ActivityBase extends TenantEntity {
   startDate?: ISO8601String;
   endDate?: ISO8601String;
   assignedTo?: string[];
+  /** In the order of `assignedTo`. Filled only for `ActivityFilters.includeAssigneeNames`. */
   assignedToNames?: string[];
+  /** The client of the item or of what it belongs to. */
+  clientId?: string;
+  clientName?: string;
   relatedEntities?: RelatedEntity[];
   /** Optional direct navigation target for sources without a dedicated detail drawer. */
   link?: string;
@@ -103,6 +107,10 @@ export interface ScheduleActivity extends ActivityBase {
   workItemId?: string;
   workItemType?: string;
   isRecurring?: boolean;
+  /** Stored UUID for a virtual recurrence occurrence; distinct from its activity id. */
+  originalEntryId?: string;
+  /** Validated occurrence start represented by this activity. */
+  occurrenceStart?: ISO8601String;
 }
 
 /**
@@ -129,10 +137,9 @@ export interface TicketActivity extends ActivityBase {
   ticketNumber: string;
   /** Board scoping statuses for this ticket */
   boardId?: string;
+  boardName?: string;
   /** Current status_id on the ticket (for the inline status picker) */
   statusId?: string;
-  clientId?: string;
-  clientName?: string;
   contactId?: string;
   contactName?: string;
   estimatedHours?: number;
@@ -220,6 +227,8 @@ export interface ActivityFilters {
   search?: string;
   isClosed?: boolean;
   clientId?: string;
+  /** Any of these clients. Takes the place of `clientId` when both are set. */
+  clientIds?: string[];
   contactId?: string;
   ticketNumber?: string;
   projectId?: string;
@@ -271,12 +280,24 @@ export interface ActivityFilters {
    * contents count series rather than occurrences.
    */
   collapseRecurringSeries?: boolean;
+  /** Look up `assignedToNames` for the returned page, for a list that has a column for them. */
+  includeAssigneeNames?: boolean;
+  /** Opaque continuation for the bounded schedule portion of an Activities read. */
+  scheduleContinuation?: string;
+  /** Opaque continuation for supplemental ad-hoc schedule items. */
+  adHocContinuation?: string;
+  /** Snapshot of the effective schedule range, including defaults, for cursor resumes. */
+  scheduleRangeStart?: ISO8601String;
+  scheduleRangeEnd?: ISO8601String;
+  /** Explicit source completion state so an exhausted source does not restart. */
+  scheduleSourceComplete?: boolean;
+  adHocSourceComplete?: boolean;
 }
 
 /**
  * Sortable columns for server-side sorting in the activities list view.
  */
-export type ActivitySortBy = 'type' | 'title' | 'status' | 'priority' | 'dueDate';
+export type ActivitySortBy = 'type' | 'title' | 'status' | 'priority' | 'dueDate' | 'createdAt' | 'clientName';
 
 /**
  * Response format for activity queries
@@ -287,6 +308,14 @@ export interface ActivityResponse {
   pageCount: number;
   pageSize: number;
   pageNumber: number;
+  scheduleContinuation?: string | null;
+  adHocContinuation?: string | null;
+  scheduleRangeStart?: ISO8601String;
+  scheduleRangeEnd?: ISO8601String;
+  scheduleHasMore?: boolean;
+  adHocHasMore?: boolean;
+  scheduleSourceComplete?: boolean;
+  adHocSourceComplete?: boolean;
 }
 
 /**
@@ -314,6 +343,10 @@ export function scheduleEntryToActivity(entry: IScheduleEntry): ScheduleActivity
     workItemId: entry.work_item_id || undefined,
     workItemType: entry.work_item_type,
     isRecurring: entry.is_recurring,
+    ...(entry.original_entry_id ? {
+      originalEntryId: entry.original_entry_id,
+      occurrenceStart: entry.scheduled_start.toISOString(),
+    } : {}),
     actions: [
       { id: 'view', label: 'View details' },
       { id: 'edit', label: 'Go to page' }

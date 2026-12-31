@@ -3,12 +3,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { ChevronRight } from 'lucide-react';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import BackNav from '@alga-psa/ui/components/BackNav';
-import { Card, CardContent } from '@alga-psa/ui/components/Card';
+import { ProviderHeader, ProviderList, ProviderListRow, ProviderMark, ProviderState } from '@alga-psa/ui/components/ProviderList';
+import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import Spinner from '@alga-psa/ui/components/Spinner';
-import { cn } from '@alga-psa/ui/lib/utils';
 import type { RmmProvider } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -22,102 +20,93 @@ import type { RmmIntegrationStatus } from '../../../lib/rmm/rmmIntegrationStatus
 
 import TacticalRmmIntegrationSettings from './TacticalRmmIntegrationSettings';
 
+/** Each screen reports a possible change of its connection, so that the line above it stays true. */
+type RmmSettingsComponent = React.ComponentType<{ onConnectionChange?: () => void }>;
+
 type RmmIntegrationOption = {
   metadata: RmmProviderMetadata;
-  component: React.ComponentType;
+  component: RmmSettingsComponent;
 };
 
-// LEVERAGE: pattern rmm-provider-registration — icon style, dynamic import and component map are hand-maintained per provider
-const PROVIDER_ICON_STYLES: Record<RmmProviderMetadata['icon'], { className: string; label: string }> = {
-  // Arbitrary-value brand fill (not the `cyan-900` palette utility): keeps the Xcitium
-  // badge visually in line with its fixed-hue siblings without growing the raw
-  // Tailwind palette-class count tracked by themeContract.test.ts.
-  xcitium: { className: 'bg-[#164e63] text-base font-bold text-white', label: 'X' },
-  // Arbitrary-value brand fill, like Xcitium's above: a new palette utility
-  // would grow the raw-class count themeContract.test.ts holds this file to.
-  action1: { className: 'bg-[#f0541e] text-[9px] font-bold tracking-wider text-white', label: 'A1' },
-  tacticalrmm: { className: 'bg-amber-500 text-[9px] font-bold tracking-wider text-white', label: 'TRMM' },
-  datto: { className: 'bg-sky-600 text-[9px] font-bold tracking-wider text-white', label: 'DRMM' },
-  ninjaone: { className: 'bg-slate-900 text-base font-bold text-white', label: 'N' },
-  tanium: { className: 'bg-red-600 text-base font-bold text-white', label: 'T' },
-  levelio: { className: 'bg-blue-600 text-base font-bold text-white', label: 'L' },
-  unifi: { className: 'bg-sky-600 text-base font-bold text-white', label: 'U' },
-  huntress: { className: 'bg-emerald-600 text-base font-bold text-white', label: 'H' }
+// LEVERAGE: pattern rmm-provider-registration — mark style, dynamic import and component map are hand-maintained per provider
+const PROVIDER_MARKS: Record<RmmProviderMetadata['icon'], { className: string; label: string }> = {
+  // Xcitium and Action1 take their colour as a value: a palette class more would grow the count
+  // that themeContract.test.ts holds this file to.
+  xcitium: { className: 'bg-[#164e63] text-base', label: 'X' },
+  action1: { className: 'bg-[#f0541e] text-[9px] tracking-wider', label: 'A1' },
+  tacticalrmm: { className: 'bg-amber-500 text-[9px] tracking-wider', label: 'TRMM' },
+  datto: { className: 'bg-sky-600 text-[9px] tracking-wider', label: 'DRMM' },
+  ninjaone: { className: 'bg-slate-900 text-base', label: 'N' },
+  tanium: { className: 'bg-red-600 text-base', label: 'T' },
+  levelio: { className: 'bg-blue-600 text-base', label: 'L' },
+  unifi: { className: 'bg-sky-600 text-base', label: 'U' },
+  huntress: { className: 'bg-emerald-600 text-base', label: 'H' }
 };
 
-function ProviderIcon({ icon }: { icon: RmmProviderMetadata['icon'] }) {
-  const style = PROVIDER_ICON_STYLES[icon] ?? { className: 'bg-muted text-xs text-foreground', label: 'RMM' };
-  return (
-    <div
-      className={cn(
-        'flex h-10 w-10 shrink-0 items-center justify-center rounded-full shadow-sm ring-1 ring-border',
-        style.className
-      )}
-    >
-      {style.label}
-    </div>
-  );
+function RmmProviderMark({ icon }: { icon: RmmProviderMetadata['icon'] }) {
+  const { className, label } = PROVIDER_MARKS[icon];
+  return <ProviderMark className={className}>{label}</ProviderMark>;
 }
 
-function ProviderStatus({ status, loaded }: { status?: RmmIntegrationStatus; loaded: boolean }) {
+interface RmmProviderStateProps {
+  status?: RmmIntegrationStatus;
+  /** The authorization has expired or was rejected; device sync is skipped until the provider is reconnected. */
+  reconnectRequired: boolean;
+  loaded: boolean;
+}
+
+function RmmProviderState({ status, reconnectRequired, loaded }: RmmProviderStateProps) {
   const { t } = useTranslation('msp/integrations');
 
   if (!loaded) {
-    return <span className="h-2 w-24 shrink-0 animate-pulse rounded bg-muted" aria-hidden="true" />;
+    return <ProviderState tone="loading" label={t('integrations.providersWorkbench.badges.loading', { defaultValue: 'Loading' })} />;
   }
-
-  if (status?.isActive && status.syncStatus === 'error') {
-    return (
-      <span className="flex shrink-0 items-center gap-1.5 text-xs text-amber-600 dark:text-amber-500">
-        <span className="h-2 w-2 rounded-full bg-amber-500" />
-        {t('integrations.rmm.setup.status.syncError', { defaultValue: 'Sync error' })}
-      </span>
-    );
+  if (!status?.isActive) {
+    return <ProviderState tone="off" label={t('integrations.rmm.setup.status.notConnected', { defaultValue: 'Not connected' })} />;
   }
-
-  if (status?.isActive) {
-    return (
-      <span className="flex shrink-0 items-center gap-1.5 text-xs text-foreground">
-        <span className="h-2 w-2 rounded-full bg-emerald-500" />
-        {status.deviceCount > 0
-          ? status.deviceCount === 1
-            ? t('integrations.rmm.setup.status.connectedOneDevice', { defaultValue: 'Connected · 1 device' })
-            : t('integrations.rmm.setup.status.connectedWithDevices', {
-                defaultValue: 'Connected · {{count}} devices',
-                count: status.deviceCount
-              })
-          : t('integrations.rmm.setup.status.connected', { defaultValue: 'Connected' })}
-      </span>
-    );
+  if (reconnectRequired) {
+    return <ProviderState tone="error" label={t('integrations.accounting.setup.reconnectRequired', { defaultValue: 'Reconnect required' })} />;
   }
-
+  if (status.syncStatus === 'error') {
+    return <ProviderState tone="warning" label={t('integrations.rmm.setup.status.syncError', { defaultValue: 'Sync error' })} />;
+  }
   return (
-    <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
-      <span className="h-2 w-2 rounded-full border border-muted-foreground/40" />
-      {t('integrations.rmm.setup.status.notConnected', { defaultValue: 'Not connected' })}
-    </span>
+    <ProviderState
+      tone="ok"
+      label={status.deviceCount > 0
+        ? status.deviceCount === 1
+          ? t('integrations.rmm.setup.status.connectedOneDevice', { defaultValue: 'Connected · 1 device' })
+          : t('integrations.rmm.setup.status.connectedWithDevices', {
+              defaultValue: 'Connected · {{count}} devices',
+              count: status.deviceCount
+            })
+        : t('integrations.rmm.setup.status.connected', { defaultValue: 'Connected' })}
+    />
   );
 }
 
 function ProviderLoading({ title }: { title: string }) {
   const { t } = useTranslation('msp/integrations');
+  const provider = getAvailableRmmProviderRegistry({ isEnterprise: true }).find((metadata) => metadata.title === title);
   return (
-    <Card>
-      <CardContent className="py-8">
-        <div className="flex flex-col items-center justify-center gap-2">
-          <Spinner size="md" />
-          <span className="text-sm text-muted-foreground">
-            {t('integrations.rmm.setup.loadingProvider', {
-              defaultValue: 'Loading {{title}} integration settings...',
-              title
-            })}
-          </span>
-        </div>
-      </CardContent>
-    </Card>
+    <SettingsSection
+      title={t('integrations.setup.connection', { defaultValue: 'Connection' })}
+      description={provider?.description}
+    >
+      <div className="flex items-center gap-2">
+        <Spinner size="sm" />
+        <span className="text-sm text-muted-foreground">
+          {t('integrations.rmm.setup.loadingProvider', {
+            defaultValue: 'Loading {{title}} integration settings...',
+            title
+          })}
+        </span>
+      </div>
+    </SettingsSection>
   );
 }
 
+// LEVERAGE: pattern rmm-provider-registration — dynamic import and component map are hand-maintained per provider
 // Dynamic imports for EE providers.
 const XcitiumIntegrationSettings = dynamic(
   () => import('@enterprise/components/settings/integrations/XcitiumIntegrationSettings'),
@@ -148,6 +137,7 @@ const TaniumIntegrationSettings = dynamic(
 const LevelIoIntegrationSettings = dynamic(
   () => import('@enterprise/components/settings/integrations/LevelIoIntegrationSettings'),
   {
+    // i18n-literal: RMM product name
     loading: () => <ProviderLoading title="Level" />,
     ssr: false
   }
@@ -177,7 +167,7 @@ const HuntressIntegrationSettings = dynamic(
   }
 );
 
-const providerSettingsComponents: Partial<Record<RmmProvider, React.ComponentType>> = {
+const providerSettingsComponents: Partial<Record<RmmProvider, RmmSettingsComponent>> = {
   xcitium: XcitiumIntegrationSettings,
   action1: Action1IntegrationSettings,
   tacticalrmm: TacticalRmmIntegrationSettings,
@@ -222,6 +212,7 @@ export default function RmmIntegrationsSetup() {
   const selectedOption = selected ? options.find((option) => option.metadata.id === selected) ?? null : null;
 
   const [statuses, setStatuses] = useState<Record<string, RmmIntegrationStatus>>({});
+  const [reconnectProviders, setReconnectProviders] = useState<string[]>([]);
   const [statusesLoaded, setStatusesLoaded] = useState(false);
 
   const loadStatuses = useCallback(async () => {
@@ -229,6 +220,7 @@ export default function RmmIntegrationsSetup() {
       const result = await getRmmIntegrationStatuses();
       if (result.success && result.statuses) {
         setStatuses(result.statuses);
+        setReconnectProviders(result.reconnectRequired ?? []);
       }
     } catch {
       // Status is supplemental; rows fall back to "Not connected".
@@ -263,66 +255,76 @@ export default function RmmIntegrationsSetup() {
     });
   }, [options, statuses]);
 
-  // In CE, Tactical is the only supported RMM provider UI we expose today.
+  const providerState = (provider: RmmProvider) => (
+    <RmmProviderState
+      status={statuses[provider]}
+      reconnectRequired={reconnectProviders.includes(provider)}
+      loaded={statusesLoaded}
+    />
+  );
+
+  const header = (option: RmmIntegrationOption, back?: React.ComponentProps<typeof ProviderHeader>['back']) => (
+    <ProviderHeader
+      back={back}
+      mark={<RmmProviderMark icon={option.metadata.icon} />}
+      name={option.metadata.title}
+      badges={option.metadata.badge
+        ? <Badge variant={option.metadata.badge.variant}>{option.metadata.badge.label}</Badge>
+        : undefined}
+      state={providerState(option.metadata.id)}
+    />
+  );
+
+  // In CE, Tactical is the only supported RMM provider UI we expose today, so there is no list to go back to.
   if (!isEEAvailable) {
-    return <TacticalRmmIntegrationSettings />;
+    const tactical = options.find((option) => option.metadata.id === 'tacticalrmm');
+    return (
+      <div className="space-y-head" id="rmm-integrations-setup">
+        {tactical ? header(tactical) : null}
+        <TacticalRmmIntegrationSettings onConnectionChange={loadStatuses} />
+      </div>
+    );
   }
 
   if (selectedOption) {
-    const status = statuses[selectedOption.metadata.id];
     return (
-      <div className="space-y-4" id="rmm-integrations-setup">
-        <div className="flex items-center gap-3">
-          <BackNav
-            id="rmm-integrations-back"
-            onBack={() => {
-              selectProvider(null);
-              void loadStatuses();
-            }}
-            backTo="rmmIntegrations"
-          />
-          <ProviderIcon icon={selectedOption.metadata.icon} />
-          <h3 className="text-base font-semibold">{selectedOption.metadata.title}</h3>
-          {selectedOption.metadata.badge ? (
-            <Badge variant={selectedOption.metadata.badge.variant}>{selectedOption.metadata.badge.label}</Badge>
-          ) : null}
-          <div className="ml-auto">
-            <ProviderStatus status={status} loaded={statusesLoaded} />
-          </div>
-        </div>
+      <div className="space-y-head" id="rmm-integrations-setup">
+        {header(selectedOption, {
+          id: 'rmm-integrations-back',
+          onBack: () => {
+            selectProvider(null);
+            void loadStatuses();
+          },
+          backTo: 'rmmIntegrations'
+        })}
 
-        <selectedOption.component />
+        <selectedOption.component onConnectionChange={loadStatuses} />
       </div>
     );
   }
 
   return (
     <div id="rmm-integrations-setup">
-      <div className="divide-y rounded-lg border" role="list">
+      <ProviderList aria-label={t('integrations.rmm.setup.title', { defaultValue: 'RMM integrations' })}>
         {sortedOptions.map((option) => (
-          <button
+          <ProviderListRow
             key={option.metadata.id}
-            type="button"
-            role="listitem"
             id={`rmm-integration-row-${option.metadata.id}`}
-            className="flex w-full items-center gap-4 px-4 py-3 text-left transition-colors first:rounded-t-lg last:rounded-b-lg hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
-            onClick={() => selectProvider(option.metadata.id)}
-          >
-            <ProviderIcon icon={option.metadata.icon} />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-medium">{option.metadata.title}</span>
-                {option.metadata.badge ? (
-                  <Badge variant={option.metadata.badge.variant}>{option.metadata.badge.label}</Badge>
-                ) : null}
-              </div>
-              <p className="truncate text-sm text-muted-foreground">{option.metadata.description}</p>
-            </div>
-            <ProviderStatus status={statuses[option.metadata.id]} loaded={statusesLoaded} />
-            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-          </button>
+            mark={<RmmProviderMark icon={option.metadata.icon} />}
+            name={option.metadata.title}
+            description={option.metadata.description}
+            badges={option.metadata.badge
+              ? <Badge variant={option.metadata.badge.variant}>{option.metadata.badge.label}</Badge>
+              : undefined}
+            state={providerState(option.metadata.id)}
+            action={{
+              id: `rmm-integration-configure-${option.metadata.id}`,
+              label: t('integrations.setup.configure', { defaultValue: 'Configure' }),
+              onClick: () => selectProvider(option.metadata.id)
+            }}
+          />
         ))}
-      </div>
+      </ProviderList>
     </div>
   );
 }

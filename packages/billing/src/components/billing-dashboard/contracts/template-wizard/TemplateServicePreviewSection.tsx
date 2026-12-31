@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { X, Package, Activity, BarChart3, Sparkles } from 'lucide-react';
@@ -142,20 +142,15 @@ export function TemplateServicePreviewSection({
                     <Label htmlFor={`preview-quantity-${service.id}`} className="text-xs text-[rgb(var(--color-text-500))]">
                       {t('templatePreview.labels.qty', { defaultValue: 'Qty:' })}
                     </Label>
-                    <Input
+                    <NumericInput
                       id={`preview-quantity-${service.id}`}
-                      type="number"
-                      min={service.recurringUnits ? '0' : '1'}
+                      className="w-20 text-sm"
+                      maxDecimals={0}
+                      min={service.recurringUnits ? 0 : 1}
                       value={service.quantity}
-                      onChange={(e) =>
-                        onQuantityChange(
-                          service.id,
-                          service.recurringUnits
-                            ? Math.max(0, Math.floor(Number(e.target.value) || 0))
-                            : Math.max(1, Number(e.target.value) || 1)
-                        )
+                      onChange={(quantity) =>
+                        onQuantityChange(service.id, service.recurringUnits ? quantity ?? 0 : quantity || 1)
                       }
-                      className="w-20 h-8 text-sm"
                     />
                   </div>
                 )}

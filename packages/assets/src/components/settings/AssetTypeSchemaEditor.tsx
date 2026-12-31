@@ -1,8 +1,9 @@
 'use client';
 
 import React from 'react';
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -101,7 +102,7 @@ const KIND_DEFAULT_LABELS: Record<AssetTypeFieldKind, string> = {
   date: 'Date',
   select: 'Select',
   url: 'URL',
-  boolean: 'Yes / No',
+  boolean: 'Yes / no',
 };
 
 interface AssetTypeSchemaEditorProps {
@@ -201,7 +202,7 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
                   onValueChange={(value) => updateField(index, { kind: value as AssetTypeFieldKind })}
                 />
               </div>
-              <div className="flex items-center gap-2 pb-1">
+              <div className="flex h-control items-center gap-2">
                 <Switch
                   id={`asset-type-field-${index}-required`}
                   checked={field.required}
@@ -210,11 +211,11 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
                 />
               </div>
               <div className="flex-1" />
-              <div className="flex items-center gap-1 pb-1">
+              <div className="flex items-center gap-1">
                 <Button
                   id={`asset-type-field-${index}-move-up`}
                   variant="ghost"
-                  className="h-8 w-8 p-0"
+                  className="h-control w-control p-0"
                   onClick={() => moveField(index, -1)}
                   disabled={index === 0}
                   type="button"
@@ -225,7 +226,7 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
                 <Button
                   id={`asset-type-field-${index}-move-down`}
                   variant="ghost"
-                  className="h-8 w-8 p-0"
+                  className="h-control w-control p-0"
                   onClick={() => moveField(index, 1)}
                   disabled={index === fields.length - 1}
                   type="button"
@@ -236,7 +237,7 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
                 <Button
                   id={`asset-type-field-${index}-remove`}
                   variant="ghost"
-                  className="h-8 w-8 p-0 text-destructive"
+                  className="h-control w-control p-0 text-destructive"
                   onClick={() => removeField(index)}
                   type="button"
                   aria-label={t('settings.assetTypes.editor.removeField', { defaultValue: 'Remove field' })}
@@ -272,15 +273,13 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
           </div>
         );
       })}
-      <Button
+      <CreateButton
         id="assets-types-add-field-button"
         variant="outline"
         onClick={() => onChange([...fields, newSchemaEditorField()])}
         type="button"
-      >
-        <Plus className="h-4 w-4 mr-2" />
-        {t('settings.assetTypes.editor.addField', { defaultValue: 'Add field' })}
-      </Button>
+        label={t('settings.assetTypes.editor.addField', { defaultValue: 'Add field' })}
+      />
     </div>
   );
 };

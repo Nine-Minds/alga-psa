@@ -17,3 +17,10 @@ export async function* stagedRecordBatches(
     last = rows[rows.length - 1].package_record_id;
   }
 }
+
+/** A client's first billing profile has to be its default one: the database checks that after every record. */
+export async function* defaultProfilesFirst(query: Knex.QueryBuilder, size: number): AsyncGenerator<any[]> {
+  const isDefault = "coalesce(payload->>'default', '0') in ('1', 'true')";
+  yield* stagedRecordBatches(query.clone().whereRaw(isDefault), size);
+  yield* stagedRecordBatches(query.clone().whereRaw(`not ${isDefault}`), size);
+}

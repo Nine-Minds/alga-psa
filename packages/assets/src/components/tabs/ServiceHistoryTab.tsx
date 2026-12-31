@@ -2,9 +2,8 @@ import React, { useState, useCallback } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
-import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Ticket } from 'lucide-react';
 import { getAssetLinkedTickets } from '../../actions/assetActions';
 import { unwrapAssetActionResult } from '../../actions/assetActionErrors';
 import { formatDateTime } from '@alga-psa/core';
@@ -46,15 +45,12 @@ export const ServiceHistoryTab: React.FC<ServiceHistoryTabProps> = ({ asset }) =
           <CardTitle className="text-base font-semibold">
             {t('serviceHistoryTab.title', { defaultValue: 'Service history' })}
           </CardTitle>
-          <Button 
+          <CreateButton
             id="create-ticket-btn"
             size="xs"
             onClick={() => setIsTicketDialogOpen(true)}
-            className="flex items-center gap-2"
-          >
-            <Ticket size={16} />
-            {t('serviceHistoryTab.actions.createTicket', { defaultValue: 'Create ticket' })}
-          </Button>
+            label={t('serviceHistoryTab.actions.createTicket', { defaultValue: 'Add ticket' })}
+          />
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
