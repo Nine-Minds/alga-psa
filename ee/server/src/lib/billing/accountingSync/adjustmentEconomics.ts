@@ -1,14 +1,94 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { Knex } from 'knex';
 import { tenantDb, type AlgapayAdjustmentEffectRow } from '@alga-psa/db';
-import type { AdjustmentAccountingEconomics } from '@alga-psa/types';
+import type { AdjustmentAccountingEconomics, AdjustmentAccountingRemoteRecord } from '@alga-psa/types';
 import type {
   AccountingSyncOperation, AdjustmentSyncWork,
 } from '@alga-psa/billing/services/accountingSync/accountingSync.types';
 import { AdjustmentQuoteError, minor, sumMinor } from '@alga-psa/billing/services/algapay/adjustmentQuoteCalculation';
+import { adjustmentStepMappings } from './adjustmentDelivery';
 
 function exactMinor(value: unknown): number {
   return minor(value, 'reconciliation', Number.MIN_SAFE_INTEGER);
+}
+
+type PeerCreditStep = {
+  operationId: string;
+  reference: string;
+  remoteId: string | null;
+  deltaMinor: number;
+  lastAttempt: string | null;
+};
+
+/** Other spendable credits can contribute to the same invoice's receivable. */
+async function peerCreditSteps(
+  conn: Knex, operation: AccountingSyncOperation, invoiceId: string, remoteInvoiceId: string, currency: string,
+): Promise<PeerCreditStep[] | undefined> {
+  const db = tenantDb(conn, operation.tenant);
+  const query = db.table('algapay_adjustment_effects as draw').where({ 'draw.effect_kind': 'credit_application' });
+  db.tenantJoin(query, 'credit_allocations as allocation', 'allocation.allocation_id', 'draw.credit_allocation_id');
+  db.tenantJoin(query, 'transactions as payment', 'payment.transaction_id', 'draw.transaction_id');
+  db.tenantJoin(query, 'algapay_adjustment_effects as issuance', 'issuance.leg_id', 'draw.leg_id');
+  db.tenantJoin(query, 'accounting_sync_operations as owner', 'owner.algapay_effect_id', 'issuance.effect_id');
+  const draws = await query.where({
+    'allocation.invoice_id': invoiceId, 'payment.invoice_id': invoiceId, 'payment.currency_code': currency,
+    'payment.type': 'credit_application', 'payment.status': 'completed', 'issuance.effect_kind': 'credit_issuance',
+    'owner.operation': 'algapay_spendable_credit', 'owner.adapter_type': operation.adapter_type,
+    'owner.target_organisation_id': operation.target_organisation_id,
+  }).whereColumn('allocation.transaction_id', 'draw.transaction_id')
+    .whereNot('owner.op_id', operation.op_id).whereRaw("owner.payload->>'currency' = ?", [currency])
+    .select('draw.effect_id', 'draw.amount_minor', 'draw.transaction_id', 'issuance.credit_tracking_id',
+      'owner.op_id', 'owner.target_realm')
+    .orderBy('draw.effect_id');
+
+  const steps: PeerCreditStep[] = [];
+  for (const draw of draws) {
+    const amount = minor(draw.amount_minor, 'reconciliation', 1);
+    const restorations = await db.table('transactions').where({
+      invoice_id: invoiceId, type: 'credit_adjustment', status: 'completed', currency_code: currency,
+    }).whereRaw("metadata->>'reversal_of' = ?", [draw.transaction_id]).select('transaction_id', 'metadata');
+    if (restorations.length > 1) return;
+    const [restoration] = restorations;
+    const restored = restoration?.metadata?.restored_credits;
+    const matching = Array.isArray(restored) ? restored.filter(credit => credit.creditId === draw.credit_tracking_id) : [];
+    if (restoration && (matching.length !== 1 || matching[0].amount !== amount)) return;
+    const work: { step: 'credit_application' | 'credit_restoration'; reference: string; deltaMinor: number }[] = [
+      { step: 'credit_application', reference: draw.effect_id, deltaMinor: amount },
+    ];
+    if (restoration) work.push({
+      step: 'credit_restoration', reference: `${draw.effect_id}:${restoration.transaction_id}`, deltaMinor: -amount,
+    });
+
+    for (const { step, reference, deltaMinor } of work) {
+      const saved = await db.table('algapay_accounting_steps').where({ op_id: draw.op_id, step, reference }).first();
+      if (saved) {
+        const record: AdjustmentAccountingRemoteRecord = saved.remote_record;
+        if (saved.effect_id !== draw.effect_id || saved.adapter_type !== operation.adapter_type ||
+          saved.organisation_id !== operation.target_organisation_id || saved.prerequisite_ids.invoice !== remoteInvoiceId ||
+          record.binding.targetRealm !== draw.target_realm || record.remoteId !== saved.remote_id) return;
+        steps.push({ operationId: draw.op_id, reference, remoteId: saved.remote_id, deltaMinor: 0, lastAttempt: null });
+        continue;
+      }
+      // An unresolved intent can already have changed the invoice. Its owning
+      // worker must recover by reference before another draw can use this balance.
+      const journal = db.table('algapay_accounting_evidence').where({ op_id: draw.op_id })
+        .whereRaw("evidence->>'step' = ? AND evidence->>'reference' = ?", [step, reference]);
+      const attempt = await journal.clone().where({ kind: 'write_started' })
+        .orderBy('created_at', 'desc').orderBy('event_id').first('event_id', conn.raw('created_at::text AS started_at'));
+      if (attempt) {
+        const lookup = await journal.clone().where({ kind: 'lookup' }).where('created_at', '>', attempt.started_at)
+          .orderBy('created_at', 'desc').orderBy('event_id').first('evidence');
+        if (lookup?.evidence.outcome !== 'absent') return;
+      }
+      const mapping = await db.table('tenant_external_entity_mappings').where({
+        alga_entity_type: adjustmentStepMappings[step], alga_entity_id: draw.effect_id, integration_type: operation.adapter_type,
+      }).where(builder => builder.where({ external_realm_id: draw.target_realm })
+        .orWhereRaw("metadata->>'organisationId' = ?", [operation.target_organisation_id])).first('id');
+      if (mapping) return;
+      steps.push({ operationId: draw.op_id, reference, remoteId: null, deltaMinor, lastAttempt: attempt?.event_id ?? null });
+    }
+  }
+  return steps;
 }
 
 export async function readExpectedEconomics(
@@ -66,6 +146,7 @@ async function readEconomics(
   if (sourcePaymentMinor <= 0 || effectMinor <= 0 || effectMinor !== payload.confirmedAmountMinor) return;
   let sourceInvoiceMinor = 0;
   const receivables: [string, number][] = [];
+  const peerCreditActivity: PeerCreditStep[] = [];
   for (const [invoiceId, remoteId] of invoiceLinks) {
     const invoice = await db.table('invoices').where({
       invoice_id: invoiceId, client_id: payload.clientId, currency_code: currency,
@@ -79,10 +160,13 @@ async function readEconomics(
       receivables.push([remoteId, 0]);
       continue;
     }
+    const peers = await peerCreditSteps(conn, operation, invoiceId, remoteId, currency);
+    if (!peers) return;
+    peerCreditActivity.push(...peers);
     const paymentSum = await db.table('invoice_payments').where({ invoice_id: invoiceId }).sum({ amount: 'amount' }).first();
     receivables.push([remoteId, Math.max(0, sumMinor([
       totalAmount, -exactMinor(invoice.credit_applied ?? 0), -exactMinor(paymentSum?.amount ?? 0),
-      receivableDeltas.get(invoiceId) ?? 0,
+      receivableDeltas.get(invoiceId) ?? 0, ...peers.map(step => step.deltaMinor),
     ]))]);
   }
 
@@ -130,7 +214,8 @@ async function readEconomics(
     taxReductionMinor, revenueReductionMinor: priceReduction - taxReductionMinor,
     remainingCreditMinor, openReceivablesMinor: Object.fromEntries(receivables),
   };
-  return { economics, creditActivity: creditActivity ?? null };
+  return { economics, creditActivity: creditActivity ?? null,
+    ...(peerCreditActivity.length ? { peerCreditActivity } : {}) };
 }
 
 export function compareEconomics(expected: AdjustmentAccountingEconomics, observed: AdjustmentAccountingEconomics) {

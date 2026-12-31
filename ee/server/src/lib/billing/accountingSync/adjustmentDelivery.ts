@@ -1,6 +1,6 @@
 import { validate as isUuid } from 'uuid';
 import { tenantDb, type AdjustmentAccountingConnections, type AlgapayAdjustmentEffectRow } from '@alga-psa/db';
-import type { AccountingExternalChange, AdjustmentAccountingStep } from '@alga-psa/types';
+import type { AccountingExternalChange, AdjustmentAccountingRemoteRecord, AdjustmentAccountingStep } from '@alga-psa/types';
 import { ALGAPAY_ACCOUNTING_OPERATIONS } from '@alga-psa/billing/services/accountingSync/accountingSync.types';
 import type {
   AccountingSyncOperation, AdjustmentSyncPlan, AdjustmentSyncScope, AdjustmentSyncWork,
@@ -430,7 +430,13 @@ export async function filterEchoes(
   };
   const attested = candidates.filter(change => change.adjustmentReference !== undefined);
   const references = attested.flatMap(change => referenceEffect(change.adjustmentReference) ?? []);
-  if (!mappings.length && !attested.length) return changes;
+  const paymentIds = candidates.filter(change => change.entityType === 'Payment').map(change => change.externalId);
+  const paymentSteps = db.table<{ remote_record: AdjustmentAccountingRemoteRecord }>('algapay_accounting_steps')
+    .where({ adapter_type: scope.adapterType, entity_type: 'Payment' })
+    .whereIn('remote_id', [...new Set(paymentIds)]);
+  if (scope.adapterType === 'quickbooks_online') paymentSteps.where({ organisation_id: scope.targetRealm });
+  const savedPayments = (await paymentSteps.select('remote_record')).map(row => row.remote_record);
+  if (!mappings.length && !attested.length && !savedPayments.length) return changes;
   const connections = await readConnections(scope.tenantId);
   const organisation = destinationOrganisation(connections, scope.tenantId, scope.adapterType, scope.targetRealm);
   if (!organisation) {
@@ -440,7 +446,13 @@ export async function filterEchoes(
   }
   const realms = destinationRealms(scope, organisation, connections);
   const owned = mappings.filter(row => realms.includes(row.external_realm_id ?? ''));
-  if (!owned.length && !attested.length) return changes;
+  const durable = new Map(savedPayments.filter(record => record.binding.organisationId === organisation)
+    .map(record => [record.remoteId, record]));
+  if (!owned.length && !attested.length && !durable.size) return changes;
+  const durableOwners = await db.table<AccountingSyncOperation>('accounting_sync_operations')
+    .whereIn('op_id', [...new Set([...durable.values()].map(record => record.binding.operationId))])
+    .whereIn('operation', [...ALGAPAY_ACCOUNTING_OPERATIONS]);
+  const byOperation = new Map(durableOwners.map(operation => [operation.op_id, operation]));
   const mappedEffects = owned.map(row => row.alga_entity_id).filter(isUuid);
   const effects = await db.table<AlgapayAdjustmentEffectRow>('algapay_adjustment_effects')
     .whereIn('effect_id', [...new Set([...mappedEffects, ...references])]);
@@ -465,6 +477,24 @@ export async function filterEchoes(
     const effect = referenceEffect(change.adjustmentReference);
     const referenceOwner = effect ? bindingForEffect(effect) : undefined;
     if (!matches.length) {
+      const saved = change.entityType === 'Payment' ? durable.get(change.externalId) : undefined;
+      if (saved) {
+        handled.add(change);
+        const owner = byOperation.get(saved.binding.operationId);
+        const claim = { operationId: saved.binding.operationId, step: saved.step, reference: saved.reference };
+        const reference = change.adjustmentReference;
+        const conflictingOwners = owner && inDestination(owner) && referenceOwner && inDestination(referenceOwner) &&
+          reference !== undefined && reference !== saved.reference ? {
+            mapped: [owner], reference: referenceOwner, mappedClaims: [claim],
+            referenceClaim: { operationId: referenceOwner.op_id, step: referenceStep(reference, Boolean(effect && applications.has(effect))), reference },
+          } : undefined;
+        await review(change, {
+          organisation, operation: owner && inDestination(owner) ? owner : undefined,
+          conflictingOwners, previousVersion: saved.version,
+          reason: conflictingOwners ? 'inbound_adjustment_identity_conflict' : 'inbound_adjustment_durable_payment_unmapped',
+        });
+        continue;
+      }
       if (change.adjustmentReference === undefined) continue;
       handled.add(change);
       const binding = referenceOwner;

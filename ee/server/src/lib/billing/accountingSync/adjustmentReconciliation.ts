@@ -127,6 +127,18 @@ function sameProviderChange(a: InboundIssue, b: InboundIssue) {
     a.reference === b.reference && isDeepStrictEqual(a.destination, b.destination);
 }
 
+async function originalDeletion(ctx: ReturnType<typeof context>, remote: InboundIssue): Promise<InboundIssue | undefined> {
+  // A versionless deletion cannot be distinguished from a new observation.
+  if (!remote.deleted || !remote.version || remote.identityConflict) return;
+  const matches = (issue: InboundIssue) => !issue.identityConflict && sameProviderChange(issue, remote);
+  const identity = { id: remote.id, type: remote.type, version: remote.version, deleted: true, destination: remote.destination };
+  const history = await ctx.db.table(JOURNAL).where({ op_id: ctx.key.op_id })
+    .whereIn('kind', ['inbound_identity_verified', 'manual_resolution'])
+    .whereRaw("evidence->'inbound' @> ?::jsonb", [JSON.stringify([identity])])
+    .orderBy(['created_at', 'event_id']).select('evidence');
+  return history.flatMap(row => row.evidence.inbound as InboundIssue[]).find(matches);
+}
+
 // A Xero connection and its historical realm alias share the organisation's
 // provider identities. Serialize only local ownership changes, before row locks.
 async function lockDestination(trx: Knex.Transaction, destination: Destination) {
@@ -334,18 +346,22 @@ export async function reviewAdjustmentObservation(
     for (const owner of operations) {
       const row = await lockedRow(trx, owner);
       const ctx = context(trx, owner);
-      const pending = row.pending_inbound.filter(issue =>
-        !sameProviderChange(issue, remote) || issue.identityConflict !== remote.identityConflict ||
-        !isDeepStrictEqual(issue.ownershipConflict, remote.ownershipConflict));
-      pending.push(remote);
+      const isEquivalent = (issue: InboundIssue) =>
+        sameProviderChange(issue, remote) && issue.identityConflict === remote.identityConflict &&
+        isDeepStrictEqual(issue.ownershipConflict, remote.ownershipConflict);
+      const pending = row.pending_inbound.filter(issue => !isEquivalent(issue));
+      const observation = await originalDeletion(ctx, remote) ??
+        (remote.deleted && remote.version ? row.pending_inbound.find(isEquivalent) : undefined) ?? remote;
+      pending.push(observation);
+      const ownerDetail = { ...detail, remote: observation };
       await ctx.row().update({ pending_inbound: JSON.stringify(pending) });
-      await ctx.journal('inbound_review', { ...detail, ownershipConflict: remote.ownershipConflict, reason });
+      await ctx.journal('inbound_review', { ...ownerDetail, ownershipConflict: remote.ownershipConflict, reason });
       const conflict = remote.ownershipConflict ? remote : pending.find(issue => issue.ownershipConflict);
       await publish(trx, owner, row, 'review', conflict ? 'inbound_adjustment_identity_conflict' : reason, null,
         row.manual_resolution, conflict ? {
-          ...detail, remote: conflict, ownershipConflict: conflict.ownershipConflict,
+          ...ownerDetail, remote: conflict, ownershipConflict: conflict.ownershipConflict,
           ownerAction: 'resolve_provider_identity_conflict',
-        } : detail);
+        } : ownerDetail);
     }
     if (review.standaloneReason) {
       // File the orphan task in the same transaction as quarantine so a
@@ -382,8 +398,11 @@ type ObservationProof = {
   unconfirmedIdentity: InboundIssue[];
 };
 
-function classifyObservations(pending: InboundIssue[], evidence: Verification): ObservationProof {
-  const unconfirmedIdentity = pending.filter(issue => !observationMatches(issue, evidence.observed.records));
+function classifyObservations(
+  pending: InboundIssue[], evidence: Verification, original: (InboundIssue | undefined)[],
+): ObservationProof {
+  const unconfirmedIdentity = pending.filter((issue, index) =>
+    !observationMatches(original[index] ?? issue, evidence.observed.records));
   const proven = evidence.differences.length ? [] : pending.filter(issue =>
     !unconfirmedIdentity.includes(issue) && !unconfirmedIdentity.some(other =>
       other.deleted && other.id === issue.id && other.type === issue.type && isDeepStrictEqual(issue.destination, other.destination)));
@@ -563,6 +582,7 @@ type Outcome = {
     observedCurrency?: string;
     expectedAvailableCreditMinor: number | null;
     observedAvailableCreditMinor?: number;
+    expectedInvoiceOpenMinor?: number;
     observedInvoiceOpenMinor?: number;
     compatible?: boolean;
   };
@@ -588,19 +608,20 @@ function completedCreditBalance(
 }
 
 async function checkCreditApplication(
-  provider: AdjustmentAccountingProvider, request: AdjustmentAccountingStepRequest, expectedCreditMinor: number | undefined,
+  provider: AdjustmentAccountingProvider, request: AdjustmentAccountingStepRequest,
+  expectedCreditMinor: number | undefined, expectedInvoiceOpenMinor: number | undefined,
 ): Promise<{ evidence: AdjustmentAccountingCreditApplicationEvidence } | { review: Outcome }> {
   const { amountMinor, prerequisiteIds: { creditNote, invoice } } = request;
   const detail = {
     reference: request.reference, creditNoteId: creditNote, invoiceId: invoice,
-    amountMinor: amountMinor ?? null, expectedAvailableCreditMinor: expectedCreditMinor ?? null,
+    amountMinor: amountMinor ?? null, expectedAvailableCreditMinor: expectedCreditMinor ?? null, expectedInvoiceOpenMinor,
     expectedCurrency: typeof request.source.currency === 'string' ? request.source.currency : null,
   };
   const unavailable = {
     review: { state: 'review' as const, reason: 'credit_application_evidence_unavailable', creditApplication: detail },
   };
   if (!creditNote || !invoice || !detail.expectedCurrency || amountMinor === undefined || !Number.isSafeInteger(amountMinor) ||
-    amountMinor <= 0 || expectedCreditMinor === undefined) return unavailable;
+    amountMinor <= 0 || expectedCreditMinor === undefined || expectedInvoiceOpenMinor === undefined) return unavailable;
 
   let evidence;
   try {
@@ -615,7 +636,7 @@ async function checkCreditApplication(
     !Number.isSafeInteger(evidence.availableCreditMinor) || !Number.isSafeInteger(evidence.invoiceOpenMinor)) return unavailable;
   if (evidence.compatible !== true || evidence.currency !== detail.expectedCurrency ||
     evidence.availableCreditMinor !== expectedCreditMinor || evidence.availableCreditMinor < amountMinor ||
-    evidence.invoiceOpenMinor < amountMinor) {
+    evidence.invoiceOpenMinor !== expectedInvoiceOpenMinor || evidence.invoiceOpenMinor < amountMinor) {
     return { review: {
       state: 'review', reason: 'credit_application_evidence_incompatible',
       creditApplication: {
@@ -688,6 +709,7 @@ async function deliverStep(
   linkedCreditNoteId?: string, expectedCreditMinor?: number,
   verifyCompletedSteps?: (credit?: AdjustmentAccountingCreditApplicationEvidence) => Promise<ConfirmPreWriteEvidence | undefined>,
   completedRecords: AdjustmentAccountingRemoteRecord[] = [],
+  readApplicationEconomics?: (conn: Knex) => Promise<Expected | undefined>,
 ): Promise<Outcome | 'delivered' | undefined> {
   if (!await previousAttemptMatches(knex, op, request)) {
     return { state: 'review', reason: 'accounting_attempt_prerequisite_changed' };
@@ -704,8 +726,10 @@ async function deliverStep(
     // Stable-reference lookup must come first. A completed application may
     // already have consumed this balance, so recover its mapping directly.
     let creditEvidence: AdjustmentAccountingCreditApplicationEvidence | undefined;
+    const applicationEconomics = await readApplicationEconomics?.(knex);
     if (request.step === 'credit_application') {
-      const check = await checkCreditApplication(provider, request, expectedCreditMinor);
+      const check = await checkCreditApplication(provider, request, expectedCreditMinor,
+        applicationEconomics?.economics.openReceivablesMinor[request.prerequisiteIds.invoice]);
       if ('review' in check) return check.review;
       creditEvidence = check.evidence;
     }
@@ -721,6 +745,9 @@ async function deliverStep(
       if (!row.leased || row.lease_token !== token || row.revision !== token) return;
       if (!await recheck(trx)) return 'accounting_scope_changed_before_write';
       if (await stepMappings(trx, request).forUpdate().first()) return 'mapped_remote_record_missing';
+      if (readApplicationEconomics && !isDeepStrictEqual(applicationEconomics, await readApplicationEconomics(trx))) {
+        return 'credit_application_economics_changed';
+      }
       if (row.pending_inbound.length) {
         const review = confirmEvidence ? await confirmEvidence(trx, row) :
           { state: 'review', reason: 'unverified_inbound_blocks_accounting_write' } satisfies Outcome;
@@ -844,7 +871,11 @@ async function verifyInboundObservations(
   work: DeliveryWork[], records: AdjustmentAccountingRemoteRecord[], outstanding: DeliveryWork[], pending: InboundIssue[],
 ) {
   const evidence = await verify(knex, op, provider, binding, work, records, outstanding);
-  return evidence && classifyObservations(pending, evidence);
+  if (!evidence) return;
+  const ctx = context(knex, op);
+  // Also recognize replays already in review when a worker upgrades.
+  const original = await Promise.all(pending.map(issue => originalDeletion(ctx, issue)));
+  return classifyObservations(pending, evidence, original);
 }
 
 async function workFor(scope: AdjustmentSyncScope, op: AccountingSyncOperation, reader: ConnectionReader, refund: boolean) {
@@ -883,6 +914,7 @@ async function verifyCompletedObservations(
       return { state: 'review', reason, evidence };
     }
     if (credit && (credit.availableCreditMinor !== evidence.expected.economics.remainingCreditMinor ||
+      credit.invoiceOpenMinor !== evidence.expected.economics.openReceivablesMinor[credit.invoiceId] ||
       !evidence.observed.records.some(record => record.entityType === 'CreditMemo' && record.remoteId === credit.creditNoteId &&
         record.version === credit.creditNoteVersion))) return { state: 'review', reason };
     if (!await context(trx, op).row().whereRaw('lease_until > clock_timestamp()').first('op_id')) {
@@ -966,7 +998,8 @@ async function processOperation(
     if (blocked) return { outcome: blocked };
     const result = await deliverStep(scope.knex, op, token, provider, requestFor(op, binding, next), prepareRecheck,
       next.linkedCreditNoteId, next.step === 'credit_application' ? completedCreditBalance(op, work, records) : undefined,
-      credit => verifyCompletedObservations(scope.knex, op, provider, binding, work, records, waiting, credit), records);
+      credit => verifyCompletedObservations(scope.knex, op, provider, binding, work, records, waiting, credit), records,
+      next.step === 'credit_application' ? conn => readStageEconomics(conn, op, work, waiting) : undefined);
     if (!result) return;
     if (result !== 'delivered') return { outcome: result };
     return { outcome: { state: 'queued', reason: 'awaiting_step_verification' } };
@@ -1180,15 +1213,27 @@ async function resolveOwnershipDisputes(
     referenceProof?: NonNullable<Awaited<ReturnType<typeof readOwnershipProof>>>,
   ) => {
     const record = proof.result.kind === 'found' ? proof.result.record : undefined;
-    if (!proof.records.length) return { valid: !record && proof.outstanding.length === 1 };
     const { binding } = proof.request;
-    const evidence = await verify(scope.knex, owner, provider, binding, proof.work, proof.records, proof.outstanding);
-    if (!evidence || evidence.differences.length || (record && !evidence.observed.records.some(observed =>
+    const unissued = !proof.records.length;
+    const [first, ...dependent] = proof.outstanding;
+    if (unissued && (record || first?.step !== 'correction' || !isDeepStrictEqual(first, proof.step) ||
+      dependent.some(step => step.state !== 'waiting' ||
+        !['awaiting_cash_note_mapping', 'awaiting_credit_note_mapping'].includes(step.reason ?? '')))) {
+      return { valid: false };
+    }
+    // A dependent write intent contradicts the claim that this operation is
+    // unissued, even if the provider cannot currently find that reference.
+    if (unissued && dependent.length && await context(scope.knex, owner).db.table(JOURNAL)
+      .where({ op_id: owner.op_id, kind: 'write_started' })
+      .whereRaw("evidence->>'step' IS DISTINCT FROM 'correction'").first('event_id')) return { valid: false };
+    const evidence = unissued ? undefined :
+      await verify(scope.knex, owner, provider, binding, proof.work, proof.records, proof.outstanding);
+    if (!unissued && (!evidence || evidence.differences.length || (record && !evidence.observed.records.some(observed =>
       observed.reference === record.reference && observed.step === record.step &&
-      sameRemote(observed, record) && observed.version === record.version))) return { valid: false, evidence };
+      sameRemote(observed, record) && observed.version === record.version)))) return { valid: false, evidence };
     const absent: AdjustmentAccountingLookup[] = [];
     for (const step of proof.outstanding) {
-      if (step.state !== 'ready') return { valid: false, evidence };
+      if (step.state !== 'ready' && !unissued) return { valid: false, evidence };
       const request = requestFor(owner, binding, step);
       if (!await previousAttemptMatches(scope.knex, owner, request)) return { valid: false, evidence };
       const checked = [proof, referenceProof].find(candidate => candidate && isDeepStrictEqual(candidate.request, request));
@@ -1205,7 +1250,7 @@ async function resolveOwnershipDisputes(
   const stageUnchanged = async (
     trx: Knex.Transaction, owner: AccountingSyncOperation, proof: NonNullable<Awaited<ReturnType<typeof readOwnershipProof>>>,
     evidence?: Verification,
-  ) => !evidence || isDeepStrictEqual(evidence.expected, await readStageEconomics(trx, owner, proof.work, proof.outstanding)) &&
+  ) => (!evidence || isDeepStrictEqual(evidence.expected, await readStageEconomics(trx, owner, proof.work, proof.outstanding))) &&
     (await Promise.all(proof.outstanding.map(step =>
       stepMappings(trx, requestFor(owner, proof.request.binding, step)).forUpdate().first()))).every(mapping => !mapping);
 
