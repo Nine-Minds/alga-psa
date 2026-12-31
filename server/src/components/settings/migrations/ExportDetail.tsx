@@ -228,7 +228,7 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
                         <TableRow key={artifact.kind}>
                           <TableCell>{exportArtifactLabel(artifact.kind, t)}</TableCell>
                           <TableCell>{formatMigrationBytes(artifact.size, i18n.language)}</TableCell>
-                          <TableCell className="font-mono text-xs break-all">{artifact.sha256}</TableCell>
+                          <TableCell className="font-identifier text-xs break-all">{artifact.sha256}</TableCell>
                           <TableCell className="text-right">
                             {details?.canManage && displayState === 'completed' && (
                               <Button

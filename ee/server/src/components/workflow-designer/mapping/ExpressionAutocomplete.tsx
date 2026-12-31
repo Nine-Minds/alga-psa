@@ -146,7 +146,7 @@ export const ExpressionAutocomplete: React.FC<ExpressionAutocompleteProps> = ({
           onMouseEnter={() => onHighlight(index)}
         >
           {getTypeIcon(suggestion.type)}
-          <span className="flex-1 truncate font-mono text-xs">
+          <span className="flex-1 truncate font-code text-xs">
             {suggestion.label}
           </span>
           {suggestion.type && (

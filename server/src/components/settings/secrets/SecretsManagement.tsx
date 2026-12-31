@@ -27,6 +27,7 @@ import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
@@ -137,7 +138,7 @@ export default function SecretsManagement() {
       render: (value: string) => (
         <div className="flex items-center gap-2">
           <Key className="h-4 w-4 text-gray-400" />
-          <code className="text-sm font-mono bg-gray-100 px-2 py-0.5 rounded">{value}</code>
+          <Code boxed className="text-sm">{value}</Code>
         </div>
       ),
     },
@@ -300,7 +301,7 @@ export default function SecretsManagement() {
                   onChange={(e) => setDeleteConfirmName(e.target.value)}
                   placeholder={t('secrets.dialog.delete.placeholder')}
                   disabled={deleting}
-                  className="font-mono"
+                  className="font-identifier"
                 />
               </div>
             </div>

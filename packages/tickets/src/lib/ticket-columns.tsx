@@ -289,7 +289,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
                         e.stopPropagation();
                         onTicketClick(record.ticket_id as string);
                       }}
-                      className="shrink-0 font-mono text-[11px] text-[rgb(var(--color-text-400))] hover:text-[rgb(var(--color-primary-600))]"
+                      className="shrink-0 font-identifier text-[11px] text-[rgb(var(--color-text-400))] hover:text-[rgb(var(--color-primary-600))]"
                     >
                       {record.ticket_number}
                     </Link>

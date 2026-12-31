@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { DynamicForm } from './DynamicForm';
 import { RJSFSchema, UiSchema } from '@rjsf/utils';
 import { Action } from '@alga-psa/workflows/forms/actionHandlerRegistry';
+import { Code } from '@alga-psa/ui/components/Code';
 
 /**
  * Example component that demonstrates conditional display logic in forms
@@ -169,8 +170,8 @@ export function ConditionalFormExample() {
           <li>The <strong>Update Frequency</strong> field is only shown when "Send me updates" is checked</li>
         </ul>
         <p className="mt-2">
-          This is implemented using the <code>ui:displayIf</code> property in the UI schema, which is processed by 
-          the <code>applyConditionalLogic</code> function.
+          This is implemented using the <Code>ui:displayIf</Code> property in the UI schema, which is processed by
+          the <Code>applyConditionalLogic</Code> function.
         </p>
       </div>
     </div>

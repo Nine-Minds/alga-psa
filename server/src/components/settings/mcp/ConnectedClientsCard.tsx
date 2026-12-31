@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import { Code } from '@alga-psa/ui/components/Code';
 import { SettingsField, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { copyTextToClipboard } from '@alga-psa/ui/lib/clipboard';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -110,9 +111,9 @@ export default function ConnectedClientsCard() {
           })}
         >
           <SettingsRow>
-            <code className="flex min-h-control min-w-0 flex-[1_1_12rem] items-center break-all rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-control-x text-sm">
+            <Code className="flex min-h-control min-w-0 flex-[1_1_12rem] items-center break-all rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-control-x text-sm">
               {serverUrl}
-            </code>
+            </Code>
             <Button id="mcp-server-url-copy" variant="outline" onClick={() => void copyServerUrl(serverUrl)}>
               {t('common:actions.copy', { defaultValue: 'Copy' })}
             </Button>

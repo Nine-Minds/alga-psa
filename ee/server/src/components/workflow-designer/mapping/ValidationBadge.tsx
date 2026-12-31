@@ -202,11 +202,11 @@ export const ValidationBadge: React.FC<ValidationBadgeProps> = ({
               <ul className="space-y-1">
                 {errorList.slice(0, 5).map((err, i) => (
                   <li key={i} className="text-xs text-gray-700 pl-4">
-                    <span className="font-mono text-destructive">{err.code}</span>
+                    <span className="font-identifier text-destructive">{err.code}</span>
                     <span className="mx-1">-</span>
                     <span>{err.message}</span>
                     {err.stepPath && (
-                      <div className="text-gray-400 font-mono text-[10px] truncate">
+                      <div className="text-gray-400 font-identifier text-[10px] truncate">
                         {err.stepPath}
                       </div>
                     )}
@@ -237,7 +237,7 @@ export const ValidationBadge: React.FC<ValidationBadgeProps> = ({
               <ul className="space-y-fact">
                 {warningList.slice(0, 3).map((warn, i) => (
                   <li key={i} className="text-xs text-gray-700 pl-4">
-                    <span className="font-mono text-warning">{warn.code}</span>
+                    <span className="font-identifier text-warning">{warn.code}</span>
                     <span className="mx-1">-</span>
                     <span>{warn.message}</span>
                   </li>
