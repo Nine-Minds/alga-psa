@@ -172,8 +172,9 @@ function GuidanceBlock({
   items,
 }: {
   title: string;
-  items: Array<{ label: string; value: string }>;
+  items: Array<{ label: string; value?: string | null }>;
 }) {
+  const { t } = useTranslation('msp/integrations');
   return (
     <div>
       <div className="mb-label text-sm font-medium">{title}</div>
@@ -181,7 +182,9 @@ function GuidanceBlock({
         {items.map((item) => (
           <div key={`${title}-${item.label}`} className="flex flex-wrap items-baseline gap-x-2">
             {item.label !== item.value ? <span className="text-muted-foreground">{item.label}</span> : null}
-            <span className="break-all font-identifier text-xs">{item.value}</span>
+            <span className={item.value ? 'break-all font-identifier text-xs' : 'text-xs'}>
+              {item.value || t('integrations.teams.settings.guidance.unavailable', { defaultValue: 'Unavailable' })}
+            </span>
           </div>
         ))}
       </div>
@@ -1267,11 +1270,11 @@ export function TeamsIntegrationSettings() {
         <GuidanceBlock
           title={t('integrations.teams.settings.guidance.redirectUris', { defaultValue: 'Redirect URIs' })}
           items={[
-            { label: t('integrations.teams.settings.guidance.personalTab', { defaultValue: 'Personal tab' }), value: redirectUris?.teamsTab || t('integrations.teams.settings.guidance.unavailable', { defaultValue: 'Unavailable' }) },
-            { label: t('integrations.teams.settings.guidance.personalBot', { defaultValue: 'Personal bot' }), value: redirectUris?.teamsBot || t('integrations.teams.settings.guidance.unavailable', { defaultValue: 'Unavailable' }) },
+            { label: t('integrations.teams.settings.guidance.personalTab', { defaultValue: 'Personal tab' }), value: redirectUris?.teamsTab },
+            { label: t('integrations.teams.settings.guidance.personalBot', { defaultValue: 'Personal bot' }), value: redirectUris?.teamsBot },
             {
               label: t('integrations.teams.settings.guidance.messageExtension', { defaultValue: 'Message extension' }),
-              value: redirectUris?.teamsMessageExtension || t('integrations.teams.settings.guidance.unavailable', { defaultValue: 'Unavailable' }),
+              value: redirectUris?.teamsMessageExtension,
             },
           ]}
         />

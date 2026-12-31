@@ -556,7 +556,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                                     {association.asset && (
                                         <span className="flex-shrink-0">{getAssetTypeIcon(association.asset.asset_type)}</span>
                                     )}
-                                    <span className="min-w-0 truncate font-identifier" title={association.asset?.asset_tag || undefined}>
+                                    <span className={`min-w-0 truncate ${association.asset?.asset_tag ? 'font-identifier' : ''}`} title={association.asset?.asset_tag || undefined}>
                                         {association.asset?.asset_tag || t('common.states.na', { defaultValue: 'N/A' })}
                                     </span>
                                     <span className="flex-shrink-0">•</span>

@@ -124,6 +124,7 @@ function getTeamsApplicationIdUri(baseUrl?: string, clientId?: string): string |
 type GuidanceItem = {
   label: string;
   value: string;
+  isIdentifier?: boolean;
   /** Stable kebab-case suffix; when set the row gets a copy button (`microsoft-redirect-uri-<id>-copy`). */
   copyId?: string;
 };
@@ -162,7 +163,7 @@ function GuidanceBlock({
             </div>
             <div
               id={item.copyId ? `microsoft-redirect-uri-${item.copyId}-${profileId}` : undefined}
-              className="mt-1 break-all font-identifier text-xs"
+              className={`mt-1 text-xs ${item.isIdentifier ? 'break-all font-identifier' : ''}`}
             >
               {item.value}
             </div>
@@ -277,12 +278,17 @@ function getGuidanceBlocks(
   const unavailable = t('integrations.microsoft.settings.guidance.unavailable', { defaultValue: 'Unavailable' });
   const notConfigured = t('integrations.microsoft.settings.guidance.notConfigured', { defaultValue: 'Not configured' });
 
+  const identifier = (value: string | null | undefined, fallback = unavailable) => ({
+    value: value || fallback,
+    isIdentifier: Boolean(value),
+  });
+
   const blocks: Array<{ title: string; items: GuidanceItem[] }> = [
     {
       title: t('integrations.microsoft.settings.guidance.mspSsoTitle', { defaultValue: 'Staff sign-in' }),
       items: [
-        { label: t('integrations.microsoft.settings.guidance.redirectUri', { defaultValue: 'Redirect URI' }), value: status?.redirectUris?.sso || unavailable, copyId: 'sso' },
-        { label: t('integrations.microsoft.settings.guidance.scopes', { defaultValue: 'Scopes' }), value: (status?.scopes?.sso || []).join(', ') || unavailable },
+        { label: t('integrations.microsoft.settings.guidance.redirectUri', { defaultValue: 'Redirect URI' }), ...identifier(status?.redirectUris?.sso), copyId: 'sso' },
+        { label: t('integrations.microsoft.settings.guidance.scopes', { defaultValue: 'Scopes' }), ...identifier((status?.scopes?.sso || []).join(', ')) },
       ],
     },
   ];
@@ -292,24 +298,24 @@ function getGuidanceBlocks(
       {
         title: t('integrations.microsoft.settings.guidance.emailTitle', { defaultValue: 'Email' }),
         items: [
-          { label: t('integrations.microsoft.settings.guidance.emailRedirect', { defaultValue: 'Inbound email redirect URI' }), value: status?.redirectUris?.email || unavailable, copyId: 'email' },
-          { label: t('integrations.microsoft.settings.guidance.emailSetupRedirect', { defaultValue: 'Email setup redirect URI' }), value: status?.redirectUris?.emailSetup || unavailable, copyId: 'email-setup' },
-          { label: t('integrations.microsoft.settings.guidance.scopes', { defaultValue: 'Scopes' }), value: (status?.scopes?.email || []).join(', ') || unavailable },
+          { label: t('integrations.microsoft.settings.guidance.emailRedirect', { defaultValue: 'Inbound email redirect URI' }), ...identifier(status?.redirectUris?.email), copyId: 'email' },
+          { label: t('integrations.microsoft.settings.guidance.emailSetupRedirect', { defaultValue: 'Email setup redirect URI' }), ...identifier(status?.redirectUris?.emailSetup), copyId: 'email-setup' },
+          { label: t('integrations.microsoft.settings.guidance.scopes', { defaultValue: 'Scopes' }), ...identifier((status?.scopes?.email || []).join(', ')) },
         ],
       },
       {
         title: t('integrations.microsoft.settings.guidance.calendarTitle', { defaultValue: 'Calendar' }),
         items: [
-          { label: t('integrations.microsoft.settings.guidance.calendarRedirect', { defaultValue: 'Calendar sync redirect URI' }), value: status?.redirectUris?.calendar || unavailable, copyId: 'calendar' },
-          { label: t('integrations.microsoft.settings.guidance.scopes', { defaultValue: 'Scopes' }), value: (status?.scopes?.calendar || []).join(', ') || unavailable },
+          { label: t('integrations.microsoft.settings.guidance.calendarRedirect', { defaultValue: 'Calendar sync redirect URI' }), ...identifier(status?.redirectUris?.calendar), copyId: 'calendar' },
+          { label: t('integrations.microsoft.settings.guidance.scopes', { defaultValue: 'Scopes' }), ...identifier((status?.scopes?.calendar || []).join(', ')) },
         ],
       }
     );
     blocks.push({
       title: t('integrations.microsoft.settings.guidance.entraTitle', { defaultValue: 'Entra Direct' }),
       items: [
-        { label: t('integrations.microsoft.settings.guidance.redirectUri', { defaultValue: 'Redirect URI' }), value: status?.redirectUris?.entra || unavailable, copyId: 'entra' },
-        { label: t('integrations.microsoft.settings.guidance.scopes', { defaultValue: 'Scopes' }), value: (status?.scopes?.entra || []).join(', ') || unavailable },
+        { label: t('integrations.microsoft.settings.guidance.redirectUri', { defaultValue: 'Redirect URI' }), ...identifier(status?.redirectUris?.entra), copyId: 'entra' },
+        { label: t('integrations.microsoft.settings.guidance.scopes', { defaultValue: 'Scopes' }), ...identifier((status?.scopes?.entra || []).join(', ')) },
         { label: t('integrations.microsoft.settings.guidance.entraConsent', { defaultValue: 'Requirement' }), value: t('integrations.microsoft.settings.guidance.entraConsentValue', { defaultValue: 'Register this app as multitenant and grant admin consent in your partner Microsoft tenant.' }) },
       ],
     });
@@ -319,15 +325,15 @@ function getGuidanceBlocks(
     blocks.push({
       title: t('integrations.microsoft.settings.guidance.teamsTitle', { defaultValue: 'Teams' }),
       items: [
-        { label: t('integrations.microsoft.settings.guidance.teamsTabRedirect', { defaultValue: 'Personal tab redirect URI' }), value: status?.redirectUris?.teamsTab || unavailable, copyId: 'teams-tab' },
-        { label: t('integrations.microsoft.settings.guidance.teamsBotRedirect', { defaultValue: 'Personal bot redirect URI' }), value: status?.redirectUris?.teamsBot || unavailable, copyId: 'teams-bot' },
+        { label: t('integrations.microsoft.settings.guidance.teamsTabRedirect', { defaultValue: 'Personal tab redirect URI' }), ...identifier(status?.redirectUris?.teamsTab), copyId: 'teams-tab' },
+        { label: t('integrations.microsoft.settings.guidance.teamsBotRedirect', { defaultValue: 'Personal bot redirect URI' }), ...identifier(status?.redirectUris?.teamsBot), copyId: 'teams-bot' },
         {
           label: t('integrations.microsoft.settings.guidance.teamsMessageRedirect', { defaultValue: 'Message extension redirect URI' }),
-          value: status?.redirectUris?.teamsMessageExtension || unavailable,
+          ...identifier(status?.redirectUris?.teamsMessageExtension),
           copyId: 'teams-message-extension',
         },
-        { label: t('integrations.microsoft.settings.guidance.teamsScopes', { defaultValue: 'Teams scopes' }), value: (status?.scopes?.teams || []).join(', ') || unavailable },
-        { label: t('integrations.microsoft.settings.guidance.applicationIdUri', { defaultValue: 'Application ID URI' }), value: teamsApplicationIdUri || t('integrations.microsoft.settings.guidance.requiresBaseUrl', { defaultValue: 'Requires base URL and client ID' }) },
+        { label: t('integrations.microsoft.settings.guidance.teamsScopes', { defaultValue: 'Teams scopes' }), ...identifier((status?.scopes?.teams || []).join(', ')) },
+        { label: t('integrations.microsoft.settings.guidance.applicationIdUri', { defaultValue: 'Application ID URI' }), ...identifier(teamsApplicationIdUri, t('integrations.microsoft.settings.guidance.requiresBaseUrl', { defaultValue: 'Requires base URL and client ID' })) },
       ],
     });
   }
@@ -335,8 +341,8 @@ function getGuidanceBlocks(
   blocks.push({
     title: t('integrations.microsoft.settings.guidance.currentProfileTitle', { defaultValue: 'Saved app values' }),
     items: [
-      { label: t('integrations.microsoft.settings.guidance.clientId', { defaultValue: 'Client ID' }), value: profile.clientId || notConfigured },
-      { label: t('integrations.microsoft.settings.guidance.tenantId', { defaultValue: 'Microsoft tenant ID' }), value: profile.tenantId },
+      { label: t('integrations.microsoft.settings.guidance.clientId', { defaultValue: 'Client ID' }), ...identifier(profile.clientId, notConfigured) },
+      { label: t('integrations.microsoft.settings.guidance.tenantId', { defaultValue: 'Microsoft tenant ID' }), ...identifier(profile.tenantId) },
     ],
   });
 

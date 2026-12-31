@@ -114,7 +114,7 @@ export interface MicrosoftProfileFormDialogProps {
   /** Initial value for the set-as-default switch on create. */
   initialSetAsDefault?: boolean;
   /** Guidance rows (redirect URI, scopes) rendered inside the dialog. */
-  guidance?: Array<{ label: string; value: string }>;
+  guidance?: Array<{ label: string; value: string | null }>;
   /** Whether the Teams capability checkbox is offered. */
   showTeamsUi?: boolean;
   onOpenChange(open: boolean): void;
@@ -315,7 +315,9 @@ export function MicrosoftProfileFormDialog({
             {guidance.map((item) => (
               <div key={item.label}>
                 <div className="text-xs font-medium text-muted-foreground">{item.label}</div>
-                <div className="mt-fact break-all font-identifier text-xs">{item.value}</div>
+                <div className={`mt-fact text-xs ${item.value ? 'break-all font-identifier' : ''}`}>
+                  {item.value || t('integrations.microsoft.settings.guidance.unavailable', { defaultValue: 'Unavailable' })}
+                </div>
               </div>
             ))}
           </div>
