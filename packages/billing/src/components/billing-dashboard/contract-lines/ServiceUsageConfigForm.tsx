@@ -115,7 +115,7 @@ export function ServiceUsageConfigForm({
                         className={saveAttempted && validationErrors.unit_of_measure ? 'border-red-500' : ''}
                     />
                     <p className="mt-help text-xs text-muted-foreground">{t('forms.usageConfig.catalogUnitPrecedence', { defaultValue: 'The catalog unit takes precedence over this usage-config unit.' })}</p>
-                    {saveAttempted && validationErrors.unit_of_measure && <p className="text-sm text-red-500 mt-1">{validationErrors.unit_of_measure}</p>}
+                    {saveAttempted && validationErrors.unit_of_measure && <p className="text-sm text-red-500 mt-fact">{validationErrors.unit_of_measure}</p>}
                 </div>
                 <div>
                     <Label htmlFor={`minimum-usage-${serviceId}`} className="inline-flex items-center">

@@ -100,7 +100,7 @@ export const AssignmentBillingProfileField: React.FC<AssignmentBillingProfileFie
         </div>
       ) : (
         <p
-          className="mt-1 text-sm text-[rgb(var(--color-text-800))]"
+          className="mt-help text-sm text-[rgb(var(--color-text-800))]"
           data-testid={`assignment-billing-profile-text-${clientContractId}`}
         >
           {statement}

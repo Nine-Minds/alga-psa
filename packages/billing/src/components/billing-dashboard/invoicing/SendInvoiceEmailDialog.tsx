@@ -353,7 +353,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
           >
             {sending ? (
               <>
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                <Loader2 className="h-4 w-4 mr-toolbar animate-spin" />
                 {t('sendEmail.actions.sending', {
                   count: Math.max(validRecipientCount, 1),
                   defaultValue:
@@ -364,7 +364,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
               </>
             ) : (
               <>
-                <Mail className="h-4 w-4 mr-2" />
+                <Mail className="h-4 w-4 mr-toolbar" />
                 {validRecipientCount > 0
                   ? t('sendEmail.actions.send', {
                       count: validRecipientCount,
@@ -511,7 +511,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
             <h3 className="text-sm font-medium text-[rgb(var(--color-text-700))]">
               {t('sendEmail.recipients.title', { defaultValue: 'Recipients' })}
             </h3>
-            <div className="max-h-64 overflow-y-auto space-y-2">
+            <div className="max-h-64 overflow-y-auto space-y-board-card">
               {recipients.map((recipient) => (
                 <div
                   key={recipient.invoiceId}
@@ -532,7 +532,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
                       </div>
 
                       {/* Client */}
-                      <div className="flex items-center gap-toolbar text-sm text-muted-foreground mb-1">
+                      <div className="flex items-center gap-toolbar text-sm text-muted-foreground mb-fact">
                         <Building className="h-4 w-4 text-muted-foreground" />
                         <span>{recipient.clientName}</span>
                       </div>
@@ -543,7 +543,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
                           Hidden for an unsegmented client (D6). */}
                       {recipient.clientHasMultipleBillingProfiles ? (
                         <div
-                          className="flex items-center gap-toolbar text-sm text-muted-foreground mb-1"
+                          className="flex items-center gap-toolbar text-sm text-muted-foreground mb-label"
                           data-automation-id={`send-invoice-billing-profile-${recipient.invoiceId}`}
                         >
                           <Layers className="h-4 w-4 text-muted-foreground" />
@@ -587,7 +587,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
 
                       {recipient.recipientEmail && recipient.invoiceStatus !== 'cancelled' ? (
                         isAlgaPayDelivery(recipient) ? (
-                          <p className="mt-1 text-xs text-muted-foreground">{algaPayCopiesNote}</p>
+                          <p className="mt-fact text-xs text-muted-foreground">{algaPayCopiesNote}</p>
                         ) : (
                           <InvoiceEmailCopies
                             invoiceId={recipient.invoiceId}
@@ -616,7 +616,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
 
                       {algaPayEnabled && recipient.existingDeliveryStatus ? (
                         <div
-                          className="text-xs text-muted-foreground mt-1"
+                          className="text-xs text-muted-foreground mt-fact"
                           data-automation-id={`send-invoice-delivery-status-${recipient.invoiceId}`}
                         >
                           {t('sendEmail.resend.previousDelivery', {
@@ -628,7 +628,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
 
                       {/* Due Date */}
                       {recipient.dueDate && (
-                        <div className="text-xs text-muted-foreground mt-1">
+                        <div className="text-xs text-muted-foreground mt-fact">
                           {t('sendEmail.fields.due', { defaultValue: 'Due' })}: {recipient.dueDate}
                         </div>
                       )}

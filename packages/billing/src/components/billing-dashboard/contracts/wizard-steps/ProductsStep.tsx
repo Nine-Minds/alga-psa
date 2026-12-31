@@ -188,7 +188,7 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
                       />
                     </div>
 
-                    <div className="space-y-2">
+                    <div className="space-y-label">
                       <Label htmlFor={`product-rate-${index}`} className="text-sm">
                         {t('wizardProducts.labels.overrideUnitPriceOptional', {
                           defaultValue: 'Override unit price (optional)',
@@ -269,7 +269,7 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
                   variant="ghost"
                   size="sm"
                   onClick={() => handleRemoveProduct(index)}
-                  className="mt-8 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
+                  className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
                 >
                   <X className="h-4 w-4" />
                 </Button>

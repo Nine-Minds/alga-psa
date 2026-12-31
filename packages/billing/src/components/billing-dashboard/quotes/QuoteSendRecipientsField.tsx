@@ -291,7 +291,7 @@ export function QuoteSendRecipientsField({
       onMouseDown={(event) => event.stopPropagation()}
     >
       <div className="flex items-center border-b border-[rgb(var(--color-border-200))] px-3 py-2">
-        <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
+        <Search className="mr-toolbar h-4 w-4 shrink-0 opacity-50" />
         <Input
           ref={searchInputRef}
           type="text"
@@ -372,7 +372,7 @@ export function QuoteSendRecipientsField({
         className="w-full justify-between"
       >
         <span className="truncate text-muted-foreground">{triggerLabel}</span>
-        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+        <ChevronsUpDown className="ml-toolbar h-4 w-4 shrink-0 opacity-50" />
       </Button>
 
       {dropdownContent && portalContainer && createPortal(dropdownContent, portalContainer)}

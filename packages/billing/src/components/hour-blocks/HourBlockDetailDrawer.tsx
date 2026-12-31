@@ -110,19 +110,19 @@ export default function HourBlockDetailDrawer({ block, onClose }: HourBlockDetai
             <div className="grid grid-cols-3 gap-block">
               <div className="rounded-md bg-[rgb(var(--color-border-100))] p-tile">
                 <p className="text-xs text-[rgb(var(--color-text-500))]">{t('detail.total', { defaultValue: 'Total' })}</p>
-                <p className="mt-1 text-lg font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
+                <p className="mt-label text-lg font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
                   {t('detail.hours', { hours: formatNumber(Number(data.block.total_minutes) / 60, HOURS_FORMAT), defaultValue: '{{hours}} hrs' })}
                 </p>
               </div>
               <div className="rounded-md bg-[rgb(var(--color-border-100))] p-tile">
                 <p className="text-xs text-[rgb(var(--color-text-500))]">{t('detail.remaining', { defaultValue: 'Remaining' })}</p>
-                <p className="mt-1 text-lg font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
+                <p className="mt-label text-lg font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
                   {t('detail.hours', { hours: formatNumber(remainingHours, HOURS_FORMAT), defaultValue: '{{hours}} hrs' })}
                 </p>
               </div>
               <div className="rounded-md bg-[rgb(var(--color-border-100))] p-tile">
                 <p className="text-xs text-[rgb(var(--color-text-500))]">{t('detail.used', { defaultValue: 'Used' })}</p>
-                <p className="mt-1 text-lg font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
+                <p className="mt-label text-lg font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
                   {t('detail.hours', { hours: formatNumber(usedHours, HOURS_FORMAT), defaultValue: '{{hours}} hrs' })}
                 </p>
               </div>
@@ -187,7 +187,7 @@ export default function HourBlockDetailDrawer({ block, onClose }: HourBlockDetai
               ) : (
                 <ul className="divide-y divide-[rgb(var(--color-border-100))] rounded-md border border-[rgb(var(--color-border-100))]">
                   {data.allocations.map((allocation) => (
-                    <li key={allocation.allocation_id} className="flex items-center justify-between gap-toolbar px-3 py-2 text-sm">
+                    <li key={allocation.allocation_id} className="flex items-center justify-between gap-toolbar px-tile-x py-list-row text-sm">
                       <div className="min-w-0">
                         <p className="truncate font-medium text-[rgb(var(--color-text-900))]">
                           {t('detail.hours', { hours: formatNumber(allocation.minutes / 60, HOURS_FORMAT), defaultValue: '{{hours}} hrs' })}
@@ -213,7 +213,7 @@ export default function HourBlockDetailDrawer({ block, onClose }: HourBlockDetai
               ) : (
                 <ul className="divide-y divide-[rgb(var(--color-border-100))] rounded-md border border-[rgb(var(--color-border-100))]">
                   {data.audit.map((entry) => (
-                    <li key={entry.audit_id} className="flex items-start justify-between gap-toolbar px-3 py-2 text-sm">
+                    <li key={entry.audit_id} className="flex items-start justify-between gap-toolbar px-tile-x py-list-row text-sm">
                       <div className="min-w-0">
                         <p className="font-medium text-[rgb(var(--color-text-900))]">{auditLabel(t, entry)}</p>
                         {entry.reason && (

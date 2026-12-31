@@ -1351,7 +1351,7 @@ const TransformsWorkspace: React.FC<Props> = ({
               })}
             </div>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-board-card">
               {transforms.operations.map((operation, index) => {
                 const isSelected = operation.id === selectedOperationId;
                 return (
@@ -1487,7 +1487,7 @@ const TransformsWorkspace: React.FC<Props> = ({
           </div>
 
           {combinedIssues.length > 0 && (
-            <div className="space-y-2">
+            <div className="space-y-board-card">
               {combinedIssues.map((issue) => (
                 <Alert key={issue.key} variant={issue.tone === 'destructive' ? 'destructive' : 'warning'}>
                   <AlertDescription>{issue.text}</AlertDescription>
@@ -1512,7 +1512,7 @@ const TransformsWorkspace: React.FC<Props> = ({
           )}
 
           {outputPreview.groups ? (
-            <div className="space-y-2">
+            <div className="space-y-head">
               <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
                 <span>
                   {t('invoiceDesigner.transforms.output.groupedRows', {
@@ -1552,7 +1552,7 @@ const TransformsWorkspace: React.FC<Props> = ({
               ))}
             </div>
           ) : outputPreview.hasOutput ? (
-            <div className="space-y-2">
+            <div className="space-y-head">
               <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
                 <span>
                   {t('invoiceDesigner.transforms.rowCount', {
@@ -1569,7 +1569,7 @@ const TransformsWorkspace: React.FC<Props> = ({
                   })}
                 </span>
               </div>
-              <div className="space-y-2">
+              <div className="space-y-board-card">
                 {outputPreview.rows.slice(0, 5).map((row, index) => (
                   <pre key={`row-${index}`} className="overflow-x-auto rounded bg-slate-50 dark:bg-[rgb(var(--color-background))] p-2 text-[11px] text-slate-700 dark:text-slate-300">
                     {JSON.stringify(row, null, 2)}

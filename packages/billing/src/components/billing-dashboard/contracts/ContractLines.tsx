@@ -2840,7 +2840,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
         isConfirming={isResettingLine}
         title={t('contractLines.actions.resetToStandard', { defaultValue: 'Reset to standard' })}
         message={
-          <div className="space-y-2">
+          <div className="space-y-text">
             <p>
               {t('contractLines.dialogs.confirmResetRate', {
                 defaultValue: 'Reset this line to the standard catalog rate? The stored custom rate will be removed.',

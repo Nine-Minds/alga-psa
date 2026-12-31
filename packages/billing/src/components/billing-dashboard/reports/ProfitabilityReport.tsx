@@ -531,7 +531,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
     return (
       <Alert variant="destructive" id="profitability-error-alert">
         <AlertDescription>
-          <p className="font-semibold mb-1">
+          <p className="font-semibold mb-title">
             {t('contractReports.profitability.errors.title', { defaultValue: 'Error loading profitability' })}
           </p>
           <p>{error}</p>
@@ -630,7 +630,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
       {summaryWarnings.length > 0 && (
         <Alert id="profitability-warning-alert">
           <AlertDescription>
-            <p className="font-medium mb-1">
+            <p className="font-medium mb-fact">
               {t('contractReports.profitability.warnings.title', { defaultValue: 'Report warnings' })}
             </p>
             <p className="text-sm">{summaryWarnings.join(t('contractReports.profitability.formats.listSeparator', { defaultValue: ', ' }))}</p>
@@ -650,7 +650,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
           ].map(([label, value]) => (
             <Card key={label} className="p-card">
               <p className="text-xs text-muted-foreground">{label}</p>
-              <p className="text-xl font-semibold mt-1">{value}</p>
+              <p className="text-xl font-semibold mt-label">{value}</p>
             </Card>
           ))}
         </div>

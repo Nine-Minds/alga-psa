@@ -343,7 +343,7 @@ export function UsageServiceConfigPanel({
               {validationErrors.unitOfMeasure ? (
               <p className="text-sm text-red-500 mt-help">{validationErrors.unitOfMeasure}</p>
             ) : (
-              <p className="text-sm text-muted-foreground mt-1">
+              <p className="text-sm text-muted-foreground mt-fact">
                 {t('usageConfig.fields.unitOfMeasure.help', {
                   defaultValue: 'The unit used to measure usage (e.g., GB, User, Device)',
                 })}
@@ -373,7 +373,7 @@ export function UsageServiceConfigPanel({
               {validationErrors.minimumUsage ? (
                 <p className="text-sm text-red-500 mt-help">{validationErrors.minimumUsage}</p>
               ) : (
-                <p className="text-sm text-muted-foreground mt-1">
+                <p className="text-sm text-muted-foreground mt-fact">
                   {measurementMode === 'period_total'
                     ? t('usageConfig.fields.minimumUsage.helpPeriodTotal', {
                         defaultValue:

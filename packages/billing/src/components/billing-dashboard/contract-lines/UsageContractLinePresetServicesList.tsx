@@ -395,7 +395,7 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
                             className="text-red-600 focus:text-red-600"
                             onClick={() => handleRemoveService(service.service_id)}
                           >
-                            <Trash2 className="h-4 w-4 mr-2" />
+                            <Trash2 className="h-4 w-4 mr-toolbar" />
                             {t('common.actions.remove', { defaultValue: 'Remove' })}
                           </DropdownMenuItem>
                         </DropdownMenuContent>
@@ -520,7 +520,7 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
                   disabled={selectedServicesToAdd.length === 0}
                   className="w-full sm:w-auto"
                 >
-                  <Plus className="h-4 w-4 mr-2" />
+                  <Plus className="h-4 w-4 mr-toolbar" />
                   {t('services.usagePreset.addSelectedServices', {
                     defaultValue: 'Add selected ({{count}}) services',
                     count: selectedServicesToAdd.length,
@@ -552,7 +552,7 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
                     ? `${t('common:actions.saveChanges')} *`
                     : t('common:actions.saveChanges')}
               </span>
-              {!isSaving && <Save className="ml-2 h-4 w-4" />}
+              {!isSaving && <Save className="ml-toolbar h-4 w-4" />}
             </Button>
           </div>
         </>

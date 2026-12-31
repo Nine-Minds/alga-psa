@@ -189,7 +189,7 @@ export function HourlyServiceConfigPanel({
               {validationErrors.minimumBillableTime ? (
                 <p className="text-sm text-red-500 mt-help">{validationErrors.minimumBillableTime}</p>
               ) : (
-                <p className="text-sm text-muted-foreground mt-1">
+                <p className="text-sm text-muted-foreground mt-fact">
                   {t('hourlyConfig.fields.minimumBillableTime.help', {
                     defaultValue: 'Minimum time to bill (e.g., 15 minutes)',
                   })}
@@ -214,7 +214,7 @@ export function HourlyServiceConfigPanel({
               {validationErrors.roundUpToNearest ? (
                 <p className="text-sm text-red-500 mt-help">{validationErrors.roundUpToNearest}</p>
               ) : (
-                <p className="text-sm text-muted-foreground mt-1">
+                <p className="text-sm text-muted-foreground mt-fact">
                   {t('hourlyConfig.fields.roundUpToNearest.help', {
                     defaultValue: 'Round time entries up to nearest increment',
                   })}

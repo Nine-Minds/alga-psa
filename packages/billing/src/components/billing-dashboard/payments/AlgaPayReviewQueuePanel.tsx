@@ -240,7 +240,7 @@ export function AlgaPayReviewQueuePanel({
               <div
                 key={item.discrepancyId}
                 id={`algapay-review-item-${idx}`}
-                className="space-y-2.5 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-3.5"
+                className="space-y-2.5 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile"
               >
                 <div className="flex flex-wrap items-start justify-between gap-toolbar">
                   <div className="space-y-fact">

@@ -2571,7 +2571,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                     onClick={() => handleTabChange('lines')}
                     disabled={isSystemManagedDefault}
                   >
-                    <Layers3 className="mr-2 h-4 w-4" />
+                    <Layers3 className="mr-toolbar h-4 w-4" />
                     {t('contractDetail.quickActions.manageContractLines', {
                       defaultValue: 'Manage contract lines',
                     })}
@@ -2582,17 +2582,17 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                     onClick={() => handleTabChange('pricing')}
                     disabled={isSystemManagedDefault}
                   >
-                    <CalendarClock className="mr-2 h-4 w-4" />
+                    <CalendarClock className="mr-toolbar h-4 w-4" />
                     {t('contractDetail.quickActions.managePricingSchedules', {
                       defaultValue: 'Manage pricing schedules',
                     })}
                   </Button>
                   <Button id="edit-view-documents" variant="outline" onClick={() => handleTabChange('documents')}>
-                    <File className="mr-2 h-4 w-4" />
+                    <File className="mr-toolbar h-4 w-4" />
                     {t('contractDetail.quickActions.viewDocuments', { defaultValue: 'View documents' })}
                   </Button>
                   <Button id="edit-view-invoices" variant="outline" onClick={() => handleTabChange('invoices')}>
-                    <FileText className="mr-2 h-4 w-4" />
+                    <FileText className="mr-toolbar h-4 w-4" />
                     {t('contractDetail.quickActions.viewInvoices', { defaultValue: 'View invoices' })}
                   </Button>
                   {!isSystemManagedDefault ? (
@@ -2601,7 +2601,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                       variant="destructive"
                       onClick={() => setShowDeleteConfirm(true)}
                     >
-                      <Trash2 className="mr-2 h-4 w-4" />
+                      <Trash2 className="mr-toolbar h-4 w-4" />
                       {t('contractDetail.quickActions.deleteContract', {
                         defaultValue: 'Delete contract',
                       })}
@@ -2636,7 +2636,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                         ? `${t('common:actions.saveChanges')} *`
                         : t('common:actions.saveChanges')}
                   </span>
-                  {!isSaving && <Save className="ml-2 h-4 w-4" />}
+                  {!isSaving && <Save className="ml-toolbar h-4 w-4" />}
                 </Button>
               </div>
             </form>
@@ -2726,7 +2726,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
               )}
 
               {isLoadingInvoices ? (
-                <div className="py-10">
+                <div className="py-empty">
                   <LoadingIndicator
                     text={t('contractDetail.invoices.loading', { defaultValue: 'Loading invoices...' })}
                     spinnerProps={{ size: 'sm' }}

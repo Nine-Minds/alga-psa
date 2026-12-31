@@ -248,7 +248,7 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
                 />
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-label">
                 <Label htmlFor={`hourly-rate-${index}`} className="text-sm flex items-center gap-toolbar">
                   <Coins className="h-3 w-3" />
                   {t('wizardHourly.labels.hourlyRate', { defaultValue: 'Hourly rate' })}
@@ -297,7 +297,7 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
               variant="ghost"
               size="sm"
               onClick={() => handleRemoveService(index)}
-              className="mt-8 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
+              className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
             >
               <X className="h-4 w-4" />
             </Button>

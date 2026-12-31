@@ -197,7 +197,7 @@ export function ExternalTaxImportPanel({
                 <p className="font-medium">
                   {t('externalTax.alerts.pendingTitle', { defaultValue: 'Tax pending import' })}
                 </p>
-                <p className="text-sm text-muted-foreground mt-1">
+                <p className="text-sm text-muted-foreground mt-fact">
                   {t('externalTax.alerts.pendingDescription', {
                     adapter: adapterName,
                     defaultValue: `This invoice was exported to ${adapterName} without tax amounts. Import the calculated tax once the invoice has been processed.`,
@@ -214,12 +214,12 @@ export function ExternalTaxImportPanel({
             >
               {isImporting ? (
                 <>
-                  <Download className="h-4 w-4 mr-2 animate-spin" />
+                  <Download className="h-4 w-4 mr-toolbar animate-spin" />
                   {t('externalTax.actions.importing', { defaultValue: 'Importing...' })}
                 </>
               ) : (
                 <>
-                  <Download className="h-4 w-4 mr-2" />
+                  <Download className="h-4 w-4 mr-toolbar" />
                   {t('externalTax.actions.importFromAdapter', {
                     adapter: adapterName,
                     defaultValue: `Import tax from ${adapterName}`,
@@ -243,7 +243,7 @@ export function ExternalTaxImportPanel({
                   })}
                 </p>
                 {reconciliation && (
-                  <div className="mt-2 grid grid-cols-3 gap-block text-sm">
+                  <div className="mt-head grid grid-cols-3 gap-block text-sm">
                     <div>
                       <span className="text-muted-foreground">
                         {t('externalTax.reconciliation.internal', { defaultValue: 'Internal' })}:
@@ -282,7 +282,7 @@ export function ExternalTaxImportPanel({
                       defaultValue: 'Significant tax difference',
                     })}
                   </p>
-                  <p className="text-sm mt-1">
+                  <p className="text-sm mt-fact">
                     {t('externalTax.alerts.significantDifferenceDescription', {
                       defaultValue: 'The external tax differs from the internal calculation by more than 1%. Please review the charges to ensure accuracy.',
                     })}
@@ -308,7 +308,7 @@ export function ExternalTaxImportPanel({
                 {t('externalTax.empty.history', { defaultValue: 'No import history available.' })}
               </p>
             ) : (
-              <div className="space-y-2">
+              <div className="space-y-board-card">
                 {importHistory.map((item) => (
                   <div
                     key={item.import_id}

@@ -112,13 +112,13 @@ const CreditExpirationInfo: React.FC<CreditExpirationInfoProps> = ({ creditAppli
           <div className="space-y-block">
             {creditDetails.map((credit) => (
               <div key={credit.credit_id} className="border p-tile rounded-md">
-                <div className="flex justify-between mb-1">
+                <div className="flex justify-between mb-fact">
                   <span className="font-medium">
                     {t('expiration.creditAmount', { defaultValue: 'Credit amount:' })}
                   </span>
                   <span>{money(credit.amount, credit.currency_code || currencyCode)}</span>
                 </div>
-                <div className="flex justify-between mb-1">
+                <div className="flex justify-between mb-fact">
                   <span className="font-medium">
                     {t('expiration.created', { defaultValue: 'Created:' })}
                   </span>
@@ -132,7 +132,7 @@ const CreditExpirationInfo: React.FC<CreditExpirationInfoProps> = ({ creditAppli
                     {credit.expiration_date
                       ? (
                         <>
-                          <span className="mr-2">
+                          <span className="mr-toolbar">
                             {new Date(credit.expiration_date).toLocaleDateString()}
                           </span>
                           <CreditExpirationBadge

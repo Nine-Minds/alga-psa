@@ -758,7 +758,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
 
         <Alert variant="destructive">
           <AlertDescription>
-            <p className="font-semibold mb-1">
+            <p className="font-semibold mb-title">
               {t('contractReports.errors.loadingTitle', { defaultValue: 'Error loading reports' })}
             </p>
             <p>{error}</p>
@@ -815,7 +815,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
             {t('contractReports.summary.totalMRR.subtitle', { defaultValue: 'Fixed monthly recurring revenue of active contracts' })}
           </p>
           {(summary?.variableUsageContractCount ?? 0) > 0 && (
-            <p className="text-xs text-muted-foreground mt-1" data-testid="mrr-variable-usage-note">
+            <p className="text-xs text-muted-foreground mt-fact" data-testid="mrr-variable-usage-note">
               {t('contractReports.summary.totalMRR.variableUsageNote', {
                 count: summary?.variableUsageContractCount ?? 0,
                 defaultValue: '{{count}} active contracts also bill variable usage (not included)',

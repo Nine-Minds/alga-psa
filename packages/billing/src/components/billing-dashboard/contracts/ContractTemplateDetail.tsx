@@ -975,7 +975,7 @@ const ContractTemplateDetail: React.FC = () => {
               variant={showSimulator ? "default" : "outline"}
               onClick={() => setShowSimulator((value) => !value)}
             >
-              <Play className="mr-2 h-4 w-4" />
+              <Play className="mr-toolbar h-4 w-4" />
               {showSimulator
                 ? t("common.actions.close", { defaultValue: "Close" })
                 : t("templateDetail.simulation.open", {
@@ -994,7 +994,7 @@ const ContractTemplateDetail: React.FC = () => {
                 }
               }}
             >
-              <Pencil className="mr-2 h-4 w-4" />
+              <Pencil className="mr-toolbar h-4 w-4" />
               {isEditingBasics
                 ? t("common.actions.close", { defaultValue: "Close" })
                 : t("common.actions.edit", { defaultValue: "Edit" })}
@@ -1744,7 +1744,7 @@ const ContractTemplateDetail: React.FC = () => {
                     t("templateDetail.recommendedServices.unnamed", { defaultValue: "Unnamed service" })}
                 </p>
                 {service.notes && (
-                  <p className="text-sm text-muted-foreground mt-1">
+                  <p className="text-sm text-muted-foreground mt-fact">
                     {service.notes}
                   </p>
                 )}
@@ -1944,7 +1944,7 @@ const ContractTemplateDetail: React.FC = () => {
                               )}
                         </Badge>
                       </div>
-                      <div className="mt-block space-y-2">
+                      <div className="mt-block space-y-head">
                         {line.services.length === 0 ? (
                           <p className="text-sm text-muted-foreground italic">
                             {t(

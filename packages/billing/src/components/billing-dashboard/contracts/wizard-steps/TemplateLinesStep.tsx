@@ -504,7 +504,7 @@ function TemplateLinesBody({
             )}
 
             {line.line_type === 'Hourly' && (
-              <div className="space-y-2">
+              <div className="space-y-help">
                 <div className="grid grid-cols-1 gap-field md:grid-cols-2">
                   <div className="space-y-label">
                     <Label htmlFor={`tpl-line-min-${lineId}`}>
@@ -702,7 +702,7 @@ export function TemplateLinesReview({
       <h3 className="text-base font-semibold">
         {t('wizardTemplateLines.reviewTitle', { defaultValue: 'Lines created from the template' })}
       </h3>
-      <ul className="space-y-2 text-sm">
+      <ul className="space-y-board-card text-sm">
         {view.lines.map((line) => {
           const edit = edits.find((e) => e.template_line_id === line.template_line_id);
           return (

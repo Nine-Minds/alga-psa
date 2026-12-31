@@ -1300,7 +1300,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                     must not — so unlinking is offered explicitly, to the same
                     admin-level capability that may change remote records. */}
                 {isInvoiceMappedToAccounting && accountingCapabilities.remoteMutate && (
-                  <div className="space-y-2 rounded border border-border p-tile">
+                  <div className="space-y-help rounded border border-border p-tile">
                     <label htmlFor="void-invoice-alga-only" className="flex items-start gap-toolbar text-sm">
                       <input
                         id="void-invoice-alga-only"

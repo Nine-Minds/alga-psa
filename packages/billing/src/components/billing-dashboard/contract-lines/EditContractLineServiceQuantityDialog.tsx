@@ -113,7 +113,7 @@ export const EditPlanServiceQuantityDialog: React.FC<EditPlanServiceQuantityDial
               </>
             )}
 
-            {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+            {error && <p className="mt-fact text-sm text-red-600">{error}</p>}
           </div>
         </DialogContent>
         <DialogFooter>

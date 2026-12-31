@@ -512,7 +512,7 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
                   disabled={selectedServicesToAdd.length === 0}
                   className="w-full sm:w-auto"
                 >
-                  <Plus className="h-4 w-4 mr-2" />
+                  <Plus className="h-4 w-4 mr-toolbar" />
                   {selectedServicesToAdd.length > 0
                     ? t('presetServices.actions.addSelectedServicesWithCount', {
                         defaultValue: 'Add selected services ({{count}})',
@@ -548,7 +548,7 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
                     ? `${t('common:actions.saveChanges')} *`
                     : t('common:actions.saveChanges')}
               </span>
-              {!isSaving && <Save className="ml-2 h-4 w-4" />}
+              {!isSaving && <Save className="ml-toolbar h-4 w-4" />}
             </Button>
           </div>
         </>

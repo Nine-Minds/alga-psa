@@ -368,7 +368,7 @@ export function ServiceSelectionDialog({
           
           {/* Quick add section */}
           <div className="flex flex-wrap gap-toolbar p-tile bg-muted rounded-md">
-            <span className="text-sm font-medium text-[rgb(var(--color-text-700))] mr-2">
+            <span className="text-sm font-medium text-[rgb(var(--color-text-700))] mr-toolbar">
               {t('serviceSelection.quickAdd.label', { defaultValue: 'Quick add:' })}
             </span>
             {serviceTypes.map((type, index) => (

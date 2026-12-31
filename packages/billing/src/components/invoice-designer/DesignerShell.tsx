@@ -677,7 +677,7 @@ const CustomPageSizeFields: React.FC<{ size: CustomPageSize; onChange: (next: Cu
     }
   };
   return (
-    <div className="space-y-1" data-automation-id="designer-custom-page-size">
+    <div className="space-y-help" data-automation-id="designer-custom-page-size">
       <div className="grid grid-cols-3 gap-field">
         <div>
           <label htmlFor="designer-custom-width-input" className="text-xs text-slate-500 block">
@@ -1725,7 +1725,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                   data-automation-id={`designer-flex-item-preset-${option.value}`}
                 >
                   <div className="text-xs font-medium">{option.label}</div>
-                  <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{option.description}</div>
+                  <div className="mt-fact text-[11px] text-slate-500 dark:text-slate-400">{option.description}</div>
                 </button>
               );
             })}
@@ -1740,7 +1740,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
           <summary className="cursor-pointer text-xs font-medium text-slate-600 dark:text-slate-300">
             {t('designer.shell.advancedFlexValues', { defaultValue: 'Advanced flex values' })}
           </summary>
-          <div className="mt-2 space-y-field">
+          <div className="mt-head space-y-field">
             <div className="grid grid-cols-2 gap-field">
               <div>
                 <label className="text-[10px] text-slate-500 block mb-label">{t('designer.shell.flexGrow', { defaultValue: 'Take extra space' })}</label>
@@ -1838,7 +1838,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                 data-automation-id={`designer-field-display-format-${option}`}
               >
                 <div className="text-xs font-medium">{optionLabels[option]}</div>
-                <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{optionDescriptions[option]}</div>
+                <div className="mt-fact text-[11px] text-slate-500 dark:text-slate-400">{optionDescriptions[option]}</div>
               </button>
             );
           })}
@@ -1905,7 +1905,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
           </div>
           {items.length === 0 && <p className="text-xs text-slate-500">{t('designer.shell.attachments.empty', { defaultValue: 'No attachments defined.' })}</p>}
           {items.map((item) => (
-            <div key={item.id} className="border border-slate-100 dark:border-slate-700 rounded-md p-2 space-y-2 bg-slate-50 dark:bg-[rgb(var(--color-background))]">
+            <div key={item.id} className="border border-slate-100 dark:border-slate-700 rounded-md p-2 space-y-toolbar bg-slate-50 dark:bg-[rgb(var(--color-background))]">
               <div className="flex items-center justify-between">
                 <Input
                   id={`attachment-label-${item.id}`}
@@ -1982,7 +1982,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
               onBlur={(event) => applyMetadata({ value: event.target.value }, true)}
               className="text-xs"
             />
-            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="mt-help text-[11px] text-slate-500 dark:text-slate-400">
               {documentKind === 'work-tag'
                 ? t('designer.inspector.barcodeHintWorkTag', {
                     defaultValue:
@@ -2667,7 +2667,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
             <div className="space-y-field">
               {renderArrangeControls()}
               <div>
-                <div className="mb-1 flex items-center justify-between gap-toolbar">
+                <div className="mb-fact flex items-center justify-between gap-toolbar">
                   <label htmlFor="selected-name" className="text-xs text-slate-500">{t('designer.inspector.layerName', { defaultValue: 'Layer name' })}</label>
                   <span
                     className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:text-slate-300"

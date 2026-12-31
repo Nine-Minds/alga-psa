@@ -326,7 +326,7 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
                 {/* Timeline visualization */}
                 <div className="mb-block p-card bg-muted rounded-lg">
                   <h4 className="text-sm font-medium mb-head flex items-center">
-                    <Calendar className="h-4 w-4 mr-2" />
+                    <Calendar className="h-4 w-4 mr-toolbar" />
                     {t('pricingSchedules.list.timeline.title', { defaultValue: 'Pricing timeline' })}
                   </h4>
                   <div className="relative">

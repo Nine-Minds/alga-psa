@@ -2303,7 +2303,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                 id="retry-load-button"
                 variant="outline"
                 size="sm"
-                className="mt-2"
+                className="mt-head"
                 onClick={() => {
                   setLoadError(null);
                   // Reset to page 1 to trigger a fresh load
@@ -2646,7 +2646,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                     }}
                     disabled={selectedSelectionGroups.length === 0 || isPreviewLoading}
                   >
-                    <Eye className="mr-2 h-4 w-4" />
+                    <Eye className="mr-toolbar h-4 w-4" />
                     {isPreviewLoading
                       ? t('common.actions.loading', { defaultValue: 'Loading...' })
                       : t('automaticInvoices.actions.previewSelected', { defaultValue: 'Preview selected' })}
@@ -2658,7 +2658,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                     onClick={handleGenerateInvoices}
                     disabled={selectedExecutionRows.length === 0 || isGenerating}
                   >
-                    <FileText className="mr-2 h-4 w-4" />
+                    <FileText className="mr-toolbar h-4 w-4" />
                     {isGenerating
                       ? t('manualInvoices.actions.processing', { defaultValue: 'Processing...' })
                       : t('automaticInvoices.actions.generateSelected', {
@@ -3532,7 +3532,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                                 defaultValue: 'Usage not recorded for this period',
                               })}
                             </p>
-                            <ul className="mt-1 list-disc pl-5 space-y-fact">
+                            <ul className="mt-fact list-disc pl-5 space-y-fact">
                               {additiveStatuses.map((status) => (
                                 <li key={`${status.client_contract_line_id}:${status.service_id}`}>
                                   {t('automaticInvoices.dialogs.preview.missingUsageService', {
@@ -3578,7 +3578,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                                 defaultValue: 'Reported period counts',
                               })}
                             </p>
-                            <ul className="mt-1 space-y-fact">
+                            <ul className="mt-fact space-y-fact">
                               {reportedPeriodTotalStatuses.map((status) => (
                                 <UsagePeriodTotalQuickEntry
                                   key={`reported:${status.client_contract_line_id}:${status.service_id}:${status.service_period_start}`}
@@ -3845,7 +3845,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
           defaultValue: 'Purchase order limit overages',
         })}
         message={
-          <div className="space-y-2">
+          <div className="space-y-head">
             <p>
               {t('automaticInvoices.dialogs.poOverage.batchDescription', {
                 defaultValue: 'One or more invoices would exceed a purchase order authorized amount. What do you want to do?',
@@ -3902,7 +3902,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
           defaultValue: 'Purchase order limit overages',
         })}
         message={
-          <div className="space-y-2">
+          <div className="space-y-text">
             <p>
               {t('automaticInvoices.dialogs.poOverage.singleDescription', {
                 amount: money(poOverageSingleConfirm.overageCents, poOverageSingleConfirm.currencyCode ?? undefined),
@@ -3937,7 +3937,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
           defaultValue: 'Close {{servicePeriod}} at month end?',
         })}
         message={
-          <div className="space-y-2" data-testid="calendar-month-end-close-warning">
+          <div className="space-y-text" data-testid="calendar-month-end-close-warning">
             <p>
               {t('automaticInvoices.monthEndClose.warning', {
                 servicePeriod: monthEndCloseGroup?.parentSummary.servicePeriodLabel ?? '',

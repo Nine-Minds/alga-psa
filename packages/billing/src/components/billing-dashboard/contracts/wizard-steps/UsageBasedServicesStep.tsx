@@ -209,7 +209,7 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-field">
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <Label htmlFor={`unit-rate-${index}`} className="text-sm flex items-center gap-toolbar h-5">
                     <Coins className="h-3 w-3" />
                     {t('wizardUsage.labels.ratePerUnit', { defaultValue: 'Rate per unit' })}
@@ -276,7 +276,7 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
               variant="ghost"
               size="sm"
               onClick={() => handleRemoveService(index)}
-              className="mt-8 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
+              className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
             >
               <X className="h-4 w-4" />
             </Button>
@@ -336,7 +336,7 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
                 <strong>{t('wizardUsage.summary.labels.services', { defaultValue: 'Services:' })}</strong>{' '}
                 {data.usage_services?.length ?? 0}
               </p>
-              <div className="mt-2 space-y-fact">
+              <div className="mt-head space-y-fact">
                 {data.usage_services?.map(
                   (service, idx) =>
                     service.unit_rate && (

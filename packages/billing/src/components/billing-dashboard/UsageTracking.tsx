@@ -585,7 +585,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               id={`usage-actions-menu-${record.usage_id}`}
               onClick={(e) => e.stopPropagation()}
             >
@@ -657,7 +657,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
           <Card className="mb-block">
             <CardHeader>
               <div className="flex items-center">
-                <Package className="h-5 w-5 text-blue-600 mr-2" />
+                <Package className="h-5 w-5 text-blue-600 mr-toolbar" />
                 <h3 className="text-lg font-semibold">{t('usage.bucketHoursOverview', { defaultValue: 'Bucket hours overview' })}</h3>
               </div>
             </CardHeader>
@@ -882,11 +882,11 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
                   )}
 
                   {!newUsage.client_id ? (
-                    <small className="text-muted-foreground mt-1">
+                    <small className="text-muted-foreground mt-fact">
                       {t('usage.contractLineGuidance.noClientNotice', { defaultValue: 'Client information not available. Usage will route to the system-managed default contract.' })}
                     </small>
                   ) : eligibleContractLines.length === 0 ? (
-                    <small className="text-muted-foreground mt-1">
+                    <small className="text-muted-foreground mt-fact">
                       {t('usage.contractLineGuidance.noEligibleNotice', { defaultValue: 'No eligible contract lines found for this service.' })}
                     </small>
                   ) : <></>}

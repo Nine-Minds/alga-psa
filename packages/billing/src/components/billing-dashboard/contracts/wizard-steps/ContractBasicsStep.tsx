@@ -221,7 +221,7 @@ export function ContractBasicsStep({
         </p>
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-label">
         <Label htmlFor="contract-template" className="flex items-center gap-toolbar">
           <Sparkles className="h-4 w-4 text-[rgb(var(--color-primary-500))]" />
           {t('wizardBasics.template.startFromTemplate', { defaultValue: 'Start from template' })}
@@ -251,7 +251,7 @@ export function ContractBasicsStep({
           <p className="text-xs text-red-600">{templateError}</p>
         )}
         {selectedTemplate && (
-          <div className="text-xs text-[rgb(var(--color-text-700))] border border-[rgb(var(--color-primary-100))] bg-[rgb(var(--color-primary-50))] rounded-md p-tile mt-2 space-y-fact">
+          <div className="text-xs text-[rgb(var(--color-text-700))] border border-[rgb(var(--color-primary-100))] bg-[rgb(var(--color-primary-50))] rounded-md p-tile mt-head space-y-fact">
             <p>
               <span className="font-semibold text-[rgb(var(--color-primary-700))]">
                 {t('wizardBasics.template.preview.templateLabel', { defaultValue: 'Template:' })}
@@ -435,7 +435,7 @@ export function ContractBasicsStep({
           <Label className="text-sm font-medium">
             {t('wizardBasics.cadenceOwner.label', { defaultValue: 'Recurring cadence default' })}
           </Label>
-          <p className="text-xs text-[rgb(var(--color-text-400))] mt-1">
+          <p className="text-xs text-[rgb(var(--color-text-400))] mt-label">
             {t('wizardBasics.cadenceOwner.description', {
               defaultValue: 'Sets the default cadence owner applied to recurring lines created in this wizard.',
             })}

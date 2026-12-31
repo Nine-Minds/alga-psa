@@ -71,7 +71,7 @@ export default function DeliveryEconomicsCard({ economics, currency, billingMode
         </p>
       )}
       {economics.uncosted_hours > 0 && (
-        <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">
+        <p className="mt-fact text-xs text-amber-700 dark:text-amber-300">
           {t(
             'billing.economics.uncostedHours',
             '{{hours}} logged hours have no effective employee or default cost rate and contribute nothing to labor cost.',

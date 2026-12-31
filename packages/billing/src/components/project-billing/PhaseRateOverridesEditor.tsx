@@ -165,7 +165,7 @@ export default function PhaseRateOverridesEditor({
 
       <div className="mt-block divide-y divide-[rgb(var(--color-border-100))]">
         {overrides.length === 0 && !adding && (
-          <p className="py-3 text-sm text-[rgb(var(--color-text-500))]">{t('billing.overrides.empty', 'No rate overrides.')}</p>
+          <p className="py-list-row text-sm text-[rgb(var(--color-text-500))]">{t('billing.overrides.empty', 'No rate overrides.')}</p>
         )}
         {overrides.map((override) => (
           <div key={override.rate_override_id} className="flex items-center justify-between gap-toolbar py-2.5 text-[13px]">

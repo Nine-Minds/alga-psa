@@ -894,7 +894,7 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
 
       {revisions.length > 0 && (
         <div className="mt-block">
-          <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <p className="mb-head text-xs font-medium uppercase tracking-wide text-muted-foreground">
             {t('contractLines.recurringSchedule.scheduledPeriods', { defaultValue: 'Scheduled periods' })}
           </p>
           <table className="w-full text-sm">
@@ -972,7 +972,7 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
               count: history.length,
             })}
           </summary>
-          <table className="mt-2 w-full text-sm">
+          <table className="mt-head w-full text-sm">
             <thead>
               <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <th className="py-1 pr-3">{t('contractLines.recurringSchedule.effectiveDate', { defaultValue: 'Effective from' })}</th>

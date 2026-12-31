@@ -365,7 +365,7 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
         ref={resultsRef}
         role="listbox"
         aria-label={label}
-        className="max-h-56 space-y-2 overflow-y-auto rounded-md border border-slate-200 bg-white px-2 py-2 dark:border-[rgb(var(--color-border-200))] dark:bg-[rgb(var(--color-card))]"
+        className="max-h-56 space-y-head overflow-y-auto rounded-md border border-slate-200 bg-white px-2 py-2 dark:border-[rgb(var(--color-border-200))] dark:bg-[rgb(var(--color-card))]"
         data-automation-id={`${domId}-results`}
       >
         {filteredOptions.length === 0 ? (
@@ -407,7 +407,7 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
                   >
                     <span className="block text-xs font-medium break-words">{option.label}</span>
                     <span className="block text-[10px] font-mono text-slate-500 break-all">{option.path}</span>
-                    <p className="mt-1 text-[10px] text-slate-500">{option.description}</p>
+                    <p className="mt-fact text-[10px] text-slate-500">{option.description}</p>
                   </button>
                 );
               })}
@@ -512,7 +512,7 @@ const CssLengthStepperField: React.FC<CssLengthFieldProps> = ({
         />
       </div>
       {parsed.isCustom && parsed.raw ? (
-        <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-400">
+        <p className="mt-help text-[11px] text-amber-600 dark:text-amber-400">
           {t('designer.inspector.customCssPreserved', { defaultValue: 'Custom CSS value preserved until edited:' })} {parsed.raw}
         </p>
       ) : null}
@@ -637,7 +637,7 @@ const CssLengthBoxField: React.FC<CssLengthFieldProps> = ({
         />
       </div>
       {parsed.isCustom && parsed.raw ? (
-        <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-400">
+        <p className="mt-help text-[11px] text-amber-600 dark:text-amber-400">
           {t('designer.inspector.box.customValue', {
             defaultValue: 'Custom CSS value kept until you edit a side: {{value}}',
             value: parsed.raw,
@@ -909,7 +909,7 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
       const columns = field.columns ?? Math.min(field.options.length, 3);
       return (
         <div key={field.id}>
-          <p className="text-xs text-slate-500 block mb-1">{translateFieldLabel(panel, field)}</p>
+          <p className="text-xs text-slate-500 block mb-label">{translateFieldLabel(panel, field)}</p>
           <div id={domId} className="grid gap-1" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
             {field.options.map((option) => {
               const Icon = option.icon;

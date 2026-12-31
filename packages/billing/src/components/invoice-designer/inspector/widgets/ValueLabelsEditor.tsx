@@ -95,7 +95,7 @@ export const ValueLabelsEditor: React.FC<Props> = ({ domId, valueLabels, suggest
           />
         </div>
       </div>
-      <p className="mb-1 text-[10px] text-[rgb(var(--color-text-400))]">
+      <p className="mb-label text-[10px] text-[rgb(var(--color-text-400))]">
         {t('invoiceDesigner.tableEditor.columns.valueLabelsHint', {
           defaultValue: 'Choose the words printed for a value, such as true → Included. An empty label prints nothing.',
         })}

@@ -177,7 +177,7 @@ export function BaseServiceConfigPanel({
               {validationErrors.quantity ? (
                 <p className="text-sm text-red-500 mt-help">{validationErrors.quantity}</p>
               ) : (
-                <p className="text-sm text-muted-foreground mt-1">
+                <p className="text-sm text-muted-foreground mt-fact">
                   {t('serviceConfig.fields.quantity.help', {
                     defaultValue: 'Number of units of this service',
                   })}
@@ -211,7 +211,7 @@ export function BaseServiceConfigPanel({
             {validationErrors.custom_rate ? (
               <p className="text-sm text-red-500 mt-help">{validationErrors.custom_rate}</p>
             ) : (
-              <p className="text-sm text-muted-foreground mt-1">
+              <p className="text-sm text-muted-foreground mt-fact">
                 {service?.default_rate != null
                   ? t('serviceConfig.fields.customRate.helpUseDefault', {
                       rate: service.default_rate.toFixed(2),

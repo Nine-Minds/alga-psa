@@ -81,7 +81,7 @@ export function TaxCapFields({ draft, onChange, error, composite, disabled }: {
       onClick={() => onChange({ ...draft, text: '', touched: true, needsReentry: false })}>{t('taxRates.cap.clear')}</Button>
     <details className="text-sm">
       <summary id="tax-rate-cap-scope-toggle" className="cursor-pointer font-medium">{t('taxRates.cap.scopeTitle')}</summary>
-      <p className="mt-2 max-w-prose text-muted-foreground">{t('taxRates.cap.scope')}</p>
+      <p className="mt-fact max-w-prose text-muted-foreground">{t('taxRates.cap.scope')}</p>
     </details>
   </div>;
 }

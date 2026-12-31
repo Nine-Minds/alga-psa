@@ -576,7 +576,7 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
                   }
                 }}
               >
-                <div className="flex flex-col gap-2 text-sm font-medium text-foreground">
+                <div className="flex flex-col gap-toolbar text-sm font-medium text-foreground">
                   {t('documentTemplates.editor.fields.labelClass', { defaultValue: 'Label class' })}
                   <CustomSelect
                     id="document-template-label-class-select"

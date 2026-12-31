@@ -57,7 +57,7 @@ export function AlgaPaySyncHealthBanner({
   return (
     <div id="algapay-operations-health-section" className="space-y-block">
       {visibleAlerts.length > 0 ? (
-        <div id="algapay-operational-alerts" className="space-y-2">
+        <div id="algapay-operational-alerts" className="space-y-board-card">
           {visibleAlerts.map((alert) => {
             const canJump =
               Boolean(onNavigateTab) &&

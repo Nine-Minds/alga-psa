@@ -169,7 +169,7 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
               <div key={presetId} className="border rounded bg-card shadow-sm">
                 {/* Main row - clickable to expand */}
                 <div
-                  className="flex items-center gap-toolbar p-3 hover:bg-muted cursor-pointer transition-colors"
+                  className="flex items-center gap-toolbar px-tile-x py-list-row hover:bg-muted cursor-pointer transition-colors"
                   onClick={() => toggleExpand(presetId)}
                 >
                   <div onClick={(e) => e.stopPropagation()}>
@@ -184,7 +184,7 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
                   </div>
                   <div className="flex-1">
                     <div className="font-medium text-sm text-[rgb(var(--color-text-900))]">{preset.preset_name}</div>
-                    <div className="flex items-center gap-toolbar mt-1">
+                    <div className="flex items-center gap-toolbar mt-fact">
                       <Badge
                         variant={
                           preset.contract_line_type === 'Fixed'
@@ -250,7 +250,7 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
                             {t('addLines.fixedConfig.title', { defaultValue: 'Fixed rate configuration' })}
                           </Label>
                         </div>
-                        <div className="space-y-2">
+                        <div className="space-y-head">
                           <div className="text-sm">
                             <span className="font-medium text-[rgb(var(--color-text-700))]">
                               {t('addLines.fixedConfig.defaultBaseRate', { defaultValue: 'Default base rate:' })}
@@ -347,7 +347,7 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
                         </div>
                       ) : preset.contract_line_type === 'Fixed' ? (
                         /* For Fixed presets, show services as read-only reference */
-                        <div className="space-y-2">
+                        <div className="space-y-head">
                           <p className="text-xs text-muted-foreground mb-block">
                             {t('addLines.services.fixedReferenceHelp', {
                               defaultValue: 'These services are included for reference only. The fixed rate above determines the billing amount.',
@@ -376,10 +376,10 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
                           <Label className="text-xs font-semibold text-[rgb(var(--color-text-900))] mb-label block">
                             {t('addLines.hourlyConfig.servicesAndRates', { defaultValue: 'Services & hourly rates' })}
                           </Label>
-                          <div className="space-y-2">
+                          <div className="space-y-field">
                             {services.map((service) => (
                               <div key={service.service_id} className="bg-muted rounded-md p-tile border border-[rgb(var(--color-border-200))]">
-                                <div className="font-medium text-sm text-[rgb(var(--color-text-900))] mb-2">{service.service_name}</div>
+                                <div className="font-medium text-sm text-[rgb(var(--color-text-900))] mb-head">{service.service_name}</div>
                                 <div>
                                   <Label htmlFor={`hourly-rate-${presetId}-${service.service_id}`} className="text-xs font-medium text-[rgb(var(--color-text-700))]">
                                     {t('addLines.hourlyConfig.hourlyRate', { defaultValue: 'Hourly rate' })}
@@ -416,7 +416,7 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
                           </p>
                           {services.map((service) => (
                             <div key={service.service_id} className="bg-muted rounded-md p-tile border border-[rgb(var(--color-border-200))]">
-                              <div className="font-medium text-sm text-[rgb(var(--color-text-900))] mb-2">{service.service_name}</div>
+                              <div className="font-medium text-sm text-[rgb(var(--color-text-900))] mb-head">{service.service_name}</div>
                               <div className="grid grid-cols-2 gap-field">
                                 <div>
                                   <Label htmlFor={`rate-${presetId}-${service.service_id}`} className="text-xs font-medium text-[rgb(var(--color-text-700))]">

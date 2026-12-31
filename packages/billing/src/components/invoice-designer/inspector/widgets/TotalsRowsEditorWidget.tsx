@@ -326,7 +326,7 @@ export const TotalsRowsEditorWidget: React.FC<Props> = ({ node }) => {
 
   if (rows.length === 0) {
     return (
-      <div className="space-y-2">
+      <div className="space-y-board-card">
         <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[rgb(var(--color-background))] px-3 py-empty text-center text-xs text-slate-500 dark:text-slate-400">
           {t('invoiceDesigner.totalsRowsEditor.empty', { defaultValue: 'No rows yet. Add one below.' })}
         </div>
@@ -336,7 +336,7 @@ export const TotalsRowsEditorWidget: React.FC<Props> = ({ node }) => {
   }
 
   return (
-    <div className="space-y-2" data-automation-id="designer-totals-rows-editor">
+    <div className="space-y-field" data-automation-id="designer-totals-rows-editor">
       {rows.map((row, index) => {
         const rowId = String(row.id);
         const domBaseId = `designer-totals-row-${sanitizeDomId(rowId)}`;

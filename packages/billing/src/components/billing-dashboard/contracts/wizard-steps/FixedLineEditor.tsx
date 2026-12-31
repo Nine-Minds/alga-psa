@@ -391,7 +391,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
       )}
 
       {line.services.length > 0 && (
-        <div className="space-y-2">
+        <div className="space-y-help">
           <div className="flex items-center gap-field">
             <SwitchWithLabel
               label={t('wizardFixed.proration.label', { defaultValue: 'Adjust for partial periods' })}
@@ -498,7 +498,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
               variant="ghost"
               size="sm"
               onClick={() => handleRemoveService(serviceIndex)}
-              className="mt-8 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
+              className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
             >
               <X className="h-4 w-4" />
             </Button>

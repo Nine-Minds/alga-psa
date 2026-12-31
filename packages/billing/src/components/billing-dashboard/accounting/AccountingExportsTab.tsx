@@ -928,7 +928,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
               {(selectedDetail?.artifacts?.length ?? 0) > 0 ? (
                 <section aria-label={t('accountingExports.artifacts.title', { defaultValue: 'Delivered files' })}>
                   <div className="mb-head text-xs text-muted-foreground">{t('accountingExports.artifacts.title', { defaultValue: 'Delivered files' })}</div>
-                  <ul className="space-y-2">
+                  <ul className="space-y-toolbar">
                     {selectedDetail!.artifacts!.map((artifact, index) => (
                       <li key={artifact.artifact_id} className="flex items-center justify-between gap-toolbar text-sm">
                         <span className="truncate">
@@ -951,7 +951,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
                   <div className="text-xs text-muted-foreground">
                     {t('accountingExports.detailDialog.errorDetails', { defaultValue: 'Error details' })}
                   </div>
-                  <div className="mt-1 max-h-48 space-y-2 overflow-y-auto rounded-md border p-2">
+                  <div className="mt-1 max-h-48 space-y-fact overflow-y-auto rounded-md border p-2">
                     {(selectedDetail?.errors ?? []).map((error) => (
                       <div key={error.error_id} className="text-sm">
                         <div className="flex items-center gap-toolbar">

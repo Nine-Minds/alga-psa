@@ -187,7 +187,7 @@ export function UnresolvedChargeReview({
                         })}
                     {row.workDate ? ` · ${row.workDate.slice(0, 10)}` : ''}
                   </div>
-                  <p className="mt-1 text-xs text-gray-500">
+                  <p className="mt-fact text-xs text-gray-500">
                     {isUncovered
                       ? t('unresolvedReview.uncoveredExplanation', {
                           defaultValue:

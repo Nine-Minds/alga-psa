@@ -162,7 +162,7 @@ const TemplatesTab: React.FC<TemplatesTabProps> = ({ onRefreshNeeded, refreshTri
             <Button
               id="contract-actions-menu"
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(event) => event.stopPropagation()}
             >
               <span className="sr-only">{t('common.actions.openMenu', { defaultValue: 'Open menu' })}</span>

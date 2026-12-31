@@ -405,7 +405,7 @@ export function ContractDialog({
             {hasAttemptedSubmit && validationErrors.length > 0 && (
               <Alert variant="destructive" className="mb-block">
                 <AlertDescription>
-                  <p className="font-medium mb-2">
+                  <p className="font-medium mb-head">
                     {t('contractDialog.validation.requiredFields', {
                       defaultValue: 'Please fill in the required fields:',
                     })}
@@ -707,7 +707,7 @@ export function ContractDialog({
                   currencyCode={resolvedContractCurrency}
                   typeFilterId="contract-line-preset-type-filter"
                   resetFiltersId="clear-preset-filters-button"
-                  filtersClassName="flex flex-wrap items-center gap-2 mb-3"
+                  filtersClassName="flex flex-wrap items-center gap-toolbar mb-head"
                   listClassName="max-h-64 overflow-y-auto border rounded-md p-2 space-y-1"
                   labels={{
                     searchPlaceholder: t('contractDialog.presets.searchPlaceholder', {

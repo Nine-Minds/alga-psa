@@ -1691,7 +1691,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                   })}</p>
                   <a
                     id="manual-invoice-reauthenticate-link"
-                    className="mt-2 inline-block underline"
+                    className="mt-fact inline-block underline"
                     href={`/auth/signin?callbackUrl=${encodeURIComponent(typeof window === 'undefined' ? '/msp/billing' : `${window.location.pathname}${window.location.search}`)}`}
                     target="_blank"
                     rel="noreferrer"
@@ -1765,7 +1765,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                           <div className="font-medium text-[rgb(var(--color-text-900))]">
                             {selectedSalesOrder.so_number} · {selectedSalesOrder.client_name ?? selectedSalesOrder.client_id}
                           </div>
-                          <div className="mt-1 text-[rgb(var(--color-text-600))]">
+                          <div className="mt-fact text-[rgb(var(--color-text-600))]">
                             {t('manualInvoices.salesOrderContext.summary', {
                               defaultValue:
                                 '{{quantity}} item(s) ready to invoice from {{lineCount}} line(s). This draft will be linked back to the sales order.',
@@ -1787,7 +1787,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        className="mt-2 px-0"
+                        className="mt-head px-0"
                         onClick={() => setSelectedSalesOrderId('')}
                       >
                         {t('manualInvoices.actions.clearSalesOrderSource', { defaultValue: 'Clear sales order source' })}
@@ -2129,7 +2129,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                         onClick={handleAddPartialPeriodCharge}
                         disabled={isGenerating || partialPeriodPreview === null}
                       >
-                        <PlusIcon className="w-4 h-4 mr-2" />
+                        <PlusIcon className="w-4 h-4 mr-toolbar" />
                         {t('manualInvoices.partialPeriod.addCharge', { defaultValue: 'Add charge' })}
                       </Button>
                     </div>

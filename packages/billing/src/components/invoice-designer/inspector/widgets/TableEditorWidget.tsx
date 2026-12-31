@@ -647,7 +647,7 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
         </div>
       )}
 
-      <div className="space-y-2">
+      <div className="space-y-field">
         {columns.map((column, index) => (
           <div key={column.id} className="rounded-lg border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2.5 shadow-sm space-y-1.5">
             <div className="flex items-center justify-between gap-1">
@@ -802,7 +802,7 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
                       )}
                     </div>
                   </div>
-                  <p className="mb-1 text-[10px] text-slate-400 dark:text-slate-500">
+                  <p className="mb-label text-[10px] text-slate-400 dark:text-slate-500">
                     {t('invoiceDesigner.tableEditor.columns.stackedLinesHint', {
                       defaultValue: 'Each non-empty line renders on its own row. When all lines are empty the column’s binding key above is shown.',
                     })}
@@ -862,7 +862,7 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
               suggestions={suggestValueLabels(column.key)}
               onChange={(next) => updateColumn(column.id, { valueLabels: next }, true)}
             />
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-2 gap-field">
               <div>
                 <label className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block mb-label">
                   {t('invoiceDesigner.tableEditor.columns.type', { defaultValue: 'Type' })}
@@ -942,7 +942,7 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
         <summary className="text-slate-500 dark:text-slate-400 cursor-pointer select-none hover:text-slate-700 dark:hover:text-slate-300 py-1">
           {t('invoiceDesigner.tableEditor.reference.title', { defaultValue: 'Field key reference' })}
         </summary>
-        <div className="mt-1 space-y-0.5">
+        <div className="mt-fact space-y-0.5">
           {bindingKeySuggestions.map((suggestion) => (
             <div
               key={`binding-${suggestion}`}

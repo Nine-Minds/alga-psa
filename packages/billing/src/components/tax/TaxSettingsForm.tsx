@@ -482,7 +482,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
                 <p className="font-medium">
                   {t('clientTaxSettings.taxExempt.alert.title', { defaultValue: 'Tax exempt client' })}
                 </p>
-                <p className="text-sm mt-1">
+                <p className="text-sm mt-fact">
                   {t('clientTaxSettings.taxExempt.alert.description', {
                     defaultValue: 'This client will not be charged any taxes on invoices. Make sure to keep their exemption certificate on file.'
                   })}

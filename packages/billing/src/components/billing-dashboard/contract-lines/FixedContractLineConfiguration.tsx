@@ -377,7 +377,7 @@ export function FixedPlanConfiguration({
           {validationErrors.length > 0 && (
             <Alert variant="destructive">
               <AlertDescription>
-                <p className="font-medium mb-2">
+                <p className="font-medium mb-head">
                   {t('common.validation.prefix', {
                     defaultValue: 'Please correct the following:',
                   })}
@@ -512,7 +512,7 @@ export function FixedPlanConfiguration({
                   <Label className="text-sm font-medium text-[rgb(var(--color-text-900))]">
                     {t('configuration.fixed.basics.cadenceOwner.label', { defaultValue: 'Cadence owner' })}
                   </Label>
-                  <p className="text-xs text-muted-foreground mt-1">
+                  <p className="text-xs text-muted-foreground mt-label">
                     {t('configuration.fixed.basics.cadenceOwner.description', {
                       defaultValue: "Choose which schedule defines this recurring line's service periods.",
                     })}

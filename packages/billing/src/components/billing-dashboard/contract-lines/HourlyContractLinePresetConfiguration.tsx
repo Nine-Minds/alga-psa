@@ -258,7 +258,7 @@ export function HourlyPresetConfiguration({
                     {planBasicsErrors.length > 0 && (
                         <Alert variant="destructive">
                             <AlertDescription>
-                                <p className="font-medium mb-2">
+                                <p className="font-medium mb-head">
                                   {t('common.validation.prefix', {
                                     defaultValue: 'Please correct the following:',
                                   })}

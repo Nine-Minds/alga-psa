@@ -585,7 +585,7 @@ const planServiceColumns: ColumnDefinition<SimplePlanService>[] = [
                                     )}
                                     </span>
                                     {isProduct && catalogRateCents == null && selectedServicesToAdd.includes(service.service_id!) && (
-                                      <div className="mt-2 flex items-center gap-toolbar">
+                                      <div className="mt-head flex items-center gap-toolbar">
                                         <span className="text-xs text-muted-foreground">
                                           {t('contractLineServices.addSection.customRate', {
                                             defaultValue: 'Custom {{currency}} rate',
@@ -615,7 +615,7 @@ const planServiceColumns: ColumnDefinition<SimplePlanService>[] = [
                         disabled={selectedServicesToAdd.length === 0}
                         className="w-full sm:w-auto" // Adjust width
                     >
-                        <Plus className="h-4 w-4 mr-2" />
+                        <Plus className="h-4 w-4 mr-toolbar" />
                         {selectedServicesToAdd.length > 0
                           ? t('contractLineServices.actions.addSelectedServicesWithCount', {
                               defaultValue: 'Add selected services ({{count}})',

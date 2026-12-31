@@ -112,7 +112,7 @@ export function TemplateServicePreviewSection({
             })}
           </h4>
 
-          <div className="space-y-2">
+          <div className="space-y-field">
             {services.map((service) => (
               <div
                 key={service.id}

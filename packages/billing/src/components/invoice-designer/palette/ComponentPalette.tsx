@@ -173,7 +173,7 @@ const TemplateVariableRow: React.FC<TemplateVariableRowProps> = ({ option, onIns
           {token}
         </span>
       </div>
-      <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">{translatedDescription}</p>
+      <p className="mt-fact text-[10px] text-slate-500 dark:text-slate-400">{translatedDescription}</p>
     </button>
   );
 };
@@ -393,10 +393,10 @@ export const ComponentPalette: React.FC<PaletteProps> = ({
         ) : activeTab === 'presets' ? (
           <div className="px-2 py-2">
             <div className="rounded-md border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-900/20 p-2 shadow-[inset_3px_0_0_0_rgb(59,130,246)]">
-              <p className="mb-1 px-1 text-[10px] font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-400">
+              <p className="mb-title px-1 text-[10px] font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-400">
                 {t('designer.palette.presets.sectionTitle', { defaultValue: 'Macro templates' })}
               </p>
-              <p className="mb-2 px-1 text-[11px] text-blue-700/80 dark:text-blue-400/80">{t('designer.palette.presets.sectionDescription', { defaultValue: 'Preset bundles for common invoice sections.' })}</p>
+              <p className="mb-head px-1 text-[11px] text-blue-700/80 dark:text-blue-400/80">{t('designer.palette.presets.sectionDescription', { defaultValue: 'Preset bundles for common invoice sections.' })}</p>
               <div className="space-y-fact">
                 {filteredPresets.map((preset) => {
                   const translatedLabel = t(`designer.presets.${preset.id}.label`, { defaultValue: preset.label });

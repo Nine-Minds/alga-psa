@@ -91,7 +91,7 @@ const FeatureCard = ({ icon: Icon, title, description }: { icon: any, title: str
         <Icon className="h-6 w-6" style={{ color: 'rgb(var(--color-primary-500))' }} />
       </div>
       <div>
-        <h3 className="font-semibold mb-1" style={{ color: 'rgb(var(--color-text-900))' }}>{title}</h3>
+        <h3 className="font-semibold mb-title" style={{ color: 'rgb(var(--color-text-900))' }}>{title}</h3>
         <p className="text-sm" style={{ color: 'rgb(var(--color-text-500))' }}>{description}</p>
       </div>
     </div>

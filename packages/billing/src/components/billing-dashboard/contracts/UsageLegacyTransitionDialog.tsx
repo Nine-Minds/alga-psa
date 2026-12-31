@@ -164,7 +164,7 @@ export const UsageLegacyTransitionDialog: React.FC<UsageLegacyTransitionDialogPr
               defaultValue: 'Unconfirmed reference from the previous configuration',
             })}
           </p>
-          <p className="text-muted-foreground mt-1">
+          <p className="text-muted-foreground mt-fact">
             {t('contractOverview.legacyTransition.referenceQuantity', {
               defaultValue: 'Previously configured quantity: {{count}}',
               count: legacyQuantity,
@@ -179,7 +179,7 @@ export const UsageLegacyTransitionDialog: React.FC<UsageLegacyTransitionDialogPr
               </>
             )}
           </p>
-          <p className="text-muted-foreground mt-1">
+          <p className="text-muted-foreground mt-fact">
             {t('contractOverview.legacyTransition.referenceCaveat', {
               defaultValue:
                 'These values have never billed. Nothing here is saved or charged until you confirm the values yourself in the flow below.',
@@ -188,7 +188,7 @@ export const UsageLegacyTransitionDialog: React.FC<UsageLegacyTransitionDialogPr
         </div>
 
         {mode === 'recurring_seats' ? (
-          <div className="space-y-2 text-sm" data-testid="legacy-transition-recurring-seats">
+          <div className="space-y-text text-sm" data-testid="legacy-transition-recurring-seats">
             <p>
               {t('contractOverview.legacyTransition.recurringSeats.explanation', {
                 defaultValue:

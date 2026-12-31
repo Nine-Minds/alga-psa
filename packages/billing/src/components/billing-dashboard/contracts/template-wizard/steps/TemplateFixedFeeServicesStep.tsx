@@ -245,7 +245,7 @@ export function TemplateFixedFeeServicesStep({
             <Label className="text-sm font-medium">
               {t('templateFixed.cadenceOwner.label', { defaultValue: 'Cadence owner' })}
             </Label>
-            <p className="text-xs text-[rgb(var(--color-text-400))] mt-1">
+            <p className="text-xs text-[rgb(var(--color-text-400))] mt-label">
               {t('templateFixed.cadenceOwner.help', {
                 defaultValue:
                   'Choose which schedule should define recurring service periods for contracts created from this template.',
@@ -442,7 +442,7 @@ export function TemplateFixedFeeServicesStep({
                 variant="ghost"
                 size="sm"
                 onClick={() => handleRemoveService(index)}
-                className="mt-8 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
+                className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
               >
                 <X className="h-4 w-4" />
               </Button>

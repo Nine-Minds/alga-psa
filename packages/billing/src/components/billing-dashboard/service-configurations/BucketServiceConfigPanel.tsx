@@ -114,7 +114,7 @@ export function BucketServiceConfigPanel({
               {validationErrors.totalMinutes ? (
                 <p className="text-sm text-red-500 mt-help">{validationErrors.totalMinutes}</p>
               ) : (
-                <p className="text-sm text-muted-foreground mt-1">
+                <p className="text-sm text-muted-foreground mt-fact">
                 {t('bucketConfig.fields.totalMinutes.help', {
                   defaultValue: 'The total number of minutes included in this bucket contract line',
                 })}
@@ -175,7 +175,7 @@ export function BucketServiceConfigPanel({
               {validationErrors.overageRate ? (
                 <p className="text-sm text-red-500 mt-help">{validationErrors.overageRate}</p>
               ) : (
-                <p className="text-sm text-muted-foreground mt-1">
+                <p className="text-sm text-muted-foreground mt-fact">
                 {t('bucketConfig.fields.overageRate.help', {
                   defaultValue: 'The hourly rate charged for hours used beyond the bucket limit',
                 })}

@@ -195,7 +195,7 @@ function StepHistory() {
       )}
 
       {matches !== null && (
-        <div className="space-y-4">
+        <div className="space-y-block">
           <SettingsPart
             title={t('integrations.qbo.onboardingWizard.history.confidentTitle', {
               count: matches.confident.length,
@@ -240,7 +240,7 @@ function StepHistory() {
             )}
 
             {matches.confident.length > 0 && linked === null && (
-              <div className="flex items-center gap-2 pt-1">
+              <div className="flex items-center gap-toolbar pt-1">
                 <Checkbox
                   id="qbo-history-backfill"
                   checked={backfill}
@@ -457,7 +457,7 @@ function StepGoLive({ onDone }: StepGoLiveProps) {
 /** The back control stands before the group, as it stands before a page title. */
 function WizardFrame({ back, children }: { back?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="flex items-start gap-3">
+    <div className="flex items-start gap-toolbar">
       {back}
       <div className="min-w-0 flex-1">{children}</div>
     </div>

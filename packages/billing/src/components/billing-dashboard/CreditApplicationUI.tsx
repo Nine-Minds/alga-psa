@@ -223,7 +223,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
         <div className="flex items-center">
           {value ? (
             <>
-              <span className="mr-2">{formatDateOnly(new Date(value))}</span>
+              <span className="mr-toolbar">{formatDateOnly(new Date(value))}</span>
               <CreditExpirationBadge
                 expirationDate={value}
                 isExpired={record.is_expired}

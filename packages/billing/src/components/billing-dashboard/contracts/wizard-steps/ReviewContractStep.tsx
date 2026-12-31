@@ -599,7 +599,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                 </span>
               </div>
             )}
-            <ul className="list-disc list-inside space-y-1 ml-2">
+            <ul className="list-disc list-inside space-y-fact ml-2">
               {lineServices.map((service, idx) => (
                 <li key={idx} className="space-y-fact">
                   <span className="font-medium">
@@ -731,7 +731,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                   })}
             </Badge>
           </div>
-          <ul className="list-disc list-inside space-y-1 ml-2 text-sm">
+          <ul className="list-disc list-inside space-y-fact ml-2 text-sm">
             {data.product_services.map((product, idx) => (
               <li key={idx}>
                 <span className="font-medium">
@@ -760,7 +760,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
                     startDate={data.start_date}
                     clientId={data.client_id}
                     billingProfileId={data.billing_profile_id}
-                    className="space-y-1 text-sm text-muted-foreground mt-2"
+                    className="space-y-1 text-sm text-muted-foreground mt-head"
                   />
                 )}
               </li>
@@ -779,7 +779,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
               startDate={data.start_date}
               clientId={data.client_id}
               billingProfileId={data.billing_profile_id}
-              className="space-y-1 text-sm text-[rgb(var(--color-text-500))] mt-2"
+              className="space-y-1 text-sm text-[rgb(var(--color-text-500))] mt-head"
             />
           )}
         </Card>
@@ -815,10 +815,10 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
               {reviewTimingLabel('Hourly', undefined)}
             </p>
             <div>
-              <p className="text-[rgb(var(--color-text-500))] mb-1">
+              <p className="text-[rgb(var(--color-text-500))] mb-label">
                 {t('wizardReview.hourly.servicesAndRates', { defaultValue: 'Services and rates' })}
               </p>
-              <ul className="list-disc list-inside space-y-1 ml-2">
+              <ul className="list-disc list-inside space-y-fact ml-2">
                 {data.hourly_services.map((service, idx) => (
                   <li key={idx} className="space-y-fact">
                     <span className="font-medium">
@@ -985,7 +985,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
               <strong>{t('wizardReview.billingTiming.label', { defaultValue: 'Billing timing:' })}</strong>{' '}
               {reviewTimingLabel('Usage', undefined)}
             </p>
-            <ul className="list-disc list-inside space-y-1 ml-2">
+            <ul className="list-disc list-inside space-y-fact ml-2">
               {(data.usage_services || []).map((service, idx) => (
                 <li key={idx} className="space-y-fact">
                   <span className="font-medium">
@@ -1102,7 +1102,7 @@ export function ReviewContractStep({ data }: ReviewContractStepProps) {
         <p className="text-sm text-[rgb(var(--color-accent-800))]">
           <strong>{t('wizardReview.finalChecklist.title', { defaultValue: 'Before you finish:' })}</strong>
         </p>
-        <ul className="text-sm text-[rgb(var(--color-accent-800))] list-disc list-inside space-y-fact mt-2 ml-2">
+        <ul className="text-sm text-[rgb(var(--color-accent-800))] list-disc list-inside space-y-fact mt-head ml-2">
           <li>
             {t('wizardReview.finalChecklist.itemRates', {
               defaultValue: 'Double-check all rates, quantities, and buckets',

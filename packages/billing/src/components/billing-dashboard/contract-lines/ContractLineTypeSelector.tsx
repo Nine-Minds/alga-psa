@@ -62,7 +62,7 @@ export function PlanTypeSelector({
         <label className="block mb-label text-sm font-medium text-[rgb(var(--color-text-700))]">
           {t('typeSelector.label', { defaultValue: 'Contract line type' })}
         </label>
-        <div className="grid grid-cols-2 gap-block mt-label"> {/* Use gap-4 like the original proposal */}
+        <div className="grid grid-cols-2 gap-block mt-label">
           {(Object.keys(PLAN_TYPE_DESCRIPTION_DEFAULTS) as PlanType[]).map((planType) => {
             const IconComponent = PLAN_TYPE_ICONS[planType];
             const isSelected = value === planType;

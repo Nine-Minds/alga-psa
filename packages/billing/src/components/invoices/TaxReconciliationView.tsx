@@ -157,7 +157,7 @@ export function TaxReconciliationView({ invoiceId }: TaxReconciliationViewProps)
           <Alert variant="info" className="p-tile">
             <Cloud className="h-4 w-4" />
             <AlertDescription>
-              <span className="text-sm font-medium block mb-2">
+              <span className="text-sm font-medium block mb-label">
                 {t('externalTax.reconciliationView.summary.external', {
                   defaultValue: 'External (accounting)',
                 })}
@@ -179,7 +179,7 @@ export function TaxReconciliationView({ invoiceId }: TaxReconciliationViewProps)
                   defaultValue: 'Significant tax difference detected',
                 })}
               </p>
-              <p className="text-sm mt-1">
+              <p className="text-sm mt-fact">
                 {t('externalTax.reconciliationView.alerts.significantDifferenceDescription', {
                   defaultValue: 'The difference between internal and external tax calculations exceeds 1%. Please review the line-by-line breakdown below to identify discrepancies.',
                 })}

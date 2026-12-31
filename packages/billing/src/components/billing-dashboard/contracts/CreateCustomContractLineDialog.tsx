@@ -1040,7 +1040,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           {hasAttemptedSubmit && validationErrors.length > 0 && (
             <Alert variant="destructive">
               <AlertDescription>
-                <p className="font-medium mb-2">
+                <p className="font-medium mb-head">
                   {t('common.errors.validationPrefix', {
                     defaultValue: 'Please correct the following:',
                   })}
@@ -1169,7 +1169,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                   })}
                 </p>
                 {planType === 'Fixed' && (
-                  <div className="mt-2">
+                  <div className="mt-head">
                     <ArrearsFirstInvoiceHint
                       id="create-custom-line-first-invoice-hint"
                       lineType="Fixed"

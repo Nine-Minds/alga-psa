@@ -1236,7 +1236,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
             {hasAttemptedSubmit && validationErrors.length > 0 && (
               <Alert variant="destructive">
                 <AlertDescription>
-                  <p className="font-medium mb-2">
+                  <p className="font-medium mb-head">
                     {t('dialog.validation.prefix', {
                       defaultValue: 'Please correct the following:',
                     })}
@@ -1332,7 +1332,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                       })}
                     </p>
                   ) : (
-                    <p className="text-xs text-muted-foreground mt-1">
+                    <p className="text-xs text-muted-foreground mt-fact">
                       {t('dialog.billingModel.timingHelp.fixed', {
                         defaultValue: 'Advance billing invoices the upcoming period at the cycle start.',
                       })}

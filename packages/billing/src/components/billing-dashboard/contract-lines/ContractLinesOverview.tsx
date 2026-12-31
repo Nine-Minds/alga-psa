@@ -161,7 +161,7 @@ const ContractLinesOverview: React.FC = () => {
             <Button
               id="contract-line-actions-menu"
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">

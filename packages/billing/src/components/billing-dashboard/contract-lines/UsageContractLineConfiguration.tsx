@@ -580,7 +580,7 @@ export function UsagePlanConfiguration({
                       {planBasicsErrors.length > 0 && (
                           <Alert variant="destructive">
                               <AlertDescription>
-                                  <p className="font-medium mb-2">
+                                  <p className="font-medium mb-head">
                                     {t('common.validation.prefix', {
                                       defaultValue: 'Please correct the following:',
                                     })}
@@ -711,7 +711,7 @@ export function UsagePlanConfiguration({
           {planBasicsErrors.length > 0 && (
             <Alert variant="destructive">
               <AlertDescription>
-                <p className="font-medium mb-2">
+                <p className="font-medium mb-head">
                   {t('common.validation.prefix', {
                     defaultValue: 'Please correct the following:',
                   })}
@@ -820,7 +820,7 @@ export function UsagePlanConfiguration({
 
           <Accordion.Root
             type="multiple" // Allow multiple items open
-            className="w-full space-y-2"
+            className="w-full space-y-board-card"
             // Consider managing open state if needed to auto-open on error
           >
             {planServices.sort((a, b) => (a.service?.service_name || '').localeCompare(b.service?.service_name || '')).map((service, index) => ( // Add index
@@ -829,7 +829,7 @@ export function UsagePlanConfiguration({
                 <Accordion.Header className="flex">
                   <Accordion.Trigger
                     id={`accordion-trigger-${service.configuration.service_id}`}
-                    className="flex flex-1 items-center justify-between p-3 font-medium transition-all hover:bg-muted/50 [&[data-state=open]>svg]:rotate-180 bg-muted/20"
+                    className="flex flex-1 items-center justify-between p-tile font-medium transition-all hover:bg-muted/50 [&[data-state=open]>svg]:rotate-180 bg-muted/20"
                   >
                     <div className="flex flex-col text-left"> {/* Use flex-col for name and summary */}
                       <span>

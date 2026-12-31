@@ -300,7 +300,7 @@ export function ExternalTaxBatchImportDashboard() {
             >
               {progress.isRunning ? (
                 <>
-                  <Download className="h-4 w-4 mr-2 animate-spin" />
+                  <Download className="h-4 w-4 mr-toolbar animate-spin" />
                   {t('externalTax.progress.importingCount', {
                     current: progress.processed,
                     total: progress.total,
@@ -309,7 +309,7 @@ export function ExternalTaxBatchImportDashboard() {
                 </>
               ) : (
                 <>
-                  <Download className="h-4 w-4 mr-2" />
+                  <Download className="h-4 w-4 mr-toolbar" />
                   {t('externalTax.actions.importAll', { defaultValue: 'Import all' })}
                 </>
               )}

@@ -121,7 +121,7 @@ export function AlgaPayMerchantSelectorCard({
               aria-label={t('payments.merchants.selectorAriaLabel', {
                 defaultValue: 'Select default AlgaPay merchant',
               })}
-              className="space-y-2"
+              className="space-y-field"
             >
               {mappings.map((mapping, index) => {
                 const optionId = `algapay-merchant-option-${index}`;

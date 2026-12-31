@@ -166,7 +166,7 @@ export function TemplateReviewContractStep({
               </span>
             </div>
             <div>
-              <span className="text-[rgb(var(--color-text-500))] block mb-1">
+              <span className="text-[rgb(var(--color-text-500))] block mb-fact">
                 {t('templateReview.fields.internalNotes', { defaultValue: 'Internal notes' })}
               </span>
               <p className="text-[rgb(var(--color-text-900))]">
@@ -250,14 +250,14 @@ export function TemplateReviewContractStep({
                       {service.service_name ||
                         t('templateReview.fallback.unnamedService', { defaultValue: 'Unnamed service' })}
                     </p>
-                    <div className="text-xs text-[rgb(var(--color-text-500))] mt-1">
+                    <div className="text-xs text-[rgb(var(--color-text-500))] mt-fact">
                       {service.pricing_basis === 'unit'
                         ? t('templateReview.common.recurringQuantity', { defaultValue: 'Recurring quantity:' })
                         : t('templateReview.common.quantity', { defaultValue: 'Quantity:' })}{' '}
                       {service.quantity ?? (service.pricing_basis === 'unit' ? 0 : 1)}
                     </div>
                     {service.pricing_basis === 'unit' && (
-                      <div className="text-xs text-[rgb(var(--color-text-500))] mt-1">
+                      <div className="text-xs text-[rgb(var(--color-text-500))] mt-fact">
                         {t('templateReview.fixed.unitRateLabel', { defaultValue: 'Unit rate:' })}{' '}
                         {service.unit_rate != null
                           ? money(service.unit_rate)
@@ -295,7 +295,7 @@ export function TemplateReviewContractStep({
                     {product.service_name ||
                       t('templateReview.fallback.unnamedProduct', { defaultValue: 'Unnamed product' })}
                   </p>
-                  <div className="text-xs text-[rgb(var(--color-text-500))] mt-1">
+                  <div className="text-xs text-[rgb(var(--color-text-500))] mt-fact">
                     {t('templateReview.common.quantity', { defaultValue: 'Quantity:' })}{' '}
                     {product.quantity ?? 1}
                   </div>
@@ -353,7 +353,7 @@ export function TemplateReviewContractStep({
                         t('templateReview.fallback.unnamedService', { defaultValue: 'Unnamed service' })}
                     </p>
                     {formatBucketSummary(service.bucket_overlay, 'hours') && (
-                      <div className="text-xs text-[rgb(var(--color-text-500))] mt-1">
+                      <div className="text-xs text-[rgb(var(--color-text-500))] mt-fact">
                         {t('templateReview.common.bucket', { defaultValue: 'Bucket:' })}{' '}
                         {formatBucketSummary(service.bucket_overlay, 'hours')}
                       </div>
@@ -387,14 +387,14 @@ export function TemplateReviewContractStep({
                       {line.name?.trim() ||
                         t('wizardPrepaidBlock.lineNamePlaceholder', { defaultValue: 'Prepaid block' })}
                     </p>
-                    <p className="text-xs text-[rgb(var(--color-text-500))] mt-1">
+                    <p className="text-xs text-[rgb(var(--color-text-500))] mt-fact">
                       {line.services
                         .filter((service) => service.service_id)
                         .map((service) => service.service_name || service.service_id)
                         .join(', ')}
                     </p>
                     {config && config.issue_mode === 'cadence' && (
-                      <p id={`template-review-prepaid-block-${index}-summary`} className="text-xs text-[rgb(var(--color-text-500))] mt-1">
+                      <p id={`template-review-prepaid-block-${index}-summary`} className="text-xs text-[rgb(var(--color-text-500))] mt-fact">
                         {t('templateReview.prepaid.cadenceSummaryNeutral', {
                           hours: minutesToHoursText(config.block_minutes),
                           price: money(config.block_price),
@@ -404,7 +404,7 @@ export function TemplateReviewContractStep({
                       </p>
                     )}
                     {config && config.issue_mode !== 'cadence' && (
-                      <p className="text-xs text-[rgb(var(--color-text-500))] mt-1">
+                      <p className="text-xs text-[rgb(var(--color-text-500))] mt-fact">
                         {t('templateReview.prepaid.blockSummaryNeutral', {
                           hours: minutesToHoursText(config.block_minutes),
                           price: money(config.block_price),
@@ -442,13 +442,13 @@ export function TemplateReviewContractStep({
                       t('templateReview.fallback.unnamedService', { defaultValue: 'Unnamed service' })}
                   </p>
                   {service.unit_of_measure && (
-                    <div className="text-xs text-[rgb(var(--color-text-500))] mt-1">
+                    <div className="text-xs text-[rgb(var(--color-text-500))] mt-fact">
                       {t('templateReview.usage.unitLabel', { defaultValue: 'Unit:' })}{' '}
                       {service.unit_of_measure}
                     </div>
                   )}
                   {formatBucketSummary(service.bucket_overlay, 'usage', service.unit_of_measure) && (
-                    <div className="text-xs text-[rgb(var(--color-text-500))] mt-1">
+                    <div className="text-xs text-[rgb(var(--color-text-500))] mt-fact">
                       {t('templateReview.common.bucket', { defaultValue: 'Bucket:' })}{' '}
                       {formatBucketSummary(service.bucket_overlay, 'usage', service.unit_of_measure)}
                     </div>

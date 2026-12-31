@@ -288,7 +288,7 @@ const ContractInvoiceItems: React.FC<ContractInvoiceItemsProps> = ({ items, clie
                   <div className="text-xs uppercase tracking-wide text-muted-foreground">
                     {tLocation('invoices.locations.subtotal', { defaultValue: 'Location subtotal' })}
                   </div>
-                  <div className="mt-1 font-semibold">{formatCurrency(subtotal / 100, tenantCurrency)}</div>
+                  <div className="mt-label font-semibold">{formatCurrency(subtotal / 100, tenantCurrency)}</div>
                 </div>
               </div>
               <div className="overflow-x-auto p-card">
