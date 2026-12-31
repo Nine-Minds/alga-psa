@@ -84,9 +84,9 @@ interface AssetFormProps {
    */
   onCancel?: () => void;
   /**
-   * The edit drawer pins Save and Cancel in its own footer, so the form drops
-   * its trailing action row and reports its saving state through
-   * `onSavingChange` instead.
+   * The edit drawer names the form in its title bar and pins Save and Cancel in
+   * its own footer, so the form drops its heading row and its trailing action
+   * row, and reports its saving state through `onSavingChange` instead.
    */
   hideActions?: boolean;
   onSavingChange?: (saving: boolean) => void;
@@ -1570,7 +1570,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
 
   return (
     <div id="asset-form-container">
-      {!createMode && (
+      {!createMode && !hideActions && (
         <RecordHeading
           id="asset-form-header"
           back={<BackNav id="asset-form-back" href={`/msp/assets/${asset.asset_id}`} backTo="previous" />}
