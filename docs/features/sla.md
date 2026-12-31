@@ -313,7 +313,7 @@ A correction changes what a ticket's SLA record says happened, for example a res
 
 - **Permission:** `ticket:correct_sla`, checked together with `ticket:update` and access to the specific ticket by `authorizeTicketSlaCorrection` (`@alga-psa/authorization/slaCorrectionAuthorization`).
 - **Writing:** `recordSlaCorrection` (`@alga-psa/shared/lib/sla/slaCorrections`, re-exported from `@alga-psa/sla/services`) only accepts the transaction that updates the ticket. The caller passes a stable `operationId`; a retry of the same operation records nothing new, and a retry with different content is refused.
-- **Reading:** `readTicketSlaEvents` and `buildUnifiedTicketTimeline(..., { includeSlaEvents: true })` in `@alga-psa/shared/lib/ticketActivity`. The ticket timeline shows these events to MSP staff, not to co-managed seat technicians.
+- **Reading:** `readTicketSlaEvents` and `buildUnifiedTicketTimeline(..., { includeSlaEvents: true })` in `@alga-psa/shared/lib/ticketActivity`. The ticket timeline shows these events to MSP staff, not to co-managed seat technicians. The SLA clock detail dialog (`getTicketSlaDeadlineExplanation`) applies the same rule to corrections on the server (`canReadTicketSlaRecord`): a seat technician's account of the clocks carries no correction, so neither its reason nor its author.
 
 `event_data.effective_inputs` on `sla_started`, `priority_changed` and `sla_policy_changed` records the inputs that calculation used (see Deadline Explanation).
 
