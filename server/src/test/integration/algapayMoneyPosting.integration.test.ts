@@ -1736,9 +1736,9 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(await f.payments()).toHaveLength(2);
   }, 30_000);
 
-  async function closeContradictoryRefundReview(f: AdjustmentFixture) {
+  async function closeContradictoryRefundReview(f: AdjustmentFixture, attemptId = f.attempt.attempt_id) {
     const result = await db.transaction(trx => resolveReconciliationDiscrepancyByDedupeKeyInTx(
-      trx, f.tenant, f.connectionId, `refund_contradictory_success:${f.attempt.attempt_id}`,
+      trx, f.tenant, f.connectionId, `refund_contradictory_success:${attemptId}`,
       { action: 'staff_resolved', actorId: f.user.user_id, note: 'Reviewed the reversal' },
       host.clock.now(),
     ));
@@ -2831,6 +2831,44 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     }, 30_000,
   );
 
+  it('T019 settles a fully routed successor pair during acknowledgment replay', async () => {
+    const f = await adjustmentFixture(50000, 10000, 'refund', true);
+    await failCash(f);
+    expect(await retry(f)).toMatchObject({ kind: 'retry_accepted', attemptNumber: 2 });
+    await control('algapay/faults/lost-response/arm', { operation: 'POST /refunds', mode: 'destroy' });
+    expect(await f.engine.dispatchOutbox(f.tenant, f.connectionId)).toMatchObject({ retried: 1 });
+    const attempt = (await f.ledger.attempts().latest(f.adjustment.adjustment_id, f.leg.leg_id))!;
+    const refund = await f.providerRefund({
+      idempotencyKey: attempt.attempt_id, initiatorReference: attempt.attempt_id,
+    });
+    await f.deliver(refund, 'failed');
+    await f.deliver(refund);
+    const reviews = () => db('algapay_reconciliation_discrepancies').where({
+      tenant: f.tenant, connection_id: f.connectionId, original_transaction_id: refund.original_transaction_id,
+    });
+    const readOpen = () => reviews().where({ status: 'open' });
+    const before = await readOpen();
+    expect(before).toMatchObject([{
+      transaction_id: null, conflict_kind: 'identity', history: expect.arrayContaining([
+        expect.objectContaining({ metadata: expect.objectContaining({
+          refund_scope_commands: expect.arrayContaining([f.attempt.command_id, attempt.command_id]),
+        }) }),
+      ]),
+    }]);
+    expect(await retry(f, attempt)).toMatchObject({ code: 'source_unavailable' });
+    expect(await f.payments()).toEqual([f.source]);
+    expect(await f.effects()).toEqual([]);
+
+    await f.cashCommands().where({ command_id: attempt.command_id }).update({ next_attempt_at: host.clock.now() });
+    expect(await f.engine.dispatchOutbox(f.tenant, f.connectionId)).toMatchObject({ succeeded: 1 });
+    expect(refundRequests).toEqual([refundRequests[0], refundRequests[0], refundRequests[0]]);
+
+    await expectOrdinaryLateRefund(f);
+    expect(await readOpen()).toMatchObject([{ conflict_kind: 'reversal_mismatch' }]);
+    await closeContradictoryRefundReview(f, attempt.attempt_id);
+    await expectReconciledOrdinaryRefund(f, 3);
+  }, 30_000);
+
   it.each(['success', 'failure', 'failure with an independent hold'] as const)(
     'T019 resolves a pre-ack successor review only for its verified command (%s)',
     async resolution => {
@@ -3329,6 +3367,20 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     await recordRecoveryEvidence(f, 'uncertain cash', 'after closure and refused release', releaseResult);
   }, 30_000);
 
+  it.each(['event', 'snapshot'] as const)('T019 replays a corrected %s observation deferred after a wrong allocation', async path => {
+    const f = await adjustmentFixture(50000, 10000, 'refund', true);
+    const refund = await beginRefundRecovery(f, true);
+    await f.deliver({ ...refund, allocation_id: 'wrong_allocation' });
+    const verify = definitiveRefund(f, refund, path);
+    await verify();
+    expect(await f.effects()).toEqual([]);
+    await expectRefundRecoveryHeld(f);
+    await replayRefundAcknowledgment(f);
+    await expectReconciledOrdinaryRefund(f, 3);
+    await verify();
+    await expectReconciledOrdinaryRefund(f, 3);
+  }, 30_000);
+
   const mismatchFields = {
     allocation_id: 'wrong_allocation',
     request_id: 'wrong_request',
@@ -3459,6 +3511,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         tenant: f.tenant, connection_id: f.connectionId, event_id: missingRoute.event_id,
       }).first()).toMatchObject({ request_id: null, external_reference: null });
       if (incomplete === 'failed') {
+        await expectReconciledOrdinaryRefund(f, lost ? 3 : 2);
         expect(await f.payments()).toHaveLength(2);
         expect(await f.ledger.attempts().findOne({ attempt_id: f.attempt.attempt_id })).toMatchObject({
           state: 'succeeded', outcome_evidence: { status: 'succeeded' },

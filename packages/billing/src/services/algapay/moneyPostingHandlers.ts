@@ -136,6 +136,10 @@ interface MoneyExecutionContext {
   eventId: string | null;
   eventSequence?: number;
   replayRefundCommandId?: string;
+  replayedRefundObservations?: {
+    observations: DeferredRefundSuccessObservation[];
+    archived: DeferredRefundSuccessObservation[];
+  };
   verifiedDeferredPair?: boolean;
   occurredAt: Date;
   refundSnapshot?: RefundSnapshotPosition & {
@@ -392,6 +396,7 @@ async function refundDetectionSequence(
 async function refundEvidenceCoversDetection(
   ctx: MoneyExecutionContext, discrepancy: AlgapayReconciliationDiscrepancyRow,
   detection: ReturnType<typeof activeRefundIdentityDetections>[number],
+  archivedBeforeReplayProof = false,
 ) {
   const { entry } = detection;
   const sequence = await refundDetectionSequence(ctx, discrepancy, detection);
@@ -406,7 +411,7 @@ async function refundEvidenceCoversDetection(
       (typeof generatedAt !== 'string' || ctx.occurredAt.getTime() > Date.parse(generatedAt));
   }
   const cut = Date.parse(snapshot.generatedAt);
-  return snapshot.highWaterSequence >= sequence && cut > Date.parse(entry.at) &&
+  return snapshot.highWaterSequence >= sequence && (archivedBeforeReplayProof || cut > Date.parse(entry.at)) &&
     (typeof occurredAt !== 'string' || cut > Date.parse(occurredAt)) &&
     (typeof generatedAt !== 'string' || cut > Date.parse(generatedAt)) &&
     // Preserve the provider-side floor when a later conflict is ingested
@@ -454,20 +459,44 @@ async function resolveVerifiedRefundIdentity(
     return;
   }
   if (snapshot?.conflictingRefunds.has(refundKey)) return;
-  const replayingCommand = ctx.verifiedDeferredPair && ctx.replayRefundCommandId === commandId;
-  const observationId = replayingCommand ? refundObservationIdentity(ctx, evidence).observationId : undefined;
-  async function coversOwnDetection(detection: ReturnType<typeof activeRefundIdentityDetections>[number]) {
-    const metadata = detection.entry.metadata;
-    if (!observationId || metadata?.refund_observation_id !== observationId ||
-      metadata.observed_status !== evidence.status ||
-      !Array.isArray(metadata.acknowledgment_replay_commands) ||
-      !metadata.acknowledgment_replay_commands.includes(commandId)) return false;
-    if (snapshot) return metadata.snapshot_generated_at === snapshot.generatedAt &&
-      metadata.snapshot_high_water_sequence === snapshot.highWaterSequence;
-    if (!ctx.eventId || metadata.event_id !== ctx.eventId ||
-      metadata.event_occurred_at !== ctx.occurredAt.toISOString()) return false;
-    const sequence = await deferredSuccessEventSequence(ctx, ctx);
-    return sequence !== undefined && sequence === metadata.event_sequence;
+  const replay = (evidence.status === 'succeeded' || ctx.verifiedDeferredPair) &&
+    ctx.replayRefundCommandId === commandId && ctx.replayedRefundObservations;
+  const proofId = replay ? refundObservationIdentity(ctx, evidence).observationId : undefined;
+  const replayed = replay ? replay.observations.map(observation => {
+    const context = refundObservationContext(ctx, observation);
+    return { observation, context, id: refundObservationIdentity(context, observation.evidence).observationId };
+  }) : [];
+  const proofIndex = replayed.findIndex(observation => observation.id === proofId);
+  async function replayCoverage(metadata: Record<string, unknown>) {
+    if (!replay || proofIndex < 0 || !Array.isArray(metadata.acknowledgment_replay_commands) ||
+      !metadata.acknowledgment_replay_commands.includes(commandId)) return;
+    const index = replayed.findIndex(item => item.id === metadata.refund_observation_id);
+    if (index < 0) return;
+    const { observation, context } = replayed[index];
+    if (metadata.observed_status !== observation.evidence.status) return;
+    const position = observation.snapshotPosition;
+    if (position) {
+      if (metadata.snapshot_generated_at !== position.generatedAt ||
+        metadata.snapshot_high_water_sequence !== position.highWaterSequence) return;
+    } else {
+      if (!observation.eventId || metadata.event_id !== observation.eventId ||
+        metadata.event_occurred_at !== observation.occurredAt) return;
+      const sequence = await deferredSuccessEventSequence(context, observation);
+      if (sequence === undefined || sequence !== metadata.event_sequence) return;
+    }
+
+    if (index === proofIndex) return 'covered';
+    if (evidence.status !== 'succeeded') return;
+    const other = observation.evidence;
+    // A route-less failure from this batch cannot negate the independently
+    // verified movement. Account for it using only its own recorded identity.
+    if (other.status === 'failed' && !other.requestId && !other.externalReference &&
+      compatibleRefundIdentity({ ...other, snapshotReversalId: null },
+        { ...evidence, refundId: match.refundId, snapshotReversalId: null })) return 'covered';
+    // The provider cut can precede the journal write for an earlier archived
+    // observation in this batch. Keep its sequence and provider-time floors.
+    if (snapshot && index < proofIndex && other.status === evidence.status &&
+      replay.archived.includes(observation)) return 'archived';
   }
   const anchors = refundFinancialAnchors(evidence, match.refundId);
   const query = () => refundIdentityDiscrepancies(ctx.trx, ctx.tenant, ctx.connectionId)
@@ -504,7 +533,8 @@ async function resolveVerifiedRefundIdentity(
   };
   async function verify(
     discrepancy: AlgapayReconciliationDiscrepancyRow,
-    covers: (metadata: Record<string, unknown>) => boolean | { candidates: string[]; accountsObservation: boolean },
+    covers: (metadata: Record<string, unknown>, replayCovered: boolean) =>
+      boolean | { candidates: string[]; accountsObservation: boolean },
     collectLinks: boolean,
   ) {
     const history = normalizeHistory(discrepancy.history);
@@ -515,14 +545,13 @@ async function resolveVerifiedRefundIdentity(
     const accountedCandidateIndexes: number[] = [];
     for (const detection of detections) {
       const metadata = detection.entry.metadata ?? {};
-      // Replay can verify the exact deferred observation that raised the
-      // hold. Separate detections still require newer authoritative evidence.
-      const ownDetection = collectLinks && await coversOwnDetection(detection);
-      const candidates = metadata.refund_scope_commands;
-      const coverage = ownDetection && Array.isArray(candidates) && candidates.includes(commandId)
-        ? candidates.length === 1 || { candidates, accountsObservation: true }
-        : (evidence.status !== 'failed' || failureSnapshot) && covers(metadata);
-      if (!coverage || (!ownDetection && !await refundEvidenceCoversDetection(ctx, discrepancy, detection))) continue;
+      const replayProof = collectLinks && discrepancy.dedupe_key === refundKey &&
+        Array.isArray(metadata.refund_scope_commands) && metadata.refund_scope_commands.includes(commandId)
+        ? await replayCoverage(metadata) : undefined;
+      const replayCovered = replayProof === 'covered';
+      const coverage = (replayCovered || evidence.status !== 'failed' || failureSnapshot) && covers(metadata, replayCovered);
+      if (!coverage || (!replayCovered &&
+        !await refundEvidenceCoversDetection(ctx, discrepancy, detection, replayProof === 'archived'))) continue;
       if (typeof coverage === 'object') {
         // Persist each command's proof against this detection. Evidence for
         // one refund can identify the observation without resolving the
@@ -597,7 +626,7 @@ async function resolveVerifiedRefundIdentity(
 
   for (const discrepancy of sourceReviews) {
     if (snapshot?.conflictingRefunds.has(discrepancy.dedupe_key)) continue;
-    await verify(discrepancy, metadata => {
+    await verify(discrepancy, (metadata, replayCovered) => {
       const commandIds = metadata.refund_scope_commands;
       if (!Array.isArray(commandIds)) {
         // Bound and historical reviews carry the canonical reversal identity.
@@ -616,6 +645,7 @@ async function resolveVerifiedRefundIdentity(
         (discrepancy.transaction_id === evidence.transactionId ||
           (discrepancy.transaction_id === null && matchesObservedAnchor));
       const candidates = exact ? commandIds.filter(id => !failedPredecessorCommands.has(id)) : commandIds;
+      if (replayCovered) return candidates.length === 1 || { candidates, accountsObservation: true };
       const accountsObservation = exact || matchesObservedAnchor || accountedElsewhere;
       if (evidence.status === 'failed' && failureSnapshot && candidates.every(candidateId => {
         const key = failureSnapshot.matchedFailures.get(candidateId);
@@ -3119,14 +3149,19 @@ export async function replayDeferredRefund(ctx: AlgaPayCommandHandlerContext) {
       .andWhere(query => query.where({ transaction_id: transactionId })
         .orWhere({ original_transaction_id: originalTransactionId }))
       .orderBy(['created_at', 'transaction_id']);
-    const ready: DeferredRefundEvidence[] = [];
+    const ready: Array<{
+      active: DeferredRefundEvidence;
+      observations: DeferredRefundSuccessObservation[];
+      archived: DeferredRefundSuccessObservation[];
+    }> = [];
     for (const row of pending) {
       const metadata = row.metadata;
       const deferred = metadata?.deferred_refund as DeferredRefundEvidence | undefined;
       if (!metadata || !deferred) throw new Error('Missing deferred AlgaPay refund evidence');
       const retained: DeferredRefundSuccessObservation[] = [];
       const archived: DeferredRefundSuccessObservation[] = [];
-      for (const observation of deferredRefundObservations(deferred)) {
+      const observations = deferredRefundObservations(deferred);
+      for (const observation of observations) {
         const evidence = observation.evidence;
         const anchored = evidence.transactionId === acknowledgment.transactionId ||
           evidence.allocationId === acknowledgment.allocationId || evidence.refundId === acknowledgment.refundId;
@@ -3163,10 +3198,11 @@ export async function replayDeferredRefund(ctx: AlgaPayCommandHandlerContext) {
         } as never);
       }
       // Only the newly acknowledged transaction is eligible for local replay.
-      if (active && row.transaction_id === transactionId) ready.push(active);
+      if (active && row.transaction_id === transactionId) ready.push({ active, observations, archived });
     }
-    for (const observation of ready) {
-      const outcome = await applyRefundEvidence(refundObservationContext(execution, observation), observation.evidence);
+    for (const { active: observation, observations, archived } of ready) {
+      const replayContext = { ...execution, replayedRefundObservations: { observations, archived } };
+      const outcome = await applyRefundEvidence(refundObservationContext(replayContext, observation), observation.evidence);
       if (observation.eventId && outcome.status !== 'ignored') {
         await tx.updateEventInboxStatus(
           ctx.tenant, ctx.connectionId, observation.eventId, outcome.status,
