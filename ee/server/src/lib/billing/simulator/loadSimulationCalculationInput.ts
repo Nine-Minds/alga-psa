@@ -69,6 +69,7 @@ import {
   type ResolvedLineCharge,
   type StreamTimings,
 } from "@alga-psa/billing/lib/billing/chargeResolution";
+import { resolveContractLineBillingWindow } from "@alga-psa/billing/lib/billing/contractLineWindow";
 import {
   ScenarioChargeSource,
   createScenarioRunState,
@@ -243,15 +244,6 @@ export async function loadSimulationCalculationInput(
   const contractEndDate = scenario.contract_end_date
     ? toISODate(toPlainDate(scenario.contract_end_date))
     : null;
-  const activityWindow: IRecurringActivityWindow = {
-    // Contract end dates are inclusive; the activity window uses [start, end).
-    start: contractStartDate ?? undefined,
-    end: contractEndDate
-      ? toISODate(toPlainDate(contractEndDate).add({ days: 1 }))
-      : undefined,
-    semantics: RECURRING_RANGE_SEMANTICS,
-  };
-
   for (const line of billedLines) {
     simulateLineDiagnostics(line, diagnostics, currencyCode);
 
@@ -259,12 +251,24 @@ export async function loadSimulationCalculationInput(
       ? normalizeBillingCycle(line.billing_frequency)
       : normalizeClientBillingCycle((line.billing_schedule ?? scenario.invoice_schedule).billing_cycle);
 
+    // The same per-line window billing uses: line dates narrow coverage, and
+    // the contract start stays the period anchor.
+    const billingWindow = resolveContractLineBillingWindow(
+      { start_date: contractStartDate, end_date: contractEndDate },
+      line,
+    );
+    const activityWindow: IRecurringActivityWindow = {
+      start: billingWindow.coverageStart ?? undefined,
+      end: billingWindow.coverageEndExclusive ?? undefined,
+      semantics: RECURRING_RANGE_SEMANTICS,
+    };
+
     const lineFacts = buildResolvedContractLineFacts(
       tenant,
       scenario,
       line,
       client.client_id,
-      contractEndDate,
+      billingWindow.inclusiveEnd,
     );
 
     const streamPeriods = generateLineServicePeriods({
@@ -522,7 +526,7 @@ function buildResolvedContractLineFacts(
   scenario: ContractScenario,
   line: ScenarioLine,
   clientId: string,
-  contractEndDate: ISO8601String | null,
+  endDate: ISO8601String | null,
 ): ResolvedContractLineFacts {
   return {
     tenantId: tenant,
@@ -537,7 +541,7 @@ function buildResolvedContractLineFacts(
     currencyCode: scenario.currency_code,
     locationId: line.location_id,
     customRate: line.custom_rate,
-    endDate: contractEndDate,
+    endDate,
     enableProration: line.enable_proration,
     isSystemManagedDefault: scenario.is_system_managed_default,
   };
