@@ -65,6 +65,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
     const { t } = useTranslation('msp/assets');
     const [hasTemplateLinks, setHasTemplateLinks] = useState(false);
     useEffect(() => { void hasRemoteAccessLinks().then((result) => setHasTemplateLinks(result === true)).catch(() => setHasTemplateLinks(false)); }, []);
+    const [addingAssets, setAddingAssets] = useState(false);
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
     // Single source of truth for the linked-assets list. Other surfaces (e.g.
     // Receive equipment) revalidate it via matchEntityAssetsCacheKeys.
@@ -612,6 +613,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                     footer={(
                         <FormActions
                           id="associated-assets"
+                          isSaving={addingAssets}
                           form="associated-assets-form"
                           mode="create"
                           cancelId='cancel-button'
@@ -620,7 +622,15 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                         />
                     )}
                 >
-                  <Form id="associated-assets-form" onSubmit={() => void (handleAddAssets)()}>
+                  <Form id="associated-assets-form" onSubmit={async () => {
+                    if (addingAssets) return;
+                    setAddingAssets(true);
+                    try {
+                      await handleAddAssets();
+                    } finally {
+                      setAddingAssets(false);
+                    }
+                  }}>
                     <div className="space-y-field">
                         {/* Search input */}
                         <div>

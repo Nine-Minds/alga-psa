@@ -1742,7 +1742,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
         )}
       >
         <DialogContent>
-          <Form id="asset-dashboard-client-form" onSubmit={() => { void handleBulkStatusUpdate(); }}>
+          <Form id="asset-dashboard-client-form" onSubmit={() => { if (bulkActionLoading) return; void handleBulkStatusUpdate(); }}>
             <p className="text-sm text-gray-600">
               {t('assetDashboardClient.bulk.statusDialog.description', {
                 defaultValue: 'Update {{count}} selected asset(s).',
@@ -1783,7 +1783,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
         )}
       >
         <DialogContent>
-          <Form id="asset-dashboard-client-2-form" onSubmit={() => { void handleBulkLocationUpdate(); }}>
+          <Form id="asset-dashboard-client-2-form" onSubmit={() => { if (bulkActionLoading) return; void handleBulkLocationUpdate(); }}>
             <p className="text-sm text-gray-600">
               {t('assetDashboardClient.bulk.locationDialog.description', {
                 defaultValue: 'Update {{count}} selected asset(s).',
@@ -1973,7 +1973,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
         )}
       >
         <DialogContent>
-          <Form id="bulk-group-form" onSubmit={handleBulkAddToGroup}>
+          <Form id="bulk-group-form" onSubmit={() => { if (bulkActionLoading) return; void handleBulkAddToGroup(); }}>
             <p className="text-sm text-gray-600">
               {t('assetDashboardClient.bulk.groupDialog.description', {
                 defaultValue: 'Add {{count}} selected asset(s) to one of this client\u2019s groups, or create a new one.',

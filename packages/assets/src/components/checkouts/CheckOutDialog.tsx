@@ -198,6 +198,7 @@ export function CheckOutDialog({
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (saving) return;
     const trimmedHolderId = holderId.trim();
     if (!trimmedHolderId) {
       setErrorMessage(

@@ -85,6 +85,7 @@ export function RequestedCheckoutControls({
   };
 
   const handleReject = async () => {
+    if (busy !== null) return;
     const note = rejectNote.trim();
     if (!note) {
       setRejectError(t('assetCheckouts.requests.rejectNoteRequired', { defaultValue: 'Enter a reason for rejecting this request.' }));

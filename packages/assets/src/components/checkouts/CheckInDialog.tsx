@@ -162,6 +162,7 @@ export function CheckInDialog({
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (saving) return;
     setSaving(true);
     setErrorMessage(null);
 

@@ -118,6 +118,7 @@ export const EditAssetSoftwareDialog: React.FC<EditAssetSoftwareDialogProps> = (
   const submit = async () => {
     // Only a new title needs a name here: an edit keeps the catalog identity it
     // was opened with, which the tab sends as the catalog id.
+    if (isSubmitting) return;
     const trimmedName = (mode === 'edit' ? entry?.name ?? '' : name).trim();
     if (mode === 'add' && !trimmedName) {
       setError(t('softwareInventoryTab.dialog.errors.nameRequired', { defaultValue: 'A software name is required.' }));

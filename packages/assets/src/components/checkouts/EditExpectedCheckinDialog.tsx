@@ -60,6 +60,7 @@ export function EditExpectedCheckinDialog({
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (saving) return;
     const expectedCheckinAt = date ? (toCalendarDateString(date) ?? null) : null;
     if (!expectedCheckinAt) {
       setErrorMessage(

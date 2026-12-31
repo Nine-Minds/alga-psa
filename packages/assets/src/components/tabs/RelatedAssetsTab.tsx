@@ -230,7 +230,7 @@ export const RelatedAssetsTab: React.FC<RelatedAssetsTabProps> = ({ asset }) => 
           />
         )}
       >
-        <Form id="related-assets-tab-form" onSubmit={() => void (handleCreateRelationship)()}>
+        <Form id="related-assets-tab-form" onSubmit={() => { if (isSaving) return; void handleCreateRelationship(); }}>
           <div className="space-y-label">
             <FormField label={t('relatedAssetsTab.dialog.search.label', { defaultValue: 'Search assets' })} required error={!selectedAssetId ? t('common:form.missing.selectItem') : null}>
               <SearchInput

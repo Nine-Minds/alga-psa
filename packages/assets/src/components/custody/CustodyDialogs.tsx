@@ -111,6 +111,7 @@ export function DialogShell({
   }, [error]);
 
   const submit = async () => {
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {

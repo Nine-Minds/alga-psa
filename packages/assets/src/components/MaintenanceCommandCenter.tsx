@@ -210,6 +210,7 @@ export function MaintenanceCommandCenter() {
   const [selected, setSelected] = useState<AssetMaintenanceOccurrence | null>(null);
   const [ticketTarget, setTicketTarget] = useState<AssetMaintenanceOccurrence | null>(null);
   const [completeTarget, setCompleteTarget] = useState<AssetMaintenanceOccurrence | null>(null);
+  const [skipping, setSkipping] = useState(false);
   const [skipTarget, setSkipTarget] = useState<AssetMaintenanceOccurrence | null>(null);
   const [skipReason, setSkipReason] = useState('');
   const [newPlanOpen, setNewPlanOpen] = useState(false);
@@ -340,6 +341,7 @@ export function MaintenanceCommandCenter() {
     <MaintenanceCompletionDialog occurrence={completeTarget} isOpen={Boolean(completeTarget)} onClose={() => setCompleteTarget(null)} onComplete={complete} idPrefix="workspace" />
     <Dialog isOpen={Boolean(skipTarget)} onClose={() => setSkipTarget(null)} title={t('maintenanceCommandCenter.skip.title', { defaultValue: 'Skip maintenance' })} id="skip-maintenance-dialog" footer={<FormActions
               id="maintenance-command-center-2"
+              isSaving={skipping}
               form="maintenance-command-center-2-form"
               mode="create"
               cancelId="cancel-maintenance-skip"
@@ -348,7 +350,15 @@ export function MaintenanceCommandCenter() {
               onCancel={() => setSkipTarget(null)}
 
               />}><DialogContent>
-              <Form id="maintenance-command-center-2-form" onSubmit={() => void (skip)()}><FormField required error={!skipReason.trim() ? t('common:form.missing.enterReason') : null} label={t('maintenanceCommandCenter.skip.reason', { defaultValue: 'Reason' })}>
+              <Form id="maintenance-command-center-2-form" onSubmit={async () => {
+                if (skipping) return;
+                setSkipping(true);
+                try {
+                  await skip();
+                } finally {
+                  setSkipping(false);
+                }
+              }}><FormField required error={!skipReason.trim() ? t('common:form.missing.enterReason') : null} label={t('maintenanceCommandCenter.skip.reason', { defaultValue: 'Reason' })}>
               <TextArea id="maintenance-skip-reason" value={skipReason} onChange={(event) => setSkipReason(event.target.value)} rows={3} />
               </FormField>  </Form>
               </DialogContent></Dialog>

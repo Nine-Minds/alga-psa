@@ -115,6 +115,7 @@ export default function AssetStatusesManager() {
   };
 
   const save = async () => {
+    if (isSaving) return;
     setIsSaving(true);
     try {
       const result = editing

@@ -43,6 +43,7 @@ export function LicenseSeatCheckInDialog({
   };
 
   const submit = async () => {
+    if (saving) return;
     setSaving(true);
     setError(null);
     try {

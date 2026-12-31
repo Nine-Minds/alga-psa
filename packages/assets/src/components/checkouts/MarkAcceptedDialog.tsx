@@ -53,6 +53,7 @@ export function MarkAcceptedDialog({
   };
 
   const handleSubmit = async () => {
+    if (saving) return;
     const trimmed = note.trim();
     if (!trimmed) {
       setErrorMessage(

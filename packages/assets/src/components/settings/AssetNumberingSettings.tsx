@@ -68,6 +68,7 @@ export default function AssetNumberingSettings() {
   };
 
   const savePrefix = async () => {
+    if (saving) return;
     if (!editor?.clientId || !editor.prefix.trim()) return;
     setSaving(true);
     try {

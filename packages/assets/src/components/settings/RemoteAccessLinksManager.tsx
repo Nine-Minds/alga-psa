@@ -64,6 +64,7 @@ export default function RemoteAccessLinksManager() {
   };
 
   const save = async () => {
+    if (isSaving) return;
     setIsSaving(true);
     try {
       const result = await saveRemoteAccessLink({

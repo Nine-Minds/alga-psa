@@ -26,6 +26,7 @@ export default function LabelFirstAssetIntake({ isOpen, onClose }: { isOpen: boo
   const close = () => { setMode('print'); onClose(); };
 
   const createAndPrint = async () => {
+    if (saving) return;
     if (!clientId) { setError(t('labelFirstIntake.clientRequired', { defaultValue: 'Choose a client to continue.' })); return; }
     setSaving(true); setError(null);
     try {
