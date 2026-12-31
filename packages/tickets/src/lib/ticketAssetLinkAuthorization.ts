@@ -11,8 +11,8 @@ const tenantScopedTable = (trx: Knex | Knex.Transaction, table: string, tenant: 
   tenantDb(trx, tenant).table(table);
 
 /**
- * The record-level gate for linking assets to a ticket that is being created. Run inside the create transaction,
- * after the ticket insert, with the PERSISTED ticket client id. Throws (so the create rolls back) unless:
+ * The record-level gate for linking assets to a ticket. Used by the create paths (inside the create transaction,
+ * with the PERSISTED ticket client id) and the link paths for an existing ticket. Throws (so the create rolls back) unless:
  *  - every asset exists in the tenant and the actor may READ it at record level (same rule as
  *    assetActions.linkAssetToTicket). Missing and unreadable assets both answer "Invalid asset: <id> was not found",
  *    and this runs first so a denied asset never confirms its existence through the client check;
@@ -22,7 +22,7 @@ const tenantScopedTable = (trx: Knex | Knex.Transaction, table: string, tenant: 
  * LEVERAGE: pattern ticket-asset-link-authorization — assetActions.createAssetAssociation (existing tickets) still has its own checks
  */
 export async function assertTicketAssetLinksAllowed(
-  trx: Knex.Transaction,
+  trx: Knex | Knex.Transaction,
   tenant: string,
   user: AssetAuthUser,
   params: { ticketClientId: string | null | undefined; assetIds: Array<string | null | undefined> },

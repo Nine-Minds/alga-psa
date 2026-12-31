@@ -140,6 +140,8 @@ describe('TicketService.create forwards create fields', () => {
     const service = new TicketService();
     vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: {} });
     const publishSpy = vi.spyOn(service as any, 'safePublishEvent').mockResolvedValue(undefined);
+    // Read and same-client authorization is exercised against Postgres in ticketAssetLinkPaths.db.test.ts.
+    vi.spyOn(service as any, 'assertAssetLinksAllowed').mockResolvedValue(undefined);
 
     return {
       service,

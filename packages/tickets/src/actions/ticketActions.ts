@@ -620,7 +620,9 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
         if (user.user_type !== 'internal') {
           throw new Error('Permission denied: operation not available in client portal');
         }
-        if (linkedAssetIds.length > 0 && !await hasPermission(user, 'asset', 'update', trx)) {
+        // `asset:update` is required only where a list of assets is supplied; the single `asset_id` ("opened
+        // from an asset") needs the record-level read and same-client checks below, as createTicketFromAsset does.
+        if (extras.assetIds.length > 0 && !await hasPermission(user, 'asset', 'update', trx)) {
           throw new Error('Permission denied: Cannot link assets to tickets');
         }
       }

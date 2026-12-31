@@ -238,9 +238,17 @@ describe('asset links on ticket create', () => {
     expect(await linkCount()).toBe(links);
   }, HOOK_TIMEOUT);
 
-  it('4. refuses an actor without asset:update who sends only the singular asset_id', async () => {
-    const [tickets, links] = [await ticketCount(), await linkCount()];
+  it('4. lets an actor with ticket create and asset read but no asset:update create from a single same-client asset_id', async () => {
     const outcome = await create(noAssetUser, { asset_id: ownAsset });
+    expect(outcome, JSON.stringify(outcome)).toMatchObject({ ok: true });
+    const ticketId = (outcome as { ticketId: string }).ticketId;
+    expect(await db('asset_associations').where({ tenant: tenant(), asset_id: ownAsset, entity_id: ticketId, entity_type: 'ticket' }).count('* as n').first())
+      .toMatchObject({ n: '1' });
+  }, HOOK_TIMEOUT);
+
+  it('4b. still refuses an actor without asset:update who supplies an asset_ids list, writing nothing', async () => {
+    const [tickets, links] = [await ticketCount(), await linkCount()];
+    const outcome = await create(noAssetUser, { asset_ids: JSON.stringify([ownAsset]) });
     expect(outcome).toMatchObject({ ok: false });
     expect((outcome as { message: string }).message).toMatch(/Permission denied/);
     expect(await ticketCount()).toBe(tickets);
