@@ -189,6 +189,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
   const [detailLoading, setDetailLoading] = useState(false);
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [executing, setExecuting] = useState(false);
   const [creating, setCreating] = useState(false);
   const [adapterType, setAdapterType] = useState<(typeof DEFAULT_ADAPTERS)[number]['id']>('quickbooks_csv');
   const [startDate, setStartDate] = useState<string>('');
@@ -374,6 +375,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
   }, []);
 
   const onCreate = async () => {
+    if (creating) return;
     setCreating(true);
     try {
       const filters: Record<string, unknown> = {
@@ -837,6 +839,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
               saveId="accounting-exports-detail-execute"
               mode="create"
               saveLabel={t('accountingExports.actions.execute', { defaultValue: 'Execute' })}
+              isSaving={executing}
               form="accounting-exports-detail-form"
               extra={<><Button
                 id="accounting-exports-detail-refresh"
@@ -871,7 +874,15 @@ export default function AccountingExportsTab(): React.JSX.Element {
           ) : undefined
         }
       >
-        <Form id="accounting-exports-detail-form" onSubmit={() => { if (selectedBatch) void onExecute(selectedBatch.batch_id, selectedBatch.adapter_type); }}>
+        <Form id="accounting-exports-detail-form" onSubmit={async () => {
+          if (executing || !selectedBatch) return;
+          setExecuting(true);
+          try {
+            await onExecute(selectedBatch.batch_id, selectedBatch.adapter_type);
+          } finally {
+            setExecuting(false);
+          }
+        }}>
           {detailLoading ? (
             <div className="text-sm text-muted-foreground">
               {t('accountingExports.states.loadingDetails', { defaultValue: 'Loading batch details...' })}

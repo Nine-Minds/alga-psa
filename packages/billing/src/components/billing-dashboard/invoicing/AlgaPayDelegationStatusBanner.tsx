@@ -195,6 +195,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
   };
 
   const handleWithdrawSubmit = async () => {
+    if (busyAction !== null) return;
     if (!withdrawReason.trim()) return;
     setBusyAction('withdraw');
     setFeedback(null);
@@ -253,6 +254,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
   };
 
   const handleReconcileSubmit = async () => {
+    if (busyAction !== null) return;
     if (!reconcileNote.trim()) return;
     setBusyAction('reconcile');
     setFeedback(null);

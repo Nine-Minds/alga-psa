@@ -109,6 +109,7 @@ export default function ScheduleEntryDialog({
   );
 
   const handleSave = async () => {
+    if (saving) return;
     let amount: number | undefined;
     let percentage: number | undefined;
     if (valueMode === 'amount') {

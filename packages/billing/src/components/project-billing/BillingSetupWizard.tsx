@@ -78,6 +78,7 @@ export default function BillingSetupWizard({ projectId, clientId, canManage, onE
   }, [open, clientId]);
 
   const handleCreate = async () => {
+    if (saving) return;
     let totalPrice: number | undefined;
     let capAmount: number | undefined;
     let thresholds: number[] | undefined;

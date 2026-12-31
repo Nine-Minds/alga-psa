@@ -107,6 +107,27 @@ describe('PriceChangeRolloutDialog effective date', () => {
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
   });
 
+  it('provides no submission target when reviewing service usage', async () => {
+    const onApply = vi.fn();
+    render(
+      <PriceChangeRolloutDialog
+        isOpen
+        mode="review"
+        onClose={() => {}}
+        serviceId="svc-1"
+        serviceName="Emerald City Security"
+        newRateCents={12000}
+        currency="USD"
+        onApply={onApply}
+      />,
+    );
+    await waitFor(() => expect(previewServicePriceChangeMock).toHaveBeenCalled());
+    const dialog = document.querySelector('[role="dialog"]')!;
+    expect(dialog.querySelector('form')).toBeNull();
+    fireEvent.keyDown(dialog, { key: 'Enter', ctrlKey: true });
+    expect(onApply).not.toHaveBeenCalled();
+  });
+
   it('sends the local calendar date the operator picked', async () => {
     render(
       <PriceChangeRolloutDialog

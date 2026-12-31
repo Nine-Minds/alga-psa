@@ -26,6 +26,7 @@ export default function VoidHourBlockDialog({ block, onClose, onChanged }: VoidH
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async () => {
+    if (submitting) return;
     if (!block) return;
 
     setSubmitting(true);

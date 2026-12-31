@@ -128,6 +128,7 @@ export function AlgaPayCollectionsPanel({
   });
 
   const handleConfirmWithdraw = async () => {
+    if (withdrawBusy) return;
     if (!withdrawTarget || !withdrawReason.trim()) return;
     setWithdrawBusy(true);
     setFeedback(null);

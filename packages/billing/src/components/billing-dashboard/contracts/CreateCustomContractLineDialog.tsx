@@ -187,6 +187,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving) return;
     if (followsClientSchedule && isClientScheduleLoading) return;
     if (isClientCycleUnknown) {
       setSubmitError(clientId ? cycleUnavailableMessage : clientUnassignedMessage);

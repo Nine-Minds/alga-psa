@@ -77,7 +77,7 @@ export function CatalogTaxRateBackfill() {
   };
 
   const handleApply = async () => {
-    if (!preview) return;
+    if (isLoading || isApplying || error || !preview || eligibleIds.length === 0) return;
     setIsApplying(true);
     setError(null);
     try {

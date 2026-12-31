@@ -226,21 +226,27 @@ export default function CostRatesSettings(): React.JSX.Element {
   };
 
   const submitRate = async () => {
+    if (saving) return;
     if (form.rateId) {
       const existing = [...defaultRows, ...userRows].find((rate) => rate.rate_id === form.rateId);
       if (existing) {
-        const impact = await checkCostRateWorkedTimeImpact({
-          user_id: existing.user_id,
-          effective_from: existing.effective_from,
-          effective_to: existing.effective_to,
-        });
-        if (isCostRateActionError(impact)) {
-          throw new Error(impact.message);
-        }
-        if (impact.covers_worked_time) {
-          setPendingOperation({ type: 'save', form });
-          setIsWarningDialogOpen(true);
-          return;
+        setSaving(true);
+        try {
+          const impact = await checkCostRateWorkedTimeImpact({
+            user_id: existing.user_id,
+            effective_from: existing.effective_from,
+            effective_to: existing.effective_to,
+          });
+          if (isCostRateActionError(impact)) {
+            throw new Error(impact.message);
+          }
+          if (impact.covers_worked_time) {
+            setPendingOperation({ type: 'save', form });
+            setIsWarningDialogOpen(true);
+            return;
+          }
+        } finally {
+          setSaving(false);
         }
       }
     }
@@ -286,6 +292,7 @@ export default function CostRatesSettings(): React.JSX.Element {
   };
 
   const confirmPendingOperation = async () => {
+    if (saving) return;
     const pending = pendingOperation;
     setIsWarningDialogOpen(false);
     if (!pending) {

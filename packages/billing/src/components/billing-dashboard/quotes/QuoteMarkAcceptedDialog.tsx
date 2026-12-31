@@ -49,7 +49,7 @@ const QuoteMarkAcceptedDialog: React.FC<QuoteMarkAcceptedDialogProps> = ({
         />
       }
     >
-      <Form id="quote-mark-accepted-form" onSubmit={() => void onConfirm()}>
+      <Form id="quote-mark-accepted-form" onSubmit={() => { if (isWorking) return; void onConfirm(); }}>
         <DialogDescription>
           {t('quoteForm.dialogs.markAccepted.description', {
             defaultValue: 'Record that the client accepted this quote outside the client portal (for example by phone or email). The quote moves to Accepted and can be converted like any accepted quote. Your name and the time are recorded.',

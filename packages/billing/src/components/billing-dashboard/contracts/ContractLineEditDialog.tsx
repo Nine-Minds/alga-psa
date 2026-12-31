@@ -81,6 +81,7 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    if (isSaving) return;
     const rateCents = Math.round(rate * scale);
 
     setIsSaving(true);

@@ -239,6 +239,7 @@ const ProjectBillingReviewTab: React.FC<ProjectBillingReviewTabProps> = ({
   };
 
   const handleHoldConfirm = async () => {
+    if (isConfirming) return;
     const ids = holdDialog.entryIds;
     const reason = holdReason.trim();
     if (ids.length === 0 || !reason) return;

@@ -152,6 +152,7 @@ export function AlgaPayReviewQueuePanel({
   });
 
   const handleConfirmResolve = async () => {
+    if (submitting) return;
     if (!resolveTarget || !resolutionNote.trim()) return;
     setSubmitting(true);
     setFeedback(null);

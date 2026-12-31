@@ -104,6 +104,7 @@ const ServiceCatalogManager: React.FC = () => {
     seat_limit?: number;
   }) | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [savingService, setSavingService] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [serviceToDelete, setServiceToDelete] = useState<string | null>(null);
@@ -1204,15 +1205,19 @@ const ServiceCatalogManager: React.FC = () => {
                 setRateInput('');
                 setEditingPrices([]);
               }}
+              isSaving={savingService}
               form="service-catalog-manager-form"
             />
           }
         >
-          <Form id="service-catalog-manager-form" onSubmit={() => {
-            // Just call handleUpdateService - it will close the dialog
-            handleUpdateService();
-            // Don't call setIsEditDialogOpen(false) here as it's already done in handleUpdateService
-            // and might cause race conditions with the pagination state
+          <Form id="service-catalog-manager-form" onSubmit={async () => {
+            if (savingService) return;
+            setSavingService(true);
+            try {
+              await handleUpdateService();
+            } finally {
+              setSavingService(false);
+            }
           }}>
             <FormField label={t('serviceCatalog.fields.serviceName.label', { defaultValue: 'Service name' })}>
               <Input

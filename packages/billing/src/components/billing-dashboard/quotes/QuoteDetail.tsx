@@ -1669,7 +1669,10 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
           />
         }
       >
-        <Form id="quote-approval-form" onSubmit={() => void (approvalDialogMode === 'approve' ? handleApproveQuote() : handleRequestChanges())}>
+        <Form id="quote-approval-form" onSubmit={() => {
+          if (isWorking) return;
+          void (approvalDialogMode === 'approve' ? handleApproveQuote() : handleRequestChanges());
+        }}>
           <DialogDescription>
             {approvalDialogMode === 'approve'
               ? t('quoteDetail.dialogs.approval.approveDescription', {

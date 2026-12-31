@@ -134,6 +134,7 @@ export default function ScheduleTable({
   const openEdit = (entry: ScheduleEntryView) => { setDialogEntry(entry); setDialogOpen(true); };
 
   const submitHold = async () => {
+    if (busyId !== null) return;
     if (!holdTarget) return;
     const target = holdTarget;
     setHoldTarget(null);
@@ -341,6 +342,7 @@ export default function ScheduleTable({
   };
 
   const confirmRecalculation = async () => {
+    if (recalculating) return;
     setRecalculating(true);
     try {
       const result = await recalculateProjectTotalFromSchedule(config.config_id, allocation.delta);

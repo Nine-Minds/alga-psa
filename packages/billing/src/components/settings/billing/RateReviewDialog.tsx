@@ -206,7 +206,7 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
   );
 
   const handleApply = async () => {
-    if (!preview) return;
+    if (isLoading || isApplying || !preview) return;
     const decisions = preview.rows
       .filter((row) => selected.has(row.contractLineId) && isActionable(row))
       .map((row) => ({

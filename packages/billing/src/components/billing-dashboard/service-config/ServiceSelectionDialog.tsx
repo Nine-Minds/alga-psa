@@ -153,6 +153,7 @@ export function ServiceSelectionDialog({
   };
 
   const handleAddServices = async () => {
+    if (adding) return;
     if (selectedServices.length === 0) return;
     
     try {

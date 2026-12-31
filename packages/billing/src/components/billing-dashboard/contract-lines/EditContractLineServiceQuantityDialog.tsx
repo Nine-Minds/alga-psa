@@ -47,6 +47,7 @@ export const EditPlanServiceQuantityDialog: React.FC<EditPlanServiceQuantityDial
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (saving) return;
     if (quantity === undefined || quantity <= 0) {
       setError(t('forms.editQuantity.errors.quantityGreaterThanZero', {
         defaultValue: 'Quantity must be greater than zero',

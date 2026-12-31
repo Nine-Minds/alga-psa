@@ -755,7 +755,10 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
             />
           }
         >
-          <Form id="usage-form-form" onSubmit={editingUsage ? handleEditUsage : handleAddUsage}>
+          <Form id="usage-form-form" onSubmit={() => {
+            if (isSaving) return;
+            void (editingUsage ? handleEditUsage : handleAddUsage)();
+          }}>
             <FormField
               label={t('usage.dialog.fields.client', { defaultValue: 'Client' })}
               required

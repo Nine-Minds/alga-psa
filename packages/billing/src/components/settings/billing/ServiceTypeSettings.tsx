@@ -58,6 +58,7 @@ const ServiceTypeSettings: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   // State for Add/Edit Dialog
+  const [savingType, setSavingType] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [editingType, setEditingType] = useState<Partial<IServiceType> | null>(null); // Partial for add/edit
 
@@ -152,6 +153,16 @@ const ServiceTypeSettings: React.FC = () => {
   const typeWithSameOrder = editingType
     ? tenantTypes.find((type) => type.order_number === editingType.order_number && type.id !== editingType.id)
     : undefined;
+
+  const submitType = async (action: () => Promise<void>) => {
+    if (savingType) return;
+    setSavingType(true);
+    try {
+      await action();
+    } finally {
+      setSavingType(false);
+    }
+  };
 
   const handleSaveType = async () => {
     if (!editingType) return;
@@ -261,6 +272,7 @@ const ServiceTypeSettings: React.FC = () => {
   };
 
   const handleImport = async () => {
+    if (selectedImportTypes.length === 0) return;
     try {
       const result = await importReferenceData('service_types', selectedImportTypes, undefined, conflictResolutions);
       
@@ -409,11 +421,12 @@ const ServiceTypeSettings: React.FC = () => {
             saveId="save-type-button"
             mode={editingType?.id ? 'edit' : 'create'}
             onCancel={handleCloseEditDialog}
+            isSaving={savingType}
             form="service-type-edit-form"
           />
         }
       >
-        <Form id="service-type-edit-form" onSubmit={() => void handleSaveType()} error={saveError}>
+        <Form id="service-type-edit-form" onSubmit={() => submitType(handleSaveType)} error={saveError}>
           <FormField
             label={t('serviceTypes.fields.name.label', { defaultValue: 'Name' })}
             required
@@ -524,12 +537,13 @@ const ServiceTypeSettings: React.FC = () => {
                 setShowImportDialog(false);
                 setSelectedImportTypes([]);
               }}
+              isSaving={savingType}
               form="service-type-settings-2-form"
             />
           )
         }
       >
-        <Form id="service-type-settings-2-form" onSubmit={() => void handleCheckConflicts()}>
+        <Form id="service-type-settings-2-form" onSubmit={() => submitType(handleCheckConflicts)}>
           {availableReferenceTypes.length === 0 ? (
             <p className="text-muted-foreground">
               {t('serviceTypes.import.empty', {
@@ -603,11 +617,12 @@ const ServiceTypeSettings: React.FC = () => {
               setImportConflicts([]);
               setConflictResolutions({});
             }}
+            isSaving={savingType}
             form="service-type-settings-3-form"
           />
         }
       >
-        <Form id="service-type-settings-3-form" onSubmit={() => void handleImport()}>
+        <Form id="service-type-settings-3-form" onSubmit={() => submitType(handleImport)}>
           <p className="text-sm text-muted-foreground">
             {t('serviceTypes.conflicts.description', {
               defaultValue: 'The following items have conflicts that need to be resolved:'

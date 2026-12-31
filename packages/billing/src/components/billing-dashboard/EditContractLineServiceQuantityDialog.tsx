@@ -44,6 +44,7 @@ export function EditContractLineServiceQuantityDialog({
 
 
   const handleSave = async () => {
+    if (isSaving) return;
     setError(null); // Clear previous save errors
     const validatedQuantity = parseInt(quantity, 10);
 

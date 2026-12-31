@@ -28,6 +28,7 @@ export default function ManuallyExpireHourBlockDialog({ block, onClose, onChange
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async () => {
+    if (submitting) return;
     if (!block) return;
 
     setSubmitting(true);

@@ -524,7 +524,7 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
           />
         }
       >
-        <Form id="tax-threshold-form" onSubmit={form.handleSubmit(onSubmit)}>
+        <Form id="tax-threshold-form" onSubmit={(event) => { if (isSubmitting) return; void form.handleSubmit(onSubmit)(event); }}>
           <FormRow>
             <FormField
               label={t('tax.thresholds.fields.minAmount.label', { defaultValue: 'Min amount' })}

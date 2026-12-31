@@ -241,6 +241,7 @@ const ContractLineServiceForm: React.FC<ContractLineServiceFormProps> = ({
   };
 
   const handleSubmit = async () => {
+    if (isSubmitting || isLoading) return;
     if (!planService.contract_line_id || !planService.service_id) {
       setError(t('forms.serviceForm.errors.missingPlanOrServiceInformation', {
         defaultValue: 'Missing plan or service information',

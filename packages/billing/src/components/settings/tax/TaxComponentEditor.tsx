@@ -473,7 +473,7 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
           />
         }
       >
-        <Form id="tax-component-form" onSubmit={form.handleSubmit(onSubmit)}>
+        <Form id="tax-component-form" onSubmit={(event) => { if (isSubmitting) return; void form.handleSubmit(onSubmit)(event); }}>
           <FormField
             label={t('tax.components.fields.name.label', { defaultValue: 'Name' })}
             required

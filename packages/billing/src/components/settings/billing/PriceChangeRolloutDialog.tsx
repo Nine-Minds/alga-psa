@@ -77,9 +77,12 @@ export default function PriceChangeRolloutDialog({
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
+  const previewRequest = React.useRef(0);
   const loadPreview = useCallback(
     async (date: Date) => {
+      const request = ++previewRequest.current;
       setIsLoading(true);
+      setPreview(null);
       setError(null);
       try {
         const result = await previewServicePriceChange(
@@ -88,6 +91,7 @@ export default function PriceChangeRolloutDialog({
           toLocalCalendarDate(date),
           currency,
         );
+        if (request !== previewRequest.current) return;
         if ('willChange' in result) {
           setPreview(result);
         } else {
@@ -98,6 +102,7 @@ export default function PriceChangeRolloutDialog({
           );
         }
       } catch (previewError) {
+        if (request !== previewRequest.current) return;
         console.error('Failed to preview price change:', previewError);
         setError(
           t('priceChangeRollout.previewFailed', {
@@ -105,7 +110,7 @@ export default function PriceChangeRolloutDialog({
           }),
         );
       } finally {
-        setIsLoading(false);
+        if (request === previewRequest.current) setIsLoading(false);
       }
     },
     [serviceId, newRateCents, currency, t],
@@ -186,7 +191,7 @@ export default function PriceChangeRolloutDialog({
 
   const handleApply = async () => {
     // Nothing is applied before the numbers it would change are on screen.
-    if (!onApply || isLoading) return;
+    if (isReview || !onApply || !preview || isLoading || isSaving) return;
     setIsSaving(true);
     setError(null);
     try {
@@ -243,6 +248,7 @@ export default function PriceChangeRolloutDialog({
             mode="create"
             saveLabel={t('priceChangeRollout.apply', { defaultValue: 'Apply to inherited lines' })}
             isSaving={isSaving}
+            saveDisabled={isLoading || !preview}
             onCancel={onClose}
             form="price-change-rollout-form"
             extra={<><Button
@@ -258,7 +264,7 @@ export default function PriceChangeRolloutDialog({
         )
       }
     >
-      <Form id="price-change-rollout-form" onSubmit={() => void handleApply()} error={error}>
+      <Form id="price-change-rollout-form" nested={isReview} onSubmit={() => void handleApply()} error={error}>
         <div>
           <p className="text-sm text-muted-foreground">
             {serviceName}: {money(preview?.oldRateCents ?? newRateCents, currency)}

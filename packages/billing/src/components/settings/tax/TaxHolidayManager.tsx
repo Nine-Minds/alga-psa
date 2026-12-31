@@ -457,7 +457,7 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
           />
         }
       >
-        <Form id="tax-holiday-form" onSubmit={form.handleSubmit(onSubmit)}>
+        <Form id="tax-holiday-form" onSubmit={(event) => { if (isSubmitting) return; void form.handleSubmit(onSubmit)(event); }}>
           <FormRow>
             <FormField
               label={t('tax.holidays.fields.startDate.label', { defaultValue: 'Start date' })}

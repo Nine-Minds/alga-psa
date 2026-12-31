@@ -78,7 +78,9 @@ export function QuickBooksUnmappedItemsDialog({
     return invalid;
   }, [entities, rows]);
 
+  const canSubmit = canManageMappings && entities.length > 0;
   const submit = () => {
+    if (!canSubmit || saving) return;
     onSubmit(
       entities.map((entity) => {
         const row = rows[rowKey(entity)];
@@ -99,7 +101,7 @@ export function QuickBooksUnmappedItemsDialog({
       title={t('accountingExports.unmapped.title', { defaultValue: 'Unmapped QuickBooks items' })}
       id="accounting-exports-unmapped-dialog"
       footer={
-        !canManageMappings || entities.length === 0 ? undefined : (
+        !canSubmit ? undefined : (
           <FormActions
             id="accounting-exports-unmapped"
             mode="create"
@@ -116,7 +118,7 @@ export function QuickBooksUnmappedItemsDialog({
         )
       }
     >
-      <Form id="accounting-exports-unmapped-form" onSubmit={() => void submit()} error={error}>
+      <Form id="accounting-exports-unmapped-form" nested={!canSubmit} onSubmit={() => void submit()} error={error}>
         <p className="text-sm text-muted-foreground">
           {isDesktop
             ? t('accountingExports.unmapped.descriptionDesktop', { defaultValue: 'These need a QuickBooks Desktop customer or item before they can be exported. Create them as new entries (the IIF file will add them to QuickBooks Desktop) or link them to an existing QuickBooks entry with the exact same name. Your choices are saved as QuickBooks Desktop mappings, so future exports will not ask again.' })

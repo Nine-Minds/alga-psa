@@ -64,6 +64,7 @@ const ServiceCategoriesSettings: React.FC = () => {
   });
   
   // State for Add/Edit Dialog
+  const [savingCategory, setSavingCategory] = useState(false);
   const [showAddEditDialog, setShowAddEditDialog] = useState(false);
   const [editingCategory, setEditingCategory] = useState<IServiceCategory | null>(null);
   const [formData, setFormData] = useState({
@@ -166,6 +167,16 @@ const ServiceCategoriesSettings: React.FC = () => {
     }
   };
 
+  const submitCategory = async (action: () => Promise<void>) => {
+    if (savingCategory) return;
+    setSavingCategory(true);
+    try {
+      await action();
+    } finally {
+      setSavingCategory(false);
+    }
+  };
+
   const handleSaveCategory = async () => {
     try {
 
@@ -208,6 +219,7 @@ const ServiceCategoriesSettings: React.FC = () => {
   };
 
   const handleImport = async () => {
+    if (selectedImportCategories.length === 0) return;
     try {
       if (importConflicts.length > 0) {
         await importReferenceData('service_categories', selectedImportCategories, undefined, conflictResolutions);
@@ -408,11 +420,12 @@ const ServiceCategoriesSettings: React.FC = () => {
               setFormData({ category_name: '', description: '', display_order: 0 });
               setError(null);
             }}
+            isSaving={savingCategory}
             form="service-categories-settings-form"
           />
         }
       >
-        <Form id="service-categories-settings-form" onSubmit={() => void handleSaveCategory()} error={error}>
+        <Form id="service-categories-settings-form" onSubmit={() => submitCategory(handleSaveCategory)} error={error}>
           <FormField
             label={t('serviceCategories.fields.categoryName.label', { defaultValue: 'Category name' })}
             required
@@ -475,12 +488,13 @@ const ServiceCategoriesSettings: React.FC = () => {
                 setShowImportDialog(false);
                 setSelectedImportCategories([]);
               }}
+              isSaving={savingCategory}
               form="service-categories-settings-2-form"
             />
           )
         }
       >
-        <Form id="service-categories-settings-2-form" onSubmit={() => void handleImport()}>
+        <Form id="service-categories-settings-2-form" onSubmit={() => submitCategory(handleImport)}>
           {!availableReferenceCategories || availableReferenceCategories.length === 0 ? (
             <p className="text-muted-foreground">
               {t('serviceCategories.import.empty', {
@@ -567,11 +581,12 @@ const ServiceCategoriesSettings: React.FC = () => {
               setImportConflicts([]);
               setConflictResolutions({});
             }}
+            isSaving={savingCategory}
             form="service-categories-settings-3-form"
           />
         }
       >
-        <Form id="service-categories-settings-3-form" onSubmit={() => void handleImport()}>
+        <Form id="service-categories-settings-3-form" onSubmit={() => submitCategory(handleImport)}>
           <p className="text-sm text-muted-foreground">
             {t('serviceCategories.conflicts.description', {
               defaultValue: 'The following items have conflicts. Choose how to resolve each:'

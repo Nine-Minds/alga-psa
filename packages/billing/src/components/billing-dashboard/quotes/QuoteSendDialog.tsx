@@ -82,6 +82,7 @@ export function QuoteSendDialog({
   }, [clientId]);
 
   const handleConfirm = () => {
+    if (isSending) return;
     const typedEmails = additionalEmails
       .split(',')
       .map((email) => email.trim())

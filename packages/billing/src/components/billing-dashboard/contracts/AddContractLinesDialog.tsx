@@ -100,6 +100,7 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
   };
 
   const handleAdd = async () => {
+    if (isAdding) return;
     if (selectedPresetIds.size === 0 || awaitsClientCycle) return;
 
 

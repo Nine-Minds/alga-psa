@@ -244,7 +244,10 @@ describe('CostRatesSettings', () => {
     // Rows sort default-scope first, so the second Edit belongs to Alice's rate.
     fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[1]);
     fireEvent.change(document.querySelector('input[inputmode="decimal"]') as HTMLInputElement, { target: { value: '70.00' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save changes' });
+    fireEvent.click(save);
+    fireEvent.submit(save.form!);
+    expect(checkCostRateWorkedTimeImpactMock).toHaveBeenCalledTimes(1);
 
     expect(await screen.findByText('Worked time exists in this range')).toBeInTheDocument();
     expect(upsertCostRateMock).not.toHaveBeenCalled();

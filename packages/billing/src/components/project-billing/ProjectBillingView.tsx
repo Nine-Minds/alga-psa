@@ -263,6 +263,7 @@ function TermsDialog({
   const [saving, setSaving] = useState(false);
 
   const handleSave = async () => {
+    if (saving) return;
     const major = Number(totalText);
     setSaving(true);
     try {

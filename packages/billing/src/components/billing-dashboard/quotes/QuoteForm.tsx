@@ -1128,6 +1128,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   };
 
   const handleSendQuote = async () => {
+    if (isWorking) return;
     if (!quote) return;
     const typedEmails = sendAdditionalEmails.split(',').map((e) => e.trim()).filter(Boolean);
     const pickedEmails = sendRecipients.map((r) => r.email);
@@ -2547,7 +2548,10 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           />
         }
       >
-        <Form id="quote-form-approval-form" onSubmit={() => void (approvalDialogMode === 'approve' ? handleApproveQuote() : handleRequestChanges())}>
+        <Form id="quote-form-approval-form" onSubmit={() => {
+          if (isWorking) return;
+          void (approvalDialogMode === 'approve' ? handleApproveQuote() : handleRequestChanges());
+        }}>
           <DialogDescription>
             {approvalDialogMode === 'approve'
               ? t('quoteForm.dialogs.approval.approveDescription', {

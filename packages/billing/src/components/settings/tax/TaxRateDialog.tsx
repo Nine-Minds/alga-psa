@@ -73,6 +73,7 @@ export function TaxRateDialog({ isOpen, region, rate, onClose, onSaved }: TaxRat
   };
 
   const handleSubmit = async () => {
+    if (isSubmitting) return;
     setCapError(null);
     setError(null);
     let capChanges: { cap_amount?: number | null; currency_code?: string | null };

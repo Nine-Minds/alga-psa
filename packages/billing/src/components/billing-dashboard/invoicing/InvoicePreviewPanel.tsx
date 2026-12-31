@@ -199,6 +199,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
   }, [clientId, isFinalized, readOnly]);
 
   const handleDelegateTaxConfirm = async () => {
+    if (delegateTaxLoading) return;
     if (!invoiceId) return;
     setDelegateTaxLoading(true);
     setDelegateTaxError(null);
@@ -558,6 +559,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
   };
 
   const handleVoidConfirm = async () => {
+    if (voidLoading) return;
     if (!invoiceId) return;
     setVoidError(null);
     setVoidLoading(true);

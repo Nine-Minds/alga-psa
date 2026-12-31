@@ -116,6 +116,7 @@ const TemplateLineServiceForm: React.FC<TemplateLineServiceFormProps> = ({
   };
 
   const handleSubmit = async () => {
+    if (isSubmitting) return;
     const updates: ServiceUpdates = {
       quantity: parsedQuantity,
       // A product has no basis choice, so its stored pricing is left alone.
