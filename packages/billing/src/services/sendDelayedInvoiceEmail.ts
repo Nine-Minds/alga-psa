@@ -8,7 +8,6 @@ import {
   isInvoicePdfAttemptPending,
   publishInvoicePdfAttachment,
   releaseInvoicePdfAttempt,
-  sendPreparedPdfAttachment,
 } from './pdfGenerationService';
 import { settleDelayedLocalInvoiceDelivery } from './algapay/invoiceDeliveryService';
 
@@ -18,7 +17,8 @@ export async function sendDelayedEmail(
   params: BaseEmailParams,
   dispatch?: DelayedEmailDispatch,
 ): Promise<void> {
-  const send = () => TenantEmailService.getInstance(tenant).sendEmail({ ...params, tenantId: tenant });
+  const send = (beforeProviderDispatch?: () => Promise<boolean>) =>
+    TenantEmailService.getInstance(tenant).sendEmail({ ...params, tenantId: tenant }, beforeProviderDispatch);
   const reservation = params.invoicePdfReservation;
   if (!reservation) {
     await send();
@@ -48,29 +48,39 @@ export async function sendDelayedEmail(
     const invalidAttachment = params.attachments?.length !== 1 || !Buffer.isBuffer(buffer) ||
       params.attachments[0].contentType !== 'application/pdf' ||
       createHash('sha256').update(buffer).digest('hex') !== identity.sha256;
-    if (dispatch?.preflightExhausted || invalidAttachment) {
+    const settleFailure = async () => {
       if (record && localDelivery) {
         await settleDelayedLocalInvoiceDelivery(knex, identity, record, localDelivery.reportToAlgaPay, 'failed');
       }
       await release();
-      logger.error('Delayed invoice email failed before dispatch', {
+    };
+    if (dispatch?.failureSettlementPending || dispatch?.preflightExhausted || invalidAttachment) {
+      await settleFailure();
+      logger.error('Delayed invoice email failed', {
         tenant, invoiceId: identity.invoiceId, attemptId,
-        reason: invalidAttachment ? 'invalid attachment' : 'preflight retries exhausted',
+        reason: invalidAttachment ? 'invalid attachment' : dispatch?.failureSettlementPending
+          ? 'definitive refusal' : 'preflight retries exhausted',
       });
       return;
     }
 
-    if (dispatch && !await dispatch.beginDispatch()) return;
-
+    let providerStarted = false;
     let result: EmailSendResult;
     try {
-      result = await sendPreparedPdfAttachment({ identity, attemptId, buffer, release }, send);
+      result = await send(dispatch && (async () => {
+        providerStarted = await dispatch.beginDispatch();
+        return providerStarted;
+      }));
     } catch (error) {
       const metadata = (error as { metadata?: Record<string, unknown> } | null)?.metadata;
-      if (record && localDelivery && isDefinitivelyUnsent(metadata)) {
-        await settleDelayedLocalInvoiceDelivery(knex, identity, record, localDelivery.reportToAlgaPay, 'failed');
+      if (!isDefinitivelyUnsent(metadata)) {
+        logger.warn('Delayed invoice email outcome is uncertain. Its PDF reservation remains active.', {
+          tenant, invoiceId: identity.invoiceId, attemptId, error,
+        });
+        // An unknown transport error must not trigger the queue's preflight retry.
+        return;
       }
-      throw error;
+      result = { success: false, metadata, error: error instanceof Error ? error.message : String(error) };
     }
     if (result.queued) return;
     if (result.success) {
@@ -83,8 +93,12 @@ export async function sendDelayedEmail(
         await publishInvoicePdfAttachment(identity, attemptId);
       }
     } else if (isDefinitivelyUnsent(result.metadata)) {
-      if (record && localDelivery) {
-        await settleDelayedLocalInvoiceDelivery(knex, identity, record, localDelivery.reportToAlgaPay, 'failed');
+      if (result.metadata?.errorCode === 'DISPATCH_CLAIM_LOST') return;
+      if (dispatch && !providerStarted && result.metadata?.retryable !== false) {
+        throw new Error(result.error || 'Delayed invoice email preflight failed');
+      }
+      if (!dispatch || await dispatch.beginFailureSettlement()) {
+        await settleFailure();
       }
     } else {
       logger.warn('Delayed invoice email outcome is uncertain. Its PDF reservation remains active.', {

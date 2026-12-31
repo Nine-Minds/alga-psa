@@ -280,7 +280,7 @@
   },
   {
     "id": "T031",
-    "description": "Run the production delayed invoice callback against disposable Redis and PostgreSQL or distributed Citus. Cover success, refusal, rate-limit requeue, database lookup recovery and exhaustion, uncertain delivery and overlapping reservations. Verify retry accounting, original serialized body and attachment, one provider dispatch after recovery, exact publication on acknowledgement and scoped release on a definitive failure.",
+    "description": "Run the production delayed invoice callback against disposable Redis and PostgreSQL or distributed Citus. Cover success, refusal, rate-limit requeue, database lookup recovery and exhaustion, tenant transport preflight outages, definitive refusal with a settlement outage, uncertain delivery and overlapping reservations. Verify retry accounting, original serialized body and attachment, one provider dispatch after preflight recovery, cleanup without redispatch after definitive refusal, exact publication on acknowledgement and scoped release.",
     "implemented": true,
     "featureIds": [
       "F001"

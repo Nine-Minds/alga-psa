@@ -134,7 +134,10 @@ export class TenantEmailService extends BaseEmailService {
   /**
    * Override sendEmail to support provider-specific routing and rate limiting
    */
-  public async sendEmail(params: BaseEmailParams): Promise<EmailSendResult> {
+  public async sendEmail(
+    params: BaseEmailParams,
+    beforeProviderDispatch?: () => Promise<boolean>,
+  ): Promise<EmailSendResult> {
     // The inbound provider id describes where a ticket arrived; outbound identity is resolved by mail class and route.
 
     // Belt-and-braces: no tenant-scoped email leaves a suspended tenant
@@ -192,6 +195,14 @@ export class TenantEmailService extends BaseEmailService {
           success: false,
           error: `Rate limit exceeded after ${retryCount} retries`,
           metadata: { definitelyNotSent: true },
+        };
+      }
+
+      if (beforeProviderDispatch) {
+        return {
+          success: false,
+          error: 'Email rate limited',
+          metadata: { definitelyNotSent: true, retryable: true, errorCode: 'RATE_LIMITED' },
         };
       }
 
@@ -254,7 +265,7 @@ export class TenantEmailService extends BaseEmailService {
         resolvedSystemFallbackFromAddress: providerSnapshot.systemFallbackFromAddress,
         resolvedSystemFallbackReplyTo: providerSnapshot.fromAddress,
       } : {}),
-    });
+    }, beforeProviderDispatch);
   }
 
   private async prepareEmailProvider(

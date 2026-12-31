@@ -32,6 +32,8 @@ import { sendInvoiceEmailAction } from '../src/actions/invoiceJobActions';
 import { InvoiceEmailHandler } from '../../../server/src/lib/jobs/handlers/invoiceEmailHandler';
 import { DelayedEmailQueue, type BaseEmailParams } from '@alga-psa/email';
 import { BaseEmailService } from '../../email/src/BaseEmailService';
+import { TenantEmailService as RealTenantEmailService } from '../../email/src/TenantEmailService';
+import * as databaseAccess from '@alga-psa/db';
 import { sendDelayedEmail } from '../src/services/sendDelayedInvoiceEmail';
 import { downloadSalesOrderPDF, emailSalesOrderConfirmation } from '../src/actions/salesOrderDocumentActions';
 import * as pdfGeneration from '../src/services/pdfGenerationService';
@@ -416,6 +418,7 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       CREATE TABLE quote_activities (tenant uuid, quote_id uuid, activity_id uuid DEFAULT gen_random_uuid(),
         activity_type text, description text, performed_by uuid, metadata jsonb, created_at timestamptz DEFAULT now());
       CREATE TABLE clients (tenant uuid, client_id uuid, client_name text, properties jsonb, locale text, invoice_template_id uuid);
+      CREATE TABLE tenant_companies (tenant uuid, client_id uuid, is_default boolean, deleted_at timestamptz);
       CREATE TABLE algapay_delivery_records (tenant uuid);
       CREATE TABLE tenant_email_templates (tenant uuid, name text, language_code text);
       CREATE TABLE system_email_templates (tenant uuid, name text, language_code text);
@@ -925,7 +928,7 @@ describe.skipIf(!url)('generated document DB provenance', () => {
   }, 45_000);
 
   it.runIf(Boolean(process.env.RENDER_PROVENANCE_REDIS_URL)).each(
-    ['success', 'refusal', 'requeued', 'uncertain', 'transient', 'exhausted'] as const,
+    ['success', 'refusal', 'requeued', 'uncertain', 'transient', 'exhausted', 'preflightDB', 'refusalDB'] as const,
   )(
     'settles only the correct invoice attachment after a delayed queue round trip (%s)',
     async (outcome) => {
@@ -945,7 +948,7 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       });
 
       const providerSend = vi.fn(async (_message: unknown) => ({
-        success: ['success', 'requeued', 'transient'].includes(outcome),
+        success: ['success', 'requeued', 'transient', 'preflightDB'].includes(outcome),
         metadata: { definitelyNotSent: outcome === 'refusal', requiresReconciliation: outcome === 'uncertain' },
         providerId: 'fixture', providerType: 'smtp', sentAt: new Date(),
       }));
@@ -957,18 +960,30 @@ describe.skipIf(!url)('generated document DB provenance', () => {
         }
         protected override async logEmailSendResult() {}
       }
-      const email = new QueueFixtureEmailService();
+      const checkTenantPreflight = outcome === 'preflightDB' || outcome === 'requeued';
+      const email = checkTenantPreflight ? RealTenantEmailService.getInstance(TENANT) : new QueueFixtureEmailService();
+      if (checkTenantPreflight) {
+        const tenantEmail = email as unknown as {
+          checkRateLimits(): Promise<{ allowed: boolean }>;
+          prepareEmailProvider(): Promise<{ emailProvider: { sendEmail: typeof providerSend }; fromAddress: { email: string } }>;
+        };
+        const limit = vi.spyOn(tenantEmail, 'checkRateLimits').mockResolvedValue({ allowed: true });
+        if (outcome === 'requeued') limit.mockResolvedValueOnce({ allowed: false });
+        const provider = vi.spyOn(tenantEmail, 'prepareEmailProvider').mockResolvedValue({
+          emailProvider: { sendEmail: providerSend }, fromAddress: { email: 'sender@example.test' },
+        });
+        const log = vi.spyOn(email as unknown as { logEmailSendResult(): Promise<void> }, 'logEmailSendResult')
+          .mockResolvedValue(undefined);
+        onTestFinished(() => { limit.mockRestore(); provider.mockRestore(); log.mockRestore(); });
+      }
       let queuedParams: BaseEmailParams | undefined;
-      const requeue = async (params: BaseEmailParams) => {
-        await queue.enqueue(TENANT, params, params._retryCount ?? 0);
-        return { success: true, queued: true };
-      };
-      sendEmail.mockImplementationOnce((params: BaseEmailParams) => {
+      sendEmail.mockImplementation((params: BaseEmailParams, beforeProviderDispatch?: () => Promise<boolean>) =>
+        email.sendEmail(params, beforeProviderDispatch),
+      ).mockImplementationOnce(async (params: BaseEmailParams) => {
         queuedParams = params;
-        return requeue(params);
-      }).mockImplementationOnce((params: BaseEmailParams) =>
-        outcome === 'requeued' ? requeue(params) : email.sendEmail(params),
-      );
+        await queue.enqueue(TENANT, params);
+        return { success: true, queued: true };
+      });
       if (outcome === 'success') {
         await expect(deliver('immediate')).resolves.toMatchObject({ pendingCount: 1, failureCount: 0 });
       } else {
@@ -981,6 +996,37 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       const service = createPDFGenerationService(TENANT);
       const filed = await service.generateAndStore(options);
       const overlapping = await prepareInvoicePdfAttachment(TENANT, options.invoiceId, filed);
+      if (outcome === 'preflightDB' || outcome === 'refusalDB') {
+        const unavailable = new Error('database unavailable during delayed send');
+        const dbConnection = vi.spyOn(databaseAccess, 'getConnection');
+        const reservationDb = vi.spyOn(databaseAccess, 'createTenantKnex');
+        try {
+          if (outcome === 'preflightDB') {
+            dbConnection.mockImplementationOnce(async () => {
+              reservationDb.mockRejectedValue(unavailable);
+              throw unavailable;
+            });
+          } else {
+            providerSend.mockImplementationOnce(async () => {
+              reservationDb.mockRejectedValue(unavailable);
+              return {
+                success: false,
+                metadata: { definitelyNotSent: true, requiresReconciliation: false },
+                providerId: 'fixture', providerType: 'smtp', sentAt: new Date(),
+              };
+            });
+          }
+          await queue.processReady();
+          expect(providerSend).toHaveBeenCalledTimes(outcome === 'preflightDB' ? 0 : 1);
+          expect(await queue.getStats()).toMatchObject({ pendingCount: 1 });
+          expect(await doc()).toMatchObject({
+            invoice_delivery_attempts: [attemptId, overlapping.attemptId], is_client_visible: false,
+          });
+        } finally {
+          dbConnection.mockRestore();
+          reservationDb.mockRestore();
+        }
+      }
       if (outcome === 'transient' || outcome === 'exhausted') {
         const lookup = vi.spyOn(pdfGeneration, 'isInvoicePdfAttemptPending')
           .mockRejectedValueOnce(new Error('Transient database lookup failure'));
@@ -990,13 +1036,14 @@ describe.skipIf(!url)('generated document DB provenance', () => {
         expect(await queue.getStats()).toMatchObject({ pendingCount: 1 });
         expect(await doc()).toMatchObject({ invoice_delivery_attempts: [attemptId, overlapping.attemptId] });
       }
-      const results = await Promise.all([queue.processReady(), queue.processReady()]);
-      expect(results.reduce((sum, count) => sum + count, 0)).toBe(1);
       if (outcome === 'requeued') {
+        await queue.processReady();
         expect(providerSend).not.toHaveBeenCalled();
         expect(await queue.getStats()).toMatchObject({ pendingCount: 1 });
-        expect(sendEmail.mock.calls[1][0].invoicePdfReservation).toEqual(queuedParams?.invoicePdfReservation);
-      } else if (outcome === 'exhausted') {
+      }
+      const results = await Promise.all([queue.processReady(), queue.processReady()]);
+      expect(results.reduce((sum, count) => sum + count, 0)).toBe(1);
+      if (outcome === 'exhausted') {
         expect(providerSend).not.toHaveBeenCalled();
         expect(await queue.getStats()).toMatchObject({ pendingCount: 0 });
       } else {
@@ -1007,20 +1054,21 @@ describe.skipIf(!url)('generated document DB provenance', () => {
         }), TENANT);
         expect(await queue.getStats()).toMatchObject({ pendingCount: 0 });
       }
+      const acknowledged = ['success', 'transient', 'preflightDB', 'requeued'].includes(outcome);
       expect(await doc()).toMatchObject({
         document_id: before.document_id,
         file_id: before.file_id,
         generation_sha256: sha256(bytes),
-        is_client_visible: ['success', 'transient'].includes(outcome),
-        invoice_delivery_attempts: ['success', 'refusal', 'transient', 'exhausted'].includes(outcome)
+        is_client_visible: acknowledged,
+        invoice_delivery_attempts: outcome !== 'uncertain'
           ? [overlapping.attemptId]
           : [attemptId, overlapping.attemptId],
       });
-      if (outcome === 'transient' || outcome === 'success') {
+      if (acknowledged) {
         expect(await storage.download(before.storage_path)).toEqual(bytes);
-        expect(sendEmail.mock.calls[1][0]).toMatchObject({
+        expect(sendEmail.mock.calls.at(-1)?.[0]).toMatchObject({
           invoicePdfReservation: queuedParams?.invoicePdfReservation,
-          _retryCount: outcome === 'transient' ? 2 : 1,
+          _retryCount: outcome === 'success' ? 1 : 2,
         });
         clientViewer = true;
         expect(await downloadClientInvoicePdf(options.invoiceId)).toMatchObject({ pdfData: Array.from(bytes) });
@@ -1029,11 +1077,7 @@ describe.skipIf(!url)('generated document DB provenance', () => {
         expect(await queue.processReady()).toBe(0);
         expect(providerSend).toHaveBeenCalledOnce();
       }
-      if (outcome === 'requeued') {
-        sendEmail.mockResolvedValueOnce({ success: false, metadata: { definitelyNotSent: true } });
-        expect(await queue.processReady()).toBe(1);
-        expect(await queue.getStats()).toMatchObject({ pendingCount: 0 });
-      }
+
     }, 45_000,
   );
 

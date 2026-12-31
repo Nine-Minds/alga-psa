@@ -676,7 +676,10 @@ export abstract class BaseEmailService {
   /**
    * Send an email with optional template processing
    */
-  public async sendEmail(params: BaseEmailParams): Promise<EmailSendResult> {
+  public async sendEmail(
+    params: BaseEmailParams,
+    beforeProviderDispatch?: () => Promise<boolean>,
+  ): Promise<EmailSendResult> {
     const hasResolvedProvider = Object.prototype.hasOwnProperty.call(params, 'resolvedEmailProvider');
     if (!hasResolvedProvider && !this.initialized) {
       await this.initialize();
@@ -867,7 +870,9 @@ export abstract class BaseEmailService {
         });
       }
 
-      // Send via provider
+      if (beforeProviderDispatch && !await beforeProviderDispatch()) {
+        return { success: false, metadata: { definitelyNotSent: true, errorCode: 'DISPATCH_CLAIM_LOST' } };
+      }
       dispatchStarted = true;
       const result = await emailProvider.sendEmail(emailMessage, params.tenantId || 'system');
 

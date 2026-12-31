@@ -16,6 +16,7 @@ export interface DelayedEmailEntry {
   queuedAt: number;
   leaseId?: string;
   preflightExhausted?: boolean;
+  failureSettlementPending?: boolean;
 }
 
 /**
@@ -91,8 +92,11 @@ export type RedisClientGetter = () => Promise<RedisClientLike>;
  */
 export interface DelayedEmailDispatch {
   preflightExhausted: boolean;
-  /** The callback must acquire the dispatch claim before handing mail to the transport. */
+  failureSettlementPending: boolean;
+  /** Consume the dispatch claim immediately before calling the provider. */
   beginDispatch(): Promise<boolean>;
+  /** Retain cleanup work after a definitive refusal, even if the provider was called. */
+  beginFailureSettlement(): Promise<boolean>;
 }
 
 export type EmailSendCallback = (tenantId: string, params: BaseEmailParams, dispatch?: DelayedEmailDispatch) => Promise<void>;
@@ -108,10 +112,10 @@ const ENQUEUE_RESERVED_EMAIL = `
 const UPDATE_RESERVED_EMAIL = `
   if redis.call('GET', KEYS[2]) ~= ARGV[2] then return 0 end
   local score = redis.call('ZSCORE', KEYS[1], ARGV[1])
-  if not score or (ARGV[3] ~= '' and tonumber(score) > tonumber(ARGV[3])) then return 0 end
+  if ARGV[3] ~= '' and (not score or tonumber(score) > tonumber(ARGV[3])) then return 0 end
   if ARGV[4] == '' then
     redis.call('ZREM', KEYS[1], ARGV[1])
-    redis.call('SET', KEYS[2], 'settled', 'EX', 3600)
+    redis.call('SET', KEYS[2], ARGV[5], 'EX', 3600)
   else
     redis.call('SET', KEYS[2], ARGV[5])
     redis.call('ZADD', KEYS[1], ARGV[4], ARGV[1])
@@ -489,9 +493,12 @@ export class DelayedEmailQueue {
     ]);
     if (claimed !== 1) return false;
 
+    const dispatchClaim = `dispatch:${leased.leaseId}`;
+    let currentValue = lease;
+    let failureSettlementPending = entry.failureSettlementPending === true;
     let dispatchStarted = false;
-    const finish = async () =>
-      await this.evalReservedEmail(UPDATE_RESERVED_EMAIL, entry.id, [lease, '', '', '']) === 1;
+    const finish = (value: string) =>
+      this.evalReservedEmail(UPDATE_RESERVED_EMAIL, entry.id, [currentValue, '', '', value]);
     try {
       await withTimeout(this.sendCallback(entry.tenantId, {
         ...entry.params,
@@ -499,27 +506,40 @@ export class DelayedEmailQueue {
         _originalTimestamp: entry.originalTimestamp,
       }, {
         preflightExhausted: entry.preflightExhausted === true,
+        failureSettlementPending,
         beginDispatch: async () => {
-          if (dispatchStarted) return false;
-          dispatchStarted = await finish();
+          if (dispatchStarted || failureSettlementPending) return false;
+          dispatchStarted = await finish(dispatchClaim) === 1;
+          if (dispatchStarted) currentValue = dispatchClaim;
           return dispatchStarted;
         },
+        beginFailureSettlement: async () => {
+          if (failureSettlementPending) return true;
+          const cleanup = JSON.stringify({ ...leased, failureSettlementPending: true });
+          const retained = await this.evalReservedEmail(UPDATE_RESERVED_EMAIL, entry.id, [
+            currentValue, '', String(Date.now() + 2 * this.config.sendTimeoutMs), cleanup,
+          ]);
+          if (retained !== 1) return false;
+          currentValue = cleanup;
+          failureSettlementPending = true;
+          return true;
+        },
       }), this.config.sendTimeoutMs, 'reserved email callback');
-      return dispatchStarted || await finish();
+      return (dispatchStarted && !failureSettlementPending) || await finish('settled') === 1;
     } catch (error) {
-      if (dispatchStarted) throw error;
+      if (dispatchStarted && !failureSettlementPending) throw error;
 
-      // The lease is still current only if no dispatch was authorized. This
-      // comparison also fences off callbacks that finish late after timing out.
+      // A dispatch claim is never retried. A preflight lease or a cleanup
+      // lease can be rescheduled only while this worker still owns it.
       const retryCount = Math.min(entry.retryCount + 1, this.config.maxRetries);
       const next = {
-        ...leased, retryCount,
+        ...leased, retryCount, failureSettlementPending,
         preflightExhausted: retryCount >= this.config.maxRetries,
       };
       await this.evalReservedEmail(UPDATE_RESERVED_EMAIL, entry.id, [
-        lease, '', String(Date.now() + this.calculateDelayInternal(retryCount)), JSON.stringify(next),
+        currentValue, '', String(Date.now() + this.calculateDelayInternal(retryCount)), JSON.stringify(next),
       ]);
-      logger.warn('[DelayedEmailQueue] Reserved email could not complete preflight', {
+      logger.warn('[DelayedEmailQueue] Reserved email preflight or settlement will retry', {
         id: entry.id, tenantId: entry.tenantId, retryCount,
         preflightExhausted: next.preflightExhausted, error,
       });
