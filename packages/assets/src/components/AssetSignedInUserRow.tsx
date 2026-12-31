@@ -5,6 +5,7 @@ import useSWR, { useSWRConfig } from 'swr';
 import { toast } from 'react-hot-toast';
 import type { IContact } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -177,17 +178,18 @@ export function AssetSignedInUserRow({
                 user: signedInUser,
               })}
             </p>
-            <ContactPicker
-              id="asset-rmm-user-contact-picker"
-              label={t('assetBento.assignedTo', { defaultValue: 'Assigned to' })}
-              contacts={contacts}
-              value={''}
-              onValueChange={(value) => { if (value) void saveMapping(value); }}
-              clientId={clientId || undefined}
-              placeholder={t('assetForm.placeholders.selectContact', { defaultValue: 'Select a contact' })}
-              disabled={saving}
-              buttonWidth="full"
-            />
+            <FormField label={t('assetBento.assignedTo', { defaultValue: 'Assigned to' })}>
+              <ContactPicker
+                id="asset-rmm-user-contact-picker"
+                contacts={contacts}
+                value={''}
+                onValueChange={(value) => { if (value) void saveMapping(value); }}
+                clientId={clientId || undefined}
+                placeholder={t('assetForm.placeholders.selectContact', { defaultValue: 'Select a contact' })}
+                disabled={saving}
+                buttonWidth="full"
+              />
+            </FormField>
           </div>
         </DialogContent>
       </Dialog>

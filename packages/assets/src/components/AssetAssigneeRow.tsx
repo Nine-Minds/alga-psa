@@ -6,6 +6,7 @@ import { toast } from 'react-hot-toast';
 import { UserPlus } from 'lucide-react';
 import type { IContact } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { useContactDrawer } from '@alga-psa/ui';
@@ -186,17 +187,18 @@ export function AssetAssigneeRow({
         )}
       >
         <DialogContent>
-          <ContactPicker
-            id="asset-assign-contact-picker"
-            label={t('assetBento.assignedTo', { defaultValue: 'Assigned to' })}
-            contacts={contacts}
-            value={current.id ?? ''}
-            onValueChange={(value) => void save(value || null)}
-            clientId={clientId || undefined}
-            placeholder={t('assetForm.placeholders.selectContact', { defaultValue: 'Select a contact' })}
-            disabled={saving}
-            buttonWidth="full"
-          />
+          <FormField label={t('assetBento.assignedTo', { defaultValue: 'Assigned to' })}>
+            <ContactPicker
+              id="asset-assign-contact-picker"
+              contacts={contacts}
+              value={current.id ?? ''}
+              onValueChange={(value) => void save(value || null)}
+              clientId={clientId || undefined}
+              placeholder={t('assetForm.placeholders.selectContact', { defaultValue: 'Select a contact' })}
+              disabled={saving}
+              buttonWidth="full"
+            />
+          </FormField>
         </DialogContent>
       </Dialog>
     </>

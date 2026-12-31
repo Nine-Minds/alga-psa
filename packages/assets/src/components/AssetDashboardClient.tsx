@@ -1909,17 +1909,18 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
                 count: selectedAssetIds.length,
               })}
             </p>
-            <ContactPicker
-              id="bulk-assign-contact-picker"
-              label={t('assetDashboardClient.table.assignedTo', { defaultValue: 'Assigned to' })}
-              contacts={bulkContacts}
-              value={''}
-              onValueChange={(value) => { if (value) void handleBulkAssignContact(value); }}
-              clientId={singleClientSelectionId ?? undefined}
-              placeholder={t('assetForm.placeholders.selectContact', { defaultValue: 'Select a contact' })}
-              disabled={bulkActionLoading}
-              buttonWidth="full"
-            />
+            <FormField label={t('assetDashboardClient.table.assignedTo', { defaultValue: 'Assigned to' })}>
+              <ContactPicker
+                id="bulk-assign-contact-picker"
+                contacts={bulkContacts}
+                value={''}
+                onValueChange={(value) => { if (value) void handleBulkAssignContact(value); }}
+                clientId={singleClientSelectionId ?? undefined}
+                placeholder={t('assetForm.placeholders.selectContact', { defaultValue: 'Select a contact' })}
+                disabled={bulkActionLoading}
+                buttonWidth="full"
+              />
+            </FormField>
           </div>
         </DialogContent>
       </Dialog>
