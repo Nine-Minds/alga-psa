@@ -131,9 +131,11 @@ This replaces the first rule, "top-left, above the page title".
 | Portal: project, quote, appointment, knowledge base article, site audit, request | First in the title row. "Download PDF" of a quote moved into the same row. |
 | Portal ticket | First in the row with the ticket number and dates, like the MSP ticket page. |
 | Platform notice | First in the title row; the title now comes before the notice banner. |
-| Appointment request, interaction and contact drawers; document opened from a notification | First in the title row of the drawer's content. |
+| Appointment request drawer; document opened from a notification | Before the title in the drawer's title bar. |
+| Panels opened one from another in a drawer, such as interaction to contact | The drawer adds it to its title bar; the panel has none of its own. |
 | Ticket, project, timesheet, board editor, SLA policy, credentials, layout editors, equipment sheet | Already first in the row; only the look changed. |
-| Ticket or task opened from a notification; `ListDetailLayout` on a narrow screen | At the left edge of the content, level with its first row. The content brings its own header. |
+| Ticket or task opened from a notification | In the drawer's title bar, before the title the content brings (`DrawerBack`). |
+| `ListDetailLayout` on a narrow screen | At the left edge of the content, level with its first row. The content brings its own header. |
 | Error and "not found" states | First in the row of the message. |
 
 ### Open for the burn-down card
@@ -912,8 +914,8 @@ description field. It is gone.
 
 | Rule | Counts classes in | At the start of the card | Now |
 |---|---|---|---|
-| `ui-page-spacing` (new) | Every file without a rule of its own | 15,885 in 1,206 files | 5,978 in 837 files |
-| `ui-overlay-spacing` (new) | Dialogs, wizards, drawers | 4,083 in 329 files | 1,057 in 182 files |
+| `ui-page-spacing` (new) | Every file without a rule of its own | 15,885 in 1,206 files | 5,975 in 837 files |
+| `ui-overlay-spacing` (new) | Dialogs, wizards, drawers | 4,083 in 329 files | 1,055 in 182 files |
 | `ui-list-spacing` | List pages | 950 in 76 files | 414 in 68 files |
 | `ui-record-spacing` | Record pages; 25 more files count here now | 53 in 5 files | 450 in 30 files |
 

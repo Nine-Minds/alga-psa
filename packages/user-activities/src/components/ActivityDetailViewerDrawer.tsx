@@ -34,7 +34,7 @@ import { PartialBlock } from '@blocknote/core';
 import { useActivityCrossFeature } from "@alga-psa/ui/context";
 import { AdHocDetailPanel } from "./AdHocDetailPanel";
 import { OpportunityActivityPanel } from "./OpportunityActivityPanel";
-import { DrawerFooter, DrawerHeader } from '@alga-psa/ui/components/Drawer';
+import { DrawerBack, DrawerFooter, DrawerHeader } from '@alga-psa/ui/components/Drawer';
 import { Pencil } from 'lucide-react';
 
 interface ActivityDetailViewerDrawerProps {
@@ -119,16 +119,12 @@ function DocumentViewerEditor({
   return (
     <div className="min-h-full bg-white">
       <DrawerHeader
-        title={(
-          <span className="flex min-w-0 items-center gap-block">
-            {showBackButton && onBack && (
-              <BackNav id="back-to-notification" onBack={onBack} backTo="notification" />
-            )}
-            {documentName || (isEditMode
-              ? t('drawer.documentTitleEdit', { defaultValue: 'Edit document' })
-              : t('drawer.documentTitleViewer', { defaultValue: 'Document viewer' }))}
-          </span>
+        back={showBackButton && onBack && (
+          <BackNav id="back-to-notification" onBack={onBack} backTo="notification" />
         )}
+        title={documentName || (isEditMode
+          ? t('drawer.documentTitleEdit', { defaultValue: 'Edit document' })
+          : t('drawer.documentTitleViewer', { defaultValue: 'Document viewer' }))}
         actions={!isEditMode ? (
           <Button id={`edit-document-${documentId}`} variant="outline" onClick={() => setIsEditMode(true)}>
             <Pencil className="mr-toolbar h-4 w-4" />
@@ -655,22 +651,21 @@ export function ActivityDetailViewerDrawer({
                     const ticketData = await ctx.getConsolidatedTicketData(ticketId);
 
                     setContent(
-                      <div className="h-full flex gap-block">
-                        <BackNav
-                          id="back-to-notification-from-ticket"
-                          onBack={() => setContent(currentNotificationContent)}
-                          backTo="notification"
-                          className="mt-2"
-                        />
-                        <div className="min-w-0 flex-1 overflow-hidden">
-                          {ctx.renderTicketDetails({
-                            isInDrawer: true,
-                            consolidatedData: ticketData,
-                            currentUser,
-                            onClose,
-                            onSaved: handleTicketSaved,
-                          })}
-                        </div>
+                      <div className="h-full">
+                        <DrawerBack>
+                          <BackNav
+                            id="back-to-notification-from-ticket"
+                            onBack={() => setContent(currentNotificationContent)}
+                            backTo="notification"
+                          />
+                        </DrawerBack>
+                        {ctx.renderTicketDetails({
+                          isInDrawer: true,
+                          consolidatedData: ticketData,
+                          currentUser,
+                          onClose,
+                          onSaved: handleTicketSaved,
+                        })}
                       </div>
                     );
                   } catch (error) {
@@ -695,42 +690,41 @@ export function ActivityDetailViewerDrawer({
                     const users = await getAllUsersBasic();
 
                     setContent(
-                      <div className="h-full flex gap-block">
-                        <BackNav
-                          id="back-to-notification-from-task"
-                          onBack={() => setContent(currentNotificationContent)}
-                          backTo="notification"
-                          className="mt-2"
-                        />
-                        <div className="min-w-0 flex-1 overflow-hidden">
-                          {ctx.renderTaskEdit({
-                            inDrawer: true,
-                            users: users || [],
-                            phase: {
-                              phase_id: taskData.phase_id,
-                              project_id: taskData.project_id || '',
-                              phase_name: taskData.phase_name || '',
-                              description: null,
-                              start_date: null,
-                              end_date: null,
-                              status: taskData.status_id || '',
-                              order_number: 0,
-                              created_at: new Date(),
-                              updated_at: new Date(),
-                              wbs_code: taskData.wbs_code,
-                              tenant: tenant || ''
-                            },
-                            task: {
-                              ...taskData,
-                              tenant: tenant || ''
-                            },
-                            onClose,
-                            onTaskUpdated: async () => {
-                              invalidateCache(ActivityType.PROJECT_TASK);
-                              onActionComplete?.();
-                            },
-                          })}
-                        </div>
+                      <div className="h-full">
+                        <DrawerBack>
+                          <BackNav
+                            id="back-to-notification-from-task"
+                            onBack={() => setContent(currentNotificationContent)}
+                            backTo="notification"
+                          />
+                        </DrawerBack>
+                        {ctx.renderTaskEdit({
+                          inDrawer: true,
+                          users: users || [],
+                          phase: {
+                            phase_id: taskData.phase_id,
+                            project_id: taskData.project_id || '',
+                            phase_name: taskData.phase_name || '',
+                            description: null,
+                            start_date: null,
+                            end_date: null,
+                            status: taskData.status_id || '',
+                            order_number: 0,
+                            created_at: new Date(),
+                            updated_at: new Date(),
+                            wbs_code: taskData.wbs_code,
+                            tenant: tenant || ''
+                          },
+                          task: {
+                            ...taskData,
+                            tenant: tenant || ''
+                          },
+                          onClose,
+                          onTaskUpdated: async () => {
+                            invalidateCache(ActivityType.PROJECT_TASK);
+                            onActionComplete?.();
+                          },
+                        })}
                       </div>
                     );
                   } catch (error) {

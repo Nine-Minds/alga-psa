@@ -44,7 +44,7 @@ export default async function ContactActivityPage({ params }: { params: Promise<
   return (
       <RecordPage>
         <RecordHeading
-          back={<BackNav href={`/msp/contacts/${contact.contact_name_id}`} backTo="previous" />}
+          back={<BackNav href={`/msp/contacts/${contact.contact_name_id}`} backTo="contact" />}
           title={t('pages.titles.activityFeedFor', { defaultValue: 'Activity feed for {{name}}', name: contact.full_name })}
           crumb={contact.full_name}
         />

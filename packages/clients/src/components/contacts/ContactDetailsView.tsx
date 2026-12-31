@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { IContact } from '@alga-psa/types';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { QuickAddInteraction } from '../interactions/QuickAddInteraction';
-import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
 import { Pen, Pencil, Plus, ExternalLink } from 'lucide-react';
@@ -115,7 +114,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
   } | null>(null);
   const [filterState, setFilterState] = useState<'all' | 'active' | 'inactive'>('all');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
-  const { openDrawer, goBack } = useDrawer();
+  const { openDrawer } = useDrawer();
   const clientDrawer = useClientDrawer();
   // Name and phone default country of the contact's current client, loaded by id. The result is
   // keyed by client id, so a slow response for a previous client can never label the new one.
@@ -434,20 +433,13 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
           </Alert>
         )}
         <DrawerHeader
-          back={(
-            <>
-              {(!quickView || isInDrawer) && (
-                <BackNav id={`${id}-back-button`} onBack={goBack} backTo="previous" />
-              )}
-              {userId && (
-                <ContactAvatar
-                  contactId={contact.contact_name_id}
-                  contactName={contact.full_name}
-                  avatarUrl={avatarUrl}
-                  size="sm"
-                />
-              )}
-            </>
+          media={userId && (
+            <ContactAvatar
+              contactId={contact.contact_name_id}
+              contactName={contact.full_name}
+              avatarUrl={avatarUrl}
+              size="sm"
+            />
           )}
           title={contact.full_name}
           badges={contact.contact_kind === 'shared_mailbox' && <Badge variant="default-muted">{t('contactsPage.sharedMailbox')}</Badge>}

@@ -1573,7 +1573,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
       {!createMode && !hideActions && (
         <RecordHeading
           id="asset-form-header"
-          back={<BackNav id="asset-form-back" href={`/msp/assets/${asset.asset_id}`} backTo="previous" />}
+          back={<BackNav id="asset-form-back" href={`/msp/assets/${asset.asset_id}`} backTo="asset" />}
           title={asset.name}
           subtitle={t('assetForm.heading', { defaultValue: 'Edit asset' })}
         />
