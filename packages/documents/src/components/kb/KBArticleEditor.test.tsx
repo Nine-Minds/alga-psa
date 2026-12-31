@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'react-hot-toast';
 import KBArticleEditor from './KBArticleEditor';
@@ -90,6 +90,25 @@ const editorMocks = vi.hoisted(() => ({
   mounts: 0,
   fallbackJson: { type: 'doc', content: [{ type: 'paragraph' }] } as Record<string, unknown>,
   collabJson: { type: 'doc', content: [] } as Record<string, unknown>,
+  // What the real DocumentEditorController reports: the user edited the body in
+  // this editor, and the body loaded without a parse/load failure.
+  fallbackDirty: false,
+  fallbackLoadedCleanly: true,
+  // Lets a test drive the collab connection status after mount.
+  emitCollabStatus: null as null | ((status: string) => void),
+}));
+
+vi.mock('@alga-psa/ui/components/AsyncClientPicker', () => ({
+  AsyncClientPicker: ({ selectedClientIds, onSelectedClientIdsChange }: any) => (
+    <div data-testid="client-picker">
+      <span data-testid="client-picker-value">{selectedClientIds.join(',')}</span>
+      {['c1', 'c2'].map((id) => (
+        <button key={id} id={`pick-${id}`} onClick={() => onSelectedClientIdsChange([id])}>
+          {id}
+        </button>
+      ))}
+    </div>
+  ),
 }));
 
 vi.mock('../DocumentEditor', async () => {
@@ -104,6 +123,8 @@ vi.mock('../DocumentEditor', async () => {
         editorMocks.mounts += 1;
         if (controllerRef) {
           controllerRef.current = {
+            hasUnsavedChanges: () => editorMocks.fallbackDirty,
+            loadedCleanly: () => editorMocks.fallbackLoadedCleanly,
             save: async () => {
               const result: any = await updateBlockContent(documentId, {
                 block_data: JSON.stringify(editorMocks.fallbackJson),
@@ -134,6 +155,7 @@ vi.mock('../CollaborativeEditor', async () => {
       React.useEffect(() => {
         editorMocks.mounts += 1;
         if (editorRef) editorRef.current = { getJSON: () => editorMocks.collabJson };
+        editorMocks.emitCollabStatus = (status) => onConnectionStatusChange?.(status);
         onConnectionStatusChange?.('connected');
       }, []);
       return <div data-testid="collab-editor">Collab Editor</div>;
@@ -330,6 +352,9 @@ describe('KBArticleEditor', () => {
       vi.mocked(toast.success).mockClear();
       vi.mocked(toast.error).mockClear();
       editorMocks.mounts = 0;
+      editorMocks.fallbackDirty = false;
+      editorMocks.fallbackLoadedCleanly = true;
+      editorMocks.emitCollabStatus = null;
     });
 
     it('collab: flushes content then metadata, without remounting the editor or reloading', async () => {
@@ -400,6 +425,7 @@ describe('KBArticleEditor', () => {
       const { updateBlockContent } = await import('../../actions/documentBlockContentActions');
       const { syncCollabSnapshot } = await import('../../actions/collaborativeEditingActions');
 
+      editorMocks.fallbackDirty = true;
       render(<KBArticleEditor {...fallbackProps} />);
       const editorEl = await screen.findByTestId('document-editor');
       expect(document.getElementById('save-document-button')).toBeNull();
@@ -426,6 +452,7 @@ describe('KBArticleEditor', () => {
       const { updateBlockContent } = await import('../../actions/documentBlockContentActions');
       vi.mocked(updateBlockContent).mockResolvedValue({ actionError: 'bad' } as any);
 
+      editorMocks.fallbackDirty = true;
       render(<KBArticleEditor {...fallbackProps} />);
       await screen.findByTestId('document-editor');
       fireEvent.click(document.getElementById('kb-editor-save-bottom')!);
@@ -434,6 +461,109 @@ describe('KBArticleEditor', () => {
         expect(toast.error).toHaveBeenCalledWith('Failed to save article content')
       );
       expect(updateArticle).not.toHaveBeenCalled();
+    });
+
+    it('fallback: a metadata-only Save after a body parse failure never writes content', async () => {
+      const { updateArticle } = await import('../../actions/kbArticleActions');
+      const { updateBlockContent } = await import('../../actions/documentBlockContentActions');
+      editorMocks.fallbackLoadedCleanly = false;
+
+      render(<KBArticleEditor {...fallbackProps} />);
+      await screen.findByTestId('document-editor');
+      fireEvent.change(screen.getByDisplayValue('Test Article'), { target: { value: 'Renamed' } });
+      fireEvent.click(document.getElementById('kb-editor-save')!);
+
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Article saved'));
+      expect(updateBlockContent).not.toHaveBeenCalled();
+      expect(updateArticle).toHaveBeenCalledWith('article-1', { title: 'Renamed' });
+    });
+
+    it('fallback: an edit made over a body that failed to parse is still not written', async () => {
+      const { updateBlockContent } = await import('../../actions/documentBlockContentActions');
+      editorMocks.fallbackLoadedCleanly = false;
+      editorMocks.fallbackDirty = true;
+
+      render(<KBArticleEditor {...fallbackProps} />);
+      await screen.findByTestId('document-editor');
+      fireEvent.click(document.getElementById('kb-editor-save')!);
+
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Article saved'));
+      expect(updateBlockContent).not.toHaveBeenCalled();
+    });
+
+    it('fallback after a collab disconnect: a metadata-only Save leaves the stored body unchanged', async () => {
+      const { updateArticle } = await import('../../actions/kbArticleActions');
+      const { updateBlockContent } = await import('../../actions/documentBlockContentActions');
+      const { syncCollabSnapshot } = await import('../../actions/collaborativeEditingActions');
+
+      render(<KBArticleEditor {...collabProps} />);
+      await screen.findByTestId('collab-editor');
+      act(() => editorMocks.emitCollabStatus!('disconnected'));
+      await screen.findByTestId('document-editor');
+
+      fireEvent.change(screen.getByDisplayValue('test-article'), { target: { value: 'new-slug' } });
+      fireEvent.click(document.getElementById('kb-editor-save')!);
+
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Article saved'));
+      expect(updateBlockContent).not.toHaveBeenCalled();
+      expect(syncCollabSnapshot).not.toHaveBeenCalled();
+      expect(updateArticle).toHaveBeenCalledWith('article-1', { slug: 'new-slug' });
+    });
+
+    it('a failed content write keeps the editor and edits, shows the content error, and skips updateArticle', async () => {
+      const { updateArticle } = await import('../../actions/kbArticleActions');
+      const { updateBlockContent } = await import('../../actions/documentBlockContentActions');
+      vi.mocked(updateBlockContent).mockResolvedValue({ actionError: 'bad' } as any);
+      editorMocks.fallbackDirty = true;
+
+      render(<KBArticleEditor {...fallbackProps} />);
+      const editorEl = await screen.findByTestId('document-editor');
+      fireEvent.change(screen.getByDisplayValue('Test Article'), { target: { value: 'Unsaved title' } });
+      fireEvent.click(document.getElementById('kb-editor-save')!);
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith('Failed to save article content')
+      );
+      expect(updateArticle).not.toHaveBeenCalled();
+      expect(screen.getByTestId('document-editor')).toBe(editorEl);
+      expect(screen.getByDisplayValue('Unsaved title')).toBeInTheDocument();
+    });
+
+    it('keeps the saved client restriction in state so a later change back is still sent', async () => {
+      const { getArticle, updateArticle } = await import('../../actions/kbArticleActions');
+      vi.mocked(getArticle).mockResolvedValue({
+        ...mockArticle,
+        audience: 'client',
+        client_scope: 'restricted',
+        client_ids: ['c1'],
+      } as any);
+      // The real action returns the bare kb_articles row: no client_ids.
+      vi.mocked(updateArticle).mockImplementation(async (_id: string, updates: any) => ({
+        ...mockArticle,
+        audience: 'client',
+        client_scope: updates.clientScope ?? 'restricted',
+      }) as any);
+
+      render(<KBArticleEditor {...collabProps} />);
+      await screen.findByTestId('client-picker');
+
+      fireEvent.click(document.getElementById('pick-c2')!);
+      fireEvent.click(document.getElementById('kb-editor-save')!);
+      await waitFor(() => expect(updateArticle).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(updateArticle).mock.calls[0]).toEqual([
+        'article-1',
+        { clientScope: 'restricted', clientIds: ['c2'] },
+      ]);
+      await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+
+      fireEvent.click(document.getElementById('pick-c1')!);
+      fireEvent.click(document.getElementById('kb-editor-save')!);
+      await waitFor(() => expect(updateArticle).toHaveBeenCalledTimes(2));
+      expect(vi.mocked(updateArticle).mock.calls[1]).toEqual([
+        'article-1',
+        { clientScope: 'restricted', clientIds: ['c1'] },
+      ]);
+      vi.mocked(getArticle).mockResolvedValue(mockArticle as any);
     });
 
     it.each([

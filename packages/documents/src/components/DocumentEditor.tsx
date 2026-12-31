@@ -52,6 +52,16 @@ export interface DocumentEditorController {
    * rejects and leaves it set.
    */
   save: () => Promise<void>;
+  /**
+   * True when the user has edited the body since it was loaded or last saved.
+   * Read at call time, so it reflects edits made while a save was in flight.
+   */
+  hasUnsavedChanges: () => boolean;
+  /**
+   * False when the initial content failed to load or parse. The editor then
+   * shows an empty/partial body that must not be written over the stored one.
+   */
+  loadedCleanly: () => boolean;
 }
 
 class DocumentContentSaveError extends Error {}
@@ -97,6 +107,9 @@ export function DocumentEditor({
   // Bumped on every tracked edit, so a save only clears the unsaved state when
   // nothing changed between taking the snapshot and the server confirming it.
   const editRevisionRef = useRef(0);
+  // Synchronous mirrors of hasUnsavedChanges / load outcome for the controller.
+  const hasUnsavedChangesRef = useRef(false);
+  const loadFailedRef = useRef(false);
 
   // Register unsaved changes for navigation protection
   useRegisterUnsavedChanges(`document-editor-${documentId}`, hasUnsavedChanges);
@@ -199,6 +212,7 @@ export function DocumentEditor({
       // Only track changes after initial content has been loaded
       if (contentLoadedRef.current) {
         editRevisionRef.current += 1;
+        hasUnsavedChangesRef.current = true;
         setHasUnsavedChanges(true);
         onUnsavedChangesChange?.(true);
         if (editor) {
@@ -214,6 +228,8 @@ export function DocumentEditor({
     const loadContent = async () => {
       try {
         contentLoadedRef.current = false;
+        loadFailedRef.current = false;
+        hasUnsavedChangesRef.current = false;
         setHasUnsavedChanges(false);
         setIsLoading(true);
 
@@ -224,6 +240,7 @@ export function DocumentEditor({
         } else {
           const content = await getBlockContent(documentId);
           if (isDocumentActionError(content)) {
+            loadFailedRef.current = true;
             setError(getErrorMessage(content));
             blockData = null;
           } else {
@@ -248,11 +265,13 @@ export function DocumentEditor({
             }
           } catch (parseError) {
             console.error('Error parsing content:', parseError);
+            loadFailedRef.current = true;
             setError(t('messages.parseContentFailed', { defaultValue: 'Failed to parse document content' }));
           }
         }
       } catch (err) {
         console.error('Failed to load document content:', err);
+        loadFailedRef.current = true;
         setError(t('messages.loadContentFailed', { defaultValue: 'Failed to load document content' }));
       } finally {
         setIsLoading(false);
@@ -283,6 +302,7 @@ export function DocumentEditor({
       throw new DocumentContentSaveError(getErrorMessage(result));
     }
     if (editRevisionRef.current === revision) {
+      hasUnsavedChangesRef.current = false;
       setHasUnsavedChanges(false);
       onUnsavedChangesChangeRef.current?.(false);
     }
@@ -309,7 +329,11 @@ export function DocumentEditor({
 
   useEffect(() => {
     if (!controllerRef) return;
-    controllerRef.current = { save: persistContent };
+    controllerRef.current = {
+      save: persistContent,
+      hasUnsavedChanges: () => hasUnsavedChangesRef.current,
+      loadedCleanly: () => !loadFailedRef.current,
+    };
     return () => {
       controllerRef.current = null;
     };

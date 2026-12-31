@@ -125,4 +125,45 @@ describe('DocumentEditorController.save', () => {
 
     expect(lastRegistered()).toEqual(['document-editor-doc-1', true]);
   });
+
+  it('reports unsaved changes only after an edit, and clears them after a successful save', async () => {
+    const { updateBlockContent } = await import('../actions/documentBlockContentActions');
+    vi.mocked(updateBlockContent).mockResolvedValue({ success: true } as any);
+    const { controllerRef } = mount();
+    await act(async () => undefined);
+
+    expect(controllerRef.current!.hasUnsavedChanges()).toBe(false);
+    edit();
+    expect(controllerRef.current!.hasUnsavedChanges()).toBe(true);
+    await act(() => controllerRef.current!.save());
+    expect(controllerRef.current!.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('keeps reporting unsaved changes after a failed save', async () => {
+    const { updateBlockContent } = await import('../actions/documentBlockContentActions');
+    vi.mocked(updateBlockContent).mockResolvedValue({ actionError: 'Permission denied' } as any);
+    const { controllerRef } = mount();
+    await act(async () => undefined);
+
+    edit();
+    await act(async () => {
+      await expect(controllerRef.current!.save()).rejects.toThrow();
+    });
+    expect(controllerRef.current!.hasUnsavedChanges()).toBe(true);
+  });
+
+  it('reports loadedCleanly true for a clean load and false when the content cannot be loaded', async () => {
+    const { getBlockContent } = await import('../actions/documentBlockContentActions');
+    const clean = mount();
+    await act(async () => undefined);
+    expect(clean.controllerRef.current!.loadedCleanly()).toBe(true);
+
+    vi.mocked(getBlockContent).mockResolvedValue({ actionError: 'nope' } as any);
+    const controllerRef = { current: null as DocumentEditorController | null };
+    render(
+      <DocumentEditor documentId="doc-2" userId="user-1" controllerRef={controllerRef} hideSaveButton />
+    );
+    await act(async () => undefined);
+    expect(controllerRef.current!.loadedCleanly()).toBe(false);
+  });
 });

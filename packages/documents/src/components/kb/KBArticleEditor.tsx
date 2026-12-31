@@ -245,7 +245,13 @@ export default function KBArticleEditor({
       if (!controller) {
         throw new Error('Editor is not ready');
       }
-      await controller.save();
+      // Write the body only when it is safe: the user edited it in this editor
+      // and it loaded cleanly. Otherwise a metadata-only Save would overwrite
+      // the stored body with an empty one (failed parse) or the stale page-load
+      // copy (collab disconnected into fallback).
+      if (controller.hasUnsavedChanges() && controller.loadedCleanly()) {
+        await controller.save();
+      }
       return;
     }
 
