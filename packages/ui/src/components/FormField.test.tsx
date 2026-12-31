@@ -82,6 +82,7 @@ describe('FormField around each shared control', () => {
     expect(container.querySelectorAll('[data-required-mark]')).toHaveLength(1);
     expect(container.querySelectorAll('[data-field-error]')).toHaveLength(1);
     expect(container.querySelector('[class*="mb-field"]')).toBeNull();
+    expect(container.querySelector('[class*="max-w-4xl"]')).toBeNull();
     // Named by itself, so not as a group.
     expect(screen.queryByRole('group')).toBeNull();
 
