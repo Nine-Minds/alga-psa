@@ -74,7 +74,8 @@ describe('merge dialog assets section', () => {
     expect(text).toMatch(/preview\?\.assets\.byRmmOrganization/);
 
     expect(text).toContain('id="merge-billing-strategy"');
-    expect(text).toMatch(/id=\{`merge-billing-strategy-\$\{value\}`\}/);
+    // The shared group names each option `merge-billing-strategy-<value>`.
+    expect(text).toMatch(/<RadioGroup\s+name="merge-billing-strategy"/);
     expect(text).toContain("t('mergeClients.billingStrategyHelp'");
     // F099: source_profile is the default, i.e. today's behaviour.
     expect(text).toMatch(/useState<'source_profile' \| 'target_default'>\('source_profile'\)/);

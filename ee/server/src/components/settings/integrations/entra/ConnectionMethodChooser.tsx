@@ -7,6 +7,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Radio } from '@alga-psa/ui/components/RadioGroup';
 import { MarkList, type MarkListItem } from './MarkList';
 
 export type EntraConnectionMethod = 'direct' | 'cipp';
@@ -146,16 +147,14 @@ export function ConnectionMethodChooser({
               ].join(' ')}
             >
               <span className="flex items-start gap-3">
-                <input
+                <Radio
                   id={inputId}
-                  type="radio"
                   name="entra-connection-method"
                   value={option.method}
                   checked={selected}
                   disabled={busy}
                   onChange={() => onChange(option.method)}
-                  className="mt-1 h-4 w-4 flex-shrink-0"
-                  style={{ accentColor: 'rgb(var(--color-primary-500))' }}
+                  className="mt-1"
                 />
                 <span className="min-w-0">
                   <span className="flex flex-wrap items-center gap-2">

@@ -28,6 +28,7 @@ import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerAc
 import { lookupClientsByIds, useClientNames } from '@alga-psa/ui/hooks/useClientNames';
 import type { PickerClientOption } from '@alga-psa/ui/components/AsyncClientPicker';
 import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
+import { Switch } from '@alga-psa/ui/components/Switch';
 import { getAllContacts } from '@alga-psa/clients/actions';
 import { RmmOrganizationMapping } from '../../../../interfaces/rmm.interfaces';
 import type { IContact, ColumnDefinition } from '@alga-psa/types';
@@ -400,15 +401,16 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
       render: (_v, mapping) => {
         const isSaving = savingMappingId === mapping.mapping_id;
         return (
-          <input
-            type="checkbox"
-            className="h-4 w-4 rounded border-gray-300"
-            checked={mapping.auto_sync_assets}
-            onChange={(e) =>
-              handleAutoSyncChange(mapping.mapping_id, e.target.checked)
-            }
-            disabled={isSaving}
-          />
+          <div className="flex justify-center">
+            <Switch
+              id={`ninjaone-auto-sync-${mapping.mapping_id}`}
+              size="sm"
+              aria-label={t('integrations.rmm.ninjaone.columns.autoSync', { defaultValue: 'Auto-sync' })}
+              checked={mapping.auto_sync_assets}
+              onCheckedChange={(checked) => handleAutoSyncChange(mapping.mapping_id, checked)}
+              disabled={isSaving}
+            />
+          </div>
         );
       },
     },

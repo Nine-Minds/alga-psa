@@ -9,6 +9,7 @@ import { AsyncSearchableSelect } from '@alga-psa/ui/components/AsyncSearchableSe
 import { SettingsPart, SettingsRow, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Code } from '@alga-psa/ui/components/Code';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import {
   getEntraConfirmedMappings,
   runEntraPreflight,
@@ -270,7 +271,7 @@ export function FieldSyncRules({
           <div className="space-y-2">
             {(['memberUsersOnly', 'licensedUsersOnly', 'deactivateExcludedContacts', 'importSharedMailboxes'] as const).map(key => (
               <label key={key} className="flex items-center gap-2 text-sm">
-                <input id={`entra-user-filter-${key}`} type="checkbox" checked={userFilter[key]} disabled={filterSaving} onChange={event => setUserFilter(current => ({ ...current, [key]: event.target.checked }))} />
+                <Checkbox id={`entra-user-filter-${key}`} checked={userFilter[key]} disabled={filterSaving} onChange={event => setUserFilter(current => ({ ...current, [key]: event.target.checked }))} />
                 {t(`integrations.entra.userImportFilter.${key}`, { defaultValue: key === 'memberUsersOnly' ? 'Members only' : key === 'licensedUsersOnly' ? 'Licensed users only' : 'Deactivate excluded contacts' })}
               </label>
             ))}

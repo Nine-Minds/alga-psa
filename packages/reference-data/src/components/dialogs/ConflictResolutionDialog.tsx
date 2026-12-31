@@ -6,6 +6,7 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
+import { Radio } from '@alga-psa/ui/components/RadioGroup';
 import type { ImportConflict } from '@alga-psa/reference-data/actions';
 import { AlertCircle } from 'lucide-react';
 
@@ -143,13 +144,12 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
                     
                     <div className="space-y-field">
                       <label className="flex items-center space-x-toolbar cursor-pointer">
-                        <input
-                          type="radio"
+                        <Radio
+                          id={`conflict-${itemId}-skip`}
                           name={`conflict-${itemId}`}
                           value="skip"
                           checked={resolution.action === 'skip'}
                           onChange={() => handleActionChange(index, 'skip')}
-                          className="w-4 h-4"
                         />
                         <span className="font-normal">{t('importConflicts.skip', 'Skip this item')}</span>
                       </label>
@@ -157,13 +157,12 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
                       {conflict.conflictType === 'name' && (
                         <div className="space-y-2">
                           <label className="flex items-center space-x-toolbar cursor-pointer">
-                            <input
-                              type="radio"
+                            <Radio
+                              id={`conflict-${itemId}-rename`}
                               name={`conflict-${itemId}`}
                               value="rename"
                               checked={resolution.action === 'rename'}
                               onChange={() => handleActionChange(index, 'rename')}
-                              className="w-4 h-4"
                             />
                             <span className="font-normal">{t('importConflicts.rename', 'Import with a different name')}</span>
                           </label>
@@ -183,13 +182,12 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
                       {conflict.conflictType === 'order' && (
                         <div className="space-y-2">
                           <label className="flex items-center space-x-toolbar cursor-pointer">
-                            <input
-                              type="radio"
+                            <Radio
+                              id={`conflict-${itemId}-reorder`}
                               name={`conflict-${itemId}`}
                               value="reorder"
                               checked={resolution.action === 'reorder'}
                               onChange={() => handleActionChange(index, 'reorder')}
-                              className="w-4 h-4"
                             />
                             <span className="font-normal">{t('importConflicts.reorder', 'Import with a different order')}</span>
                           </label>

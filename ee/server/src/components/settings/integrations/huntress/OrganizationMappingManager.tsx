@@ -19,6 +19,7 @@ import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerAc
 import { lookupClientsByIds, useClientNames } from '@alga-psa/ui/hooks/useClientNames';
 import type { PickerClientOption } from '@alga-psa/ui/components/AsyncClientPicker';
 import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
+import { Switch } from '@alga-psa/ui/components/Switch';
 import type { IContact, ColumnDefinition } from '@alga-psa/types';
 import { RefreshCw } from 'lucide-react';
 import {
@@ -273,11 +274,12 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
       keep: 2,
       sortable: false,
       render: (_v, mapping) => (
-        <input
+        <Switch
           id={`huntress-auto-create-${mapping.mapping_id}`}
-          type="checkbox"
+          size="sm"
+          aria-label={t('integrations.rmm.huntress.columns.createTickets', { defaultValue: 'Create tickets' })}
           checked={mapping.auto_create_tickets !== false}
-          onChange={(e) => handleAutoCreateToggle(mapping.mapping_id, e.target.checked)}
+          onCheckedChange={(checked) => handleAutoCreateToggle(mapping.mapping_id, checked)}
         />
       ),
     },

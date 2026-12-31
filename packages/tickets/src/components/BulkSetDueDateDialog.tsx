@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dia
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Calendar } from '@alga-psa/ui/components/Calendar';
+import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import { useTranslation } from 'react-i18next';
 import TicketNotificationSuppressionControl, {
   type TicketNotificationSuppressionValue,
@@ -85,28 +86,19 @@ export default function BulkSetDueDateDialog({
         <div className="mb-block text-sm text-gray-600">
           {t('bulk.dueDate.message', 'Set or clear the due date on {{count}} selected ticket(s).', { count: ticketCount })}
         </div>
-        <div className="mb-head flex items-center gap-toolbar">
-          <label className="inline-flex items-center gap-toolbar text-sm">
-            <input
-              type="radio"
-              name={`${idPrefix}-mode`}
-              checked={mode === 'set'}
-              onChange={() => setMode('set')}
-              disabled={isSubmitting}
-            />
-            {t('bulk.dueDate.modeSet', 'Set to')}
-          </label>
-          <label className="inline-flex items-center gap-toolbar text-sm">
-            <input
-              type="radio"
-              name={`${idPrefix}-mode`}
-              checked={mode === 'clear'}
-              onChange={() => setMode('clear')}
-              disabled={isSubmitting}
-            />
-            {t('bulk.dueDate.modeClear', 'Clear due date')}
-          </label>
-        </div>
+        <RadioGroup
+          id={`${idPrefix}-mode`}
+          name={`${idPrefix}-mode`}
+          orientation="horizontal"
+          className="mb-head"
+          value={mode}
+          onChange={(next) => setMode(next as typeof mode)}
+          disabled={isSubmitting}
+          options={[
+            { value: 'set', label: t('bulk.dueDate.modeSet', 'Set to') },
+            { value: 'clear', label: t('bulk.dueDate.modeClear', 'Clear due date') },
+          ]}
+        />
         {mode === 'set' && (
           <div className="mb-head flex justify-center">
             <Calendar

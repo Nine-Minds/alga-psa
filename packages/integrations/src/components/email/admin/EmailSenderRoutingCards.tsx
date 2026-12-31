@@ -10,6 +10,7 @@ import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Dialog, DialogContent, DialogDescription } from '@alga-psa/ui/components/Dialog';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { isSenderActionFailure, type OutboundMailClass } from '@alga-psa/types';
 import {
   clearEmailSenderRoute,
@@ -272,7 +273,7 @@ function RouteRow({ id, title, routeType, routeKey, route, value, options, sende
     <div className="text-sm font-medium @[640px]:flex @[640px]:min-h-control @[640px]:items-center">{label}</div>
     <SettingsField label={t('email.senderIdentities.routing.sender', 'Sender')} htmlFor={`${id}-sender`}><CustomSelect id={`${id}-sender`} value={senderId} onValueChange={setSenderId} options={options} /></SettingsField>
     <SettingsField label={t('email.senderIdentities.routing.displayName', 'Display name')} htmlFor={`${id}-display-name`}><Input id={`${id}-display-name`} value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></SettingsField>
-    {transport === 'smtp' && senderId !== '__default__' && senders.find(sender => sender.sender_id === senderId)?.verification_status !== 'verified' && <label className="flex gap-toolbar text-xs text-muted-foreground @[640px]:col-span-3"><input type="checkbox" checked={confirmUnverifiedSmtpSender} onChange={event => setConfirmUnverifiedSmtpSender(event.target.checked)} />{t('email.senderIdentities.routing.confirmSmtp', 'I confirm the SMTP relay accepts this sender address.')}</label>}
+    {transport === 'smtp' && senderId !== '__default__' && senders.find(sender => sender.sender_id === senderId)?.verification_status !== 'verified' && <label className="flex gap-toolbar text-xs text-muted-foreground @[640px]:col-span-3"><Checkbox id={`${id}-confirm-smtp-sender`} checked={confirmUnverifiedSmtpSender} onChange={event => setConfirmUnverifiedSmtpSender(event.target.checked)} />{t('email.senderIdentities.routing.confirmSmtp', 'I confirm the SMTP relay accepts this sender address.')}</label>}
     <Button id={`${id}-save`} variant="outline" disabled={busy || (transport === 'smtp' && senderId !== '__default__' && senders.find(sender => sender.sender_id === senderId)?.verification_status !== 'verified' && !confirmUnverifiedSmtpSender)} onClick={() => onSave(senderId, displayName, confirmUnverifiedSmtpSender)}>{t('common:actions.save', 'Save')}</Button>
     {routeKey === 'ticket' && <p className="text-xs text-muted-foreground @[640px]:col-span-4">{t('email.senderIdentities.routing.inboundReplyWarning', 'Inbound replies still go to the configured inbound mailbox; changing this From address does not change reply routing.')}</p>}
   </div>;

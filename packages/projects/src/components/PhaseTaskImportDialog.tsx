@@ -54,6 +54,7 @@ import {
 import type { IProjectStatusMapping } from '@alga-psa/types';
 import { useTranslation } from 'react-i18next';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
+import { Radio } from '@alga-psa/ui/components/RadioGroup';
 
 interface PhaseTaskImportDialogProps {
   isOpen: boolean;
@@ -1392,12 +1393,11 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                     <div className="space-y-2">
                       <div>
                         <label className="flex items-center gap-toolbar cursor-pointer">
-                          <input
-                            type="radio"
+                          <Radio
+                            id={`agent-${agentInfo.agentName}-skip`}
                             name={`agent-${agentInfo.agentName}`}
                             checked={resolution?.action === 'skip'}
                             onChange={() => handleAgentResolutionChange(agentInfo.agentName, 'skip')}
-                            className="text-primary-500"
                           />
                           <span className="text-sm">
                             {importT('skipAgent', 'Skip this agent')}
@@ -1414,15 +1414,14 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
 
                       <div className="flex items-center gap-toolbar">
                         <label className="flex items-center gap-toolbar cursor-pointer">
-                          <input
-                            type="radio"
+                          <Radio
+                            id={`agent-${agentInfo.agentName}-map_to_existing`}
                             name={`agent-${agentInfo.agentName}`}
                             checked={resolution?.action === 'map_to_existing'}
                             onChange={() => {
                               const firstUser = referenceData?.users[0]?.user_id;
                               handleAgentResolutionChange(agentInfo.agentName, 'map_to_existing', firstUser);
                             }}
-                            className="text-primary-500"
                           />
                           <span className="text-sm">{importT('mapToExistingUser', 'Map to existing user:')}</span>
                         </label>
@@ -1506,12 +1505,11 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
 
                     <div className="space-y-field">
                       <label className="flex items-center gap-toolbar cursor-pointer">
-                        <input
-                          type="radio"
+                        <Radio
+                          id={`${radioName}-create`}
                           name={radioName}
                           checked={resolution?.action === 'create'}
                           onChange={() => handleStatusResolutionChange(statusInfo.phaseName, statusInfo.statusName, 'create')}
-                          className="text-primary-500"
                         />
                         <span className="text-sm">
                           {importT('createNewStatus', 'Create new status column "{{statusName}}"', { statusName: statusInfo.statusName })}
@@ -1519,12 +1517,11 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                       </label>
 
                       <label className="flex items-center gap-toolbar cursor-pointer">
-                        <input
-                          type="radio"
+                        <Radio
+                          id={`${radioName}-use_default`}
                           name={radioName}
                           checked={resolution?.action === 'use_default'}
                           onChange={() => handleStatusResolutionChange(statusInfo.phaseName, statusInfo.statusName, 'use_default')}
-                          className="text-primary-500"
                         />
                         <span className="text-sm">
                           {importT('noStatusSpecified', 'Use "No Status Specified" column (will be created if needed)')}
@@ -1533,15 +1530,14 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
 
                       <div className="flex items-center gap-toolbar">
                         <label className="flex items-center gap-toolbar cursor-pointer">
-                          <input
-                            type="radio"
+                          <Radio
+                            id={`${radioName}-map_to_existing`}
                             name={radioName}
                             checked={resolution?.action === 'map_to_existing'}
                             onChange={() => {
                               const firstStatus = mapOptions[0]?.project_status_mapping_id;
                               handleStatusResolutionChange(statusInfo.phaseName, statusInfo.statusName, 'map_to_existing', firstStatus);
                             }}
-                            className="text-primary-500"
                           />
                           <span className="text-sm">{importT('mapToExistingStatus', 'Map to existing:')}</span>
                         </label>
@@ -1585,12 +1581,11 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
           <Alert variant="warning" className="mt-block">
             <AlertDescription>
               <label className="flex items-start gap-toolbar cursor-pointer">
-                <input
+                <Checkbox
                   id="phase-task-import-repeat-confirm"
-                  type="checkbox"
                   checked={repeatConfirmed}
                   onChange={(e) => setRepeatConfirmed(e.target.checked)}
-                  className="mt-1 text-primary-500"
+                  className="mt-0.5"
                 />
                 <div>
                   <span className="font-medium">
@@ -1608,12 +1603,11 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
           <Alert variant="warning" className="mt-block">
             <AlertDescription>
               <label className="flex items-start gap-toolbar cursor-pointer">
-                <input
+                <Checkbox
                   id="phase-task-import-large-confirm"
-                  type="checkbox"
                   checked={importConfirmed}
                   onChange={(e) => setImportConfirmed(e.target.checked)}
-                  className="mt-1 text-primary-500"
+                  className="mt-0.5"
                 />
                 <div>
                   <span className="font-medium">

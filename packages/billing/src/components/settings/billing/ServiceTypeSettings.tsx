@@ -41,6 +41,7 @@ import {
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ListPage, ListPageActions } from '@alga-psa/ui/components/ListToolbar';
 import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
+import { Radio } from '@alga-psa/ui/components/RadioGroup';
 
 // Type for the data returned by getServiceTypesForSelection
 type ServiceTypeSelectionItem = {
@@ -704,8 +705,8 @@ const ServiceTypeSettings: React.FC = () => {
                     
                     <div className="space-y-field">
                       <label className="flex items-center space-x-toolbar">
-                        <input
-                          type="radio"
+                        <Radio
+                          id={`conflict-${itemId}-skip`}
                           name={`conflict-${itemId}`}
                           checked={resolution.action === 'skip'}
                           onChange={() => setConflictResolutions({
@@ -718,8 +719,8 @@ const ServiceTypeSettings: React.FC = () => {
                       
                       {conflict.conflictType === 'name' && (
                         <label className="flex items-center space-x-toolbar">
-                          <input
-                            type="radio"
+                          <Radio
+                            id={`conflict-${itemId}-rename`}
                             name={`conflict-${itemId}`}
                             checked={resolution.action === 'rename'}
                             onChange={() => setConflictResolutions({
@@ -744,8 +745,8 @@ const ServiceTypeSettings: React.FC = () => {
                       
                       {conflict.conflictType === 'order' && (
                         <label className="flex items-center space-x-toolbar">
-                          <input
-                            type="radio"
+                          <Radio
+                            id={`conflict-${itemId}-reorder`}
                             name={`conflict-${itemId}`}
                             checked={resolution.action === 'reorder'}
                             onChange={() => setConflictResolutions({

@@ -18,6 +18,7 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { toCalendarDateString, toCalendarDisplayDate } from '@alga-psa/core';
 import {
   getEffectiveRecurringUnitPricing,
@@ -659,9 +660,8 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
 
       <div className="mt-field rounded-md border border-[rgb(var(--color-border-200))] p-tile">
         <label htmlFor={`recurring-mid-period-${configId}`} className="flex items-start gap-toolbar text-sm">
-          <input
+          <Checkbox
             id={`recurring-mid-period-${configId}`}
-            type="checkbox"
             className="mt-0.5"
             checked={midPeriod}
             disabled={disabled || saving || loading || isProtected || !!loadError}

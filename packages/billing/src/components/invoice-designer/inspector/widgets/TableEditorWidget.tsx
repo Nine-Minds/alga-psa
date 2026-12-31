@@ -8,6 +8,7 @@ import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Code } from '@alga-psa/ui/components/Code';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { exportWorkspaceToTemplateAst } from '../../ast/workspaceAst';
 import type { DesignerNode } from '../../state/designerStore';
 import { createEmptyDesignerTransformWorkspace, useInvoiceDesignerStore } from '../../state/designerStore';
@@ -598,10 +599,8 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
         </div>
         <div className="flex flex-wrap items-center gap-x-toolbar gap-y-1">
           <label className="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400 cursor-pointer">
-            <input
+            <Checkbox
               id="designer-table-border-outer"
-              type="checkbox"
-              className="rounded border-slate-300 dark:border-slate-600"
               checked={tableBorderConfig.outer}
               onChange={(event) => {
                 setNodeProp(node.id, 'metadata.tableBorderPreset', 'custom', false);
@@ -611,10 +610,8 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
             {t('invoiceDesigner.tableEditor.style.borderOuter', { defaultValue: 'Outer' })}
           </label>
           <label className="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400 cursor-pointer">
-            <input
+            <Checkbox
               id="designer-table-border-rows"
-              type="checkbox"
-              className="rounded border-slate-300 dark:border-slate-600"
               checked={tableBorderConfig.rowDividers}
               onChange={(event) => {
                 setNodeProp(node.id, 'metadata.tableBorderPreset', 'custom', false);
@@ -624,10 +621,8 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
             {t('invoiceDesigner.tableEditor.style.borderRows', { defaultValue: 'Rows' })}
           </label>
           <label className="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400 cursor-pointer">
-            <input
+            <Checkbox
               id="designer-table-border-columns"
-              type="checkbox"
-              className="rounded border-slate-300 dark:border-slate-600"
               checked={tableBorderConfig.columnDividers}
               onChange={(event) => {
                 setNodeProp(node.id, 'metadata.tableBorderPreset', 'custom', false);

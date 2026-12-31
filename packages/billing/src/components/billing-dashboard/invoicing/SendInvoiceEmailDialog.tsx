@@ -23,6 +23,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { useTranslation } from 'react-i18next';
 import { InvoiceEmailCopies } from './InvoiceEmailCopies';
 
@@ -445,12 +446,10 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
                   htmlFor="invoice-email-resend-checkbox"
                   className="flex items-center gap-toolbar text-sm font-medium cursor-pointer"
                 >
-                  <input
+                  <Checkbox
                     id="invoice-email-resend-checkbox"
-                    type="checkbox"
                     checked={isResend}
                     onChange={(event) => setIsResend(event.target.checked)}
-                    className="h-4 w-4 rounded border-[rgb(var(--color-border-300))] text-primary-600 focus:ring-primary-500"
                   />
                   <span>
                     {t('sendEmail.resend.label', {

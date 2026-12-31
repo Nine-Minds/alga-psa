@@ -35,6 +35,7 @@ import {
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useQuickAddClient } from '@alga-psa/ui/context';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 
 interface QuickAddAssetProps {
   clientId?: string;
@@ -972,7 +973,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
               <div className="mb-field flex items-center justify-between gap-toolbar">
                 <label className="block text-sm font-medium text-gray-700">{t('quickAddAsset.fields.assetTagRequired', { defaultValue: 'Asset tag *' })}</label>
                 <label className="flex items-center gap-toolbar text-xs text-[rgb(var(--color-text-600))]">
-                  <input id="quick-add-asset-auto-tag" type="checkbox" checked={automaticTag} onChange={(event) => setAutomaticTag(event.target.checked)} />
+                  <Checkbox id="quick-add-asset-auto-tag" checked={automaticTag} onChange={(event) => setAutomaticTag(event.target.checked)} />
                   {t('quickAddAsset.fields.autoAssetTag', { defaultValue: 'Assign automatically' })}
                 </label>
               </div>

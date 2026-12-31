@@ -36,6 +36,7 @@ import {
 import { getNodeMetadata } from '../utils/nodeProps';
 import { isPlainObject, readFieldValue, isFieldSetOnNode, isRuleVisible } from './fieldState';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { type InvoiceFieldCategory } from '../fields/fieldCatalog';
 import { designerLabelFallback, designerFieldTranslationKey } from '../fields/fieldTranslationKey';
 import { resolveDesignerDocumentKind } from '../utils/documentKind';
@@ -1044,10 +1045,8 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
       const checked = field.checkedValue ? value === field.checkedValue : Boolean(value);
       return (
         <label key={field.id} className="flex items-center gap-toolbar text-xs text-slate-600 dark:text-slate-400">
-          <input
+          <Checkbox
             id={domId}
-            data-automation-id={domId}
-            type="checkbox"
             checked={checked}
             onChange={(event) => {
               if (!field.checkedValue) {

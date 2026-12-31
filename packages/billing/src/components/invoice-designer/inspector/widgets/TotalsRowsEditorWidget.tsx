@@ -3,6 +3,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import ColorPicker from '@alga-psa/ui/components/ColorPicker';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { getNodeMetadata } from '../../utils/nodeProps';
 import type { DesignerNode } from '../../state/designerStore';
 import { useInvoiceDesignerStore } from '../../state/designerStore';
@@ -419,18 +420,16 @@ export const TotalsRowsEditorWidget: React.FC<Props> = ({ node }) => {
               />
             </div>
             <label className="flex items-center gap-toolbar text-[11px] text-slate-600 dark:text-slate-400">
-              <input
+              <Checkbox
                 id={`${domBaseId}-emphasize`}
-                type="checkbox"
                 checked={row.emphasize === true}
                 onChange={(event) => updateRow(rowId, { emphasize: event.target.checked }, true)}
               />
               {t('invoiceDesigner.totalsRowsEditor.emphasize', { defaultValue: 'Emphasize (grand total style)' })}
             </label>
             <label className="flex items-center gap-toolbar text-[11px] text-slate-600 dark:text-slate-400">
-              <input
+              <Checkbox
                 id={`${domBaseId}-hide-when-zero`}
-                type="checkbox"
                 checked={row.hideWhenZero === true}
                 onChange={(event) => updateRow(rowId, { hideWhenZero: event.target.checked ? true : undefined }, true)}
               />

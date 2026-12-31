@@ -53,6 +53,7 @@ import { useContactCreatePermission } from '../../hooks/useContactCreatePermissi
 import { FieldConflictBanner } from '@alga-psa/ui/presence/FieldConflictBanner';
 import type { TicketLiveConflictState } from './ticketLiveFields';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 
 const isReturnedActionError = (value: unknown): value is { readonly actionError: string } | { readonly permissionError: string } =>
   isActionMessageError(value) || isActionPermissionError(value);
@@ -1456,38 +1457,17 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
           footer={removeTeamFooter}
         >
         <DialogContent className="space-y-block">
-          <div className="space-y-field">
-            <label className="flex items-start gap-toolbar text-sm">
-              <input
-                type="radio"
-                name="remove-team-mode"
-                value="remove_all"
-                checked={removeTeamMode === 'remove_all'}
-                onChange={() => setRemoveTeamMode('remove_all')}
-              />
-              <span>{t('properties.removeTeamMode.removeAll', 'Remove all team members')}</span>
-            </label>
-            <label className="flex items-start gap-toolbar text-sm">
-              <input
-                type="radio"
-                name="remove-team-mode"
-                value="keep_all"
-                checked={removeTeamMode === 'keep_all'}
-                onChange={() => setRemoveTeamMode('keep_all')}
-              />
-              <span>{t('properties.removeTeamMode.keepAll', 'Keep all team members as individual agents')}</span>
-            </label>
-            <label className="flex items-start gap-toolbar text-sm">
-              <input
-                type="radio"
-                name="remove-team-mode"
-                value="selective"
-                checked={removeTeamMode === 'selective'}
-                onChange={() => setRemoveTeamMode('selective')}
-              />
-              <span>{t('properties.removeTeamMode.selective', 'Select individual members to keep/remove')}</span>
-            </label>
-          </div>
+          <RadioGroup
+            id="remove-team-mode"
+            name="remove-team-mode"
+            value={removeTeamMode}
+            onChange={(mode) => setRemoveTeamMode(mode as typeof removeTeamMode)}
+            options={[
+              { value: 'remove_all', label: t('properties.removeTeamMode.removeAll', 'Remove all team members') },
+              { value: 'keep_all', label: t('properties.removeTeamMode.keepAll', 'Keep all team members as individual agents') },
+              { value: 'selective', label: t('properties.removeTeamMode.selective', 'Select individual members to keep/remove') },
+            ]}
+          />
           {removeTeamMode === 'selective' && (
             <div className="space-y-head border border-gray-100 rounded p-tile">
               {teamMembersOnTicket.length === 0 ? (
