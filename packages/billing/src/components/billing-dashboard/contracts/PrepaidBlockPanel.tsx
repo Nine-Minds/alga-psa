@@ -283,7 +283,7 @@ export const PrepaidBlockPanel: React.FC<PrepaidBlockPanelProps> = ({
         <dl id={`${idPrefix}-config`} className="grid gap-x-field gap-y-field text-sm md:grid-cols-3">
           <div>
             <dt className="text-muted-foreground">{t('prepaidBlock.summary.block', { defaultValue: 'Block' })}</dt>
-            <dd id={`${idPrefix}-config-block`} className="flex flex-wrap items-center gap-1">
+            <dd id={`${idPrefix}-config-block`} className="flex flex-wrap items-center gap-toolbar">
               <span>
                 {hours(Number(config.block_minutes))} / {summary.resolved_block_price
                   ? money(summary.resolved_block_price.price_cents)
