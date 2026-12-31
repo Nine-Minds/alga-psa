@@ -431,7 +431,13 @@ export async function filterEchoes(
   const attested = candidates.filter(change => change.adjustmentReference !== undefined);
   const references = attested.flatMap(change => referenceEffect(change.adjustmentReference) ?? []);
   const paymentIds = candidates.filter(change => change.entityType === 'Payment').map(change => change.externalId);
-  const paymentSteps = db.table<{ remote_record: AdjustmentAccountingRemoteRecord }>('algapay_accounting_steps')
+  const paymentSteps = db.table<{
+    adapter_type: string;
+    entity_type: string;
+    organisation_id: string;
+    remote_id: string;
+    remote_record: AdjustmentAccountingRemoteRecord;
+  }>('algapay_accounting_steps')
     .where({ adapter_type: scope.adapterType, entity_type: 'Payment' })
     .whereIn('remote_id', [...new Set(paymentIds)]);
   if (scope.adapterType === 'quickbooks_online') paymentSteps.where({ organisation_id: scope.targetRealm });

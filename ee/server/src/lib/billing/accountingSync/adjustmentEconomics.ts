@@ -26,7 +26,11 @@ async function peerCreditSteps(
 ): Promise<PeerCreditStep[] | undefined> {
   const db = tenantDb(conn, operation.tenant);
   const query = db.table('algapay_adjustment_effects as draw').where({ 'draw.effect_kind': 'credit_application' });
-  db.tenantJoin(query, 'credit_allocations as allocation', 'allocation.allocation_id', 'draw.credit_allocation_id');
+  db.tenantJoin(query, 'credit_allocations as allocation', 'allocation.allocation_id', 'draw.credit_allocation_id', {
+    on(join) {
+      join.on('allocation.transaction_id', '=', 'draw.transaction_id');
+    },
+  });
   db.tenantJoin(query, 'transactions as payment', 'payment.transaction_id', 'draw.transaction_id');
   db.tenantJoin(query, 'algapay_adjustment_effects as issuance', 'issuance.leg_id', 'draw.leg_id');
   db.tenantJoin(query, 'accounting_sync_operations as owner', 'owner.algapay_effect_id', 'issuance.effect_id');
@@ -35,8 +39,7 @@ async function peerCreditSteps(
     'payment.type': 'credit_application', 'payment.status': 'completed', 'issuance.effect_kind': 'credit_issuance',
     'owner.operation': 'algapay_spendable_credit', 'owner.adapter_type': operation.adapter_type,
     'owner.target_organisation_id': operation.target_organisation_id,
-  }).whereColumn('allocation.transaction_id', 'draw.transaction_id')
-    .whereNot('owner.op_id', operation.op_id).whereRaw("owner.payload->>'currency' = ?", [currency])
+  }).whereNot('owner.op_id', operation.op_id).whereRaw("owner.payload->>'currency' = ?", [currency])
     .select('draw.effect_id', 'draw.amount_minor', 'draw.transaction_id', 'issuance.credit_tracking_id',
       'owner.op_id', 'owner.target_realm')
     .orderBy('draw.effect_id');
