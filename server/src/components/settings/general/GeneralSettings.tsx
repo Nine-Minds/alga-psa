@@ -394,7 +394,7 @@ const GeneralSettings = () => {
         }}
         title={t('general.clients.confirmDialog.title')}
         message={
-          <div className="space-y-3">
+          <div className="space-y-block">
             <p>
               {defaultClient
                 ? t('general.clients.confirmDialog.message', {
@@ -410,7 +410,7 @@ const GeneralSettings = () => {
                 <p className="font-medium">
                   {t('general.clients.defaults.changeIntro', { name: pendingDefaultClient.name })}
                 </p>
-                <ul className="mt-1 list-disc space-y-1 pl-5">
+                <ul className="mt-fact list-disc space-y-fact pl-5">
                   <li>{pendingDefaults.country}</li>
                   <li>{pendingDefaults.phoneCode}</li>
                   <li>{pendingDefaults.dateFormat}</li>

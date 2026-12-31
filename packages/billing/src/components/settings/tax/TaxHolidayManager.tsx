@@ -442,9 +442,9 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
         }
         id="tax-holiday-dialog"
       >
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4" id="tax-holiday-form">
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-field" id="tax-holiday-form">
+          <div className="grid grid-cols-2 gap-field">
+            <div className="space-y-label">
               <Label htmlFor="tax-holiday-start-date-field">
                 {t('tax.holidays.fields.startDate.label', { defaultValue: 'Start date *' })}
               </Label>
@@ -471,7 +471,7 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
               )}
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-label">
               <Label htmlFor="tax-holiday-end-date-field">
                 {t('tax.holidays.fields.endDate.label', { defaultValue: 'End date *' })}
               </Label>
@@ -499,7 +499,7 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
             </div>
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-label">
             <Label htmlFor="tax-holiday-description-field">
               {t('tax.holidays.fields.description.label', {
                 defaultValue: 'Description (optional)'
@@ -528,7 +528,7 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
             mode={editingHoliday ? 'edit' : 'create'}
             isSaving={isSubmitting}
             onCancel={handleCloseDialog}
-            className="pt-4"
+            className="pt-block"
           />
         </form>
       </GenericDialog>
@@ -540,7 +540,7 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
         title={t('tax.holidays.dialog.deleteTitle', { defaultValue: 'Delete tax holiday' })}
         id="tax-holiday-delete-dialog"
       >
-        <div className="py-4">
+        <div>
           <p className="text-sm text-muted-foreground">
             {t('tax.holidays.delete.message', {
               description: holidayToDelete?.description || t('tax.holidays.delete.untitled', { defaultValue: 'Untitled' }),
@@ -548,7 +548,7 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
               defaultValue: 'Are you sure you want to delete the holiday "{{description}}" ({{dateRange}})? This action cannot be undone.'
             })}
           </p>
-          <div className="flex justify-end space-x-2 pt-4">
+          <div className="flex justify-end space-x-toolbar pt-block">
             <Button type="button" variant="outline" onClick={handleCloseDeleteDialog} id="cancel-delete-tax-holiday-button">
               {t('tax.holidays.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>

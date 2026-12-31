@@ -677,8 +677,8 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
     setPrimaryInput: (v: string) => void
   ) => {
     return (
-      <div className="border rounded-lg p-4 bg-muted">
-        <div className="flex justify-between items-center mb-3">
+      <div className="border rounded-lg p-tile bg-muted">
+        <div className="flex justify-between items-center mb-field">
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t('quickAddProduct.fields.pricing.label', { defaultValue: 'Pricing *' })}
             <span className="text-xs font-normal text-muted-foreground ml-2">
@@ -701,9 +701,9 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
             label={t('quickAddProduct.actions.addCurrency', { defaultValue: 'Add currency' })}
           />
         </div>
-        <div className="space-y-3">
+        <div className="space-y-block">
           {prices.map((price, index) => (
-            <div key={`${price.currency_code}-${index}`} className="flex items-center gap-3">
+            <div key={`${price.currency_code}-${index}`} className="flex items-center gap-toolbar">
               <div className="w-28">
                 <CurrencyPicker
                   id={`quick-add-product-price-currency-${index}`}
@@ -799,7 +799,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
           : t('quickAddProduct.dialog.addTitle', { defaultValue: 'Add product' })
       }
       footer={(
-        <div className="flex justify-end space-x-2">
+        <div className="flex justify-end space-x-toolbar">
           <Button id="quick-add-product-cancel-button" variant="outline" onClick={handleClose}>
             {t('quickAddProduct.actions.cancel', { defaultValue: 'Cancel' })}
           </Button>
@@ -812,10 +812,10 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
       )}
     >
       <DialogContent>
-        {error && <div className="mb-4 text-red-600 dark:text-red-400">{error}</div>}
-        <div className="space-y-4">
+        {error && <div className="mb-block text-red-600 dark:text-red-400">{error}</div>}
+        <div className="space-y-field">
           <div>
-            <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+            <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
               {t('quickAddProduct.fields.productName.label', { defaultValue: 'Product name *' })}
             </label>
             <Input
@@ -858,9 +858,9 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-field">
             <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('quickAddProduct.fields.sku.label', { defaultValue: 'SKU' })}
               </label>
               <Input
@@ -870,7 +870,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('quickAddProduct.fields.barcode.label', { defaultValue: 'Barcode (UPC/EAN)' })}
               </label>
               <Input
@@ -880,7 +880,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('quickAddProduct.fields.category.label', { defaultValue: 'Category' })}
               </label>
               <CustomSelect
@@ -901,7 +901,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+            <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
               {t('quickAddProduct.fields.label.label', { defaultValue: 'Category label' })}
             </label>
             <Input
@@ -912,16 +912,16 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                 defaultValue: 'Optional freeform label'
               })}
             />
-            <p className="text-xs text-muted-foreground mt-1">
+            <p className="text-xs text-muted-foreground mt-help">
               {t('quickAddProduct.fields.label.help', {
                 defaultValue: 'Internal identifier such as manufacturer/model; searchable, never shown to customers.'
               })}
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-field">
             <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('quickAddProduct.fields.vendor.label', { defaultValue: 'Vendor' })}
               </label>
               <Input
@@ -931,7 +931,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('quickAddProduct.fields.manufacturer.label', { defaultValue: 'Manufacturer' })}
               </label>
               <Input
@@ -942,12 +942,12 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-field">
             <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('quickAddProduct.fields.cost.label', { defaultValue: 'Cost' })}
               </label>
-              <div className="flex gap-2">
+              <div className="flex gap-toolbar">
                 <div className="w-24">
                   <CurrencyPicker
                     id="quick-add-product-cost-currency"
@@ -983,7 +983,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('quickAddProduct.fields.billingMethod.label', { defaultValue: 'Billing method' })}
               </label>
               <CustomSelect
@@ -997,7 +997,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
           {renderPricesEditor(formPrices, setFormPrices, priceInput, setPriceInput)}
 
           <div>
-            <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+            <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
               {t('quickAddProduct.fields.taxRate.label', { defaultValue: 'Tax rate' })}
             </label>
             <CustomSelect
@@ -1038,9 +1038,9 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3 items-end">
+          <div className="grid grid-cols-2 gap-field items-end">
             <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('quickAddProduct.fields.active.label', { defaultValue: 'Active' })}
               </label>
               <CustomSelect
@@ -1053,7 +1053,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('quickAddProduct.fields.unitOfMeasure.label', {
                   defaultValue: 'Unit of measure'
                 })}
@@ -1074,9 +1074,9 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-field">
             <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('quickAddProduct.fields.license.label', { defaultValue: 'License?' })}
               </label>
               <CustomSelect
@@ -1104,15 +1104,15 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
               <button
                 id="quick-add-product-inventory-toggle-section"
                 type="button"
-                className="w-full flex justify-between items-center px-4 py-3 text-sm font-medium text-[rgb(var(--color-text-700))]"
+                className="w-full flex justify-between items-center px-tile-x py-tile-y text-sm font-medium text-[rgb(var(--color-text-700))]"
                 onClick={() => setInvSectionOpen((o) => !o)}
               >
                 <span>{t('quickAddProduct.fields.inventory.label', { defaultValue: 'Inventory' })}</span>
                 <span className="text-muted-foreground">{invSectionOpen ? '▾' : '▸'}</span>
               </button>
               {invSectionOpen && (
-                <div className="px-4 pb-4 pt-3 space-y-3 border-t">
-                  <label className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-700))]">
+                <div className="px-tile-x pb-field pt-field space-y-field border-t">
+                  <label className="flex items-center gap-toolbar text-sm text-[rgb(var(--color-text-700))]">
                     <input
                       id="quick-add-product-track-inventory"
                       type="checkbox"
@@ -1123,9 +1123,9 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                   </label>
 
                   {trackInventory && (
-                    <div className="space-y-3">
-                      <div className="grid grid-cols-2 gap-3">
-                        <label className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-700))]">
+                    <div className="space-y-field">
+                      <div className="grid grid-cols-2 gap-field">
+                        <label className="flex items-center gap-toolbar text-sm text-[rgb(var(--color-text-700))]">
                           <input
                             id="quick-add-product-is-serialized"
                             type="checkbox"
@@ -1134,7 +1134,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                           />
                           <span>{t('quickAddProduct.fields.inventory.serialized', { defaultValue: 'Serialized' })}</span>
                         </label>
-                        <label className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-700))]">
+                        <label className="flex items-center gap-toolbar text-sm text-[rgb(var(--color-text-700))]">
                           <input
                             id="quick-add-product-is-kit"
                             type="checkbox"
@@ -1148,7 +1148,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                       <div>
                         <label
                           htmlFor="quick-add-product-asset-role"
-                          className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1"
+                          className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label"
                         >
                           {t('quickAddProduct.fields.inventory.assetRole', {
                             defaultValue: 'Asset role',
@@ -1194,7 +1194,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                         {inv.is_serialized && inv.asset_role !== 'none' && (
                           <p
                             id="quick-add-product-asset-role-serialized-note"
-                            className="text-xs text-muted-foreground mt-1"
+                            className="text-xs text-muted-foreground mt-help"
                           >
                             {t('quickAddProduct.fields.inventory.assetRoleSerializedHint', {
                               defaultValue:
@@ -1205,7 +1205,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                       </div>
 
                       {assetCheckoutEnabled && inv.asset_role !== 'none' && inv.asset_role !== 'component' && (
-                        <label className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-700))]">
+                        <label className="flex items-center gap-toolbar text-sm text-[rgb(var(--color-text-700))]">
                           <input
                             id="quick-add-product-requestable"
                             type="checkbox"
@@ -1223,7 +1223,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                         </label>
                       )}
 
-                      <label className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-700))]">
+                      <label className="flex items-center gap-toolbar text-sm text-[rgb(var(--color-text-700))]">
                         <input
                           id="quick-add-product-creates-asset"
                           type="checkbox"
@@ -1239,7 +1239,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
 
                       {inv.creates_asset_on_delivery && (
                         <div>
-                          <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+                          <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                             {t('quickAddProduct.fields.inventory.defaultAssetType', {
                               defaultValue: 'Default asset type',
                             })}
@@ -1258,7 +1258,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
 
                       {inv.creates_asset_on_delivery && (
                         <div>
-                          <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+                          <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                             {t('quickAddProduct.fields.inventory.defaultAssetOwnership', {
                               defaultValue: 'Default asset ownership',
                             })}
@@ -1317,9 +1317,9 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                           </div>
                         )}
 
-                      <div className="grid grid-cols-2 gap-3">
+                      <div className="grid grid-cols-2 gap-field">
                         <div>
-                          <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+                          <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                             {t('quickAddProduct.fields.inventory.reorderPoint', { defaultValue: 'Reorder point' })}
                           </label>
                           <NumericInput
@@ -1332,7 +1332,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                           />
                         </div>
                         <div>
-                          <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+                          <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                             {t('quickAddProduct.fields.inventory.reorderQuantity', { defaultValue: 'Reorder quantity' })}
                           </label>
                           <NumericInput
@@ -1349,14 +1349,14 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                       {/* Vendor offers (read-only — F055): managed on the Vendor's price list. */}
                       {vendorOffers.length > 0 && (
                         <div>
-                          <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+                          <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                             {t('quickAddProduct.vendorOffers.title', { defaultValue: 'Vendor offers' })}
                           </label>
-                          <div className="space-y-1" id="quick-add-product-vendor-offers">
+                          <div className="space-y-fact" id="quick-add-product-vendor-offers">
                             {vendorOffers.map((o) => (
                               <div
                                 key={`${o.vendor_id}-${o.service_id}`}
-                                className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-700))]"
+                                className="flex items-center gap-toolbar text-sm text-[rgb(var(--color-text-700))]"
                               >
                                 <span className="font-medium">{o.vendor_name || o.vendor_id}</span>
                                 {o.vendor_sku && (
@@ -1380,7 +1380,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
 
                       {inv.is_kit && (
                         <div>
-                          <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+                          <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                             {t('quickAddProduct.fields.inventory.kitPricingMode', {
                               defaultValue: 'Kit pricing mode',
                             })}
@@ -1420,7 +1420,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
             )}
 
           <div>
-            <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+            <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
               {t('quickAddProduct.fields.description.label', { defaultValue: 'Description' })}
             </label>
             <Input

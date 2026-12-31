@@ -441,7 +441,7 @@ if (isActionMessageError(createdService)) {
         title={t('quickAddService.dialog.title', { defaultValue: 'Add new service' })}
         className="max-w-[550px]"
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button id='cancel-button' type="button" variant="outline" onClick={handleDialogClose}>
               {t('quickAddService.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
@@ -465,10 +465,10 @@ if (isActionMessageError(createdService)) {
         )}
       >
         <DialogContent>
-          {error && <div className="text-red-500 mb-4">{error}</div>}
-          {errorTaxRates && <div className="text-red-500 mb-4">{errorTaxRates}</div>} {/* Show tax rate error */}
+          {error && <div className="text-red-500 mb-block">{error}</div>}
+          {errorTaxRates && <div className="text-red-500 mb-block">{errorTaxRates}</div>} {/* Show tax rate error */}
           {hasAttemptedSubmit && validationErrors.length > 0 && (
-            <Alert variant="destructive" className="mb-4">
+            <Alert variant="destructive" className="mb-block">
               <AlertDescription>
                 {t('quickAddService.validation.summary', {
                   defaultValue: 'Please fix the following errors:'
@@ -481,9 +481,9 @@ if (isActionMessageError(createdService)) {
               </AlertDescription>
             </Alert>
           )}
-          <form id="quick-add-service-form" onSubmit={handleSubmit} className="space-y-4" noValidate>
+          <form id="quick-add-service-form" onSubmit={handleSubmit} className="space-y-field" noValidate>
             <div>
-              <Label htmlFor="serviceName" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <Label htmlFor="serviceName" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('quickAddService.fields.serviceName.label', { defaultValue: 'Service name *' })}
               </Label>
               <Input
@@ -542,7 +542,7 @@ if (isActionMessageError(createdService)) {
             </div>
 
             <div>
-              <Label htmlFor="billingMethod" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <Label htmlFor="billingMethod" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('quickAddService.fields.billingMethod.label', { defaultValue: 'Billing method *' })}
               </Label>
               <CustomSelect
@@ -557,7 +557,7 @@ if (isActionMessageError(createdService)) {
             </div>
 
             <div>
-              <Label htmlFor="description" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <Label htmlFor="description" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('quickAddService.fields.description.label', { defaultValue: 'Description' })}
               </Label>
               <Input
@@ -571,8 +571,8 @@ if (isActionMessageError(createdService)) {
             </div>
 
             {/* Multi-Currency Pricing Section */}
-            <div className="border rounded-lg p-4 bg-muted">
-              <div className="flex justify-between items-center mb-3">
+            <div className="border rounded-lg p-tile bg-muted">
+              <div className="flex justify-between items-center mb-field">
                 <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
                   {t('quickAddService.fields.pricing.label', { defaultValue: 'Pricing *' })}
                   <span className="text-xs font-normal text-muted-foreground ml-2">
@@ -606,9 +606,9 @@ if (isActionMessageError(createdService)) {
                 />
               </div>
 
-              <div className="space-y-3">
+              <div className="space-y-block">
                 {prices.map((price, index) => (
-                  <div key={index} className="flex items-center gap-3">
+                  <div key={index} className="flex items-center gap-toolbar">
                     <div className="w-28">
                       <CurrencyPicker
                         id={`price-currency-${index}`}
@@ -674,7 +674,7 @@ if (isActionMessageError(createdService)) {
             {/* Unit of Measure */}
             {Boolean(serviceData.billing_method) && (
               <div>
-                <Label htmlFor="quick-add-service-unit-of-measure" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+                <Label htmlFor="quick-add-service-unit-of-measure" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                   {t('quickAddService.fields.unitOfMeasure.label', {
                     defaultValue: 'Unit of measure'
                   })}{serviceData.billing_method === 'usage' ? ' *' : ''}
@@ -691,7 +691,7 @@ if (isActionMessageError(createdService)) {
                     defaultValue: 'e.g., GB, API call, user'
                   })}
                 />
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-help">
                   {t('quickAddService.fields.unitOfMeasure.help', {
                     defaultValue: 'The measurable unit for billing (e.g., GB, API call, user)'
                   })}
@@ -704,7 +704,7 @@ if (isActionMessageError(createdService)) {
 
             {/* Replaced Is Taxable Switch and Tax Region Select with Tax Rate Select */}
             <div>
-              <Label htmlFor="taxRate" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <Label htmlFor="taxRate" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('quickAddService.fields.taxRate.label', { defaultValue: 'Tax rate (optional)' })}
               </Label>
               <CustomSelect
@@ -766,7 +766,7 @@ if (isActionMessageError(createdService)) {
             {selectedServiceTypeName === 'Hardware' && (
               <>
                 <div>
-                  <Label htmlFor="sku" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+                  <Label htmlFor="sku" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                     {t('quickAddService.fields.sku.label', { defaultValue: 'SKU' })}
                   </Label>
                   <Input
@@ -777,7 +777,7 @@ if (isActionMessageError(createdService)) {
                   />
                 </div>
                 <div>
-                  <Label htmlFor="inventoryCount" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+                  <Label htmlFor="inventoryCount" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                     {t('quickAddService.fields.inventoryCount.label', {
                       defaultValue: 'Inventory count'
                     })}
@@ -796,7 +796,7 @@ if (isActionMessageError(createdService)) {
             {selectedServiceTypeName === 'Software License' && (
               <>
                 <div>
-                  <Label htmlFor="seatLimit" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+                  <Label htmlFor="seatLimit" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                     {t('quickAddService.fields.seatLimit.label', { defaultValue: 'Seat limit' })}
                   </Label>
                   <NumericInput
@@ -807,7 +807,7 @@ if (isActionMessageError(createdService)) {
                   />
                 </div>
                 <div>
-                  <Label htmlFor="licenseTerm" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+                  <Label htmlFor="licenseTerm" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                     {t('quickAddService.fields.licenseTerm.label', {
                       defaultValue: 'License term'
                     })}

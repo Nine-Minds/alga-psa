@@ -43,8 +43,8 @@ export default function ExtensionDetailsModal({
 
   return (
     <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
-      <div className="relative top-20 mx-auto p-5 border w-11/12 md:w-2/3 lg:w-1/2 shadow-lg rounded-md bg-white">
-        <div className="flex justify-between items-center pb-3 border-b border-gray-200">
+      <div className="relative top-20 mx-auto p-card border w-11/12 md:w-2/3 lg:w-1/2 shadow-lg rounded-md bg-white">
+        <div className="flex justify-between items-center pb-block border-b border-gray-200">
           <h3 className="text-lg font-semibold text-gray-900">{extension.name}</h3>
           <button
             onClick={onClose}
@@ -56,21 +56,21 @@ export default function ExtensionDetailsModal({
           </button>
         </div>
 
-        <div className="mt-4">
-          <div className="grid grid-cols-1 gap-y-6 gap-x-4 sm:grid-cols-6">
+        <div className="mt-block">
+          <div className="grid grid-cols-1 gap-y-field gap-x-field sm:grid-cols-6">
             <div className="sm:col-span-6">
               <label className="block text-sm font-medium text-gray-700">{t('detailsModal.description')}</label>
-              <p className="mt-1 text-sm text-gray-900">{extension.description}</p>
+              <p className="mt-label text-sm text-gray-900">{extension.description}</p>
             </div>
 
             <div className="sm:col-span-2">
               <label className="block text-sm font-medium text-gray-700">{t('detailsModal.version')}</label>
-              <p className="mt-1 text-sm text-gray-900">{extension.version}</p>
+              <p className="mt-label text-sm text-gray-900">{extension.version}</p>
             </div>
 
             <div className="sm:col-span-2">
               <label className="block text-sm font-medium text-gray-700">{t('detailsModal.author')}</label>
-              <p className="mt-1 text-sm text-gray-900">{extension.author || t('detailsModal.unknownAuthor')}</p>
+              <p className="mt-label text-sm text-gray-900">{extension.author || t('detailsModal.unknownAuthor')}</p>
             </div>
 
             <div className="sm:col-span-2">
@@ -86,12 +86,12 @@ export default function ExtensionDetailsModal({
 
             <div className="sm:col-span-3">
               <label className="block text-sm font-medium text-gray-700">{t('detailsModal.created')}</label>
-              <p className="mt-1 text-sm text-gray-900">{extension.createdAt.toLocaleDateString()}</p>
+              <p className="mt-label text-sm text-gray-900">{extension.createdAt.toLocaleDateString()}</p>
             </div>
 
             <div className="sm:col-span-3">
               <label className="block text-sm font-medium text-gray-700">{t('detailsModal.lastUpdated')}</label>
-              <p className="mt-1 text-sm text-gray-900">{extension.updatedAt.toLocaleDateString()}</p>
+              <p className="mt-label text-sm text-gray-900">{extension.updatedAt.toLocaleDateString()}</p>
             </div>
 
             <div className="sm:col-span-6">
@@ -101,7 +101,7 @@ export default function ExtensionDetailsModal({
           </div>
         </div>
 
-        <div className="mt-6 flex justify-end space-x-3 pt-4 border-t border-gray-200">
+        <div className="mt-block flex justify-end space-x-block pt-block border-t border-gray-200">
           <button
             onClick={() => alert(t('detailsModal.settingsComingSoon'))}
             className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"

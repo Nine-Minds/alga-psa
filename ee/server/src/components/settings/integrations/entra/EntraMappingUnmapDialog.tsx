@@ -169,7 +169,7 @@ export function EntraMappingUnmapDialog({
     (!requiresChoice || strategy !== null);
 
   const footer = (
-    <div className="flex flex-wrap items-center justify-end gap-2">
+    <div className="flex flex-wrap items-center justify-end gap-toolbar">
       <Button
         id="entra-unmap-dialog-cancel"
         type="button"
@@ -214,11 +214,11 @@ export function EntraMappingUnmapDialog({
       footer={footer}
     >
       <DialogContent>
-        <div className="space-y-4">
-          <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3 text-sm">
+        <div className="space-y-field">
+          <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile text-sm">
             <p className="font-medium text-[rgb(var(--color-text-700))]">{clientDisplay}</p>
             <p className="text-xs text-muted-foreground">{directoryDisplay}</p>
-            <p className="mt-2 text-xs text-muted-foreground">
+            <p className="mt-fact text-xs text-muted-foreground">
               {t('integrations.entra.sharedDirectory.unmap.siblingNotice')}
             </p>
           </div>
@@ -226,7 +226,7 @@ export function EntraMappingUnmapDialog({
           {inspecting ? (
             <div
               id="entra-unmap-dialog-loading"
-              className="flex items-center gap-2 text-sm text-muted-foreground"
+              className="flex items-center gap-toolbar text-sm text-muted-foreground"
             >
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               <span>{t('integrations.entra.sharedDirectory.unmap.inspecting')}</span>
@@ -239,8 +239,8 @@ export function EntraMappingUnmapDialog({
                 {t('integrations.entra.sharedDirectory.unmap.noAffectedLinks')}
               </p>
             ) : (
-              <div className="space-y-3" id="entra-unmap-affected-links">
-                <div className="flex items-center justify-between gap-2">
+              <div className="space-y-field" id="entra-unmap-affected-links">
+                <div className="flex items-center justify-between gap-toolbar">
                   <p className="text-sm font-medium text-[rgb(var(--color-text-700))]">
                     {t('integrations.entra.sharedDirectory.unmap.affectedCount', {
                       count: affectedCount,
@@ -254,18 +254,18 @@ export function EntraMappingUnmapDialog({
                 {hasPendingLinks ? (
                   <div
                     id="entra-unmap-pending-warning"
-                    className="flex items-start gap-2 rounded-md border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] p-3 text-xs text-[rgb(var(--badge-warning-text))]"
+                    className="flex items-start gap-toolbar rounded-md border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] p-tile text-xs text-[rgb(var(--badge-warning-text))]"
                   >
                     <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" />
                     <span>{t('integrations.entra.sharedDirectory.errors.pendingReconciliation')}</span>
                   </div>
                 ) : null}
 
-                <ul className="max-h-40 space-y-1 overflow-y-auto rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-2 text-sm">
+                <ul className="max-h-40 space-y-fact overflow-y-auto rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-2 text-sm">
                   {affectedLinks.slice(0, MAX_VISIBLE_LINKS).map((link) => (
                     <li
                       key={link.linkId}
-                      className="flex items-center justify-between gap-2 rounded px-2 py-1"
+                      className="flex items-center justify-between gap-toolbar rounded px-2 py-1"
                     >
                       <div className="min-w-0">
                         <span className="font-medium text-[rgb(var(--color-text-700))]">
@@ -294,7 +294,7 @@ export function EntraMappingUnmapDialog({
                   ) : null}
                 </ul>
 
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <Label>{t('integrations.entra.sharedDirectory.unmap.chooseStrategy')}</Label>
                   <RadioGroup
                     id="entra-unmap-strategy"

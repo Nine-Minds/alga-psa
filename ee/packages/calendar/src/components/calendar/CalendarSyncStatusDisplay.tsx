@@ -167,7 +167,7 @@ export function CalendarSyncStatusDisplay({ entryId, compact = false }: Calendar
       {syncStatuses.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('calendar.sync.empty', { defaultValue: 'No calendar integrations configured' })}</p>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-board-card">
           {syncStatuses.map((status, index) => (
             <div
               key={status.providerId}
@@ -196,7 +196,7 @@ export function CalendarSyncStatusDisplay({ entryId, compact = false }: Calendar
                 )}
               </div>
               
-              <div className="text-xs space-y-fact mt-2">
+              <div className="text-xs space-y-fact mt-head">
                 <p className="text-[rgb(var(--color-text-600))]">
                   <span className="font-medium text-[rgb(var(--color-text-900))]">{t('calendar.sync.fields.syncDirection', { defaultValue: 'Sync direction:' })}</span> {status.syncDirection}
                 </p>

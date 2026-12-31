@@ -717,7 +717,7 @@ function CompletePendingContactDialog({
       onClose={onClose}
       title={t('integrations.telephony.providers.threecx.queue.completeTitle', { defaultValue: 'Complete contact from 3CX' })}
     >
-      <DialogContent className="space-y-3">
+      <DialogContent className="space-y-field">
         <Input
           id="threecx-complete-first-name"
           label={t('integrations.telephony.providers.threecx.queue.firstName', { defaultValue: 'First name' })}

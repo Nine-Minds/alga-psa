@@ -428,21 +428,21 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
         })}
       >
         <DialogContent>
-          <div className="space-y-3">
+          <div className="space-y-field">
             <p className="text-sm text-muted-foreground">
               {t('integrations.rmm.unifi.credentials.replaceHelp', {
                 defaultValue: 'The new key is checked before it replaces the saved one. The old key is discarded.',
               })}
             </p>
             {replacing?.mode === 'local' ? (
-              <div className="space-y-1">
+              <div className="space-y-label">
                 <label className="text-sm font-medium" htmlFor="unifi-replace-url">
                   {t('integrations.rmm.unifi.credentials.replaceUrlField', { defaultValue: 'Controller URL (leave empty to keep the saved one)' })}
                 </label>
                 <Input id="unifi-replace-url" value={replaceUrl} onChange={(e) => setReplaceUrl(e.target.value)} />
               </div>
             ) : null}
-            <div className="space-y-1">
+            <div className="space-y-label">
               <label className="text-sm font-medium" htmlFor="unifi-replace-key">
                 {t('integrations.rmm.unifi.credentials.newKeyField', { defaultValue: 'New API key' })}
               </label>
@@ -473,7 +473,7 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
         title={t('integrations.rmm.unifi.credentials.renameTitle', { defaultValue: 'Rename key' })}
       >
         <DialogContent>
-          <div className="space-y-1">
+          <div className="space-y-label">
             <label className="text-sm font-medium" htmlFor="unifi-rename-label">
               {t('integrations.rmm.unifi.credentials.labelField', { defaultValue: 'Label' })}
             </label>
@@ -500,7 +500,7 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
           label: removing?.item.label ?? '',
         })}
         message={
-          <div className="space-y-2">
+          <div className="space-y-head">
             <p>
               {t('integrations.rmm.unifi.credentials.removeWarning', {
                 defaultValue:

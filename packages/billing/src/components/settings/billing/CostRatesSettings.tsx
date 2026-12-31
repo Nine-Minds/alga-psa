@@ -468,13 +468,13 @@ export default function CostRatesSettings(): React.JSX.Element {
           </DialogFooter>
         )}
       >
-        <DialogContent className="space-y-4">
+        <DialogContent className="space-y-field">
           <DialogDescription>
             {t('costRates.dialog.description', {
               defaultValue: 'Enter fully burdened hourly labor cost in the tenant default currency.',
             })}
           </DialogDescription>
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor="cost-rate-user">{t('costRates.fields.user.label', { defaultValue: 'User' })}</Label>
             <CustomSelect
               id="cost-rate-user"
@@ -487,8 +487,8 @@ export default function CostRatesSettings(): React.JSX.Element {
               onValueChange={(value) => updateForm('userId', value)}
             />
           </div>
-          <div className="grid gap-4 md:grid-cols-3">
-            <div className="space-y-2">
+          <div className="grid gap-field md:grid-cols-3">
+            <div className="space-y-label">
               <Label htmlFor="cost-rate-amount">{t('costRates.fields.rate.label', { defaultValue: 'Hourly cost' })}</Label>
               <CurrencyInput
                 id="cost-rate-amount"
@@ -498,7 +498,7 @@ export default function CostRatesSettings(): React.JSX.Element {
                 onChange={(rate) => updateForm('costRate', numberToText(rate))}
               />
             </div>
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="cost-rate-effective-from">{t('costRates.fields.effectiveFrom.label', { defaultValue: 'Effective from' })}</Label>
               <DatePicker
                 id="cost-rate-effective-from"
@@ -508,7 +508,7 @@ export default function CostRatesSettings(): React.JSX.Element {
                 className="w-full"
               />
             </div>
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="cost-rate-effective-to">{t('costRates.fields.effectiveTo.label', { defaultValue: 'Effective to' })}</Label>
               <DatePicker
                 id="cost-rate-effective-to"
@@ -546,7 +546,7 @@ export default function CostRatesSettings(): React.JSX.Element {
               defaultValue: 'Changing this rate will change historical profitability for time entries in its effective date range.',
             })}
           </DialogDescription>
-          <div className="mt-4 flex items-start gap-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <div className="mt-block flex items-start gap-toolbar rounded-md border border-amber-300 bg-amber-50 p-tile text-sm text-amber-900">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{t('costRates.warning.body', { defaultValue: 'Continue only when this is an intentional correction.' })}</span>
           </div>

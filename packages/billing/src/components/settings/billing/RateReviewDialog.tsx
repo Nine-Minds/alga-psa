@@ -240,7 +240,7 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
   };
 
   const footer = (
-    <div className="flex items-center justify-end gap-2">
+    <div className="flex items-center justify-end gap-toolbar">
       <Button id="rate-review-close" type="button" variant="outline" onClick={onClose}>
         {t('rateReview.close', { defaultValue: 'Close' })}
       </Button>
@@ -269,7 +269,7 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
       className="max-w-4xl"
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-block">
           <Alert variant="info">
             <AlertDescription>
               {t('rateReview.intro', {
@@ -304,11 +304,11 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
           )}
 
           {isLoading ? (
-            <div className="flex justify-center py-6">
+            <div className="flex justify-center py-empty">
               <LoadingIndicator />
             </div>
           ) : preview ? (
-            <div className="space-y-6">
+            <div className="space-y-block">
               <p className="text-sm text-muted-foreground">
                 {t('rateReview.summary', {
                   total: preview.summary.total,
@@ -328,9 +328,9 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
                   })}
                 </p>
               ) : (
-                <div className="space-y-6">
+                <div className="space-y-block">
                   {groups.map(([serviceName, rows], groupIndex) => (
-                    <div key={serviceName} className="space-y-2">
+                    <div key={serviceName} className="space-y-head">
                       <p className="text-sm font-medium text-foreground">{serviceName}</p>
                       <DataTable
                         id={`rate-review-grid-${groupIndex}`}

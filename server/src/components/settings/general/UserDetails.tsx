@@ -748,7 +748,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
         <CollapsiblePasswordChangeForm />
       ) : isAdmin && (
         <Card className="mt-block">
-          <div className="p-4">
+          <div className="p-tile">
             <button
               type="button"
               onClick={() => setIsAdminPasswordExpanded(!isAdminPasswordExpanded)}

@@ -103,7 +103,7 @@ export default function XcitiumDeviceBrowser({ mapping, onClose, onImported }: {
   return <Dialog id="xcitium-device-browser" isOpen onClose={() => { if (!importing) onClose(); }} className="max-w-6xl"
     title={label('title', 'Devices — {{company}}', { company: mapping.external_organization_name })}>
     <DialogContent>
-      <div className="space-y-4">
+      <div className="space-y-block">
         {mapping.client_id ? <p className="text-sm">{label('destination', 'Selected devices will be imported into {{client}}.', {
           client: clients[mapping.client_id]?.client_name ?? label('mappedClient', 'the mapped Alga client'),
         })}</p> : <Alert><AlertDescription>{label('mapFirst', 'Map this company to an Alga client before importing devices.')}</AlertDescription></Alert>}
@@ -113,9 +113,9 @@ export default function XcitiumDeviceBrowser({ mapping, onClose, onImported }: {
         <SettingsList>
           <ListFilterToolbar controller={list} end={(
             <Button id="xcitium-refresh-devices" variant="outline" disabled={loading || importing} onClick={() => void load()}>
-              <RefreshCw className="h-4 w-4 mr-2" />{label('refresh', 'Refresh list')}</Button>
+              <RefreshCw className="h-4 w-4 mr-toolbar" />{label('refresh', 'Refresh list')}</Button>
           )} />
-          <div className="flex flex-wrap items-center gap-3 text-sm">
+          <div className="flex flex-wrap items-center gap-toolbar text-sm">
             <Button id="xcitium-select-filtered" size="sm" variant="outline" disabled={!canImport || !list.rows.some(selectable)} onClick={() => {
               setSelected(new Set(list.rows.filter(selectable).slice(0, XCITIUM_IMPORT_BATCH_LIMIT).map(device => device.id)));
             }}>{label('selectFiltered', 'Select filtered devices (up to {{limit}})', { limit: XCITIUM_IMPORT_BATCH_LIMIT })}</Button>
@@ -148,7 +148,7 @@ export default function XcitiumDeviceBrowser({ mapping, onClose, onImported }: {
               await onImported();
             } catch { setError(label('importFailed', 'Could not complete the import or refresh the result. Refresh the list before retrying.')); }
             finally { setImporting(false); }
-          }}><Download className="h-4 w-4 mr-2" />{importing ? label('importing', 'Importing…') : label('importSelected', 'Import selected ({{count}})', { count: selected.size })}</Button>
+          }}><Download className="h-4 w-4 mr-toolbar" />{importing ? label('importing', 'Importing…') : label('importSelected', 'Import selected ({{count}})', { count: selected.size })}</Button>
         </DialogFooter>
       </div>
     </DialogContent>

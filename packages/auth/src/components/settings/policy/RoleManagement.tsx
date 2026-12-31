@@ -305,7 +305,7 @@ export default function RoleManagement() {
         id="inspect-managed-role-dialog"
       >
         {inspectedRole && (
-          <div className="space-y-4">
+          <div className="space-y-block">
             <ManagedRoleNotice role={inspectedRole} />
             <ul className="text-sm columns-2" id="inspect-managed-role-permissions">
               {inspectedPermissions
@@ -332,7 +332,7 @@ export default function RoleManagement() {
         title={t('roleManagement.createDialog.title')}
         id="create-role-dialog"
       >
-        <div className="space-y-4">
+        <div className="space-y-field">
           <div>
             <Label htmlFor="role-name">{t('roleManagement.fields.roleName')}</Label>
             <Input
@@ -355,10 +355,10 @@ export default function RoleManagement() {
             />
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label>{t('roleManagement.portal.access')}</Label>
-            <div className="space-y-2">
-              <label className="flex items-center space-x-2">
+            <div className="space-y-field">
+              <label className="flex items-center space-x-toolbar">
                 <Checkbox
                   checked={newRole.msp}
                   onChange={(e) => 
@@ -367,7 +367,7 @@ export default function RoleManagement() {
                 />
                 <span>{t('roleManagement.portal.msp')}</span>
               </label>
-              <label className="flex items-center space-x-2">
+              <label className="flex items-center space-x-toolbar">
                 <Checkbox
                   checked={newRole.client}
                   onChange={(e) => 
@@ -382,7 +382,7 @@ export default function RoleManagement() {
             </p>
           </div>
 
-          <div className="flex justify-end gap-2 pt-4">
+          <div className="flex justify-end gap-toolbar pt-block">
             <Button
               id="cancel-create-role-btn"
               variant="outline"
@@ -416,7 +416,7 @@ export default function RoleManagement() {
         id="edit-role-dialog"
       >
         {editingRole && (
-          <div className="space-y-4">
+          <div className="space-y-field">
             <div>
               <Label htmlFor="edit-role-name">{t('roleManagement.fields.roleName')}</Label>
               <Input
@@ -427,7 +427,7 @@ export default function RoleManagement() {
                 onChange={(e) => setEditForm({ ...editForm, role_name: e.target.value })}
               />
               {isBuiltInRoleName(editingRole.role_name) && (
-                <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">{t('roleManagement.editDialog.builtInNameLocked')}</p>
+                <p className="mt-help text-sm text-[rgb(var(--color-text-500))]">{t('roleManagement.editDialog.builtInNameLocked')}</p>
               )}
             </div>
 
@@ -462,7 +462,7 @@ export default function RoleManagement() {
               saveDisabled={!editForm.role_name.trim()}
               onCancel={closeEditDialog}
               onSave={handleUpdateRole}
-              className="pt-4"
+              className="pt-block"
             />
           </div>
         )}

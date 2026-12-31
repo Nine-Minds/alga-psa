@@ -161,7 +161,7 @@ export default function SecretDialog({
   };
 
   const footer = (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       <Button
         id="cancel-secret-dialog"
         type="button"
@@ -190,7 +190,7 @@ export default function SecretDialog({
       footer={footer}
     >
       <DialogContent>
-        <form id="secret-dialog-form" onSubmit={handleSubmit} className="space-y-4">
+        <form id="secret-dialog-form" onSubmit={handleSubmit} className="space-y-field">
           <div>
             <Label htmlFor="secret-name">
               {isEditing ? t('secrets.dialog.fields.name.label').replace(' *', '') : t('secrets.dialog.fields.name.label')}
@@ -201,15 +201,15 @@ export default function SecretDialog({
               onChange={handleNameChange}
               placeholder={t('secrets.dialog.fields.name.placeholder')}
               disabled={isEditing || saving}
-              className={`mt-1 font-mono ${nameErrors.length > 0 ? 'border-red-500' : ''}`}
+              className={`mt-label font-mono ${nameErrors.length > 0 ? 'border-red-500' : ''}`}
             />
             {!isEditing && (
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-gray-500 mt-help">
                 {t('secrets.dialog.fields.name.help')}
               </p>
             )}
             {nameErrors.length > 0 && (
-              <div className="mt-2 space-y-1">
+              <div className="mt-head space-y-fact">
                 {nameErrors.map((error, i) => (
                   <div key={i} className="flex items-center gap-1 text-sm text-red-600">
                     <AlertCircle className="h-3 w-3" />
@@ -224,7 +224,7 @@ export default function SecretDialog({
             <Label htmlFor="secret-value">
               {isEditing ? t('secrets.dialog.fields.value.label').replace(' *', '') : t('secrets.dialog.fields.value.label')}
             </Label>
-            <div className="relative mt-1">
+            <div className="relative mt-label">
               <Input
                 id="secret-value"
                 type={showValue ? 'text' : 'password'}
@@ -257,7 +257,7 @@ export default function SecretDialog({
               onChange={(e) => setDescription(e.target.value)}
               placeholder={t('secrets.dialog.fields.description.placeholder')}
               disabled={saving}
-              className="mt-1"
+              className="mt-label"
               rows={3}
             />
           </div>
