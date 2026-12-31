@@ -38,6 +38,7 @@
     "edit": "Editar",
     "expire": "Vencer",
     "addCredit": "Añadir crédito",
+    "newCredit": "Nuevo crédito",
     "cancel": "Cancelar",
     "viewAllCredits": "Ver todos los créditos",
     "running": "Ejecutando...",
@@ -178,7 +179,6 @@
       "expirationDate": "Fecha de vencimiento (opcional)"
     },
     "placeholders": {
-      "amount": "Introduzca el importe",
       "description": "Motivo del crédito",
       "expirationDate": "Seleccione la fecha de vencimiento"
     },

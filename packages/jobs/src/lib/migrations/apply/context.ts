@@ -6,10 +6,14 @@ import { seatSubjects } from '../technicianUserMapping';
 import { MigrationLedger } from './MigrationLedger';
 import { validateTicketBoardConfiguration } from './ticketBoardConfiguration';
 import { loadBaseline } from '../tenantImportFreshness';
+import { ownRows } from '../ownRows';
 import { tenantImportScope } from '../types';
 import type { MigrationJobConfiguration, MigrationTargetPolicies, TicketMigrationConfiguration } from '../types';
 import { isMspPrincipalUserType, type AssetTypeField } from '@alga-psa/types';
 import type { ContactCreateActor } from '@alga-psa/shared/models/contactCreateCommand';
+
+/** Records named by a code or a word instead of an id, and the packaged field it is in. The UUID-only ledger keeps a surrogate for them. */
+export const NATURAL_KEYS: Partial<Record<AmpEntityType, string>> = { tax_regions: 'code', attribute_definitions: 'name' };
 
 /**
  * Shared state for one application run. Reference resolution goes through the
@@ -46,6 +50,23 @@ export class ApplierContext {
     return tenantImportScope(this.targetPolicies)?.admittedBy;
   }
 
+  private replacedRows: Map<string, string> | undefined;
+
+  /** The row here that this packaged product, vendor, stock location or supplier offer replaces, when the admin agreed to it. */
+  replacedRow(entity: string, packageRecordId: string): string | undefined {
+    this.replacedRows ??= new Map(tenantImportScope(this.targetPolicies)?.replaces?.records.map(row => [`${row.entity}:${row.packageRecordId}`, row.id]));
+    return this.replacedRows.get(`${entity}:${packageRecordId}`);
+  }
+
+  private codeLosers: Set<string> | undefined;
+
+  /** Whether a product here may lose a code to a packaged one: it is replaced itself, or the admin agreed to this. */
+  mayLoseCode(serviceId: string): boolean {
+    const { records = [], codes = [] } = tenantImportScope(this.targetPolicies)?.replaces ?? {};
+    this.codeLosers ??= new Set([...records, ...codes].map(row => row.id));
+    return this.codeLosers.has(serviceId);
+  }
+
   /** Whether a tenant admin's import found this row in the tenant when it started. */
   async wasThereBefore(trx: Knex, table: string, id: string): Promise<boolean> {
     if (!this.admittedBy) return false;
@@ -58,11 +79,21 @@ export class ApplierContext {
     const known = this.baselineRows.get(table);
     if (known) return known;
     const rows: Record<string, any>[] = [];
-    for (const row of await tenantDb(trx, this.tenant).table(table)) {
+    for (const row of await ownRows(tenantDb(trx, this.tenant), table)) {
       if (await this.wasThereBefore(trx, table, String(row[key]))) rows.push(row);
     }
     this.baselineRows.set(table, rows);
     return rows;
+  }
+
+  private readonly tableColumns = new Map<string, Promise<Record<string, Knex.ColumnInfo>>>();
+
+  /** The columns of a table here, read once per run. */
+  columns(trx: Knex, table: string): Promise<Record<string, Knex.ColumnInfo>> {
+    let columns = this.tableColumns.get(table);
+    // A builder runs again whenever it is awaited; a promise does not.
+    if (!columns) this.tableColumns.set(table, columns = Promise.resolve(trx(table).columnInfo() as unknown as Promise<Record<string, Knex.ColumnInfo>>));
+    return columns;
   }
 
   private actor: Awaited<ReturnType<typeof getUserWithRoles>> | undefined;
@@ -176,8 +207,9 @@ export class ApplierContext {
       entityType,
       sourceRecordId: staged.source_record_id,
     });
-    const targetId = mapping && entityType === 'tax_regions'
-      ? (typeof staged.payload === 'string' ? JSON.parse(staged.payload) : staged.payload).code
+    const naturalKey = NATURAL_KEYS[entityType];
+    const targetId = mapping && naturalKey
+      ? (typeof staged.payload === 'string' ? JSON.parse(staged.payload) : staged.payload)[naturalKey]
       : mapping?.targetEntityId ?? null;
     this.referenceCache.set(cacheKey, targetId);
     return targetId;

@@ -243,6 +243,7 @@
     "subtitle": "Beheer het functieniveau van deze zelfgehoste appliance.",
     "notSelfHost": {
       "title": "Licentie",
+      "sectionDescription": "De licentie bepaalt welke functies een zelfgehoste installatie heeft.",
       "description": "Licentiebeheer is alleen beschikbaar voor zelfgehoste installaties."
     },
     "tiers": {
@@ -253,7 +254,6 @@
     },
     "status": {
       "trial": {
-        "eyebrow": "Pro-proefperiode",
         "title": "Uw Pro-proefperiode is actief",
         "description_one": "U hebt nog {{count}} dag om alle Pro-functies te gebruiken.",
         "description_other": "U hebt nog {{count}} dagen om alle Pro-functies te gebruiken.",
@@ -263,7 +263,6 @@
         "description_many": "U hebt nog {{count}} dagen om alle Pro-functies te gebruiken."
       },
       "licensed": {
-        "eyebrow": "Betaalde licentie",
         "title": "{{tier}} is actief",
         "description": "Uw betaalde licentie is actief op deze appliance.",
         "descriptionWithExpiry": "Uw licentie is actief tot en met {{date}}.",
@@ -274,31 +273,26 @@
         "descriptionPaymentFailedEnded": "Uw Pro-abonnement is beëindigd — betaling mislukt. Pro blijft actief tot {{date}}."
       },
       "licenseExpired": {
-        "eyebrow": "Licentie vereist aandacht",
         "title": "Uw licentie is verlopen",
         "description": "De appliance gebruikt Essentials-functies totdat u een nieuwe licentiesleutel of activeringscode activeert.",
         "badge": "Verlopen"
       },
       "licenseWrongTenant": {
-        "eyebrow": "Licentie vereist aandacht",
         "title": "Deze licentie is hier niet geldig",
         "description": "De opgeslagen licentie is uitgegeven voor een andere appliance-tenant. Activeer de juiste licentie om betaalde functies te ontgrendelen.",
         "badge": "Onjuiste installatie"
       },
       "trialExpired": {
-        "eyebrow": "Essentials-niveau",
         "title": "U gebruikt Essentials",
         "description": "Uw Pro-proefperiode is afgelopen. Essentials blijft actief voor de belangrijkste PSA-functies.",
         "badge": "Essentials actief"
       },
       "essentials": {
-        "eyebrow": "Essentials-niveau",
         "title": "U gebruikt Essentials",
         "description": "Essentials is actief op deze appliance. Blijf de belangrijkste functies gebruiken of start een eenmalige Pro-proefperiode van 15 dagen.",
         "badge": "Essentials actief"
       },
       "subscriptionLapsed": {
-        "eyebrow": "Abonnement beëindigd",
         "title": "U gebruikt nu de gratis editie",
         "description": "Uw Pro-abonnement is beëindigd. Uw gegevens blijven behouden en de Pro-functies worden weer ingeschakeld zodra u opnieuw abonneert.",
         "badge": "Gratis editie"
@@ -329,6 +323,7 @@
     },
     "advanced": {
       "summary": "Hebt u een licentiecode of -sleutel?",
+      "description": "Activeer deze installatie met een activeringscode, of met een licentiesleutel als deze niet met internet is verbonden.",
       "introPrefix": "Voer de activeringscode of offlinesleutel in die u hebt ontvangen via het",
       "introLink": "licentieportaal",
       "introSuffix": "of van Nine Minds-support.",
@@ -662,7 +657,6 @@
       "client": "Klant",
       "empty": "Geen gezamenlijk beheerde klanten komen overeen met deze zoekopdracht.",
       "loadError": "Gezamenlijk beheerde klanten konden niet worden geladen.",
-      "search": "Klanten zoeken",
       "seats": "Plaatsen",
       "status": "Status",
       "unnamed": "Klant",
@@ -870,7 +864,15 @@
       "target": "Record",
       "technician": "Technicus",
       "unavailable": "Niet meer beschikbaar",
-      "userProfile": "Gebruikersprofiel"
+      "userProfile": "Gebruikersprofiel",
+      "fields": {
+        "board_name": "Bordnaam",
+        "description": "Beschrijving",
+        "enable_live_ticket_timer": "Live tickettimer",
+        "first_name": "Voornaam",
+        "last_name": "Achternaam",
+        "timezone": "Tijdzone"
+      }
     },
     "policy": {
       "access": "Toegang",
@@ -929,7 +931,21 @@
       "viewOnly": "Alleen weergeven",
       "visibility": "Zichtbaarheid van tickets",
       "whyTitle": "Waarom kan iemand dit niet zien?",
-      "readOnly": "U kunt deze configuratie bekijken maar niet wijzigen."
+      "readOnly": "U kunt deze configuratie bekijken maar niet wijzigen.",
+      "reasons": {
+        "relationship_not_active": "De samenwerking is niet actief.",
+        "workspace_unavailable": "Een van de werkruimten is niet beschikbaar.",
+        "no_staff_assignment": "Deze persoon is niet toegewezen aan de klant.",
+        "no_customer_grant": "De klant heeft dit bord niet gedeeld.",
+        "grant_dormant_escalation_only": "De klant deelt alleen afzonderlijke tickets die worden geëscaleerd; het delen van borden is niet actief.",
+        "home_permission_denied": "Deze persoon heeft niet de vereiste ticketrechten in uw werkruimte."
+      },
+      "layers": {
+        "lifecycle": "Samenwerking",
+        "staff": "Toewijzing",
+        "grant": "Toegang verleend door klant",
+        "home": "Uw rechten"
+      }
     },
     "sharedTasks": {
       "link": "Gedeelde taken",
@@ -1078,7 +1094,6 @@
       "direction": "Volgorde",
       "asc": "Oplopend",
       "desc": "Aflopend",
-      "search": "Tickets zoeken",
       "loadError": "Tickets kunnen niet worden geladen. Vernieuw om uw toegang te controleren.",
       "counts_one": "{{count}} ticket · {{open}} open · {{closed}} gesloten",
       "counts_other": "{{count}} tickets · {{open}} open · {{closed}} gesloten",
@@ -1128,7 +1143,11 @@
       "searchPlaceholder": "Zoeken op nummer of titel",
       "mspAlsoAssigned": "MSP ook toegewezen",
       "unavailableWorkspace": "Werkruimte niet beschikbaar",
-      "reset": "Resetten"
+      "signals": {
+        "escalatedUnassigned": "Geëscaleerd, niet toegewezen",
+        "awaitingReply": "Wacht op uw antwoord"
+      },
+      "client": "Klant"
     },
     "projects": {
       "assignment": {

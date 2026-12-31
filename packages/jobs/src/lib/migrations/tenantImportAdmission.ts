@@ -5,7 +5,8 @@ import { ApplierContext } from './apply/context';
 import { MigrationLedger } from './apply/MigrationLedger';
 import { reconcileTransfer, type ComparedRecord } from './apply/reconcileTransfer';
 import { findOwnWork, readBaselineRows, sourceAlreadyReceived } from './tenantImportFreshness';
-import { loadReview, saveReport } from './tenantImportReview';
+import { agreedTo, findStagedReplacements } from './tenantImportReplacements';
+import { loadReview, saveReport, withFingerprint } from './tenantImportReview';
 import { seatSubjects } from './technicianUserMapping';
 import { configureTicketReferences } from './transferTicketReferences';
 import { supportsFullTransfer } from './workspaceBillingSupport';
@@ -151,6 +152,7 @@ export async function admitTenantImport(knex: Knex, input: {
   /** The review that was on the screen. */
   fingerprint: string;
   acceptGaps: boolean;
+  acceptReplacements: boolean;
 }): Promise<void> {
   const { tenant, userId, migrationJobId } = input;
   await requireTenantImporter(knex, tenant, userId);
@@ -160,14 +162,14 @@ export async function admitTenantImport(knex: Knex, input: {
     const review = await loadReview(trx, tenant, migrationJobId);
     if (job.state !== 'transfer_review' || review?.state !== 'ready' || review.fingerprint !== input.fingerprint
       || !job.package_sha256 || review.digest !== job.package_sha256) throw new TenantImportRefusedError('CHANGED');
-    if (review.gaps.length && !input.acceptGaps) throw new TenantImportRefusedError('NOT_ACCEPTED');
+    if ((review.gaps.length && !input.acceptGaps) || (review.replaces && !input.acceptReplacements)) throw new TenantImportRefusedError('NOT_ACCEPTED');
     const reason = await refuseUnusableTenant(trx, tenant, migrationJobId, review);
     if (reason) return reason;
     const policies: TenantImportTargetPolicies = {
       existingTarget: true, deactivateImportedUsers: true, requireReauthForConnections: true, pauseDispatch: true,
       transfer: {
         admission: 'tenant_admin', target: tenant, digest: review.digest, packageId: review.packageId, counts: review.counts,
-        gaps: review.gaps, admittedBy: userId, admittedAt: new Date().toISOString(),
+        gaps: review.gaps, ...(review.replaces ? { replaces: review.replaces } : {}), admittedBy: userId, admittedAt: new Date().toISOString(),
       },
     };
     await tenantDb(trx, tenant).table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
@@ -183,7 +185,8 @@ export async function admitTenantImport(knex: Knex, input: {
  * The last check before the first write, under the tenant's lock. From here until the admin
  * confirms, the tenant is held: no email, scheduled job, API key, webhook, push or workflow action runs for it.
  * All the apply needs is stored with the hold, so a held tenant can always be resumed.
- * Returns false when the tenant was put to use, on hold or already given this source since the admin started the import.
+ * Returns false when the tenant was put to use, on hold or already given this source since the admin started the import,
+ * or when it would now write over a record that was not on the list they agreed to.
  */
 export async function beginTenantImport(knex: Knex, tenant: string, migrationJobId: string): Promise<boolean> {
   return knex.transaction(async trx => {
@@ -195,6 +198,13 @@ export async function beginTenantImport(knex: Knex, tenant: string, migrationJob
       throw new Error('This import was not admitted for this tenant and package');
     }
     if (await refuseUnusableTenant(trx, tenant, migrationJobId, review)) return false;
+    const replaces = await findStagedReplacements(trx, tenant, migrationJobId);
+    if (!agreedTo(replaces, scope.replaces)) {
+      await saveReport(trx, tenant, migrationJobId, REVIEW_REPORT, withFingerprint({ ...review, replaces, replacesChanged: true }));
+      await tenantDb(trx, tenant).table('migration_jobs').where({ migration_job_id: migrationJobId })
+        .update({ state: 'transfer_review', target_policies: '{}', error: null, updated_at: trx.fn.now() });
+      return false;
+    }
     await saveReport(trx, tenant, migrationJobId, BASELINE_REPORT, { rows: await readBaselineRows(trx, tenant) });
     await configureTicketReferences(trx, tenant, migrationJobId, { reuse: true });
     // The clock now, not when this transaction began: a resume that waited for the lock must see a live import.

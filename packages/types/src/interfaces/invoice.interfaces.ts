@@ -601,6 +601,8 @@ export type PreviewInvoiceResponse = {
   expectedRecurringPricingSources?: IExpectedRecurringPricingSource[];
   /** Set when the billed client/profile has no address to email the invoice to. */
   billingEmailWarning?: InvoiceBillingEmailWarning;
+  /** The billing profile the invoice would be issued for. */
+  billingProfileId?: string;
 } | {
   success: false;
   error: string;

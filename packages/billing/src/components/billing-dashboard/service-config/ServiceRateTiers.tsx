@@ -3,9 +3,11 @@
 import React, { useState, useEffect } from 'react';
 import { Card, CardHeader, CardContent, CardTitle, CardFooter } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@alga-psa/ui/components/Table';
-import { PlusCircle, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { IService } from '@alga-psa/types';
 import { getServiceRateTiers, updateServiceRateTiers } from '@alga-psa/billing/actions/serviceRateTierActions';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -331,39 +333,35 @@ export function ServiceRateTiers({ service, onUpdate }: ServiceRateTiersProps) {
               {tiers.map((tier) => (
                 <TableRow key={tier.id} className={tier.isNew ? "bg-blue-50" : ""}>
                   <TableCell>
-                    <Input
+                    <NumericInput
                       id={`min-quantity-${tier.id}`}
-                      type="number"
-                      value={tier.minQuantity}
-                      onChange={(e) => updateTierField(tier.id, 'minQuantity', parseInt(e.target.value) || 0)}
-                      min={1}
                       className="w-24"
+                      maxDecimals={0}
+                      min={1}
+                      value={tier.minQuantity || undefined}
+                      onChange={(quantity) => updateTierField(tier.id, 'minQuantity', quantity ?? 0)}
                     />
                   </TableCell>
                   <TableCell>
-                    <Input
+                    <NumericInput
                       id={`max-quantity-${tier.id}`}
-                      type="number"
-                      value={tier.maxQuantity === null ? '' : tier.maxQuantity}
-                      onChange={(e) => {
-                        const value = e.target.value === '' ? null : parseInt(e.target.value);
-                        updateTierField(tier.id, 'maxQuantity', value);
-                      }}
-                      min={tier.minQuantity + 1}
                       placeholder={t('rateTiers.table.unlimited', { defaultValue: 'Unlimited' })}
                       className="w-24"
+                      maxDecimals={0}
+                      min={tier.minQuantity + 1}
+                      value={tier.maxQuantity}
+                      onChange={(quantity) => updateTierField(tier.id, 'maxQuantity', quantity ?? null)}
                     />
                   </TableCell>
                   <TableCell>
                     <div>
-                      <Input
+                      <CurrencyInput
                         id={`rate-${tier.id}`}
-                        type="number"
-                        value={tier.rate}
-                        onChange={(e) => updateTierField(tier.id, 'rate', parseFloat(e.target.value) || 0)}
+                        className="w-32"
+                        currencyCode={currencyCode}
                         min={0}
-                        step={0.01}
-                        className="w-24"
+                        value={tier.rate}
+                        onChange={(rate) => updateTierField(tier.id, 'rate', rate ?? 0)}
                       />
                       <p className="mt-1 text-xs text-muted-foreground">
                         {t('rateTiers.formattedRate', {
@@ -391,16 +389,13 @@ export function ServiceRateTiers({ service, onUpdate }: ServiceRateTiersProps) {
           </Table>
           
           <div className="flex justify-start">
-            <Button
+            <CreateButton
               id="add-tier-button"
               variant="outline"
               size="sm"
               onClick={addTier}
-              className="flex items-center gap-1"
-            >
-              <PlusCircle className="h-4 w-4" />
-              {t('rateTiers.actions.addTier', { defaultValue: 'Add tier' })}
-            </Button>
+              label={t('rateTiers.actions.addTier', { defaultValue: 'Add tier' })}
+            />
           </div>
           
           {error && <p className="text-red-500 text-sm">{error}</p>}

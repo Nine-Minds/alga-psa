@@ -45,6 +45,18 @@ export function billingProfileReference(extension: unknown): string | null {
   return profile;
 }
 
+/** The records an asset came from, by the asset's own column: package identities in its extension. */
+export const assetOriginFields = {
+  vendor_id: { field: 'supplier_package_record_id', target: 'suppliers' },
+  service_id: { field: 'service_package_record_id', target: 'services' },
+  stock_unit_id: { field: 'inventory_unit_package_record_id', target: 'inventory_units' },
+} as const;
+export function assetOrigin(extension: unknown, column: keyof typeof assetOriginFields): string | null {
+  const origin = JSON.parse(String(extension ?? 'null'))?.[assetOriginFields[column].field] ?? null;
+  if (origin !== null && typeof origin !== 'string') throw new Error('Invalid asset origin');
+  return origin;
+}
+
 /** The client's nominated billing contact, as a package identity the ledger can
  * resolve. A native UUID would be another tenant's row. */
 export function clientBillingContact(extension: unknown): string | null {

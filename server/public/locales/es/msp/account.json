@@ -99,6 +99,7 @@
   },
   "planTier": {
     "sectionTitle": "Plan y nivel",
+    "sectionDescription": "El nivel que tiene ahora y las funciones que incluye.",
     "currentTier": "Nivel actual",
     "tierDescription": "Su nivel de suscripción determina qué funciones están disponibles",
     "soloNotice": "Su plan Solo incluye las funciones básicas de PSA, el diseñador de flujos de trabajo y acceso móvil. Mejore a Pro para obtener integraciones avanzadas y colaboración en equipo.",
@@ -128,7 +129,22 @@
     "downgrade": "Degradar"
   },
   "addOns": {
-    "title": "Complementos"
+    "title": "Complementos",
+    "startCheckoutFailed": "No se pudo iniciar el pago de {{name}}",
+    "cancelFailed": "No se pudo cancelar el complemento {{name}}",
+    "enterprise": {
+      "description": "Active la sincronización de Microsoft Entra para el descubrimiento de inquilinos, la asignación de clientes, la sincronización de contactos, la sincronización de campos y los flujos de trabajo de conciliación.",
+      "addTitle": "Agregar Enterprise",
+      "addBody": "Compre el complemento Enterprise para activar la sincronización de Microsoft Entra en este inquilino.",
+      "activeTitle": "Complemento Enterprise activo",
+      "activeBody": "La sincronización de Microsoft Entra está disponible para este inquilino."
+    },
+    "checkoutTitle": "Pago de {{name}}",
+    "checkoutBody": "Complete el pago para activar este complemento en su inquilino.",
+    "cancelTitle": "¿Cancelar el complemento {{name}}?",
+    "cancelBody": "Esto cancelará la suscripción al complemento {{name}} de este inquilino.",
+    "cancelAccessNote": "El acceso sigue dependiendo del registro activo del complemento y puede terminar cuando Stripe confirme la cancelación.",
+    "removed": "Complemento {{name}} eliminado"
   },
   "aiAssistant": {
     "statusActive": "Activo",
@@ -160,6 +176,7 @@
   },
   "licenseDetails": {
     "sectionTitle": "Detalles de licencia",
+    "sectionDescription": "Cuántas licencias tiene, cuántas están en uso y cuánto cuestan al mes.",
     "currentPlan": "Plan actual",
     "planLabel": "Plan {{plan}}",
     "totalLicenses": "Total de licencias",
@@ -173,6 +190,7 @@
   },
   "paymentInfo": {
     "sectionTitle": "Información de pago",
+    "sectionDescription": "La tarjeta con la que se paga su suscripción y el correo electrónico que se usa para la facturación.",
     "currentPaymentMethod": "Método de pago actual",
     "expires": "Caduca {{month}}/{{year}}",
     "billingEmail": "Correo de facturación",
@@ -180,6 +198,7 @@
   },
   "subscriptionDetails": {
     "sectionTitle": "Detalles de la suscripción",
+    "sectionDescription": "Su ciclo de facturación, el período actual y el próximo pago. Aquí puede cambiar entre facturación mensual y anual.",
     "subscriptionStatus": "Estado de la suscripción",
     "billingCycle": "Ciclo de facturación",
     "annual": "Anual",
@@ -193,13 +212,22 @@
   },
   "invoices": {
     "sectionTitle": "Facturas recientes",
+    "sectionDescription": "Las facturas más recientes de su suscripción, con un PDF cuando lo hay.",
     "paidOn": "Pagado el {{date}}",
     "statusLine": "Estado: {{status}}",
     "viewPdf": "Ver PDF",
-    "noInvoices": "No se encontraron facturas"
+    "noInvoices": "No se encontraron facturas",
+    "statuses": {
+      "draft": "Borrador",
+      "open": "Abierta",
+      "paid": "Pagada",
+      "uncollectible": "Incobrable",
+      "void": "Anulada"
+    }
   },
   "dangerZone": {
     "title": "Zona de peligro",
+    "description": "Cancele la suscripción de toda su organización.",
     "body": "Cancelar su suscripción desactivará el acceso para todos los usuarios al final del período de facturación actual.",
     "cancelSubscription": "Cancelar suscripción",
     "scheduledBody": "Su suscripción finalizará el {{date}}. Todos podrán seguir usando AlgaPSA hasta entonces."
@@ -312,7 +340,18 @@
     "retrying": "Volviendo a intentar...",
     "close": "Cerrar",
     "previewFailed": "Error al cargar los detalles de la mejora",
-    "startFailed": "Error al iniciar la mejora"
+    "startFailed": "Error al iniciar la mejora",
+    "steps": {
+      "preflight": "Verificando el espacio de trabajo",
+      "backfillSeeds": "Agregando datos predeterminados",
+      "rbacDelta": "Actualizando roles y permisos",
+      "clientBackfill": "Actualizando clientes",
+      "slaParity": "Configurando los SLA",
+      "coManaged": "Configurando el acceso cogestionado",
+      "stripeSwap": "Actualizando la suscripción",
+      "flip": "Cambiando a AlgaPSA",
+      "verify": "Realizando las verificaciones finales"
+    }
   },
   "downgradeDialog": {
     "title": "Degradar a Solo",
@@ -426,6 +465,24 @@
       "empty": "Aún no se ha registrado uso.",
       "loading": "Cargando…",
       "loadMore": "Cargar más"
+    },
+    "status": {
+      "none": "Ninguna",
+      "active": "Activa",
+      "trialing": "En período de prueba",
+      "pastDue": "Vencida",
+      "canceled": "Cancelada",
+      "unpaid": "Sin pagar"
+    },
+    "features": {
+      "chat": "Chat",
+      "chatTitle": "Título del chat",
+      "emailReplyAck": "Acuse de recibo de respuestas por correo electrónico",
+      "emailRuleClassifier": "Clasificador de reglas de correo electrónico",
+      "opportunityDrafting": "Redacción de oportunidades",
+      "workflowInference": "Inferencia de flujos de trabajo",
+      "inventoryClassifier": "Clasificador de inventario",
+      "documentAssist": "Asistencia con documentos"
     }
   },
   "communityEdition": {

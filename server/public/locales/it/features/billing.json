@@ -2,7 +2,7 @@
   "namedTerms": {
     "title": "Termini di pagamento personalizzati",
     "help": "Le modifiche si applicano alle fatture future. I termini archiviati restano validi dove già assegnati. Puoi riutilizzare un nome archiviato.",
-    "add": "Aggiungi termine",
+    "add": "Nuovo termine di pagamento",
     "name": "Nome",
     "rule": "Regola di scadenza",
     "days": "Giorni dopo la fattura",
@@ -63,7 +63,6 @@
       "subtotal": "Subtotale posizione",
       "unassigned": "Elementi senza posizione",
       "pickerPlaceholder": "Seleziona una posizione",
-      "addLocationButton": "+ Aggiungi posizione",
       "removeGroup": "Rimuovi posizione",
       "emptyGroup": "Nessun elemento ancora per questa posizione.",
       "needMoreLocations": "Questo cliente ha una sola posizione attiva. Aggiungi una seconda posizione nelle impostazioni del cliente per abilitare la fatturazione multi-sito.",
@@ -136,7 +135,12 @@
       "adjustment": "Rettifica",
       "prorated": "Proporzionale",
       "proratedDays": "Proporzionale · {{coveredDays}}/{{periodDays}} giorni"
-    }
+    },
+    "creditAppliedAmount": "Credito applicato: {{amount}}",
+    "sending": "Invio in corso...",
+    "preparing": "Preparazione...",
+    "productBadge": "Prodotto",
+    "sendEmailShort": "Invia e-mail"
   },
   "frequency": {
     "monthly": "Mensile",
@@ -225,7 +229,6 @@
       "notSet": "Nessuna posizione selezionata",
       "groupHeading": "Posizione",
       "pickerPlaceholder": "Seleziona una posizione",
-      "addLocationButton": "+ Aggiungi posizione",
       "removeGroup": "Rimuovi posizione",
       "needMoreLocations": "Questo cliente ha una sola posizione attiva. Aggiungi una seconda posizione nelle impostazioni del cliente per abilitare i preventivi multi-sito.",
       "emptyGroup": "Nessun elemento ancora per questa posizione.",
@@ -287,7 +290,10 @@
       "tax": "Imposta",
       "termsAndConditions": "Termini e condizioni",
       "total": "Totale",
-      "validUntil": "Valido fino al"
+      "validUntil": "Valido fino al",
+      "loadFailed": "Impossibile caricare i dettagli del preventivo. Potresti non avere accesso a questo preventivo.",
+      "acceptFailed": "Impossibile accettare il preventivo. Riprova.",
+      "rejectFailed": "Impossibile rifiutare il preventivo. Riprova."
     },
     "publicDecision": {
       "accepted": {
@@ -305,7 +311,7 @@
       },
       "changed": {
         "title": "Questo preventivo è cambiato",
-        "body": "Questo preventivo è cambiato da quando lo ha aperto. La preghiamo di contattarci."
+        "body": "Questo preventivo è cambiato da quando lo ha aperto. La preghiamo di ricaricare la pagina per vedere il totale aggiornato."
       },
       "optionalItems": "Voci facoltative",
       "optionalHint": "Scelga le voci facoltative desiderate. La sua scelta viene inviata all'accettazione.",
@@ -361,6 +367,10 @@
         "signIn": "Accedi al portale clienti",
         "signInHint": "Hai già un account sul portale clienti?"
       }
+    },
+    "document": {
+      "notAvailable": "N/D",
+      "invalidDate": "Data non valida"
     }
   },
   "enums": {
@@ -509,7 +519,6 @@
       "mixBoth": "ricorrente e una tantum",
       "mixRecurring": "ricorrente",
       "mixOneTime": "una tantum",
-      "addLocation": "+ Aggiungi sede",
       "fromTemplate": "+ Da modello"
     },
     "clientFacing": {
@@ -612,5 +621,11 @@
       "creditCard": "Carta di credito"
     },
     "tenantDefault": "Predefinito del tenant ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "N/D",
+    "invalidDate": "Data non valida",
+    "unknownStart": "Inizio sconosciuto",
+    "unknownEnd": "Fine sconosciuta"
   }
 }

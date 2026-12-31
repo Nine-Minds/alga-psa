@@ -2721,7 +2721,7 @@ async function evaluateContractItemPublicationCore(
 
   const issues: MarketplacePricingReviewIssueDraft[] = [];
 
-  // Check billed/locked period & canonical cadence boundary rules.
+  // Check invoiced-period & canonical cadence boundary rules.
   const billedError = await rejectBilledSeatBoundary({
     trx,
     tenant,
@@ -3572,6 +3572,15 @@ export async function applyContractItemPricingPublication(
       };
     }
 
+    // Repricing a period also reprices the mid-period true-ups inside it; the
+    // editable drafts carrying those have to follow.
+    // Loaded on demand: a static import drags the whole billing engine into
+    // the marketplace barrel, which the conformance runner cannot resolve.
+    for (const invoiceId of scheduleResult.settledInvoiceIds ?? []) {
+      const { BillingEngine } = await import('@alga-psa/billing/services');
+      await BillingEngine.forTransaction(trx, tenant).recalculateInvoice(invoiceId, trx, tenant);
+    }
+
     const revision = scheduleResult.revision;
     const nowIso = new Date().toISOString();
     const contractPubFields = {
@@ -3631,6 +3640,26 @@ export async function applyContractItemPricingPublication(
             ...contractPubFields,
           })
           .returning('*');
+
+    // The boundary is open for this item now, so an earlier "billed period"
+    // issue for the same item and date no longer describes anything.
+    await contractPubTables
+      .reviewIssues()
+      .where({
+        issue_code: 'billed_period_protected',
+        status: 'open',
+        scope_kind: 'contract_item',
+        client_contract_id: input.clientContractId,
+        contract_line_id: input.contractLineId,
+        service_id: input.serviceId,
+        effective_date: core.resolvedEffectiveDate!,
+      })
+      .update({
+        status: 'resolved',
+        resolved_at: nowIso,
+        resolution_note: 'Price published for this item and effective date.',
+        updated_at: nowIso,
+      });
 
     return {
       status: 'applied',

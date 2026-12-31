@@ -12,10 +12,12 @@
 import type { Knex } from 'knex';
 import type { IProject, IProjectPhase, IProjectStatusMapping, IProjectTask, IStatus, IStandardStatus, ItemType } from '@alga-psa/types';
 import { v4 as uuidv4 } from 'uuid';
-import { tenantDb } from '@alga-psa/db';
+import { tenantDb, withTransaction } from '@alga-psa/db';
 import { coManagedHiddenColumns, coManagedProjectFamilyMask, CO_MANAGED_PROJECT_COLUMNS } from '@alga-psa/co-managed/projectFieldMask';
 import { releaseStagingForProject, releaseStagingForTasks } from '@alga-psa/inventory/lib';
+import { addPhase, generateNextWbsCode, getByIdRecord, getPhaseById, getPhases } from './projectStructure';
 import { projectInsertWithCompletion, projectUpdateWithCompletion } from '@alga-psa/shared/lib/projects/projectCompletion';
+import { deleteProjectTasks, remapProjectTaskStatuses, updateProjectTask, type ProjectTaskActor } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 
 /**
  * Every physical `projects` column a masked row emits. `tenant`, `project_id` (identifiers: hiding one drops the
@@ -38,6 +40,8 @@ function tenantScopedTable<Row extends object = Record<string, any>>(
 ): Knex.QueryBuilder<Row, any[]> {
   return tenantDb(conn, tenant).table<Row>(table) as Knex.QueryBuilder<Row, any[]>;
 }
+
+const timeEntries = (count: number): string => `${count} time ${count === 1 ? 'entry exists' : 'entries exist'}`;
 
 /**
  * Stable semantic identity of a status mapping. Standard mappings are keyed by
@@ -110,12 +114,7 @@ const ProjectModel = {
       .select<IProject[]>('projects.*').whereIn('projects.project_id', projectIds) as IProject[];
   },
 
-  getByIdRecord: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, projectId: string): Promise<IProject | null> => {
-    if (!tenant) throw new Error('Tenant context is required for getting project');
-    const row = await tenantScopedTable(knexOrTrx, 'projects', tenant)
-      .select<IProject[]>('projects.*').where('projects.project_id', projectId).first() as IProject | undefined;
-    return row ?? null;
-  },
+  getByIdRecord,
 
   /** Display lookups run only after callers have authorized and projected base records. */
   enrichDisplayData: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, projects: IProject[]): Promise<IProject[]> => {
@@ -437,210 +436,59 @@ const ProjectModel = {
 
   /**
    * Delete a project.
-   * Note: This performs cascading deletes of phases, tasks, and related entities.
+   * Note: This performs cascading deletes of phases, tasks, and related entities. Each task's deletion is announced.
    */
   delete: async (
     knexOrTrx: Knex | Knex.Transaction,
     tenant: string,
-    projectId: string
+    projectId: string,
+    actor: ProjectTaskActor = null,
   ): Promise<void> => {
     if (!tenant) {
       throw new Error('Tenant context is required for deleting project');
     }
 
-    const isTransaction = (knexOrTrx as any).isTransaction || false;
-    const trx = isTransaction ? knexOrTrx as Knex.Transaction : await knexOrTrx.transaction();
-
     try {
-      // First, get all phases for this project
-      const phases = await tenantScopedTable(trx, 'project_phases', tenant)
-        .where('project_id', projectId)
-        .select('phase_id') as Array<{ phase_id: string }>;
-
-      const phaseIds = phases.map((phase): string => phase.phase_id);
-
-      // Build subquery for task IDs in this project's phases
-      const taskIdsSubquery = tenantScopedTable(trx, 'project_tasks', tenant)
-        .select('task_id')
-        .whereIn('phase_id', phaseIds);
-
-      // Check for time entries linked to tasks in this project
-      if (phaseIds.length > 0) {
-        const timeEntriesCount = await tenantScopedTable(trx, 'time_entries', tenant)
-          .whereIn('work_item_id', taskIdsSubquery)
-          .andWhere('work_item_type', 'project_task')
-          .count('* as count')
-          .first();
-
-        if (timeEntriesCount && Number(timeEntriesCount.count) > 0) {
-          throw new Error(
-            `Cannot delete project: ${timeEntriesCount.count} time ${Number(timeEntriesCount.count) === 1 ? 'entry exists' : 'entries exist'} for tasks in this project.`
-          );
-        }
-      }
-
-      // C6: return every staging claim of the project before its tasks go (task FKs are NO ACTION)
-      await releaseStagingForProject(trx, tenant, projectId, null);
-
-      // Delete task dependencies (both predecessor and successor references)
-      if (phaseIds.length > 0) {
-        await tenantScopedTable(trx, 'project_task_dependencies', tenant)
-          .where(function() {
-            this.whereIn('predecessor_task_id', taskIdsSubquery)
-              .orWhereIn('successor_task_id', taskIdsSubquery);
-          })
-          .del();
-      }
-
-      // Delete task comment reactions before comments (CitusDB doesn't support ON DELETE CASCADE)
-      if (phaseIds.length > 0) {
-        const commentIdsSubquery = tenantScopedTable(trx, 'project_task_comments', tenant)
-          .select('task_comment_id')
-          .whereIn('task_id', taskIdsSubquery);
-        await tenantScopedTable(trx, 'project_task_comment_reactions', tenant)
-          .whereIn('task_comment_id', commentIdsSubquery)
-          .del();
-      }
-
-      // Delete task comments
-      if (phaseIds.length > 0) {
-        await tenantScopedTable(trx, 'project_task_comments', tenant)
-          .whereIn('task_id', taskIdsSubquery)
-          .del();
-      }
-
-      // Delete task resources (additional assignees)
-      if (phaseIds.length > 0) {
-        await tenantScopedTable(trx, 'task_resources', tenant)
-          .whereIn('task_id', taskIdsSubquery)
-          .del();
-      }
-
-      // Delete checklist items for all tasks in all phases
-      if (phaseIds.length > 0) {
-        await tenantScopedTable(trx, 'task_checklist_items', tenant)
-          .whereIn('task_id', taskIdsSubquery)
-          .del();
-      }
-
-      // Delete all tasks in all phases
-      if (phaseIds.length > 0) {
-        await tenantScopedTable(trx, 'project_tasks', tenant)
+      await withTransaction(knexOrTrx, async (trx) => {
+        const phaseIds = await tenantScopedTable(trx, 'project_phases', tenant)
+          .where('project_id', projectId)
+          .pluck('phase_id') as string[];
+        const taskIds = await tenantScopedTable(trx, 'project_tasks', tenant)
           .whereIn('phase_id', phaseIds)
+          .pluck('task_id') as string[];
+
+        // C6: return every staging claim of the project before its tasks go (task FKs are NO ACTION)
+        await releaseStagingForProject(trx, tenant, projectId, actor?.userId ?? null);
+        await deleteProjectTasks(trx, tenant, actor, taskIds, {
+          timeEntriesMessage: (count) => `Cannot delete project: ${timeEntries(count)} for tasks in this project.`,
+        });
+
+        await tenantScopedTable(trx, 'project_ticket_links', tenant)
+          .where('project_id', projectId)
           .del();
-      }
+        await tenantScopedTable(trx, 'project_phases', tenant)
+          .where('project_id', projectId)
+          .del();
+        await tenantScopedTable(trx, 'project_status_mappings', tenant)
+          .where('project_id', projectId)
+          .del();
+        const deleted = await tenantScopedTable(trx, 'projects', tenant)
+          .where('project_id', projectId)
+          .del();
 
-      // Delete project ticket links
-      await tenantScopedTable(trx, 'project_ticket_links', tenant)
-        .where('project_id', projectId)
-        .del();
-
-      // Delete all phases
-      await tenantScopedTable(trx, 'project_phases', tenant)
-        .where('project_id', projectId)
-        .del();
-
-      // Delete project status mappings
-      await tenantScopedTable(trx, 'project_status_mappings', tenant)
-        .where('project_id', projectId)
-        .del();
-
-      // Finally, delete the project
-      const deleted = await tenantScopedTable(trx, 'projects', tenant)
-        .where('project_id', projectId)
-        .del();
-
-      if (deleted === 0) {
-        throw new Error(`Project ${projectId} not found in tenant ${tenant}`);
-      }
-
-      if (!isTransaction) {
-        await trx.commit();
-      }
+        if (deleted === 0) {
+          throw new Error(`Project ${projectId} not found in tenant ${tenant}`);
+        }
+      });
     } catch (error) {
-      if (!isTransaction) {
-        await trx.rollback();
-      }
       console.error('Error deleting project:', error);
       throw error;
     }
   },
 
-  /**
-   * Get all phases for a project.
-   */
-  getPhases: async (
-    knexOrTrx: Knex | Knex.Transaction,
-    tenant: string,
-    projectId: string
-  ): Promise<IProjectPhase[]> => {
-    if (!tenant) {
-      throw new Error('Tenant context is required for getting project phases');
-    }
+  getPhases,
 
-    try {
-      const phases = await tenantScopedTable(knexOrTrx, 'project_phases', tenant)
-        .where('project_id', projectId)
-        .orderBy('wbs_code') as IProjectPhase[];
-
-      // Sort phases by numeric values in WBS code
-      return phases.sort((a, b) => {
-        const aNumbers = a.wbs_code.split('.').map((n: string): number => parseInt(n));
-        const bNumbers = b.wbs_code.split('.').map((n: string): number => parseInt(n));
-
-        for (let i = 0; i < Math.max(aNumbers.length, bNumbers.length); i++) {
-          const aNum = aNumbers[i] || 0;
-          const bNum = bNumbers[i] || 0;
-          if (aNum !== bNum) {
-            return aNum - bNum;
-          }
-        }
-        return 0;
-      });
-    } catch (error) {
-      console.error('Error getting project phases:', error);
-      throw error;
-    }
-  },
-
-  /**
-   * Add a new phase to a project.
-   */
-  addPhase: async (
-    knexOrTrx: Knex | Knex.Transaction,
-    tenant: string,
-    phaseData: Omit<IProjectPhase, 'phase_id' | 'created_at' | 'updated_at' | 'tenant'>
-  ): Promise<IProjectPhase> => {
-    if (!tenant) {
-      throw new Error('Tenant context is required for adding project phase');
-    }
-
-    try {
-      // Generate order_key for the new phase
-      const { generateKeyBetween } = await import('fractional-indexing');
-      const lastPhase = await tenantScopedTable(knexOrTrx, 'project_phases', tenant)
-        .where({ project_id: phaseData.project_id })
-        .orderBy('order_key', 'desc')
-        .first();
-      const orderKey = generateKeyBetween(lastPhase?.order_key || null, null);
-
-      const [newPhase] = await tenantScopedTable<IProjectPhase>(knexOrTrx, 'project_phases', tenant)
-        .insert({
-          ...phaseData,
-          phase_id: uuidv4(),
-          order_key: orderKey,
-          tenant: tenant,
-          created_at: knexOrTrx.fn.now(),
-          updated_at: knexOrTrx.fn.now()
-        })
-        .returning('*');
-
-      return newPhase;
-    } catch (error) {
-      console.error('Error adding project phase:', error);
-      throw error;
-    }
-  },
+  addPhase,
 
   /**
    * Update a project phase.
@@ -676,97 +524,38 @@ const ProjectModel = {
   },
 
   /**
-   * Delete a project phase.
+   * Delete a project phase with its tasks. Each task's deletion is announced.
    */
   deletePhase: async (
     knexOrTrx: Knex | Knex.Transaction,
     tenant: string,
-    phaseId: string
+    phaseId: string,
+    actor: ProjectTaskActor = null,
   ): Promise<void> => {
     if (!tenant) {
       throw new Error('Tenant context is required for deleting project phase');
     }
 
-    const isTransaction = (knexOrTrx as any).isTransaction || false;
-    const trx = isTransaction ? knexOrTrx as Knex.Transaction : await knexOrTrx.transaction();
-
     try {
-      // Build subquery for task IDs in this phase
-      const taskIdsSubquery = tenantScopedTable(trx, 'project_tasks', tenant)
-        .select('task_id')
-        .where('phase_id', phaseId);
+      await withTransaction(knexOrTrx, async (trx) => {
+        const taskIds = await tenantScopedTable(trx, 'project_tasks', tenant)
+          .where('phase_id', phaseId)
+          .pluck('task_id') as string[];
+        await deleteProjectTasks(trx, tenant, actor, taskIds, {
+          timeEntriesMessage: (count) => `Cannot delete phase: ${timeEntries(count)} for tasks in this phase.`,
+          // C6: release staging claims on the phase's tasks (installed lines/boxes are detached)
+          beforeDelete: (ids) => releaseStagingForTasks(trx, tenant, ids, actor?.userId ?? null),
+        });
 
-      // Check for time entries linked to tasks in this phase
-      const timeEntriesCount = await tenantScopedTable(trx, 'time_entries', tenant)
-        .whereIn('work_item_id', taskIdsSubquery)
-        .andWhere('work_item_type', 'project_task')
-        .count('* as count')
-        .first();
+        const deleted = await tenantScopedTable(trx, 'project_phases', tenant)
+          .where('phase_id', phaseId)
+          .del();
 
-      if (timeEntriesCount && Number(timeEntriesCount.count) > 0) {
-        throw new Error(
-          `Cannot delete phase: ${timeEntriesCount.count} time ${Number(timeEntriesCount.count) === 1 ? 'entry exists' : 'entries exist'} for tasks in this phase.`
-        );
-      }
-
-      // C6: release staging claims on the phase's tasks (installed lines/boxes are detached)
-      const phaseTaskIds = await tenantScopedTable(trx, 'project_tasks', tenant)
-        .where('phase_id', phaseId)
-        .pluck('task_id') as string[];
-      await releaseStagingForTasks(trx, tenant, phaseTaskIds, null);
-
-      // Delete task dependencies (both predecessor and successor references)
-      await tenantScopedTable(trx, 'project_task_dependencies', tenant)
-        .where(function() {
-          this.whereIn('predecessor_task_id', taskIdsSubquery)
-            .orWhereIn('successor_task_id', taskIdsSubquery);
-        })
-        .del();
-
-      // Delete task comment reactions before comments (CitusDB doesn't support ON DELETE CASCADE)
-      const commentIdsSubquery = tenantScopedTable(trx, 'project_task_comments', tenant)
-        .select('task_comment_id')
-        .whereIn('task_id', taskIdsSubquery);
-      await tenantScopedTable(trx, 'project_task_comment_reactions', tenant)
-        .whereIn('task_comment_id', commentIdsSubquery)
-        .del();
-
-      // Delete task comments
-      await tenantScopedTable(trx, 'project_task_comments', tenant)
-        .whereIn('task_id', taskIdsSubquery)
-        .del();
-
-      // Delete task resources (additional assignees)
-      await tenantScopedTable(trx, 'task_resources', tenant)
-        .whereIn('task_id', taskIdsSubquery)
-        .del();
-
-      // Delete all checklist items for tasks in this phase
-      await tenantScopedTable(trx, 'task_checklist_items', tenant)
-        .whereIn('task_id', taskIdsSubquery)
-        .del();
-
-      // Delete all tasks in the phase
-      await tenantScopedTable(trx, 'project_tasks', tenant)
-        .where('phase_id', phaseId)
-        .del();
-
-      // Finally, delete the phase itself
-      const deleted = await tenantScopedTable(trx, 'project_phases', tenant)
-        .where('phase_id', phaseId)
-        .del();
-
-      if (deleted === 0) {
-        throw new Error(`Phase ${phaseId} not found in tenant ${tenant}`);
-      }
-
-      if (!isTransaction) {
-        await trx.commit();
-      }
+        if (deleted === 0) {
+          throw new Error(`Phase ${phaseId} not found in tenant ${tenant}`);
+        }
+      });
     } catch (error) {
-      if (!isTransaction) {
-        await trx.rollback();
-      }
       console.error('Error deleting phase:', error);
       throw error;
     }
@@ -1127,136 +916,50 @@ const ProjectModel = {
     }
   },
 
-  getPhaseById: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, phaseId: string): Promise<IProjectPhase | null> => {
-    if (!tenant) {
-      throw new Error('Tenant context is required for getting project phase by ID');
-    }
-
-    try {
-      const phase = await tenantScopedTable(knexOrTrx, 'project_phases', tenant).where('phase_id', phaseId).first() as IProjectPhase | undefined;
-      return phase || null;
-    } catch (error) {
-      console.error('Error getting project phase by ID:', error);
-      throw error;
-    }
-  },
+  getPhaseById,
 
   updateStructure: async (
     knexOrTrx: Knex | Knex.Transaction,
     tenant: string,
     projectId: string,
-    updates: { phases: Partial<IProjectPhase>[]; tasks: Partial<IProjectTask>[] }
+    updates: { phases: Partial<IProjectPhase>[]; tasks: Partial<IProjectTask>[] },
+    actor: ProjectTaskActor = null,
   ): Promise<void> => {
     if (!tenant) {
       throw new Error('Tenant context is required for updating project structure');
     }
 
-    const isTransaction = (knexOrTrx as any).isTransaction || false;
-    const trx = isTransaction ? (knexOrTrx as Knex.Transaction) : await knexOrTrx.transaction();
-
     try {
-      for (const phase of updates.phases) {
-        if (!phase.phase_id) {
-          throw new Error('Phase ID is required for update');
+      await withTransaction(knexOrTrx, async (trx) => {
+        for (const phase of updates.phases) {
+          if (!phase.phase_id) {
+            throw new Error('Phase ID is required for update');
+          }
+          // Remove wbs_code from updates to prevent override
+          const { wbs_code: _wbs, ...phaseUpdate } = phase as any;
+          await tenantScopedTable(trx, 'project_phases', tenant)
+            .where({ project_id: projectId, phase_id: phase.phase_id })
+            .update({
+              ...phaseUpdate,
+              updated_at: phaseUpdate.updated_at ?? trx.fn.now(),
+            });
         }
-        // Remove wbs_code from updates to prevent override
-        const { wbs_code: _wbs, ...phaseUpdate } = phase as any;
-        await tenantScopedTable(trx, 'project_phases', tenant)
-          .where({ project_id: projectId, phase_id: phase.phase_id })
-          .update({
-            ...phaseUpdate,
-            updated_at: phaseUpdate.updated_at ?? trx.fn.now(),
-          });
-      }
-      for (const task of updates.tasks) {
-        if (!task.task_id) {
-          throw new Error('Task ID is required for update');
+        for (const task of updates.tasks) {
+          if (!task.task_id) {
+            throw new Error('Task ID is required for update');
+          }
+          // Remove wbs_code from updates to prevent override
+          const { task_id: taskId, wbs_code: _wbs, updated_at: _updatedAt, ...patch } = task;
+          await updateProjectTask(trx, tenant, actor, { taskId, patch });
         }
-        // Remove wbs_code from updates to prevent override
-        const { wbs_code: _wbs, ...taskUpdate } = task as any;
-        await tenantScopedTable(trx, 'project_tasks', tenant)
-          .where({ task_id: task.task_id })
-          .update({
-            ...taskUpdate,
-            updated_at: taskUpdate.updated_at ?? trx.fn.now(),
-          });
-      }
-
-      if (!isTransaction) {
-        await trx.commit();
-      }
+      });
     } catch (error) {
-      if (!isTransaction) {
-        await trx.rollback();
-      }
       console.error('Error updating project structure:', error);
       throw error;
     }
   },
 
-  generateNextWbsCode: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, parentWbsCode: string): Promise<string> => {
-    if (!tenant) {
-      throw new Error('Tenant context is required for generating WBS codes');
-    }
-
-    try {
-      // If no parent code, get next project number
-      if (!parentWbsCode) {
-        const projects = await tenantScopedTable(knexOrTrx, 'projects', tenant).whereNot('wbs_code', '').select('wbs_code') as Array<{ wbs_code: string }>;
-
-        if (projects.length === 0) return '1';
-
-        const numbers = projects
-          .map((p): number => parseInt((p as any).wbs_code))
-          .filter((n: number): boolean => !isNaN(n))
-          .sort((a: number, b: number): number => b - a);
-
-        return String(numbers[0] + 1);
-      }
-
-      // Split parent code into parts
-      const parts = parentWbsCode.split('.');
-
-      // For project level (single number), get next phase number
-      if (parts.length === 1) {
-        const phases = await tenantScopedTable(knexOrTrx, 'project_phases', tenant).where('wbs_code', 'like', `${parentWbsCode}.%`).select('wbs_code') as Array<{ wbs_code: string }>;
-
-        if (phases.length === 0) return `${parentWbsCode}.1`;
-
-        const numbers = phases
-          .map((phase): number => {
-            const phaseParts = (phase as any).wbs_code.split('.');
-            return parseInt(phaseParts[1]);
-          })
-          .filter((n: number): boolean => !isNaN(n))
-          .sort((a: number, b: number): number => b - a);
-
-        return `${parentWbsCode}.${numbers[0] + 1}`;
-      }
-
-      // For phase level (two numbers), get next task number
-      if (parts.length === 2) {
-        const tasks = await tenantScopedTable(knexOrTrx, 'project_tasks', tenant).where('wbs_code', 'like', `${parentWbsCode}.%`).select('wbs_code') as Array<{ wbs_code: string }>;
-
-        if (tasks.length === 0) return `${parentWbsCode}.1`;
-
-        const numbers = tasks
-          .map((task): number => {
-            const taskParts = (task as any).wbs_code.split('.');
-            return parseInt(taskParts[2]);
-          })
-          .filter((n: number): boolean => !isNaN(n))
-          .sort((a: number, b: number): number => b - a);
-
-        return `${parentWbsCode}.${numbers[0] + 1}`;
-      }
-
-      throw new Error('Invalid WBS code format');
-    } catch (error) {
-      console.error('Error generating next WBS code:', error);
-      throw error;
-    }
-  },
+  generateNextWbsCode,
 
   getProjectStatusMapping: async (
     knexOrTrx: Knex | Knex.Transaction,
@@ -1294,7 +997,8 @@ const ProjectModel = {
     knexOrTrx: Knex | Knex.Transaction,
     tenant: string,
     projectId: string,
-    phaseId: string
+    phaseId: string,
+    actor: ProjectTaskActor = null,
   ): Promise<IProjectStatusMapping[]> => {
     if (!tenant) {
       throw new Error('Tenant context is required for copying project status mappings to phase');
@@ -1340,11 +1044,7 @@ const ProjectModel = {
       .returning('*')) as unknown as IProjectStatusMapping[];
 
     const oldToNew = buildStatusMappingCloneCorrespondence(defaultMappings, newMappings);
-    for (const [oldId, newId] of oldToNew) {
-      await tenantScopedTable(knexOrTrx, 'project_tasks', tenant)
-        .where({ phase_id: phaseId, project_status_mapping_id: oldId })
-        .update({ project_status_mapping_id: newId });
-    }
+    await withTransaction(knexOrTrx, (trx) => remapProjectTaskStatuses(trx, tenant, actor, { phaseId }, oldToNew));
 
     return newMappings;
   },

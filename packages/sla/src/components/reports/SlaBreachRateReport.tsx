@@ -3,9 +3,9 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import { Button } from '@alga-psa/ui/components/Button';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
+import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import {
   getErrorMessage,
   isActionMessageError,
@@ -294,24 +294,22 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
         </p>
         {/* Which roster the rates are cut by: the report's own control, not a window, so it sits in the
             pane rather than competing with the hub's header. */}
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            id="sla-breach-dimension-technician"
-            size="sm"
-            variant={dimension === 'technician' ? 'default' : 'outline'}
-            onClick={() => setDimension('technician')}
-          >
-            {t('slaBreach.columns.technician', { defaultValue: 'Technician' })}
-          </Button>
-          <Button
-            id="sla-breach-dimension-client"
-            size="sm"
-            variant={dimension === 'client' ? 'default' : 'outline'}
-            onClick={() => setDimension('client')}
-          >
-            {t('slaBreach.columns.client', { defaultValue: 'Client' })}
-          </Button>
-        </div>
+        <ViewSwitcher
+          currentView={dimension}
+          onChange={setDimension}
+          options={[
+            {
+              value: 'technician',
+              label: t('slaBreach.columns.technician', { defaultValue: 'Technician' }),
+              id: 'sla-breach-dimension-technician',
+            },
+            {
+              value: 'client',
+              label: t('slaBreach.columns.client', { defaultValue: 'Client' }),
+              id: 'sla-breach-dimension-client',
+            },
+          ]}
+        />
       </div>
 
       {error ? (

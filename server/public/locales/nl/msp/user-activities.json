@@ -22,6 +22,10 @@
       "status": "Status",
       "priority": "Prioriteit",
       "dueDate": "Vervaldatum",
+      "client": "Klant",
+      "assignee": "Toegewezen aan",
+      "boardOrProject": "Bord / project",
+      "created": "Aangemaakt",
       "actions": "Acties"
     },
     "values": {
@@ -33,7 +37,9 @@
     },
     "actions": {
       "refresh": "Vernieuwen",
-      "print": "Afdrukken"
+      "print": "Afdrukken",
+      "loadingMore": "Laden…",
+      "loadMoreSchedule": "Meer planningsactiviteiten laden"
     },
     "viewSwitcher": {
       "flat": "Plat",
@@ -65,7 +71,7 @@
     },
     "adHoc": {
       "addPlaceholder": "Activiteit toevoegen",
-      "addButton": "Toevoegen",
+      "addButton": "Activiteit toevoegen",
       "markDone": "Markeren als voltooid",
       "markNotDone": "Markeren als niet voltooid",
       "convertToTicket": "Omzetten naar ticket",
@@ -154,7 +160,8 @@
     "contact": "Contact",
     "linkedQuotes": "Gekoppelde offertes",
     "openOpportunity": "Opportunity openen",
-    "opportunityNotFound": "Opportunity niet gevonden."
+    "opportunityNotFound": "Opportunity niet gevonden.",
+    "scheduleEntrySearchTruncated": "De agendaresultaten zijn onvolledig. Open de agenda om dit item te vinden."
   },
   "groupedView": {
     "addGroup": "Groep toevoegen",
@@ -247,7 +254,6 @@
       },
       "listDrawer": {
         "searchPlaceholder": "Taken zoeken...",
-        "filters": "Filters",
         "refresh": "Vernieuwen",
         "sortBy": "Sorteren op:",
         "sortOptions": {
@@ -287,7 +293,6 @@
       "title": "Meldingen",
       "actions": {
         "refresh": "Vernieuwen",
-        "reset": "Resetten",
         "viewAll": "Alles weergeven"
       },
       "ariaLabels": {
@@ -308,7 +313,6 @@
       "filterDialog": {
         "fields": {
           "category": "Categorie",
-          "categoryPlaceholder": "Selecteer categorie...",
           "allCategories": "Alle categorieën",
           "categories": {
             "tickets": "Tickets",
@@ -344,7 +348,6 @@
   },
   "filters": {
     "labels": {
-      "types": "Typen:",
       "tickets": "Tickets:",
       "tasks": "Taken:",
       "priority": "Prioriteit",
@@ -352,12 +355,8 @@
       "showClosed": "Gesloten weergeven",
       "search": "Zoeken",
       "client": "Klant",
-      "dueDateShort": "Vervalt",
       "createdShort": "Aangemaakt",
       "tags": "Labels",
-      "tagsSelected": "{{count}} labels",
-      "tasksCompact": "Taken",
-      "ticketsCompact": "Tickets",
       "opportunityScope": "Dealwerk"
     },
     "activityTypeOptions": {
@@ -367,26 +366,10 @@
       "workflowTask": "Workflow-taken"
     },
     "placeholders": {
-      "allBoards": "Alle borden",
-      "allStatuses": "Alle statussen",
-      "allProjects": "Alle projecten",
-      "allPriorities": "Alle prioriteiten",
-      "selectPriority": "Selecteer prioriteit...",
       "search": "Activiteiten zoeken...",
       "searchBoards": "Borden zoeken...",
       "searchStatuses": "Statussen zoeken...",
-      "searchProjects": "Projecten zoeken...",
-      "allClients": "Alle klanten",
-      "fromDateShort": "Van",
-      "projectTaskTags": "Taaktags filteren...",
-      "ticketTags": "Tickettags filteren...",
-      "toDateShort": "Tot"
-    },
-    "actions": {
-      "reset": "Resetten",
-      "clearClient": "Klantfilter wissen",
-      "clearDueDate": "Filter vervaldatum wissen",
-      "clearCreatedDate": "Filter aanmaakdatum wissen"
+      "searchProjects": "Projecten zoeken..."
     },
     "statusClosedSuffix": " (gesloten)",
     "summary": {
@@ -411,6 +394,15 @@
       "assigned": "Toegewezen dealstappen",
       "owned": "Dealstappen van eigen deals",
       "all": "Toegewezen of eigen dealstappen"
+    },
+    "names": {
+      "types": "Typen",
+      "ticketStatus": "Ticketstatus",
+      "ticketTags": "Tickettags",
+      "taskTags": "Taaktags",
+      "allTypes": "Alle typen",
+      "board": "Bord",
+      "project": "Project"
     }
   },
   "actions": {

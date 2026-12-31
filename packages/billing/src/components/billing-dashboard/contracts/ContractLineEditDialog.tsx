@@ -4,11 +4,12 @@ import React, { useState } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Label } from '@alga-psa/ui/components/Label';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { AlertCircle } from 'lucide-react';
-import { currencyFractionDigits, getCurrencySymbol } from '@alga-psa/core';
+import { currencyFractionDigits } from '@alga-psa/core';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { BillingTimingField } from './BillingTimingField';
 import {
@@ -63,10 +64,9 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
         ? Math.round(Number(line.custom_rate))
         : 0;
 
-  const digits = exactMinorUnits && currencyCode ? currencyFractionDigits(currencyCode) : 2;
-  const scale = 10 ** digits;
+  const scale = 10 ** (exactMinorUnits && currencyCode ? currencyFractionDigits(currencyCode) : 2);
 
-  const [rateInput, setRateInput] = useState<string>(() => (initialRateCents / scale).toFixed(digits));
+  const [rate, setRate] = useState(initialRateCents / scale);
   const [billingTiming, setBillingTiming] = useState<'arrears' | 'advance'>(
     resolveEffectiveBillingTiming(line.contract_line_type, line.billing_timing)
   );
@@ -79,20 +79,10 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
-  const currencySymbol = currencyCode ? getCurrencySymbol(currencyCode) : null;
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const dollars = Number.parseFloat(rateInput);
-    if (!Number.isFinite(dollars) || dollars < 0) {
-      setError(t('contractLineEdit.validation.validRateRequired', {
-        defaultValue: 'Please enter a valid rate (must be a non-negative number)',
-      }));
-      return;
-    }
-
-    const rateCents = Math.round(dollars * scale);
+    const rateCents = Math.round(rate * scale);
 
     setIsSaving(true);
     try {
@@ -151,40 +141,13 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
 
             <div>
               <Label htmlFor="contract-line-rate">{t('contractLineEdit.fields.rate', { defaultValue: 'Rate' })}</Label>
-              <div className="relative">
-                {currencySymbol && (
-                  <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground">
-                    {currencySymbol}
-                  </span>
-                )}
-                <Input
-                  id="contract-line-rate"
-                  type="text"
-                  inputMode="decimal"
-                  value={rateInput}
-                  onChange={(e) => {
-                    const value = e.target.value.replace(/[^0-9.]/g, '');
-                    const decimalCount = (value.match(/\./g) || []).length;
-                    if (decimalCount <= 1) {
-                      setRateInput(value);
-                    }
-                  }}
-                  onBlur={() => {
-                    if (rateInput.trim() === '' || rateInput === '.') {
-                      setRateInput((0).toFixed(digits));
-                      return;
-                    }
-                    const dollars = Number.parseFloat(rateInput);
-                    if (!Number.isFinite(dollars) || dollars < 0) {
-                      setRateInput((0).toFixed(digits));
-                      return;
-                    }
-                    const minor = Math.round(dollars * scale);
-                    setRateInput((minor / scale).toFixed(digits));
-                  }}
-                  className={`${currencySymbol ? 'pl-10 ' : ''}[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`}
-                />
-              </div>
+              <CurrencyInput
+                id="contract-line-rate"
+                currencyCode={currencyCode ?? undefined}
+                min={0}
+                value={rate}
+                onChange={(value) => setRate(value ?? 0)}
+              />
             </div>
 
             <div>

@@ -36,6 +36,7 @@ export default async function PublicInvoicePayPage({ params }: { params: Promise
     not_payable: t('account.billing.payLink.notPayable', {
       defaultValue: 'This invoice can no longer be paid with this link. It may already be paid or no longer be open for online payment.',
     }),
+    payment_pending: t('account.billing.payLink.paymentPending', { defaultValue: 'A bank payment is already processing for this invoice.' }),
     unavailable: t('account.billing.payLink.unavailable', {
       defaultValue: "We couldn't open the payment page right now. Please try again in a few minutes.",
     }),

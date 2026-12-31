@@ -77,7 +77,8 @@
       "failedToLoadAdHocEntryData": "Falha ao carregar dados de entrada ad hoc",
       "failedToLoadInteractionData": "Falha ao carregar dados de interação",
       "failedToLoadAppointmentRequestData": "Falha ao carregar os dados da solicitação de agendamento",
-      "failedToLoadOpportunityStepData": "Não foi possível carregar os dados da etapa da oportunidade"
+      "failedToLoadOpportunityStepData": "Não foi possível carregar os dados da etapa da oportunidade",
+      "scheduleResultsTruncated": "Os resultados do calendário estão incompletos. Abra o calendário para encontrar esta entrada."
     },
     "errors": {
       "loadUsers": "Falha ao carregar usuários. Por favor, tente atualizar a página.",
@@ -122,7 +123,10 @@
       "taskUpdated": "Tarefa atualizada com sucesso",
       "scheduleEntryUpdated": "Entrada de agendamento atualizada com sucesso",
       "scheduleEntryCreated": "Entrada de agendamento criada com sucesso"
-    }
+    },
+    "scheduleResultsTruncated": "Há mais atividades de agenda disponíveis. Carregue a página seguinte para as ver.",
+    "loadMore": "Carregar mais",
+    "loading": "A carregar…"
   },
   "events": {
     "actions": {
@@ -136,14 +140,16 @@
       "unassigned": "Não atribuído",
       "unknownAgent": "Agente desconhecido",
       "untitled": "Sem título",
-      "thisScheduleEntry": "esta entrada de programação"
+      "thisScheduleEntry": "esta entrada de programação",
+      "untitledEvent": "Evento sem título"
     },
     "tooltip": {
       "privateEvent": "Ocupado\nInício: {{start}}\nFim: {{end}}",
       "eventDetails": "{{title}}\nAtribuído a: {{assigned}}\nInício: {{start}}\nFim: {{end}}"
     },
     "errors": {
-      "validateDeletion": "Falha ao validar a exclusão. Por favor, tente novamente."
+      "validateDeletion": "Falha ao validar a exclusão. Por favor, tente novamente.",
+      "deleteUnavailable": "A ação de excluir não está disponível."
     }
   },
   "badges": {

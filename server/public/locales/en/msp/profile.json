@@ -12,7 +12,8 @@
       "equipment": "Equipment"
     },
     "basicInfo": {
-      "title": "Basic information"
+      "title": "Basic information",
+      "description": "Your name and contact details as others see them, the email address you sign in with, and the time zone that decides which day your time entries count for."
     },
     "fields": {
       "firstName": {
@@ -36,6 +37,7 @@
     },
     "notifications": {
       "title": "Notification preferences",
+      "description": "Choose which notifications you get by email and which you get in the app. This changes only your own notifications.",
       "viewSwitcher": {
         "email": "Email",
         "internal": "Internal"
@@ -61,6 +63,7 @@
     },
     "changePassword": {
       "title": "Change password",
+      "description": "Choose a new password for signing in. You need your current password to change it.",
       "current": "Current password",
       "new": "New password",
       "confirm": "Confirm new password",
@@ -81,10 +84,14 @@
         "title": "Calendar",
         "description": "Loading calendar settings..."
       }
+    },
+    "equipment": {
+      "description": "The assets, license seats and accessories you hold, and the components installed in them."
     }
   },
   "security": {
     "title": "Security settings",
+    "description": "Manage roles, permissions, sign-in and API access for your team.",
     "tabs": {
       "roles": "Roles",
       "sessions": "Sessions",
@@ -144,6 +151,7 @@
       },
       "health": {
         "title": "Connection health",
+        "description": "When Microsoft Entra last sent a request, when a request last succeeded, and when the current token was created.",
         "lastRequest": "Last authenticated request",
         "lastSuccess": "Last success",
         "tokenAge": "Current token created",
@@ -161,6 +169,7 @@
       },
       "links": {
         "title": "Managed users",
+        "description": "Users whose access follows their Microsoft Entra account. Unlinking a user ends that and leaves their current access as it is.",
         "user": "Alga user",
         "directory": "Directory identity",
         "state": "State",
@@ -235,8 +244,8 @@
     },
     "sessions": {
       "title": "All user sessions",
+      "description": "Everyone who is signed in now, your own users and client portal users. Revoking a session signs that person out on that device.",
       "filters": {
-        "search": "Search",
         "searchPlaceholder": "Search by name, email, device, or IP...",
         "user": "User",
         "allUsers": "All users",
@@ -245,9 +254,7 @@
         "userType": "User type",
         "allTypes": "All types",
         "from": "From",
-        "to": "To",
-        "selectDate": "Select date",
-        "reset": "Reset"
+        "to": "To"
       },
       "loginMethods": {
         "password": "Password",
@@ -839,6 +846,7 @@
       },
       "generate": {
         "title": "Generate API key",
+        "sectionDescription": "A key lets a script or another program use the API as you, with your permissions. The key is shown only once, right after you generate it.",
         "description": "Description",
         "descriptionPlaceholder": "e.g., Development API key",
         "expiration": "Expiration date (optional)",
@@ -847,14 +855,14 @@
       },
       "list": {
         "title": "Your API keys",
+        "description": "The keys you have generated. A key you deactivate no longer gives access to the API.",
         "searchPlaceholder": "Search by description",
         "filters": {
           "allStatuses": "All statuses",
           "active": "Active",
           "inactive": "Inactive",
           "lastUsedAfter": "Last used after",
-          "expiresBefore": "Expires before",
-          "reset": "Reset"
+          "expiresBefore": "Expires before"
         },
         "columns": {
           "description": "Description",
@@ -883,6 +891,7 @@
       },
       "admin": {
         "title": "API keys administration",
+        "description": "The API keys of all users. You can deactivate a key or give it its own rate limit.",
         "searchPlaceholder": "Search by user or description",
         "columns": {
           "user": "User"

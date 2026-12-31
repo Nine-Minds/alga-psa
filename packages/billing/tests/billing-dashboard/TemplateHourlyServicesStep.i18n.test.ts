@@ -38,7 +38,6 @@ describe('TemplateHourlyServicesStep i18n wiring contract', () => {
       'templateHourly.info.description',
       'templateHourly.rounding.heading',
       'templateHourly.rounding.minimumBillableTime',
-      'templateHourly.rounding.defaultIntervalPlaceholder',
       'templateHourly.rounding.minimumBillableTimeHelp',
       'templateHourly.rounding.roundUpToNearest',
       'templateHourly.rounding.roundUpToNearestHelp',

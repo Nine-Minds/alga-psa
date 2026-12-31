@@ -4,12 +4,14 @@ import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import { IProjectPhase, IProjectTask, ProjectStatus, IProjectTaskDependency, IPriority, IStandardPriority, ITaskType } from '@alga-psa/types';
 import { ITag } from '@alga-psa/types';
 import { ITaskResource } from '@alga-psa/types';
-import { ChevronDown, ChevronRight, Pencil, Copy, Trash2, Link2, Ban, GitBranch, Calendar, GripVertical, Plus, CheckSquare, Paperclip, Zap, ClipboardList, Bug, Sparkles, TrendingUp, Flag, BookOpen, CheckCircle2, RotateCcw } from 'lucide-react';
+import { ChevronDown, ChevronRight, Pencil, Copy, Trash2, Link2, Ban, GitBranch, Calendar, GripVertical, CheckSquare, Paperclip, ClipboardList, Bug, Sparkles, TrendingUp, Flag, BookOpen, CheckCircle2, RotateCcw } from 'lucide-react';
 import { phaseBadgeClasses, type PhaseBillingBadge } from '@alga-psa/core';
 import { extractTaskDescriptionText } from '../lib/taskRichText';
 import { filterTasks } from '../lib/taskFilters';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { usePrintAction } from '@alga-psa/ui/components/PrintButton';
 import {
   PrintOptionsDialog,
@@ -18,7 +20,8 @@ import {
 } from '@alga-psa/ui/components/PrintOptionsDialog';
 import { useRegisterTaskShareActions } from './TaskShareActionsContext';
 import { PrintableTable } from '@alga-psa/ui/components/PrintableTable';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { OverflowTooltipSpan } from '@alga-psa/ui/components/DataTable';
+import { HiddenColumnsToggle, MIN_LABELLED_HEADER_WIDTH } from '@alga-psa/ui/components/HiddenColumnsToggle';
 import { format } from 'date-fns';
 import { TagList } from '@alga-psa/ui/components';
 import { TagManager } from '@alga-psa/tags/components';
@@ -91,24 +94,22 @@ const taskTypeIcons: Record<string, React.ComponentType<any>> = {
 // Click-to-edit hours cell: shows hours (stored value is in minutes); on click
 // becomes a number input, committing on blur/Enter and cancelling on Escape.
 function InlineHoursEdit({ minutes, onCommit }: { minutes: number | null; onCommit: (minutes: number | null) => void }) {
+  const { t } = useTranslation('features/projects');
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState<number | undefined>(undefined);
   const display = minutes != null ? (minutes / 60).toFixed(1) : '-';
 
   const begin = () => {
-    setDraft(minutes != null ? String(Number((minutes / 60).toFixed(2))) : '');
+    setDraft(minutes != null ? minutes / 60 : undefined);
     setEditing(true);
   };
   const commit = () => {
     setEditing(false);
-    const trimmed = draft.trim();
-    if (trimmed === '') {
+    if (draft === undefined) {
       if (minutes != null) onCommit(null);
       return;
     }
-    const hours = Number(trimmed);
-    if (!Number.isFinite(hours) || hours < 0) return;
-    const nextMinutes = Math.round(hours * 60);
+    const nextMinutes = Math.round(draft * 60);
     if (nextMinutes !== minutes) onCommit(nextMinutes);
   };
 
@@ -118,27 +119,27 @@ function InlineHoursEdit({ minutes, onCommit }: { minutes: number | null; onComm
         type="button"
         onClick={(e) => { e.stopPropagation(); begin(); }}
         className="text-[13px] text-[rgb(var(--color-text-700))] hover:text-[rgb(var(--color-primary-700))] cursor-text text-left w-full"
-        title="Click to edit"
+        title={t('taskList.clickToEdit', 'Click to edit')}
       >
         {display}
       </button>
     );
   }
   return (
-    <input
-      type="number"
-      min="0"
-      step="0.5"
+    <NumericInput
+      min={0}
+      step={0.5}
+      size="sm"
       autoFocus
       value={draft}
       onClick={(e) => e.stopPropagation()}
-      onChange={(e) => setDraft(e.target.value)}
+      onChange={setDraft}
       onBlur={commit}
       onKeyDown={(e) => {
         if (e.key === 'Enter') { e.preventDefault(); commit(); }
         else if (e.key === 'Escape') { setEditing(false); }
       }}
-      className="w-16 px-1 py-0.5 text-[13px] border border-[rgb(var(--color-border-300))] rounded bg-[rgb(var(--color-card))] text-[rgb(var(--color-text-900))] focus:outline-none focus:ring-1 focus:ring-primary-500"
+      containerClassName="w-16"
     />
   );
 }
@@ -335,12 +336,13 @@ export default function TaskListView({
     const regex = new RegExp(pattern, searchCaseSensitive ? '' : 'i');
 
     tasks.forEach(task => {
-      const matchesName = regex.test(task.task_name);
+      const name = task.task_name ?? '';
+      const matchesName = regex.test(name);
       const descText = taskDescriptionTextMap.get(task.task_id) ?? '';
       const matchesDescription = descText ? regex.test(descText) : false;
 
       // Auto-expand title if it matches and is long enough to be truncated
-      if (matchesName && task.task_name.length > 50) {
+      if (matchesName && name.length > 50) {
         newExpandedTitles.add(task.task_id);
       }
 
@@ -423,9 +425,11 @@ export default function TaskListView({
     [persistedColumnWidths, draftColumnWidth]
   );
   const [showAllColumns, setShowAllColumns] = useState(false);
-  const [visibleColumnIds, setVisibleColumnIds] = useState<string[]>(
+  // The columns that fit, also while all of them are shown.
+  const [fittingColumnIds, setFittingColumnIds] = useState<string[]>(
     () => COLUMN_CONFIG.map(c => c.key)
   );
+  const [containerWidth, setContainerWidth] = useState(0);
 
   const getColumnWidth = useCallback((key: string): number => {
     const def = COLUMN_CONFIG.find(c => c.key === key);
@@ -449,10 +453,7 @@ export default function TaskListView({
     if (!el) return;
 
     const recompute = () => {
-      if (showAllColumns) {
-        setVisibleColumnIds(COLUMN_CONFIG.map(c => c.key));
-        return;
-      }
+      setContainerWidth(el.clientWidth);
       const budget = el.clientWidth - 16; // leave room for the vertical scrollbar
       const chosen = new Set<string>();
       let used = 0;
@@ -469,24 +470,26 @@ export default function TaskListView({
         used += w;
         chosen.add(col.key);
       }
-      setVisibleColumnIds(COLUMN_CONFIG.filter(c => chosen.has(c.key)).map(c => c.key));
+      setFittingColumnIds(COLUMN_CONFIG.filter(c => chosen.has(c.key)).map(c => c.key));
     };
 
     recompute();
     const ro = new ResizeObserver(recompute);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [showAllColumns, getScaledColumnWidth]);
+  }, [getScaledColumnWidth]);
 
   const visibleColumns = useMemo(
-    () => COLUMN_CONFIG.filter(c => visibleColumnIds.includes(c.key)),
-    [visibleColumnIds]
+    () => showAllColumns ? COLUMN_CONFIG : COLUMN_CONFIG.filter(c => fittingColumnIds.includes(c.key)),
+    [showAllColumns, fittingColumnIds]
   );
-  const hiddenColumnCount = COLUMN_CONFIG.length - visibleColumnIds.length;
+  const hiddenColumnCount = COLUMN_CONFIG.length - fittingColumnIds.length;
   const totalColumnsWidth = useMemo(
     () => visibleColumns.reduce((sum, col) => sum + getScaledColumnWidth(col.key), 0),
     [visibleColumns, getScaledColumnWidth]
   );
+  // The table fills the container, so columns that need less than it share the rest.
+  const columnStretch = Math.max(1, containerWidth / totalColumnsWidth);
 
   // Column resize via pointer drag on the header handles.
   const resizeStateRef = useRef<{ key: string; startX: number; startWidth: number; min: number; max: number; lastWidth: number } | null>(null);
@@ -1107,7 +1110,7 @@ export default function TaskListView({
       key: 'task',
       label: t('tasks.taskName', 'Name'),
       header: t('tasks.taskName', 'Name'),
-      render: ({ task }) => task.task_name,
+      render: ({ task }) => task.task_name ?? t('taskList.hiddenName', 'Task name hidden'),
     },
     {
       key: 'phase',
@@ -1232,7 +1235,7 @@ export default function TaskListView({
   return (
     <div
       ref={containerRef}
-      className="project-task-list-density flex flex-col bg-[rgb(var(--color-card))] border border-[rgb(var(--color-border-200))] rounded-xl card-elevated overflow-hidden h-[calc(100vh-220px)] min-h-[400px]"
+      className="project-task-list-density relative isolate flex flex-col bg-[rgb(var(--color-card))] border border-[rgb(var(--color-border-200))] rounded-xl card-elevated overflow-hidden h-[calc(100vh-220px)] min-h-[400px]"
       style={{ ['--tl-font' as string]: `${densityFontPx}px`, ['--tl-cell-pad' as string]: densityCellPadding }}
     >
       {/*
@@ -1282,39 +1285,14 @@ export default function TaskListView({
         onPrint={() => triggerPrintTasks()}
         isPrinting={isPreparingTaskPrint}
       />
-      {/* Hidden columns alert + Show all / Show less toggle */}
-      {showAllColumns ? (
-        <Alert variant="info" className="rounded-none border-x-0 border-t-0">
-          <AlertDescription className="flex items-center text-sm">
-            <Zap className="h-4 w-4 mr-1" />
-            {t('common:dataTable.showingAllColumns', 'Showing all columns; scroll horizontally to see them.')}{' '}
-            <button
-              type="button"
-              onClick={() => setShowAllColumns(false)}
-              className="ml-1 font-medium text-[rgb(var(--color-primary-600))] underline underline-offset-2 hover:opacity-80 focus:outline-none"
-            >
-              {t('common:dataTable.showLess', 'Show less')}
-            </button>
-          </AlertDescription>
-        </Alert>
-      ) : hiddenColumnCount > 0 && (
-        <Alert variant="info" className="rounded-none border-x-0 border-t-0">
-          <AlertDescription className="flex items-center text-sm">
-            <Zap className="h-4 w-4 mr-1" />
-            {t('common:dataTable.columnsHidden', {
-              count: hiddenColumnCount,
-              defaultValue: '{{count}} columns hidden due to limited space.',
-            })}{' '}
-            <button
-              type="button"
-              onClick={() => setShowAllColumns(true)}
-              className="ml-1 font-medium text-[rgb(var(--color-primary-600))] underline underline-offset-2 hover:opacity-80 focus:outline-none"
-            >
-              {t('common:dataTable.showAll', 'Show all')}
-            </button>
-          </AlertDescription>
-        </Alert>
-      )}
+      <HiddenColumnsToggle
+        id="project-task-list-columns-toggle"
+        hiddenCount={hiddenColumnCount}
+        showAll={showAllColumns}
+        onShowAllChange={setShowAllColumns}
+        // As high as the header cells, and opaque: the headers scroll under it.
+        className="h-[35px] bg-[rgb(var(--color-card))] bg-[image:linear-gradient(rgb(var(--color-border-50)/0.55),rgb(var(--color-border-50)/0.55))]"
+      />
       {/* Horizontal-scroll wrapper keeps the sticky header and body columns
           aligned, and lets the table scroll sideways when all columns show. */}
       <div className="flex-1 min-h-0 overflow-x-auto">
@@ -1328,18 +1306,24 @@ export default function TaskListView({
                   {visibleColumns.map((col, index) => {
                     const isLastColumn = index === visibleColumns.length - 1;
                     const label = columnLabels[col.key] ?? '';
+                    // The last header cell makes room for the hidden-columns button.
+                    const besideToggle = isLastColumn && hiddenColumnCount > 0;
+                    const labelBesideToggle = besideToggle
+                      && getScaledColumnWidth(col.key) * columnStretch >= MIN_LABELLED_HEADER_WIDTH;
                     const alignClass = col.align === 'right' ? 'text-right' : 'text-left';
                     return (
                       <th
                         key={col.key}
-                        className={`group relative px-3 py-2 text-[12px] font-medium text-[rgb(var(--color-text-500))] whitespace-nowrap ${alignClass} ${index === 0 ? 'pl-4' : ''} ${isLastColumn ? '' : 'border-r border-[rgb(var(--color-border-100)/0.82)]'}`}
+                        className={`group relative px-3 py-2 text-[12px] font-medium text-[rgb(var(--color-text-500))] whitespace-nowrap ${alignClass} ${index === 0 ? 'pl-4' : ''} ${labelBesideToggle ? 'pr-14' : ''} ${isLastColumn ? '' : 'border-r border-[rgb(var(--color-border-100)/0.82)]'}`}
                       >
-                        {label}
+                        {besideToggle ? (
+                          <OverflowTooltipSpan className={labelBesideToggle ? 'block truncate' : 'sr-only'} text={label}>{label}</OverflowTooltipSpan>
+                        ) : label}
                         {col.resizable && !isLastColumn && (
                           <div
                             role="separator"
                             aria-orientation="vertical"
-                            aria-label={`Resize ${label} column`}
+                            aria-label={t('common:dataTable.resizeColumn', { defaultValue: 'Resize {{column}} column', column: label })}
                             onPointerDown={(e) => handleResizeStart(e, col)}
                             onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
                             onDoubleClick={(e) => { e.preventDefault(); e.stopPropagation(); handleResizeReset(col.key); }}
@@ -1363,16 +1347,14 @@ export default function TaskListView({
               <p className="text-base font-medium">{t('phases.noPhases', 'No phases to display')}</p>
               <p className="text-sm mt-1">{t('projectDetail.listViewEmptyMessage', 'Create phases and add tasks to see them here')}</p>
               {onAddPhase && (
-                <Button
+                <CreateButton
                   id="add-phase-empty-state"
                   variant="default"
                   size="sm"
                   className="mt-4"
                   onClick={onAddPhase}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  {t('projectPhases.addPhase', 'Add phase')}
-                </Button>
+                  label={t('projectPhases.addPhase', 'Add phase')}
+                />
               )}
             </div>
           </div>
@@ -1498,7 +1480,7 @@ export default function TaskListView({
 
                               {/* Add Task button */}
                               {onAddTask && (
-                                <Button
+                                <CreateButton
                                   id={`add-task-${phaseGroup.phase.phase_id}`}
                                   variant="default"
                                   size="sm"
@@ -1506,10 +1488,8 @@ export default function TaskListView({
                                     e.stopPropagation();
                                     onAddTask(phaseGroup.phase.phase_id);
                                   }}
-                                >
-                                  <Plus className="h-4 w-4 mr-1" />
-                                  {t('projectPhases.addTask', 'Add task')}
-                                </Button>
+                                  label={t('projectPhases.addTask', 'Add task')}
+                                />
                               )}
                             </div>
                           </div>
@@ -1654,7 +1634,8 @@ export default function TaskListView({
                                           </div>
                                         </td>
                                       );
-                                    case 'name':
+                                    case 'name': {
+                                      const name = task.task_name ?? '';
                                       return (
                                         <td key="name" className={`py-2.5 px-4 align-middle ${tdBorder}`}>
                                           <div className="min-w-0">
@@ -1665,9 +1646,9 @@ export default function TaskListView({
                                                 onClick={() => onTaskClick(task)}
                                                 title={!expandedTitles.has(task.task_id) ? task.task_name : undefined}
                                               >
-                                                {highlightSearchMatch(task.task_name, searchQuery, searchCaseSensitive, searchWholeWord)}
+                                                {name ? highlightSearchMatch(name, searchQuery, searchCaseSensitive, searchWholeWord) : t('taskList.hiddenName', 'Task name hidden')}
                                               </button>
-                                              {task.task_name.length > 50 && (
+                                              {name.length > 50 && (
                                                 <button
                                                   type="button"
                                                   onClick={(e) => {
@@ -1725,6 +1706,7 @@ export default function TaskListView({
                                           </div>
                                         </td>
                                       );
+                                    }
                                     case 'status': {
                                       const status = statusGroup.status;
                                       const statusColor = status.color || '#6B7280';
@@ -2109,15 +2091,13 @@ export default function TaskListView({
         {/* Add Phase button */}
         {onAddPhase && (
           <div className="border-t border-[rgb(var(--color-border-100)/0.72)] p-3">
-            <Button
+            <CreateButton
               id="add-phase-list-view"
               variant="default"
               size="sm"
               onClick={onAddPhase}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              {t('projectPhases.addPhase', 'Add phase')}
-            </Button>
+              label={t('projectPhases.addPhase', 'Add phase')}
+            />
           </div>
         )}
       </div>

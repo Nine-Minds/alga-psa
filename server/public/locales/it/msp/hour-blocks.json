@@ -30,7 +30,8 @@
     "expiration": "Scadenza",
     "source": "Origine",
     "actions": "Azioni",
-    "validFrom": "Valido dal {{date}}"
+    "validFrom": "Valido dal {{date}}",
+    "remainingOfTotal": "{{remaining}} / {{total}} ore"
   },
   "status": {
     "pending": "In sospeso",
@@ -44,7 +45,6 @@
   "sell": {
     "expirationLabel": "Scadenza (facoltativa)",
     "hoursLabel": "Ore",
-    "hoursPlaceholder": "es. 10",
     "hoursRequired": "Inserisci il numero di ore.",
     "invoiceError": "Impossibile creare la fattura di acquisto del blocco.",
     "noServices": "Nessun servizio disponibile",
@@ -131,7 +131,8 @@
     "unknownUser": "Sistema",
     "sourceContract": "Contratto: {{contract}}",
     "remainingValue": "Valore delle ore residue: {{value}}",
-    "validFrom": "Valido dal {{date}}"
+    "validFrom": "Valido dal {{date}}",
+    "hours": "{{hours}} ore"
   },
   "expire": {
     "error": "Impossibile far scadere il blocco ore.",

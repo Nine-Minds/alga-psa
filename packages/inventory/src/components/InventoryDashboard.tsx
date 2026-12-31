@@ -1,8 +1,9 @@
 'use client';
 
 import React from 'react';
-import { PackagePlus, Plus } from 'lucide-react';
+import { PackagePlus } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { InventoryDashboardData } from '../actions/inventoryDashboardActions';
@@ -98,7 +99,7 @@ function InventoryDashboardBody({ data: d, loadError, canOpenValueReport }: Inve
   );
 
   return (
-    <div id="inventory-dashboard-page" className="space-y-4 p-4 md:p-6">
+    <div id="inventory-dashboard-page" className="space-y-4">
       <PageHeader
         title={t('dashboard.title', 'Inventory')}
         subtitle={subtitle}
@@ -116,17 +117,12 @@ function InventoryDashboardBody({ data: d, loadError, canOpenValueReport }: Inve
                 {t('dashboard.actions.receiveStock', 'Receive stock')}
               </a>
             </Button>
-            <Button
+            <CreateButton
               id="inventory-dashboard-new-purchase-order"
-              label={t('dashboard.actions.newPurchaseOrder', 'New purchase order')}
               size="sm"
-              asChild
-            >
-              <a href="/msp/inventory/purchase-orders">
-                <Plus className="h-4 w-4" />
-                {t('dashboard.actions.newPurchaseOrder', 'New purchase order')}
-              </a>
-            </Button>
+              href="/msp/inventory/purchase-orders"
+              label={t('dashboard.actions.newPurchaseOrder', 'New purchase order')}
+            />
           </>
         }
       />

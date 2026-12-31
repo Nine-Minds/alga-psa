@@ -11,7 +11,7 @@ const TimeSheetListViewSkeleton = ({
         <div className="animate-pulse">
             {/* Header skeleton */}
             <div className="px-3 py-2 bg-[rgb(var(--color-border-50))] border-b border-[rgb(var(--color-border-200))] flex items-center justify-between">
-                <div className="h-8 w-24 skeleton-fill rounded-lg" />
+                <div className="h-control w-24 skeleton-fill rounded-lg" />
                 <div className="flex items-center gap-4">
                     <div className="h-4 w-16 skeleton-fill rounded" />
                     <div className="h-4 w-20 skeleton-fill rounded" />

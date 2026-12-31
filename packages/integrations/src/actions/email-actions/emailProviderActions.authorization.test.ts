@@ -20,9 +20,19 @@ vi.mock('@alga-psa/db', () => ({
       mocks.tableCalls.push(name);
       if (!mocks.providerRows) throw new Error(`unexpected provider data access: ${name}`);
       let selectedColumns: string[] = [];
+      let providerIds: string[] | undefined;
+      const selectedConfig = () => {
+        const row = mocks.providerConfigs[name];
+        if (!row || (providerIds && !providerIds.includes(row.email_provider_id))) return null;
+        return Object.fromEntries(selectedColumns.filter((column) => column in row).map((column) => [column, row[column]]));
+      };
       const query: any = {
         orderBy: () => query,
         where: () => query,
+        whereIn: (_column: string, ids: string[]) => {
+          providerIds = ids;
+          return query;
+        },
         select: (...columns: any[]) => {
           if (name === 'email_providers') {
             const requested = Array.isArray(columns[0]) ? columns[0] : columns;
@@ -32,12 +42,11 @@ vi.mock('@alga-psa/db', () => ({
             }))));
           }
           selectedColumns = columns as string[];
-          return query;
+          if (!providerIds) return query;
+          const config = selectedConfig();
+          return Promise.resolve(config ? [config] : []);
         },
-        first: async () => {
-          const row = mocks.providerConfigs[name];
-          return row ? Object.fromEntries(selectedColumns.filter((column) => column in row).map((column) => [column, row[column]])) : null;
-        },
+        first: async () => selectedConfig(),
       };
       return query;
     },

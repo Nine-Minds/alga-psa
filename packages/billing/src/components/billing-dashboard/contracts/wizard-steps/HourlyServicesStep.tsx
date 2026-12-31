@@ -2,13 +2,15 @@
 
 import { BillingTimingField } from '../BillingTimingField';
 import { ContractLineFrequencyResolution } from '../ContractLineFrequencyResolution';
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ContractWizardData } from '../ContractWizard';
 import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../ServiceCatalogPicker';
-import { Plus, X, Clock, Coins } from 'lucide-react';
+import { X, Clock, Coins } from 'lucide-react';
 import { getCurrencySymbol } from '@alga-psa/core';
 import { BillingFrequencyOverrideSelect } from '../BillingFrequencyOverrideSelect';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -57,21 +59,10 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
       isActive = false;
     };
   }, []);
-  const [rateInputs, setRateInputs] = useState<Record<number, string>>({});
   // Legacy default_rate (untagged) from service_catalog, shown as a hint when no currency-specific price exists.
   const [legacyDefaultRates, setLegacyDefaultRates] = useState<Record<number, number | null>>({});
   // Marks rows where the picked service has no service_prices row in the contract currency.
   const [missingCurrencyPrice, setMissingCurrencyPrice] = useState<Record<number, boolean>>({});
-
-  useEffect(() => {
-    const inputs: Record<number, string> = {};
-    data.hourly_services.forEach((service, index) => {
-      if (service.hourly_rate !== undefined) {
-        inputs[index] = (service.hourly_rate / 100).toFixed(2);
-      }
-    });
-    setRateInputs(inputs);
-  }, [data.hourly_services]);
 
   const handleAddService = () => {
     updateData({
@@ -184,17 +175,12 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
             <Clock className="h-4 w-4" />
             {t('wizardHourly.minimumBillableTime.label', { defaultValue: 'Minimum billable time (minutes)' })}
           </Label>
-          <Input
+          <NumericInput
             id="minimum-billable-time"
-            type="number"
-            min="0"
-            value={data.minimum_billable_time ?? ''}
-            onChange={(event) =>
-              updateData({
-                minimum_billable_time: wholeMinutes(event.target.value),
-              })
-            }
-            placeholder={t('wizardHourly.minimumBillableTime.placeholder', { defaultValue: '15' })}
+            maxDecimals={0}
+            min={0}
+            value={effectiveMinimumBillableTime || undefined}
+            onChange={(minutes) => updateData({ minimum_billable_time: wholeMinutes(minutes) })}
           />
           <p className="text-xs text-[rgb(var(--color-text-400))]">
             {t('wizardHourly.minimumBillableTime.hint', {
@@ -207,17 +193,12 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
             <Clock className="h-4 w-4" />
             {t('wizardHourly.roundUpToNearest.label', { defaultValue: 'Round up to nearest (minutes)' })}
           </Label>
-          <Input
+          <NumericInput
             id="round-up-to"
-            type="number"
-            min="0"
-            value={data.round_up_to_nearest ?? ''}
-            onChange={(event) =>
-              updateData({
-                round_up_to_nearest: wholeMinutes(event.target.value),
-              })
-            }
-            placeholder={t('wizardHourly.roundUpToNearest.placeholder', { defaultValue: '15' })}
+            maxDecimals={0}
+            min={0}
+            value={effectiveRoundUpToNearest || undefined}
+            onChange={(minutes) => updateData({ round_up_to_nearest: wholeMinutes(minutes) })}
           />
           <p className="text-xs text-[rgb(var(--color-text-400))]">
             {t('wizardHourly.roundUpToNearest.hint', {
@@ -272,38 +253,13 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
                   <Coins className="h-3 w-3" />
                   {t('wizardHourly.labels.hourlyRate', { defaultValue: 'Hourly rate' })}
                 </Label>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[rgb(var(--color-text-400))]">
-                    {currencySymbol}
-                  </span>
-                  <Input
-                    id={`hourly-rate-${index}`}
-                    type="text"
-                    inputMode="decimal"
-                    value={rateInputs[index] ?? ''}
-                    onChange={(event) => {
-                      const value = event.target.value.replace(/[^0-9.]/g, '');
-                      const decimalCount = (value.match(/\./g) || []).length;
-                      if (decimalCount <= 1) {
-                        setRateInputs((prev) => ({ ...prev, [index]: value }));
-                      }
-                    }}
-                    onBlur={() => {
-                      const inputValue = rateInputs[index] ?? '';
-                      if (inputValue.trim() === '' || inputValue === '.') {
-                        setRateInputs((prev) => ({ ...prev, [index]: '' }));
-                        handleRateChange(index, 0);
-                      } else {
-                        const dollars = parseFloat(inputValue) || 0;
-                        const cents = Math.round(dollars * 100);
-                        handleRateChange(index, cents);
-                        setRateInputs((prev) => ({ ...prev, [index]: (cents / 100).toFixed(2) }));
-                      }
-                    }}
-                    placeholder={t('wizardHourly.labels.hourlyRatePlaceholder', { defaultValue: '0.00' })}
-                    className="pl-10"
-                  />
-                </div>
+                <CurrencyInput
+                  id={`hourly-rate-${index}`}
+                  currencyCode={data.currency_code}
+                  min={0}
+                  value={service.hourly_rate === undefined ? undefined : service.hourly_rate / 100}
+                  onChange={(rate) => handleRateChange(index, Math.round((rate ?? 0) * 100))}
+                />
                 <p className="text-xs text-[rgb(var(--color-text-400))]">
                   {service.hourly_rate
                     ? t('wizardHourly.labels.hourlyRatePerHour', {
@@ -348,16 +304,14 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
           </div>
         ))}
 
-        <Button
+        <CreateButton
           id="add-hourly-service-button"
           type="button"
           variant="outline"
           onClick={handleAddService}
           className="w-full"
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          {t('wizardHourly.actions.addHourlyService', { defaultValue: 'Add hourly service' })}
-        </Button>
+          label={t('wizardHourly.actions.addHourlyService', { defaultValue: 'Add hourly service' })}
+        />
       </div>
 
       {data.hourly_services.length === 0 && (

@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import type { Asset, IBoard, IPriority, IStatus } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -261,14 +262,13 @@ export default function CreateTicketFromAssetButton({ asset, defaultBoardId, var
 
     return (
         <>
-            <Button
+            <CreateButton
                 {...withDataAutomationId({ id: 'create-ticket-button' })}
                 onClick={() => setIsDialogOpen(true)}
                 variant={variant}
                 size={size}
-            >
-                {t('createTicketFromAssetButton.actions.open', { defaultValue: 'Create ticket' })}
-            </Button>
+                label={t('createTicketFromAssetButton.actions.open', { defaultValue: 'Add ticket' })}
+            />
 
             <Dialog
                 {...withDataAutomationId({ id: 'create-ticket-dialog' })}

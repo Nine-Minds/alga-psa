@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardHeader } from '@alga-psa/ui/components/Card';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -41,11 +42,13 @@ import {
   hasRenderablePreviewOutput,
   hasValidPreviewSelectionForSource,
 } from '../../invoice-designer/preview/previewStatus';
+import type { PreviewPipelinePhaseStatus } from '../../invoice-designer/preview/previewSessionState';
 import {
   DEFAULT_QUOTE_PREVIEW_SAMPLE_ID,
   getQuotePreviewSampleScenarioById,
   QUOTE_PREVIEW_SAMPLE_SCENARIOS,
 } from '../../invoice-designer/preview/quoteSampleScenarios';
+import { translateSampleScenario } from '../../invoice-designer/preview/sampleScenarioText';
 import { overlayQuoteSampleTenant } from '../../invoice-designer/preview/tenantBrandingOverlay';
 import type { TenantParty } from '../../../lib/adapters/tenantPartyAdapter';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -86,6 +89,7 @@ const buildPreviewSourceOptions = (
 
 const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = ({ templateId, standardCode, onBack }) => {
   const { t, i18n } = useTranslation('msp/quotes');
+  const { t: tInvoicing } = useTranslation('msp/invoicing');
   const { formatDate } = useFormatters();
   const focus = useDesignerFocusPreference('quote_layout');
   // In focus mode every level between the card and the designer shell passes the
@@ -238,6 +242,12 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
     previewData,
   });
 
+  const statusLabels: Record<PreviewPipelinePhaseStatus, string> = {
+    idle: t('templateEditor.pipeline.statuses.idle', { defaultValue: 'Waiting' }),
+    running: t('templateEditor.pipeline.statuses.running', { defaultValue: 'Running' }),
+    success: t('templateEditor.pipeline.statuses.success', { defaultValue: 'Success' }),
+    error: t('templateEditor.pipeline.statuses.error', { defaultValue: 'Error' }),
+  };
   const displayStatuses = derivePreviewPipelineDisplayStatuses({
     statuses: {
       shapeStatus: previewState.shapeStatus,
@@ -591,15 +601,14 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
             >
               {t('templateEditor.fields.version', { defaultValue: 'Version' })}
             </label>
-            <Input
+            <NumericInput
               id="quote-template-version-input"
-              type="number"
-              min="1"
-              step="1"
-              value={String(template?.version || 1)}
-              onChange={(event) => setTemplate((current) => ({ ...(current ?? {}), version: Math.max(1, Number(event.target.value) || 1) }))}
               disabled={isLoading}
               containerClassName="w-20"
+              maxDecimals={0}
+              min={1}
+              value={template?.version || 1}
+              onChange={(version) => setTemplate((current) => ({ ...(current ?? {}), version: version || 1 }))}
             />
           </div>
           <div className="flex items-center gap-2">
@@ -716,7 +725,7 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
                           id="quote-designer-preview-sample-select"
                           options={QUOTE_PREVIEW_SAMPLE_SCENARIOS.map((scenario) => ({
                             value: scenario.id,
-                            label: scenario.label,
+                            label: translateSampleScenario(tInvoicing, scenario).label,
                           }))}
                           value={activeSample?.id ?? ''}
                           onValueChange={(value: string) => dispatch({ type: 'set-sample', sampleId: value })}
@@ -725,7 +734,7 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
                       </div>
                       {activeSample && (
                         <p className="text-xs text-slate-500" data-automation-id="quote-designer-preview-sample-description">
-                          {activeSample.description}
+                          {translateSampleScenario(tInvoicing, activeSample).description}
                         </p>
                       )}
                     </div>
@@ -787,11 +796,11 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
                     <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
                       <span className="font-semibold">{t('templateEditor.pipeline.shape', { defaultValue: 'Shape' })}</span>
                       <span className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] px-2 py-0.5 uppercase">
-                        {displayStatuses.shapeStatus}
+                        {statusLabels[displayStatuses.shapeStatus]}
                       </span>
                       <span className="font-semibold">{t('templateEditor.pipeline.render', { defaultValue: 'Render' })}</span>
                       <span className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] px-2 py-0.5 uppercase">
-                        {displayStatuses.renderStatus}
+                        {statusLabels[displayStatuses.renderStatus]}
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
@@ -851,7 +860,7 @@ const QuoteDocumentTemplateEditor: React.FC<QuoteDocumentTemplateEditorProps> = 
                           key={`${diagnostic.raw}-${index}`}
                           className="rounded border border-warning/30 bg-warning/10 px-2 py-1 text-warning"
                         >
-                          <span className="font-semibold uppercase">{diagnostic.severity}</span>{' '}
+                          <span className="font-semibold uppercase">{t(`templateEditor.pipeline.severities.${diagnostic.severity}`, { defaultValue: diagnostic.severity })}</span>{' '}
                           <span>{diagnostic.message}</span>
                         </li>
                       ))}

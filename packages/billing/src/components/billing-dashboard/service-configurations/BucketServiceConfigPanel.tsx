@@ -1,7 +1,8 @@
 'use client'
 
 import React, { useState, useEffect } from 'react';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -67,8 +68,8 @@ export function BucketServiceConfigPanel({
     setValidationErrors(errors);
   }, [totalMinutes, overageRate, t]);
 
-  const handleTotalMinutesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = Number(e.target.value);
+  const handleTotalMinutesChange = (minutes: number | undefined) => {
+    const value = minutes ?? 0;
     setTotalMinutes(value);
     onConfigurationChange({ total_minutes: value });
   };
@@ -78,8 +79,8 @@ export function BucketServiceConfigPanel({
     onConfigurationChange({ billing_period: value });
   };
 
-  const handleOverageRateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = Math.round(Number(e.target.value) * 100); // Store in cents
+  const handleOverageRateChange = (rate: number | undefined) => {
+    const value = Math.round((rate ?? 0) * 100); // Store in cents
     setOverageRate(value);
     onConfigurationChange({ overage_rate: value });
   };
@@ -101,18 +102,14 @@ export function BucketServiceConfigPanel({
             <Label htmlFor="bucket-total-minutes">
               {t('bucketConfig.fields.totalMinutes.label', { defaultValue: 'Total minutes' })}
             </Label>
-            <Input
+            <NumericInput
               id="bucket-total-minutes"
-              type="number"
-              value={totalMinutes.toString()}
-              onChange={handleTotalMinutesChange}
-              placeholder={t('bucketConfig.fields.totalMinutes.placeholder', {
-                defaultValue: 'Enter total hours',
-              })}
               disabled={disabled}
-              min={1}
-              step={1}
               className={validationErrors.totalMinutes ? 'border-red-500' : ''}
+              maxDecimals={0}
+              min={1}
+              value={totalMinutes || undefined}
+              onChange={handleTotalMinutesChange}
             />
               {validationErrors.totalMinutes ? (
                 <p className="text-sm text-red-500 mt-1">{validationErrors.totalMinutes}</p>
@@ -167,18 +164,13 @@ export function BucketServiceConfigPanel({
             <Label htmlFor="bucket-overage-rate">
               {t('bucketConfig.fields.overageRate.label', { defaultValue: 'Overage rate' })}
             </Label>
-            <Input
+            <CurrencyInput
               id="bucket-overage-rate"
-              type="number"
-              value={(overageRate / 100).toString()} // Display in dollars
-              onChange={handleOverageRateChange}
-              placeholder={t('bucketConfig.fields.overageRate.placeholder', {
-                defaultValue: 'Enter overage rate',
-              })}
               disabled={disabled}
-              min={0}
-              step={0.01}
               className={validationErrors.overageRate ? 'border-red-500' : ''}
+              min={0}
+              value={overageRate / 100}
+              onChange={handleOverageRateChange}
             />
               {validationErrors.overageRate ? (
                 <p className="text-sm text-red-500 mt-1">{validationErrors.overageRate}</p>

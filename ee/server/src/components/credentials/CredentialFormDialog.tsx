@@ -16,6 +16,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -410,14 +411,14 @@ export function CredentialFormDialog({
                   <Label htmlFor="credential-form-generator-length">
                     {t('credentials.form.passwordGeneratorLength')}
                   </Label>
-                  <Input
+                  <NumericInput
                     id="credential-form-generator-length"
-                    type="number"
+                    className="w-20"
+                    maxDecimals={0}
                     min={8}
                     max={64}
-                    className="w-20"
                     value={genLength}
-                    onChange={(event) => setGenLength(Math.max(8, Math.min(64, Number(event.target.value) || 20)))}
+                    onChange={(value) => setGenLength(Math.max(8, Math.min(64, value ?? 20)))}
                   />
                 </div>
                 {(Object.keys(PASSWORD_SETS) as Array<keyof typeof PASSWORD_SETS>).map((key) => (

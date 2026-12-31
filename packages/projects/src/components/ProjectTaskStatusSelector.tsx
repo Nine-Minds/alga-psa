@@ -3,7 +3,8 @@
 import { useState, useEffect } from 'react';
 import type { IStatus } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
-import { ChevronUp, ChevronDown, Plus, X, ChevronRight, Circle } from 'lucide-react';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { ChevronUp, ChevronDown, X, ChevronRight, Circle } from 'lucide-react';
 import { QuickAddStatus } from '@alga-psa/ui/components/QuickAddStatus';
 import { createTenantProjectStatus } from '../actions/projectTaskStatusActions';
 import {
@@ -215,27 +216,23 @@ export function ProjectTaskStatusSelector({
             </span>
             <div className="flex gap-2">
               {unselectedStatuses.length > 0 && (
-                <Button
+                <CreateButton
                   type="button"
                   variant="ghost"
                   size="sm"
                   onClick={() => setShowAvailableList(!showAvailableList)}
                   id="toggle-available-statuses"
-                >
-                  <Plus className="w-4 h-4 mr-1" />
-                  {t('settings.statuses.add_existing', 'Add existing')}
-                </Button>
+                  label={t('settings.statuses.add_existing', 'Add existing')}
+                />
               )}
-              <Button
+              <CreateButton
                 type="button"
                 variant="ghost"
                 size="sm"
                 onClick={() => setShowQuickAddStatus(true)}
                 id="create-new-status-button"
-              >
-                <Plus className="w-4 h-4 mr-1" />
-                {t('settings.statuses.create_new', 'Create new')}
-              </Button>
+                label={t('settings.statuses.create_new', 'New status')}
+              />
             </div>
           </div>
 
@@ -356,7 +353,7 @@ export function ProjectTaskStatusSelector({
                 {t('settings.statuses.none_selected', 'No statuses selected')}
               </p>
               <p className="text-xs">
-                {t('settings.statuses.selector_none_selected_hint', 'Click "Add existing" to select from available statuses, or "Create new" to add a new status.')}
+                {t('settings.statuses.selector_none_selected_hint', 'Click "Add existing" to select from available statuses, or "New status" to add a new status.')}
               </p>
             </div>
           )}

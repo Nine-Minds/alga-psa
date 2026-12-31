@@ -6,7 +6,8 @@ import React, { useState, useEffect } from 'react';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, Trash2, Users, AlertCircle, Eye, EyeOff, Mail, KeyRound } from 'lucide-react';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { Trash2, Users, AlertCircle, Eye, EyeOff, Mail, KeyRound } from 'lucide-react';
 import type { StepProps } from '@alga-psa/types';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -608,23 +609,17 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
         );
       })}
 
-      <Button
+      <CreateButton
         id="add-team-member"
         type="button"
         variant="outline"
         onClick={addTeamMember}
         disabled={hasUnsavedForm || (licenseInfo ? !licenseInfo.allowed : false)}
         className="w-full"
-      >
-        <Plus className="w-4 h-4 mr-2" />
-        {hasUnsavedForm
-          ? t('teamMembersStep.actions.saveCurrentFirst', {
-              defaultValue: 'Save current team member first'
-            })
-          : t('teamMembersStep.actions.addAnother', {
-              defaultValue: 'Add another team member'
-            })}
-      </Button>
+        label={hasUnsavedForm
+          ? t('teamMembersStep.actions.saveCurrentFirst', { defaultValue: 'Save current team member first' })
+          : t('teamMembersStep.actions.addAnother', { defaultValue: 'Add team member' })}
+      />
 
       {hasUnsavedForm && (
         <Alert variant="warning">

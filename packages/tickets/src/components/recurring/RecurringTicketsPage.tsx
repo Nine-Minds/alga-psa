@@ -7,19 +7,20 @@ import { describeRule } from '@alga-psa/shared/lib/recurrence';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Button } from '@alga-psa/ui/components/Button';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import DataTableSkeleton from '@alga-psa/ui/components/skeletons/DataTableSkeleton';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { listRecurringTicketDefinitions } from '../../actions/recurringTicketActions';
 import type { RecurringDefinitionListItem } from '../../lib/recurring/types';
 import { formatInstant, toDescribeTranslate, unwrapRecurring } from './recurringUi';
 import { useRecurringTicketPermissions } from './useRecurringTicketPermissions';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
-type Filter = 'active' | 'paused' | 'archived' | 'all';
-const FILTERS: Filter[] = ['active', 'paused', 'archived', 'all'];
+const FILTERS = ['active', 'paused', 'archived', 'all'] as const;
 
 const STATUS_BADGE = { active: 'success', paused: 'warning', archived: 'default-muted' } as const;
 
@@ -31,10 +32,22 @@ export function RecurringTicketsPage() {
   const { t, i18n } = useTranslation('features/tickets');
   const router = useRouter();
   const permissions = useRecurringTicketPermissions();
-  const [filter, setFilter] = useState<Filter>('active');
   const [items, setItems] = useState<RecurringDefinitionListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const list = useListController({
+    id: 'recurring-tickets',
+    filters: [
+      selectFilter({
+        key: 'status',
+        name: t('recurring.list.columns.status', 'Status'),
+        defaultValue: 'active',
+        options: FILTERS.map((value) => ({ value, label: t(`recurring.list.filter.${value}`, value) })),
+      }),
+    ],
+  });
+  const filter = list.query.values.status;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -60,6 +73,7 @@ export function RecurringTicketsPage() {
       {
         title: t('recurring.list.columns.name', 'Name'),
         dataIndex: 'name',
+        kind: 'name',
         render: (value, row) => (
           <span className="flex items-center gap-2">
             {value}
@@ -78,18 +92,24 @@ export function RecurringTicketsPage() {
       {
         title: t('recurring.list.columns.schedule', 'Schedule'),
         dataIndex: 'recurrence',
+        kind: 'text',
+        keep: 2,
         sortable: false,
         render: (_value, row) => describeRule(row.recurrence, describeT),
       },
-      { title: t('recurring.list.columns.clients', 'Clients'), dataIndex: 'client_count' },
+      { title: t('recurring.list.columns.clients', 'Clients'), dataIndex: 'client_count', kind: 'number', keep: 4 },
       {
         title: t('recurring.list.columns.nextDue', 'Next due'),
         dataIndex: 'next_due_at',
+        kind: 'date',
+        keep: 1,
         render: (value, row) => formatInstant(value, i18n.language, row.time_zone) || '—',
       },
       {
         title: t('recurring.list.columns.status', 'Status'),
         dataIndex: 'status',
+        kind: 'status',
+        keep: 3,
         render: (value: RecurringDefinitionListItem['status']) => (
           <Badge variant={STATUS_BADGE[value]}>{t(`recurring.status.${value}`, value)}</Badge>
         ),
@@ -98,63 +118,50 @@ export function RecurringTicketsPage() {
   }, [t, i18n.language]);
 
   return (
-    <div id="recurring-tickets-page" className="space-y-4 p-6">
-      <PageHeader
+    <ListPage id="recurring-tickets-page">
+      <ListPageHeading
         title={t('recurring.list.title', 'Recurring tickets')}
         actions={
-          <>
-            <div className="w-44">
-              <CustomSelect
-                id="recurring-tickets-filter"
-                value={filter}
-                onValueChange={(value) => setFilter(value as Filter)}
-                options={FILTERS.map((value) => ({
-                  value,
-                  label: t(`recurring.list.filter.${value}`, value),
-                }))}
-              />
-            </div>
-            {permissions.create && (
-              <Button id="recurring-tickets-new" type="button" onClick={openNew}>
-                {t('recurring.list.new', 'New recurring ticket')}
-              </Button>
-            )}
-          </>
+          permissions.create && (
+            <CreateButton id="recurring-tickets-new" type="button" onClick={openNew} label={t('recurring.list.new', 'New recurring ticket')} />
+          )
         }
       />
 
-      {error && <Alert id="recurring-tickets-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+      <div className="space-y-head">
+        <ListFilterToolbar controller={list} />
+        {error && <Alert id="recurring-tickets-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
 
-      {loading ? (
-        <DataTableSkeleton
-          id="recurring-tickets-loading"
-          label={t('recurring.loading', 'Loading…')}
-          columnWidths={SKELETON_CELLS}
-        />
-      ) : (
-        <>
-          <DataTable
-            id="recurring-tickets-table"
-            data={items}
-            columns={columns}
-            pagination
-            onRowClick={(row) => router.push(`/msp/tickets/recurring/${row.definition_id}`)}
+        {loading ? (
+          <DataTableSkeleton
+            id="recurring-tickets-loading"
+            label={t('recurring.loading', 'Loading…')}
+            columnWidths={SKELETON_CELLS}
           />
-          {!error && items.length === 0 && (
-            <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
-              <p id="recurring-tickets-empty" className="max-w-md text-sm text-[rgb(var(--color-text-500))]">
-                {t('recurring.list.empty', 'No recurring tickets here yet.')}
-              </p>
-              {permissions.create && (
-                <Button id="recurring-tickets-empty-new" type="button" onClick={openNew}>
-                  {t('recurring.list.new', 'New recurring ticket')}
-                </Button>
-              )}
-            </div>
-          )}
-        </>
-      )}
-    </div>
+        ) : (
+          <>
+            <DataTable
+              id="recurring-tickets-table"
+              data={items}
+              columns={columns}
+              pagination
+              {...list.paging}
+              onRowClick={(row) => list.openRecord(`/msp/tickets/recurring/${row.definition_id}`)}
+            />
+            {!error && items.length === 0 && (
+              <div className="flex flex-col items-center gap-block p-card text-center">
+                <p id="recurring-tickets-empty" className="max-w-md text-sm text-[rgb(var(--color-text-500))]">
+                  {t('recurring.list.empty', 'No recurring tickets here yet.')}
+                </p>
+                {permissions.create && (
+                  <CreateButton id="recurring-tickets-empty-new" type="button" onClick={openNew} label={t('recurring.list.new', 'New recurring ticket')} />
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </ListPage>
   );
 }
 

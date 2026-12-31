@@ -1,4 +1,5 @@
 import React from 'react';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -66,13 +67,16 @@ export const DesignerToolbar: React.FC<DesignerToolbarProps> = ({
         <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
           <Switch id="snap-toggle" checked={snapToGrid} onCheckedChange={onToggleSnap} />
           <label htmlFor="snap-toggle">{t('designer.toolbar.snap', { defaultValue: 'Snap' })}</label>
-          <input
-            type="number"
+          <NumericInput
+            maxDecimals={0}
             min={2}
             max={64}
+            size="sm"
+            containerClassName="w-16"
             value={gridSize}
-            onChange={(event) => onGridSizeChange(Number(event.target.value))}
-            className="w-16 border border-slate-200 dark:border-slate-600 rounded px-1 py-0.5 text-xs bg-white dark:bg-[rgb(var(--color-background))] dark:text-slate-300"
+            onChange={(size) => {
+              if (size !== undefined) onGridSizeChange(size);
+            }}
           />
         </div>
         <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
@@ -104,7 +108,7 @@ export const DesignerToolbar: React.FC<DesignerToolbarProps> = ({
             max={ZOOM_MAX * 100}
             step={5}
             value={Math.round(canvasScale * 100)}
-            onChange={(event) => onZoomChange(Number(event.target.value) / 100)}
+            onChange={(event) => onZoomChange(event.target.valueAsNumber / 100)}
             className="w-24"
             aria-label={t('designer.toolbar.zoom', { defaultValue: 'Zoom' })}
           />

@@ -4,6 +4,7 @@ import { upsertOAuthAccountLink } from '@ee/lib/auth/oauthAccountLinks';
 import type { EntraSyncUser } from './types';
 import {
   handleEligibleClientPortalProvisioning,
+  revokeClientPortalUserSessionsInTrx,
   type ClientPortalProvisioningResult,
 } from './clientPortalProvisioning';
 
@@ -189,6 +190,7 @@ export async function workflowSetEntraManagedPortalAccessState(params: {
         if (existing.is_inactive) {
           return { outcome: 'none' as const };
         }
+        await revokeClientPortalUserSessionsInTrx(trx, params.tenantId, String(existing.user_id));
         await trx('users')
           .where({ tenant: params.tenantId, user_id: String(existing.user_id) })
           .update({

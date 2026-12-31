@@ -25,6 +25,11 @@ describe('portal invoice calendar dates', () => {
     expect(formatPortalCalendarDate(null, 'display', { locale: 'de', dateFormat: DE })).toBe('N/A');
     expect(formatPortalCalendarDate('not-a-date', 'display', { locale: 'de', dateFormat: DE }))
       .toBe('Invalid date');
+
+    const labels = { notAvailable: 'k. A.', invalidDate: 'Ungültiges Datum' };
+    expect(formatPortalCalendarDate(null, 'display', { labels })).toBe('k. A.');
+    expect(formatPortalCalendarDate('not-a-date', 'display', { labels })).toBe('Ungültiges Datum');
+    expect(formatPortalCalendarDate('2026-13-45', 'display', { labels })).toBe('Ungültiges Datum');
   });
 
   it('keeps the CSV iso path independent of country and language', () => {

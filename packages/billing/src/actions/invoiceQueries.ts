@@ -17,6 +17,7 @@ import { toPlainDate, formatLocationAddress } from '@alga-psa/core';
 import Invoice from '@alga-psa/billing/models/invoice';
 import { templateUsesComponentPricing, decideBundleLoad } from '@alga-psa/billing/lib/invoice-template-ast/componentPricing';
 import { extractBundleRowsLayout } from '@alga-psa/billing/lib/invoice-template-ast/bundleChildRows';
+import { resolveClientInvoiceTemplate } from '../lib/resolveClientInvoiceTemplate';
 import { getClientContractPurchaseOrderContext, getPurchaseOrderConsumedCents } from '@alga-psa/billing/services/purchaseOrderService';
 import { withAuth } from '@alga-psa/auth';
 import { withSerializableAuth } from './serializableAuth';
@@ -821,35 +822,6 @@ export const fetchInvoicesByContract = withAuth(async (
     throw new Error('Error fetching contract invoices');
   }
 });
-
-/**
- * The one definition of "which template renders this client's invoices": the
- * client's own assignment, else the tenant default, else the first template.
- * Shared by the portal's template id lookup and the bundle price gate so the
- * data a client receives always matches the template that renders it.
- */
-async function resolveClientInvoiceTemplate(
-  knex: Knex | Knex.Transaction,
-  tenant: string,
-  clientId: string | null | undefined,
-): Promise<{ templateId: string | null; templates: Awaited<ReturnType<typeof Invoice.getAllTemplates>> }> {
-  let assigned: string | null = null;
-  if (clientId) {
-    try {
-      const client = await tenantDb(knex, tenant).table('clients')
-        .select('invoice_template_id')
-        .where({ client_id: clientId, tenant })
-        .first();
-      assigned = client?.invoice_template_id ?? null;
-    } catch {
-      // Fall back to tenant default template selection below.
-    }
-  }
-  const templates = await Invoice.getAllTemplates(knex, tenant);
-  if (assigned) return { templateId: assigned, templates };
-  const defaultTemplate = templates.find((template) => template.is_default || template.isTenantDefault) ?? templates[0];
-  return { templateId: defaultTemplate?.template_id ?? null, templates };
-}
 
 /**
  * Bundle-component load options for an invoice read.

@@ -5,6 +5,7 @@ import { useSWRConfig } from 'swr';
 import { matchEntityAssetsCacheKeys } from '@alga-psa/core/assetCacheKeys';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Trash2, Package, Loader2, Pencil } from 'lucide-react';
@@ -450,7 +451,7 @@ export default function TicketMaterialsCard({
                     {t('materials.noPricesConfigured', 'No prices configured for this product')}
                   </div>
                 ) : productPrices.length === 1 ? (
-                  <div className="flex h-10 items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm text-[rgb(var(--color-text-700))]">
+                  <div className="flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 text-sm text-[rgb(var(--color-text-700))]">
                     {money(productPrices[0].rate, productPrices[0].currency_code)}
                   </div>
                 ) : (
@@ -468,7 +469,7 @@ export default function TicketMaterialsCard({
             {selectedProductId && (
               <div className="space-y-2">
                 <Label>{t('materials.catalogUnitCost', 'Catalog unit cost')}</Label>
-                <div className="flex h-10 items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm text-[rgb(var(--color-text-700))]">
+                <div className="flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 text-sm text-[rgb(var(--color-text-700))]">
                   {selectedCatalogCost
                     ? money(selectedCatalogCost.cost, selectedCatalogCost.currency)
                     : t('materials.costNotConfigured', 'Not configured')}
@@ -479,20 +480,20 @@ export default function TicketMaterialsCard({
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor={`${id}-quantity`}>{t('materials.quantity', 'Quantity')}</Label>
-                <Input
+                <NumericInput
                   {...withDataAutomationId({ id: `${id}-quantity` })}
                   id={`${id}-quantity`}
-                  type="number"
+                  maxDecimals={0}
                   min={1}
                   max={serializedProduct ? 1 : undefined}
                   disabled={serializedProduct}
                   value={serializedProduct ? 1 : quantity}
-                  onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
+                  onChange={(value) => setQuantity(value ?? 1)}
                 />
               </div>
               <div className="space-y-2">
                 <Label>{t('materials.total', 'Total')}</Label>
-                <div className="flex h-10 items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm text-[rgb(var(--color-text-700))]">
+                <div className="flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 text-sm text-[rgb(var(--color-text-700))]">
                   {selectedPrice
                     ? money(selectedPrice.rate * quantity, selectedPrice.currency_code)
                     : '-'}

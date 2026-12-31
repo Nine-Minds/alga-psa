@@ -3,6 +3,7 @@
 import { formatDistanceToNow } from 'date-fns';
 import { AlertCircle, Bell, CheckCircle, Info } from 'lucide-react';
 import { markAsReadAction } from '@alga-psa/notifications/actions';
+import { getDateFnsLocale } from '@alga-psa/ui';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { NotificationActivity } from '@alga-psa/types';
@@ -45,10 +46,10 @@ function getBorderColor(type: string) {
 
 // Configurable notification priorities (task 29.8.46). Muted attention-red for
 // high; low renders dimmed. activity.priority is ActivityPriority.
-const PRIORITY_INDICATOR: Record<string, { label: string; dot: string }> = {
-  high: { label: 'High', dot: 'bg-rose-500' },
-  medium: { label: 'Normal', dot: 'bg-gray-400' },
-  low: { label: 'Low', dot: 'bg-gray-300' },
+const PRIORITY_DOTS: Record<string, string> = {
+  high: 'bg-rose-500',
+  medium: 'bg-gray-400',
+  low: 'bg-gray-300',
 };
 
 export function ClientNotificationCard({
@@ -56,14 +57,23 @@ export function ClientNotificationCard({
   onActionComplete,
   onOpen,
 }: ClientNotificationCardProps) {
-  const { t } = useTranslation('client-portal');
+  const { t, i18n } = useTranslation('client-portal');
+  const { t: tCommon } = useTranslation('common');
+  const dateLocale = getDateFnsLocale(i18n.language);
   // Priority ring/dim + indicator (task 29.8.46).
   const priorityCardClass = activity.priority === 'high'
     ? ' ring-1 ring-rose-400'
     : activity.priority === 'low'
       ? ' opacity-70'
       : '';
-  const priorityIndicator = PRIORITY_INDICATOR[activity.priority];
+  const priorityLabels: Record<string, string> = {
+    high: t('notifications.preferences.priority.high', { defaultValue: 'High' }),
+    medium: t('notifications.preferences.priority.normal', { defaultValue: 'Normal' }),
+    low: t('notifications.preferences.priority.low', { defaultValue: 'Low' }),
+  };
+  const priorityIndicator = PRIORITY_DOTS[activity.priority]
+    ? { label: priorityLabels[activity.priority], dot: PRIORITY_DOTS[activity.priority] }
+    : undefined;
 
   const handleClick = async () => {
     if (!activity.isRead) {
@@ -109,14 +119,21 @@ export function ClientNotificationCard({
       <div className="flex items-center justify-between text-xs">
         <div className="flex items-center gap-2">
           {priorityIndicator ? (
-            <span className="flex items-center gap-1 text-gray-500" title={`Priority: ${priorityIndicator.label}`}>
+            <span className="flex items-center gap-1 text-gray-500" title={t('notifications.card.priority', {
+              priority: priorityIndicator.label,
+              defaultValue: 'Priority: {{priority}}',
+            })}>
               <span className={`h-2 w-2 rounded-full ${priorityIndicator.dot}`} />
               {priorityIndicator.label}
             </span>
           ) : null}
-          {activity.category ? <Badge variant="default">{activity.category}</Badge> : null}
+          {activity.category ? (
+            <Badge variant="default">
+              {tCommon(`enums.notificationCategory.${activity.category}`, { defaultValue: activity.category })}
+            </Badge>
+          ) : null}
           {hasValidCreatedAt ? (
-            <span className="text-gray-500">{formatDistanceToNow(createdAt, { addSuffix: true })}</span>
+            <span className="text-gray-500">{formatDistanceToNow(createdAt, { addSuffix: true, locale: dateLocale })}</span>
           ) : null}
         </div>
       </div>

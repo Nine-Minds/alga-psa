@@ -4,6 +4,7 @@ import { useSession } from 'next-auth/react';
 import { isClientUserType } from '@alga-psa/types';
 import { RequesterTaskConversationProvider, type RequesterTaskConversationProps } from '@alga-psa/client-portal/components';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
@@ -96,7 +97,13 @@ function Messages({ tenant, userId, ...target }: RequesterTaskConversationProps 
       <TextArea id={`${id}-message`} value={text} maxLength={100000} disabled={busy || Boolean(pending.current)} onChange={event => setText(event.target.value)} />
       {sendError && <p role="alert">{t('coManaged.conversation.unknownOutcome', { defaultValue: 'We could not confirm the save. Try again; it will not be applied twice.' })}</p>}
       <Button id={`${id}-send`} type="submit" disabled={busy || !text.trim()}>{t('coManaged.conversation.send', { defaultValue: 'Send' })}</Button>
-      {parent && !pending.current && <Button id={`${id}-new`} variant="ghost" disabled={busy} onClick={() => setParent(undefined)}>{t('coManaged.conversation.new', { defaultValue: 'New comment' })}</Button>}
+      {parent && !pending.current && <CreateButton
+        id={`${id}-new`}
+        variant="ghost"
+        disabled={busy}
+        onClick={() => setParent(undefined)}
+        label={t('coManaged.conversation.new', { defaultValue: 'New comment' })}
+      />}
     </form>}
   </section>;
 }

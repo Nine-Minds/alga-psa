@@ -364,7 +364,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
       validationMessages.push(nameError);
     }
 
-    const currentEmailErrors = validateContactEmailAddresses(emailState);
+    const currentEmailErrors = validateContactEmailAddresses(emailState, t);
     setEmailValidationErrors(currentEmailErrors);
     if (currentEmailErrors.length > 0) {
       fieldValidationErrors.contact_email = currentEmailErrors[0]!;

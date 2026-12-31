@@ -14,6 +14,7 @@ import { getRenderTenantTheme } from '@/lib/getRenderTenantTheme';
 import { DEFAULT_TENANT_THEME } from '@alga-psa/tenancy/lib/tenantTheme';
 import { generateCustomThemeStyles } from '@alga-psa/tenancy/lib/customTheme';
 import { isEnterprise } from '@alga-psa/core/features';
+import { resolvePostHogConnection } from '@alga-psa/core/posthogConnection';
 import { TenantProvider } from '@alga-psa/ui/components/providers/TenantProvider';
 import { DynamicExtensionProvider } from '@alga-psa/ui/components/providers/DynamicExtensionProvider';
 import { PostHogProvider } from '@/components/providers/PostHogProvider';
@@ -254,7 +255,7 @@ export default async function RootLayout({
         )}
       </head>
       <body className={`${inter.className} ${inter.variable}`} suppressHydrationWarning>
-        <PostHogProvider initialFeatureFlags={initialFeatureFlags}>
+        <PostHogProvider connection={resolvePostHogConnection()} initialFeatureFlags={initialFeatureFlags}>
            <MainContent tenant={tenant}>{children}</MainContent>
         </PostHogProvider>
       </body>

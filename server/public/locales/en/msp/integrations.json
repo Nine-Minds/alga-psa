@@ -164,7 +164,8 @@
         "noPermission": {
           "title": "No access to accounting integrations",
           "description": "You do not have permission to view or configure accounting integrations. Ask an administrator for access."
-        }
+        },
+        "title": "Accounting integrations"
       },
       "modules": {
         "tabs": {
@@ -173,6 +174,189 @@
           "taxCodes": "Tax codes",
           "paymentTerms": "Payment terms",
           "discounts": "Discounts"
+        },
+        "qboCsv": {
+          "clients": {
+            "addButton": "Add client mapping",
+            "externalColumn": "QuickBooks customer",
+            "addTitle": "Add QuickBooks customer mapping",
+            "editTitle": "Edit QuickBooks customer mapping",
+            "deleteTitle": "Delete client mapping"
+          },
+          "itemsServices": {
+            "addButton": "Add item mapping",
+            "externalColumn": "QuickBooks item",
+            "addTitle": "Add QuickBooks item mapping",
+            "editTitle": "Edit QuickBooks item mapping",
+            "deleteTitle": "Delete item mapping"
+          },
+          "discounts": {
+            "description": "Choose the QuickBooks item that automatic contract discounts post to. Discount lines have no Alga service, so they need their own item.",
+            "addButton": "Add discount mapping",
+            "externalColumn": "QuickBooks item",
+            "addTitle": "Add QuickBooks discount mapping",
+            "editTitle": "Edit QuickBooks discount mapping",
+            "externalField": "QuickBooks item name",
+            "helpText": "Enter the QuickBooks item name that discount lines should be exported as.",
+            "deleteTitle": "Delete discount mapping"
+          },
+          "taxCodes": {
+            "addButton": "Add tax code mapping",
+            "externalColumn": "QuickBooks tax code",
+            "addTitle": "Add QuickBooks tax code mapping",
+            "editTitle": "Edit QuickBooks tax code mapping",
+            "deleteTitle": "Delete tax code mapping"
+          },
+          "paymentTerms": {
+            "addButton": "Add term mapping",
+            "externalColumn": "QuickBooks term",
+            "addTitle": "Add QuickBooks term mapping",
+            "editTitle": "Edit QuickBooks term mapping",
+            "deleteTitle": "Delete term mapping"
+          }
+        },
+        "alga": {
+          "client": "Alga client",
+          "service": "Alga service",
+          "discount": "Alga discount",
+          "taxRegion": "Alga tax region",
+          "paymentTerm": "Alga payment term",
+          "automaticDiscounts": "Automatic contract discounts",
+          "product": "[Product] {{name}}"
+        },
+        "xeroCsv": {
+          "clients": {
+            "description": "Map Alga clients to Xero contact names. The contact name appears in the \"ContactName\" column of the CSV export.",
+            "addButton": "Add client mapping",
+            "externalColumn": "Xero contact",
+            "addTitle": "Add Xero contact mapping",
+            "editTitle": "Edit Xero contact mapping",
+            "externalField": "Xero contact name",
+            "helpText": "Enter the exact contact name as it appears in Xero.",
+            "deleteTitle": "Delete client mapping"
+          },
+          "itemsServices": {
+            "description": "Map Alga services to Xero inventory item codes. The item code appears in the \"InventoryItemCode\" column of the CSV export.",
+            "addButton": "Add item mapping",
+            "externalColumn": "Xero item",
+            "addTitle": "Add Xero item mapping",
+            "editTitle": "Edit Xero item mapping",
+            "externalField": "Xero item code",
+            "helpText": "Enter the item code from Xero (found in Products and Services).",
+            "deleteTitle": "Delete item mapping"
+          },
+          "discounts": {
+            "description": "Choose the Xero item code that automatic contract discounts post to. Discount lines have no Alga service, so they need their own item.",
+            "addButton": "Add discount mapping",
+            "externalColumn": "Xero item",
+            "addTitle": "Add Xero discount mapping",
+            "editTitle": "Edit Xero discount mapping",
+            "externalField": "Xero item code",
+            "helpText": "Enter the item code from Xero that discount lines should be exported as.",
+            "deleteTitle": "Delete discount mapping"
+          },
+          "taxCodes": {
+            "description": "Map Alga tax regions to Xero tax types. The tax type appears in the \"TaxType\" column of the CSV export. Find tax types in Xero under Settings → Tax Rates.",
+            "addButton": "Add tax code mapping",
+            "externalColumn": "Xero tax type",
+            "addTitle": "Add Xero tax type mapping",
+            "editTitle": "Edit Xero tax type mapping",
+            "helpText": "Enter the tax type code from Xero (e.g., OUTPUT2, ZERORATEDINPUT, TAX001). Find these under Settings → Tax Rates in Xero.",
+            "deleteTitle": "Delete tax code mapping"
+          }
+        },
+        "qbo": {
+          "itemsServices": {
+            "description": "Map Alga services to QuickBooks items. Items are loaded live from the connected QuickBooks company.",
+            "addButton": "Add item mapping",
+            "externalColumn": "QuickBooks item",
+            "addTitle": "Add live QuickBooks item mapping",
+            "editTitle": "Edit live QuickBooks item mapping",
+            "helpText": "Choose the QuickBooks item that should be used when exporting this service.",
+            "deleteTitle": "Delete item mapping"
+          },
+          "taxCodes": {
+            "description": "Map Alga tax regions to QuickBooks tax codes from the connected QuickBooks company.",
+            "addButton": "Add tax code mapping",
+            "externalColumn": "QuickBooks tax code",
+            "addTitle": "Add live QuickBooks tax mapping",
+            "editTitle": "Edit live QuickBooks tax mapping",
+            "helpText": "Select the QuickBooks tax code that should be exported for this Alga tax region.",
+            "deleteTitle": "Delete tax code mapping"
+          },
+          "paymentTerms": {
+            "description": "Map Alga payment terms to QuickBooks terms from the connected QuickBooks company.",
+            "addButton": "Add payment term mapping",
+            "externalColumn": "QuickBooks term",
+            "addTitle": "Add live QuickBooks term mapping",
+            "editTitle": "Edit live QuickBooks term mapping",
+            "helpText": "Select the QuickBooks term that matches this Alga payment term.",
+            "deleteTitle": "Delete payment term mapping"
+          },
+          "discounts": {
+            "description": "Choose the QuickBooks item that automatic contract discounts post to. Discount lines have no Alga service, so they need their own item.",
+            "addButton": "Add discount mapping",
+            "externalColumn": "QuickBooks item",
+            "addTitle": "Add live QuickBooks discount mapping",
+            "editTitle": "Edit live QuickBooks discount mapping",
+            "helpText": "Select the QuickBooks item that discount lines should be exported as.",
+            "deleteTitle": "Delete discount mapping"
+          }
+        },
+        "xero": {
+          "itemsServices": {
+            "description": "Map each Alga service to a Xero target. \"Xero item\" sends the item code (ItemCode) from your Products and Services catalog. \"Xero revenue account\" is for organisations that invoice without items: lines are sent with the account code (AccountCode) only. Item codes and account codes are different Xero concepts — a value like 200 can exist in both catalogs, so pick the target type explicitly. Tracking categories may be referenced in the metadata JSON as `tracking`.",
+            "addButton": "Add service mapping",
+            "externalColumn": "Xero target",
+            "addTitle": "Add live Xero service mapping",
+            "editTitle": "Edit live Xero service mapping",
+            "externalField": "Xero item or account",
+            "helpText": "Xero item code and account code are different concepts: an item comes from Products and Services, while a revenue account comes from the chart of accounts. Choose the target type first, then pick the record. Optional metadata JSON may include {\"tracking\":[{\"name\":\"Region\",\"option\":\"North\"}]}; item mappings may also set {\"accountCode\":\"200\"}.",
+            "deleteTitle": "Delete service mapping",
+            "invalidNotice": "This mapping no longer matches a usable record in the connected Xero organisation. Pick a valid Xero item, or explicitly switch it to a Xero revenue account — it will not convert automatically."
+          },
+          "discounts": {
+            "description": "Choose where automatic contract discounts post in Xero. Discount lines have no Alga service, so they need their own Xero item or revenue account.",
+            "addButton": "Add discount mapping",
+            "externalColumn": "Xero target",
+            "addTitle": "Add live Xero discount mapping",
+            "editTitle": "Edit live Xero discount mapping",
+            "helpText": "Pick the Xero item or revenue account that discount lines should be exported as.",
+            "deleteTitle": "Delete discount mapping",
+            "invalidNotice": "This mapping no longer matches a usable record in the connected Xero organisation. Pick a valid Xero item or revenue account."
+          },
+          "taxCodes": {
+            "description": "Map Alga tax regions to Xero tax types from the default connected Xero organisation.",
+            "addButton": "Add tax code mapping",
+            "externalColumn": "Xero tax type",
+            "addTitle": "Add live Xero tax mapping",
+            "editTitle": "Edit live Xero tax mapping",
+            "helpText": "Select the Xero tax type that should be exported for this Alga tax region.",
+            "deleteTitle": "Delete tax code mapping"
+          },
+          "target": {
+            "label": "Map to",
+            "item": "Xero item",
+            "account": "Xero revenue account",
+            "itemOption": "Item · {{name}}",
+            "accountOption": "Revenue account · {{name}} ({{code}})"
+          }
+        },
+        "deleteMessage": {
+          "both": "Delete mapping for {{algaName}} ↔ {{externalName}}?",
+          "algaOnly": "Delete mapping for {{algaName}}?",
+          "externalOnly": "Delete mapping ↔ {{externalName}}?",
+          "unnamed": "Delete mapping?"
+        },
+        "deletePermanentlyMessage": {
+          "both": "Delete mapping for {{algaName}} ↔ {{externalName}}? This action cannot be undone.",
+          "algaOnly": "Delete mapping for {{algaName}}? This action cannot be undone.",
+          "externalOnly": "Delete mapping ↔ {{externalName}}? This action cannot be undone.",
+          "unnamed": "Delete mapping? This action cannot be undone."
+        },
+        "deleteDiscountMessage": {
+          "named": "Delete the discount mapping ↔ {{externalName}}? Invoices with automatic discounts will not export until a new one is added.",
+          "unnamed": "Delete the discount mapping? Invoices with automatic discounts will not export until a new one is added."
         }
       },
       "adjustmentMappings": {
@@ -578,7 +762,8 @@
             "info": "For information",
             "warning": "Warning"
           },
-          "title": "Needs attention"
+          "title": "Needs attention",
+          "description": "What stops or weakens the sync right now, most urgent first, each with the step that fixes it."
         },
         "clients": {
           "columns": {
@@ -620,7 +805,9 @@
           "syncFinished": "Sync finished for {{client}}.",
           "syncing": "Syncing…",
           "syncTrackingFailed": "The sync started, but this page could not follow it to completion. Refresh to see its latest result.",
-          "syncWorkerUnavailable": "The sync is queued, but nothing is processing the background queue right now. It will run once the worker is back; if it stays stuck, restart the temporal-worker service."
+          "syncWorkerUnavailable": "The sync is queued, but nothing is processing the background queue right now. It will run once the worker is back; if it stays stuck, restart the temporal-worker service.",
+          "title": "Mapped clients",
+          "description": "The clients that sync with Microsoft Entra and how their last sync went. Sync a client now, preview the changes or unlink it."
         },
         "connection": {
           "changeAction": "Change connection",
@@ -632,7 +819,9 @@
           "rotate": "Rotate credential",
           "validate": "Test connection",
           "validated": "The connection is working.",
-          "validating": "Testing…"
+          "validating": "Testing…",
+          "detailsDescription": "How AlgaPSA reaches Microsoft, and which tenant it is connected to.",
+          "permissionsDescription": "What this connection may read in Microsoft, and what it can never change."
         },
         "errors": {
           "loadFailed": "This screen could not be loaded, so what it shows may be incomplete.",
@@ -669,7 +858,10 @@
             "all": "All runs",
             "manual": "Manual",
             "scheduled": "Scheduled"
-          }
+          },
+          "title": "Sync history",
+          "description": "Every sync run and what it changed. Filter the list and export it as CSV.",
+          "previewsHidden": "Previews hidden"
         },
         "lastRun": {
           "columns": {
@@ -710,7 +902,8 @@
             "unknown": "Last run {{time}}."
           },
           "title": "Last sync",
-          "unavailable": "The run history could not be read."
+          "unavailable": "The run history could not be read.",
+          "description": "What the most recent sync did for each client: contacts created, linked, changed and made inactive."
         },
         "lead": "{{clients}} clients mapped · connected via {{method}}",
         "overwrites": {
@@ -718,7 +911,8 @@
           "inactivateOff": "Disabled Microsoft accounts are left alone.",
           "inactivateOn": "Disabled Microsoft accounts are marked inactive.",
           "none": "Nothing is overwritten.",
-          "title": "Overwrites allowed"
+          "title": "Overwrites allowed",
+          "description": "The contact fields a sync may replace with the values from Microsoft. Change them on the Field rules tab."
         },
         "schedule": {
           "cadence": {
@@ -747,7 +941,8 @@
           "saveFailed": "Could not save the schedule.",
           "saved": "Schedule saved.",
           "savedPending": "Setting saved. The schedule itself will update when the worker next reconciles.",
-          "title": "Automatic sync"
+          "title": "Automatic sync",
+          "overviewDescription": "Whether all mapped clients sync on a schedule, and how often. Change it on the Sync & schedule tab."
         },
         "sideRail": {
           "runs": "Runs {{cadence}}",
@@ -780,14 +975,16 @@
         "empty": "Confirm a tenant-to-client mapping first; there is nothing to pilot yet.",
         "errors": {
           "loadMappings": "Could not load the mapped clients.",
-          "preflightFailed": "The preview could not be completed.",
+          "preflightFailed": "The preview could not be completed. Run diagnostics to check your Entra connection.",
           "syncFailed": "The sync could not be started."
         },
         "gateNote": "Sync one client first. The rest unlock once its run finishes.",
         "pendingCreate": "Approved create-new clients ({{count}}) will be created by this explicit sync. Scheduled syncs cannot create them.",
         "previewPrompt": "Preview the changes for this client before anything is written.",
         "remainingStarted": "Sync started for the remaining {{count}} clients.",
-        "started": "Sync started for {{client}}."
+        "started": "Sync started for {{client}}.",
+        "unnamedClient": "Mapped client",
+        "sharedDirectoryContext": "Shared directory · {{count}} clients"
       },
       "preflight": {
         "buckets": {
@@ -820,7 +1017,134 @@
         "showNames": "Show names",
         "summary": "{{count}} identities checked at {{time}}. Nothing was changed.",
         "summaryNoTime": "{{count}} identities checked. Nothing was changed.",
-        "title": "What this sync would do"
+        "title": "What this sync would do",
+        "unnamedPerson": "Directory user",
+        "unnamedClient": "Mapped client",
+        "sharedDirectoryBadge": "Shared directory · {{count}} clients",
+        "clientIdentityCount": "{{count}} identities",
+        "showDetails": "Show details",
+        "hideDetails": "Hide details",
+        "incompleteSnapshotNotice": "The directory read was incomplete. Affected ownership decisions were deferred and no contacts will be marked inactive from missing data.",
+        "reasons": {
+          "noMatchingRule": "Does not match client rules",
+          "guestUser": "Guest account",
+          "unlicensed": "No Microsoft license",
+          "excludedGroup": "In excluded group",
+          "notInIncludeGroup": "Not in required group",
+          "excludedPattern": "Matches exclusion pattern",
+          "accountDisabled": "Disabled in Entra",
+          "accountDeleted": "Deleted in Entra"
+        },
+        "criteria": {
+          "allEligibleUsers": "All eligible users",
+          "group": "Group: {{value}}",
+          "unnamedGroupOne": "Configured directory group",
+          "unnamedGroupMany": "{{count}} configured directory groups",
+          "emailDomain": "Email domain: {{value}}",
+          "upnSuffix": "UPN suffix: {{value}}",
+          "department": "Department: {{value}}",
+          "companyName": "Company: {{value}}"
+        },
+        "consequences": {
+          "sourcePortalRevoked": "Source portal access revoked",
+          "sourcePortalInviteRevokedOne": "1 pending portal invitation revoked",
+          "sourcePortalInviteRevokedMany": "{{count}} pending portal invitations revoked",
+          "destPortalEnable": "Destination portal access enabled",
+          "destPortalEnableWithRole": "Destination portal access enabled ({{role}})",
+          "destPortalDeny": "Destination portal access denied",
+          "destPortalDenyMissingGroup": "Destination portal access denied (not in {{group}})",
+          "destPortalWorkflow": "Destination portal managed by workflow",
+          "destPortalDisabled": "Destination portal provisioning disabled",
+          "destPortalUnknown": "Destination portal access evaluated on sync",
+          "withdrawCoManagedInvitation": "Pending co-managed invitation withdrawn",
+          "revokeCoManagedSeat": "Active co-managed seat revoked",
+          "legacySeatReviewOne": "1 unlinked legacy co-managed seat flagged for manual review (left untouched)",
+          "legacySeatReviewMany": "{{count}} unlinked legacy co-managed seats flagged for manual review (left untouched)"
+        },
+        "outcomes": {
+          "joins": {
+            "label": "Joins & returns",
+            "description": "New contacts created, existing contacts linked, or returning inactive contacts re-enabled in this client.",
+            "createdCount": "{{count}} new",
+            "linkedCount": "{{count}} linked",
+            "returnedCount": "{{count}} returning",
+            "actionCreate": "New contact",
+            "actionLink": "Link existing",
+            "actionReturn": "Returning contact"
+          },
+          "updates": {
+            "label": "Updates",
+            "description": "Already linked to this client with synchronized contact fields that will be updated."
+          },
+          "transfers": {
+            "label": "Transfers",
+            "description": "Directory users moving between clients. Both sides of the move and any portal, invitation, or co-managed seat consequences are shown below.",
+            "incomingCount": "{{count}} incoming",
+            "outgoingCount": "{{count}} outgoing"
+          },
+          "exclusions": {
+            "label": "Exclusions",
+            "description": "Previously linked contacts that no longer match this client or are excluded by directory filter rules.",
+            "deactivatedCount": "{{count}} deactivated",
+            "retainedCount": "{{count}} kept active"
+          },
+          "departures": {
+            "label": "Departures",
+            "description": "Linked contacts whose Microsoft accounts are disabled or deleted."
+          },
+          "unchanged": {
+            "label": "Unchanged",
+            "description": "Already linked to this client with no synchronized changes."
+          },
+          "ambiguous": {
+            "label": "Needs a decision",
+            "description": "Identities held for operator review due to multiple matching contacts or overlapping client rules."
+          },
+          "ownershipConflictBadge": "Ownership conflict",
+          "localAmbiguousBadge": "Multiple matching contacts",
+          "priorOwnerHeld": "Current ownership held unchanged for {{client}}."
+        },
+        "transfers": {
+          "sourceDeactivate": "Source ({{client}}): contact will be marked inactive.",
+          "sourceRetain": "Source ({{client}}): contact will remain active per client policy.",
+          "destCreate": "Destination ({{client}}): new contact will be created.",
+          "destLink": "Destination ({{client}}): existing contact will be linked.",
+          "destAmbiguous": "Destination ({{client}}): multiple matching contacts found; transfer held for decision.",
+          "destBlocked": "Destination ({{client}}): transfer blocked."
+        },
+        "exclusions": {
+          "deactivatedBadge": "Deactivated per policy",
+          "retainedBadge": "Kept active for review"
+        },
+        "departures": {
+          "disabledBadge": "Disabled in Entra",
+          "deletedBadge": "Deleted in Entra"
+        },
+        "directorySections": {
+          "conflictsTitle": "Ownership conflicts ({{count}})",
+          "conflictsDescription": "These users match rules for more than one client. No ownership changes or new access grants will happen until the rules are disambiguated.",
+          "unassignedTitle": "Unassigned users ({{count}})",
+          "deferredTitle": "Deferred due to incomplete directory data ({{count}})",
+          "deferredDescription": "Required directory facts were unavailable during this read. Affected users are deferred with zero inferred departures."
+        },
+        "accessConsequences": {
+          "title": "Co-managed seat and invitation consequences",
+          "withdrawInvitations": "Pending co-managed invitations to withdraw: {{count}}",
+          "revokeSeats": "Active co-managed seats to revoke: {{count}}",
+          "legacyReviews": "Unlinked legacy co-managed seats flagged for manual review (left untouched): {{count}}",
+          "stateInvited": "Pending invitation",
+          "stateActive": "Active seat"
+        },
+        "deferredReasons": {
+          "unknown_group_membership": "Group membership unavailable",
+          "incomplete_directory_read": "Incomplete directory read",
+          "incomplete_delta": "Incomplete delta sync",
+          "incomplete_user_facts": "Incomplete user details",
+          "unavailable_attribute": "User attribute unavailable",
+          "unknown_eligibility_group": "Eligibility group unavailable",
+          "fresh_read_required": "Fresh directory read required",
+          "fallback": "Incomplete directory data"
+        }
       },
       "reconciliation": {
         "actions": {
@@ -850,9 +1174,98 @@
         "success": {
           "dismissed": "Dismissed {{identity}}. It will not come back on the next sync.",
           "resolvedExisting": "Resolved queue item {{queueItemId}} to existing contact {{contactNameId}}.",
-          "resolvedNew": "Resolved queue item {{queueItemId}} by creating contact {{contactNameId}}."
+          "resolvedNew": "Resolved queue item {{queueItemId}} by creating contact {{contactNameId}}.",
+          "resolvedExistingNamed": "Linked {{identity}} to {{contact}}.",
+          "resolvedNewNamed": "Created a new contact for {{identity}}."
         },
-        "title": "Ambiguous match queue"
+        "title": "Ambiguous match queue",
+        "unnamedPerson": "Directory user",
+        "unnamedClient": "Mapped client",
+        "selectedContactFallback": "selected contact",
+        "scopedToNamedClient": "Existing contact options are limited to {{client}}.",
+        "filters": {
+          "all": "All ({{count}})",
+          "conflicts": "Ownership conflicts ({{count}})",
+          "access": "Unresolved access ({{count}})",
+          "incomplete": "Incomplete reconciliations ({{count}})",
+          "matches": "Contact matches ({{count}})"
+        },
+        "sections": {
+          "ownershipConflicts": {
+            "title": "Ownership conflicts ({{count}})",
+            "description": "These directory users matched more than one client rule. Existing ownership is held unchanged until rules or directory memberships are updated."
+          },
+          "unresolvedAccess": {
+            "title": "Unresolved access items ({{count}})"
+          },
+          "incomplete": {
+            "title": "Incomplete reconciliations ({{count}})",
+            "description": "Cross-boundary portal and co-managed seat actions still pending completion or requiring operator attention."
+          },
+          "ambiguousMatches": {
+            "title": "Ambiguous contact matches ({{count}})"
+          }
+        },
+        "ownershipConflict": {
+          "badge": "Ownership conflict",
+          "priorOwnerHeld": "Existing ownership held unchanged for {{client}}.",
+          "competingClients": "Competing clients and matched rules",
+          "correction": "Adjust the overlapping client partition rules or update this user's directory group membership or attributes, then preview and sync again. This item clears automatically once ownership is unique."
+        },
+        "legacySeats": {
+          "badge": "Legacy co-managed seat",
+          "stateActive": "Active seat",
+          "stateInvited": "Pending invitation",
+          "untouchedReason": "Left untouched because this legacy seat has no verified contact link. Entra sync never revokes seats by email address.",
+          "correction": "Review this user in co-managed IT settings and link the seat to a contact or revoke access manually if no longer entitled."
+        },
+        "portalConflicts": {
+          "badge": "Portal identity conflict",
+          "sources": {
+            "entraSync": "Entra sync",
+            "microsoftSignIn": "Microsoft sign-in"
+          },
+          "reasons": {
+            "emailConflict": "Email address is already used by another account.",
+            "oauthLinkConflict": "Microsoft sign-in identity is already linked to another account.",
+            "contactConflict": "Multiple portal accounts are linked to this contact.",
+            "roleConflict": "The configured default client portal role could not be resolved.",
+            "signInConflict": "Microsoft sign-in details do not match the linked client contact."
+          },
+          "correction": "Review the existing user account and client portal settings to resolve the account conflict, then sync again or have the user retry sign-in."
+        },
+        "retainedExclusion": {
+          "badge": "Excluded contact kept active",
+          "explanation": "This contact no longer matches the client's Entra sync scope, but remained active according to the client's exclusion policy.",
+          "correction": "Deactivate the contact manually if they should no longer be active, update the client's rules, or dismiss this notice."
+        },
+        "triggers": {
+          "transfer": "Transfer",
+          "departure": "Departure",
+          "exclusion": "Exclusion",
+          "overlap": "Ownership conflict",
+          "join": "Join",
+          "return": "Return",
+          "sameOwner": "Update"
+        },
+        "incomplete": {
+          "manualReviewBadge": "Manual review required",
+          "statusInProgress": "In progress",
+          "statusRetrying": "Retrying",
+          "statusPending": "Pending",
+          "phaseBlock": "Block old access",
+          "phaseEnable": "Enable new access",
+          "attempts": "Attempt {{count}} of {{max}}",
+          "waitingOnBlockPhase": "Waiting for source access revocation to finish before enabling destination access.",
+          "nextActionManual": "Automatic retries are exhausted. Inspect the error, fix the underlying account or arrangement issue, and re-run sync.",
+          "nextActionAutomatic": "Reconciliation will retry automatically on the next sync pass.",
+          "effects": {
+            "portalAccess": "Client portal access reconciliation",
+            "coManagedSeat": "Co-managed seat reconciliation",
+            "pendingLinkPromotion": "Pending contact link promotion"
+          }
+        },
+        "description": "Microsoft users the sync could not match to one contact with certainty. Link each to an existing contact, create a new one or dismiss it."
       },
       "settings": {
         "actions": {
@@ -1045,7 +1458,8 @@
           "empty": "No tenants are currently marked as skipped.",
           "noPrimaryDomain": "No primary domain",
           "remap": "Remap",
-          "title": "Skipped tenants"
+          "title": "Skipped tenants",
+          "description": "Microsoft tenants you chose not to map to a client. They stay out of every sync until you remap them."
         },
         "status": {
           "connectionHealth": "Connection health",
@@ -1097,7 +1511,7 @@
       },
       "setup": {
         "appRegistration": {
-          "addButton": "Add app registration",
+          "addButton": "New app registration",
           "bindFailed": "Could not save the Microsoft app choice for Entra.",
           "emptyBody": "Direct connect runs on your own Microsoft app registration. Register a multi-tenant app in your partner tenant, add the Entra redirect URI, and grant admin consent for ManagedTenants.Read.All and Directory.Read.All.",
           "label": "Microsoft app registration",
@@ -1232,7 +1646,7 @@
             "link": "linking",
             "match": "matching"
           },
-          "stats": "created {{created}}, linked {{linked}}, updated {{updated}}, ambiguous {{ambiguous}}, inactivated {{inactivated}}",
+          "stats": "created {{created}}, linked {{linked}}, updated {{updated}}, ambiguous {{ambiguous}}, inactivated {{inactivated}}, skipped {{skipped}}",
           "summaryFailed": "Contacts that failed: {{count}}",
           "summarySkipped": "Skipped provisioning outcomes: {{count}}",
           "tenantHeader": "Tenant {{tenant}} · {{status}}",
@@ -1252,7 +1666,21 @@
           "tenants": "Tenants: {{processed}}/{{total}} · Success: {{success}} · Failed: {{failed}}",
           "timing": "Started {{started}} · Completed {{completed}}"
         },
-        "title": "Recent sync runs"
+        "title": "Recent sync runs",
+        "runTypes": {
+          "initial": "Initial sync",
+          "allTenants": "All tenants",
+          "singleTenant": "Single tenant",
+          "preflight": "Preflight check"
+        },
+        "statuses": {
+          "queued": "Queued",
+          "running": "Running",
+          "completed": "Completed",
+          "partial": "Partly completed",
+          "failed": "Failed",
+          "skipped": "Skipped"
+        }
       },
       "tenantMapping": {
         "actions": {
@@ -1308,7 +1736,8 @@
           "modeDisabled": "Disabled",
           "modeInherit": "Inherit MSP workspace default",
           "modeWorkflowManaged": "Workflow-managed",
-          "noGroupSelected": "No group selected"
+          "noGroupSelected": "No group selected",
+          "selectedGroupUnresolved": "Saved security group"
         },
         "reasons": {
           "exactDomain": "Exact domain",
@@ -1322,7 +1751,8 @@
           "skipped": "Skipped",
           "unmatched": "Unmatched"
         },
-        "title": "Tenant mapping preview"
+        "title": "Tenant mapping preview",
+        "unnamedDirectory": "Unnamed directory"
       },
       "userImportFilter": {
         "title": "Import filter",
@@ -1368,7 +1798,134 @@
         "description": "Microsoft Entra integration is available in AlgaPSA Pro.",
         "notice": "Microsoft Entra identity integration is a Pro feature."
       },
-      "loading": "Loading Microsoft Entra integration…"
+      "loading": "Loading Microsoft Entra integration…",
+      "sharedDirectory": {
+        "editorTitle": "Manage clients for {{directory}}",
+        "clientCountBadge": "{{count}} clients",
+        "clientRowHeading": "Client {{number}}",
+        "multiClientRuleHint": "When more than one client shares this directory, every client row must define at least one positive selector (security or Microsoft 365 group, email domain, or UPN suffix). Company names and departments optionally narrow those matches.",
+        "previewStaleNotice": "Rules changed since the last preview. Run preview again to inspect updated results.",
+        "unnamedDirectory": "Unnamed directory",
+        "unnamedContact": "Unnamed contact",
+        "unnamedGroup": "Unnamed group",
+        "inactiveLabel": "inactive",
+        "pendingBadge": "Pending reconciliation",
+        "moreContacts": "+{{count}} more contacts",
+        "badges": {
+          "saved": "Saved",
+          "draft": "Draft",
+          "selectorRequired": "Positive selector required"
+        },
+        "actions": {
+          "manageClients": "Manage clients",
+          "manageClientsCount": "Manage clients ({{count}})",
+          "addClient": "Add client",
+          "add": "Add",
+          "removeDraft": "Remove",
+          "unmapClient": "Unmap",
+          "removeValue": "Remove {{value}}",
+          "previewChanges": "Preview changes",
+          "previewing": "Previewing...",
+          "saveDirectoryMappings": "Save directory mappings",
+          "reloadLatest": "Reload latest",
+          "remap": "Remap"
+        },
+        "sections": {
+          "positiveSelectors": "Positive selectors (match any)",
+          "narrowingSelectors": "Optional narrowing (must also match)",
+          "portalPolicy": "Client portal policy"
+        },
+        "fields": {
+          "groupsLabel": "Security & Microsoft 365 groups",
+          "groupsPlaceholder": "Add a directory group...",
+          "emailDomainsLabel": "Email domains",
+          "emailDomainsHint": "Matches the domain part of mail or proxy addresses (whole domain, e.g. contoso.com).",
+          "upnSuffixesLabel": "UPN suffixes",
+          "upnSuffixesHint": "Matches the domain part of the userPrincipalName (kept distinct from email domains).",
+          "companyNamesLabel": "Company names (optional narrowing)",
+          "departmentsLabel": "Departments (optional narrowing)",
+          "companyNamesPlaceholder": "e.g. Contoso",
+          "departmentsPlaceholder": "e.g. Finance"
+        },
+        "groupKinds": {
+          "security": "Security",
+          "microsoft365": "Microsoft 365",
+          "securityMicrosoft365": "Security & Microsoft 365"
+        },
+        "exclusionPolicy": {
+          "label": "Excluded contacts",
+          "inherit": "Inherit directory default",
+          "deactivate": "Deactivate excluded contacts",
+          "keepActive": "Keep excluded contacts active"
+        },
+        "portal": {
+          "membershipModeLabel": "Group membership scope",
+          "membershipTransitive": "Transitive (include nested groups)",
+          "membershipDirect": "Direct members only",
+          "workflowTargetLabel": "Workflow target",
+          "workflowTargetPlaceholder": "Workflow identifier or target key"
+        },
+        "ruleSummary": {
+          "groupOne": "1 group",
+          "groupMany": "{{count}} groups",
+          "emailDomains": "Email: {{values}}",
+          "upnSuffixes": "UPN: {{values}}",
+          "companyNames": "Company: {{values}}",
+          "departments": "Dept: {{values}}"
+        },
+        "feedback": {
+          "saved": "Shared directory client mappings saved.",
+          "unmapped": "Client mapping unmapped.",
+          "remapped": "Remapped {{client}}."
+        },
+        "errors": {
+          "atLeastOneClient": "Add at least one client before continuing.",
+          "missingClient": "Select a client for every row before continuing.",
+          "duplicateClient": "{{client}} is already mapped in another row of this directory.",
+          "missingPositiveSelector": "{{client}} requires at least one security/Microsoft 365 group, email domain, or UPN suffix.",
+          "pendingReconciliation": "One or more linked contacts are still completing reconciliation. Wait for reconciliation to finish and try again."
+        },
+        "reconciliation": {
+          "transferTitle": "Transfer links to target client",
+          "transferDescription": "Move Entra links and re-evaluate contacts and client portal access under the target client.",
+          "deactivateTitle": "Deactivate links and contacts",
+          "deactivateDescription": "Deactivate affected Entra links and contacts, revoking client portal sessions and co-managed seats.",
+          "retainTitle": "Retain contacts and release links",
+          "retainDescription": "Keep existing contacts active as unmanaged records and release their Entra links."
+        },
+        "unmap": {
+          "title": "Unmap {{client}}",
+          "inspecting": "Checking linked contacts...",
+          "inspectFailed": "Failed to inspect affected contacts for this mapping.",
+          "noAffectedLinks": "No active Entra-linked contacts are attached to this client mapping.",
+          "affectedCount": "{{count}} Entra-linked contacts will be affected.",
+          "chooseStrategy": "Choose how to handle linked contacts",
+          "siblingNotice": "Sibling client mappings in this directory and their partition rules remain untouched, and no upstream directory departure is inferred.",
+          "confirm": "Unmap client",
+          "confirming": "Unmapping..."
+        },
+        "remap": {
+          "title": "Remap {{client}}",
+          "inspecting": "Checking linked contacts...",
+          "inspectFailed": "Failed to inspect affected contacts for this mapping.",
+          "targetClientLabel": "Target client",
+          "noAffectedLinks": "No active Entra-linked contacts need reconciliation for this remap.",
+          "affectedCount": "{{count}} Entra-linked contacts will be affected.",
+          "chooseStrategy": "Choose how to reconcile linked contacts",
+          "siblingNotice": "Sibling client mappings in this directory and their partition rules remain untouched.",
+          "confirm": "Remap client",
+          "confirming": "Remapping...",
+          "failed": "Failed to remap client mapping.",
+          "ambiguousTitle": "Transfer blocked by {{count}} ambiguous target contacts",
+          "ambiguousHint": "Resolve the duplicate target contacts, or choose deactivate or retain instead.",
+          "ambiguousCandidates": "Matching target contacts: {{candidates}}",
+          "errors": {
+            "sameClient": "Choose a different target client.",
+            "alreadyMappedSibling": "This client is already mapped to this directory."
+          }
+        },
+        "clientRowDescription": "Choose which of this directory's users and groups belong to this client and how their portal access is managed."
+      }
     },
     "google": {
       "settings": {
@@ -1920,13 +2477,16 @@
         "callbackUri": "Mailbox callback URI",
         "complete": {
           "consentDone": "Approved by your Microsoft 365 administrator. You can now connect a mailbox.",
+          "consentDoneCalendar": "Approved by your Microsoft 365 administrator. You can now connect a mailbox or a calendar.",
           "consentPending": "A Microsoft 365 administrator for your organization must approve access before mailboxes can connect.",
+          "consentPendingCalendar": "A Microsoft 365 administrator for your organization must approve access before mailboxes and calendars can connect.",
           "profileCreated": "Microsoft email profile created",
           "ready": "Microsoft is ready",
           "waiting": "Waiting for admin approval"
         },
         "consent": {
           "confirmedDescription": "The Microsoft app is ready for mailbox authorization.",
+          "confirmedDescriptionCalendar": "The Microsoft app is ready for mailbox and calendar authorization.",
           "confirmedTitle": "Administrator consent confirmed",
           "approvalLink": "Approval link",
           "url": "Administrator consent URL",
@@ -1934,6 +2494,7 @@
         },
         "copied": "{{label}} copied",
         "description": "Choose how AlgaPSA connects to Microsoft. You will connect mailboxes separately.",
+        "descriptionCalendar": "Choose how AlgaPSA connects to Microsoft. You will connect mailboxes and calendars separately.",
         "errors": {
           "automated": "Could not start automated Microsoft app creation.",
           "generic": "Microsoft email setup did not complete.",
@@ -1994,6 +2555,11 @@
           "description": "Connect Microsoft 365 with the application supplied by AlgaPSA. No Entra app registration is required.",
           "readyDescription": "The Microsoft app is approved and ready for mailbox sign-in.",
           "connectAction": "Connect a mailbox →",
+          "suppliedTitle": "Microsoft is ready to connect",
+          "suppliedReadyDescriptionCalendar": "The Microsoft app supplied by AlgaPSA is approved. You can connect Outlook mailboxes and calendars with it.",
+          "connectCalendarAction": "Connect a calendar →",
+          "approveCalendarAction": "Approve calendar access",
+          "approveCalendarHint": "Use \"Approve calendar access\" if your Microsoft administrator approved this app before calendar was included.",
           "unavailableTitle": "Platform Microsoft credentials are unavailable",
           "unavailableDescription": "This deployment requires an app maintained by your organization. Use the advanced setup below to add one."
         },
@@ -2093,7 +2659,6 @@
           "capabilitiesHelp": "Only checked services can use this Microsoft app."
         },
         "empty": {
-          "createButton": "Create Microsoft app",
           "descriptionCe": "Create a Microsoft app registration for Outlook email.",
           "descriptionEe": "Create a Microsoft app registration, then choose which services can use it.",
           "title": "No Microsoft apps yet"
@@ -2149,7 +2714,7 @@
           "setDefault": "Set default",
           "storedSecret": "Stored secret",
           "teamsAppIdUri": "Teams application ID URI",
-          "tenantIdLabel": "Microsoft tenant ID:",
+          "tenantIdLabel": "Microsoft tenant ID",
           "updating": "Updating…",
           "enabledCapabilities": "Services this app can handle",
           "noEnabledCapabilities": "No services turned on"
@@ -2491,7 +3056,8 @@
           "unmappedTax": "Tax code not mapped",
           "skuConflict": "SKU conflict",
           "nameCollision": "Name already mapped",
-          "categorySkipped": "Category (not imported)"
+          "categorySkipped": "Category (not imported)",
+          "sharedItemMapping": "Shared by several services"
         },
         "result": {
           "summary": "Import complete: {{created}} created, {{updated}} updated, {{linked}} linked, {{skipped}} skipped.",
@@ -2500,6 +3066,24 @@
         "errors": {
           "previewFailed": "Failed to load the import preview.",
           "executeFailed": "The import failed."
+        },
+        "fields": {
+          "serviceName": "Name",
+          "defaultRate": "Rate",
+          "sku": "SKU",
+          "description": "Description",
+          "cost": "Cost",
+          "isActive": "Active"
+        },
+        "values": {
+          "yes": "Yes",
+          "no": "No"
+        },
+        "itemTypes": {
+          "service": "Service",
+          "inventory": "Inventory",
+          "nonInventory": "Non-inventory",
+          "category": "Category"
         }
       },
       "taxCodes": {
@@ -2509,6 +3093,75 @@
         "pseudo": {
           "nonTaxable": "NON — non-taxable",
           "taxable": "TAX — taxable (Automated Sales Tax picks the rate)"
+        }
+      },
+      "onboardingWizard": {
+        "customers": {
+          "description": "Review and link your Alga clients to their QuickBooks counterparts. Exact matches can be accepted in bulk; fuzzy matches need individual confirmation; everything else can be linked manually or created in QuickBooks on demand."
+        },
+        "history": {
+          "errors": {
+            "loadFailed": "Failed to load historical matches.",
+            "backfillFailed": "Backfill failed.",
+            "linkFailed": "Failed to link invoices."
+          },
+          "description": "Match historical QuickBooks invoices to Alga invoices by document number and total. Matched invoices are linked — not exported — so your books stay clean. Zero matches is a normal outcome if your Alga invoice numbers differ from QuickBooks.",
+          "windowStart": "History window start (optional)",
+          "load": "Load matches",
+          "reload": "Reload",
+          "confidentTitle": "Confident matches ({{count}})",
+          "linked_one": "Linked {{count}} invoice",
+          "linked_other": "Linked {{count}} invoices",
+          "linking": "Linking…",
+          "linkAll": "Link all {{count}}",
+          "noConfident": "No confident matches found. This is normal if invoice numbers differ between Alga and QuickBooks.",
+          "columns": {
+            "algaNumber": "Alga #",
+            "qboNumber": "QBO doc #",
+            "total": "Total",
+            "reason": "Reason"
+          },
+          "backfillLabel": "Backfill payment status for linked invoices (recommended)",
+          "backfilling": "Backfilling payment status…",
+          "backfillComplete_one": "Payment backfill complete: {{applied}} applied, {{alreadyPaid}} already paid, {{count}} error.",
+          "backfillComplete_other": "Payment backfill complete: {{applied}} applied, {{alreadyPaid}} already paid, {{count}} errors.",
+          "reviewTitle": "Needs review ({{count}}) — not auto-linked",
+          "reviewDescription": "These candidates have ambiguous matches. Review them manually in QuickBooks.",
+          "reasons": {
+            "docNumberCollision": "Several QuickBooks invoices use this number",
+            "totalMismatch": "Totals do not match",
+            "customerMismatch": "Customers do not match",
+            "other": "Needs a manual check"
+          }
+        },
+        "goLive": {
+          "completeFailed": "Failed to complete wizard.",
+          "description": "Set a go-live cutoff date. Only invoices finalized on or after this date will be automatically exported to QuickBooks. Earlier invoices remain manual-only.",
+          "startDate": "Auto-sync start date",
+          "startDateHelp": "Only invoices finalized on or after this date will auto-export.",
+          "enableAutoSync": "Enable automatic sync",
+          "enableAutoSyncHelp": "When enabled, invoices, payments, and credits sync with QuickBooks every 15 minutes starting now. Leave off to review settings first — you can turn it on any time from the QuickBooks settings panel.",
+          "complete": "Complete setup"
+        },
+        "done": {
+          "title": "Setup complete",
+          "description": "Your QuickBooks integration is configured. Customer mappings, historical invoice links, and your go-live cutoff are all set.",
+          "rerun": "Re-run wizard"
+        },
+        "steps": {
+          "customers": "Customers",
+          "history": "History",
+          "items": "Products & services",
+          "goLive": "Go-live"
+        },
+        "title": "QuickBooks reconciliation wizard",
+        "description": "Map customers, link historical invoices, and set your go-live cutoff.",
+        "entry": {
+          "title": "Run the reconciliation wizard",
+          "description": "Map customers, link historical invoices, and set your go-live cutoff before your first sync.",
+          "run": "Run setup wizard",
+          "completed": "Reconciliation wizard completed {{date}}",
+          "rerun": "Re-run reconciliation wizard"
         }
       }
     },
@@ -3178,7 +3831,7 @@
           "devices": "Devices",
           "devicesDescription": "Sync Datto devices into Alga assets for sites with auto-sync turned on.",
           "alerts": "Alerts",
-          "alertsDescription": "Alerts are polled on the schedule configured under Alert automation below. Use Sync alerts to pull open alerts now.",
+          "alertsDescription": "Alerts are polled on the schedule configured under Alert polling below. Use Sync alerts to pull open alerts now.",
           "webhooks": "Webhook (optional fast path)",
           "webhooksDescription": "Polling is the guaranteed path. To get alerts in seconds, add a webhook response action to your Datto monitor policies using the URL, custom header, and body template below.",
           "assetActions": "Asset actions",
@@ -3478,7 +4131,7 @@
           "labelPlaceholder": "For example: Acme fabric",
           "keyField": "API key",
           "addKey": "Add key",
-          "addAnother": "Add another key",
+          "addAnother": "Add key",
           "cancel": "Cancel",
           "replaceKey": "Replace key",
           "replaceTitle": "Replace key: {{label}}",
@@ -3934,7 +4587,7 @@
       },
       "msp": {
         "actions": {
-          "add": "Add",
+          "add": "Add domain",
           "refresh": "Refresh",
           "request": "Request",
           "resetChallenge": "Reset challenge",
@@ -4243,7 +4896,11 @@
             "botProfileManifest": "Regenerate the Teams app package so its bot id matches the Microsoft profile selected for Teams.",
             "userLinkage": "Link your Microsoft account in your profile settings.",
             "conversationReference": "Open the AlgaPSA bot in Teams and send it any message first, then retry.",
-            "deliveryFailure": "Review the most recent Teams delivery failure and retry after correcting the cause."
+            "deliveryFailure": "Review the most recent Teams delivery failure and retry after correcting the cause.",
+            "transcriptAccess": "In the Teams admin center, open Meetings > Meeting settings > Transcript API access and turn on \"Microsoft Graph access\".",
+            "speakerAttribution": "In the Teams admin center, open Meetings > Meeting settings > Transcript API access, select Configure and turn on \"Include speaker attribution\".",
+            "transcriptConsent": "Grant admin consent for OnlineMeetingTranscript.Read.All in Microsoft Entra and check the Teams application access policy for the meeting organizer.",
+            "recordingConsent": "Grant admin consent for OnlineMeetingRecording.Read.All in Microsoft Entra and check the Teams application access policy for the meeting organizer."
           },
           "channelReadiness": {
             "title": "Channel readiness & test ticket card",
@@ -4286,6 +4943,13 @@
               "eeUnavailable": "Microsoft Teams integration is only available in Enterprise Edition.",
               "skipped": "Teams test ticket card was skipped."
             }
+          },
+          "recordingCapture": {
+            "transcriptAccessDisabled": "Microsoft refuses meeting transcripts because \"Microsoft Graph access\" is turned off in the Teams admin center. Recordings are still saved.",
+            "speakerAttributionDisabled": "Meeting transcripts are saved without speaker names because \"Include speaker attribution\" is turned off in the Teams admin center.",
+            "transcriptPermissionDenied": "Microsoft denies AlgaPSA access to meeting transcripts.",
+            "recordingPermissionDenied": "Microsoft denies AlgaPSA access to meeting recordings.",
+            "affected": "Meetings affected in the last 7 days: {{total}}."
           }
         },
         "meetings": {
@@ -4424,8 +5088,7 @@
           "filter": {
             "surfaceLabel": "Surface",
             "surfaceAll": "All surfaces",
-            "actionLabel": "Action id",
-            "actionPlaceholder": "e.g. assign_ticket"
+            "actionLabel": "Action id"
           },
           "surface": {
             "bot": "Bot",
@@ -4503,7 +5166,54 @@
           "title": "Teams app package is out of date",
           "warning": "Your Teams app package is out of date — regenerate and re-upload.",
           "regenerate": "Regenerate package",
-          "regenerating": "Regenerating..."
+          "regenerating": "Regenerating...",
+          "brandingWarning": "The app branding changed after the last package was generated. Regenerate the package and upload it to Teams again, otherwise Teams keeps showing the old name, icon and color."
+        },
+        "branding": {
+          "title": "App branding",
+          "description": "Show the Teams app under your own name, icon and color. The publisher and the privacy and terms links stay AlgaPSA.",
+          "enabled": {
+            "label": "Use my branding",
+            "help": "When this is off, Teams shows AlgaPSA. Your values are kept.",
+            "notConfigured": "Save the Teams setup above first."
+          },
+          "name": {
+            "label": "App name",
+            "help": "{{used}} of {{max}} characters. Used for the app, its tab and the texts of the bot."
+          },
+          "color": {
+            "label": "Accent color",
+            "help": "Teams can show it behind the icon."
+          },
+          "icon": {
+            "label": "Icon",
+            "help": "A square image of at least 192 x 192 pixels looks best. PNG, JPEG, GIF, WebP or SVG, up to 5 MB.",
+            "tenantLogo": "Tenant logo",
+            "upload": "Uploaded image",
+            "default": "AlgaPSA icon",
+            "choose": "Choose image",
+            "unavailable": "The saved icon cannot be read, so the package uses the AlgaPSA icon. Choose the icon again.",
+            "outlineFallback": "Teams also needs a small white icon on a transparent background. It cannot be made from this image, so a plain speech bubble is used there. A logo with a transparent background avoids this."
+          },
+          "preview": {
+            "label": "Preview",
+            "icon": "App icon",
+            "outline": "Small app icon"
+          },
+          "reset": "Reset to tenant branding",
+          "save": "Save branding",
+          "saved": "Teams branding saved.",
+          "errors": {
+            "load": "Failed to load Teams branding",
+            "save": "Failed to save Teams branding",
+            "icon": "Failed to read the image",
+            "nameRequired": "Enter a name.",
+            "nameTooLong": "Teams allows up to {{max}} characters. Shorten the name.",
+            "color": "Enter a color as #RRGGBB.",
+            "iconTooLarge": "The image is too large. Use one of up to 5 MB.",
+            "iconUnsupported": "This file cannot be used. Choose a PNG, JPEG, GIF, WebP or SVG image.",
+            "iconMissing": "Your tenant branding has no logo any more. Choose another icon."
+          }
         }
       },
       "unavailable": {
@@ -4778,11 +5488,29 @@
           "enabledMessage": "Invoices finalized from now on will take their number from Xero.",
           "disabledMessage": "Invoices finalized from now on will keep the number Alga assigns.",
           "error": "Failed to update invoice numbering mode."
+        },
+        "ownApp": {
+          "description": "AlgaPSA connects through a Xero app that belongs to your business. Set it up once, then click “Connect Xero”.",
+          "stepsTitle": "Set up your Xero app",
+          "stepCreate": "Sign in to the Xero developer portal, click “New app”, and choose “Web app”.",
+          "openPortal": "Open the Xero developer portal",
+          "stepRedirect": "Enter your company website and the redirect URI shown below, then create the app.",
+          "stepCredentials": "Open the app’s “Configuration” page, copy the client ID, and generate a client secret. Xero shows the secret only once.",
+          "stepSave": "Paste both values into the fields below and save them.",
+          "redirectUriCopied": "Redirect URI copied",
+          "redirectUriCopyFailed": "The redirect URI could not be copied."
+        },
+        "sharedApp": {
+          "title": "Shared AlgaPSA app",
+          "optionDescription": "You can also connect without your own app. Xero limits how many organisations the shared app can link, so Xero may refuse the connection.",
+          "connect": "Connect with the shared app",
+          "connectedTitle": "Using the shared AlgaPSA app",
+          "connectedDescription": "To switch to your own Xero app, disconnect Xero first, then enter your credentials here. The new connection does not keep your current mappings."
         }
       }
     },
     "stripe": {
-      "title": "Stripe Payments",
+      "title": "Stripe payments",
       "description": "Accept credit card payments for your invoices",
       "connected": {
         "title": "Stripe connected",
@@ -4851,7 +5579,8 @@
         "configure": "Configure",
         "selectedAction": "Selected",
         "currentIntegration": "Telephony provider",
-        "changeIntegration": "Choose another"
+        "changeIntegration": "Choose another",
+        "title": "Telephony providers"
       },
       "providers": {
         "teamsPhone": {
@@ -4879,7 +5608,7 @@
           "missingScopes": "Grant the required Zoom Phone scopes.",
           "requestFailed": "The request failed. Try again.",
           "permission": "You need permission to manage system settings.",
-          "heading": "Zoom Phone · Server-to-Server OAuth"
+          "connectionDescription": "The Server-to-Server OAuth app that connects AlgaPSA to your Zoom account, and whether matched calls and voicemails create tickets."
         },
         "threecx": {
           "label": "3CX",
@@ -4911,7 +5640,8 @@
             "lastChecked": "Last checked",
             "notConnectedHint": "Connect the PBX API above to use this feature.",
             "usersBlocked": "The 3CX API app's role cannot read users. Grant it the needed rights in 3CX Admin Console > Integrations > API > (app) > Role.",
-            "contactsBlocked": "The 3CX API app's role cannot manage contacts. Grant it the needed rights in 3CX Admin Console > Integrations > API > (app) > Role."
+            "contactsBlocked": "The 3CX API app's role cannot manage contacts. Grant it the needed rights in 3CX Admin Console > Integrations > API > (app) > Role.",
+            "description": "Connects AlgaPSA to the 3CX Call Control and Configuration APIs. Screen pop, click-to-call, call history import and phonebook sync need this connection."
           },
           "extensions": {
             "title": "Extensions",
@@ -4923,7 +5653,8 @@
             "pbxUser": "PBX user",
             "algaUser": "AlgaPSA user",
             "unmapped": "Not mapped",
-            "auto": "matched by email"
+            "auto": "matched by email",
+            "description": "Match each 3CX extension to an AlgaPSA user, so that a call on that extension is shown to and recorded for that user. Extensions are matched by email where they can be."
           },
           "cdr": {
             "title": "Call history import",
@@ -4961,7 +5692,8 @@
             "email": "Email",
             "number": "Phone number",
             "cancel": "Cancel",
-            "save": "Create contact"
+            "save": "Create contact",
+            "description": "Contacts added from the 3CX client that have no client or no email yet. Choose a client, complete the contact or dismiss it."
           }
         },
         "yeastar": {
@@ -4984,7 +5716,8 @@
             "lastChecked": "Last checked",
             "notConnectedHint": "Connect the PBX API above to use this feature.",
             "unreachable": "AlgaPSA could not reach the PBX address. Calls still journal from the webhook, but recordings, the extension map and click-to-call need the PBX reachable from our servers.",
-            "refused": "The PBX refused these credentials. Check the Client ID and Client Secret of the API application."
+            "refused": "The PBX refused these credentials. Check the Client ID and Client Secret of the API application.",
+            "description": "Connects AlgaPSA to your Yeastar PBX. Recordings, the extension list and click-to-call need this connection."
           },
           "webhook": {
             "title": "Webhook Event Push",
@@ -4996,7 +5729,8 @@
             "notVerified": "Not verified yet",
             "verifiedAt": "Verified",
             "awaiting": "Waiting for the first signed event from the PBX.",
-            "callStatusMonitor": "Ring-time cards need \"Call Status Monitor\" enabled on the PBX trunks. Without it, calls still journal when they end, but nobody sees the incoming-call card."
+            "callStatusMonitor": "Ring-time cards need \"Call Status Monitor\" enabled on the PBX trunks. Without it, calls still journal when they end, but nobody sees the incoming-call card.",
+            "description": "Lets the PBX tell AlgaPSA when a call rings and when it ends, so that calls are recorded and the caller is shown to the technician."
           },
           "extensions": {
             "title": "Extensions",
@@ -5008,7 +5742,8 @@
             "pbxUser": "PBX user",
             "algaUser": "AlgaPSA user",
             "unmapped": "Not mapped",
-            "auto": "matched by email"
+            "auto": "matched by email",
+            "description": "Match each Yeastar extension to an AlgaPSA user, so that a call on that extension is shown to and recorded for that user."
           }
         }
       },
@@ -5153,7 +5888,7 @@
         "description": "The Salesbuildr integration is available in Enterprise Edition."
       },
       "title": "Salesbuildr",
-      "description": "AlgaPSA sends clients, contacts, products with prices, and stock levels to your Salesbuildr account. Nothing is read back beyond matching records.",
+      "description": "AlgaPSA sends clients, contacts, products with prices, and stock levels to your Salesbuildr account. It can also import orders from Salesbuildr and keep opportunities the same on both sides.",
       "loading": "Loading Salesbuildr settings...",
       "connection": {
         "active": "Connected",
@@ -5164,18 +5899,22 @@
         "apiKeyStored": "A key is saved. Enter a new one to replace it.",
         "apiKeyHelp": "Create a public API key in Salesbuildr. It is saved as a secret and never shown again.",
         "saved": "Connection saved. Test it to turn the integration on.",
+        "savedMoved": "Connection saved. Order import and the two-way sync of opportunities are off for this account until you turn them on. Test the connection first.",
         "test": "Test connection",
         "tested": "Connected. AlgaPSA is now looking for matching records.",
         "disconnect": "Disconnect",
         "disconnected": "Salesbuildr is disconnected.",
         "disconnectTitle": "Disconnect Salesbuildr?",
-        "disconnectMessage": "The API key is deleted and syncing stops. Records in Salesbuildr stay as they are, and the links are kept in case you connect the same account again."
+        "disconnectMessage": "The API key and the webhook secret are deleted and syncing stops. Records in Salesbuildr stay as they are, and the links are kept in case you connect the same account again."
       },
       "phases": {
         "client": "Companies",
         "contact": "Contacts",
         "service": "Products",
-        "stock": "Stock"
+        "stock": "Stock",
+        "incoming": "Reading from Salesbuildr",
+        "opportunity": "Opportunities",
+        "report": "Order results sent back"
       },
       "status": {
         "title": "Sync status",
@@ -5204,8 +5943,11 @@
           "checked": "Checked",
           "sent": "Sent",
           "attention": "Need attention",
-          "finished": "Finished"
-        }
+          "finished": "Finished",
+          "conflicts": "Conflicts"
+        },
+        "opportunitiesToReview": "Opportunities to review: {{opportunities}}. You can decide in the mapping below.",
+        "opportunitiesStuck": "Opportunities from Salesbuildr that AlgaPSA could not save after several tries: {{opportunities}}."
       },
       "setup": {
         "help": "Review the matches below first. Nothing is created or changed in Salesbuildr until you finish setup.",
@@ -5216,7 +5958,7 @@
       },
       "settings": {
         "title": "Sync settings",
-        "description": "What is sent to Salesbuildr, and how often.",
+        "description": "What AlgaPSA and Salesbuildr exchange, and how often.",
         "interval": "Sync every",
         "intervalOption": "{{minutes}} minutes",
         "defaultCategory": "Default Salesbuildr category",
@@ -5234,7 +5976,42 @@
         "locationIdsHelp": "Salesbuildr does not list its locations, so ask Salesbuildr for the ID of each one. Locations without an ID are not sent.",
         "locationIdPlaceholder": "Salesbuildr location ID",
         "save": "Save settings",
-        "saved": "Settings saved."
+        "saved": "Settings saved.",
+        "owner": {
+          "current": "New records are created under the name of {{name}}, who turned this on.",
+          "you": "New records will be created under your name.",
+          "unusable": "{{name}} can no longer create these records, so nothing is imported. Save the settings to have them created under your name.",
+          "missing": "The user who turned this on no longer exists, so nothing is imported. Save the settings to have new records created under your name."
+        },
+        "intake": {
+          "enabled": "Import orders from Salesbuildr",
+          "enabledHelp": "When a client orders a quote in Salesbuildr, AlgaPSA adds it as an accepted quote and creates what you choose below. Orders placed before you turn this on are not imported.",
+          "products": "One-time products",
+          "productsSalesOrder": "Add to a draft sales order",
+          "productsTicket": "Add as materials to a new ticket for each order",
+          "keepOnQuote": "Keep on the quote only",
+          "board": "Board for the order tickets",
+          "boardPlaceholder": "Choose a board",
+          "recurring": "Recurring lines",
+          "recurringContract": "Add to a draft contract",
+          "win": "Mark the linked opportunity as won",
+          "winHelp": "An order finds its opportunity only through the two-way sync of opportunities, which is off.",
+          "createProducts": "Create products that AlgaPSA does not have",
+          "createProductsHelp": "When this is off, an order with an unknown product waits until you link the product.",
+          "serviceType": "Service type for new products",
+          "serviceTypePlaceholder": "Choose a service type"
+        },
+        "opportunities": {
+          "enabled": "Sync opportunities both ways",
+          "enabledHelp": "The stage, the outcome and the amounts are kept the same on both sides. The name, company, contact and expected close date always come from AlgaPSA.",
+          "conflictHint": "When both sides change the same thing, nothing is written. The opportunity is flagged below and waits for you to choose which side to keep.",
+          "create": "Create opportunities in AlgaPSA that start in Salesbuildr",
+          "stages": "Salesbuildr stage for each AlgaPSA stage",
+          "loadStages": "Load stages",
+          "stagesHelp": "Salesbuildr does not list its stages, so they are taken from your opportunities there. Choose the stages before you turn this on, so that fewer opportunities need a review.",
+          "noStages": "No stages found. Create an opportunity in Salesbuildr in each stage you use, then load them again.",
+          "stageNotSynced": "Stage is not synced"
+        }
       },
       "records": {
         "title": "Record mapping",
@@ -5267,19 +6044,27 @@
           "excluded": "Excluded",
           "synced": "Synced",
           "error": "Problem",
-          "inactive": "Inactive in Salesbuildr"
+          "inactive": "Inactive in Salesbuildr",
+          "conflict": "Conflict"
         },
         "actions": {
           "confirm": "Confirm",
           "create": "Create in Salesbuildr",
+          "separate": "Keep separate",
           "exclude": "Exclude",
           "include": "Include again",
           "change": "Choose another",
-          "retry": "Retry"
+          "retry": "Retry",
+          "review": "Review"
         },
         "issues": {
           "no_price": "No price applies today in your default currency, so the product is not offered.",
-          "no_category": "Choose a default Salesbuildr category before this product can be created."
+          "no_price_yet": "An order added this product, and it has no price in your default currency yet. Nothing is sent to Salesbuildr until you set one.",
+          "no_category": "Choose a default Salesbuildr category before this product can be created.",
+          "stage_unmapped": "The stage is not synced because it has no counterpart in the settings.",
+          "currency_mismatch": "The amounts are not synced because the currencies differ.",
+          "both_quote_driven": "The amounts are not synced because a quote sets them on both sides.",
+          "remote_deleted": "The opportunity was deleted in Salesbuildr."
         },
         "stockIssues": {
           "no_cost": "Stock is not sent: the product has no cost in your default currency.",
@@ -5291,12 +6076,13 @@
           "search": "Search Salesbuildr",
           "noResults": "Nothing found.",
           "select": "Link"
-        }
+        },
+        "applying": "Applying your choice"
       },
       "errors": {
         "not_configured": "Salesbuildr is not set up yet.",
         "invalid_host": "Enter an address like https://yourcompany.salesbuildr.com or https://yourcompany.eu1-salesbuildr.com.",
-        "invalid_settings": "These settings are not valid. Check that at least one stock location is selected.",
+        "invalid_settings": "These settings are not valid. Check the stock locations, the board for order tickets and the service type for new products.",
         "missing_api_key": "Enter the Salesbuildr API key. A different address needs its own key.",
         "unauthorized": "Salesbuildr refused the API key.",
         "forbidden": "You do not have permission to do this, or the API key lacks access.",
@@ -5313,7 +6099,152 @@
         "tier": "Salesbuildr needs the Pro plan.",
         "cancelled": "The request was cancelled.",
         "internal": "Something went wrong. Try again."
+      },
+      "webhook": {
+        "title": "Webhook",
+        "description": "Salesbuildr can tell AlgaPSA about orders and opportunities as they happen. Without the webhook they arrive with the next scheduled sync.",
+        "enable": "Set up webhook",
+        "refused": "A delivery with a wrong secret was refused at {{time}}. Check the header value in Salesbuildr.",
+        "received": "Last delivery {{time}}: {{event}}",
+        "waiting": "Waiting for the first delivery from Salesbuildr.",
+        "help": "Add a webhook in Salesbuildr with this address and these events, then add a custom header with the name and secret below.",
+        "url": "Webhook address",
+        "events": "Events",
+        "header": "Header name",
+        "secret": "Header value (secret)",
+        "copy": "Copy",
+        "copied": "Copied",
+        "copyField": "Copy: {{field}}",
+        "showSecret": "Show secret",
+        "replaceSecret": "Replace secret",
+        "replaceTitle": "Replace the webhook secret?",
+        "replaceMessage": "Deliveries are refused until you enter the new secret in Salesbuildr. Orders are still found by the scheduled sync."
+      },
+      "orders": {
+        "title": "Orders from Salesbuildr",
+        "description": "What became of each ordered quote.",
+        "counts": "Imported: {{imported}} · Waiting: {{waiting}} · Need attention: {{attention}}",
+        "lastImported": "Last imported: {{order}} ({{time}})",
+        "attentionOnly": "Only orders that need attention",
+        "empty": "No orders yet.",
+        "notWaiting": "This order is already being imported, or has been. Reload the page to see its status.",
+        "retry": "Retry",
+        "ignore": "Ignore",
+        "importAnyway": "Import after all",
+        "triedAgain": "It is tried again on the next sync.",
+        "columns": {
+          "order": "Order",
+          "received": "Received",
+          "status": "Status",
+          "actions": "Actions"
+        },
+        "statuses": {
+          "pending_fetch": "Waiting to be read",
+          "pending_apply": "Waiting to be imported",
+          "imported": "Imported",
+          "attention": "Needs attention",
+          "failed": "Failed",
+          "ignored": "Ignored"
+        },
+        "result": {
+          "quote": "Quote {{number}}",
+          "contract": "Contract",
+          "salesOrder": "Sales order {{number}}",
+          "ticket": "Ticket {{number}}",
+          "opportunity": "Opportunity",
+          "openLines": "Lines that are only on the quote: {{lines}}."
+        },
+        "steps": {
+          "contract": "The contract was not created.",
+          "products": "The products were not added.",
+          "opportunity": "The opportunity was not marked as won."
+        },
+        "stepCodes": {
+          "quote_changed": "The quote was changed or deleted in AlgaPSA.",
+          "frequency_not_allowed": "A recurring line has another billing frequency than the client.",
+          "already_invoiced": "The quote is already on an invoice.",
+          "already_on_sales_order": "The products are already on a sales order.",
+          "lines_refused": "They need a serial number, are out of stock, or cannot be used as materials. Add them to the ticket yourself.",
+          "opportunity_missing": "It was deleted in AlgaPSA.",
+          "opportunity_closed": "It was already closed in AlgaPSA.",
+          "close_gate_refused": "A check for winning opportunities refused it.",
+          "failed": "Something went wrong.",
+          "not_attempted": "An earlier step failed."
+        },
+        "codes": {
+          "unknown_company": "The company is not linked to a client. Link it in the mapping below, then retry.",
+          "unknown_product": "A product is not linked. Link it in the mapping below, or allow new products, then retry.",
+          "fractional_quantity": "A quantity is not a whole number.",
+          "invalid_price": "A price is missing or cannot be read.",
+          "unknown_term": "The order import does not support this billing term.",
+          "recurring_free_text": "A recurring line has no product. Give it a product in Salesbuildr, then retry.",
+          "no_lines": "The quote has no lines.",
+          "no_acting_user": "The user who turned on order import can no longer create records. Save the settings to take over, then retry.",
+          "ambiguous_product": "A product fits more than one product in AlgaPSA. Link it in the mapping below, then retry.",
+          "unsupported_currency": "AlgaPSA does not support the currency of this quote.",
+          "currency_conflict": "The opportunity already has an accepted quote in another currency.",
+          "settings_outdated": "The ticket board or the service type chosen in the settings can no longer be used. Choose another one, then retry.",
+          "quote_deleted": "The quote imported for this order was deleted in AlgaPSA.",
+          "forbidden": "The user who turned on order import lacks a permission that this order needs. Depending on the settings, it can be a permission to create quotes, tickets or products, or to change opportunities. An admin who has them can save the settings to take over, then retry.",
+          "refused": "AlgaPSA could not accept the quote.",
+          "fetch_failed": "The quote could not be read from Salesbuildr.",
+          "internal": "Something went wrong.",
+          "total_mismatch": "The totals in Salesbuildr and AlgaPSA differ. Check the quote.",
+          "contact_not_linked": "The contact is not linked, so the quote has none.",
+          "opportunity_not_linked": "The opportunity is not linked, so the quote has none. Opportunities are linked by the two-way sync.",
+          "content_changed": "The quote was changed in Salesbuildr after it was imported."
+        }
+      },
+      "conflict": {
+        "title": "Review {{name}}",
+        "loading": "Loading both sides...",
+        "asOf": "Salesbuildr values as of {{time}}",
+        "gone": "This opportunity no longer needs a decision.",
+        "saved": "Saved. Your choice is being applied.",
+        "apply": "Apply",
+        "applyHelp": "Your choice is applied by a sync that starts right away. In AlgaPSA the change is recorded under your name.",
+        "amounts": "{{monthly}} per month, {{onetime}} one-time",
+        "noStage": "No stage",
+        "nothingToDecide": "Nothing to decide here.",
+        "lossReasonPlaceholder": "Choose a reason",
+        "items": {
+          "progress": "Stage and outcome",
+          "value": "Amounts"
+        },
+        "keep": {
+          "alga": "Keep AlgaPSA",
+          "salesbuildr": "Keep Salesbuildr",
+          "leave": "Leave both as they are"
+        },
+        "again": {
+          "alga": "Try again to send the AlgaPSA value",
+          "salesbuildr": "Try again to use the Salesbuildr value"
+        },
+        "codes": {
+          "alga_closed": "AlgaPSA cannot reopen a closed opportunity.",
+          "remote_closed": "AlgaPSA cannot reopen an opportunity in Salesbuildr. Reopen it there.",
+          "remote_refused": "Salesbuildr did not accept the AlgaPSA value.",
+          "close_gate": "AlgaPSA could not mark the opportunity as won.",
+          "changed_again": "The opportunity changed after it was shown or decided. Check the values and choose again."
+        },
+        "itemDescriptions": {
+          "progress": "Where the opportunity stands on each side.",
+          "value": "What the opportunity is worth on each side."
+        }
+      },
+      "closeRefusals": {
+        "open_commitments_one": "Resolve or decline {{count}} open commitment on the opportunity first.",
+        "open_commitments_other": "Resolve or decline {{count}} open commitments on the opportunity first."
+      },
+      "adopted": {
+        "title": "Salesbuildr opportunity",
+        "nextAction": "Review the opportunity from Salesbuildr"
       }
+    },
+    "setup": {
+      "configure": "Configure",
+      "overview": "Overview",
+      "connection": "Connection"
     }
   },
   "errors": {

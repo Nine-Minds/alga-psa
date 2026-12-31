@@ -1,11 +1,11 @@
 import { requireTenantId, tenantDb } from '@alga-psa/db';
+import { deleteServiceWithValidation } from '@alga-psa/shared/billingClients';
 import type { IService, IServicePrice } from '@alga-psa/types';
 import { v4 as uuidv4 } from 'uuid';
 import { z } from 'zod';
 import { validateData } from '@alga-psa/core';
 import { Knex } from 'knex';
 import { resolveCatalogUnitForCreate, resolveCatalogUnitForUpdate } from '@alga-psa/shared/billingClients/tenantUnitsOfMeasure';
-import { detachProductDocuments } from '@alga-psa/shared/lib/productDocuments';
 import { publishedServicePriceRows } from '../lib/catalog/publishedPriceBookRows';
 import { writeServiceCatalogPricing } from '../lib/catalog/serviceCatalogPricing';
 import { calendarDateFromSqlDate } from '../lib/billing/dateOnly';
@@ -718,149 +718,10 @@ const Service = {
     }
   },
 
-  delete: async (knexOrTrx: Knex | Knex.Transaction, service_id: string): Promise<boolean> => {
+  delete: async (knexOrTrx: Knex | Knex.Transaction, serviceId: string, actorUserId?: string): Promise<boolean> => {
     const tenant = await requireTenantId(knexOrTrx);
-
-    try {
-      // If we're already in a transaction, use it directly
-      if (knexOrTrx.isTransaction) {
-        const db = tenantDb(knexOrTrx, tenant);
-        const updatedDetails = await db.table('invoice_charge_details')
-          .where({
-            service_id
-          })
-          .update({
-            service_id: null
-          });
-
-        log.info(`[Service.delete] Updated ${updatedDetails} invoice_charge_details records for service ${service_id}`);
-
-        // Clear service_id from project_tasks (replaces ON DELETE SET NULL)
-        const updatedTasks = await db.table('project_tasks')
-          .where({
-            service_id
-          })
-          .update({
-            service_id: null
-          });
-
-        log.info(`[Service.delete] Updated ${updatedTasks} project_tasks records for service ${service_id}`);
-
-        // Clear service_id from project_template_tasks (replaces ON DELETE SET NULL)
-        const updatedTemplateTasks = await db.table('project_template_tasks')
-          .where({
-            service_id
-          })
-          .update({
-            service_id: null
-          });
-
-        log.info(`[Service.delete] Updated ${updatedTemplateTasks} project_template_tasks records for service ${service_id}`);
-
-        // Clear service_id from project_phases and projects (phase/project-wide
-        // time entry defaults; replaces ON DELETE SET NULL)
-        const updatedPhases = await db.table('project_phases')
-          .where({ service_id })
-          .update({ service_id: null });
-
-        log.info(`[Service.delete] Updated ${updatedPhases} project_phases records for service ${service_id}`);
-
-        const updatedProjects = await db.table('projects')
-          .where({ service_id })
-          .update({ service_id: null });
-
-        log.info(`[Service.delete] Updated ${updatedProjects} projects records for service ${service_id}`);
-
-        // Clear linked_service_id from service_request_definitions (replaces ON DELETE SET NULL)
-        const updatedRequestDefs = await db.table('service_request_definitions')
-          .where({ linked_service_id: service_id })
-          .update({ linked_service_id: null, linked_service_name_snapshot: null });
-
-        log.info(`[Service.delete] Updated ${updatedRequestDefs} service_request_definitions records for service ${service_id}`);
-
-        // Then delete the service
-        const deletedCount = await db.table('service_catalog')
-          .where({
-            service_id
-          })
-          .del();
-        await detachProductDocuments(knexOrTrx, tenant, service_id);
-
-        log.info(`[Service.delete] Deleted service ${service_id} for tenant ${tenant}. Affected rows: ${deletedCount}`);
-        return deletedCount > 0;
-      } else {
-        // Otherwise create a transaction
-        return await knexOrTrx.transaction(async (trx) => {
-          const db = tenantDb(trx, tenant);
-          const updatedDetails = await db.table('invoice_charge_details')
-            .where({
-              service_id
-            })
-            .update({
-              service_id: null
-            });
-
-          log.info(`[Service.delete] Updated ${updatedDetails} invoice_charge_details records for service ${service_id}`);
-
-          // Clear service_id from project_tasks (replaces ON DELETE SET NULL)
-          const updatedTasks = await db.table('project_tasks')
-            .where({
-              service_id
-            })
-            .update({
-              service_id: null
-            });
-
-          log.info(`[Service.delete] Updated ${updatedTasks} project_tasks records for service ${service_id}`);
-
-          // Clear service_id from project_template_tasks (replaces ON DELETE SET NULL)
-          const updatedTemplateTasks = await db.table('project_template_tasks')
-            .where({
-              service_id
-            })
-            .update({
-              service_id: null
-            });
-
-          log.info(`[Service.delete] Updated ${updatedTemplateTasks} project_template_tasks records for service ${service_id}`);
-
-          // Clear service_id from project_phases and projects (phase/project-wide
-          // time entry defaults; replaces ON DELETE SET NULL)
-          const updatedPhases = await db.table('project_phases')
-            .where({ service_id })
-            .update({ service_id: null });
-
-          log.info(`[Service.delete] Updated ${updatedPhases} project_phases records for service ${service_id}`);
-
-          const updatedProjects = await db.table('projects')
-            .where({ service_id })
-            .update({ service_id: null });
-
-          log.info(`[Service.delete] Updated ${updatedProjects} projects records for service ${service_id}`);
-
-          // Clear linked_service_id from service_request_definitions (replaces ON DELETE SET NULL)
-          const updatedRequestDefs = await db.table('service_request_definitions')
-            .where({ linked_service_id: service_id })
-            .update({ linked_service_id: null, linked_service_name_snapshot: null });
-
-          log.info(`[Service.delete] Updated ${updatedRequestDefs} service_request_definitions records for service ${service_id}`);
-
-          // Then delete the service
-          const deletedCount = await db.table('service_catalog')
-            .where({
-              service_id
-            })
-            .del();
-          await detachProductDocuments(trx, tenant, service_id);
-
-          log.info(`[Service.delete] Deleted service ${service_id} for tenant ${tenant}. Affected rows: ${deletedCount}`);
-          return deletedCount > 0;
-        });
-      }
-    } catch (error) {
-      log.error(`[Service.delete] Error deleting service ${service_id}:`, error);
-      throw error;
-    }
+    const result = await deleteServiceWithValidation(knexOrTrx, tenant, serviceId, actorUserId);
+    return result.deleted === true;
   },
 
   getByCategoryId: async (knexOrTrx: Knex | Knex.Transaction, category_id: string): Promise<IService[]> => {

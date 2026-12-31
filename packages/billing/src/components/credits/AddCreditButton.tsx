@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -93,13 +94,12 @@ export default function AddCreditButton() {
 
   return (
     <>
-      <Button
+      <CreateButton
         id="add-credit-button"
         variant="default"
         onClick={() => setIsAddCreditModalOpen(true)}
-      >
-        {t('actions.addCredit', { defaultValue: 'Add credit' })}
-      </Button>
+        label={t('actions.newCredit', { defaultValue: 'New credit' })}
+      />
 
       <Dialog
         isOpen={isAddCreditModalOpen}
@@ -146,7 +146,6 @@ export default function AddCreditButton() {
                 value={amount}
                 onChange={setAmount}
                 currencyCode={currencyCode}
-                placeholder={t('addCredit.placeholders.amount', { defaultValue: 'Enter amount' })}
               />
             </div>
 

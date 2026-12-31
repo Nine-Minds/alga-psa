@@ -6,13 +6,6 @@ import { buildRmmPeopleModeOptions, RmmUserContactMappingPanel } from '@alga-psa
 import { RmmOrganizationClientChangeDialog } from '@alga-psa/integrations/components/settings/integrations/RmmOrganizationClientChangeDialog';
 import { RmmOrganizationBillingProfileSelect } from '@alga-psa/integrations/components/settings/integrations/RmmOrganizationBillingProfileSelect';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -25,8 +18,9 @@ import { getAllContacts } from '@alga-psa/clients/actions';
 import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
 import { lookupClientsByIds, useClientNames } from '@alga-psa/ui/hooks/useClientNames';
 import type { PickerClientOption } from '@alga-psa/ui/components/AsyncClientPicker';
+import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import type { IContact, ColumnDefinition } from '@alga-psa/types';
-import { Building2, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import {
   getHuntressOrganizationMappings,
   syncHuntressOrganizationMappings,
@@ -188,11 +182,14 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
     {
       title: t('integrations.rmm.huntress.columns.organization', { defaultValue: 'Huntress organization' }),
       dataIndex: 'external_organization_name',
+      kind: 'name',
       render: (_v, mapping) => mapping.external_organization_name,
     },
     {
       title: t('integrations.rmm.huntress.columns.client', { defaultValue: 'Alga client' }),
       dataIndex: 'client_id',
+      kind: 'control',
+      keep: 1,
       sortable: false,
       render: (_v, mapping) => (
         <ClientPicker
@@ -212,6 +209,8 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
       // FR-D8: what sync does with the device's signed-in user.
       title: t('integrations.rmm.peopleMode.label', { defaultValue: 'People' }),
       dataIndex: 'contact_assignment_mode',
+      kind: 'control',
+      keep: 4,
       sortable: false,
       render: (_v, mapping) => (
         <CustomSelect
@@ -219,7 +218,6 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
           value={mapping.contact_assignment_mode ?? 'suggest'}
           onValueChange={(mode) => void handlePeopleModeChange(mapping.mapping_id, mode)}
           options={peopleModeOptions}
-          className="min-w-[160px]"
         />
       ),
     },
@@ -227,6 +225,8 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
       // F090: which profile this organization's alert tickets bill to.
       title: t('integrations.rmm.billingProfile.label', { defaultValue: 'Billing profile' }),
       dataIndex: 'billing_profile_id',
+      kind: 'control',
+      keep: 6,
       sortable: false,
       render: (_v, mapping) => (
         <RmmOrganizationBillingProfileSelect
@@ -240,6 +240,8 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
     {
       title: t('integrations.rmm.huntress.columns.defaultContact', { defaultValue: 'Default contact' }),
       dataIndex: 'default_contact_id',
+      kind: 'control',
+      keep: 5,
       sortable: false,
       render: (_v, mapping) => (
         <ContactPicker
@@ -267,6 +269,8 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
     {
       title: t('integrations.rmm.huntress.columns.createTickets', { defaultValue: 'Create tickets' }),
       dataIndex: 'auto_create_tickets',
+      kind: 'selection',
+      keep: 2,
       sortable: false,
       render: (_v, mapping) => (
         <input
@@ -280,6 +284,8 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
     {
       title: t('integrations.rmm.huntress.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'mapping_id',
+      kind: 'status',
+      keep: 3,
       sortable: false,
       render: (_v, mapping) =>
         mapping.client_id ? (
@@ -307,68 +313,62 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
         if (pending) handleClientChangeConfirmed(pending.mappingId, pending.clientId);
       }}
     />
-    <Card id="huntress-org-mappings">
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <div>
-            <CardTitle className="flex items-center gap-2">
-              <Building2 className="h-5 w-5" /> {t('integrations.rmm.huntress.title', { defaultValue: 'Organization mapping' })}
-            </CardTitle>
-            <CardDescription>
-              {t('integrations.rmm.huntress.description', { defaultValue: 'Map Huntress organizations to clients. Incidents for unmapped organizations go to the fallback client and triage board.' })}
-              {unmappedCount > 0 ? ` ${t('integrations.rmm.huntress.unmappedSuffix', { defaultValue: '({{count}} unmapped)', count: unmappedCount })}` : ''}
-            </CardDescription>
-          </div>
-          <Button
-            id="huntress-sync-orgs"
-            variant="outline"
-            onClick={handleSync}
-            disabled={isPending}
-          >
-            <RefreshCw className="mr-1 h-4 w-4" /> {t('integrations.rmm.huntress.syncButton', { defaultValue: 'Sync organizations' })}
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent>
-        {error && (
-          <Alert variant="destructive" className="mb-4">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-        {loading ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">{t('integrations.rmm.huntress.loading', { defaultValue: 'Loading…' })}</p>
-        ) : mappings.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">
-            {t('integrations.rmm.huntress.empty', { defaultValue: 'No organizations yet — click "Sync organizations".' })}
-          </p>
-        ) : (
-          <>
-            <DataTable
-              id="huntress-org-mappings"
-              data={mappings}
-              columns={columns}
-              pagination
-            />
-            {/* FR-D8: one Signed-in users panel per mapped organization. */}
-            {mappings
-              .filter((m) => m.client_id)
-              .map((m) => (
-                <div key={`signed-in-${m.mapping_id}`} className="mt-4 border-t pt-4">
-                  <div className="mb-2 text-sm font-medium">
-                    {m.external_organization_name || m.external_organization_id}
-                  </div>
-                  <RmmUserContactMappingPanel
-                    mappingId={m.mapping_id}
-                    clientId={m.client_id ?? null}
-                    contacts={contacts}
-                    idPrefix={`huntress-signed-in-${m.mapping_id}`}
-                  />
-                </div>
-              ))}
-          </>
-        )}
-      </CardContent>
-    </Card>
+    <SettingsSection
+      id="huntress-org-mappings"
+      wide
+      title={t('integrations.rmm.huntress.title', { defaultValue: 'Organization mapping' })}
+      description={(
+        <>
+          {t('integrations.rmm.huntress.description', { defaultValue: 'Map Huntress organizations to clients. Incidents for unmapped organizations go to the fallback client and triage board.' })}
+          {unmappedCount > 0 ? ` ${t('integrations.rmm.huntress.unmappedSuffix', { defaultValue: '({{count}} unmapped)', count: unmappedCount })}` : ''}
+        </>
+      )}
+      actions={(
+        <Button
+          id="huntress-sync-orgs"
+          variant="outline"
+          onClick={handleSync}
+          disabled={isPending}
+        >
+          <RefreshCw className="mr-1 h-4 w-4" /> {t('integrations.rmm.huntress.syncButton', { defaultValue: 'Sync organizations' })}
+        </Button>
+      )}
+    >
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      {loading ? (
+        <p className="text-sm text-muted-foreground">{t('integrations.rmm.huntress.loading', { defaultValue: 'Loading…' })}</p>
+      ) : mappings.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {t('integrations.rmm.huntress.empty', { defaultValue: 'No organizations yet — click "Sync organizations".' })}
+        </p>
+      ) : (
+        <>
+          <DataTable
+            id="huntress-org-mappings"
+            data={mappings}
+            columns={columns}
+            pagination
+          />
+          {/* FR-D8: one Signed-in users panel per mapped organization. */}
+          {mappings
+            .filter((m) => m.client_id)
+            .map((m) => (
+              <RmmUserContactMappingPanel
+                key={`signed-in-${m.mapping_id}`}
+                organizationName={m.external_organization_name || m.external_organization_id}
+                mappingId={m.mapping_id}
+                clientId={m.client_id ?? null}
+                contacts={contacts}
+                idPrefix={`huntress-signed-in-${m.mapping_id}`}
+              />
+            ))}
+        </>
+      )}
+    </SettingsSection>
     {renderQuickAddContact({
       isOpen: !!quickAddContactFor,
       onClose: () => setQuickAddContactFor(null),

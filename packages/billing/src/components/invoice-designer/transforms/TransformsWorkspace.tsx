@@ -19,6 +19,7 @@ import type {
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { AsyncSearchableSelect } from '@alga-psa/ui/components/AsyncSearchableSelect';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Input } from '@alga-psa/ui/components/Input';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
@@ -32,6 +33,7 @@ import {
   DEFAULT_QUOTE_PREVIEW_SAMPLE_ID,
   QUOTE_PREVIEW_SAMPLE_SCENARIOS,
 } from '../preview/quoteSampleScenarios';
+import { translateSampleScenario } from '../preview/sampleScenarioText';
 import type { PreviewSessionState, PreviewSourceKind } from '../preview/previewSessionState';
 import { createEmptyDesignerTransformWorkspace, useInvoiceDesignerStore } from '../state/designerStore';
 import { evaluateTemplateAst, TemplateEvaluationError } from '../../../lib/invoice-template-ast/evaluator';
@@ -42,6 +44,7 @@ import {
   cloneDesignerTransformWorkspace,
   suggestTransformOutputBindingId,
   validateDesignerTransformWorkspace,
+  type DesignerTransformValidationIssue,
 } from './transformWorkspace';
 
 type CollectionOption = {
@@ -132,10 +135,16 @@ const getPathValue = (target: unknown, path: string): unknown => {
   }, target);
 };
 
-const formatValuePreview = (value: unknown): string => {
+const formatValuePreview = (value: unknown, t: TFunction): string => {
   if (value === null) return 'null';
   if (typeof value === 'undefined') return 'undefined';
-  if (Array.isArray(value)) return `[${value.length} items]`;
+  if (Array.isArray(value)) {
+    return t('invoiceDesigner.transforms.valuePreview.items', {
+      count: value.length,
+      defaultValue_one: '[{{count}} item]',
+      defaultValue_other: '[{{count}} items]',
+    });
+  }
   if (typeof value === 'object') return JSON.stringify(value);
   return String(value);
 };
@@ -157,22 +166,75 @@ const parsePredicateValue = (rawValue: string, operator: ComparisonPredicate['op
   return rawValue;
 };
 
+const operationTypeLabel = (type: TemplateTransformOperation['type'], t: TFunction): string => {
+  switch (type) {
+    case 'filter':
+      return t('invoiceDesigner.transforms.operationTypes.filter', { defaultValue: 'Filter' });
+    case 'sort':
+      return t('invoiceDesigner.transforms.operationTypes.sort', { defaultValue: 'Sort' });
+    case 'group':
+      return t('invoiceDesigner.transforms.operationTypes.group', { defaultValue: 'Group' });
+    case 'aggregate':
+      return t('invoiceDesigner.transforms.operationTypes.aggregate', { defaultValue: 'Aggregate' });
+    case 'computed-field':
+      return t('invoiceDesigner.transforms.operationTypes.computedField', { defaultValue: 'Computed field' });
+    case 'totals-compose':
+      return t('invoiceDesigner.transforms.operationTypes.totalsCompose', { defaultValue: 'Totals' });
+    default:
+      return type;
+  }
+};
+
+const describeValidationIssue = (
+  issue: DesignerTransformValidationIssue,
+  operations: TemplateTransformOperation[],
+  t: TFunction
+): string => {
+  switch (issue.code) {
+    case 'MISSING_SOURCE':
+      return t('invoiceDesigner.transforms.issues.missingSource', { defaultValue: 'Choose a source collection before authoring transforms.' });
+    case 'MISSING_OUTPUT':
+      return t('invoiceDesigner.transforms.issues.missingOutput', { defaultValue: 'Set an output binding ID before previewing or saving transforms.' });
+    case 'MISSING_OPERATIONS':
+      return t('invoiceDesigner.transforms.issues.missingOperations', { defaultValue: 'Add at least one transform operation before saving the pipeline.' });
+    case 'INVALID_SEQUENCE': {
+      const operation = operations.find((candidate) => candidate.id === issue.operationId);
+      return t('invoiceDesigner.transforms.issues.invalidSequence', {
+        defaultValue: 'Operation "{{id}}" ({{type}}) cannot run after grouped output.',
+        id: issue.operationId,
+        type: operation ? operationTypeLabel(operation.type, t) : '',
+      });
+    }
+    default:
+      return issue.message;
+  }
+};
+
+const optionLabel = (options: { value: string; label: string }[], value: string): string =>
+  options.find((option) => option.value === value)?.label ?? value;
+
 const describeOperation = (operation: TemplateTransformOperation, t: TFunction): string => {
+  const unnamedField = t('invoiceDesigner.transforms.operations.unnamedField', { defaultValue: 'field' });
   switch (operation.type) {
     case 'filter':
       if (operation.predicate.type !== 'comparison') {
         return t('invoiceDesigner.transforms.operations.advancedPredicate', { defaultValue: 'Advanced predicate' });
       }
-      return `${operation.predicate.path || 'field'} ${operation.predicate.op} ${formatValuePreview(operation.predicate.value)}`;
+      return `${operation.predicate.path || unnamedField} ${optionLabel(buildFilterOperatorOptions(t), operation.predicate.op)} ${formatValuePreview(operation.predicate.value, t)}`;
     case 'sort':
-      return operation.keys.map((key) => `${key.path || 'field'} ${key.direction ?? 'asc'}`).join(', ');
+      return operation.keys.map((key) => `${key.path || unnamedField} ${optionLabel(buildSortDirectionOptions(t), key.direction ?? 'asc')}`).join(', ');
     case 'group':
       return t('invoiceDesigner.transforms.operations.groupBy', {
         defaultValue: 'Group by {{field}}',
-        field: operation.key || 'field',
+        field: operation.key || unnamedField,
       });
     case 'aggregate':
-      return operation.aggregations.map((entry) => `${entry.op} ${entry.path ?? 'rows'} -> ${entry.id}`).join(', ');
+      return operation.aggregations
+        .map((entry) => {
+          const source = entry.path ?? t('invoiceDesigner.transforms.operations.allRows', { defaultValue: 'rows' });
+          return `${optionLabel(buildAggregationOptions(t), entry.op)} ${source} -> ${entry.id}`;
+        })
+        .join(', ');
     default:
       return t('invoiceDesigner.transforms.operations.readOnly', { defaultValue: 'Preserved read-only in V1' });
   }
@@ -392,7 +454,7 @@ const TransformsWorkspace: React.FC<Props> = ({
       const value = getPathValue(previewData, path);
       options.push({
         value: path,
-        label: `${path} (preview data)`,
+        label: t('invoiceDesigner.transforms.source.previewDataOption', { path, defaultValue: '{{path}} (preview data)' }),
         path,
         rowCount: Array.isArray(value) ? value.length : null,
         source: 'preview-data',
@@ -405,7 +467,7 @@ const TransformsWorkspace: React.FC<Props> = ({
     ) {
       options.unshift({
         value: transforms.sourceBindingId,
-        label: `${transforms.sourceBindingId} (current)`,
+        label: t('invoiceDesigner.transforms.source.currentOption', { path: transforms.sourceBindingId, defaultValue: '{{path}} (current)' }),
         path: collectionPathById.get(transforms.sourceBindingId) ?? transforms.sourceBindingId,
         rowCount: sourceCollection.length,
         source: 'current',
@@ -507,12 +569,14 @@ const TransformsWorkspace: React.FC<Props> = ({
         };
       }
       if (error instanceof Error) {
+        // The export refuses with the first validation issue, in English.
+        const refusedBy = transformValidationIssues.find((issue) => issue.message === error.message);
         return {
           issues: [
             {
               key: 'export-error',
               tone: 'destructive' as const,
-              text: error.message,
+              text: refusedBy ? describeValidationIssue(refusedBy, transforms.operations, t) : error.message,
             },
           ],
           rowPaths: [],
@@ -533,18 +597,18 @@ const TransformsWorkspace: React.FC<Props> = ({
         rows: [],
       };
     }
-  }, [nodes, previewData, t, workspaceSnapshot]);
+  }, [nodes, previewData, t, transforms.operations, transformValidationIssues, workspaceSnapshot]);
 
   const combinedIssues = useMemo(
     () => [
       ...transformValidationIssues.map((issue, index) => ({
         key: `${issue.code}-${issue.operationId ?? 'global'}-${index}`,
         tone: issue.code === 'INVALID_SEQUENCE' ? ('destructive' as const) : ('warning' as const),
-        text: issue.message,
+        text: describeValidationIssue(issue, transforms.operations, t),
       })),
       ...outputPreview.issues,
     ],
-    [outputPreview.issues, transformValidationIssues]
+    [outputPreview.issues, t, transforms.operations, transformValidationIssues]
   );
 
   const updateTransforms = (updater: (current: typeof transforms) => typeof transforms, commit = true) => {
@@ -865,7 +929,7 @@ const TransformsWorkspace: React.FC<Props> = ({
               </div>
             </div>
           ))}
-	          <Button
+	          <CreateButton
 	            id={`transform-sort-add-${selectedOperation.id}`}
 	            variant="outline"
 	            size="sm"
@@ -877,9 +941,8 @@ const TransformsWorkspace: React.FC<Props> = ({
                   : keys,
               }))
             }
-          >
-            {t('invoiceDesigner.transforms.inspector.addSortKey', { defaultValue: '+ Sort key' })}
-          </Button>
+	            label={t('invoiceDesigner.transforms.inspector.addSortKey', { defaultValue: 'Add sort key' })}
+	          />
         </div>
       );
     }
@@ -1046,7 +1109,7 @@ const TransformsWorkspace: React.FC<Props> = ({
               )}
             </div>
           ))}
-	          <Button
+	          <CreateButton
 	            id={`transform-aggregate-add-${selectedOperation.id}`}
 	            variant="outline"
 	            size="sm"
@@ -1065,9 +1128,8 @@ const TransformsWorkspace: React.FC<Props> = ({
                   : aggregations,
               }))
             }
-          >
-            {t('invoiceDesigner.transforms.inspector.addAggregation', { defaultValue: '+ Aggregation' })}
-          </Button>
+	            label={t('invoiceDesigner.transforms.inspector.addAggregation', { defaultValue: 'Add aggregation' })}
+	          />
         </div>
       );
     }
@@ -1116,7 +1178,7 @@ const TransformsWorkspace: React.FC<Props> = ({
                     id="invoice-designer-transforms-sample-select"
                     options={sampleScenarios.map((scenario) => ({
                       value: scenario.id,
-                      label: scenario.label,
+                      label: translateSampleScenario(t, scenario).label,
                     }))}
                     value={activeSample?.id ?? defaultSampleId ?? ''}
                     onValueChange={onSampleChange}
@@ -1124,7 +1186,7 @@ const TransformsWorkspace: React.FC<Props> = ({
                   />
                 </>
               )}
-              {activeSample && <p className="text-xs text-slate-500 dark:text-slate-400">{activeSample.description}</p>}
+              {activeSample && <p className="text-xs text-slate-500 dark:text-slate-400">{translateSampleScenario(t, activeSample).description}</p>}
             </div>
           ) : (
             <div className="space-y-2">
@@ -1252,18 +1314,34 @@ const TransformsWorkspace: React.FC<Props> = ({
             </div>
           </div>
 	          <div className="flex flex-wrap gap-2">
-	            <Button id="transform-add-filter" size="sm" variant="outline" onClick={() => addOperation('filter')}>
-	              {t('invoiceDesigner.transforms.pipeline.addFilter', { defaultValue: '+ Filter' })}
-	            </Button>
-	            <Button id="transform-add-sort" size="sm" variant="outline" onClick={() => addOperation('sort')}>
-	              {t('invoiceDesigner.transforms.pipeline.addSort', { defaultValue: '+ Sort' })}
-	            </Button>
-	            <Button id="transform-add-group" size="sm" variant="outline" onClick={() => addOperation('group')}>
-	              {t('invoiceDesigner.transforms.pipeline.addGroup', { defaultValue: '+ Group' })}
-	            </Button>
-	            <Button id="transform-add-aggregate" size="sm" variant="outline" onClick={() => addOperation('aggregate')}>
-	              {t('invoiceDesigner.transforms.pipeline.addAggregate', { defaultValue: '+ Aggregate' })}
-	            </Button>
+	            <CreateButton
+	              id="transform-add-filter"
+	              size="sm"
+	              variant="outline"
+	              onClick={() => addOperation('filter')}
+	              label={t('invoiceDesigner.transforms.pipeline.addFilter', { defaultValue: 'Add filter' })}
+	            />
+	            <CreateButton
+	              id="transform-add-sort"
+	              size="sm"
+	              variant="outline"
+	              onClick={() => addOperation('sort')}
+	              label={t('invoiceDesigner.transforms.pipeline.addSort', { defaultValue: 'Add sort' })}
+	            />
+	            <CreateButton
+	              id="transform-add-group"
+	              size="sm"
+	              variant="outline"
+	              onClick={() => addOperation('group')}
+	              label={t('invoiceDesigner.transforms.pipeline.addGroup', { defaultValue: 'Add group' })}
+	            />
+	            <CreateButton
+	              id="transform-add-aggregate"
+	              size="sm"
+	              variant="outline"
+	              onClick={() => addOperation('aggregate')}
+	              label={t('invoiceDesigner.transforms.pipeline.addAggregate', { defaultValue: 'Add aggregate' })}
+	            />
 	          </div>
 
           {transforms.operations.length === 0 ? (
@@ -1300,7 +1378,7 @@ const TransformsWorkspace: React.FC<Props> = ({
                           <span className="inline-flex h-5 w-5 items-center justify-center rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-semibold text-slate-600 dark:text-slate-400">
                             {index + 1}
                           </span>
-                          <span className="text-sm font-semibold capitalize text-slate-800 dark:text-slate-200">{operation.type}</span>
+                          <span className="text-sm font-semibold text-slate-800 dark:text-slate-200">{operationTypeLabel(operation.type, t)}</span>
                         </div>
                         <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">{describeOperation(operation, t)}</p>
                       </div>
@@ -1457,7 +1535,7 @@ const TransformsWorkspace: React.FC<Props> = ({
                     <span className="font-semibold text-slate-800 dark:text-slate-200">
                       {t('invoiceDesigner.transforms.output.groupKey', {
                         defaultValue: 'key: {{value}}',
-                        value: formatValuePreview(group.key),
+                        value: formatValuePreview(group.key, t),
                       })}
                     </span>
                     <span className="text-slate-500 dark:text-slate-400">

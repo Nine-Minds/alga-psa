@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -453,18 +455,16 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
                 <Label htmlFor="prepaid-credit-threshold">
                   {t('clientPrepaidBalanceAlertSettings.creditThreshold', { defaultValue: 'Credit threshold' })}
                 </Label>
-                <Input
+                <CurrencyInput
                   id="prepaid-credit-threshold"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={creditAmount}
-                  onChange={(e) => {
-                    setCreditAmount(e.target.value);
+                  className="max-w-xs"
+                  currencyCode={creditCurrency}
+                  min={0}
+                  value={textToNumber(creditAmount)}
+                  onChange={(value) => {
+                    setCreditAmount(numberToText(value));
                     setFieldErrors((prev) => ({ ...prev, credit: undefined }));
                   }}
-                  className="max-w-xs"
-                  placeholder={t('clientPrepaidBalanceAlertSettings.creditThresholdPlaceholder', { defaultValue: 'e.g. 500.00' })}
                 />
                 <p className="text-sm text-muted-foreground">
                   {t('clientPrepaidBalanceAlertSettings.creditThresholdHelp', {
@@ -517,19 +517,17 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
               <Label htmlFor="prepaid-bucket-percent">
                 {t('clientPrepaidBalanceAlertSettings.bucketPercent', { defaultValue: 'Consumption threshold (%)' })}
               </Label>
-              <Input
+              <NumericInput
                 id="prepaid-bucket-percent"
-                type="number"
-                min="1"
-                max="100"
-                step="1"
-                value={bucketPercent}
-                onChange={(e) => {
-                  setBucketPercent(e.target.value);
+                className="max-w-xs"
+                maxDecimals={0}
+                min={1}
+                max={100}
+                value={textToNumber(bucketPercent)}
+                onChange={(value) => {
+                  setBucketPercent(numberToText(value));
                   setFieldErrors((prev) => ({ ...prev, bucket: undefined }));
                 }}
-                className="max-w-xs"
-                placeholder={t('clientPrepaidBalanceAlertSettings.bucketPercentPlaceholder', { defaultValue: 'e.g. 80' })}
               />
               <p className="text-sm text-muted-foreground">
                 {t('clientPrepaidBalanceAlertSettings.bucketPercentHelp', {
@@ -567,14 +565,13 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
                     <Label htmlFor="prepaid-replenishment-amount">
                       {t('clientPrepaidBalanceAlertSettings.replenishmentAmount', { defaultValue: 'Credit top-up amount' })}
                     </Label>
-                    <Input
+                    <CurrencyInput
                       id="prepaid-replenishment-amount"
-                      type="number"
-                      min="1"
-                      step={String(1 / 10 ** currencyFractionDigits(creditCurrency))}
-                      value={creditReplenishmentAmount}
-                      onChange={(e) => setCreditReplenishmentAmount(e.target.value)}
                       className="max-w-xs"
+                      currencyCode={creditCurrency}
+                      min={0}
+                      value={textToNumber(creditReplenishmentAmount)}
+                      onChange={(value) => setCreditReplenishmentAmount(numberToText(value))}
                     />
                     <p className="text-sm text-muted-foreground">
                       {t('clientPrepaidBalanceAlertSettings.replenishmentAmountHelp', {
@@ -588,14 +585,13 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
                       <Label htmlFor="prepaid-bucket-replenishment-minutes">
                         {t('clientPrepaidBalanceAlertSettings.replenishmentMinutes', { defaultValue: 'Bucket top-up minutes' })}
                       </Label>
-                      <Input
+                      <NumericInput
                         id="prepaid-bucket-replenishment-minutes"
-                        type="number"
-                        min="1"
-                        step="1"
-                        value={bucketReplenishmentMinutes}
-                        onChange={(e) => setBucketReplenishmentMinutes(e.target.value)}
                         className="max-w-xs"
+                        maxDecimals={0}
+                        min={1}
+                        value={textToNumber(bucketReplenishmentMinutes)}
+                        onChange={(value) => setBucketReplenishmentMinutes(numberToText(value))}
                       />
                     </div>
                   )}
@@ -603,15 +599,14 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
                     <Label htmlFor="prepaid-replenishment-horizon">
                       {t('clientPrepaidBalanceAlertSettings.replenishmentHorizon', { defaultValue: 'Skip top-ups within this many days of contract end' })}
                     </Label>
-                    <Input
+                    <NumericInput
                       id="prepaid-replenishment-horizon"
-                      type="number"
-                      min="0"
-                      max="3650"
-                      step="1"
-                      value={replenishmentHorizonDays}
-                      onChange={(e) => setReplenishmentHorizonDays(e.target.value)}
                       className="max-w-xs"
+                      maxDecimals={0}
+                      min={0}
+                      max={3650}
+                      value={textToNumber(replenishmentHorizonDays)}
+                      onChange={(value) => setReplenishmentHorizonDays(numberToText(value))}
                     />
                   </div>
                 </>
@@ -645,8 +640,21 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
               />
               {contractTier !== 'inherit' && contractTier !== 'notify' && (
                 <>
-                  <Input aria-label={t('clientPrepaidBalanceAlertSettings.replenishmentMinutes', { defaultValue: 'Bucket top-up minutes' })} type="number" min="0" step="1" value={contractBucketMinutes} onChange={(e) => setContractBucketMinutes(e.target.value)} placeholder={t('clientPrepaidBalanceAlertSettings.replenishmentMinutes', { defaultValue: 'Bucket top-up minutes' })} />
-                  <Input aria-label={t('clientPrepaidBalanceAlertSettings.replenishmentHorizon', { defaultValue: 'Skip top-ups within this many days of contract end' })} type="number" min="0" step="1" value={contractHorizonDays} onChange={(e) => setContractHorizonDays(e.target.value)} />
+                  <NumericInput
+                    aria-label={t('clientPrepaidBalanceAlertSettings.replenishmentMinutes', { defaultValue: 'Bucket top-up minutes' })}
+                    placeholder={t('clientPrepaidBalanceAlertSettings.replenishmentMinutes', { defaultValue: 'Bucket top-up minutes' })}
+                    maxDecimals={0}
+                    min={0}
+                    value={textToNumber(contractBucketMinutes)}
+                    onChange={(value) => setContractBucketMinutes(numberToText(value))}
+                  />
+                  <NumericInput
+                    aria-label={t('clientPrepaidBalanceAlertSettings.replenishmentHorizon', { defaultValue: 'Skip top-ups within this many days of contract end' })}
+                    maxDecimals={0}
+                    min={0}
+                    value={textToNumber(contractHorizonDays)}
+                    onChange={(value) => setContractHorizonDays(numberToText(value))}
+                  />
                 </>
               )}
               <Button id="save-prepaid-contract-replenishment" onClick={handleContractOverrideSave} disabled={savingContract}>

@@ -12,6 +12,7 @@ import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Popover, PopoverContent, PopoverTrigger } from '@alga-psa/ui/components/Popover';
 import { DesignerFocusSurface, DesignerFocusToggle } from '@alga-psa/ui/components/designer';
 import { useDesignerFocusPreference } from '@alga-psa/user-composition/hooks/useDesignerFocusPreference';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { AsyncSearchableSelect } from '@alga-psa/ui/components/AsyncSearchableSelect';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
@@ -471,8 +472,6 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
       id="document-template-editor-surface"
       focused={focus.isFocused}
       onFocusedChange={focus.setFocused}
-      // The page margin the type's list view also uses; focus mode takes the window instead.
-      className="p-6"
     >
     <Card
       id="document-template-editor-page"
@@ -515,16 +514,13 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
             >
               {t('documentTemplates.editor.fields.version', { defaultValue: 'Version' })}
             </label>
-            <Input
+            <NumericInput
               id="document-template-version-input"
-              type="number"
-              min="1"
-              step="1"
-              value={String(template.version || 1)}
-              onChange={(event) =>
-                setTemplate((current) => ({ ...current, version: Math.max(1, Number(event.target.value) || 1) }))
-              }
               containerClassName="w-20"
+              maxDecimals={0}
+              min={1}
+              value={template.version || 1}
+              onChange={(version) => setTemplate((current) => ({ ...current, version: version || 1 }))}
             />
           </div>
           {isLabelTemplate ? (

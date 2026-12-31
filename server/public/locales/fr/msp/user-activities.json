@@ -22,6 +22,10 @@
       "status": "Statut",
       "priority": "Priorité",
       "dueDate": "Date d'échéance",
+      "client": "Client",
+      "assignee": "Assigné à",
+      "boardOrProject": "Tableau / projet",
+      "created": "Créé",
       "actions": "Actions"
     },
     "values": {
@@ -33,7 +37,9 @@
     },
     "actions": {
       "refresh": "Actualiser",
-      "print": "Imprimer"
+      "print": "Imprimer",
+      "loadingMore": "Chargement…",
+      "loadMoreSchedule": "Charger plus d’activités du planning"
     },
     "viewSwitcher": {
       "flat": "Plat",
@@ -65,7 +71,7 @@
     },
     "adHoc": {
       "addPlaceholder": "Ajouter une activité",
-      "addButton": "Ajouter",
+      "addButton": "Ajouter une activité",
       "markDone": "Marquer comme terminé",
       "markNotDone": "Marquer comme non terminé",
       "convertToTicket": "Convertir en ticket",
@@ -154,7 +160,8 @@
     "contact": "Contact",
     "linkedQuotes": "Devis liés",
     "openOpportunity": "Ouvrir l'opportunité",
-    "opportunityNotFound": "Opportunité introuvable."
+    "opportunityNotFound": "Opportunité introuvable.",
+    "scheduleEntrySearchTruncated": "Les résultats du calendrier sont incomplets. Ouvrez le calendrier pour trouver cette entrée."
   },
   "groupedView": {
     "addGroup": "Ajouter un groupe",
@@ -247,7 +254,6 @@
       },
       "listDrawer": {
         "searchPlaceholder": "Rechercher des tâches...",
-        "filters": "Filtres",
         "refresh": "Actualiser",
         "sortBy": "Trier par :",
         "sortOptions": {
@@ -287,7 +293,6 @@
       "title": "Notifications",
       "actions": {
         "refresh": "Actualiser",
-        "reset": "Réinitialiser",
         "viewAll": "Tout afficher"
       },
       "ariaLabels": {
@@ -308,7 +313,6 @@
       "filterDialog": {
         "fields": {
           "category": "Catégorie",
-          "categoryPlaceholder": "Sélectionner une catégorie...",
           "allCategories": "Toutes les catégories",
           "categories": {
             "tickets": "Tickets",
@@ -344,7 +348,6 @@
   },
   "filters": {
     "labels": {
-      "types": "Types :",
       "tickets": "Tickets :",
       "tasks": "Tâches :",
       "priority": "Priorité",
@@ -352,12 +355,8 @@
       "showClosed": "Afficher les fermées",
       "search": "Rechercher",
       "client": "Client",
-      "dueDateShort": "Échéance",
       "createdShort": "Créé",
       "tags": "Étiquettes",
-      "tagsSelected": "{{count}} étiquettes",
-      "tasksCompact": "Tâches",
-      "ticketsCompact": "Tickets",
       "opportunityScope": "Travail sur l'affaire"
     },
     "activityTypeOptions": {
@@ -367,26 +366,10 @@
       "workflowTask": "Tâches de workflow"
     },
     "placeholders": {
-      "allBoards": "Tous les tableaux",
-      "allStatuses": "Tous les statuts",
-      "allProjects": "Tous les projets",
-      "allPriorities": "Toutes les priorités",
-      "selectPriority": "Sélectionner une priorité...",
       "search": "Rechercher des activités...",
       "searchBoards": "Rechercher des tableaux...",
       "searchStatuses": "Rechercher des statuts...",
-      "searchProjects": "Rechercher des projets...",
-      "allClients": "Tous les clients",
-      "fromDateShort": "Du",
-      "projectTaskTags": "Filtrer les étiquettes de tâches...",
-      "ticketTags": "Filtrer les étiquettes de tickets...",
-      "toDateShort": "Au"
-    },
-    "actions": {
-      "reset": "Réinitialiser",
-      "clearClient": "Effacer le filtre client",
-      "clearDueDate": "Effacer le filtre de date d'échéance",
-      "clearCreatedDate": "Effacer le filtre de date de création"
+      "searchProjects": "Rechercher des projets..."
     },
     "statusClosedSuffix": " (fermé)",
     "summary": {
@@ -411,6 +394,15 @@
       "assigned": "Étapes d'affaire assignées",
       "owned": "Étapes des affaires dont je suis responsable",
       "all": "Étapes assignées ou de mes affaires"
+    },
+    "names": {
+      "types": "Types",
+      "ticketStatus": "Statut du ticket",
+      "ticketTags": "Étiquettes de tickets",
+      "taskTags": "Étiquettes de tâches",
+      "allTypes": "Tous les types",
+      "board": "Tableau",
+      "project": "Projet"
     }
   },
   "actions": {

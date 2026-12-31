@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { IUser, ITeam } from '@alga-psa/types';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
@@ -224,12 +226,21 @@ function StaticInput({ field, value, onChange, scope }: StaticInputProps) {
     );
   }
 
-  // string / int / number / unsupported ref → plain input
-  const inputType = field.type === 'int' || field.type === 'number' ? 'number' : 'text';
+  if (field.type === 'int' || field.type === 'number') {
+    return (
+      <NumericInput
+        id={inputId}
+        maxDecimals={field.type === 'int' ? 0 : 20}
+        value={textToNumber(value)}
+        onChange={(next) => onChange(numberToText(next))}
+      />
+    );
+  }
+
+  // string / unsupported ref → plain input
   return (
     <Input
       id={inputId}
-      type={inputType}
       value={value}
       onChange={(event) => onChange(event.target.value)}
     />

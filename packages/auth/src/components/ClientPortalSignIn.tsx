@@ -112,7 +112,7 @@ export default function ClientPortalSignIn({ branding, portalDomain, tenantSlug:
       }
       setAlertInfo({
         type: 'error',
-        title: 'Error',
+        title: t('auth.errorTitle', 'Error'),
         message: error
       });
     } else {
@@ -232,14 +232,14 @@ export default function ClientPortalSignIn({ branding, portalDomain, tenantSlug:
             <>
               <img
                 src={branding.logoUrl}
-                alt={branding.clientName || 'Client logo'}
+                alt={branding.clientName || t('auth.clientLogoAlt', 'Client logo')}
                 width={50}
                 height={50}
                 className="rounded-full mr-4 object-contain dark:hidden"
               />
               <img
                 src={branding.logoDarkUrl}
-                alt={branding.clientName || 'Client logo'}
+                alt={branding.clientName || t('auth.clientLogoAlt', 'Client logo')}
                 width={50}
                 height={50}
                 className="rounded-full mr-4 object-contain hidden dark:block"
@@ -248,7 +248,7 @@ export default function ClientPortalSignIn({ branding, portalDomain, tenantSlug:
           ) : branding?.logoUrl ? (
             <img
               src={branding.logoUrl}
-              alt={branding.clientName || 'Client logo'}
+              alt={branding.clientName || t('auth.clientLogoAlt', 'Client logo')}
               width={50}
               height={50}
               className="rounded-full mr-4 object-contain"
@@ -256,7 +256,7 @@ export default function ClientPortalSignIn({ branding, portalDomain, tenantSlug:
           ) : (
             <Image
               src="/images/avatar-purple-background.png"
-              alt="Logo"
+              alt={t('auth.logoAlt', 'Logo')}
               width={50}
               height={50}
               className="rounded-full mr-4"
@@ -281,19 +281,19 @@ export default function ClientPortalSignIn({ branding, portalDomain, tenantSlug:
                 <>
                   <img
                     src={branding.logoUrl}
-                    alt={branding.clientName || 'Client logo'}
+                    alt={branding.clientName || t('auth.clientLogoAlt', 'Client logo')}
                     className="w-24 h-24 object-contain dark:hidden"
                   />
                   <img
                     src={branding.logoDarkUrl}
-                    alt={branding.clientName || 'Client logo'}
+                    alt={branding.clientName || t('auth.clientLogoAlt', 'Client logo')}
                     className="w-24 h-24 object-contain hidden dark:block"
                   />
                 </>
               ) : branding?.logoUrl ? (
                 <img
                   src={branding.logoUrl}
-                  alt={branding.clientName || 'Client logo'}
+                  alt={branding.clientName || t('auth.clientLogoAlt', 'Client logo')}
                   className="w-24 h-24 object-contain"
                 />
               ) : (

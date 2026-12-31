@@ -12,15 +12,13 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-const PUBLIC_TEAMS_UNAVAILABLE_MESSAGE = 'Microsoft Teams integration is only available in Pro.';
-
-async function renderUnavailableCard(message: string) {
+async function renderUnavailableCard() {
   const { t } = await getServerTranslation(undefined, 'common');
   return (
     <Card className="m-6 p-6 text-sm text-gray-700">
       <div className="space-y-2">
         <h1 className="text-lg font-semibold text-gray-900">{t('pages.errors.teamsSignInUnavailable')}</h1>
-        <p>{message}</p>
+        <p>{t('pages.errors.teamsProOnly', { defaultValue: 'Microsoft Teams integration is only available in Pro.' })}</p>
       </div>
     </Card>
   );
@@ -34,7 +32,7 @@ let eePagePromise: Promise<EePopupCompleteModule | null> | null = null;
 
 export default async function TeamsTabPopupCompletePage() {
   if (!isTeamsEnterpriseEdition()) {
-    return await renderUnavailableCard(PUBLIC_TEAMS_UNAVAILABLE_MESSAGE);
+    return await renderUnavailableCard();
   }
 
   if (!eePagePromise) {
@@ -48,7 +46,7 @@ export default async function TeamsTabPopupCompletePage() {
 
   const eePage = await eePagePromise;
   if (!eePage?.default) {
-    return await renderUnavailableCard(PUBLIC_TEAMS_UNAVAILABLE_MESSAGE);
+    return await renderUnavailableCard();
   }
 
   return eePage.default();

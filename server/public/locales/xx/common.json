@@ -16,7 +16,8 @@
     "textColor": "⟦Ŧḗẋŧ ƈȯŀȯř⟧",
     "preview": "⟦Ƥřḗṽīḗẇ⟧",
     "sampleTag": "⟦Şȧḿƥŀḗ ŧȧɠ⟧",
-    "resetToDefault": "⟦Řḗşḗŧ ŧȯ ḓḗƒȧŭŀŧ⟧"
+    "resetToDefault": "⟦Řḗşḗŧ ŧȯ ḓḗƒȧŭŀŧ⟧",
+    "textSample": "⟦Ȧȧ⟧"
   },
   "clientNameCell": {
     "noClient": "⟦Ƞȯ ƈŀīḗƞŧ⟧"
@@ -27,7 +28,11 @@
     "ariaSummary_other": "⟦{{emoji}} {{count}} řḗȧƈŧīȯƞş⟧",
     "ariaYouReacted": "⟦, ẏȯŭ řḗȧƈŧḗḓ⟧",
     "ariaSummary_few": "⟦{{emoji}} {{count}} řḗȧƈŧīȯƞş⟧",
-    "ariaSummary_many": "⟦{{emoji}} {{count}} řḗȧƈŧīȯƞş⟧"
+    "ariaSummary_many": "⟦{{emoji}} {{count}} řḗȧƈŧīȯƞş⟧",
+    "someone": "⟦Şȯḿḗȯƞḗ⟧",
+    "namesAndMore_one": "⟦{{names}} ȧƞḓ {{count}} ḿȯřḗ⟧",
+    "namesAndMore_other": "⟦{{names}} ȧƞḓ {{count}} ḿȯřḗ⟧",
+    "addReaction": "⟦Ȧḓḓ řḗȧƈŧīȯƞ⟧"
   },
   "credits": {
     "expiresInDaysOn_one": "⟦Ḗẋƥīřḗş īƞ {{count}} ḓȧẏ ȯƞ {{date}}⟧",
@@ -37,7 +42,20 @@
     "expiresInDaysOn_few": "⟦Ḗẋƥīřḗş īƞ {{count}} ḓȧẏş ȯƞ {{date}}⟧",
     "expiresInDaysOn_many": "⟦Ḗẋƥīřḗş īƞ {{count}} ḓȧẏş ȯƞ {{date}}⟧",
     "expiringForClient_few": "⟦{{count}} ƈřḗḓīŧş ƒȯř {{clientName}} ẇīŀŀ ḗẋƥīřḗ şȯȯƞ⟧",
-    "expiringForClient_many": "⟦{{count}} ƈřḗḓīŧş ƒȯř {{clientName}} ẇīŀŀ ḗẋƥīřḗ şȯȯƞ⟧"
+    "expiringForClient_many": "⟦{{count}} ƈřḗḓīŧş ƒȯř {{clientName}} ẇīŀŀ ḗẋƥīřḗ şȯȯƞ⟧",
+    "expiringSoon": "⟦Ḗẋƥīřīƞɠ şȯȯƞ⟧",
+    "expired": "⟦Ḗẋƥīřḗḓ⟧",
+    "noExpiration": "⟦Ƞȯ ḗẋƥīřȧŧīȯƞ⟧",
+    "noExpirationDate": "⟦Ŧħīş ƈřḗḓīŧ ħȧş ƞȯ ḗẋƥīřȧŧīȯƞ ḓȧŧḗ⟧",
+    "expiredOn": "⟦Ḗẋƥīřḗḓ ȯƞ {{date}}⟧",
+    "expiredOnUnknownDate": "⟦Ḗẋƥīřḗḓ ȯƞ ŭƞķƞȯẇƞ ḓȧŧḗ⟧",
+    "expiresOn": "⟦Ḗẋƥīřḗş ȯƞ {{date}}⟧",
+    "expiringTitle": "⟦Ƈřḗḓīŧş ḗẋƥīřīƞɠ şȯȯƞ⟧",
+    "totalAmount": "⟦Ŧȯŧȧŀ ȧḿȯŭƞŧ:⟧",
+    "earliestExpiration": "⟦Ḗȧřŀīḗşŧ ḗẋƥīřȧŧīȯƞ:⟧",
+    "expiringBetween_one": "⟦{{count}} ƈřḗḓīŧ ẇīŀŀ ḗẋƥīřḗ ƀḗŧẇḗḗƞ {{start}} ȧƞḓ {{end}}⟧",
+    "expiringBetween_other": "⟦{{count}} ƈřḗḓīŧş ẇīŀŀ ḗẋƥīřḗ ƀḗŧẇḗḗƞ {{start}} ȧƞḓ {{end}}⟧",
+    "viewCredits": "⟦Ṽīḗẇ ƈřḗḓīŧş⟧"
   },
   "staleAction": {
     "message": "⟦Ŧħīş ƥȧɠḗ īş ȯŭŧ ȯƒ ḓȧŧḗ. Řḗƒřḗşħ ŧȯ řḗşŧȯřḗ ŀīṽḗ ŭƥḓȧŧḗş ȧƞḓ ȧƈŧīȯƞş.⟧"
@@ -124,6 +142,7 @@
     "printOptions": "⟦Ƥřīƞŧ ȯƥŧīȯƞş⟧",
     "resetPrintOptions": "⟦Řḗşḗŧ ƥřīƞŧ ȯƥŧīȯƞş⟧",
     "share": "⟦Şħȧřḗ⟧",
+    "moreActions": "⟦Ḿȯřḗ ȧƈŧīȯƞş⟧",
     "done": "⟦Ḓȯƞḗ⟧",
     "continue": "⟦Ƈȯƞŧīƞŭḗ⟧",
     "printSelected": "⟦Ƥřīƞŧ şḗŀḗƈŧḗḓ ({{count}})⟧",
@@ -140,7 +159,8 @@
     "closeDialog": "⟦Ƈŀȯşḗ ḓīȧŀȯɠ⟧",
     "insertField": "⟦Īƞşḗřŧ ƒīḗŀḓ⟧",
     "clearSearch": "⟦Ƈŀḗȧř şḗȧřƈħ⟧",
-    "exportCsv": "⟦Ḗẋƥȯřŧ ƇŞṼ⟧"
+    "exportCsv": "⟦Ḗẋƥȯřŧ ƇŞṼ⟧",
+    "dismiss": "⟦Ḓīşḿīşş⟧"
   },
   "upgradePrompt": {
     "editionLabel": "⟦Ƥřȯ⟧",
@@ -154,12 +174,17 @@
     "noResults": "⟦Ƞȯ řḗşŭŀŧş ƒȯŭƞḓ⟧",
     "searchPlaceholder": "⟦Şḗȧřƈħ...⟧",
     "showingOfTotal": "⟦Şħȯẇīƞɠ {{shown}} ȯƒ {{total}} — ŧẏƥḗ ŧȯ ƞȧřřȯẇ⟧",
-    "selected": "⟦Şḗŀḗƈŧḗḓ⟧"
+    "selected": "⟦Şḗŀḗƈŧḗḓ⟧",
+    "selectedOption": "⟦Şḗŀḗƈŧḗḓ {{label}}⟧",
+    "useCustomValue": "⟦Ŭşḗ \"{{value}}\"⟧",
+    "attention_one": "⟦{{count}} ƒīḗŀḓ ƞḗḗḓş ȧŧŧḗƞŧīȯƞ⟧",
+    "attention_other": "⟦{{count}} ƒīḗŀḓş ƞḗḗḓ ȧŧŧḗƞŧīȯƞ⟧",
+    "helpFor": "⟦Ħḗŀƥ ƒȯř {{label}}⟧"
   },
   "pickers": {
-    "addNewClient": "⟦Ȧḓḓ ƞḗẇ ƈŀīḗƞŧ⟧",
+    "addNewClient": "⟦Ƞḗẇ ƈŀīḗƞŧ⟧",
     "clientsSelectedCount": "⟦{{count}} ƈŀīḗƞŧş⟧",
-    "addNewContact": "⟦Ȧḓḓ ƞḗẇ ƈȯƞŧȧƈŧ⟧",
+    "addNewContact": "⟦Ƞḗẇ ƈȯƞŧȧƈŧ⟧",
     "loadingUsers": "⟦Ŀȯȧḓīƞɠ ŭşḗřş...⟧",
     "errorLoadingUsers": "⟦Ḗřřȯř ŀȯȧḓīƞɠ ŭşḗřş⟧",
     "searchUsers": "⟦Şḗȧřƈħ ŭşḗřş...⟧",
@@ -185,12 +210,33 @@
     "boards": "⟦Ɓȯȧřḓş⟧",
     "inactiveSuffix": "⟦(Īƞȧƈŧīṽḗ)⟧",
     "searchClients": "⟦Şḗȧřƈħ ƈŀīḗƞŧş...⟧",
-    "noClientsFound": "⟦Ƞȯ ƈŀīḗƞŧş ƒȯŭƞḓ.⟧"
+    "noClientsFound": "⟦Ƞȯ ƈŀīḗƞŧş ƒȯŭƞḓ.⟧",
+    "hasActiveContract": "⟦Ħȧş ȧƈŧīṽḗ ƈȯƞŧřȧƈŧ⟧",
+    "selectClient": "⟦Şḗŀḗƈŧ ƈŀīḗƞŧ⟧",
+    "activeClients": "⟦Ȧƈŧīṽḗ ƈŀīḗƞŧş⟧",
+    "inactiveClients": "⟦Īƞȧƈŧīṽḗ ƈŀīḗƞŧş⟧",
+    "allClients": "⟦Ȧŀŀ ƈŀīḗƞŧş⟧",
+    "allClientTypes": "⟦Ȧŀŀ ŧẏƥḗş⟧",
+    "companies": "⟦Ƈȯḿƥȧƞīḗş⟧",
+    "individuals": "⟦Īƞḓīṽīḓŭȧŀş⟧",
+    "clientType": "⟦Ŧẏƥḗ⟧",
+    "selectContact": "⟦Şḗŀḗƈŧ ƈȯƞŧȧƈŧ⟧",
+    "none": "⟦Ƞȯƞḗ⟧",
+    "searchContacts": "⟦Şḗȧřƈħ ƈȯƞŧȧƈŧş...⟧",
+    "contacts": "⟦Ƈȯƞŧȧƈŧş⟧",
+    "noContactsFound": "⟦Ƞȯ ƈȯƞŧȧƈŧş ƒȯŭƞḓ⟧",
+    "selectUsers": "⟦Şḗŀḗƈŧ ŭşḗřş...⟧",
+    "teams": "⟦Ŧḗȧḿş⟧",
+    "team": "⟦Ŧḗȧḿ⟧",
+    "unknownLead": "⟦Ŭƞķƞȯẇƞ ŀḗȧḓ⟧",
+    "teamMembersAndLead_one": "⟦{{count}} ḿḗḿƀḗř · Ŀḗȧḓ: {{lead}}⟧",
+    "teamMembersAndLead_other": "⟦{{count}} ḿḗḿƀḗřş · Ŀḗȧḓ: {{lead}}⟧",
+    "clearAll": "⟦Ƈŀḗȧř ȧŀŀ⟧"
   },
   "serviceTypeSelect": {
     "placeholder": "⟦Şḗŀḗƈŧ şḗřṽīƈḗ ŧẏƥḗ...⟧",
     "newNamePlaceholder": "⟦Ƞḗẇ şḗřṽīƈḗ ŧẏƥḗ ƞȧḿḗ...⟧",
-    "addNew": "⟦Ȧḓḓ ƞḗẇ şḗřṽīƈḗ ŧẏƥḗ⟧",
+    "addNew": "⟦Ƞḗẇ şḗřṽīƈḗ ŧẏƥḗ⟧",
     "deleteTitle": "⟦Ḓḗŀḗŧḗ şḗřṽīƈḗ ŧẏƥḗ⟧",
     "deleteConfirm": "⟦Ȧřḗ ẏȯŭ şŭřḗ ẏȯŭ ẇȧƞŧ ŧȯ ḓḗŀḗŧḗ ŧħīş şḗřṽīƈḗ ŧẏƥḗ? Ŧħīş ƈȧƞƞȯŧ ƀḗ ŭƞḓȯƞḗ.⟧",
     "errors": {
@@ -358,7 +404,20 @@
       "rateLimited_one": "⟦Ŧȯȯ ḿȧƞẏ řḗşḗŧ řḗʠŭḗşŧş ƒȯř ŧħīş ȧḓḓřḗşş. Ƞȯŧħīƞɠ ẇȧş şḗƞŧ ŧħīş ŧīḿḗ. Ƥŀḗȧşḗ ẇȧīŧ {{count}} ḿīƞŭŧḗ ȧƞḓ ŧřẏ ȧɠȧīƞ.⟧",
       "rateLimited_other": "⟦Ŧȯȯ ḿȧƞẏ řḗşḗŧ řḗʠŭḗşŧş ƒȯř ŧħīş ȧḓḓřḗşş. Ƞȯŧħīƞɠ ẇȧş şḗƞŧ ŧħīş ŧīḿḗ. Ƥŀḗȧşḗ ẇȧīŧ {{count}} ḿīƞŭŧḗş ȧƞḓ ŧřẏ ȧɠȧīƞ.⟧",
       "whatsNext": "⟦Ẇħȧŧ'ş ƞḗẋŧ?⟧",
-      "didntReceive": "⟦Ḓīḓƞ'ŧ řḗƈḗīṽḗ ŧħḗ ḗḿȧīŀ?⟧"
+      "didntReceive": "⟦Ḓīḓƞ'ŧ řḗƈḗīṽḗ ŧħḗ ḗḿȧīŀ?⟧",
+      "logoAlt": "⟦Ƈŀīḗƞŧ ŀȯɠȯ⟧",
+      "title": "⟦Ƈħḗƈķ ẏȯŭř ḗḿȧīŀ⟧",
+      "subtitle": "⟦Ẇḗ'ṽḗ şḗƞŧ ẏȯŭ ȧ ƥȧşşẇȯřḓ řḗşḗŧ ŀīƞķ⟧",
+      "linkNote": "⟦Īƒ ȧƞ ȧƈƈȯŭƞŧ ḗẋīşŧş ẇīŧħ ŧħḗ ḗḿȧīŀ ȧḓḓřḗşş {{email}}, ẏȯŭ ẇīŀŀ řḗƈḗīṽḗ ȧ ƥȧşşẇȯřḓ řḗşḗŧ ŀīƞķ şħȯřŧŀẏ.⟧",
+      "stepInbox": "⟦Ƈħḗƈķ ẏȯŭř ḗḿȧīŀ īƞƀȯẋ⟧",
+      "stepLink": "⟦Ƈŀīƈķ ŧħḗ řḗşḗŧ ŀīƞķ īƞ ŧħḗ ḗḿȧīŀ⟧",
+      "stepPassword": "⟦Şḗŧ ẏȯŭř ƞḗẇ ƥȧşşẇȯřḓ⟧",
+      "hintSpam": "⟦Ƈħḗƈķ ẏȯŭř şƥȧḿ ȯř ĵŭƞķ ƒȯŀḓḗř⟧",
+      "hintAddress": "⟦Ḿȧķḗ şŭřḗ ẏȯŭ ḗƞŧḗřḗḓ ŧħḗ ƈȯřřḗƈŧ ḗḿȧīŀ⟧",
+      "hintExpiry": "⟦Ŧħḗ ŀīƞķ ḗẋƥīřḗş īƞ 1 ħȯŭř⟧",
+      "sending": "⟦Şḗƞḓīƞɠ...⟧",
+      "requestAnother": "⟦Řḗʠŭḗşŧ ȧƞȯŧħḗř ŀīƞķ⟧",
+      "backToSignIn": "⟦Ɓȧƈķ ŧȯ şīɠƞ īƞ⟧"
     },
     "sso": {
       "signInWithGoogle": "⟦Şīɠƞ īƞ ẇīŧħ Ɠȯȯɠŀḗ⟧",
@@ -386,6 +445,16 @@
         "tooCommon": "⟦Ƥȧşşẇȯřḓ īş ŧȯȯ ƈȯḿḿȯƞ. Ƥŀḗȧşḗ ƈħȯȯşḗ ȧ şŧřȯƞɠḗř ƥȧşşẇȯřḓ⟧",
         "sequentialCharacters": "⟦Ƥȧşşẇȯřḓ ƈȧƞƞȯŧ ƈȯƞŧȧīƞ şḗʠŭḗƞŧīȧŀ ƈħȧřȧƈŧḗřş⟧"
       }
+    },
+    "handoff": {
+      "missingToken": "⟦Ḿīşşīƞɠ ȯř īƞṽȧŀīḓ ŀȯɠīƞ ŧȯķḗƞ. Ƥŀḗȧşḗ ŧřẏ şīɠƞīƞɠ īƞ ȧɠȧīƞ.⟧",
+      "networkIssue": "⟦Ẇḗ ḗƞƈȯŭƞŧḗřḗḓ ȧ ƞḗŧẇȯřķ īşşŭḗ ẇħīŀḗ ƒīƞȧŀīẑīƞɠ ẏȯŭř ŀȯɠīƞ.⟧",
+      "sessionFailed": "⟦Ẇḗ ƈȯŭŀḓ ƞȯŧ ƈřḗȧŧḗ ȧ şḗşşīȯƞ ȯƞ ŧħīş ḓȯḿȧīƞ. Ƥŀḗȧşḗ ŧřẏ şīɠƞīƞɠ īƞ ȧɠȧīƞ.⟧",
+      "tokenExpired": "⟦Ŧħḗ ȯƞḗ-ŧīḿḗ ȧƈƈḗşş ŧȯķḗƞ īş ƞȯ ŀȯƞɠḗř ṽȧŀīḓ. Ƥŀḗȧşḗ řḗŧŭřƞ ŧȯ ŧħḗ şīɠƞ-īƞ ƥȧɠḗ ȧƞḓ ŧřẏ ȧɠȧīƞ.⟧",
+      "failedTitle": "⟦Ẇḗ ƈȯŭŀḓƞ’ŧ ƒīƞȧŀīẑḗ ẏȯŭř ŀȯɠīƞ⟧",
+      "redirectHint": "⟦Ẏȯŭ’ŀŀ ƀḗ řḗḓīřḗƈŧḗḓ ŧȯ ȯŭř şḗƈŭřḗ şīɠƞ-īƞ ƥȧɠḗ ŧȯ řḗşŧȧřŧ ŧħḗ ƥřȯƈḗşş.⟧",
+      "preparing": "⟦Ƥřḗƥȧřīƞɠ ẏȯŭř şḗƈŭřḗ şḗşşīȯƞ⟧",
+      "preparingHint": "⟦Ħȯŀḓ ŧīɠħŧ—ŧħīş ŭşŭȧŀŀẏ ŧȧķḗş ĵŭşŧ ȧ şḗƈȯƞḓ.⟧"
     }
   },
   "share": {
@@ -398,12 +467,18 @@
       "downloadFailed": "⟦Ḓȯẇƞŀȯȧḓ ƒȧīŀḗḓ⟧",
       "linkNotAvailable": "⟦Ŀīƞķ ƞȯŧ ȧṽȧīŀȧƀŀḗ⟧",
       "linkExpired": "⟦Ŧħīş şħȧřḗ ŀīƞķ ħȧş ḗẋƥīřḗḓ.⟧",
-      "downloadLimitReached": "⟦Ḓȯẇƞŀȯȧḓ ŀīḿīŧ ħȧş ƀḗḗƞ řḗȧƈħḗḓ.⟧"
+      "downloadLimitReached": "⟦Ḓȯẇƞŀȯȧḓ ŀīḿīŧ ħȧş ƀḗḗƞ řḗȧƈħḗḓ.⟧",
+      "linkRevoked": "⟦Ŧħīş şħȧřḗ ŀīƞķ ħȧş ƀḗḗƞ řḗṽȯķḗḓ.⟧",
+      "linkInvalid": "⟦Īƞṽȧŀīḓ şħȧřḗ ŀīƞķ⟧",
+      "fileNotFound": "⟦Ƒīŀḗ ƞȯŧ ƒȯŭƞḓ⟧"
     },
     "downloadStarted": "⟦Ḓȯẇƞŀȯȧḓ şŧȧřŧḗḓ şŭƈƈḗşşƒŭŀŀẏ!⟧",
     "enterPassword": "⟦Ḗƞŧḗř ƥȧşşẇȯřḓ⟧",
     "downloadsUsed": "⟦{{used}} ȯƒ {{max}} ḓȯẇƞŀȯȧḓş ŭşḗḓ⟧",
-    "expiresAt": "⟦Ḗẋƥīřḗş: {{date}}⟧"
+    "expiresAt": "⟦Ḗẋƥīřḗş: {{date}}⟧",
+    "loginRequired": "⟦Ŧħīş ƒīŀḗ řḗʠŭīřḗş ȧŭŧħḗƞŧīƈȧŧīȯƞ. Ƥŀḗȧşḗ şīɠƞ īƞ ŧȯ ḓȯẇƞŀȯȧḓ.⟧",
+    "downloading": "⟦Ḓȯẇƞŀȯȧḓīƞɠ...⟧",
+    "downloadFile": "⟦Ḓȯẇƞŀȯȧḓ ƒīŀḗ⟧"
   },
   "tickets": {
     "origin": {
@@ -763,6 +838,7 @@
     "videoUnsupported": "⟦Ṽīḓḗȯ ƒȯřḿȧŧ ({{mimeType}}) ƞȯŧ şŭƥƥȯřŧḗḓ ƒȯř ƀřȯẇşḗř ƥŀȧẏƀȧƈķ⟧",
     "videoTagUnsupported": "⟦Ẏȯŭř ƀřȯẇşḗř ḓȯḗş ƞȯŧ şŭƥƥȯřŧ ŧħḗ ṽīḓḗȯ ŧȧɠ.⟧",
     "unnamed": "⟦Ŭƞŧīŧŀḗḓ⟧",
+    "untitledDocument": "⟦Ŭƞŧīŧŀḗḓ ḓȯƈŭḿḗƞŧ⟧",
     "videoDownloadInfo": "⟦Ŧħḗ ṽīḓḗȯ ẇīŀŀ ƀḗ ḓȯẇƞŀȯȧḓḗḓ ȧƞḓ ƈȧƞ ƀḗ ƥŀȧẏḗḓ ẇīŧħ ẏȯŭř şẏşŧḗḿ'ş ḓḗƒȧŭŀŧ ṽīḓḗȯ ƥŀȧẏḗř⟧",
     "previewUnavailableNoId": "⟦Ƥřḗṽīḗẇ ƞȯŧ ȧṽȧīŀȧƀŀḗ (ƞȯ īḓḗƞŧīƒīḗř)⟧",
     "previewLoadFailed": "⟦Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ ƥřḗṽīḗẇ⟧",
@@ -789,7 +865,10 @@
       "bulkDeleteSuccess_few": "⟦{{count}} ḓȯƈŭḿḗƞŧş ḓḗŀḗŧḗḓ şŭƈƈḗşşƒŭŀŀẏ⟧",
       "bulkDeleteSuccess_many": "⟦{{count}} ḓȯƈŭḿḗƞŧş ḓḗŀḗŧḗḓ şŭƈƈḗşşƒŭŀŀẏ⟧",
       "moveDocumentsSuccess_few": "⟦{{count}} ḓȯƈŭḿḗƞŧş ḿȯṽḗḓ ŧȯ {{destination}}⟧",
-      "moveDocumentsSuccess_many": "⟦{{count}} ḓȯƈŭḿḗƞŧş ḿȯṽḗḓ ŧȯ {{destination}}⟧"
+      "moveDocumentsSuccess_many": "⟦{{count}} ḓȯƈŭḿḗƞŧş ḿȯṽḗḓ ŧȯ {{destination}}⟧",
+      "deleteValidationFailed": "⟦Ƒȧīŀḗḓ ŧȯ ṽȧŀīḓȧŧḗ ḓḗŀḗŧīȯƞ. Ƥŀḗȧşḗ ŧřẏ ȧɠȧīƞ.⟧",
+      "openFailed": "⟦Ƒȧīŀḗḓ ŧȯ ȯƥḗƞ ḓȯƈŭḿḗƞŧ⟧",
+      "visibilityToggleFailed": "⟦Ƒȧīŀḗḓ ŧȯ ŭƥḓȧŧḗ ṽīşīƀīŀīŧẏ⟧"
     },
     "empty": {
       "default": "⟦Ƞȯ ḓȯƈŭḿḗƞŧş ƒȯŭƞḓ⟧",
@@ -846,7 +925,8 @@
       "showAllFolders": "⟦Şħȯẇ ȧŀŀ ƒȯŀḓḗřş⟧",
       "showEntityFolders": "⟦Şħȯẇ ḗƞŧīŧẏ ƒȯŀḓḗřş⟧",
       "bulkMoveDescription_few": "⟦Şḗŀḗƈŧ ḓḗşŧīƞȧŧīȯƞ ƒȯŀḓḗř ƒȯř {{count}} ḓȯƈŭḿḗƞŧş⟧",
-      "bulkMoveDescription_many": "⟦Şḗŀḗƈŧ ḓḗşŧīƞȧŧīȯƞ ƒȯŀḓḗř ƒȯř {{count}} ḓȯƈŭḿḗƞŧş⟧"
+      "bulkMoveDescription_many": "⟦Şḗŀḗƈŧ ḓḗşŧīƞȧŧīȯƞ ƒȯŀḓḗř ƒȯř {{count}} ḓȯƈŭḿḗƞŧş⟧",
+      "createTitle": "⟦Ƈřḗȧŧḗ ƞḗẇ ƒȯŀḓḗř⟧"
     },
     "filters": {
       "searchLabel": "⟦Şḗȧřƈħ ḓȯƈŭḿḗƞŧş⟧",
@@ -905,8 +985,11 @@
       },
       "clientVisibilityLabel": "⟦Ƈŀīḗƞŧ ṽīşīƀīŀīŧẏ⟧",
       "entityOptions": {
-        "all": "⟦Ȧŀŀ ḗƞŧīŧīḗş⟧"
-      }
+        "all": "⟦Ȧŀŀ ḗƞŧīŧīḗş⟧",
+        "allTypes": "⟦Ȧŀŀ ḗƞŧīŧẏ ŧẏƥḗş⟧"
+      },
+      "show": "⟦Şħȯẇ ƒīŀŧḗřş⟧",
+      "collapse": "⟦Ƈȯŀŀȧƥşḗ ƒīŀŧḗřş⟧"
     },
     "selector": {
       "title": "⟦Şḗŀḗƈŧ ḓȯƈŭḿḗƞŧş⟧",
@@ -1016,6 +1099,27 @@
     "downloadAsPdf": "⟦Ḓȯẇƞŀȯȧḓ ȧş ƤḒƑ⟧",
     "downloadAsMarkdown": "⟦Ḓȯẇƞŀȯȧḓ ȧş Ḿȧřķḓȯẇƞ⟧",
     "move": "⟦Ḿȯṽḗ⟧",
+    "entityTypes": {
+      "ticket": "⟦Ŧīƈķḗŧ⟧",
+      "projectTask": "⟦Ƥřȯĵḗƈŧ ŧȧşķ⟧",
+      "client": "⟦Ƈŀīḗƞŧ⟧",
+      "contact": "⟦Ƈȯƞŧȧƈŧ⟧",
+      "asset": "⟦Ȧşşḗŧ⟧",
+      "contract": "⟦Ƈȯƞŧřȧƈŧ⟧",
+      "product": "⟦Ƥřȯḓŭƈŧ⟧",
+      "quote": "⟦Ɋŭȯŧḗ⟧",
+      "opportunity": "⟦Ȯƥƥȯřŧŭƞīŧẏ⟧",
+      "invoice": "⟦Īƞṽȯīƈḗ⟧",
+      "salesOrder": "⟦Şȧŀḗş ȯřḓḗř⟧",
+      "document": "⟦Ḓȯƈŭḿḗƞŧ⟧",
+      "user": "⟦Ŭşḗř⟧",
+      "tenant": "⟦Ŧḗƞȧƞŧ⟧",
+      "team": "⟦Ŧḗȧḿ⟧",
+      "interaction": "⟦Īƞŧḗřȧƈŧīȯƞ⟧",
+      "project": "⟦Ƥřȯĵḗƈŧ⟧",
+      "scheduleEntry": "⟦Şƈħḗḓŭŀḗ ḗƞŧřẏ⟧",
+      "kbArticle": "⟦Ķƞȯẇŀḗḓɠḗ ƀȧşḗ ȧřŧīƈŀḗ⟧"
+    },
     "associatedEntityPicker": {
       "allEntities": "⟦Ȧŀŀ ḗƞŧīŧīḗş⟧",
       "loadingClients": "⟦Ŀȯȧḓīƞɠ ƈŀīḗƞŧş...⟧",
@@ -1027,7 +1131,18 @@
       "entityLabel": "⟦{{entityType}}⟧",
       "entityPlaceholder": "⟦Şḗŀḗƈŧ {{entityType}}⟧",
       "entitySearchPlaceholder": "⟦Şḗȧřƈħ {{entityType}}...⟧",
-      "noEntities": "⟦Ƞȯ {{entityType}} ƒȯŭƞḓ⟧"
+      "noEntities": "⟦Ƞȯ {{entityType}} ƒȯŭƞḓ⟧",
+      "entityNouns": {
+        "client": "⟦ƈŀīḗƞŧ⟧",
+        "contact": "⟦ƈȯƞŧȧƈŧ⟧",
+        "ticket": "⟦ŧīƈķḗŧ⟧",
+        "asset": "⟦ȧşşḗŧ⟧",
+        "projectTask": "⟦ƥřȯĵḗƈŧ ŧȧşķ⟧",
+        "contract": "⟦ƈȯƞŧřȧƈŧ⟧",
+        "quote": "⟦ʠŭȯŧḗ⟧",
+        "opportunity": "⟦ȯƥƥȯřŧŭƞīŧẏ⟧",
+        "product": "⟦ƥřȯḓŭƈŧ⟧"
+      }
     },
     "huduTab": {
       "documentsTabLabel": "⟦Ḓȯƈŭḿḗƞŧş⟧",
@@ -1058,7 +1173,20 @@
       "deleteMessage": "⟦Ȧřḗ ẏȯŭ şŭřḗ ẏȯŭ ẇȧƞŧ ŧȯ ḓḗŀḗŧḗ \"{{name}}\"? Ŧħīş ȧƈŧīȯƞ ƈȧƞƞȯŧ ƀḗ ŭƞḓȯƞḗ. Ɋŭȯŧḗş ŧħȧŧ ȧŀřḗȧḓẏ ŭşḗ ŧħīş ƥīƈŧŭřḗ ķḗḗƥ şħȯẇīƞɠ īŧ.⟧",
       "use": "⟦Ŭşḗ ȧş ƥřȯḓŭƈŧ īḿȧɠḗ⟧",
       "setFailed": "⟦Ƒȧīŀḗḓ ŧȯ şḗŧ ŧħḗ ƥřȯḓŭƈŧ īḿȧɠḗ⟧"
-    }
+    },
+    "page": {
+      "noCurrentUser": "⟦Ƞȯ ƈŭřřḗƞŧ ŭşḗř ƒȯŭƞḓ⟧",
+      "initializeFailed": "⟦Ƒȧīŀḗḓ ŧȯ īƞīŧīȧŀīẑḗ⟧",
+      "defaultFolders": "⟦Ḓḗƒȧŭŀŧ ƒȯŀḓḗřş⟧",
+      "configureDefaultFolders": "⟦Ƈȯƞƒīɠŭřḗ ḓḗƒȧŭŀŧ ƒȯŀḓḗřş⟧"
+    },
+    "card": {
+      "userWithId": "⟦Ŭşḗř {{id}}...⟧",
+      "unknownUser": "⟦Ŭƞķƞȯẇƞ ŭşḗř⟧",
+      "type": "⟦Ŧẏƥḗ: {{type}}⟧",
+      "size": "⟦Şīẑḗ: {{size}} ĶƁ⟧"
+    },
+    "offlineManualSave": "⟦Ȯƒƒŀīƞḗ — ḿȧƞŭȧŀ şȧṽḗ ḿȯḓḗ⟧"
   },
   "surveys": {
     "common": {
@@ -1501,7 +1629,17 @@
       "messages": "⟦Ḿḗşşȧɠḗş⟧",
       "projects": "⟦Ƥřȯĵḗƈŧş⟧",
       "system": "⟦Şẏşŧḗḿ⟧",
-      "appointments": "⟦Ȧƥƥȯīƞŧḿḗƞŧş⟧"
+      "appointments": "⟦Ȧƥƥȯīƞŧḿḗƞŧş⟧",
+      "assets": "⟦Ȧşşḗŧş⟧",
+      "inventory": "⟦Īƞṽḗƞŧȯřẏ⟧",
+      "opportunities": "⟦Ȯƥƥȯřŧŭƞīŧīḗş⟧",
+      "quotes": "⟦Ɋŭȯŧḗş⟧",
+      "sla": "⟦ŞĿȦ⟧",
+      "schedule": "⟦Şƈħḗḓŭŀḗ⟧",
+      "workflow": "⟦Ẇȯřķƒŀȯẇ⟧",
+      "co-managed": "⟦Ƈȯ-ḿȧƞȧɠḗḓ⟧",
+      "prepaid-alerts": "⟦Ƥřḗƥȧīḓ ȧŀḗřŧş⟧",
+      "rmm-alerts": "⟦ŘḾḾ ȧŀḗřŧş⟧"
     },
     "theme": {
       "light": "⟦Ŀīɠħŧ⟧",
@@ -1561,7 +1699,11 @@
       "unknownError": "⟦Ŭƞķƞȯẇƞ ḗřřȯř ȯƈƈŭřřḗḓ⟧",
       "templateNotFoundDetail": "⟦Ŧħḗ ŧḗḿƥŀȧŧḗ ẏȯŭ'řḗ ŀȯȯķīƞɠ ƒȯř ḓȯḗşƞ'ŧ ḗẋīşŧ ȯř ħȧş ƀḗḗƞ ḓḗŀḗŧḗḓ.⟧",
       "teamLeadAccessDetail": "⟦Ŧȯ ȧƥƥřȯṽḗ ŧīḿḗ şħḗḗŧş ƒȯř ẏȯŭř ŧḗȧḿ ḿḗḿƀḗřş, ẏȯŭ ƞḗḗḓ ŧȯ ƀḗ ȧ ŧḗȧḿ ŀḗȧḓ.⟧",
-      "teamsTabEnableHint": "⟦Ȧşķ ȧ ƤŞȦ ȧḓḿīƞīşŧřȧŧȯř ŧȯ ḗƞȧƀŀḗ ŧħḗ Ŧḗȧḿş īƞŧḗɠřȧŧīȯƞ ƒȯř ŧħīş ŧḗƞȧƞŧ ƀḗƒȯřḗ řḗȯƥḗƞīƞɠ ŧħḗ ŧȧƀ.⟧"
+      "teamsTabEnableHint": "⟦Ȧşķ ȧ ƤŞȦ ȧḓḿīƞīşŧřȧŧȯř ŧȯ ḗƞȧƀŀḗ ŧħḗ Ŧḗȧḿş īƞŧḗɠřȧŧīȯƞ ƒȯř ŧħīş ŧḗƞȧƞŧ ƀḗƒȯřḗ řḗȯƥḗƞīƞɠ ŧħḗ ŧȧƀ.⟧",
+      "ssoSettingsLoadFailed": "⟦Ȧƞ ŭƞḗẋƥḗƈŧḗḓ ḗřřȯř ȯƈƈŭřřḗḓ ẇħīŀḗ ŀȯȧḓīƞɠ ŞŞȮ şḗŧŧīƞɠş⟧",
+      "ssoAccountsLoadFailed": "⟦Ŭƞȧƀŀḗ ŧȯ ŀȯȧḓ ẏȯŭř ŀīƞķḗḓ ŞŞȮ ȧƈƈȯŭƞŧş. Ƥŀḗȧşḗ ŧřẏ ȧɠȧīƞ.⟧",
+      "teamsProOnly": "⟦Ḿīƈřȯşȯƒŧ Ŧḗȧḿş īƞŧḗɠřȧŧīȯƞ īş ȯƞŀẏ ȧṽȧīŀȧƀŀḗ īƞ Ƥřȯ.⟧",
+      "withMessage": "⟦Ḗřřȯř: {{message}}⟧"
     },
     "actions": {
       "tryAgain": "⟦Ŧřẏ ȧɠȧīƞ⟧",
@@ -1580,12 +1722,13 @@
       "editAsset": "⟦Ḗḓīŧ ȧşşḗŧ⟧",
       "slaSettings": "⟦ŞĿȦ şḗŧŧīƞɠş⟧",
       "documentEditor": "⟦Ḓȯƈŭḿḗƞŧ ḗḓīŧȯř⟧",
-      "accountManagement": "⟦Ȧƈƈȯŭƞŧ ḿȧƞȧɠḗḿḗƞŧ⟧"
+      "accountManagement": "⟦Ȧƈƈȯŭƞŧ ḿȧƞȧɠḗḿḗƞŧ⟧",
+      "activityFeedFor": "⟦Ȧƈŧīṽīŧẏ ƒḗḗḓ ƒȯř {{name}}⟧"
     },
     "teamsTab": {
       "signedInAs": "⟦Şīɠƞḗḓ īƞ ȧş {{name}}⟧",
       "openInFullPsa": "⟦Ȯƥḗƞ īƞ ƒŭŀŀ ƤŞȦ⟧",
-      "iframeTitle": "⟦{{destination}} īƞ ȦŀɠȧƤŞȦ⟧",
+      "iframeTitle": "⟦{{destination}} īƞ {{appName}}⟧",
       "fullPsaHint": "⟦Ŭşḗ \"Ȯƥḗƞ īƞ ƒŭŀŀ ƤŞȦ\" ƒȯř řīƈħḗř ƈȯƞŧḗẋŧ ŧħȧƞ ȧ Ŧḗȧḿş ƈȧřḓ ƈȧƞ şħȯẇ.⟧",
       "fallback": {
         "label": "⟦Řḗʠŭḗşŧḗḓ řḗƈȯřḓ ŭƞȧṽȧīŀȧƀŀḗ:⟧",
@@ -1649,10 +1792,18 @@
       "finished": "⟦Şḗŧŭƥ ƒīƞīşħḗḓ. Ẏȯŭ ƈȧƞ ƈŀȯşḗ ŧħīş ẇīƞḓȯẇ.⟧",
       "notFinished": "⟦Şḗŧŭƥ ḓīḓ ƞȯŧ ƒīƞīşħ. Řḗŧŭřƞ ŧȯ ȦŀɠȧƤŞȦ ŧȯ řḗṽīḗẇ ŧħḗ ḗřřȯř.⟧",
       "returnLink": "⟦Řḗŧŭřƞ ŧȯ ȦŀɠȧƤŞȦ⟧"
+    },
+    "descriptions": {
+      "accountManagement": "⟦Ḿȧƞȧɠḗ ẏȯŭř ƥŀȧƞ, ŀīƈḗƞşḗş, ȧḓḓ-ȯƞş ȧƞḓ ƥȧẏḿḗƞŧ ḓḗŧȧīŀş.⟧"
     }
   },
   "feedback": {
-    "providePlaceholder": "⟦Ƥŀḗȧşḗ ƥřȯṽīḓḗ ƒḗḗḓƀȧƈķ⟧"
+    "providePlaceholder": "⟦Ƥŀḗȧşḗ ƥřȯṽīḓḗ ƒḗḗḓƀȧƈķ⟧",
+    "sent": "⟦Ŧħȧƞķ ẏȯŭ ƒȯř ẏȯŭř ƒḗḗḓƀȧƈķ. Ẏȯŭř ḿḗşşȧɠḗ ħȧş ƀḗḗƞ şḗƞŧ.⟧",
+    "sendFailed": "⟦Ḗřřȯř şḗƞḓīƞɠ ƒḗḗḓƀȧƈķ. Ƥŀḗȧşḗ ŧřẏ ȧɠȧīƞ.⟧",
+    "thumbUp": "⟦Ŧħŭḿƀ ŭƥ⟧",
+    "thumbDown": "⟦Ŧħŭḿƀ ḓȯẇƞ⟧",
+    "send": "⟦Şḗƞḓ⟧"
   },
   "presence": {
     "noOneElseEditing": "⟦Ƞȯ ȯƞḗ ḗŀşḗ īş ḗḓīŧīƞɠ⟧",
@@ -1661,7 +1812,8 @@
       "remoteValue": "⟦Řḗḿȯŧḗ ṽȧŀŭḗ:⟧",
       "keepYours": "⟦Ķḗḗƥ ẏȯŭřş⟧",
       "takeTheirs": "⟦Ŧȧķḗ ŧħḗīřş⟧"
-    }
+    },
+    "unnamedUser": "⟦Ŭşḗř⟧"
   },
   "labels": {
     "printColumns": "⟦Ƥřīƞŧ ƈȯŀŭḿƞş⟧",
@@ -1778,7 +1930,8 @@
       "range_few": "⟦{{first}}–{{last}} ȯƒ {{count}} īŧḗḿş⟧",
       "range_many": "⟦{{first}}–{{last}} ȯƒ {{count}} īŧḗḿş⟧",
       "perPage": "⟦{{count}} ƥḗř ƥȧɠḗ⟧"
-    }
+    },
+    "resizeColumn": "⟦Řḗşīẑḗ {{column}} ƈȯŀŭḿƞ⟧"
   },
   "richTextEditorSkeleton": {
     "loading": "⟦Ŀȯȧḓīƞɠ ḗḓīŧȯř…⟧"
@@ -1855,8 +2008,7 @@
     "skip": "⟦Şķīƥ ŧħīş īŧḗḿ⟧",
     "rename": "⟦Īḿƥȯřŧ ẇīŧħ ȧ ḓīƒƒḗřḗƞŧ ƞȧḿḗ⟧",
     "newNamePlaceholder": "⟦Ḗƞŧḗř ƞḗẇ ƞȧḿḗ⟧",
-    "reorder": "⟦Īḿƥȯřŧ ẇīŧħ ȧ ḓīƒƒḗřḗƞŧ ȯřḓḗř⟧",
-    "newOrderPlaceholder": "⟦Ḗƞŧḗř ƞḗẇ ȯřḓḗř⟧"
+    "reorder": "⟦Īḿƥȯřŧ ẇīŧħ ȧ ḓīƒƒḗřḗƞŧ ȯřḓḗř⟧"
   },
   "tags": {
     "editTitle": "⟦Ḗḓīŧ ŧȧɠ⟧",
@@ -1922,12 +2074,15 @@
     },
     "actions": {
       "removeTag": "⟦Řḗḿȯṽḗ ŧȧɠ {{tag}}⟧",
+      "addTag": "⟦Ȧḓḓ ŧȧɠ⟧",
       "saving": "⟦...⟧"
     },
     "errors": {
       "providerRequired": "⟦ŭşḗŦȧɠş ḿŭşŧ ƀḗ ŭşḗḓ ẇīŧħīƞ ȧ ŦȧɠƤřȯṽīḓḗř⟧"
     },
-    "empty": "⟦Ƞȯ ŧȧɠş ƒȯŭƞḓ⟧"
+    "empty": "⟦Ƞȯ ŧȧɠş ƒȯŭƞḓ⟧",
+    "moreCount_one": "⟦+{{count}} ḿȯřḗ⟧",
+    "moreCount_other": "⟦+{{count}} ḿȯřḗ⟧"
   },
   "statusDialog": {
     "nameRequired": "⟦Şŧȧŧŭş ƞȧḿḗ īş řḗʠŭīřḗḓ⟧",
@@ -1980,7 +2135,8 @@
       "noUsername": "⟦ƞȯ ŭşḗřƞȧḿḗ⟧",
       "userTitle": "⟦{{displayName}} ({{username}})⟧",
       "fallback": "⟦ḿḗƞŧīȯƞ⟧"
-    }
+    },
+    "placeholder": "⟦Şŧȧřŧ ŧẏƥīƞɠ...⟧"
   },
   "emailPreferences": {
     "loading": "⟦Ŀȯȧḓīƞɠ ḗḿȧīŀ ƥřḗƒḗřḗƞƈḗş…⟧",
@@ -1993,9 +2149,36 @@
     "mixed": "⟦Ƥȧřŧīȧŀŀẏ ḗƞȧƀŀḗḓ⟧",
     "empty": "⟦Ƞȯ ḗḿȧīŀ ƞȯŧīƒīƈȧŧīȯƞ ƈȧŧḗɠȯřīḗş ȧṽȧīŀȧƀŀḗ.⟧"
   },
+  "listToolbar": {
+    "filters": "⟦Ƒīŀŧḗřş⟧",
+    "removeFilter": "⟦Řḗḿȯṽḗ ƒīŀŧḗř: {{label}}⟧"
+  },
   "listViews": {
+    "columns": {
+      "title": "⟦Ƈȯŀŭḿƞş⟧",
+      "hidden": "⟦Ħīḓḓḗƞ⟧",
+      "someHidden": "⟦Şȯḿḗ ƈȯŀŭḿƞş ȧřḗ ħīḓḓḗƞ⟧",
+      "alwaysShown": "⟦Ȧŀẇȧẏş şħȯẇƞ⟧",
+      "move": "⟦Ḿȯṽḗ {{column}}: ḓřȧɠ, ȯř ŭşḗ ŧħḗ ŭƥ ȧƞḓ ḓȯẇƞ ȧřřȯẇ ķḗẏş⟧",
+      "moved": "⟦{{column}}, ƥȯşīŧīȯƞ {{position}} ȯƒ {{total}}⟧"
+    },
+    "density": "⟦Ḓḗƞşīŧẏ⟧",
+    "display": {
+      "title": "⟦Ḓīşƥŀȧẏ⟧"
+    },
     "defaultView": "⟦Ḓḗƒȧŭŀŧ ṽīḗẇ⟧",
-    "unsavedChanges": "⟦Ŧħīş ṽīḗẇ ħȧş ŭƞşȧṽḗḓ ƈħȧƞɠḗş⟧",
+    "view": "⟦Ṽīḗẇ⟧",
+    "changed": {
+      "view": "⟦Ƈħȧƞɠḗḓ şīƞƈḗ ŧħīş ṽīḗẇ ẇȧş şȧṽḗḓ⟧",
+      "default": "⟦Ƈħȧƞɠḗḓ ƒřȯḿ ŧħḗ ḓḗƒȧŭŀŧ ṽīḗẇ⟧"
+    },
+    "defaults": {
+      "board": "⟦Ŧħīş ƀȯȧřḓ'ş ḓḗƒȧŭŀŧ⟧",
+      "everyone": "⟦Ḓḗƒȧŭŀŧ ƒȯř ḗṽḗřẏȯƞḗ⟧",
+      "saveBoard": "⟦Şȧṽḗ ȧş ŧħīş ƀȯȧřḓ'ş ḓḗƒȧŭŀŧ⟧",
+      "saveEveryone": "⟦Şȧṽḗ ȧş ŧħḗ ḓḗƒȧŭŀŧ ƒȯř ḗṽḗřẏȯƞḗ⟧",
+      "resetBoard": "⟦Řḗşḗŧ ŧħīş ƀȯȧřḓ ŧȯ ŧħḗ ḓḗƒȧŭŀŧ ƒȯř ḗṽḗřẏȯƞḗ⟧"
+    },
     "searchPlaceholder": "⟦Şḗȧřƈħ ṽīḗẇş⟧",
     "noMatches": "⟦Ƞȯ ḿȧŧƈħīƞɠ ṽīḗẇş⟧",
     "sections": {
@@ -2005,7 +2188,7 @@
       "sharedEmpty": "⟦Ƞȯ şħȧřḗḓ ṽīḗẇş ẏḗŧ⟧"
     },
     "labels": {
-      "myDefault": "⟦Ḿẏ ḓḗƒȧŭŀŧ⟧",
+      "startView": "⟦Ḿẏ şŧȧřŧ ṽīḗẇ⟧",
       "sharedByYou": "⟦Şħȧřḗḓ ƀẏ ẏȯŭ⟧"
     },
     "visibility": {
@@ -2015,8 +2198,8 @@
     "actions": {
       "delete": "⟦Ḓḗŀḗŧḗ⟧",
       "manage": "⟦Ḿȧƞȧɠḗ⟧",
-      "setDefault": "⟦Şḗŧ ȧş ḿẏ ḓḗƒȧŭŀŧ⟧",
-      "clearDefault": "⟦Ƈŀḗȧř ḿẏ ḓḗƒȧŭŀŧ⟧",
+      "setStartView": "⟦Şḗŧ ȧş ḿẏ şŧȧřŧ ṽīḗẇ⟧",
+      "clearStartView": "⟦Şŧȯƥ ŭşīƞɠ ȧş ḿẏ şŧȧřŧ ṽīḗẇ⟧",
       "copyLink": "⟦Ƈȯƥẏ ŀīƞķ⟧",
       "saveChangesTo": "⟦Şȧṽḗ ƈħȧƞɠḗş ŧȯ \"{{name}}\"⟧",
       "saveAsNew": "⟦Şȧṽḗ ȧş ƞḗẇ ṽīḗẇ…⟧",
@@ -2051,8 +2234,8 @@
       "saved": "⟦Şȧṽḗḓ \"{{name}}\"⟧",
       "updated": "⟦Ŭƥḓȧŧḗḓ \"{{name}}\"⟧",
       "deleted": "⟦Ṽīḗẇ ḓḗŀḗŧḗḓ⟧",
-      "defaultSet": "⟦Ḓḗƒȧŭŀŧ ṽīḗẇ şḗŧ⟧",
-      "defaultCleared": "⟦Ḓḗƒȧŭŀŧ ṽīḗẇ ƈŀḗȧřḗḓ⟧",
+      "startViewSet": "⟦Şŧȧřŧ ṽīḗẇ şḗŧ⟧",
+      "startViewCleared": "⟦Şŧȧřŧ ṽīḗẇ ƈŀḗȧřḗḓ⟧",
       "linkCopied": "⟦Ŀīƞķ ƈȯƥīḗḓ⟧",
       "droppedReferences": "⟦Şȯḿḗ īŧḗḿş īƞ \"{{name}}\" ƞȯ ŀȯƞɠḗř ḗẋīşŧ ȧƞḓ ẇḗřḗ şķīƥƥḗḓ: {{fields}}⟧"
     },
@@ -2068,7 +2251,7 @@
       "cannotReadList": "⟦Ẏȯŭ ḓȯ ƞȯŧ ħȧṽḗ ƥḗřḿīşşīȯƞ ŧȯ ṽīḗẇ ŧħīş ŀīşŧ.⟧",
       "saveFailed": "⟦Ŧħḗ ṽīḗẇ ƈȯŭŀḓ ƞȯŧ ƀḗ şȧṽḗḓ.⟧",
       "deleteFailed": "⟦Ŧħḗ ṽīḗẇ ƈȯŭŀḓ ƞȯŧ ƀḗ ḓḗŀḗŧḗḓ.⟧",
-      "defaultFailed": "⟦Ẏȯŭř ḓḗƒȧŭŀŧ ṽīḗẇ ƈȯŭŀḓ ƞȯŧ ƀḗ ƈħȧƞɠḗḓ.⟧",
+      "startViewFailed": "⟦Ẏȯŭř şŧȧřŧ ṽīḗẇ ƈȯŭŀḓ ƞȯŧ ƀḗ ƈħȧƞɠḗḓ.⟧",
       "copyFailed": "⟦Ŧħḗ ŀīƞķ ƈȯŭŀḓ ƞȯŧ ƀḗ ƈȯƥīḗḓ.⟧"
     },
     "searchNotSavedNote": "⟦Ṽīḗẇş ḓȯ ƞȯŧ ķḗḗƥ ẏȯŭř şḗȧřƈħ ŧḗẋŧ.⟧"
@@ -2424,8 +2607,42 @@
       "message": "⟦Ḿḗşşȧɠḗ⟧"
     }
   },
+  "csvFile": {
+    "format": {
+      "encoding": "⟦Ŧḗẋŧ ḗƞƈȯḓīƞɠ⟧",
+      "delimiter": "⟦Ƈȯŀŭḿƞ şḗƥȧřȧŧȯř⟧",
+      "decimalMark": "⟦Ḓḗƈīḿȧŀ ḿȧřķ⟧",
+      "comma": "⟦Ƈȯḿḿȧ (,)⟧",
+      "semicolon": "⟦Şḗḿīƈȯŀȯƞ (;)⟧",
+      "tab": "⟦Ŧȧƀ⟧",
+      "pipe": "⟦Ṽḗřŧīƈȧŀ ƀȧř (|)⟧",
+      "decimalPoint": "⟦Ƥȯīƞŧ (12.50)⟧",
+      "decimalComma": "⟦Ƈȯḿḿȧ (12,50)⟧",
+      "detected": "⟦{{name}} – ḓḗŧḗƈŧḗḓ⟧",
+      "help": "⟦Ƈħȧƞɠḗ ŧħḗşḗ īƒ ŀḗŧŧḗřş ŀȯȯķ ẇřȯƞɠ ȯř ŧħḗ ƈȯŀŭḿƞş ḓȯ ƞȯŧ ḿȧŧƈħ.⟧",
+      "sample": "⟦Ḗẋȧḿƥŀḗ řȯẇ:⟧"
+    },
+    "unevenRows": {
+      "heading": "⟦Řȯẇş ẇīŧħ ŧħḗ ẇřȯƞɠ ƞŭḿƀḗř ȯƒ ƈȯŀŭḿƞş, ẇħīƈħ ẇīŀŀ ƀḗ ŀḗƒŧ ȯŭŧ: {{rows}}⟧",
+      "none": "⟦Ƞȯ řȯẇ ħȧş ȧş ḿȧƞẏ ƈȯŀŭḿƞş ȧş ŧħḗ ħḗȧḓḗř řȯẇ, şȯ ƞȯŧħīƞɠ ƈȧƞ ƀḗ īḿƥȯřŧḗḓ. Ƈħḗƈķ ŧħḗ ƈȯŀŭḿƞ şḗƥȧřȧŧȯř, ȯř ƈȯřřḗƈŧ ŧħḗ ƒīŀḗ.⟧",
+      "more": "⟦…ȧƞḓ {{rows}} ḿȯřḗ⟧"
+    },
+    "values": {
+      "ambiguousNumber": "⟦{{column}}: \"{{value}}\" ƈȧƞ ḿḗȧƞ ȧ ḓḗƈīḿȧŀ ƞŭḿƀḗř ȯř ŧħȯŭşȧƞḓş, şȯ īŧ īş ƞȯŧ īḿƥȯřŧḗḓ. Ƈħȧƞɠḗ ŧħḗ ḓḗƈīḿȧŀ ḿȧřķ, ȯř ƈȯřřḗƈŧ ŧħḗ ƒīŀḗ.⟧",
+      "unusableAmount": "⟦{{column}}: \"{{value}}\" īş ƞȯŧ ȧƞ ȧḿȯŭƞŧ ŧħȧŧ ƈȧƞ ƀḗ ŭşḗḓ, şȯ īŧ īş ƞȯŧ īḿƥȯřŧḗḓ. Ƈħḗƈķ ŧħḗ ḓḗƈīḿȧŀ ḿȧřķ, ȯř ƈȯřřḗƈŧ ŧħḗ ƒīŀḗ.⟧",
+      "ambiguousDate": "⟦{{column}}: \"{{value}}\" ḓȯḗş ƞȯŧ şȧẏ ẇħīƈħ ƞŭḿƀḗř īş ŧħḗ ḓȧẏ ȧƞḓ ẇħīƈħ ŧħḗ ḿȯƞŧħ, şȯ īŧ īş ƞȯŧ īḿƥȯřŧḗḓ. Ẇřīŧḗ īŧ ȧş 2026-12-24 ȯř 24.12.2026.⟧"
+    },
+    "errors": {
+      "empty": "⟦Ŧħīş ƒīŀḗ īş ḗḿƥŧẏ ȯř ħȧş ƞȯ řȯẇş ƀḗŀȯẇ īŧş ħḗȧḓḗř řȯẇ.⟧",
+      "noHeader": "⟦Ŧħīş ƒīŀḗ ħȧş ƞȯ ħḗȧḓḗř řȯẇ. Ŧħḗ ƒīřşŧ řȯẇ ḿŭşŧ ħȯŀḓ ŧħḗ ƈȯŀŭḿƞ ƞȧḿḗş.⟧",
+      "columnCount": "⟦Řȯẇ {{row}} ħȧş ŧħḗ ẇřȯƞɠ ƞŭḿƀḗř ȯƒ ƈȯŀŭḿƞş: {{found}} īƞşŧḗȧḓ ȯƒ {{expected}}.⟧",
+      "unclosedQuote": "⟦Ȧ ʠŭȯŧȧŧīȯƞ ḿȧřķ īƞ řȯẇ {{row}} īş ƞȯŧ ƈŀȯşḗḓ ƈȯřřḗƈŧŀẏ.⟧",
+      "encoding": "⟦Ŧħḗ ŧḗẋŧ ḗƞƈȯḓīƞɠ ȯƒ ŧħīş ƒīŀḗ ƈȯŭŀḓ ƞȯŧ ƀḗ řḗȧḓ. Şȧṽḗ īŧ ȧş \"ƇŞṼ ŬŦƑ-8\" ȧƞḓ ŧřẏ ȧɠȧīƞ.⟧"
+    }
+  },
   "backTo": {
     "previous": "⟦Ɓȧƈķ⟧",
+    "ticket": "⟦Ɓȧƈķ ŧȯ ŧīƈķḗŧ⟧",
     "tickets": "⟦Ɓȧƈķ ŧȯ ŧīƈķḗŧş⟧",
     "cannedResponses": "⟦Ɓȧƈķ ŧȯ ƈȧƞƞḗḓ řḗşƥȯƞşḗş⟧",
     "ticketTemplates": "⟦Ɓȧƈķ ŧȯ ŧīƈķḗŧ ŧḗḿƥŀȧŧḗş⟧",
@@ -2488,6 +2705,13 @@
     "workflow": "⟦Ɓȧƈķ ŧȯ ẇȯřķƒŀȯẇ⟧",
     "workflowEvents": "⟦Ɓȧƈķ ŧȯ ḗṽḗƞŧş⟧",
     "deadLetter": "⟦Ɓȧƈķ ŧȯ ḓḗȧḓ ŀḗŧŧḗř⟧",
-    "tasks": "⟦Ɓȧƈķ ŧȯ ŧȧşķş⟧"
+    "tasks": "⟦Ɓȧƈķ ŧȯ ŧȧşķş⟧",
+    "accountingIntegrations": "⟦Ɓȧƈķ ŧȯ ȧƈƈȯŭƞŧīƞɠ īƞŧḗɠřȧŧīȯƞş⟧",
+    "telephonyProviders": "⟦Ɓȧƈķ ŧȯ ŧḗŀḗƥħȯƞẏ ƥřȯṽīḓḗřş⟧",
+    "integrationProviders": "⟦Ɓȧƈķ ŧȯ Ɠȯȯɠŀḗ ȧƞḓ Ḿīƈřȯşȯƒŧ⟧"
+  },
+  "treeSelect": {
+    "includeCategory": "⟦Īƞƈŀŭḓḗ ƈȧŧḗɠȯřẏ⟧",
+    "excludeCategory": "⟦Ḗẋƈŀŭḓḗ ƈȧŧḗɠȯřẏ⟧"
   }
 }

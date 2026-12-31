@@ -34,6 +34,7 @@ import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Card } from '@alga-psa/ui/components/Card';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import MspTicketDetailsContainerClient from '@alga-psa/msp-composition/tickets/MspTicketDetailsContainerClient';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -90,6 +91,9 @@ import {
   getServiceRequestTemplateFields,
 } from '../../../lib/service-requests/ticketTextTemplate';
 import { filterPrioritiesForBoard, getDefaultPriorityId } from '@alga-psa/tickets/lib/boardDefaultPriority';
+
+// Run ids are UUIDs; other providers (e.g. Stripe) store non-UUID references in the same column.
+const WORKFLOW_RUN_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface EditorData {
   definitionId: string;
@@ -355,7 +359,7 @@ export default function ServiceRequestDefinitionEditorPage() {
     description: '',
     icon: '',
     categoryId: '',
-    sortOrder: '0',
+    sortOrder: 0,
   });
   const [formBehaviorProviderInput, setFormBehaviorProviderInput] = useState('basic');
   // Unsaved edits to the Advanced (JSON) panel; null shows the saved config. Saved only by
@@ -649,7 +653,7 @@ export default function ServiceRequestDefinitionEditorPage() {
       description: data.basics.description ?? '',
       icon: data.basics.icon ?? '',
       categoryId: data.basics.categoryId ?? '',
-      sortOrder: String(data.basics.sortOrder ?? 0),
+      sortOrder: data.basics.sortOrder ?? 0,
     });
   }, [data]);
 
@@ -838,7 +842,7 @@ export default function ServiceRequestDefinitionEditorPage() {
         icon: basicsInput.icon.trim().length > 0 ? basicsInput.icon : null,
         categoryId:
           basicsInput.categoryId.trim().length > 0 ? basicsInput.categoryId : null,
-        sortOrder: Number.parseInt(basicsInput.sortOrder, 10) || 0,
+        sortOrder: basicsInput.sortOrder,
       });
     } catch (error) {
       console.error('Save all: basics failed', error);
@@ -1066,18 +1070,13 @@ export default function ServiceRequestDefinitionEditorPage() {
               }))
             }
           />
-          <Input
+          <NumericInput
             id="service-request-basics-sort-order"
             label={t('editor.basics.sortOrder')}
             containerClassName="mb-0"
-            type="number"
+            maxDecimals={0}
             value={basicsInput.sortOrder}
-            onChange={(event) =>
-              setBasicsInput((previous) => ({
-                ...previous,
-                sortOrder: event.target.value,
-              }))
-            }
+            onChange={(sortOrder) => setBasicsInput((previous) => ({ ...previous, sortOrder: sortOrder ?? 0 }))}
           />
         </div>
         <div>
@@ -1096,7 +1095,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                     basicsInput.categoryId.trim().length > 0
                       ? basicsInput.categoryId
                       : null,
-                  sortOrder: Number.parseInt(basicsInput.sortOrder, 10) || 0,
+                  sortOrder: basicsInput.sortOrder,
                 });
                 await reloadDefinitionEditorState(data.definitionId);
                 toast.success(t('messages.success.basicsUpdated'));
@@ -1117,7 +1116,7 @@ export default function ServiceRequestDefinitionEditorPage() {
         <div className="flex gap-2">
           <input
             id="service-request-linked-service-search"
-            className="border rounded px-3 py-2 text-sm flex-1"
+            className="border rounded px-3 h-control text-sm flex-1"
             placeholder={t('editor.linkage.searchPlaceholder')}
             value={linkedServiceQuery}
             onChange={(event) => setLinkedServiceQuery(event.target.value)}
@@ -1821,7 +1820,23 @@ export default function ServiceRequestDefinitionEditorPage() {
                 )
               }
             />
-            <FieldRow label={t('editor.submissions.workflowReference')} value={selectedSubmissionDetail.workflow_execution_id ?? '-'} />
+            <FieldRow
+              label={t('editor.submissions.workflowReference')}
+              value={
+                selectedSubmissionDetail.workflow_execution_id &&
+                WORKFLOW_RUN_ID_PATTERN.test(selectedSubmissionDetail.workflow_execution_id) ? (
+                  <Link
+                    id={`service-request-submission-workflow-run-${selectedSubmissionDetail.submission_id}`}
+                    href={`/msp/workflows/runs/${selectedSubmissionDetail.workflow_execution_id}`}
+                    className="text-[rgb(var(--color-primary-600))] hover:underline"
+                  >
+                    {selectedSubmissionDetail.workflow_execution_id}
+                  </Link>
+                ) : (
+                  selectedSubmissionDetail.workflow_execution_id ?? '-'
+                )
+              }
+            />
             <FieldRow
               label={t('editor.submissions.executionError')}
               value={selectedSubmissionDetail.execution_error_summary ?? '-'}

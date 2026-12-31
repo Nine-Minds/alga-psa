@@ -1,16 +1,19 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { MoreVertical, Plus } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { MoreVertical } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -19,6 +22,7 @@ import {
 } from '@alga-psa/ui/components/DropdownMenu';
 import { IconPicker, getIconComponent } from '@alga-psa/ui/components/IconPicker';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
@@ -95,9 +99,20 @@ const AssetTypesManager: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const list = useListController({
+    id: 'assets-types',
+    search: {
+      placeholder: t('settings.assetTypes.table.searchPlaceholder', { defaultValue: 'Search asset types…' }),
+    },
+    filters: [],
+    defaultSort: { by: 'display_order', direction: 'asc' },
+    address: { prefix: 'types.' },
+    rows: types,
+    match: (type, { search }) => {
+      const term = search.trim().toLowerCase();
+      return type.name.toLowerCase().includes(term) || type.slug.toLowerCase().includes(term);
+    },
+  });
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingType, setEditingType] = useState<AssetTypeRegistryEntry | null>(null);
@@ -306,14 +321,15 @@ const AssetTypesManager: React.FC = () => {
     {
       title: t('settings.assetTypes.table.name', { defaultValue: 'Name' }),
       dataIndex: 'name',
+      kind: 'name',
       render: (value: string, record: AssetTypeRegistryEntry) => {
         const IconComponent = record.icon ? getIconComponent(record.icon) : null;
         return (
           <div className="flex items-center gap-2">
-            {IconComponent && <IconComponent className="h-4 w-4 text-gray-600" />}
-            <span className="text-gray-700">{value}</span>
+            {IconComponent && <IconComponent className="h-4 w-4 shrink-0 text-gray-600" />}
+            <span className="min-w-0 truncate text-gray-700">{value}</span>
             {record.is_builtin && (
-              <Badge variant="primary">
+              <Badge variant="primary" className="shrink-0">
                 {t('settings.assetTypes.table.builtin', { defaultValue: 'Built-in' })}
               </Badge>
             )}
@@ -324,6 +340,8 @@ const AssetTypesManager: React.FC = () => {
     {
       title: t('settings.assetTypes.table.slug', { defaultValue: 'Identifier' }),
       dataIndex: 'slug',
+      kind: 'identifier',
+      keep: 1,
       render: (value: string) => <span className="text-gray-600 font-mono text-sm">{value}</span>,
     },
     {
@@ -332,7 +350,8 @@ const AssetTypesManager: React.FC = () => {
       // sort indicator tracks the displayed count instead of the raw array reference.
       title: t('settings.assetTypes.table.fieldCount', { defaultValue: 'Fields' }),
       dataIndex: ['fields_schema', 'length'],
-      width: '10%',
+      kind: 'number',
+      keep: 2,
       render: (_value: number, record: AssetTypeRegistryEntry) => (
         <span className="text-gray-600">{record.fields_schema?.length ?? 0}</span>
       ),
@@ -340,7 +359,8 @@ const AssetTypesManager: React.FC = () => {
     {
       title: t('settings.assetTypes.table.order', { defaultValue: 'Order' }),
       dataIndex: 'display_order',
-      width: '10%',
+      kind: 'number',
+      keep: 3,
       render: (value: number) => <span className="text-gray-600">{value || 0}</span>,
     },
     {
@@ -350,7 +370,7 @@ const AssetTypesManager: React.FC = () => {
       // needs an id of its own.
       title: t('settings.assetTypes.table.actions', { defaultValue: 'Actions' }),
       dataIndex: 'actions',
-      width: '10%',
+      kind: 'actions',
       sortable: false,
       render: (_: string, record: AssetTypeRegistryEntry) => (
         <DropdownMenu>
@@ -396,35 +416,14 @@ const AssetTypesManager: React.FC = () => {
     },
   ];
 
-  const filteredTypes = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    if (!query) return types;
-    return types.filter(
-      (type) =>
-        type.name.toLowerCase().includes(query) || type.slug.toLowerCase().includes(query)
-    );
-  }, [types, searchQuery]);
-
-  const handleSearchChange = (value: string) => {
-    setSearchQuery(value);
-    setCurrentPage(1);
-  };
-
-  const handlePageSizeChange = (size: number) => {
-    setPageSize(size);
-    setCurrentPage(1);
-  };
-
   if (loading) {
     return (
-      <div className="bg-white p-6 rounded-lg shadow-sm">
-        <div className="flex items-center justify-center py-8">
-          <LoadingIndicator
-            layout="stacked"
-            text={t('settings.assetTypes.loading', { defaultValue: 'Loading asset types...' })}
-            spinnerProps={{ size: 'md' }}
-          />
-        </div>
+      <div className="flex items-center justify-center py-8">
+        <LoadingIndicator
+          layout="stacked"
+          text={t('settings.assetTypes.loading', { defaultValue: 'Loading asset types...' })}
+          spinnerProps={{ size: 'md' }}
+        />
       </div>
     );
   }
@@ -448,57 +447,30 @@ const AssetTypesManager: React.FC = () => {
   );
 
   return (
-    <div className="bg-white p-6 rounded-lg shadow-sm">
-      <div className="flex items-center justify-between mb-1">
-        <h3 className="text-lg font-semibold text-gray-800">
-          {t('settings.assetTypes.title', { defaultValue: 'Asset types' })}
-        </h3>
-        <Button
-          id="assets-types-add-button"
-          onClick={openCreateDialog}
-          className="bg-primary-500 text-white hover:bg-primary-600"
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          {t('settings.assetTypes.actions.addType', { defaultValue: 'Add asset type' })}
-        </Button>
-      </div>
-      <p className="text-sm text-muted-foreground mb-4">
-        {t('settings.assetTypes.description', {
-          defaultValue:
-            'Custom types use a field schema for their forms; built-in types also support additional fields.',
-        })}
-      </p>
+    <SettingsSection
+      wide
+      title={t('settings.assetTypes.title', { defaultValue: 'Asset types' })}
+      description={t('settings.assetTypes.description', {
+        defaultValue:
+          'Custom types use a field schema for their forms; built-in types also support additional fields.',
+      })}
+    >
       {listError && (
-        <Alert variant="destructive" className="mb-4" id="assets-types-list-error">
+        <Alert variant="destructive" id="assets-types-list-error">
           <AlertDescription>{listError}</AlertDescription>
         </Alert>
       )}
-      <div className="mb-3 flex items-center gap-3">
-        <div className="relative p-0.5">
-          <SearchInput
-            id="assets-types-search"
-            value={searchQuery}
-            onChange={(e) => handleSearchChange(e.target.value)}
-            onClear={() => handleSearchChange('')}
-            placeholder={t('settings.assetTypes.table.searchPlaceholder', {
-              defaultValue: 'Search asset types…',
-            })}
-            className="border-2 border-gray-200 focus:border-[rgb(var(--color-primary-500))] rounded-md py-2 w-64 outline-none bg-white h-9 text-sm"
-          />
-        </div>
-      </div>
+      <ListFilterToolbar controller={list} />
       <DataTable
         id="assets-types-table"
-        data={filteredTypes}
         columns={columns}
         pagination={true}
-        currentPage={currentPage}
-        onPageChange={setCurrentPage}
-        pageSize={pageSize}
-        onItemsPerPageChange={handlePageSizeChange}
+        {...list.table}
         onRowClick={(record) => openEditDialog(record)}
-        initialSorting={[{ id: 'display_order', desc: false }]}
       />
+      <SettingsRow>
+        <CreateButton id="assets-types-add-button" onClick={openCreateDialog} label={t('settings.assetTypes.actions.addType', { defaultValue: 'New asset type' })} />
+      </SettingsRow>
 
       <Dialog
         isOpen={isDialogOpen}
@@ -539,13 +511,13 @@ const AssetTypesManager: React.FC = () => {
               <Label htmlFor="assets-types-display-order-input" className="text-sm font-medium">
                 {t('settings.assetTypes.dialog.displayOrderLabel', { defaultValue: 'Display order' })}
               </Label>
-              <Input
+              <NumericInput
                 id="assets-types-display-order-input"
-                type="number"
-                min="0"
-                value={displayOrder}
-                onChange={(e) => setDisplayOrder(parseInt(e.target.value, 10) || 0)}
                 className="w-full"
+                maxDecimals={0}
+                min={0}
+                value={displayOrder}
+                onChange={(value) => setDisplayOrder(value ?? 0)}
               />
             </div>
           )}
@@ -621,7 +593,7 @@ const AssetTypesManager: React.FC = () => {
           </p>
         </div>
       </Dialog>
-    </div>
+    </SettingsSection>
   );
 };
 

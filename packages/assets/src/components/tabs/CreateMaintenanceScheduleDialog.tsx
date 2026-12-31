@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -353,15 +355,14 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
               <Label htmlFor="frequency-interval">
                 {t('createMaintenanceScheduleDialog.fields.interval', { defaultValue: 'Interval *' })}
               </Label>
-              <Input
+              <NumericInput
                 id="frequency-interval"
-                type="number"
-                min="1"
-                value={frequencyInterval}
-                onChange={(e) => setFrequencyInterval(e.target.value)}
-                placeholder={t('createMaintenanceScheduleDialog.placeholders.interval', { defaultValue: '1' })}
                 className="mt-1"
                 required
+                maxDecimals={0}
+                min={1}
+                value={textToNumber(frequencyInterval)}
+                onChange={(value) => setFrequencyInterval(numberToText(value))}
               />
               <p className="text-xs text-[rgb(var(--color-text-500))] mt-1">{cadencePreview}</p>
             </div>

@@ -19,7 +19,6 @@ const PUBLISHED_WRITERS: Record<string, string> = {
   'packages/clients/src/actions/clientActions.ts': 'trackContactUpdates',
   'packages/onboarding/src/actions/onboarding-actions/onboardingActions.ts': 'trackContactUpdates',
   'packages/portal-shared/src/actions/portalInvitationActions.ts': 'queueContactCreated',
-  'packages/tickets/src/actions/ticketImportActions.ts': 'queueContactCreated',
   'packages/marketing/src/lib/capture.ts': 'queueContactUpdated',
   'packages/client-portal/src/actions/client-portal-actions/clientUserActions.ts': 'trackContactUpdates',
   'server/src/lib/api/services/ContactService.ts': 'CONTACT_UPDATED',
@@ -43,7 +42,6 @@ const SILENT_WRITERS: Record<string, string> = {
   'ee/temporal-workflows/src/db/co-managed-provisioning-cleanup.ts': 'abandoned co-managed provisioning removes every row of the never-activated customer tenant, including its webhooks',
   'packages/clients/src/actions/contact-actions/contactNoteActions.ts': 'only sets notes_document_id (internal document link), not a contact attribute exposed by the webhook contract',
   'packages/documents/src/actions/documentActions.ts': 'clears notes_document_id when the notes document is deleted (internal link)',
-  'packages/client-portal/src/actions/client-portal-actions/visibilityGroupActions.ts': 'portal_visibility_group_id is portal access configuration, not a contact attribute',
   'packages/db/src/lib/clientPortalAdminFlag.ts': 'is_client_admin mirrors the client portal Admin role (portal access configuration, derived from user_roles); the role write it runs alongside is what publishes contact.updated',
   'packages/clients/src/actions/inboundTicketDestinationActions.ts': 'inbound_ticket_defaults_id is email-routing configuration, not a contact attribute',
   'packages/integrations/src/actions/email-actions/inboundTicketDefaultsActions.ts': 'detaches routing defaults from contacts when a defaults row is deleted (configuration cleanup)',
@@ -102,7 +100,8 @@ const ACTOR_CREATE_PATHS: Record<string, { call: string; min: number }> = {
   'packages/clients/src/actions/queryActions.ts': { call: 'findOrCreateContactAs(trx', min: 1 },
   'packages/integrations/src/actions/clientLookupActions.ts': { call: 'findOrCreateContactAs(trx', min: 1 },
   'server/src/lib/api/services/ContactService.ts': { call: 'createContactAs(', min: 1 },
-  'packages/tickets/src/actions/ticketImportActions.ts': { call: 'createContactAs(', min: 1 },
+  // Background CSV import, like the contact importer above.
+  'packages/tickets/src/lib/recordsImport/ticketImportReferences.ts': { call: 'createContactAs(trx', min: 1 },
   'shared/workflow/runtime/actions/businessOperations/contacts.ts': { call: 'createContactAs(', min: 2 },
   // Operator completion of a pending 3CX contact: the admin's `withAuth` user (telephonyActions) is the actor.
   'ee/packages/threecx/src/lib/pendingContact.ts': { call: 'createContactAs(trx', min: 1 },

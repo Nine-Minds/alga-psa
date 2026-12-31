@@ -13,6 +13,7 @@ import DocumentsPagination from './DocumentsPagination';
 import { DocumentsGridSkeleton } from './DocumentsPageSkeleton';
 import { DocumentCredentialsSection } from './DocumentCredentialsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
@@ -26,7 +27,7 @@ import DocumentListView from './DocumentListView';
 import ShareLinkDialog from './ShareLinkDialog';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import FolderSelectorModal from './FolderSelectorModal';
-import { Plus, Link, FileText, Edit3, Download, Grid, List as ListIcon, FolderPlus, X, FolderInput, Trash2, Printer } from 'lucide-react';
+import { Plus, Link, FileText, Edit3, Download, Grid, List as ListIcon, X, FolderInput, Trash2, Printer } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { downloadDocument, getDocumentDownloadUrl } from '@alga-psa/documents/lib/documentUtils';
 import { isAwaitingPreview } from '../lib/documentPreviewPending';
@@ -67,6 +68,9 @@ import { getProductImage, setProductImage, type ProductImageState } from '../act
 import { syncCollabSnapshot } from '../actions/collaborativeEditingActions';
 import { DocumentEditor } from './DocumentEditor';
 import { DocumentViewer } from './DocumentViewer';
+
+// Stored as the document's name when the field is left blank, so it is not translated.
+const UNTITLED_DOCUMENT_NAME = 'Untitled Document';
 
 const DEFAULT_BLOCKS: PartialBlock[] = [{
   type: "paragraph",
@@ -785,7 +789,7 @@ const Documents = ({
     setDocumentFolderPath(folderPath);
     setShowDocumentFolderModal(false);
 
-    const initialName = newDocumentName.trim() || tDoc('untitledDocument', 'Untitled Document');
+    const initialName = newDocumentName.trim() || UNTITLED_DOCUMENT_NAME;
     const emptyDoc = { type: 'doc', content: [{ type: 'paragraph' }] };
 
     try {
@@ -1068,7 +1072,7 @@ const Documents = ({
 
       // For new documents or when the name changed, update the document name
       const finalName = wasCreatingNew
-        ? (newDocumentName.trim() || tDoc('untitledDocument', 'Untitled Document'))
+        ? (newDocumentName.trim() || UNTITLED_DOCUMENT_NAME)
         : documentName;
 
       const result = await syncCollabSnapshot(selectedDocument.document_id);
@@ -1135,7 +1139,7 @@ const Documents = ({
       const wasCreatingNew = isCreatingNew;
 
       const finalName = wasCreatingNew
-        ? (newDocumentName.trim() || tDoc('untitledDocument', 'Untitled Document'))
+        ? (newDocumentName.trim() || UNTITLED_DOCUMENT_NAME)
         : documentName;
 
       const content = fallbackEditorRef.current?.getJSON()
@@ -1311,7 +1315,7 @@ const Documents = ({
         await handleDocumentClickRef.current(result as IDocument);
       } catch (err) {
         if (!cancelled) {
-          handleError(err, 'Failed to open document');
+          handleError(err, tDoc('messages.openFailed', 'Failed to open document'));
         }
       } finally {
         if (!cancelled) {
@@ -1584,7 +1588,7 @@ const Documents = ({
           <Input
             id={`${id}-document-name`}
             type="text"
-            placeholder={tDoc('untitledDocument', 'Untitled Document')}
+            placeholder={tDoc('untitledDocument', 'Untitled document')}
             value={isCreatingNew ? newDocumentName : documentName}
             onChange={(e) => {
               if (isCreatingNew || isEditModeInDrawer) {
@@ -1755,19 +1759,16 @@ const Documents = ({
       <ReflectionContainer id={id} label={tDoc('title', 'Documents')}>
         <div className="flex flex-col h-[calc(100vh-200px)]">
           {/* Header with Actions */}
-          <div className="border-b border-gray-200 dark:border-[rgb(var(--color-border-200))] p-4 flex items-center justify-between">
-            <div className="flex items-center gap-2">
+          <div className="border-b border-gray-200 dark:border-[rgb(var(--color-border-200))] p-4 flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
 
               {/* New Document Button */}
               {allowBlockDocuments && (
-              <Button
+              <CreateButton
                 id={`${id}-new-document-btn`}
-                variant="default"
                 onClick={handleCreateDocument}
-              >
-                <FileText className="w-4 h-4 mr-2" />
-                {tDoc('newDocument', 'Add document')}
-              </Button>
+                label={tDoc('newDocument', 'Add document')}
+              />
               )}
 
               {/* Upload Button */}
@@ -1781,14 +1782,12 @@ const Documents = ({
               </Button>
 
               {/* Create Folder Button */}
-              <Button
+              <CreateButton
                 id={`${id}-new-folder-btn`}
                 variant="outline"
                 onClick={() => setShowFolderManager(true)}
-              >
-                <FolderPlus className="w-4 h-4 mr-2" />
-                {tDoc('folderSelector.newFolderButton', 'New folder')}
-              </Button>
+                label={tDoc('folderSelector.newFolderButton', 'New folder')}
+              />
             </div>
 
             {/* View Mode Switcher */}
@@ -2070,14 +2069,11 @@ const Documents = ({
         {!readOnly && <div className="flex justify-between items-center mb-4">
           <div className="flex space-x-2">
             {allowBlockDocuments && (
-            <Button
+            <CreateButton
               id={`${id}-new-document-btn`}
               onClick={handleCreateDocument}
-              variant="default"
-            >
-              <FileText className="w-4 h-4 mr-2" />
-              {tDoc('newDocument', 'Add document')}
-            </Button>
+              label={tDoc('newDocument', 'Add document')}
+            />
             )}
             <Button
               id={`${id}-upload-btn`}

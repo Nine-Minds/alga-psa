@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ITaxRate, IClientTaxRate } from '@alga-psa/types';
 import { ITaxRegion } from '@alga-psa/types';
 import { getActiveTaxRegionsAsync } from '../../lib/billingHelpers';
@@ -149,9 +150,13 @@ const ClientTaxRates: React.FC<ClientTaxRatesProps> = ({
                             />
                             <div className="flex justify-end gap-2">
                                 {/* Removed DrawerTrigger wrapper */}
-                                <Button id="create-new-tax-rate-button-editing" variant="outline" size="sm" onClick={() => setIsCreateDrawerOpen(true)}>
-                                    {t('clientTaxRates.createNewRate', { defaultValue: 'Create new tax rate' })}
-                                </Button>
+                                <CreateButton
+                                  id="create-new-tax-rate-button-editing"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => setIsCreateDrawerOpen(true)}
+                                  label={t('clientTaxRates.createNewRate', { defaultValue: 'New tax rate' })}
+                                />
                                 <Button id="cancel-change-tax-rate-button" variant="ghost" size="sm" onClick={() => setIsEditing(false)} disabled={isSavingChange}>
                                     {t('clientTaxRates.cancel', { defaultValue: 'Cancel' })}
                                 </Button>
@@ -207,9 +212,13 @@ const ClientTaxRates: React.FC<ClientTaxRatesProps> = ({
                         </div>
                         <div className="flex justify-start">
                              {/* Removed DrawerTrigger wrapper */}
-                            <Button id="create-new-tax-rate-button-assigning" variant="outline" size="sm" onClick={() => setIsCreateDrawerOpen(true)}>
-                                {t('clientTaxRates.createNewRate', { defaultValue: 'Create new tax rate' })}
-                            </Button>
+                            <CreateButton
+                              id="create-new-tax-rate-button-assigning"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setIsCreateDrawerOpen(true)}
+                              label={t('clientTaxRates.createNewRate', { defaultValue: 'New tax rate' })}
+                            />
                         </div>
                     </div>
                 )}

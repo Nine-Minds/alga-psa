@@ -6,6 +6,7 @@ import { tenantDb, withTransaction } from '@alga-psa/db';
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
 import { normalizeEntraId } from '../ownership/criteria';
 import { buildEntraCoManagedSeatEffectDedupeKey } from './coManagedSeatTransitionEffect';
+import { buildEntraClientPortalEffectDedupeKey } from './clientPortalTransitionEffect';
 import { recordEntraContactLinkTransition } from './contactTransitionHistory';
 import {
   EntraContactLinkGuardError,
@@ -194,6 +195,28 @@ async function hasCompletedLegacyInactivationReplayInTrx(
     .where({ dedupe_key: legacyDedupeKey })
     .first(['effect_id']);
   if (priorEffectByDedupe?.effect_id) {
+    return true;
+  }
+
+  const legacyPortalDedupeKey = buildEntraClientPortalEffectDedupeKey(
+    {
+      transitionId: null,
+      transitionKind: params.transitionKind,
+      entraTenantId: params.entraTenantId,
+      entraObjectId: params.entraObjectId,
+      sourceClientId: params.clientId,
+      sourceContactNameId: params.contactNameId,
+      syncRunId: params.syncRunId,
+      metadata: { legacySyncRunReplay: true },
+    },
+    'block'
+  );
+
+  const priorPortalEffectByDedupe = await db
+    .table('entra_transition_pending_effects')
+    .where({ dedupe_key: legacyPortalDedupeKey })
+    .first(['effect_id']);
+  if (priorPortalEffectByDedupe?.effect_id) {
     return true;
   }
 

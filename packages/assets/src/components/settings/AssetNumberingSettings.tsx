@@ -4,10 +4,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { MoreVertical } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
@@ -91,18 +93,20 @@ export default function AssetNumberingSettings() {
     {
       title: t('assets.numbering.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      kind: 'name',
       render: (name: string, row) => <span>{name}{row.is_inactive && <span className="ml-2 text-xs text-[rgb(var(--color-text-500))]">{t('assets.numbering.inactive', { defaultValue: 'Inactive' })}</span>}</span>,
     },
     {
       title: t('assets.numbering.columns.prefix', { defaultValue: 'Prefix' }),
       dataIndex: 'asset_prefix',
+      kind: 'identifier',
       render: (prefix: string) => <span className="font-mono">{prefix}</span>,
     },
     ...(canManage ? [{
       title: '',
       id: 'actions',
       dataIndex: 'client_id',
-      width: '64px',
+      kind: 'actions',
       sortable: false,
       render: (_: string, row: ClientPrefix) => <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -134,31 +138,34 @@ export default function AssetNumberingSettings() {
     await reload();
   };
 
-  return <div className="space-y-6">
-    <section className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-5">
-      <h2 className="text-lg font-semibold">{t('assets.numbering.title', { defaultValue: 'Asset numbering' })}</h2>
-      <p className="mt-1 text-sm text-[rgb(var(--color-text-600))]">{t('assets.numbering.description', { defaultValue: 'One tenant-wide sequence is formatted with each client’s prefix. Previewing and printing do not allocate numbers. Abandoned issued numbers leave gaps and are never reused.' })}</p>
-      <div className="mt-4"><NumberingSettings entityType="ASSET" /></div>
-      {continuation && <p className="mt-3 rounded-md bg-[rgb(var(--color-background))] p-3 text-sm">{t('assets.numbering.continuationReview', {
+  return <>
+    <SettingsSection
+      title={t('assets.numbering.title', { defaultValue: 'Asset numbering' })}
+      description={t('assets.numbering.description', { defaultValue: 'One tenant-wide sequence is formatted with each client’s prefix. Previewing and printing do not allocate numbers. Abandoned issued numbers leave gaps and are never reused.' })}
+    >
+      <NumberingSettings entityType="ASSET" fieldsOnly />
+      {continuation && <p className="text-sm text-muted-foreground">{t('assets.numbering.continuationReview', {
         scanned: continuation.scannedTags,
         numeric: continuation.numericSuffixTags,
         maximum: continuation.maximumSuffix,
         next: continuation.suggestedNextValue,
       })}{continuation.examples.length > 0 && <> {t('assets.numbering.continuationExamples', { examples: continuation.examples.join(', ') })}</>}</p>}
-    </section>
+    </SettingsSection>
 
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
     {!error && !canManage && <Alert><AlertDescription>{t('assets.numbering.readOnly', { defaultValue: 'You can view asset numbering. Changing it requires permission to update system settings.' })}</AlertDescription></Alert>}
 
-    <section className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-5">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-base font-semibold">{t('assets.numbering.clientPrefixes', { defaultValue: 'Client prefixes' })}</h3>
-        <Button id="asset-prefix-add" disabled={!canManage} onClick={() => openEditor()}>{t('assets.numbering.addPrefix', { defaultValue: 'Add prefix' })}</Button>
-      </div>
+    <SettingsSection
+      title={t('assets.numbering.clientPrefixes', { defaultValue: 'Client prefixes' })}
+      description={t('assets.numbering.clientPrefixesHelp', { defaultValue: 'The prefix at the start of a client’s new asset numbers. Clients without one get numbers without a client prefix.' })}
+    >
       {clients.length === 0
         ? <p className="text-sm text-[rgb(var(--color-text-500))]">{t('assets.numbering.noPrefixes', { defaultValue: 'No client prefixes yet.' })}</p>
         : <DataTable id="asset-client-prefixes-table" data={clients} columns={columns} pagination={clients.length > 10} pageSize={10} />}
-    </section>
+      <SettingsRow>
+        <CreateButton id="asset-prefix-add" disabled={!canManage} onClick={() => openEditor()} label={t('assets.numbering.addPrefix', { defaultValue: 'Add prefix' })} />
+      </SettingsRow>
+    </SettingsSection>
 
     <Dialog
       id="asset-prefix-editor"
@@ -219,20 +226,23 @@ export default function AssetNumberingSettings() {
       isConfirming={saving}
     />
 
-    <section className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-5">
-      <h3 className="text-base font-semibold">{t('assets.numbering.legacyAudit', { defaultValue: 'Legacy tag audit' })}</h3>
-      <p className="mt-1 text-sm text-[rgb(var(--color-text-600))">{t('assets.numbering.legacyAuditHelp', { defaultValue: 'Existing tags are preserved. Reconcile duplicates by editing the affected asset tags; review blank tags without changing them if they are intentionally blank.' })}</p>
-      <div className="mt-3 space-y-3">
-        {audit.map((row) => <div key={row.audit_id} className="rounded-md border border-[rgb(var(--color-border-200))] p-3">
+    <SettingsSection
+      title={t('assets.numbering.legacyAudit', { defaultValue: 'Legacy tag audit' })}
+      description={t('assets.numbering.legacyAuditHelp', { defaultValue: 'Existing tags are preserved. Reconcile duplicates by editing the affected asset tags; review blank tags without changing them if they are intentionally blank.' })}
+    >
+      {audit.length > 0 && <div className="divide-y divide-border rounded-md border border-border">
+        {audit.map((row) => <div key={row.audit_id} className="space-y-label px-tile-x py-tile-y">
           <div className="text-sm"><a className="underline" href={`/msp/assets/${row.asset_id}`}>{row.asset_tag || t('assets.numbering.blankTag')}</a> · {row.reason}{row.normalized_tag && <> · {t('assets.numbering.normalizedTag', { tag: row.normalized_tag })}</>}</div>
-          {row.resolved_at ? <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">{row.resolution_note}</p> : <div className="mt-2 flex gap-2">
-            <Input id={`asset-tag-audit-note-${row.audit_id}`} value={reviewNotes[row.audit_id] ?? ''} disabled={!canManage} onChange={(event) => setReviewNotes((current) => ({ ...current, [row.audit_id]: event.target.value }))} placeholder={t('assets.numbering.reconciliationNote', { defaultValue: 'Human reconciliation note' })} />
+          {row.resolved_at ? <p className="text-xs text-[rgb(var(--color-text-500))]">{row.resolution_note}</p> : <SettingsRow>
+            <Input id={`asset-tag-audit-note-${row.audit_id}`} containerClassName="min-w-0 flex-1" value={reviewNotes[row.audit_id] ?? ''} disabled={!canManage} onChange={(event) => setReviewNotes((current) => ({ ...current, [row.audit_id]: event.target.value }))} placeholder={t('assets.numbering.reconciliationNote', { defaultValue: 'Human reconciliation note' })} />
             <Button id={`review-asset-tag-audit-${row.audit_id}`} variant="outline" disabled={!canManage} onClick={() => void markReviewed(row)}>{t('assets.numbering.markReviewed', { defaultValue: 'Mark reviewed' })}</Button>
-          </div>}
+          </SettingsRow>}
         </div>)}
-        {audit.length === 0 && <p className="text-sm text-[rgb(var(--color-text-500))]">{t('assets.numbering.noLegacyIssues', { defaultValue: 'No blank or duplicate tags were found at migration time.' })}</p>}
-      </div>
-      <Button id="activate-asset-tag-uniqueness" className="mt-4" disabled={!canManage} onClick={() => void activate()}>{t('assets.numbering.activate', { defaultValue: 'Activate unique asset tags' })}</Button>
-    </section>
-  </div>;
+      </div>}
+      {audit.length === 0 && <p className="text-sm text-[rgb(var(--color-text-500))]">{t('assets.numbering.noLegacyIssues', { defaultValue: 'No blank or duplicate tags were found at migration time.' })}</p>}
+      <SettingsRow>
+        <Button id="activate-asset-tag-uniqueness" disabled={!canManage} onClick={() => void activate()}>{t('assets.numbering.activate', { defaultValue: 'Activate unique asset tags' })}</Button>
+      </SettingsRow>
+    </SettingsSection>
+  </>;
 }

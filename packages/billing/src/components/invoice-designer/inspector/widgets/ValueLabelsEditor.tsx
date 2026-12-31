@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { TemplateI18nText } from '@alga-psa/types';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { StandardLabelControl } from './StandardLabelControl';
@@ -25,7 +26,7 @@ const buildRecord = (rows: Row[]): Record<string, TemplateI18nText> | undefined 
 };
 
 const buttonClassName =
-  'rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-1.5 py-0.5 text-[10px] text-[rgb(var(--color-text-600))] hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-100))]';
+  'min-h-0 gap-1 rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-1.5 py-0.5 text-[10px] text-[rgb(var(--color-text-600))] hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-100))] [&_svg]:h-3 [&_svg]:w-3';
 
 /**
  * Edits `valueLabels`: the wording a table cell prints for a data value
@@ -73,23 +74,25 @@ export const ValueLabelsEditor: React.FC<Props> = ({ domId, valueLabels, suggest
         </label>
         <div className="flex items-center gap-1">
           {missingSuggestions.length > 0 && (
-            <button
+            <CreateButton
               id={`${domId}-add-suggested`}
               type="button"
+              variant="outline"
+              size="xs"
               className={buttonClassName}
               onClick={() => addRows(missingSuggestions)}
-            >
-              {t('invoiceDesigner.tableEditor.columns.addKnownValues', { defaultValue: '+ Known values' })}
-            </button>
+              label={t('invoiceDesigner.tableEditor.columns.addKnownValues', { defaultValue: 'Add known values' })}
+            />
           )}
-          <button
+          <CreateButton
             id={`${domId}-add-value`}
             type="button"
+            variant="outline"
+            size="xs"
             className={buttonClassName}
             onClick={() => addRows([{ key: '', label: '' }])}
-          >
-            {t('invoiceDesigner.tableEditor.columns.addValueLabel', { defaultValue: '+ Value' })}
-          </button>
+            label={t('invoiceDesigner.tableEditor.columns.addValueLabel', { defaultValue: 'Add value' })}
+          />
         </div>
       </div>
       <p className="mb-1 text-[10px] text-[rgb(var(--color-text-400))]">

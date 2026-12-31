@@ -41,6 +41,24 @@ function getFileIcon(mimeType: string): string {
   return 'file';
 }
 
+// The API's `error` text is English, for its log; the page words the reason itself.
+function shareErrorText(code: string | undefined, t: (key: string, fallback: string) => string): string {
+  switch (code) {
+    case 'invalid':
+      return t('share.errors.linkInvalid', 'Invalid share link');
+    case 'revoked':
+      return t('share.errors.linkRevoked', 'This share link has been revoked.');
+    case 'expired':
+      return t('share.errors.linkExpired', 'This share link has expired.');
+    case 'download_limit_reached':
+      return t('share.errors.downloadLimitReached', 'Download limit has been reached.');
+    case 'file_not_found':
+      return t('share.errors.fileNotFound', 'File not found');
+    default:
+      return t('share.errors.loadFailed', 'Failed to load share link');
+  }
+}
+
 function ShareLandingContent() {
   const { t } = useTranslation();
   // toLocaleString() with no locale follows the browser, not the app's.
@@ -68,7 +86,7 @@ function ShareLandingContent() {
         const data = await response.json();
 
         if (!response.ok) {
-          setError(data.error || t('share.errors.loadFailed', 'Failed to load share link'));
+          setError(shareErrorText(data.code, t));
           return;
         }
 
@@ -142,7 +160,7 @@ function ShareLandingContent() {
         <Card className="w-full max-w-md">
           <CardContent className="py-12 text-center">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
-            <p className="mt-4 text-muted-foreground">Loading...</p>
+            <p className="mt-4 text-muted-foreground">{t('status.loading', 'Loading...')}</p>
           </CardContent>
         </Card>
       </div>
@@ -203,7 +221,7 @@ function ShareLandingContent() {
             <Alert>
               <Lock className="h-4 w-4" />
               <AlertDescription>
-                This file requires authentication. Please sign in to download.
+                {t('share.loginRequired', 'This file requires authentication. Please sign in to download.')}
               </AlertDescription>
             </Alert>
           )}
@@ -212,7 +230,7 @@ function ShareLandingContent() {
             <div className="space-y-2">
               <label className="text-sm font-medium flex items-center gap-2">
                 <Lock className="w-4 h-4" />
-                Password required
+                {t('share.errors.passwordRequired', 'Password required')}
               </label>
               <Input
                 type="password"
@@ -257,12 +275,12 @@ function ShareLandingContent() {
             {isDownloading ? (
               <>
                 <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                Downloading...
+                {t('share.downloading', { defaultValue: 'Downloading...' })}
               </>
             ) : (
               <>
                 <Download className="w-4 h-4 mr-2" />
-                Download file
+                {t('share.downloadFile', { defaultValue: 'Download file' })}
               </>
             )}
           </Button>

@@ -8,18 +8,19 @@ import { useTheme } from 'next-themes';
 import { darkenColor } from '@alga-psa/ui/lib/colorUtils';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import {
   Clipboard,
   Trash,
   FileText,
   Rocket,
-  Plus,
   Pencil,
   GripVertical,
   Settings,
@@ -1294,7 +1295,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
         </div>
 
         <div
-          className={styles.mainContent}
+          className={`${styles.mainContent} p-4`}
           style={viewMode !== 'kanban' ? { flex: '0 0 auto', minHeight: 'auto' } : undefined}
         >
           {viewMode === 'list' ? (
@@ -1347,17 +1348,14 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                     <div className={styles.phasesPanelHeader}>
                       <h2 className="text-xl font-bold mb-2">{t('templates.editor.projectPhases', 'Project phases')}</h2>
                       <div className="flex gap-2 flex-wrap">
-                        <Button
+                        <CreateButton
                           id="add-task-from-phases-panel"
                           onClick={() => handleAddTask()}
                           size="sm"
                           disabled={!selectedPhase}
-                        >
-                          + {t('projectPhases.addTask', 'Add task')}
-                        </Button>
-                        <Button id="add-phase" variant="default" size="sm" onClick={handleAddPhase}>
-                          + {t('projectPhases.addPhase', 'Add phase')}
-                        </Button>
+                          label={t('projectPhases.addTask', 'Add task')}
+                        />
+                        <CreateButton id="add-phase" size="sm" onClick={handleAddPhase} label={t('projectPhases.addPhase', 'Add phase')} />
                       </div>
                     </div>
                     <ul className={styles.phasesScrollArea}>
@@ -1365,15 +1363,14 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                       <div className="text-sm text-gray-500 text-center py-4">
                         {t('templates.editor.noPhasesYet', 'No phases yet.')}
                         <br />
-                        <Button
+                        <CreateButton
                           id="add-first-phase"
                           variant="ghost"
                           size="sm"
                           className="text-[rgb(var(--color-primary-600))] hover:text-[rgb(var(--color-primary-700))] mt-1"
                           onClick={handleAddPhase}
-                        >
-                          {t('templates.editor.addFirstPhase', 'Add your first phase')}
-                        </Button>
+                          label={t('projectPhases.addPhase', 'Add phase')}
+                        />
                       </div>
                     ) : (
                       sortedPhases.map((phase) => {
@@ -1433,22 +1430,20 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                                 <div className="grid grid-cols-2 gap-2">
                                   <div>
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">{t('templates.editor.duration', 'Duration')}</label>
-                                    <Input
-                                      type="number"
-                                      value={editingPhaseDuration || ''}
-                                      onChange={(e) =>
-                                        setEditingPhaseDuration(e.target.value ? parseInt(e.target.value) : undefined)
-                                      }
-                                      placeholder={t('templates.editor.daysPlaceholder', 'Days')}
+                                    <NumericInput
+                                      maxDecimals={0}
+                                      min={0}
+                                      value={editingPhaseDuration}
+                                      onChange={setEditingPhaseDuration}
                                     />
                                   </div>
                                   <div>
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">{t('templates.editor.startOffset', 'Start offset')}</label>
-                                    <Input
-                                      type="number"
+                                    <NumericInput
+                                      maxDecimals={0}
+                                      min={0}
                                       value={editingPhaseOffset}
-                                      onChange={(e) => setEditingPhaseOffset(parseInt(e.target.value) || 0)}
-                                      placeholder={t('templates.editor.daysPlaceholder', 'Days')}
+                                      onChange={(value) => setEditingPhaseOffset(value ?? 0)}
                                     />
                                   </div>
                                 </div>
@@ -1606,7 +1601,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                                 placeholder={t('templates.editor.searchTasksPlaceholder', 'Search tasks...')}
-                                className="pl-7 pr-2 py-1 text-sm border border-gray-300 dark:border-[rgb(var(--color-border-200))] rounded-md w-48 bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
+                                className="pl-7 pr-2 h-control text-sm border border-gray-300 dark:border-[rgb(var(--color-border-200))] rounded-md w-48 bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
                                 autoFocus
                               />
                             </div>
@@ -1715,18 +1710,14 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                               <span className={styles.kanbanStatusStripName}>
                                 {displayName}
                               </span>
-                              <Button
+                              <CreateButton
                                 id={`sticky-add-task-${statusMapping.template_status_mapping_id}`}
-                                variant="default"
-                                size="sm"
+                                collapse="always"
                                 onClick={() => handleAddTask(statusMapping.template_status_mapping_id)}
                                 disabled={!selectedPhase}
-                                tooltipText={t('projectPhases.addTask', 'Add task')}
-                                tooltip={true}
-                                className="!w-5 !h-5 !p-0 !min-w-0 flex-shrink-0"
-                              >
-                                <Plus className="w-3 h-3 text-white" />
-                              </Button>
+                                className="!w-5 !h-5 !min-h-0 flex-shrink-0 [&_svg]:h-3 [&_svg]:w-3"
+                                label={t('projectPhases.addTask', 'Add task')}
+                              />
                               <span className={styles.kanbanStatusStripCount} style={countStyle}>
                                 {statusTaskCounts[statusMapping.template_status_mapping_id] ?? 0}
                               </span>
@@ -1757,15 +1748,13 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                   ) : sortedStatusMappings.length === 0 ? (
                     <div className="text-center py-8 text-gray-500">
                       <p>{t('templates.editor.noStatusColumns', 'No status columns defined')}</p>
-                      <Button
+                      <CreateButton
                         id="add-status-columns-empty"
                         variant="outline"
                         className="mt-4"
                         onClick={() => setShowStatusManager(true)}
-                      >
-                        <Settings className="h-4 w-4 mr-2" />
-                        {t('templates.editor.addStatusColumns', 'Add status columns')}
-                      </Button>
+                        label={t('templates.editor.addStatusColumns', 'Add status columns')}
+                      />
                     </div>
                   ) : (
                     <div className={styles.kanbanWrapper} style={viewMode !== 'kanban' ? { height: 'auto', minHeight: 'auto' } : undefined}>
@@ -2002,16 +1991,13 @@ function TemplateStatusColumn({
               </span>
             </div>
             <div className={`${styles.statusHeader} flex-shrink-0 flex items-center`}>
-              <Button
+              <CreateButton
                 id={`add-task-${statusMapping.template_status_mapping_id}`}
-                variant="default"
-                size="sm"
+                collapse="always"
                 onClick={() => onAddTask(statusMapping.template_status_mapping_id)}
-                tooltipText={t('projectPhases.addTask', 'Add task')}
-                className={zoomLevel <= 30 ? '!w-5 !h-5 !p-0 !min-w-0' : '!w-6 !h-6 !p-0 !min-w-0'}
-              >
-                <Plus className={zoomLevel <= 30 ? 'w-3 h-3 text-white' : 'w-4 h-4 text-white'} />
-              </Button>
+                className={zoomLevel <= 30 ? '!w-5 !h-5 !min-h-0 [&_svg]:h-3 [&_svg]:w-3' : '!w-6 !h-6 !min-h-0'}
+                label={t('projectPhases.addTask', 'Add task')}
+              />
               <span
                 className={`${zoomLevel <= 30 ? 'text-[10px] px-1.5' : 'text-xs px-2'} font-medium py-0.5 rounded-full`}
                 style={{

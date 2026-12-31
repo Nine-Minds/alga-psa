@@ -163,6 +163,12 @@ services:
         source: ./ee/server/migrations
         target: /app/ee/server/migrations
         read_only: true
+      # Keep the Enterprise permission catalog in step with the mounted migrations,
+      # also when the pinned image is older than this checkout.
+      - type: bind
+        source: ./ee/server/permission-catalog
+        target: /app/ee/server/permission-catalog
+        read_only: true
       - type: bind
         source: ./ee/server/knexfile.cjs
         target: /app/ee/server/knexfile.cjs

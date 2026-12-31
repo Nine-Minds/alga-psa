@@ -2,8 +2,8 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { Card, CardHeader, CardContent } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,6 +26,8 @@ import { DeleteEntityDialog } from '@alga-psa/ui';
 import { preCheckDeletion } from '@alga-psa/auth/lib/preCheckDeletion';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { ListPage } from '@alga-psa/ui/components/ListToolbar';
+import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
 
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
@@ -235,6 +237,7 @@ const InvoiceTemplates: React.FC = () => {
         defaultValue: 'Template name',
       }),
       dataIndex: 'name',
+      kind: 'name',
       render: (value, record) => (
         <div className="flex items-center gap-2">
           {record.isStandard ? (
@@ -256,6 +259,8 @@ const InvoiceTemplates: React.FC = () => {
     {
       title: t('templates.columns.type', { defaultValue: 'Type' }),
       dataIndex: 'isStandard',
+      kind: 'status',
+      keep: 2,
       render: (value) => value
         ? t('templates.types.standard', { defaultValue: 'Standard' })
         : t('templates.types.custom', { defaultValue: 'Custom' }),
@@ -263,6 +268,8 @@ const InvoiceTemplates: React.FC = () => {
     {
       title: t('templates.columns.default', { defaultValue: 'Default' }),
       dataIndex: 'isTenantDefault',
+      kind: 'status',
+      keep: 1,
       headerClassName: 'text-center align-middle',
       cellClassName: 'text-center align-middle max-w-none',
       render: (_, record) =>
@@ -275,7 +282,8 @@ const InvoiceTemplates: React.FC = () => {
     {
       title: t('templates.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'template_id',
-      width: '10%',
+      kind: 'actions',
+      keep: 'always',
       render: (_, record) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -353,54 +361,42 @@ const InvoiceTemplates: React.FC = () => {
   ];
 
   return (
-    <Card>
-      <CardHeader>
-        <h3 className="text-lg font-semibold">
-          {t('templates.title', { defaultValue: 'Invoice layouts' })}
-        </h3>
-      </CardHeader>
-      <CardContent>
-        {error && (
-          <Alert variant="destructive" className="mb-4">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-        {isLoading ? (
-          <LoadingIndicator
-            layout="stacked"
-            className="py-10 text-muted-foreground"
-            spinnerProps={{ size: 'md' }}
-            text={t('templates.loading', {
-              defaultValue: 'Loading invoice layouts',
-            })}
-          />
-        ) : (
-          <div className="space-y-4">
-            <div className="flex justify-end">
-              <Button
-                id="create-new-template-button"
-                onClick={() => handleNavigateToEditor('new')}
-              >
-                {t('templates.actions.create', {
-                  defaultValue: 'Create new layout',
-                })}
-              </Button>
-            </div>
-            <DataTable
-              id="invoice-templates-table"
-              data={invoiceTemplates}
-              columns={templateColumns}
-              onRowClick={(record) => {
-                if (record.isStandard) {
-                  void handleCloneAndEdit(record);
-                } else {
-                  handleNavigateToEditor(record.template_id);
-                }
-              }}
-            />
-          </div>
-        )}
-      </CardContent>
+    <ListPage edge="shell">
+      <PageHeaderActions>
+        <CreateButton
+          id="create-new-template-button"
+          onClick={() => handleNavigateToEditor('new')}
+          label={t('templates.actions.create', { defaultValue: 'New layout' })}
+        />
+      </PageHeaderActions>
+      {error && (
+        <Alert variant="destructive" className="mb-block">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      {isLoading ? (
+        <LoadingIndicator
+          layout="stacked"
+          className="text-muted-foreground"
+          spinnerProps={{ size: 'md' }}
+          text={t('templates.loading', {
+            defaultValue: 'Loading invoice layouts',
+          })}
+        />
+      ) : (
+        <DataTable
+          id="invoice-templates-table"
+          data={invoiceTemplates}
+          columns={templateColumns}
+          onRowClick={(record) => {
+            if (record.isStandard) {
+              void handleCloneAndEdit(record);
+            } else {
+              handleNavigateToEditor(record.template_id);
+            }
+          }}
+        />
+      )}
       <DeleteEntityDialog
         id="delete-template-dialog"
         isOpen={Boolean(templateToDeleteId)}
@@ -411,7 +407,7 @@ const InvoiceTemplates: React.FC = () => {
         isValidating={isDeleteValidating}
         isDeleting={isDeleteProcessing}
       />
-    </Card>
+    </ListPage>
   );
 };
 

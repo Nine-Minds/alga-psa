@@ -5,6 +5,10 @@ const createTenantKnexMock = vi.fn();
 const runWithTenantMock = vi.fn();
 const upsertOAuthAccountLinkMock = vi.fn();
 const handleEligibleClientPortalProvisioningMock = vi.fn();
+const revokeClientPortalUserSessionsInTrxMock = vi.fn(async () => ({
+  sessionsRevoked: 1,
+  ottsCleared: 0,
+}));
 
 /**
  * The role is assigned through addUserRoles (@alga-psa/db), which carries the
@@ -33,6 +37,7 @@ vi.mock('@ee/lib/auth/oauthAccountLinks', () => ({
 
 vi.mock('@ee/lib/integrations/entra/sync/clientPortalProvisioning', () => ({
   handleEligibleClientPortalProvisioning: handleEligibleClientPortalProvisioningMock,
+  revokeClientPortalUserSessionsInTrx: revokeClientPortalUserSessionsInTrxMock,
 }));
 
 function buildUser(overrides: Partial<EntraSyncUser> = {}): EntraSyncUser {
@@ -60,6 +65,11 @@ describe('workflow portal access actions', () => {
     runWithTenantMock.mockReset();
     upsertOAuthAccountLinkMock.mockReset();
     handleEligibleClientPortalProvisioningMock.mockReset();
+    revokeClientPortalUserSessionsInTrxMock.mockReset();
+    revokeClientPortalUserSessionsInTrxMock.mockResolvedValue({
+      sessionsRevoked: 1,
+      ottsCleared: 0,
+    });
     runWithTenantMock.mockImplementation(async (_tenant: string, fn: () => Promise<unknown>) => fn());
   });
 
@@ -183,6 +193,12 @@ describe('workflow portal access actions', () => {
 
     expect(deactivate).toEqual({ outcome: 'deactivated' });
     expect(reactivate).toEqual({ outcome: 'reactivated' });
+    expect(revokeClientPortalUserSessionsInTrxMock).toHaveBeenCalledTimes(1);
+    expect(revokeClientPortalUserSessionsInTrxMock).toHaveBeenCalledWith(
+      trxMock,
+      'tenant-403',
+      'user-403'
+    );
     expect(updateMock).toHaveBeenCalledTimes(2);
   });
 
@@ -222,6 +238,7 @@ describe('workflow portal access actions', () => {
     });
 
     expect(result).toEqual({ outcome: 'none' });
+    expect(revokeClientPortalUserSessionsInTrxMock).not.toHaveBeenCalled();
     expect(updateMock).not.toHaveBeenCalled();
   });
 });

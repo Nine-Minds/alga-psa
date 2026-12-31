@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { getFolders, createFolder } from '../actions/documentActions';
 import { getDefaultFolders } from '../actions/defaultFolderActions';
 import {
@@ -316,7 +317,7 @@ export default function FolderSelectorModal({
                 onClick={handleCancelNewFolder}
                 disabled={creatingFolder}
               >
-                {tCommon('cancel', 'Cancel')}
+                {tCommon('actions.cancel', 'Cancel')}
               </Button>
               <Button
                 id="create-folder-btn"
@@ -352,18 +353,15 @@ export default function FolderSelectorModal({
             ) : (
               <div />
             )}
-            <Button
+            <CreateButton
               id="new-folder-btn"
               type="button"
               variant="outline"
               size="sm"
               onClick={handleStartNewFolder}
               disabled={loading}
-              className="flex items-center gap-2"
-            >
-              <FolderPlus className="w-4 h-4" />
-              {tDoc('folderSelector.newFolderButton', 'New folder')}
-            </Button>
+              label={tDoc('folderSelector.newFolderButton', 'New folder')}
+            />
           </div>
         )}
 

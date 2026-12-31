@@ -7,6 +7,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getCurrentUserPermissions } from '@alga-psa/user-composition/actions';
 import {
@@ -258,24 +259,22 @@ const RunStudioShell: React.FC<RunStudioShellProps> = ({ runId }) => {
                   : t('runStudio.pipeline.selectPrompt', { defaultValue: 'Select a step to highlight it.' })}
               </div>
             </div>
-            <div className="flex items-center gap-2">
-              <Button
-                id="workflow-run-pipeline-view-graph"
-                variant={pipelineViewMode === 'graph' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setPipelineViewMode('graph')}
-              >
-                {t('runStudio.pipeline.view.graph', { defaultValue: 'Graph' })}
-              </Button>
-              <Button
-                id="workflow-run-pipeline-view-list"
-                variant={pipelineViewMode === 'list' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setPipelineViewMode('list')}
-              >
-                {t('runStudio.pipeline.view.list', { defaultValue: 'List' })}
-              </Button>
-            </div>
+            <ViewSwitcher<'graph' | 'list'>
+              currentView={pipelineViewMode}
+              onChange={setPipelineViewMode}
+              options={[
+                {
+                  value: 'graph',
+                  label: t('runStudio.pipeline.view.graph', { defaultValue: 'Graph' }),
+                  id: 'workflow-run-pipeline-view-graph',
+                },
+                {
+                  value: 'list',
+                  label: t('runStudio.pipeline.view.list', { defaultValue: 'List' }),
+                  id: 'workflow-run-pipeline-view-list',
+                },
+              ]}
+            />
           </div>
 
           {pipelineViewMode === 'graph' ? (
@@ -340,6 +339,7 @@ const RunStudioShell: React.FC<RunStudioShellProps> = ({ runId }) => {
             runId={runId}
             workflowName={workflowName}
             canAdmin={canAdmin}
+            ownsPage
           />
         </div>
       </div>

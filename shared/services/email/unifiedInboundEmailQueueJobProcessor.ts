@@ -34,7 +34,6 @@ import { extractRelevantInboundHeaders } from '@alga-psa/shared/lib/email/automa
 import { classifyInboundAuthFailure } from '@alga-psa/shared/services/email/InboundEmailAuthFailurePolicy';
 import { classifyGraphFailure } from '@alga-psa/shared/services/diagnostics/graphFailure';
 import { EmailProviderLifecycleService } from '@alga-psa/shared/services/email/EmailProviderLifecycleService';
-import { getEmailWebhookBaseUrl } from './webhookBaseUrl';
 import { refreshImapAccessToken } from '@alga-psa/shared/services/email/imapOauthToken';
 import { assertImapOauthCredentialIssuerBound } from '@alga-psa/shared/services/email/imapOutboundTarget';
 import { normalizeInboundMessageIdentity } from '@alga-psa/shared/services/email/inboundEmailIdentity';
@@ -218,8 +217,6 @@ export async function fetchMicrosoftProviderConfig(job: UnifiedInboundEmailQueue
     throw new SourceMessageUnavailableError('microsoft_provider_not_found');
   }
 
-  const baseUrl = getEmailWebhookBaseUrl();
-  const derivedWebhookUrl = `${baseUrl}/api/email/webhooks/microsoft`;
   const ff = (row as any).mc_folder_filters;
   const folderToMonitor = Array.isArray(ff)
     ? ff[0] || 'Inbox'
@@ -240,7 +237,7 @@ export async function fetchMicrosoftProviderConfig(job: UnifiedInboundEmailQueue
     mailbox: row.mailbox,
     folder_to_monitor: folderToMonitor,
     active: row.is_active,
-    webhook_notification_url: (row as any).webhook_notification_url || derivedWebhookUrl,
+    webhook_notification_url: (row as any).webhook_notification_url || '',
     webhook_subscription_id: row.mc_webhook_subscription_id,
     webhook_expires_at: row.mc_webhook_expires_at,
     connection_status: (row as any).connection_status || row.status || 'connected',

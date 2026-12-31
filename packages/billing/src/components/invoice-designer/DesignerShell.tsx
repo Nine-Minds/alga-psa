@@ -37,6 +37,9 @@ import { AlignmentGuide, resolveFlexPadding } from './utils/layout';
 import { getDefinition } from './constants/componentCatalog';
 import { getPresetById } from './constants/presets';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import {
@@ -46,6 +49,7 @@ import {
   type ExpressionMode,
 } from '@alga-psa/workflows/expression-authoring';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
+import type { TFunction } from 'i18next';
 import type { LucideIcon } from 'lucide-react';
 import {
   AlignCenter,
@@ -79,7 +83,7 @@ import { useDesignerShortcuts } from './hooks/useDesignerShortcuts';
 import { useStructureCommands, type StructureCommand } from './hooks/useStructureCommands';
 import { planSubtreeRename, resolveInsertionTarget } from './utils/structureEditing';
 import { canNestWithinParent, getAllowedParentsForType, getComponentSchema } from './schema/componentSchema';
-import type { DesignerInspectorTab } from './schema/inspectorSchema';
+import { INSPECTOR_TAB_LABELS, type DesignerInspectorTab } from './schema/inspectorSchema';
 import { useDropTargeting, type DropPreview, type DropTargetingSubject } from './hooks/useDropTargeting';
 import { DropPreviewOverlay, captureDragGhost, type DragGhost } from './canvas/DropPreviewOverlay';
 import type { HandleResetSize, HandleResize } from './canvas/SelectionAdorner';
@@ -431,11 +435,6 @@ const mediaObjectFitOptions = (t: DesignerT): IconToggleOption[] => [
 ];
 
 const INSPECTOR_TABS: DesignerInspectorTab[] = ['content', 'style', 'layout'];
-const INSPECTOR_TAB_LABELS: Record<DesignerInspectorTab, string> = {
-  content: 'Content',
-  style: 'Style',
-  layout: 'Layout & size',
-};
 // Blocks whose content is edited by shell controls rather than schema panels.
 const SHELL_CONTENT_TYPES = new Set<DesignerComponentType>(['image', 'logo', 'barcode', 'attachment-list', 'field']);
 
@@ -489,7 +488,7 @@ const flexItemPresetOptions = (t: DesignerT): Array<{
   },
 ];
 
-const GRID_COLUMN_PRESETS: GridColumnPreset[] = [
+export const GRID_COLUMN_PRESETS: GridColumnPreset[] = [
   { id: 'single', label: '1 column', template: '1fr', tracks: [1] },
   { id: 'two-equal', label: '2 equal columns', template: '1fr 1fr', tracks: [1, 1] },
   { id: 'sidebar-main', label: 'Sidebar + main', template: '1fr 2fr', tracks: [1, 2] },
@@ -575,15 +574,13 @@ const resolveSelectedFieldType = (selectedNode: DesignerNode | null): { label: s
   };
 };
 
-const resolveSelectedNodeTypeLabel = (selectedNode: DesignerNode | null): string => {
+const resolveSelectedNodeTypeLabel = (selectedNode: DesignerNode | null, t: TFunction): string => {
   if (!selectedNode) {
     return '';
   }
-  const definition = getDefinition(selectedNode.type);
-  if (definition?.label) {
-    return definition.label;
-  }
-  return humanizeBindingToken(selectedNode.type);
+  return t(`designer.blocks.${selectedNode.type}.label`, {
+    defaultValue: getDefinition(selectedNode.type)?.label ?? humanizeBindingToken(selectedNode.type),
+  });
 };
 
 const resolveInsertModeFromTargetPath = (targetPath: string | null): ExpressionMode => {
@@ -686,28 +683,26 @@ const CustomPageSizeFields: React.FC<{ size: CustomPageSize; onChange: (next: Cu
           <label htmlFor="designer-custom-width-input" className="text-xs text-slate-500 block">
             {t('designer.pageSetup.customWidth', { defaultValue: 'Width' })}
           </label>
-          <Input
+          <NumericInput
             id="designer-custom-width-input"
-            type="number"
+            onBlur={() => commit(draft)}
             min={0}
             step={0.01}
-            value={draft.width}
-            onChange={(event) => setDraft({ ...draft, width: event.target.value })}
-            onBlur={() => commit(draft)}
+            value={textToNumber(draft.width)}
+            onChange={(width) => setDraft({ ...draft, width: numberToText(width) })}
           />
         </div>
         <div>
           <label htmlFor="designer-custom-height-input" className="text-xs text-slate-500 block">
             {t('designer.pageSetup.customHeight', { defaultValue: 'Height' })}
           </label>
-          <Input
+          <NumericInput
             id="designer-custom-height-input"
-            type="number"
+            onBlur={() => commit(draft)}
             min={0}
             step={0.01}
-            value={draft.height}
-            onChange={(event) => setDraft({ ...draft, height: event.target.value })}
-            onBlur={() => commit(draft)}
+            value={textToNumber(draft.height)}
+            onChange={(height) => setDraft({ ...draft, height: numberToText(height) })}
           />
         </div>
         <div>
@@ -891,7 +886,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
   const referenceNodeId = null;
   const selectedCounterpartNodeIds = useMemo(() => new Set<string>(), []);
   const selectedPreset = selectedNode?.layoutPresetId ? getPresetById(selectedNode.layoutPresetId) : null;
-  const selectedNodeTypeLabel = useMemo(() => resolveSelectedNodeTypeLabel(selectedNode), [selectedNode]);
+  const selectedNodeTypeLabel = useMemo(() => resolveSelectedNodeTypeLabel(selectedNode, t), [selectedNode, t]);
   const selectedFieldType = useMemo(() => resolveSelectedFieldType(selectedNode), [selectedNode]);
   const nodesById = useMemo(() => new Map(nodes.map((node) => [node.id, node] as const)), [nodes]);
   const selectedContainerLayout = useMemo(() => {
@@ -1404,6 +1399,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
             <div className="grid grid-cols-2 gap-2" data-automation-id="designer-container-layout-grid-presets">
               {GRID_COLUMN_PRESETS.map((preset) => {
                 const isSelected = normalizeGridTemplateColumns(preset.template) === activeGridTemplateColumns;
+                const presetLabel = t(`designer.shell.gridPreset.${preset.id}`, { defaultValue: preset.label });
                 return (
                   <button
                     key={preset.id}
@@ -1418,7 +1414,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                         : 'border-slate-200 dark:border-[rgb(var(--color-border-200))] text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800'
                     )}
                     aria-pressed={isSelected}
-                    aria-label={t('designer.shell.columnsAria', { defaultValue: 'Columns: {{preset}}', preset: preset.label })}
+                    aria-label={t('designer.shell.columnsAria', { defaultValue: 'Columns: {{preset}}', preset: presetLabel })}
                     data-automation-id={`designer-container-layout-grid-preset-${preset.id}`}
                   >
                     <div
@@ -1440,7 +1436,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                         />
                       ))}
                     </div>
-                    <div className="text-xs font-medium">{preset.label}</div>
+                    <div className="text-xs font-medium">{presetLabel}</div>
                   </button>
                 );
               })}
@@ -1687,17 +1683,12 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
       setNodeProp(selectedNode.id, 'style.flexBasis', trimmed, commit);
     };
 
-    const applyFlexNumber = (path: 'style.flexGrow' | 'style.flexShrink', raw: string, commit: boolean) => {
-      const trimmed = raw.trim();
-      if (trimmed.length === 0) {
+    const applyFlexNumber = (path: 'style.flexGrow' | 'style.flexShrink', value: number | undefined, commit: boolean) => {
+      if (value === undefined) {
         unsetNodeProp(selectedNode.id, path, commit);
         return;
       }
-      const numeric = Number(trimmed);
-      if (!Number.isFinite(numeric)) {
-        return;
-      }
-      setNodeProp(selectedNode.id, path, numeric, commit);
+      setNodeProp(selectedNode.id, path, value, commit);
     };
 
     return (
@@ -1708,11 +1699,9 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
         <div className="space-y-1">
           <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('designer.inspector.flexItem', { defaultValue: 'Flex item' })}</p>
           <p className="text-[11px] text-slate-500">
-            {t('designer.shell.flexItemHint', {
-              defaultValue: 'In this {{direction}} stack, these settings control how the item shares {{axis}} with its siblings.',
-              direction: selectedParentFlexLayout.flexDirection === 'row' ? 'horizontal' : 'vertical',
-              axis: mainAxisNoun,
-            })}
+            {selectedParentFlexLayout.flexDirection === 'row'
+              ? t('designer.shell.flexItemHint.row', { defaultValue: 'In this horizontal stack, these settings control how the item shares width with its siblings.' })
+              : t('designer.shell.flexItemHint.column', { defaultValue: 'In this vertical stack, these settings control how the item shares height with its siblings.' })}
           </p>
         </div>
         <div className="space-y-1.5">
@@ -1755,21 +1744,21 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="text-[10px] text-slate-500 block mb-1">{t('designer.shell.flexGrow', { defaultValue: 'Take extra space' })}</label>
-                <Input
-                  value={String(currentFlexGrow)}
-                  placeholder="0"
-                  onChange={(event) => applyFlexNumber('style.flexGrow', event.target.value, false)}
-                  onBlur={(event) => applyFlexNumber('style.flexGrow', event.target.value, true)}
+                <NumericInput
+                  min={0}
+                  value={currentFlexGrow}
+                  onChange={(value) => applyFlexNumber('style.flexGrow', value, false)}
+                  onBlur={() => applyFlexNumber('style.flexGrow', selectedSizingStyle?.flexGrow == null ? undefined : currentFlexGrow, true)}
                   data-automation-id="designer-flex-grow-input"
                 />
               </div>
               <div>
                 <label className="text-[10px] text-slate-500 block mb-1">{t('designer.shell.flexShrink', { defaultValue: 'Allow shrinking' })}</label>
-                <Input
-                  value={String(currentFlexShrink)}
-                  placeholder="1"
-                  onChange={(event) => applyFlexNumber('style.flexShrink', event.target.value, false)}
-                  onBlur={(event) => applyFlexNumber('style.flexShrink', event.target.value, true)}
+                <NumericInput
+                  min={0}
+                  value={currentFlexShrink}
+                  onChange={(value) => applyFlexNumber('style.flexShrink', value, false)}
+                  onBlur={() => applyFlexNumber('style.flexShrink', selectedSizingStyle?.flexShrink == null ? undefined : currentFlexShrink, true)}
                   data-automation-id="designer-flex-shrink-input"
                 />
               </div>
@@ -1906,9 +1895,13 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
           </div>
           <div className="flex items-center justify-between text-xs text-slate-600">
             <span>{t('designer.shell.attachments.items', { defaultValue: 'Items' })}</span>
-            <Button id="designer-attachment-add" variant="outline" size="xs" onClick={addItem}>
-              {t('designer.shell.attachments.add', { defaultValue: 'Add' })}
-            </Button>
+            <CreateButton
+              id="designer-attachment-add"
+              variant="outline"
+              size="xs"
+              onClick={addItem}
+              label={t('designer.shell.attachments.add', { defaultValue: 'Add attachment' })}
+            />
           </div>
           {items.length === 0 && <p className="text-xs text-slate-500">{t('designer.shell.attachments.empty', { defaultValue: 'No attachments defined.' })}</p>}
           {items.map((item) => (
@@ -2517,11 +2510,6 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
     });
   };
 
-  const handleMarginDraftChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const nextValue = event.target.value;
-    setPrintMarginDraft(nextValue);
-  };
-
   const commitMarginDraft = () => {
     if (printMarginDraft.trim().length === 0) {
       setPrintMarginDraft(`${currentPrintSettings.marginMm}`);
@@ -2572,7 +2560,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
         <span className="font-semibold text-slate-700 dark:text-slate-300">{t('designer.shell.selectedLabel', { defaultValue: 'Selected:' })}</span>{' '}
         {selectedNode ? (
           <span data-automation-id="designer-selected-context">
-            {getNodeName(selectedNode)} <span className="text-slate-500">({selectedNode.type})</span>
+            {getNodeName(selectedNode)} <span className="text-slate-500">({t(`designer.blocks.${selectedNode.type}.label`, { defaultValue: selectedNode.type })})</span>
           </span>
         ) : (
           <>
@@ -2867,16 +2855,15 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                   <label htmlFor="designer-margin-mm-input" className="text-xs text-slate-500 block">
                     {t('designer.pageSetup.marginMm', { defaultValue: 'Margin (mm)' })}
                   </label>
-                  <Input
+                  <NumericInput
                     id="designer-margin-mm-input"
-                    type="number"
+                    onBlur={commitMarginDraft}
+                    data-automation-id="designer-margin-mm-input"
                     min={0}
                     max={50}
                     step={0.1}
-                    value={printMarginDraft}
-                    onChange={handleMarginDraftChange}
-                    onBlur={commitMarginDraft}
-                    data-automation-id="designer-margin-mm-input"
+                    value={textToNumber(printMarginDraft)}
+                    onChange={(margin) => setPrintMarginDraft(numberToText(margin))}
                   />
                 </div>
               </div>

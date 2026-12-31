@@ -4,10 +4,13 @@ import React, { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Plus, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { IMarketingCampaign, IMarketingSequence, IMarketingSequenceStep, MarketingSequenceStatus } from '@alga-psa/types';
 import { createMarketingSequence, updateMarketingSequence } from '../actions/sequenceActions';
@@ -194,15 +197,13 @@ export function SequenceDialog({
                   <span className="text-xs text-[rgb(var(--color-text-500))]">
                     {t('marketing.sequences.dialog.delay', 'Wait')}
                   </span>
-                  <Input
+                  <NumericInput
                     id={`marketing-sequence-step-${index}-delay`}
-                    type="number"
-                    min={0}
                     className="w-20"
-                    value={step.delayValue}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                      updateStep(index, { delayValue: e.target.value })
-                    }
+                    maxDecimals={0}
+                    min={0}
+                    value={textToNumber(step.delayValue)}
+                    onChange={(value) => updateStep(index, { delayValue: numberToText(value) })}
                   />
                   <CustomSelect
                     id={`marketing-sequence-step-${index}-unit`}
@@ -235,17 +236,15 @@ export function SequenceDialog({
               </div>
             ))}
           </div>
-          <Button
+          <CreateButton
             id="marketing-sequence-add-step"
             type="button"
             size="sm"
             variant="dashed"
             className="mt-2"
             onClick={() => setStepDrafts((current) => [...current, { ...EMPTY_STEP }])}
-          >
-            <Plus className="mr-1 h-3.5 w-3.5" />
-            {t('marketing.sequences.dialog.addStep', 'Add step')}
-          </Button>
+            label={t('marketing.sequences.dialog.addStep', 'Add step')}
+          />
         </div>
 
         <div className="flex justify-end gap-2">

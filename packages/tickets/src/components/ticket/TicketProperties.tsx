@@ -11,6 +11,7 @@ import { ITicketResource } from '@alga-psa/types';
 import { ITag } from '@alga-psa/types';
 import { TagManager } from '@alga-psa/tags/components';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { resolveTicketCallPhoneWithSource } from './bento/ticketCallPhone';
 import { CallLink } from '@alga-psa/ui/components/CallLink';
@@ -33,6 +34,7 @@ import type { PartyDisplayTags } from '../../lib/partyDisplayTags';
 import { getUserTimeZone } from '@alga-psa/core';
 import { formatTicketDateTime } from '../../lib/ticketDateTimeFormat';
 import { formatTicketLocationDisplay } from '../../lib/formatTicketLocation';
+import { TicketContactGroupField } from './TicketContactGroupField';
 import { contactLocationSuggestion, requesterLocationLine } from '../../lib/requesterLocation';
 import type { AddTicketWatcherInput } from '@shared/services/tickets/ticketWatcherService';
 import TicketMaterialsCard from './TicketMaterialsCard';
@@ -93,6 +95,8 @@ interface TicketPropertiesProps {
   onChangeContact: (contactId: string | null) => void;
   onChangeClient: (clientId: string) => void;
   onChangeLocation?: (locationId: string | null) => void;
+  /** Saves the ticket's contact group. The field renders itself away while the client has none. */
+  onChangeContactGroup?: (contactGroupId: string | null) => void;
   /**
    * Saves the ticket's billing profile. Rendered only when the client holds
    * more than one profile (decision D6) and never required (decision D3).
@@ -177,6 +181,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
   onChangeContact,
   onChangeClient,
   onChangeLocation,
+  onChangeContactGroup,
   onChangeBillingProfile,
   onClientFilterStateChange,
   onClientTypeFilterChange,
@@ -218,7 +223,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
   const canCreateContact = useContactCreatePermission(canCreateContactProp);
   const dataSource = useTicketDataSource();
   const { getScheduledHoursForTicket, getTicketAppointmentRequests } = dataSource.ticket;
-  const { getClientBillingProfiles, searchClientsForPicker } = dataSource.people;
+  const { getClientBillingProfiles, listTicketContactGroupOptions, searchClientsForPicker } = dataSource.people;
   const { getTeamAvatarUrlsBatchAction, getContactAvatarUrlAction, getUserAvatarUrlsBatchAction } = dataSource.avatars;
   const { getUserContactId, getTicketingDisplaySettings } = dataSource.viewer;
   // These read 'en-US' outright, so they stayed American in every locale.
@@ -588,22 +593,14 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
               onTimeEntryLogged={onTimeEntryLogged}
             />
           )}
-          {dataSource.capabilities.timeEntryCreate && <Button
-            {...withDataAutomationId({ id: `${id}-add-time-entry-btn` })}
+          {dataSource.capabilities.timeEntryCreate && <CreateButton
+            id={`${id}-add-time-entry-btn`}
             type="button"
-            className={`w-full mt-4 flex items-center justify-center`}
+            className="w-full mt-4"
             onClick={onAddTimeEntry}
-            disabled={isLaunchingTimeEntry}
-          >
-            <span className="mr-2">{t('properties.addTimeEntry', 'Add time entry')}</span>
-            {isLaunchingTimeEntry ? (
-              <Spinner size="button" variant="inverted" />
-            ) : (
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="#D6BBFB">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-              </svg>
-            )}
-          </Button>}
+            busy={isLaunchingTimeEntry}
+            label={t('properties.addTimeEntry', 'Add time entry')}
+          />}
 
           {ticket.ticket_id && userId && (
             <TicketTimeEntries
@@ -997,6 +994,19 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                 />
               ) : null}
             </div>
+          )}
+          {client && onChangeContactGroup && (
+            <TicketContactGroupField
+              id={`${id}-contact-group`}
+              clientId={ticket.client_id}
+              boardId={ticket.board_id}
+              value={ticket.contact_group_id}
+              valueName={ticket.contact_group_name}
+              onChange={onChangeContactGroup}
+              loadOptions={listTicketContactGroupOptions}
+              disabled={isFieldFrozen('contact_group_id')}
+              className={getFieldContainerClassName('contact_group_id')}
+            />
           )}
           {/*
             Billing profile (F047). Renders nothing while the client has a

@@ -3,10 +3,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Button } from '@alga-psa/ui/components/Button';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import Drawer from '@alga-psa/ui/components/Drawer';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition } from '@alga-psa/types';
 import {
@@ -22,16 +23,11 @@ import {
   type WorkflowLaunchSkipReason,
 } from '@alga-psa/workflows/lib/workflowLaunchSkipReasons';
 
-type WindowKey = '24h' | '7d' | '30d';
-type GroupKey = 'attention' | 'guarded';
-
-const WINDOW_MS: Record<WindowKey, number> = {
+const WINDOW_MS = {
   '24h': 24 * 60 * 60 * 1000,
   '7d': 7 * 24 * 60 * 60 * 1000,
   '30d': 30 * 24 * 60 * 60 * 1000,
 };
-const ALL_REASONS = '__all__';
-const PAGE_SIZE = 10;
 
 type Props = {
   workflowId: string;
@@ -45,10 +41,6 @@ export default function WorkflowLaunchSkipsDrawer({ workflowId, isOpen, onClose 
   const { t } = useTranslation('msp/workflows');
   const { formatDate, formatRelativeTime } = useFormatters();
 
-  const [windowKey, setWindowKey] = useState<WindowKey>('7d');
-  const [group, setGroup] = useState<GroupKey>('attention');
-  const [reasonFilter, setReasonFilter] = useState<string>(ALL_REASONS);
-  const [page, setPage] = useState(1);
   const [summary, setSummary] = useState<WorkflowLaunchSkipSummary | null>(null);
   const [items, setItems] = useState<WorkflowLaunchSkipListItem[]>([]);
   const [totalItems, setTotalItems] = useState(0);
@@ -63,19 +55,64 @@ export default function WorkflowLaunchSkipsDrawer({ workflowId, isOpen, onClose 
     [t]
   );
 
+  const total = (counted?: { total: number }) => (counted ? ` (${counted.total})` : '');
+  // The reasons differ between the two groups, so only those of the shown one can be chosen.
+  const reasonFilter = (reasons: ReadonlyArray<{ reason: string }> = []) => selectFilter({
+    key: 'reason',
+    name: t('designer.launchSkips.drawer.reasonLabel', { defaultValue: 'Reason' }),
+    all: 'all',
+    optionsLoadLater: true,
+    options: [
+      { value: 'all', label: t('designer.launchSkips.drawer.allReasons', { defaultValue: 'All reasons' }) },
+      ...reasons.map(({ reason }) => ({ value: reason, label: reasonLabel(reason) })),
+    ],
+  });
+  const list = useListController({
+    id: 'workflow-launch-skips',
+    filters: [
+      selectFilter({
+        key: 'window',
+        name: t('designer.launchSkips.drawer.windowLabel', { defaultValue: 'Time window' }),
+        defaultValue: '7d',
+        options: [
+          { value: '24h', label: t('designer.launchSkips.drawer.window.24h', { defaultValue: 'Last 24 hours' }) },
+          { value: '7d', label: t('designer.launchSkips.drawer.window.7d', { defaultValue: 'Last 7 days' }) },
+          { value: '30d', label: t('designer.launchSkips.drawer.window.30d', { defaultValue: 'Last 30 days' }) },
+        ],
+      }),
+      selectFilter({
+        key: 'group',
+        name: t('designer.launchSkips.drawer.groupLabel', { defaultValue: 'Type' }),
+        defaultValue: 'attention',
+        options: [
+          {
+            value: 'attention',
+            label: `${t('designer.launchSkips.drawer.groupAttention', { defaultValue: 'Needs attention' })}${total(summary?.alarming)}`,
+          },
+          {
+            value: 'guarded',
+            label: `${t('designer.launchSkips.drawer.groupGuarded', { defaultValue: 'Guarded / paused (intentional)' })}${total(summary?.intentional)}`,
+          },
+        ],
+      }),
+      {
+        ...reasonFilter([...(summary?.alarming.byReason ?? []), ...(summary?.intentional.byReason ?? [])]),
+        render: (control) =>
+          reasonFilter((control.values?.group === 'guarded' ? summary?.intentional : summary?.alarming)?.byReason).render(control),
+      },
+    ],
+    adjust: (next, previous) => (next.group === previous.group ? next : { ...next, reason: 'all' }),
+    // The drawer is in here, so the list does not know that it stands in one.
+    address: false,
+  });
+  const { page, pageSize, values: { window: windowKey, group, reason } } = list.query;
+
   const intentional = group === 'guarded';
   const groupSummary = summary ? (intentional ? summary.intentional : summary.alarming) : null;
 
-  // Reset paging/expansion whenever the filter shape changes.
   useEffect(() => {
-    setPage(1);
     setExpandedSkipId(null);
-  }, [windowKey, group, reasonFilter]);
-
-  // Changing group invalidates the reason filter (reasons differ per group).
-  useEffect(() => {
-    setReasonFilter(ALL_REASONS);
-  }, [group]);
+  }, [windowKey, group, reason]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -89,9 +126,9 @@ export default function WorkflowLaunchSkipsDrawer({ workflowId, isOpen, onClose 
             workflowId,
             from,
             intentional,
-            ...(reasonFilter !== ALL_REASONS ? { reason: reasonFilter } : {}),
+            ...(reason !== 'all' ? { reason } : {}),
             page,
-            pageSize: PAGE_SIZE,
+            pageSize,
           }),
         ]);
         if (cancelled) return;
@@ -107,34 +144,14 @@ export default function WorkflowLaunchSkipsDrawer({ workflowId, isOpen, onClose 
     return () => {
       cancelled = true;
     };
-  }, [isOpen, workflowId, windowKey, intentional, reasonFilter, page]);
-
-  const windowOptions = useMemo(
-    () => [
-      { value: '24h', label: t('designer.launchSkips.drawer.window.24h', { defaultValue: 'Last 24 hours' }) },
-      { value: '7d', label: t('designer.launchSkips.drawer.window.7d', { defaultValue: 'Last 7 days' }) },
-      { value: '30d', label: t('designer.launchSkips.drawer.window.30d', { defaultValue: 'Last 30 days' }) },
-    ],
-    [t]
-  );
-
-  const reasonOptions = useMemo(
-    () => [
-      { value: ALL_REASONS, label: t('designer.launchSkips.drawer.allReasons', { defaultValue: 'All reasons' }) },
-      ...(groupSummary?.byReason ?? []).map((entry) => ({
-        value: entry.reason,
-        label: reasonLabel(entry.reason),
-      })),
-    ],
-    [groupSummary, reasonLabel, t]
-  );
+  }, [isOpen, workflowId, windowKey, intentional, reason, page, pageSize]);
 
   const columns: ColumnDefinition<WorkflowLaunchSkipListItem>[] = useMemo(
     () => [
       {
         title: t('designer.launchSkips.drawer.columns.received', { defaultValue: 'Received' }),
         dataIndex: 'createdAt',
-        width: '140px',
+        kind: 'date',
         render: (_value: unknown, record: WorkflowLaunchSkipListItem) => (
           <span title={formatDate(record.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}>
             {formatRelativeTime(record.createdAt)}
@@ -144,12 +161,15 @@ export default function WorkflowLaunchSkipsDrawer({ workflowId, isOpen, onClose 
       {
         title: t('designer.launchSkips.drawer.columns.event', { defaultValue: 'Event' }),
         dataIndex: 'eventDisplayName',
+        kind: 'name',
+        keep: 1,
         render: (_value: unknown, record: WorkflowLaunchSkipListItem) => record.eventDisplayName || record.eventName,
       },
       {
         title: t('designer.launchSkips.drawer.columns.reason', { defaultValue: 'Reason' }),
         dataIndex: 'reason',
-        width: '180px',
+        kind: 'status',
+        keep: 2,
         render: (_value: unknown, record: WorkflowLaunchSkipListItem) => (
           <Badge variant={record.intentional ? 'default-muted' : 'warning'} className="whitespace-normal text-left">
             {reasonLabel(record.reason)}
@@ -159,6 +179,8 @@ export default function WorkflowLaunchSkipsDrawer({ workflowId, isOpen, onClose 
       {
         title: t('designer.launchSkips.drawer.columns.message', { defaultValue: 'Message' }),
         dataIndex: 'message',
+        kind: 'longText',
+        keep: 3,
         render: (_value: unknown, record: WorkflowLaunchSkipListItem) => (
           <span className="line-clamp-2 text-sm" title={record.message}>
             {record.message}
@@ -212,47 +234,7 @@ export default function WorkflowLaunchSkipsDrawer({ workflowId, isOpen, onClose 
           {t('designer.launchSkips.drawer.title', { defaultValue: 'Skipped events' })}
         </h2>
 
-        <div className="flex items-end gap-3">
-          <div className="w-48">
-            <CustomSelect
-              id="workflow-launch-skips-window"
-              label={t('designer.launchSkips.drawer.windowLabel', { defaultValue: 'Time window' })}
-              options={windowOptions}
-              value={windowKey}
-              onValueChange={(value) => setWindowKey(value as WindowKey)}
-            />
-          </div>
-          <div className="w-64">
-            <CustomSelect
-              id="workflow-launch-skips-reason"
-              label={t('designer.launchSkips.drawer.reasonLabel', { defaultValue: 'Reason' })}
-              options={reasonOptions}
-              value={reasonFilter}
-              onValueChange={setReasonFilter}
-            />
-          </div>
-        </div>
-
-        <div className="flex gap-2">
-          <Button
-            id="workflow-launch-skips-group-attention"
-            size="sm"
-            variant={group === 'attention' ? 'default' : 'outline'}
-            onClick={() => setGroup('attention')}
-          >
-            {t('designer.launchSkips.drawer.groupAttention', { defaultValue: 'Needs attention' })}
-            {summary ? ` (${summary.alarming.total})` : ''}
-          </Button>
-          <Button
-            id="workflow-launch-skips-group-guarded"
-            size="sm"
-            variant={group === 'guarded' ? 'default' : 'outline'}
-            onClick={() => setGroup('guarded')}
-          >
-            {t('designer.launchSkips.drawer.groupGuarded', { defaultValue: 'Guarded / paused (intentional)' })}
-            {summary ? ` (${summary.intentional.total})` : ''}
-          </Button>
-        </div>
+        <ListFilterToolbar controller={list} />
 
         {loadError && (
           <div className="text-sm text-destructive">
@@ -294,9 +276,7 @@ export default function WorkflowLaunchSkipsDrawer({ workflowId, isOpen, onClose 
           data={items}
           columns={columns}
           pagination
-          pageSize={PAGE_SIZE}
-          currentPage={page}
-          onPageChange={setPage}
+          {...list.paging}
           totalItems={totalItems}
           onRowClick={(record: WorkflowLaunchSkipListItem) =>
             setExpandedSkipId((current) => (current === record.skipId ? null : record.skipId))

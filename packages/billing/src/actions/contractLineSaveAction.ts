@@ -19,6 +19,7 @@ import {
 import { ContractLineServiceConfigurationService } from '../services/contractLineServiceConfigurationService';
 import { syncPrepaidBlockIssuancesForContractLine } from '../services/prepaidBlockIssuanceSync';
 import { syncRecurringServicePeriodsForContractLine } from './recurringServicePeriodSync';
+import { retirePeriodsOfInactiveLine } from '@alga-psa/shared/billingClients/contractLineBillingRetirement';
 import type { ContractLineServiceMembershipAddition } from './contractLineServiceActions';
 import { applyContractLineServiceMembershipChangesInTransaction } from '../lib/billing/contractLineMembership';
 import {
@@ -332,6 +333,7 @@ export const saveContractLineEdit = withAuth(async (
       // changes neither of them.
 
       // ---- Writes. Everything below shares `trx`; any throw rolls it all back. ----
+      await retirePeriodsOfInactiveLine(trx, tenant, lineRow);
       const before = {
         billing_timing: lineRow.billing_timing,
         cadence_owner: lineRow.cadence_owner,

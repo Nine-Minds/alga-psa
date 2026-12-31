@@ -10,6 +10,7 @@ import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -767,14 +768,14 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
 
     setIsProcessing(true);
     try {
-      const startDate = new Date(event.scheduled_start);
-      const endDate = new Date(event.scheduled_end);
+      // Explicit approval date and time are both interpreted as UTC.
+      const startIso = new Date(event.scheduled_start).toISOString();
 
       const result = await approveRequest({
         appointment_request_id: event.work_item_id,
         assigned_user_id: assignedTechnicianId,
-        final_date: startDate.toISOString().split('T')[0],
-        final_time: startDate.toTimeString().slice(0, 5),
+        final_date: startIso.slice(0, 10),
+        final_time: startIso.slice(11, 16),
         generate_teams_meeting: Boolean(teamsMeetingCapability?.available && generateTeamsMeeting),
       });
 
@@ -1755,16 +1756,13 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                 <label htmlFor="interval" className="block text-sm font-medium text-gray-700">
                   {t('entryPopup.recurrence.intervalLabel', { defaultValue: 'Interval' })}
                 </label>
-                <Input
+                <NumericInput
                   id="interval"
-                  type="number"
+                  maxDecimals={0}
                   value={recurrencePattern.interval}
-                  onChange={(e) => {
-                    const value = parseInt(e.target.value);
-                    if (value < 1 || value > 100) {
-                      // Don't update if out of range
-                      return;
-                    }
+                  onChange={(value) => {
+                    // An emptied field keeps the last number
+                    if (!value) return;
                     setRecurrencePattern(prev => {
                       if (prev === null) return null;
                       return { ...prev, interval: value };
@@ -1807,16 +1805,13 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                 <label htmlFor="count" className="block text-sm font-medium text-gray-700">
                   {t('entryPopup.recurrence.occurrencesLabel', { defaultValue: 'Occurrences' })}
                 </label>
-                <Input
+                <NumericInput
                   id="count"
-                  type="number"
+                  maxDecimals={0}
                   value={recurrencePattern.count}
-                  onChange={(e) => {
-                    const value = parseInt(e.target.value);
-                    if (value < 1 || value > 100) {
-                      // Don't update if out of range
-                      return;
-                    }
+                  onChange={(value) => {
+                    // An emptied field keeps the last number
+                    if (!value) return;
                     setRecurrencePattern(prev => {
                       if (prev === null) return null;
                       return { ...prev, count: value };

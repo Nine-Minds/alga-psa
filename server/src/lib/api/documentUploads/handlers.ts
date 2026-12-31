@@ -10,13 +10,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { Knex } from 'knex';
 import { createTenantKnex, runWithTenant } from '@alga-psa/db';
+import { runWithWriteOrigin, type WriteOrigin } from '@alga-psa/db/writeOrigin';
 import type { IUser } from '@alga-psa/types';
 import { AuthenticationError, withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/authorization/rbac';
 import { recordsImportDefinition } from '@alga-psa/jobs/lib/migrations/recordsImport/registry';
 import { ApiKeyServiceForApi } from '@/lib/services/apiKeyServiceForApi';
 import { buildAuthenticatedApiContext, handleApiError, TooManyRequestsError, type AuthenticatedApiContext } from '@/lib/api/middleware/apiMiddleware';
+import { apiWriteOrigin } from '@/lib/api/middleware/apiWriteOrigin';
 import { enforceApiRateLimit } from '@/lib/api/rateLimit/enforce';
+import { BadRequestError, PayloadTooLargeError } from '@/lib/api/middleware/apiErrors';
+import { readBoundedJson } from '@/lib/api/utils/boundedJson';
 import { coManagedWorkspaceDenial } from '@/lib/api/coManagedWorkspaceDenial';
 import {
   UploadSessionError,
@@ -28,6 +32,9 @@ import {
   receiveChunk,
   UPLOAD_SESSION_PURPOSES,
 } from '@alga-psa/documents/lib/documentUploadSessions';
+
+/** A create request is a few short metadata fields; the file itself arrives in chunks. */
+const CREATE_UPLOAD_MAX_BODY_BYTES = 16 * 1024;
 
 type Principal =
   | { kind: 'session'; tenant: string; user: IUser }
@@ -90,10 +97,11 @@ async function authenticated(
     // Refuse before any read while the workspace awaits co-managed acceptance (session and API key alike).
     const denial = await coManagedWorkspaceDenial(principal.tenant);
     if (denial) return denial;
-    return await runWithTenant(principal.tenant, async () => {
+    const origin: WriteOrigin = principal.kind === 'api-key' ? apiWriteOrigin(principal.context) : { kind: 'ui' };
+    return await runWithWriteOrigin(origin, () => runWithTenant(principal.tenant, async () => {
       const { knex } = await createTenantKnex(principal.tenant);
       return run({ tenant: principal.tenant, user: principal.user, knex });
-    });
+    }));
   } catch (error) {
     if (error instanceof UploadSessionError) {
       return errorResponse(error.status, error.code, error.message, error.headers, error.details);
@@ -109,9 +117,13 @@ export function createUploadHandler(request: NextRequest): Promise<Response> {
   return authenticated(request, async ({ tenant, user, knex }) => {
     let body: Record<string, any>;
     try {
-      body = await request.json();
-    } catch {
-      return errorResponse(400, 'INVALID_REQUEST', 'Request body must be JSON');
+      body = await readBoundedJson(request, CREATE_UPLOAD_MAX_BODY_BYTES) as Record<string, any>;
+    } catch (error) {
+      if (error instanceof PayloadTooLargeError) {
+        return errorResponse(413, error.code, error.message, {}, error.details);
+      }
+      if (error instanceof BadRequestError) return errorResponse(400, 'INVALID_REQUEST', error.message);
+      throw error;
     }
     if (!body || typeof body !== 'object') return errorResponse(400, 'INVALID_REQUEST', 'Request body must be JSON');
     // The one field that decides which rule set applies is never guessed: a
@@ -121,9 +133,9 @@ export function createUploadHandler(request: NextRequest): Promise<Response> {
       return errorResponse(400, 'INVALID_REQUEST', `purpose must be one of: ${UPLOAD_SESSION_PURPOSES.join(', ')}`);
     }
     if (body.purpose === 'records-import') {
-      // The same answer for a record type that does not exist and one this user may not create.
+      // The same answer for a record type that does not exist and one this user may not import.
       const definition = recordsImportDefinition(String(body.recordType));
-      if (!definition || !await hasPermission({ ...user, tenant }, definition.resource, 'create', knex)) {
+      if (!definition || !await hasPermission({ ...user, tenant }, definition.resource, definition.importAction ?? 'create', knex)) {
         return errorResponse(403, 'FORBIDDEN', 'Permission denied: Cannot import these records');
       }
     }

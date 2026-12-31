@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown, ChevronUp, Phone, PhoneOff, X } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -483,9 +484,13 @@ export function IncomingCallCard({
                   </Link>
                 </Button>
               )}
-              <Button id={`${idPrefix}-new-ticket`} size="sm" disabled={busy} onClick={() => onNewTicket(entry)}>
-                {t('telephony.incomingCall.newTicket', { defaultValue: 'New ticket' })}
-              </Button>
+              <CreateButton
+                id={`${idPrefix}-new-ticket`}
+                size="sm"
+                disabled={busy}
+                onClick={() => onNewTicket(entry)}
+                label={t('telephony.incomingCall.newTicket', { defaultValue: 'New ticket' })}
+              />
               {onSaveNumberToContact && !contactHasThisNumber && (
                 <Button
                   id={`${idPrefix}-save-number`}
@@ -509,18 +514,25 @@ export function IncomingCallCard({
                   </Button>
                   {/* A known client with no contact is still a call worth a
                       ticket: the quick screen takes a client-only prefill. */}
-                  <Button id={`${idPrefix}-new-ticket`} size="sm" disabled={busy} onClick={() => onNewTicket(entry)}>
-                    {t('telephony.incomingCall.newTicket', { defaultValue: 'New ticket' })}
-                  </Button>
+                  <CreateButton
+                    id={`${idPrefix}-new-ticket`}
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => onNewTicket(entry)}
+                    label={t('telephony.incomingCall.newTicket', { defaultValue: 'New ticket' })}
+                  />
                 </>
               )}
               {/* A restricted match, or an ambiguous number, is a contact that
                   already exists: offering "Create contact" there would mint a
                   duplicate of the very record the agent should be picking. */}
               {!restricted && !ambiguous && (
-                <Button id={`${idPrefix}-create-contact`} size="sm" onClick={() => onCreateContact(call)}>
-                  {t('telephony.incomingCall.createContact', { defaultValue: 'Create contact' })}
-                </Button>
+                <CreateButton
+                  id={`${idPrefix}-create-contact`}
+                  size="sm"
+                  onClick={() => onCreateContact(call)}
+                  label={t('telephony.incomingCall.createContact', { defaultValue: 'New contact' })}
+                />
               )}
             </>
           )}

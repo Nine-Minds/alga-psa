@@ -77,7 +77,8 @@
       "failedToLoadAdHocEntryData": "Échec du chargement des données de l'entrée ad hoc",
       "failedToLoadInteractionData": "Échec du chargement des données de l'interaction",
       "failedToLoadAppointmentRequestData": "Échec du chargement des données de la demande de rendez-vous",
-      "failedToLoadOpportunityStepData": "Impossible de charger les données de l'étape de l'opportunité"
+      "failedToLoadOpportunityStepData": "Impossible de charger les données de l'étape de l'opportunité",
+      "scheduleResultsTruncated": "Les résultats du calendrier sont incomplets. Ouvrez le calendrier pour trouver cette entrée."
     },
     "errors": {
       "loadUsers": "Impossible de charger les utilisateurs. Veuillez essayer de rafraîchir la page.",
@@ -122,7 +123,10 @@
       "taskUpdated": "Tâche mise à jour avec succès",
       "scheduleEntryUpdated": "Entrée de planning mise à jour avec succès",
       "scheduleEntryCreated": "Entrée de planning créée avec succès"
-    }
+    },
+    "scheduleResultsTruncated": "D’autres activités du planning sont disponibles. Chargez la page suivante pour les afficher.",
+    "loadMore": "Charger plus",
+    "loading": "Chargement…"
   },
   "events": {
     "actions": {
@@ -136,14 +140,16 @@
       "unassigned": "Non assigné",
       "unknownAgent": "Agent inconnu",
       "untitled": "Sans titre",
-      "thisScheduleEntry": "cette entrée de planning"
+      "thisScheduleEntry": "cette entrée de planning",
+      "untitledEvent": "Événement sans titre"
     },
     "tooltip": {
       "privateEvent": "Occupé\nDébut : {{start}}\nFin : {{end}}",
       "eventDetails": "{{title}}\nAssigné à : {{assigned}}\nDébut : {{start}}\nFin : {{end}}"
     },
     "errors": {
-      "validateDeletion": "Impossible de valider la suppression. Veuillez réessayer."
+      "validateDeletion": "Impossible de valider la suppression. Veuillez réessayer.",
+      "deleteUnavailable": "L’action de suppression n’est pas disponible."
     }
   },
   "badges": {

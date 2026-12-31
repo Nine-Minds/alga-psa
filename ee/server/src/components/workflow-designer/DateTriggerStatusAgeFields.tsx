@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText } from '@alga-psa/ui/lib/numberText';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { BoardPicker } from '@alga-psa/ui/components/settings/general/BoardPicker';
@@ -97,14 +98,14 @@ export function DateTriggerStatusAgeFields({
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label htmlFor="workflow-date-status-days" className="mb-1 block text-sm font-medium">{t('designer.form.statusAgeDays', { defaultValue: 'Days in status' })}</label>
-          <Input
+          <NumericInput
             id="workflow-date-status-days"
-            type="number"
+            disabled={disabled}
+            maxDecimals={0}
             min={1}
             max={365}
             value={value.days}
-            disabled={disabled}
-            onChange={(event) => patch({ days: parseDayCount(event.target.value) ?? 1 })}
+            onChange={(days) => patch({ days: parseDayCount(numberToText(days)) ?? 1 })}
           />
         </div>
         <div className="flex items-end">
@@ -119,14 +120,14 @@ export function DateTriggerStatusAgeFields({
         {repeating && (
           <div>
             <label htmlFor="workflow-date-status-repeat-days" className="mb-1 block text-sm font-medium">{t('designer.form.statusAgeRepeatEvery', { defaultValue: 'Repeat every (days)' })}</label>
-            <Input
+            <NumericInput
               id="workflow-date-status-repeat-days"
-              type="number"
+              disabled={disabled}
+              maxDecimals={0}
               min={1}
               max={365}
-              value={value.repeatEveryDays ?? ''}
-              disabled={disabled}
-              onChange={(event) => patch({ repeatEveryDays: parseDayCount(event.target.value) ?? 1 })}
+              value={value.repeatEveryDays}
+              onChange={(days) => patch({ repeatEveryDays: parseDayCount(numberToText(days)) ?? 1 })}
             />
           </div>
         )}

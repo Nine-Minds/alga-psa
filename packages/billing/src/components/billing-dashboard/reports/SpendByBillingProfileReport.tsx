@@ -211,6 +211,7 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
     {
       title: t('spendByProfile.columns.profile', { defaultValue: 'Billing profile' }),
       dataIndex: 'profileName',
+      kind: 'name',
       render: (_value, row) => (
         <button
           type="button"
@@ -234,21 +235,29 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
     {
       title: t('spendByProfile.columns.charges', { defaultValue: 'Charges' }),
       dataIndex: 'chargeCount',
+      kind: 'number',
+      keep: 6,
       render: (value) => String(value),
     },
     {
       title: t('spendByProfile.columns.net', { defaultValue: 'Net' }),
       dataIndex: 'netAmount',
+      kind: 'number',
+      keep: 4,
       render: (value) => money(Number(value)),
     },
     {
       title: t('spendByProfile.columns.tax', { defaultValue: 'Tax' }),
       dataIndex: 'taxAmount',
+      kind: 'number',
+      keep: 5,
       render: (value) => money(Number(value)),
     },
     {
       title: t('spendByProfile.columns.total', { defaultValue: 'Total' }),
       dataIndex: 'total',
+      kind: 'number',
+      keep: 1,
       render: (value, row) => (
         <div>
           <div className="font-medium">{money(Number(value))}</div>
@@ -267,6 +276,8 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
         defaultValue: 'Fell back to default',
       }),
       dataIndex: 'clientDefaultFallbackAmount',
+      kind: 'number',
+      keep: 3,
       render: (value) =>
         Number(value) === 0 ? (
           <span className="text-gray-400">—</span>
@@ -284,6 +295,8 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
           {
             title: t('spendByProfile.columns.change', { defaultValue: 'Change' }),
             dataIndex: 'billingProfileId',
+            kind: 'number',
+            keep: 2,
             render: (_value: unknown, row: SpendByProfileRow) => {
               const prior = comparisonByProfileId.get(row.billingProfileId)?.total ?? 0;
               const delta = row.total - prior;
@@ -389,7 +402,7 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
           </p>
         </div>
         )}
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-wrap items-end gap-3" data-action-row>
           {hosted ? null : (
           <>
           <div>

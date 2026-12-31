@@ -4,6 +4,8 @@ import { isSupportedContractCadenceFrequency } from '@shared/billingClients/clie
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -15,8 +17,8 @@ import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { ContractWizardData } from '../ContractWizard';
 import { BillingTimingField } from '../BillingTimingField';
 import { getClientByIdForBilling } from '@alga-psa/billing/actions/billingClientsActions';
-import type { UseBillingClientResult } from '../../../../hooks/useBillingClient';
-import { CURRENCY_OPTIONS, getCurrencySymbol, currencyFractionDigits } from '@alga-psa/core';
+import { billsOnProfileCycle, lineBillingCycleOf, type UseBillingClientResult } from '../../../../hooks/useBillingClient';
+import { CURRENCY_OPTIONS, currencyFractionDigits } from '@alga-psa/core';
 import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import {
   Calendar,
@@ -46,6 +48,11 @@ import {
   keepDraftLineFrequenciesOnContractCadence,
 } from './draftLineFrequency';
 import { templatePickerLabel } from './templatePickerOption';
+import {
+  overrideRenewalDefaults,
+  resolveRenewalSettings,
+  type RenewalDefaults,
+} from '../renewalSettings';
 
 type TemplateOption = {
   contract_id: string;
@@ -59,6 +66,7 @@ type TemplateOption = {
 
 interface ContractBasicsStepProps {
   data: ContractWizardData;
+  renewalDefaults: RenewalDefaults;
   billingClient: UseBillingClientResult;
   updateData: (data: Partial<ContractWizardData>) => void;
   templates: TemplateOption[];
@@ -79,6 +87,7 @@ const parseLocalYMD = (ymd?: string): Date | undefined => {
 
 export function ContractBasicsStep({
   data,
+  renewalDefaults,
   billingClient,
   updateData,
   templates,
@@ -97,7 +106,6 @@ export function ContractBasicsStep({
   const { client: summaryClient, prime: primeSummaryClient } = billingClient;
   // Latest picked client id: a slow currency lookup for an earlier pick must not apply.
   const latestPickedClientIdRef = useRef<string>(data.client_id || '');
-  const [poAmountInput, setPoAmountInput] = useState<string>('');
   const [filterState, setFilterState] = useState<'all' | 'active' | 'inactive'>('active');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
   const [startDate, setStartDate] = useState<Date | undefined>(parseLocalYMD(data.start_date));
@@ -110,13 +118,6 @@ export function ContractBasicsStep({
     const fractionDigits = currencyFractionDigits(currencyCode);
     return { currencyCode, fractionDigits, minorUnitFactor: Math.pow(10, fractionDigits) };
   }, [data.currency_code]);
-  const currencySymbol = getCurrencySymbol(data.currency_code);
-
-  useEffect(() => {
-    if (data.po_amount !== undefined) {
-      setPoAmountInput((data.po_amount / currencyMeta.minorUnitFactor).toFixed(currencyMeta.fractionDigits));
-    }
-  }, [data.po_amount, currencyMeta.fractionDigits, currencyMeta.minorUnitFactor]);
 
   useEffect(() => {
     setStartDate(parseLocalYMD(data.start_date));
@@ -175,7 +176,7 @@ export function ContractBasicsStep({
   // contract's frequency IS the client's cycle. The state is kept in step with
   // the client by ContractWizard so the lookup survives step navigation.
   const followsClientSchedule = (data.cadence_owner ?? 'client') === 'client';
-  const clientBillingCycle = summaryClient?.billing_cycle ?? null;
+  const clientBillingCycle = lineBillingCycleOf(summaryClient);
   // Dropping the authored frequencies leaves the submission with nothing to
   // request, so each line is written with the cycle the engine bills on.
   const clearedLineFrequencies: Partial<ContractWizardData> = clearDraftLineFrequencies(data);
@@ -184,10 +185,28 @@ export function ContractBasicsStep({
   const selectedTemplate = selectedTemplateId
     ? templates.find((template) => template.contract_id === selectedTemplateId)
     : undefined;
-  const effectiveRenewalMode = data.renewal_mode ?? 'manual';
+  const renewal = resolveRenewalSettings(data, renewalDefaults);
+  const effectiveRenewalMode = renewal.renewal_mode;
   const isRenewalEnabled = effectiveRenewalMode !== 'none';
   const isAutoRenew = effectiveRenewalMode === 'auto';
   const useTenantRenewalDefaults = data.use_tenant_renewal_defaults ?? true;
+  const setUseTenantRenewalDefaults = (checked: boolean) =>
+    updateData(
+      checked
+        ? { use_tenant_renewal_defaults: checked, renewal_inherited_fields: undefined }
+        : overrideRenewalDefaults(data),
+    );
+  const setRenewalMode = (value: string) => {
+    // The select can echo a value it was given (the defaults arriving); that is not an edit.
+    if (value === effectiveRenewalMode) return;
+    updateData(
+      overrideRenewalDefaults(data, {
+        renewal_mode: value as NonNullable<ContractWizardData['renewal_mode']>,
+      }),
+    );
+  };
+  const setNoticePeriod = (days: number | undefined) =>
+    updateData(overrideRenewalDefaults(data, { notice_period_days: days }));
 
   return (
     <div className="space-y-6" data-automation-id="contract-basics-step">
@@ -244,7 +263,7 @@ export function ContractBasicsStep({
                 {t('wizardBasics.template.preview.billingCadenceLabel', { defaultValue: 'Billing cadence:' })}
               </span>{' '}
               {selectedTemplate.billing_frequency
-                ? selectedTemplate.billing_frequency.replace(/_/g, ' ')
+                ? formatBillingFrequency(selectedTemplate.billing_frequency)
                 : t('wizardBasics.template.preview.notSpecified', { defaultValue: 'Not specified' })}
             </p>
             {selectedTemplate.currency_code && (
@@ -357,6 +376,7 @@ export function ContractBasicsStep({
       {followsClientSchedule ? (
         <ClientCadenceFrequencyNotice
           clientBillingCycle={clientBillingCycle}
+          fromBillingProfile={billsOnProfileCycle(summaryClient)}
           automationId="contract-basics-client-cadence-frequency"
         />
       ) : (
@@ -379,25 +399,36 @@ export function ContractBasicsStep({
         </div>
       )}
 
-      <div className="space-y-2">
-        <Label htmlFor="contract-basics-billing-timing" className="flex items-center gap-2">
-          <Repeat className="h-4 w-4" />
-          {t('wizardBasics.billingTiming.label', { defaultValue: 'Billing timing' })}
-        </Label>
-        <BillingTimingField
-          id="contract-basics-billing-timing"
-          lineType="Fixed"
-          value={data.billing_timing ?? 'arrears'}
-          onChange={(value) => updateData({ billing_timing: value })}
-          hideHelp
-        />
+      {data.template_id ? (
         <p className="text-xs text-[rgb(var(--color-text-400))]">
-          {t('billingTimingField.contractDefaultHelp', {
+          {t('wizardBasics.billingTiming.templateHelp', {
             defaultValue:
-              'Default for fixed lines, which can bill in advance. Hourly and usage lines always bill in arrears, whatever you choose here.',
+              'Each line keeps the billing timing set in the template. You can review it in {{templateLines}} and {{reviewCreate}}.',
+            templateLines: t('wizard.steps.templateLines', { defaultValue: 'Template lines' }),
+            reviewCreate: t('wizard.steps.reviewCreate', { defaultValue: 'Review & create' }),
           })}
         </p>
-      </div>
+      ) : (
+        <div className="space-y-2">
+          <Label htmlFor="contract-basics-billing-timing" className="flex items-center gap-2">
+            <Repeat className="h-4 w-4" />
+            {t('wizardBasics.billingTiming.label', { defaultValue: 'Billing timing' })}
+          </Label>
+          <BillingTimingField
+            id="contract-basics-billing-timing"
+            lineType="Fixed"
+            value={data.billing_timing ?? 'arrears'}
+            onChange={(value) => updateData({ billing_timing: value })}
+            hideHelp
+          />
+          <p className="text-xs text-[rgb(var(--color-text-400))]">
+            {t('billingTimingField.contractDefaultHelp', {
+              defaultValue:
+                'Default for fixed lines, which can bill in advance. Hourly and usage lines always bill in arrears, whatever you choose here.',
+            })}
+          </p>
+        </div>
+      )}
 
       <div className="space-y-3 border border-[rgb(var(--color-border-200))] rounded-md p-4 bg-[rgb(var(--color-border-50))]">
         <div>
@@ -547,16 +578,14 @@ export function ContractBasicsStep({
               </Label>
               <p className="text-xs text-[rgb(var(--color-text-500))]">
                 {t('wizardBasics.renewal.useTenantDefaultsDescription', {
-                  defaultValue: 'Apply organization-level renewal settings unless explicitly overridden.',
+                  defaultValue: 'Tenant defaults apply while this is on. Changing the renewal mode or notice period turns it off for this contract.',
                 })}
               </p>
             </div>
             <Switch
               id="use-tenant-renewal-defaults-fixed"
               checked={useTenantRenewalDefaults}
-              onCheckedChange={(checked) =>
-                updateData({ use_tenant_renewal_defaults: checked })
-              }
+              onCheckedChange={setUseTenantRenewalDefaults}
             />
           </div>
           <div className="space-y-2">
@@ -567,11 +596,7 @@ export function ContractBasicsStep({
               id="renewal-mode-fixed"
               options={renewalModeOptions}
               value={effectiveRenewalMode}
-              onValueChange={(value: string) =>
-                updateData({
-                  renewal_mode: value as NonNullable<ContractWizardData['renewal_mode']>,
-                })
-              }
+              onValueChange={setRenewalMode}
               placeholder={t('wizardBasics.renewal.modePlaceholder', { defaultValue: 'Select renewal mode' })}
               className="w-full"
             />
@@ -581,25 +606,13 @@ export function ContractBasicsStep({
               <Label htmlFor="notice-period-fixed" className="text-xs font-medium">
                 {t('wizardBasics.renewal.noticePeriodLabel', { defaultValue: 'Notice period (days)' })}
               </Label>
-              <Input
+              <NumericInput
                 id="notice-period-fixed"
-                type="number"
-                min={0}
-                step={1}
-                value={data.notice_period_days ?? ''}
-                onChange={(e) => {
-                  const nextValue = e.target.value.trim();
-                  if (!nextValue) {
-                    updateData({ notice_period_days: undefined });
-                    return;
-                  }
-                  const parsed = Number.parseInt(nextValue, 10);
-                  updateData({
-                    notice_period_days: Number.isFinite(parsed) ? Math.max(0, parsed) : undefined,
-                  });
-                }}
-                placeholder={t('wizardBasics.renewal.noticePeriodPlaceholder', { defaultValue: 'e.g., 30' })}
                 className="w-full"
+                maxDecimals={0}
+                min={0}
+                value={renewal.notice_period_days}
+                onChange={setNoticePeriod}
               />
             </div>
           )}
@@ -608,26 +621,13 @@ export function ContractBasicsStep({
               <Label htmlFor="renewal-term-fixed" className="text-xs font-medium">
                 {t('wizardBasics.renewal.termLabel', { defaultValue: 'Renewal term (months)' })}
               </Label>
-              <Input
+              <NumericInput
                 id="renewal-term-fixed"
-                type="number"
-                min={1}
-                step={1}
-                value={data.renewal_term_months ?? ''}
-                onChange={(e) => {
-                  const nextValue = e.target.value.trim();
-                  if (!nextValue) {
-                    updateData({ renewal_term_months: undefined });
-                    return;
-                  }
-                  const parsed = Number.parseInt(nextValue, 10);
-                  updateData({
-                    renewal_term_months:
-                      Number.isFinite(parsed) && parsed > 0 ? parsed : undefined,
-                  });
-                }}
-                placeholder={t('wizardBasics.renewal.termPlaceholder', { defaultValue: 'e.g., 12' })}
                 className="w-full"
+                maxDecimals={0}
+                min={1}
+                value={data.renewal_term_months}
+                onChange={(months) => updateData({ renewal_term_months: months || undefined })}
               />
             </div>
           )}
@@ -657,16 +657,14 @@ export function ContractBasicsStep({
               </Label>
               <p className="text-xs text-[rgb(var(--color-text-500))]">
                 {t('wizardBasics.renewal.useTenantDefaultsDescription', {
-                  defaultValue: 'Apply organization-level renewal settings unless explicitly overridden.',
+                  defaultValue: 'Tenant defaults apply while this is on. Changing the renewal mode or notice period turns it off for this contract.',
                 })}
               </p>
             </div>
             <Switch
               id="use-tenant-renewal-defaults-evergreen"
               checked={useTenantRenewalDefaults}
-              onCheckedChange={(checked) =>
-                updateData({ use_tenant_renewal_defaults: checked })
-              }
+              onCheckedChange={setUseTenantRenewalDefaults}
             />
           </div>
           <div className="space-y-2">
@@ -677,11 +675,7 @@ export function ContractBasicsStep({
               id="renewal-mode-evergreen"
               options={renewalModeOptions}
               value={effectiveRenewalMode}
-              onValueChange={(value: string) =>
-                updateData({
-                  renewal_mode: value as NonNullable<ContractWizardData['renewal_mode']>,
-                })
-              }
+              onValueChange={setRenewalMode}
               placeholder={t('wizardBasics.renewal.modePlaceholder', { defaultValue: 'Select renewal mode' })}
               className="w-full"
             />
@@ -691,25 +685,13 @@ export function ContractBasicsStep({
               <Label htmlFor="notice-period-evergreen" className="text-xs font-medium">
                 {t('wizardBasics.renewal.noticePeriodLabel', { defaultValue: 'Notice period (days)' })}
               </Label>
-              <Input
+              <NumericInput
                 id="notice-period-evergreen"
-                type="number"
-                min={0}
-                step={1}
-                value={data.notice_period_days ?? ''}
-                onChange={(e) => {
-                  const nextValue = e.target.value.trim();
-                  if (!nextValue) {
-                    updateData({ notice_period_days: undefined });
-                    return;
-                  }
-                  const parsed = Number.parseInt(nextValue, 10);
-                  updateData({
-                    notice_period_days: Number.isFinite(parsed) ? Math.max(0, parsed) : undefined,
-                  });
-                }}
-                placeholder={t('wizardBasics.renewal.noticePeriodPlaceholder', { defaultValue: 'e.g., 30' })}
                 className="w-full"
+                maxDecimals={0}
+                min={0}
+                value={renewal.notice_period_days}
+                onChange={setNoticePeriod}
               />
             </div>
           )}
@@ -718,26 +700,13 @@ export function ContractBasicsStep({
               <Label htmlFor="renewal-term-evergreen" className="text-xs font-medium">
                 {t('wizardBasics.renewal.termLabel', { defaultValue: 'Renewal term (months)' })}
               </Label>
-              <Input
+              <NumericInput
                 id="renewal-term-evergreen"
-                type="number"
-                min={1}
-                step={1}
-                value={data.renewal_term_months ?? ''}
-                onChange={(e) => {
-                  const nextValue = e.target.value.trim();
-                  if (!nextValue) {
-                    updateData({ renewal_term_months: undefined });
-                    return;
-                  }
-                  const parsed = Number.parseInt(nextValue, 10);
-                  updateData({
-                    renewal_term_months:
-                      Number.isFinite(parsed) && parsed > 0 ? parsed : undefined,
-                  });
-                }}
-                placeholder={t('wizardBasics.renewal.termPlaceholder', { defaultValue: 'e.g., 12' })}
                 className="w-full"
+                maxDecimals={0}
+                min={1}
+                value={data.renewal_term_months}
+                onChange={(months) => updateData({ renewal_term_months: months || undefined })}
               />
             </div>
           )}
@@ -828,39 +797,15 @@ export function ContractBasicsStep({
 
             <div className="space-y-2">
               <Label htmlFor="po_amount">{t('wizardBasics.po.amountLabel', { defaultValue: 'PO amount' })}</Label>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[rgb(var(--color-text-400))]">
-                  {currencySymbol}
-                </span>
-                <Input
-                  id="po_amount"
-                  type="text"
-                  inputMode="decimal"
-                  value={poAmountInput}
-                  onChange={(e) => {
-                    const value = e.target.value.replace(/[^0-9.]/g, '');
-                    const decimalCount = (value.match(/\./g) || []).length;
-                    if (decimalCount <= 1) {
-                      setPoAmountInput(value);
-                    }
-                  }}
-                  onBlur={() => {
-                    if (poAmountInput.trim() === '' || poAmountInput === '.') {
-                      setPoAmountInput('');
-                      updateData({ po_amount: undefined });
-                    } else {
-                      const majorUnits = parseFloat(poAmountInput) || 0;
-                      const minorUnits = Math.round(majorUnits * currencyMeta.minorUnitFactor);
-                      updateData({ po_amount: minorUnits });
-                      setPoAmountInput((minorUnits / currencyMeta.minorUnitFactor).toFixed(currencyMeta.fractionDigits));
-                    }
-                  }}
-                  placeholder={
-                    currencyMeta.fractionDigits === 0 ? '0' : `0.${'0'.repeat(currencyMeta.fractionDigits)}`
-                  }
-                  className="pl-10"
-                />
-              </div>
+              <CurrencyInput
+                id="po_amount"
+                currencyCode={currencyMeta.currencyCode}
+                min={0}
+                value={data.po_amount === undefined ? undefined : data.po_amount / currencyMeta.minorUnitFactor}
+                onChange={(amount) => updateData({
+                  po_amount: amount === undefined ? undefined : Math.round(amount * currencyMeta.minorUnitFactor),
+                })}
+              />
               <p className="text-xs text-[rgb(var(--color-text-400))]">
                 {t('wizardBasics.po.amountHint', { defaultValue: 'Total authorized amount on the purchase order.' })}
               </p>
@@ -900,26 +845,24 @@ export function ContractBasicsStep({
                   ? ` - ${formatDateFns(parseLocalYMD(data.end_date)!, 'MM/dd/yyyy')}`
                   : ` (${t('wizardBasics.summary.values.ongoing', { defaultValue: 'Ongoing' })})`}
               </p>
-              {data.renewal_mode && (
-                <p>
-                  <strong>{t('wizardBasics.summary.labels.renewalMode', { defaultValue: 'Renewal mode:' })}</strong>{' '}
-                  {data.renewal_mode === 'none'
-                    ? t('wizardBasics.renewal.modeOptions.none', { defaultValue: 'No renewal' })
-                    : data.renewal_mode === 'manual'
-                      ? t('wizardBasics.renewal.modeOptions.manual', { defaultValue: 'Manual renewal' })
-                      : t('wizardBasics.renewal.modeOptions.auto', { defaultValue: 'Auto renew' })}
-                </p>
-              )}
-              {data.renewal_mode && data.renewal_mode !== 'none' && data.notice_period_days !== undefined && (
+              <p>
+                <strong>{t('wizardBasics.summary.labels.renewalMode', { defaultValue: 'Renewal mode:' })}</strong>{' '}
+                {effectiveRenewalMode === 'none'
+                  ? t('wizardBasics.renewal.modeOptions.none', { defaultValue: 'No renewal' })
+                  : effectiveRenewalMode === 'manual'
+                    ? t('wizardBasics.renewal.modeOptions.manual', { defaultValue: 'Manual renewal' })
+                    : t('wizardBasics.renewal.modeOptions.auto', { defaultValue: 'Auto renew' })}
+              </p>
+              {isRenewalEnabled && renewal.notice_period_days !== undefined && (
                 <p>
                   <strong>{t('wizardBasics.summary.labels.noticePeriod', { defaultValue: 'Notice period:' })}</strong>{' '}
                   {t('wizardBasics.summary.values.noticePeriodDays', {
                     defaultValue: '{{count}} day',
-                    count: data.notice_period_days,
+                    count: renewal.notice_period_days,
                   })}
                 </p>
               )}
-              {data.renewal_mode === 'auto' && data.renewal_term_months !== undefined && (
+              {isAutoRenew && data.renewal_term_months !== undefined && (
                 <p>
                   <strong>{t('wizardBasics.summary.labels.renewalTerm', { defaultValue: 'Renewal term:' })}</strong>{' '}
                   {t('wizardBasics.summary.values.renewalTermMonths', {

@@ -40,7 +40,7 @@ const notFound = () => new RecordsImportRequestError('not_found', 'This import n
 async function assertMayImport(knex: Knex, tenant: string, user: IUserWithRoles, profile: RecordsImportProfile): Promise<void> {
   const definition = recordsImportDefinition(profile.recordType);
   const allowed = definition && user.user_type === 'internal'
-    && await hasPermission({ ...user, tenant }, definition.resource, 'create', knex)
+    && await hasPermission({ ...user, tenant }, definition.resource, definition.importAction ?? 'create', knex)
     && (profile.existing !== 'update' || await hasPermission({ ...user, tenant }, definition.resource, 'update', knex));
   if (!allowed) throw new RecordsImportRequestError('permission', 'Permission denied: Cannot import these records');
 }

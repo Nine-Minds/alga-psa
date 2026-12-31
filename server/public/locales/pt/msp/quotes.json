@@ -155,7 +155,6 @@
       "pdf": "PDF",
       "duplicate": "Duplicado",
       "back": "Voltar",
-      "moreActions": "Mais ações",
       "cancel": "Cancelar",
       "previewPdf": "Visualizar PDF",
       "convertToSalesOrder": "Converter em pedido de venda",
@@ -164,7 +163,6 @@
     },
     "headings": {
       "editQuote": "Editar cotação",
-      "editTemplate": "Editar modelo de cotação",
       "newQuote": "Nova cotação",
       "newTemplate": "Novo modelo de cotação",
       "quote": "Cotação",
@@ -248,7 +246,8 @@
       "save": "Falha ao salvar cotação",
       "saveFailed": "Falha ao salvar cotação",
       "workflowAction": "Falha ao {{action}}",
-      "removeItem": "Falha ao remover o item da cotação"
+      "removeItem": "Falha ao remover o item da cotação",
+      "loadSenders": "Não foi possível carregar os endereços de remetente."
     },
     "loading": "Carregando formulário de cotação...",
     "notices": {
@@ -269,22 +268,21 @@
     "validation": {
       "clientRequired": "O cliente é obrigatório",
       "titleRequired": "O título é obrigatório, a menos que seja criado a partir do modelo",
-      "priceRequired": "Introduza um preço explícito para {{item}} na moeda da proposta antes de guardar. Introduza 0 se zero for intencional."
+      "priceRequired": "Introduza um preço explícito para {{item}} na moeda da proposta antes de guardar. Introduza 0 se zero for intencional.",
+      "unnamedItem": "este item"
     },
     "header": {
       "editTemplate": "Editar modelo de cotação",
       "newTemplate": "Novo modelo de cotação",
       "editQuote": "Editar cotação",
       "newQuote": "Nova cotação",
-      "version": "v{{version}}",
-      "quoteTotalLabel": "Cotação total"
+      "version": "v{{version}}"
     },
     "breadcrumb": {
       "newQuote": "Nova cotação",
       "newQuoteTemplate": "Novo modelo de cotação"
     },
     "subtitle": {
-      "template": "Modelo · {{description}}",
       "forClient": "Para {{clientName}}",
       "expires": "Expira {{date}}"
     },
@@ -330,7 +328,7 @@
       "mixBoth": "recorrente e único",
       "mixRecurring": "recorrente",
       "mixOneTime": "uma vez",
-      "addLocation": "+ Adicionar localização",
+      "addLocation": "Adicionar localização",
       "fromTemplate": "+ Do modelo"
     },
     "locations": {
@@ -362,7 +360,12 @@
     },
     "footer": {
       "savedAgo": "Alterações salvas · {{ago}}",
-      "unsaved": "Alterações não salvas"
+      "unsaved": "Alterações não salvas",
+      "justNow": "agora mesmo",
+      "minutesAgo_one": "há {{count}} min",
+      "minutesAgo_other": "há {{count}} min",
+      "hoursAgo_one": "há {{count}} h",
+      "hoursAgo_other": "há {{count}} h"
     },
     "sidebar": {
       "quoteTotal": "Cotação total",
@@ -386,7 +389,8 @@
       "standardLayout": "Padrão",
       "customLayout": "Personalizado",
       "tenantDefault": "Padrão do locatário",
-      "changeLayout": "Mudar"
+      "changeLayout": "Mudar",
+      "totalsError": "Não foi possível calcular o imposto e os totais, que ficam ocultos até a próxima atualização bem-sucedida: edite os itens novamente ou recarregue a página."
     },
     "sectionTitles": {
       "title": "Títulos das seções da cotação agrupada",
@@ -395,6 +399,14 @@
       "oneTimeLabel": "Título da seção avulsa",
       "monthlyPlaceholder": "Mensal",
       "oneTimePlaceholder": "Único"
+    },
+    "taxAreas": {
+      "changed_one": "Área fiscal alterada em {{count}} linha para corresponder a {{clientName}}.",
+      "changed_other": "Área fiscal alterada em {{count}} linhas para corresponder a {{clientName}}.",
+      "kept_one": "{{count}} linha mantém a própria área fiscal ({{areas}}). Verifique se está correta para {{clientName}}.",
+      "kept_other": "{{count}} linhas mantêm a própria área fiscal ({{areas}}). Verifique se estão corretas para {{clientName}}.",
+      "useClientArea": "Usar a área fiscal de {{clientName}}",
+      "newClient": "o novo cliente"
     }
   },
   "quoteDetail": {
@@ -513,6 +525,37 @@
         "description": "Proposta visualizada por link de e-mail",
         "descriptionWithRecipient": "Proposta visualizada por {{email}} por link de e-mail",
         "type": "Visualizada por link de e-mail"
+      },
+      "types": {
+        "created": "Criada",
+        "updated": "Atualizada",
+        "createdRevision": "Revisão criada",
+        "createdFromQuote": "Criada a partir de uma cotação",
+        "duplicated": "Duplicada",
+        "statusChanged": "Status alterado",
+        "superseded": "Substituída",
+        "sent": "Enviada",
+        "resent": "Enviada novamente",
+        "reminderSent": "Lembrete enviado",
+        "approvalSubmitted": "Enviada para aprovação",
+        "approved": "Aprovada",
+        "changesRequested": "Alterações solicitadas",
+        "accepted": "Aceita",
+        "rejected": "Rejeitada",
+        "cancelled": "Cancelada",
+        "expired": "Expirada",
+        "converted": "Convertida",
+        "convertedToContract": "Convertida em contrato",
+        "convertedToInvoice": "Convertida em fatura",
+        "convertedToSalesOrder": "Convertida em pedido de venda",
+        "convertedInvoiceDeleted": "Fatura convertida excluída",
+        "addedAsMaterials": "Adicionada como materiais",
+        "signerConfirmationClaimed": "Confirmação ao signatário em andamento",
+        "signerConfirmationSent": "Confirmação enviada ao signatário",
+        "signerConfirmationFailed": "Falha na confirmação ao signatário",
+        "imagesLeftOut": "Imagens omitidas",
+        "viewed": "Visualizada",
+        "contractDeleted": "Contrato convertido excluído"
       }
     }
   },
@@ -553,7 +596,9 @@
       "service": "serviço",
       "setPrice": "Definir preço",
       "taxable": "Tributável",
-      "ungroupedItems": "Itens desagrupados"
+      "ungroupedItems": "Itens desagrupados",
+      "itemCount_one": "{{count}} item",
+      "itemCount_other": "{{count}} itens"
     },
     "placeholders": {
       "phaseSection": "por exemplo Descoberta, lançamento, em andamento",
@@ -600,10 +645,22 @@
       "quoteWideHint": "Os descontos aplicam-se a toda a cotação, por isso não estão associados a uma localização.",
       "removeGroup": "Remover local",
       "subtotal": "Subtotal de localização",
-      "addLocationButton": "+ Adicionar localização",
+      "addLocationButton": "Adicionar localização",
       "needMoreLocations": "Este cliente possui apenas um local ativo. Adicione um segundo local nas configurações do cliente para ativar a cotação de vários sites.",
       "allLocationsInUse": "Todos os locais ativos deste cliente já têm um grupo nesta cotação.",
       "emptyGroup": "Ainda não há itens para este local."
+    },
+    "productDescription": {
+      "edited": "Editada para esta cotação",
+      "label": "Descrição do produto",
+      "matchesProduct": "Corresponde ao produto",
+      "productGone": "Produto não está mais no catálogo",
+      "useCurrent": "Usar a descrição atual do produto"
+    },
+    "taxUnresolved": {
+      "badge": "Sem taxa de imposto para {{region}}",
+      "badgeNoRegion": "Taxa de imposto padrão indisponível",
+      "totalsNote": "Não foi possível calcular o imposto de algumas linhas. Essas linhas mostram 0 de imposto."
     },
     "image": {
       "afterSave": "A imagem atual do produto será usada depois de salvar.",
@@ -715,7 +772,6 @@
   },
   "quoteApproval": {
     "title": "Aprovações de cotação",
-    "description": "Revise as cotações que aguardam a aprovação do gerente antes de serem enviadas aos clientes.",
     "settings": {
       "label": "Aprovação necessária antes do envio",
       "enabled": "Os rascunhos de cotações devem ser aprovados antes do envio.",
@@ -759,7 +815,7 @@
       "description": "Use Salvar como modelo de uma cotação para criar seu primeiro modelo reutilizável."
     },
     "actions": {
-      "createQuoteFromTemplate": "Criar cotação a partir do modelo",
+      "createQuoteFromTemplate": "Nova cotação a partir do modelo",
       "delete": "Excluir",
       "editTemplate": "Editar modelo",
       "templateActions": "Ações de modelo"
@@ -858,7 +914,16 @@
       "shape": "Forma",
       "renderFailed": "Falha na renderização.",
       "shapeFailed": "A forma falhou.",
-      "shapingFailed": "A modelagem falhou."
+      "shapingFailed": "A modelagem falhou.",
+      "severities": {
+        "error": "Erro"
+      },
+      "statuses": {
+        "idle": "Aguardando",
+        "running": "Em andamento",
+        "success": "Sucesso",
+        "error": "Erro"
+      }
     },
     "tabs": {
       "code": "Código",
@@ -873,12 +938,8 @@
   },
   "templatesPage": {
     "title": "Layouts de cotação",
-    "description": "Projete os layouts usados ​​para renderizar PDFs de cotação e visualizações.",
     "actions": {
       "openMenu": "Abrir menu"
-    },
-    "cards": {
-      "availableLayouts": "Layouts disponíveis"
     },
     "dialogs": {
       "deleteConfirm": "Tem certeza de que deseja excluir \"{{name}}\"?"

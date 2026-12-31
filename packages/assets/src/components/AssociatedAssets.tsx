@@ -26,9 +26,8 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Monitor, Server, Smartphone, Printer, Network, Boxes } from 'lucide-react';
 import { getIconComponent } from '@alga-psa/ui/components/IconPicker';
 import { useAssetStatusLabel } from '../lib/assetStatus';
-import { resolveAssetTypeLabel } from '../lib/assetTypeDisplay';
 import { isBuiltinAssetTypeSlug } from '../lib/assetTypeAttributes';
-import { useAssetTypeRegistry } from './shared/useAssetTypeOptions';
+import { assetTypeLabel, useAssetTypeRegistry } from './shared/useAssetTypeOptions';
 import { ContentCard } from '@alga-psa/ui/components';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -145,10 +144,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
 
     const getAssetStatusLabel = useAssetStatusLabel();
 
-    const getAssetTypeLabel = (type: string) =>
-        t(`associatedAssets.assetTypes.${type}`, {
-            defaultValue: resolveAssetTypeLabel(assetTypeEntries, type)
-        });
+    const getAssetTypeLabel = (type: string) => assetTypeLabel(t, type, assetTypeEntries);
 
     const getRelationshipTypeLabel = (type: string) =>
         t(`associatedAssets.relationshipTypes.${type}`, {

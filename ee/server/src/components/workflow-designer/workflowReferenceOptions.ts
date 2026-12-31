@@ -1,7 +1,8 @@
 import { formatWorkflowFieldLabel } from './workflowFieldNames';
 import type { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 
-import { WORKFLOW_CAUGHT_ERROR_FIELDS } from '@alga-psa/workflows/authoring';
+import type { TFunction } from 'i18next';
+import { englishText, getWorkflowCaughtErrorFields } from './expression-editor/workflowMetaDescriptions';
 import { resolveLocalJsonSchemaRef } from './jsonSchemaRefs';
 import type { DataContext, JsonSchema } from './workflowDataContext';
 
@@ -126,7 +127,8 @@ const pushUniqueOption = (options: SelectOption[], value: string, label: string)
 
 export const buildWorkflowReferenceFieldOptions = (
   payloadSchema: JsonSchema | null,
-  dataContext: DataContext | null
+  dataContext: DataContext | null,
+  t: TFunction = englishText
 ): SelectOption[] => {
   const options: SelectOption[] = [];
 
@@ -138,8 +140,8 @@ export const buildWorkflowReferenceFieldOptions = (
   pushUniqueOption(options, 'meta.tags', 'meta.tags');
 
   if (dataContext?.inCatchBlock) {
-    pushUniqueOption(options, 'error', '⚠️ error (caught by this Try/Catch)');
-    for (const field of WORKFLOW_CAUGHT_ERROR_FIELDS) {
+    pushUniqueOption(options, 'error', `⚠️ ${t('designer.dataContext.caughtErrorOption', { defaultValue: 'error (caught by this try/catch)' })}`);
+    for (const field of getWorkflowCaughtErrorFields(t)) {
       pushUniqueOption(options, `error.${field.name}`, `error.${field.name} (${field.description})`);
     }
   }
@@ -165,12 +167,12 @@ export const buildWorkflowReferenceFieldOptions = (
     pushUniqueOption(
       options,
       dataContext.forEach.itemVar,
-      `🔄 ${dataContext.forEach.itemVar} (current item)`
+      `🔄 ${dataContext.forEach.itemVar} (${t('sourceDataTree.loop.currentItem', { defaultValue: 'current item' })})`
     );
     pushUniqueOption(
       options,
       dataContext.forEach.indexVar,
-      `🔢 ${dataContext.forEach.indexVar} (loop index)`
+      `🔢 ${dataContext.forEach.indexVar} (${t('sourceDataTree.loop.loopIndex', { defaultValue: 'loop index' })})`
     );
   }
 

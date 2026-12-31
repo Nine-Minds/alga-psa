@@ -3,6 +3,9 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
@@ -686,15 +689,14 @@ export function SalesOrderDetail({
                             </div>
                           ) : (
                             // No vendor PO yet — confirming would dead-end, so offer creation instead.
-                            <Button
+                            <CreateButton
                               id={`so-line-create-dropship-po-${line.so_line_id}`}
                               variant="outline"
                               size="sm"
                               disabled={busy !== null}
                               onClick={() => openCreatePo(line)}
-                            >
-                              {t('salesOrders.actions.createDropShipPo', 'Create drop-ship PO')}
-                            </Button>
+                              label={t('salesOrders.actions.createDropShipPo', 'Add drop-ship PO')}
+                            />
                           )
                         )}
                         {line.track_stock && (
@@ -889,14 +891,14 @@ export function SalesOrderDetail({
               </div>
             ) : (
               <div className="space-y-3">
-                <Input
+                <NumericInput
                   id="so-fulfill-quantity"
                   label={t('common.quantity', 'Quantity')}
-                  type="number"
+                  maxDecimals={0}
                   min={1}
                   max={remainingOf(fulfillLine)}
-                  value={fulfillQty}
-                  onChange={(e) => setFulfillQty(e.target.value)}
+                  value={textToNumber(fulfillQty)}
+                  onChange={(value) => setFulfillQty(numberToText(value))}
                 />
                 {fulfillLine.track_stock ? (
                   <>
@@ -992,14 +994,13 @@ export function SalesOrderDetail({
                     </div>
                   </div>
                 ))}
-                <Button
+                <CreateButton
                   id="so-dropship-add-serial"
                   variant="outline"
                   size="sm"
                   onClick={() => setSerialRows((rows) => [...rows, { serial_number: '', mac_address: '' }])}
-                >
-                  {t('salesOrders.dropShipDialog.addSerial', 'Add serial')}
-                </Button>
+                  label={t('salesOrders.dropShipDialog.addSerial', 'Add serial')}
+                />
               </div>
             ) : (
               <p className="text-sm text-gray-500">

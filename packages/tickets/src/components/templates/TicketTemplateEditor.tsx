@@ -5,7 +5,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { PartialBlock } from '@blocknote/core';
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { toast } from 'react-hot-toast';
 import type { ITicketTemplate, PendingTag, TicketTemplateReferenceProblem, TicketTemplateUsage } from '@alga-psa/types';
@@ -14,6 +14,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
@@ -241,7 +242,7 @@ export interface TicketTemplateEditorProps {
 
 /**
  * Create / edit page body for a ticket template: name, ticket fields, description, tags, checklist
- * and custom fields. "Create template from ticket" lands here prefilled; nothing is persisted until Save.
+ * and custom fields. "New template from ticket" lands here prefilled; nothing is persisted until Save.
  */
 function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEditorProps) {
   const { t } = useTranslation('features/tickets');
@@ -747,11 +748,10 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
           </div>
         ))}
         {!readOnly && (
-          <Button id={`${ID}-checklist-add`} type="button" variant="outline" size="sm"
-            onClick={() => patch({ checklist: [...form.checklist, { key: nextKey(), item_name: '', is_required: true, description: null, checklist_template_id: null }] })}>
-            <Plus className="h-4 w-4 mr-1" />
-            {t('templates.checklist.add', 'Add item')}
-          </Button>
+          <CreateButton id={`${ID}-checklist-add`} type="button" variant="outline" size="sm"
+            onClick={() => patch({ checklist: [...form.checklist, { key: nextKey(), item_name: '', is_required: true, description: null, checklist_template_id: null }] })}
+            label={t('templates.checklist.add', 'Add item')}
+          />
         )}
       </SectionCard>
 
@@ -789,10 +789,14 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
         ))}
         {!readOnly && (
           <div className="flex flex-wrap items-center gap-2">
-            <Button id={`${ID}-links-add`} type="button" variant="outline" size="sm" onClick={() => openLinkDialog()}>
-              <Plus className="h-4 w-4 mr-1" />
-              {t('templates.links.add', 'Add link')}
-            </Button>
+            <CreateButton
+              id={`${ID}-links-add`}
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => openLinkDialog()}
+              label={t('templates.links.add', 'Add link')}
+            />
             <HuduArticlePicker
               id={`${ID}-links-hudu`}
               onPick={(article) => openLinkDialog({
@@ -870,11 +874,10 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
           </div>
         ))}
         {!readOnly && (
-          <Button id={`${ID}-custom-field-add`} type="button" variant="outline" size="sm"
-            onClick={() => patch({ customFields: [...form.customFields, { key: nextKey(), name: '', text: '', original: '' }] })}>
-            <Plus className="h-4 w-4 mr-1" />
-            {t('templates.customFields.add', 'Add field')}
-          </Button>
+          <CreateButton id={`${ID}-custom-field-add`} type="button" variant="outline" size="sm"
+            onClick={() => patch({ customFields: [...form.customFields, { key: nextKey(), name: '', text: '', original: '' }] })}
+            label={t('templates.customFields.add', 'Add field')}
+          />
         )}
       </SectionCard>
     </div>

@@ -22,12 +22,12 @@ import {
   Link2,
   Clock,
   CheckSquare,
-  Plus,
   GripVertical,
   Zap,
 } from 'lucide-react';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import TeamAvatar from '@alga-psa/ui/components/TeamAvatar';
@@ -523,16 +523,14 @@ export default function TemplateTaskListView({
               <p className="text-sm mt-1">
                 {t('projectDetail.listViewEmptyMessage', 'Create phases and add tasks to see them here')}
               </p>
-              <Button
+              <CreateButton
                 id="add-phase-empty-state"
                 variant="default"
                 size="sm"
                 className="mt-4"
                 onClick={onAddPhase}
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                {t('projectPhases.addPhase', 'Add phase')}
-              </Button>
+                label={t('projectPhases.addPhase', 'Add phase')}
+              />
             </div>
           </div>
         )}
@@ -610,7 +608,7 @@ export default function TemplateTaskListView({
 
                             <div className="flex items-center gap-4 ml-4">
                               {/* Add Task button */}
-                              <Button
+                              <CreateButton
                                 id={`add-task-${phaseGroup.phase.template_phase_id}`}
                                 variant="default"
                                 size="sm"
@@ -618,10 +616,8 @@ export default function TemplateTaskListView({
                                   e.stopPropagation();
                                   onAddTask(phaseGroup.phase.template_phase_id);
                                 }}
-                              >
-                                <Plus className="h-4 w-4 mr-1" />
-                                {t('projectPhases.addTask', 'Add task')}
-                              </Button>
+                                label={t('projectPhases.addTask', 'Add task')}
+                              />
                             </div>
                           </div>
                         </div>
@@ -974,15 +970,13 @@ export default function TemplateTaskListView({
 
         {/* Add Phase button */}
         <div className="border-t border-gray-200 p-3">
-          <Button
+          <CreateButton
             id="add-phase-list-view"
             variant="default"
             size="sm"
             onClick={onAddPhase}
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            {t('projectPhases.addPhase', 'Add phase')}
-          </Button>
+            label={t('projectPhases.addPhase', 'Add phase')}
+          />
         </div>
       </div>
     </div>

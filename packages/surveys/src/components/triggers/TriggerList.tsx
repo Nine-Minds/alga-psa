@@ -10,6 +10,7 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { useToast } from '@alga-psa/ui';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
@@ -21,7 +22,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
-import { MoreVertical, PlusIcon, RefreshCw } from 'lucide-react';
+import { MoreVertical, RefreshCw } from 'lucide-react';
 import { useTriggerReferenceData } from '../hooks/useTriggerReferenceData';
 import {
   getErrorMessage,
@@ -314,14 +315,11 @@ export function TriggerList({ templates, triggers, isLoading, onTriggersChange, 
             <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tCommon('actions.refresh', { defaultValue: 'Refresh' })}
           </Button>
-          <Button
+          <CreateButton
             id="survey-trigger-add-button"
             onClick={handleOpenCreate}
-            className="gap-2"
-          >
-            <PlusIcon className="h-4 w-4" />
-            {t('settings.triggerList.createButton', { defaultValue: 'New trigger' })}
-          </Button>
+            label={t('settings.triggerList.createButton', { defaultValue: 'New trigger' })}
+          />
         </div>
       </CardHeader>
       <CardContent>
@@ -344,10 +342,12 @@ export function TriggerList({ templates, triggers, isLoading, onTriggersChange, 
                 defaultValue: 'Create a trigger to send surveys when tickets close or projects finish.',
               })}
             </p>
-            <Button id="survey-trigger-empty-create" onClick={handleOpenCreate} className="mt-2 gap-2">
-              <PlusIcon className="h-4 w-4" />
-              {t('settings.triggerList.createButton', { defaultValue: 'New trigger' })}
-            </Button>
+            <CreateButton
+              id="survey-trigger-empty-create"
+              onClick={handleOpenCreate}
+              className="mt-2"
+              label={t('settings.triggerList.createButton', { defaultValue: 'New trigger' })}
+            />
           </div>
         ) : (
           <Table>

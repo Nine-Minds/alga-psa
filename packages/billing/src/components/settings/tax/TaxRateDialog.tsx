@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
@@ -187,13 +188,12 @@ export function TaxRateDialog({ isOpen, region, rate, onClose, onSaved }: TaxRat
               <Label htmlFor="tax-rate-percentage-field">
                 {t('taxRates.dialog.fields.percentage', { defaultValue: 'Tax percentage *' })}
               </Label>
-              <Input
+              <NumericInput
                 id="tax-rate-percentage-field"
-                type="number"
-                value={draft.tax_percentage ?? ''}
-                onChange={(e) => update({ tax_percentage: e.target.value === '' ? undefined : parseFloat(e.target.value) })}
-                placeholder={t('taxRates.dialog.placeholders.percentage', { defaultValue: 'Enter percentage' })}
                 className={hasAttemptedSubmit && missing.percentage ? 'border-red-500' : ''}
+                maxDecimals={4}
+                value={draft.tax_percentage}
+                onChange={(percentage) => update({ tax_percentage: percentage })}
               />
             </div>
             <div>

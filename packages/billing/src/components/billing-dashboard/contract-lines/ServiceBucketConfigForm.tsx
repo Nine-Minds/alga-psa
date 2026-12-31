@@ -2,7 +2,8 @@
 
 import React from 'react';
 import { IContractLineServiceBucketConfig } from '@alga-psa/types';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Info } from 'lucide-react';
@@ -52,14 +53,6 @@ export function ServiceBucketConfigForm({
   const unitNamePluralLower = unitNamePlural.toLowerCase();
 
   // --- Input Handlers ---
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value, type } = e.target;
-    const field = name as keyof IContractLineServiceBucketConfig;
-    const isNumberInput = type === 'number';
-    const processedValue = isNumberInput ? (value === '' ? null : parseFloat(value)) : value;
-    onConfigChange(serviceId, field, processedValue);
-  };
-
   const handleCheckboxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, checked } = e.target;
     const field = name as keyof IContractLineServiceBucketConfig;
@@ -89,24 +82,17 @@ export function ServiceBucketConfigForm({
              <Info className="h-4 w-4 text-muted-foreground ml-1 cursor-help" />
           </Tooltip>
         </div>
-        <Input
+        <NumericInput
           id={`total-${unitNamePluralLower}-input-${serviceId}`}
           data-testid={`total-${unitNamePluralLower}-input-${serviceId}`}
-          type="number"
-          placeholder={t('forms.bucketConfig.placeholders.totalHours', { defaultValue: 'Enter total hours' })}
-          min={0}
-          step={0.01}
           name="total_minutes"
-          value={config.total_minutes != null ? (config.total_minutes / 60) : ''} // Display hours
-          onChange={(e) => {
-            const hours = parseFloat(e.target.value);
-            const minutes = isNaN(hours) ? null : Math.round(hours * 60);
-            onConfigChange(serviceId, 'total_minutes', minutes);
-          }}
           disabled={disabled}
           className={`mt-1 ${hasError('total_minutes') ? 'border-red-500' : ''}`}
           aria-invalid={hasError('total_minutes')}
           aria-describedby={hasError('total_minutes') ? `total-minutes-error-${serviceId}` : undefined}
+          min={0}
+          value={config.total_minutes != null ? config.total_minutes / 60 : undefined}
+          onChange={(hours) => onConfigChange(serviceId, 'total_minutes', hours === undefined ? null : Math.round(hours * 60))}
         />
         {hasError('total_minutes') && (
           <p id={`total-minutes-error-${serviceId}`} className="text-xs text-red-500 mt-1">
@@ -131,20 +117,17 @@ export function ServiceBucketConfigForm({
              <Info className="h-4 w-4 text-muted-foreground ml-1 cursor-help" />
           </Tooltip>
         </div>
-        <Input
+        <CurrencyInput
           id={`overage-rate-${unitNameSingularLower}-input-${serviceId}`}
           data-testid={`overage-rate-${unitNameSingularLower}-input-${serviceId}`}
-          type="number"
-          placeholder={t('forms.bucketConfig.placeholders.overageRate', { defaultValue: 'Enter overage rate' })}
-          min={0}
-          step={0.01}
           name="overage_rate"
-          value={config.overage_rate ?? ''} // Use value from prop, handle null/undefined
-          onChange={handleInputChange}
           disabled={disabled}
           className={`mt-1 ${hasError('overage_rate') ? 'border-red-500' : ''}`}
           aria-invalid={hasError('overage_rate')}
           aria-describedby={hasError('overage_rate') ? `overage-rate-error-${serviceId}` : undefined}
+          min={0}
+          value={config.overage_rate}
+          onChange={(rate) => onConfigChange(serviceId, 'overage_rate', rate ?? null)}
         />
         {hasError('overage_rate') && (
           <p id={`overage-rate-error-${serviceId}`} className="text-xs text-red-500 mt-1">

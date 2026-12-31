@@ -9,7 +9,7 @@ import { entryLayoutBootstrap } from './entryLayoutBootstrap';
 
 let lastTicketInfoProps: any = null;
 
-// The header shares one More menu with "Create template from ticket"; its gate is this hook.
+// The header shares one More menu with "New template from ticket"; its gate is this hook.
 const { templatePermsRef } = vi.hoisted(() => ({
   templatePermsRef: { current: { read: false, create: false, update: false, delete: false, loaded: true } },
 }));
@@ -367,7 +367,7 @@ describe('TicketDetails create workflow from ticket', () => {
     expect(screen.getByTestId('cwft-slot').getAttribute('data-open')).toBe('false');
   });
 
-  it('shares one More menu with Create template from ticket', () => {
+  it('shares one More menu with New template from ticket', () => {
     templatePermsRef.current = { read: true, create: true, update: true, delete: true, loaded: true };
     render(
       <TicketDetails

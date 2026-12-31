@@ -167,7 +167,8 @@ export function AlgaPaySyncHealthBanner({
               </div>
               <div className="text-[11px] text-[rgb(var(--color-text-500))]">
                 {t('payments.syncHealth.lastPoll', { defaultValue: 'Polled:' })}{' '}
-                {lastPollFormatted ?? '—'} · Seq #{syncHealth.lastSequence}
+                {lastPollFormatted ?? '—'} ·{' '}
+                {t('payments.syncHealth.sequence', { sequence: syncHealth.lastSequence, defaultValue: 'Seq #{{sequence}}' })}
               </div>
             </div>
 

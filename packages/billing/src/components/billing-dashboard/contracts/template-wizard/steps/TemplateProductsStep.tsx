@@ -2,10 +2,11 @@
 
 import React, { useMemo } from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../../ServiceCatalogPicker';
-import { Plus, X, Package } from 'lucide-react';
+import { X, Package } from 'lucide-react';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { TemplateWizardData } from '../TemplateWizard';
 import { TemplateServicePreviewSection } from '../TemplateServicePreviewSection';
@@ -140,15 +141,13 @@ export function TemplateProductsStep({ data, updateData }: TemplateProductsStepP
                       defaultValue: 'Quantity (optional)',
                     })}
                   </Label>
-                  <Input
+                  <NumericInput
                     id={`template-product-quantity-${index}`}
-                    type="number"
-                    min="1"
-                    value={product.quantity ?? 1}
-                    onChange={(event) =>
-                      handleQuantityChange(index, Math.max(1, Number(event.target.value) || 1))
-                    }
                     className="w-24"
+                    maxDecimals={0}
+                    min={1}
+                    value={product.quantity ?? 1}
+                    onChange={(quantity) => handleQuantityChange(index, quantity || 1)}
                   />
                   <p className="text-xs text-[rgb(var(--color-text-400))]">
                     {t('templateProducts.help.quantity', {
@@ -171,16 +170,13 @@ export function TemplateProductsStep({ data, updateData }: TemplateProductsStepP
             </div>
           ))}
 
-          <Button
+          <CreateButton
             id="template-products-add"
             type="button"
             variant="secondary"
             onClick={handleAddProduct}
-            className="inline-flex items-center gap-2"
-          >
-            <Plus className="h-4 w-4" />
-            {t('templateProducts.actions.addProduct', { defaultValue: 'Add product' })}
-          </Button>
+            label={t('templateProducts.actions.addProduct', { defaultValue: 'Add product' })}
+          />
         </div>
       </div>
     </ReflectionContainer>

@@ -149,6 +149,7 @@ const TreeNode: React.FC<{
   searchQuery,
   targetType,
 }) => {
+  const { t } = useTranslation('msp/workflows');
   const [expanded, setExpanded] = useState(depth < 2);
   const hasChildren = field.children && field.children.length > 0;
   const isSelected = selectedPath === field.path;
@@ -236,7 +237,7 @@ const TreeNode: React.FC<{
         {isLeaf && targetType && compatibility && (
           <span
             className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${compatClasses?.bg || ''} ${compatClasses?.text || ''}`}
-            title={getCompatibilityLabel(compatibility)}
+            title={getCompatibilityLabel(compatibility, t)}
           >
             {compatibility === TypeCompatibility.EXACT ? '✓' :
              compatibility === TypeCompatibility.COERCIBLE ? '~' :
@@ -347,7 +348,7 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onClear={() => setSearchQuery('')}
-            className="h-8 text-sm w-full"
+            className="text-sm w-full"
             disabled={disabled}
           />
         </div>

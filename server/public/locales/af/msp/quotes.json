@@ -155,7 +155,6 @@
       "pdf": "PDF",
       "duplicate": "Dupliseer",
       "back": "Terug",
-      "moreActions": "Meer aksies",
       "cancel": "Kanselleer",
       "previewPdf": "Bekyk PDF-voorskou",
       "convertToSalesOrder": "Skakel om na verkoopsbestelling",
@@ -164,7 +163,6 @@
     },
     "headings": {
       "editQuote": "Wysig kwotasie",
-      "editTemplate": "Wysig kwotasiesjabloon",
       "newQuote": "Nuwe kwotasie",
       "newTemplate": "Nuwe kwotasiesjabloon",
       "quote": "Kwotasie",
@@ -248,7 +246,8 @@
       "save": "Die kwotasie kon nie gestoor word nie.",
       "saveFailed": "Die kwotasie kon nie gestoor word nie.",
       "workflowAction": "Kon nie {{action}} nie.",
-      "removeItem": "Die kwotasie-item kon nie verwyder word nie."
+      "removeItem": "Die kwotasie-item kon nie verwyder word nie.",
+      "loadSenders": "Kon nie die afsenderadresse laai nie."
     },
     "loading": "Kwotasievorm word gelaai...",
     "notices": {
@@ -269,22 +268,21 @@
     "validation": {
       "clientRequired": "’n Kliënt word vereis.",
       "titleRequired": "’n Titel word vereis tensy u die kwotasie uit ’n sjabloon skep.",
-      "priceRequired": "Voer die prys vir {{item}} in voordat u stoor. Gebruik die kwotasie se geldeenheid. Voer 0 in as die prys nul moet wees."
+      "priceRequired": "Voer die prys vir {{item}} in voordat u stoor. Gebruik die kwotasie se geldeenheid. Voer 0 in as die prys nul moet wees.",
+      "unnamedItem": "hierdie item"
     },
     "header": {
       "editTemplate": "Wysig kwotasiesjabloon",
       "newTemplate": "Nuwe kwotasiesjabloon",
       "editQuote": "Wysig kwotasie",
       "newQuote": "Nuwe kwotasie",
-      "version": "v{{version}}",
-      "quoteTotalLabel": "Kwotasietotaal"
+      "version": "v{{version}}"
     },
     "breadcrumb": {
       "newQuote": "Nuwe kwotasie",
       "newQuoteTemplate": "Nuwe kwotasiesjabloon"
     },
     "subtitle": {
-      "template": "Sjabloon · {{description}}",
       "forClient": "Vir {{clientName}}",
       "expires": "Verval op {{date}}"
     },
@@ -330,7 +328,7 @@
       "mixBoth": "herhalend en eenmalig",
       "mixRecurring": "herhalend",
       "mixOneTime": "eenmalig",
-      "addLocation": "+ Voeg ligging by",
+      "addLocation": "Voeg ligging by",
       "fromTemplate": "+ Uit sjabloon"
     },
     "locations": {
@@ -362,7 +360,12 @@
     },
     "footer": {
       "savedAgo": "Wysigings gestoor · {{ago}}",
-      "unsaved": "Wysigings wat nog nie gestoor is nie"
+      "unsaved": "Wysigings wat nog nie gestoor is nie",
+      "justNow": "nou net",
+      "minutesAgo_one": "{{count}} min gelede",
+      "minutesAgo_other": "{{count}} min gelede",
+      "hoursAgo_one": "{{count}} h gelede",
+      "hoursAgo_other": "{{count}} h gelede"
     },
     "sidebar": {
       "quoteTotal": "Kwotasietotaal",
@@ -386,7 +389,8 @@
       "standardLayout": "Standaard",
       "customLayout": "Pasgemaak",
       "tenantDefault": "Huurderverstek",
-      "changeLayout": "Verander"
+      "changeLayout": "Verander",
+      "totalsError": "Belasting en totale kon nie bereken word nie en is versteek tot die volgende suksesvolle opdatering: wysig die reëls weer of herlaai die bladsy."
     },
     "sectionTitles": {
       "title": "Afdelingstitels vir gegroepeerde kwotasies",
@@ -395,6 +399,14 @@
       "oneTimeLabel": "Afdelingstitel vir eenmalige items",
       "monthlyPlaceholder": "Maandeliks",
       "oneTimePlaceholder": "Eenmalig"
+    },
+    "taxAreas": {
+      "changed_one": "Belastinggebied op {{count}} reël verander om by {{clientName}} te pas.",
+      "changed_other": "Belastinggebied op {{count}} reëls verander om by {{clientName}} te pas.",
+      "kept_one": "{{count}} reël behou sy eie belastinggebied ({{areas}}). Maak seker dit is reg vir {{clientName}}.",
+      "kept_other": "{{count}} reëls behou hul eie belastinggebied ({{areas}}). Maak seker dit is reg vir {{clientName}}.",
+      "useClientArea": "Gebruik {{clientName}} se belastinggebied",
+      "newClient": "die nuwe kliënt"
     }
   },
   "quoteDetail": {
@@ -513,6 +525,37 @@
         "description": "Kwotasie via e-posskakel bekyk",
         "descriptionWithRecipient": "Kwotasie deur {{email}} via e-posskakel bekyk",
         "type": "Via e-posskakel bekyk"
+      },
+      "types": {
+        "created": "Geskep",
+        "updated": "Bygewerk",
+        "createdRevision": "Hersiening geskep",
+        "createdFromQuote": "Uit ’n kwotasie geskep",
+        "duplicated": "Gedupliseer",
+        "statusChanged": "Status verander",
+        "superseded": "Vervang",
+        "sent": "Gestuur",
+        "resent": "Weer gestuur",
+        "reminderSent": "Herinnering gestuur",
+        "approvalSubmitted": "Vir goedkeuring ingedien",
+        "approved": "Goedgekeur",
+        "changesRequested": "Wysigings versoek",
+        "accepted": "Aanvaar",
+        "rejected": "Afgekeur",
+        "cancelled": "Gekanselleer",
+        "expired": "Verval",
+        "converted": "Omgeskakel",
+        "convertedToContract": "Na kontrak omgeskakel",
+        "convertedToInvoice": "Na faktuur omgeskakel",
+        "convertedToSalesOrder": "Na verkoopsbestelling omgeskakel",
+        "convertedInvoiceDeleted": "Omgeskakelde faktuur uitgevee",
+        "addedAsMaterials": "As materiaal bygevoeg",
+        "signerConfirmationClaimed": "Ondertekenaarsbevestiging aan die gang",
+        "signerConfirmationSent": "Ondertekenaarsbevestiging gestuur",
+        "signerConfirmationFailed": "Ondertekenaarsbevestiging het misluk",
+        "imagesLeftOut": "Prente weggelaat",
+        "viewed": "Bekyk",
+        "contractDeleted": "Omgeskakelde kontrak uitgevee"
       }
     }
   },
@@ -553,7 +596,9 @@
       "service": "diens",
       "setPrice": "Voer prys in",
       "taxable": "Belasbaar",
-      "ungroupedItems": "Ongegroepeerde items"
+      "ungroupedItems": "Ongegroepeerde items",
+      "itemCount_one": "{{count}} item",
+      "itemCount_other": "{{count}} items"
     },
     "placeholders": {
       "phaseSection": "bv. Verkenning, Uitrol, Deurlopend",
@@ -600,10 +645,22 @@
       "quoteWideHint": "Afslag geld vir die hele kwotasie en is dus nie aan ’n ligging gekoppel nie.",
       "removeGroup": "Verwyder ligging",
       "subtotal": "Subtotaal vir ligging",
-      "addLocationButton": "+ Voeg ligging by",
+      "addLocationButton": "Voeg ligging by",
       "needMoreLocations": "Hierdie kliënt het net een aktiewe ligging. Voeg ’n tweede ligging in die kliëntinstellings by om kwotasies vir meer as een ligging te kan opstel.",
       "allLocationsInUse": "Elke aktiewe ligging van hierdie kliënt het reeds ’n groep op hierdie kwotasie.",
       "emptyGroup": "Nog geen items vir hierdie ligging nie."
+    },
+    "productDescription": {
+      "edited": "Vir hierdie kwotasie gewysig",
+      "label": "Produkbeskrywing",
+      "matchesProduct": "Stem ooreen met die produk",
+      "productGone": "Produk is nie meer in die katalogus nie",
+      "useCurrent": "Gebruik huidige produkbeskrywing"
+    },
+    "taxUnresolved": {
+      "badge": "Geen belastingkoers vir {{region}}",
+      "badgeNoRegion": "Verstekbelastingkoers onbeskikbaar",
+      "totalsNote": "Belasting kon nie vir sommige reëls bereken word nie. Daardie reëls wys 0 belasting."
     },
     "image": {
       "afterSave": "Die huidige produkbeeld word ná stoor gebruik.",
@@ -715,7 +772,6 @@
   },
   "quoteApproval": {
     "title": "Kwotasiegoedkeurings",
-    "description": "Gaan kwotasies na wat op ’n bestuurder se goedkeuring wag voordat dit aan kliënte gestuur kan word.",
     "settings": {
       "label": "Goedkeuring vereis voor versending",
       "enabled": "Konsepkwotasies moet goedgekeur word voordat dit gestuur word.",
@@ -759,7 +815,7 @@
       "description": "Kies “Stoor as sjabloon” op ’n kwotasie om u eerste herbruikbare sjabloon te skep."
     },
     "actions": {
-      "createQuoteFromTemplate": "Skep kwotasie uit sjabloon",
+      "createQuoteFromTemplate": "Nuwe kwotasie uit sjabloon",
       "delete": "Skrap",
       "editTemplate": "Wysig sjabloon",
       "templateActions": "Sjabloonaksies"
@@ -858,7 +914,16 @@
       "shape": "Berei data voor",
       "renderFailed": "Die inhoud kon nie weergegee word nie.",
       "shapeFailed": "Datavoorbereiding het misluk.",
-      "shapingFailed": "Datavoorbereiding het misluk."
+      "shapingFailed": "Datavoorbereiding het misluk.",
+      "severities": {
+        "error": "Fout"
+      },
+      "statuses": {
+        "idle": "Wag tans",
+        "running": "Aan die gang",
+        "success": "Sukses",
+        "error": "Fout"
+      }
     },
     "tabs": {
       "code": "Kode",
@@ -873,12 +938,8 @@
   },
   "templatesPage": {
     "title": "Kwotasie-uitlegte",
-    "description": "Ontwerp die uitlegte vir PDF-weergawes en voorskoue van kwotasies.",
     "actions": {
       "openMenu": "Maak kieslys oop"
-    },
-    "cards": {
-      "availableLayouts": "Beskikbare uitlegte"
     },
     "dialogs": {
       "deleteConfirm": "Is u seker u wil “{{name}}” skrap?"
