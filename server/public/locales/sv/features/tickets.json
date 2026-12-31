@@ -3208,20 +3208,20 @@
     }
   },
   "live": {
-    "updatedOne": "1 ärende uppdaterat",
-    "updatedMany": "{{count}} ärenden uppdaterade",
-    "newOne": "1 nytt ärende",
-    "newMany": "{{count}} nya ärenden",
-    "both": {
-      "oneNew": {
-        "oneUpdated": "1 nytt ärende och 1 uppdaterat ärende",
-        "manyUpdated": "1 nytt ärende och {{updatedCount}} uppdaterade ärenden"
-      },
-      "manyNew": {
-        "oneUpdated": "{{newCount}} nya ärenden och 1 uppdaterat ärende",
-        "manyUpdated": "{{newCount}} nya ärenden och {{updatedCount}} uppdaterade ärenden"
-      }
-    },
+    "newCount_one": "{{count}} nytt ärende",
+    "newCount_other": "{{count}} nya ärenden",
+    "updatedCount_one": "{{count}} ärende uppdaterat",
+    "updatedCount_other": "{{count}} ärenden uppdaterade",
+    "refresh": "Uppdatera listan",
+    "focusNew_one": "Visar {{count}} nytt ärende",
+    "focusNew_other": "Visar {{count}} nya ärenden",
+    "focusUpdated_one": "Visar {{count}} uppdaterat ärende",
+    "focusUpdated_other": "Visar {{count}} uppdaterade ärenden",
+    "focusNewCapped_one": "Visar de första {{count}} nya ärendena (fler visas inte)",
+    "focusNewCapped_other": "Visar de första {{count}} nya ärendena (fler visas inte)",
+    "focusUpdatedCapped_one": "Visar de första {{count}} uppdaterade ärendena (fler visas inte)",
+    "focusUpdatedCapped_other": "Visar de första {{count}} uppdaterade ärendena (fler visas inte)",
+    "showAll": "Visa alla ärenden",
     "updatedBadge": "Uppdaterat",
     "boardActivity": "Ny aktivitet på den här tavlan"
   },
@@ -3463,7 +3463,8 @@
       "entries": {
         "all": "Alla poster",
         "activity": "Endast aktivitet",
-        "comments": "Endast kommentarer"
+        "comments": "Endast kommentarer",
+        "sla": "Endast SLA"
       },
       "entryType": "Typ",
       "eventType": "Händelse",
@@ -3724,6 +3725,42 @@
       "reactFailed": "Reaktionen kunde inte uppdateras.",
       "deleteTitle": "Ta bort det här meddelandet?",
       "deleteMessage": "Meddelandet och dess filer tas bort."
+    }
+  },
+  "slaHistory": {
+    "phase": {
+      "response": "SLA för svar",
+      "resolution": "SLA för lösning",
+      "unknown": "SLA"
+    },
+    "field": {
+      "met": "Utfall",
+      "at": "Slutfört",
+      "dueAt": "Förfaller"
+    },
+    "value": {
+      "none": "Inte angivet",
+      "met": "Uppfylld",
+      "breached": "Överträdd"
+    },
+    "actor": {
+      "engine": "SLA-övervakning",
+      "unknownUser": "En användare"
+    },
+    "correction": {
+      "title": "{{actor}} korrigerade {{phase}}",
+      "change": "{{field}}: {{from}} → {{to}}",
+      "reason": "Orsak: {{reason}}"
+    },
+    "alert": {
+      "breach": "{{phase}}: avisering om överträdelse skickad",
+      "warning": "{{phase}}: varning skickad vid {{percent}} %",
+      "generic": "{{phase}}: avisering skickad"
+    },
+    "outcome": {
+      "met": "{{phase}}: registrerad som uppfylld",
+      "breached": "{{phase}}: registrerad som överträdd",
+      "recorded": "{{phase}}: utfall registrerat"
     }
   }
 }

@@ -3208,20 +3208,20 @@
     }
   },
   "live": {
-    "updatedOne": "1 Ticket aktualisiert",
-    "updatedMany": "{{count}} Tickets aktualisiert",
-    "newOne": "1 neues Ticket",
-    "newMany": "{{count}} neue Tickets",
-    "both": {
-      "oneNew": {
-        "oneUpdated": "1 neues Ticket und 1 aktualisiertes Ticket",
-        "manyUpdated": "1 neues Ticket und {{updatedCount}} aktualisierte Tickets"
-      },
-      "manyNew": {
-        "oneUpdated": "{{newCount}} neue Tickets und 1 aktualisiertes Ticket",
-        "manyUpdated": "{{newCount}} neue Tickets und {{updatedCount}} aktualisierte Tickets"
-      }
-    },
+    "newCount_one": "{{count}} neues Ticket",
+    "newCount_other": "{{count}} neue Tickets",
+    "updatedCount_one": "{{count}} Ticket aktualisiert",
+    "updatedCount_other": "{{count}} Tickets aktualisiert",
+    "refresh": "Liste aktualisieren",
+    "focusNew_one": "{{count}} neues Ticket wird angezeigt",
+    "focusNew_other": "{{count}} neue Tickets werden angezeigt",
+    "focusUpdated_one": "{{count}} aktualisiertes Ticket wird angezeigt",
+    "focusUpdated_other": "{{count}} aktualisierte Tickets werden angezeigt",
+    "focusNewCapped_one": "Die ersten {{count}} neuen Tickets werden angezeigt (weitere werden nicht angezeigt)",
+    "focusNewCapped_other": "Die ersten {{count}} neuen Tickets werden angezeigt (weitere werden nicht angezeigt)",
+    "focusUpdatedCapped_one": "Die ersten {{count}} aktualisierten Tickets werden angezeigt (weitere werden nicht angezeigt)",
+    "focusUpdatedCapped_other": "Die ersten {{count}} aktualisierten Tickets werden angezeigt (weitere werden nicht angezeigt)",
+    "showAll": "Alle Tickets anzeigen",
     "updatedBadge": "Aktualisiert",
     "boardActivity": "Neue Aktivität auf diesem Board"
   },
@@ -3463,7 +3463,8 @@
       "entries": {
         "all": "Alle Einträge",
         "activity": "Nur Aktivitäten",
-        "comments": "Nur Kommentare"
+        "comments": "Nur Kommentare",
+        "sla": "Nur SLA"
       },
       "entryType": "Typ",
       "eventType": "Ereignis",
@@ -3724,6 +3725,42 @@
       "reactFailed": "Die Reaktion konnte nicht aktualisiert werden.",
       "deleteTitle": "Diese Nachricht löschen?",
       "deleteMessage": "Die Nachricht und ihre Dateien werden entfernt."
+    }
+  },
+  "slaHistory": {
+    "phase": {
+      "response": "Antwort-SLA",
+      "resolution": "Lösungs-SLA",
+      "unknown": "SLA"
+    },
+    "field": {
+      "met": "Ergebnis",
+      "at": "Abgeschlossen",
+      "dueAt": "Fällig"
+    },
+    "value": {
+      "none": "Nicht festgelegt",
+      "met": "Eingehalten",
+      "breached": "Verletzt"
+    },
+    "actor": {
+      "engine": "SLA-Überwachung",
+      "unknownUser": "Ein Benutzer"
+    },
+    "correction": {
+      "title": "{{actor}} hat {{phase}} korrigiert",
+      "change": "{{field}}: {{from}} → {{to}}",
+      "reason": "Grund: {{reason}}"
+    },
+    "alert": {
+      "breach": "{{phase}}: Verletzungswarnung gesendet",
+      "warning": "{{phase}}: Warnung bei {{percent}} % gesendet",
+      "generic": "{{phase}}: Warnung gesendet"
+    },
+    "outcome": {
+      "met": "{{phase}}: als eingehalten erfasst",
+      "breached": "{{phase}}: als verletzt erfasst",
+      "recorded": "{{phase}}: Ergebnis erfasst"
     }
   }
 }

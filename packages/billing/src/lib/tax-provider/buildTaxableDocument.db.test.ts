@@ -284,24 +284,24 @@ describe('buildTaxableDocument rules', () => {
 
     const { line } = await build(invoiceId);
 
+    // A provider invoice saves non-taxable only as a deliberate choice.
     expect(line(offRated).isExempt).toBe(true);
-    // The parent's flag may only mean that no component has a rate.
-    expect(line(offUnrated).isExempt).toBe(false);
+    expect(line(offUnrated).isExempt).toBe(true);
     expect(line(onRated).isExempt).toBe(false);
   });
 
-  it('exempts only a non-taxable flag that a missing rate cannot explain', async () => {
+  it('trusts the saved flag, and sends the line region, whether or not the service has a rate', async () => {
     const invoiceId = await insertInvoice();
     const flags = { is_taxable: false, tax_treatment: 'non_taxable' };
     const unrated = await insertCharge(invoiceId, 100, { ...flags, service_id: unratedCoded });
-    const rated = await insertCharge(invoiceId, 100, { ...flags, service_id: ratedA });
-    const serviceless = await insertCharge(invoiceId, 100, flags);
+    const rated = await insertCharge(invoiceId, 100, { ...flags, service_id: ratedA, tax_region: 'US-CA' });
+    const taxable = await insertCharge(invoiceId, 100, { service_id: unratedCoded });
 
     const { line } = await build(invoiceId);
 
-    expect(line(unrated)).toMatchObject({ isExempt: false, taxCode: 'SW054000' });
-    expect(line(rated).isExempt).toBe(true);
-    expect(line(serviceless).isExempt).toBe(true);
+    expect(line(unrated)).toMatchObject({ isExempt: true, taxCode: 'SW054000', taxRegion: 'US-NY' });
+    expect(line(rated)).toMatchObject({ isExempt: true, taxRegion: 'US-CA' });
+    expect(line(taxable)).toMatchObject({ isExempt: false, isReverseCharge: false });
   });
 
   it('exempts every line of an exempt client, or of an exempt billing profile', async () => {
