@@ -12,6 +12,7 @@ import styles from './ProjectDetail.module.css';
 import { IUserWithRoles } from '@alga-psa/types';
 import { useState, useRef } from 'react';
 import { useProjectDataSource } from '../context/ProjectDataSourceContext';
+import type { TaskLinkChip } from '../lib/taskLinkChips';
 import { useTheme } from 'next-themes';
 import { useTranslation } from 'react-i18next';
 import { darkenColor } from '@alga-psa/ui/lib/colorUtils';
@@ -29,6 +30,7 @@ interface StatusColumnProps {
   taskTags?: Record<string, ITag[]>;
   taskDocumentCounts?: Record<string, number>;
   taskCommentCounts?: Record<string, number>;
+  taskLinkChips?: Record<string, TaskLinkChip[]>;
   priorities?: (IPriority | IStandardPriority)[];
   allTaskTagTexts?: string[];
   statusIcon: React.ReactNode;
@@ -80,6 +82,7 @@ export const StatusColumn: React.FC<StatusColumnProps> = ({
   taskTags = {},
   taskDocumentCounts = {},
   taskCommentCounts = {},
+  taskLinkChips,
   priorities = [],
   allTaskTagTexts = [],
   statusIcon,
@@ -461,6 +464,7 @@ export const StatusColumn: React.FC<StatusColumnProps> = ({
               taskTags={taskTags[task.task_id] || []}
               documentCount={taskDocumentCounts[task.task_id]}
               commentCount={taskCommentCounts[task.task_id]}
+              externalLinks={taskLinkChips?.[task.task_id]}
               priority={taskPriority}
               isAnimating={animatingTasks.has(task.task_id)}
               searchQuery={searchQuery}

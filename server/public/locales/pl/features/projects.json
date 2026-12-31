@@ -925,7 +925,8 @@
         "projectNumbering": "Numerowanie projektu",
         "projectStatuses": "Statusy projektu",
         "taskStatuses": "Statusy zadań",
-        "taskPriorities": "Priorytety zadań"
+        "taskPriorities": "Priorytety zadań",
+        "externalSystems": "Systemy zewnętrzne"
       }
     },
     "statuses": {
@@ -1516,7 +1517,9 @@
     "saveAsTemplate": "Zapisz jako szablon",
     "materials": "Materiały",
     "shareTooltip": "Drukuj, importuj i eksportuj",
-    "staging": "Przygotowanie"
+    "staging": "Przygotowanie",
+    "externalLinks": "Łącza zewnętrzne",
+    "externalLinksLabel": "Łącza zewnętrzne:"
   },
   "projectPhases": {
     "addTask": "Dodaj zadanie",
@@ -2302,5 +2305,25 @@
     "hiddenName": "Nazwa zadania jest ukryta",
     "clickToEdit": "Kliknij, aby edytować"
   },
-  "taskCompletionHelp": "Pokazuje procent ukończonych zadań w całym projekcie"
+  "taskCompletionHelp": "Pokazuje procent ukończonych zadań w całym projekcie",
+  "externalLinks": {
+    "task": {
+      "relationshipDescription": {
+        "origin": "Skąd pochodzi to zadanie. Każde zadanie może mieć jedno łącze źródłowe.",
+        "mirror": "Inny rekord śledzący tę samą pracę co to zadanie.",
+        "reference": "Informacje pomocnicze dotyczące tego zadania."
+      },
+      "originExistsHint": "To zadanie ma już łącze źródłowe.",
+      "removeMessage": "Usunąć to łącze zewnętrzne z zadania?"
+    },
+    "project": {
+      "relationshipDescription": {
+        "origin": "Skąd pochodzi ten projekt. Każdy projekt może mieć jedno łącze źródłowe.",
+        "mirror": "Inny rekord śledzący tę samą pracę co ten projekt.",
+        "reference": "Informacje pomocnicze dotyczące tego projektu."
+      },
+      "originExistsHint": "Ten projekt ma już łącze źródłowe.",
+      "removeMessage": "Usunąć to łącze zewnętrzne z projektu?"
+    }
+  }
 }

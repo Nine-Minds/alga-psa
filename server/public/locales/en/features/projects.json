@@ -925,7 +925,8 @@
         "projectNumbering": "Project numbering",
         "projectStatuses": "Project statuses",
         "taskStatuses": "Task statuses",
-        "taskPriorities": "Task priorities"
+        "taskPriorities": "Task priorities",
+        "externalSystems": "External systems"
       }
     },
     "statuses": {
@@ -1514,7 +1515,9 @@
     "hoursUsageDescription": "Shows budget hours usage for the entire project",
     "templateCreatedSuccess": "Template created successfully",
     "shareTooltip": "Print, import and export",
-    "staging": "Staging"
+    "staging": "Staging",
+    "externalLinks": "External links",
+    "externalLinksLabel": "External links:"
   },
   "comments": {
     "title": "Comments",
@@ -2300,5 +2303,25 @@
     "hiddenName": "Task name hidden",
     "clickToEdit": "Click to edit"
   },
-  "taskCompletionHelp": "Shows the percentage of completed tasks across the entire project"
+  "taskCompletionHelp": "Shows the percentage of completed tasks across the entire project",
+  "externalLinks": {
+    "task": {
+      "relationshipDescription": {
+        "origin": "Where this task started. Each task can have one origin link.",
+        "mirror": "Another record tracking the same work as this task.",
+        "reference": "Supporting information for this task."
+      },
+      "originExistsHint": "This task already has an origin link.",
+      "removeMessage": "Remove this external link from the task?"
+    },
+    "project": {
+      "relationshipDescription": {
+        "origin": "Where this project started. Each project can have one origin link.",
+        "mirror": "Another record tracking the same work as this project.",
+        "reference": "Supporting information for this project."
+      },
+      "originExistsHint": "This project already has an origin link.",
+      "removeMessage": "Remove this external link from the project?"
+    }
+  }
 }

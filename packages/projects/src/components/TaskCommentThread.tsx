@@ -8,6 +8,7 @@ import { TaskCommentForm } from './TaskCommentForm';
 import { createTaskComment, getTaskComments } from '../actions/projectTaskCommentActions';
 import { toggleTaskCommentReaction, getTaskCommentsReactionsBatch } from '../actions/projectTaskCommentReactionActions';
 import { IProjectTaskCommentWithUser, IAggregatedReaction } from '@alga-psa/types';
+import type { IProjectExternalLinkView } from '../actions/externalLinks/externalLinkActions';
 import { withDataAutomationId } from '@alga-psa/ui/ui-reflection/withDataAutomationId';
 import { getCurrentUser, getCurrentUserAvatarUrl } from '@alga-psa/user-composition/actions';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
@@ -38,12 +39,15 @@ interface TaskCommentThreadProps {
   taskId: string;
   projectId: string;
   onCommentCountChange?: (taskId: string, count: number) => void;
+  /** The links of the task; those on a comment are shown on it. */
+  externalLinks?: readonly IProjectExternalLinkView[];
 }
 
 export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
   taskId,
   projectId,
-  onCommentCountChange
+  onCommentCountChange,
+  externalLinks,
 }) => {
   const { t } = useTranslation(['features/projects', 'common']);
   const [comments, setComments] = useState<IProjectTaskCommentWithUser[]>([]);
@@ -277,6 +281,8 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
         reactions={reactionsMap[comment.taskCommentId] || []}
         onToggleReaction={handleToggleReaction}
         userNames={reactionUserNames}
+        externalLinks={externalLinks?.filter((link) =>
+          link.entity_type === 'project_task_comment' && link.entity_id === comment.taskCommentId)}
       />
       {replyingToCommentId === comment.taskCommentId && (
         <div className="inline-reply-composer">

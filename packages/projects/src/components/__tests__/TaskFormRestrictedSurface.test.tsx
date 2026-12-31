@@ -157,6 +157,9 @@ vi.mock('@alga-psa/ui/hooks', () => ({
   useFeatureFlag: () => ({ enabled: false, loading: false, error: null }),
 }));
 
+const getTaskExternalLinksMock = vi.hoisted(() => vi.fn().mockResolvedValue([]));
+vi.mock('../../actions/externalLinks/externalLinkActions', () => ({ getTaskExternalLinks: getTaskExternalLinksMock }));
+
 vi.mock('../TaskTicketLinks', () => ({
   __esModule: true,
   default: () => <div data-testid="task-ticket-links" />,
@@ -232,6 +235,9 @@ describe('TaskForm on a restricted project surface', () => {
     expect(getServicesMock).not.toHaveBeenCalled();
     expect(getEffectiveTaskServiceMock).not.toHaveBeenCalled();
     expect(screen.queryByText(/^service$/i)).not.toBeInTheDocument();
+    // The server hides links from a seat technician, so there is no section that would look empty.
+    expect(getTaskExternalLinksMock).not.toHaveBeenCalled();
+    expect(document.getElementById('task-external-links')).toBeNull();
   });
 
   it('keeps the assignee writable while team assignment is frozen', async () => {
@@ -250,6 +256,8 @@ describe('TaskForm on a restricted project surface', () => {
     renderForm(OPEN_PROJECT_SURFACE);
     await waitFor(() => expect(getServicesMock).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(getEffectiveTaskServiceMock).toHaveBeenCalled());
+    await waitFor(() => expect(getTaskExternalLinksMock).toHaveBeenCalledWith('task-1'));
+    expect(document.getElementById('task-external-links-add-button')).not.toBeNull();
     const picker = await screen.findByTestId('assigned-user');
     expect(picker).toHaveAttribute('data-disabled', 'false');
     expect(picker).toHaveAttribute('data-team-select', 'true');

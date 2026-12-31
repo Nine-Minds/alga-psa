@@ -38,6 +38,8 @@ import { highlightSearchMatch } from '../lib/searchUtils';
 import { createFallbackStatus, FALLBACK_STATUS_MAPPING_ID, partitionStatusScope } from '../lib/statusScopeUtils';
 import { useTranslation } from 'react-i18next';
 import { useTaskTypeLabel } from '../lib/useTaskTypeLabel';
+import type { TaskLinkChip } from '../lib/taskLinkChips';
+import { ExternalLinkChips } from '@alga-psa/ui/components/externalLinks';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -202,6 +204,7 @@ interface TaskListViewProps {
   taskDependencies?: Record<string, { predecessors: IProjectTaskDependency[]; successors: IProjectTaskDependency[] }>;
   checklistItems: Record<string, { total: number; completed: number; items?: Array<{ item_name: string; completed: boolean }> }>;
   documentCounts?: Record<string, number>;
+  taskLinkChips?: Record<string, TaskLinkChip[]>;
   onTaskClick: (task: IProjectTask) => void;
   onTaskDelete?: (task: IProjectTask) => void;
   onTaskDuplicate?: (task: IProjectTask) => void;
@@ -266,6 +269,7 @@ export default function TaskListView({
   taskDependencies = {},
   checklistItems,
   documentCounts = {},
+  taskLinkChips,
   onTaskClick,
   onTaskDelete,
   onTaskDuplicate,
@@ -1671,6 +1675,15 @@ export default function TaskListView({
                                                 </button>
                                               )}
                                             </div>
+                                            {!!taskLinkChips?.[task.task_id]?.length && (
+                                              <div className="mt-0.5">
+                                                <ExternalLinkChips
+                                                  id={`task-row-${task.task_id}-external-link`}
+                                                  links={taskLinkChips[task.task_id]}
+                                                  max={1}
+                                                />
+                                              </div>
+                                            )}
                                             {descText && (
                                               <div className="mt-0.5">
                                                 <p

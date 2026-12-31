@@ -69,6 +69,8 @@ import { TaskDependencies, TaskDependenciesRef } from './TaskDependencies';
 import TaskDocumentsSimple, { PendingTaskDocument } from './TaskDocumentsSimple';
 import { TaskCredentialsSection } from './TaskCredentialsSection';
 import TaskCommentThread from './TaskCommentThread';
+import { TaskExternalLinksSection } from './TaskExternalLinksSection';
+import type { IProjectExternalLinkView } from '../actions/externalLinks/externalLinkActions';
 import { useDocumentsCrossFeature } from '@alga-psa/core/context/DocumentsCrossFeatureContext';
 import { SearchableSelect } from '@alga-psa/ui/components/SearchableSelect';
 import TreeSelect, { TreeSelectOption, TreeSelectPath } from '@alga-psa/ui/components/TreeSelect';
@@ -124,6 +126,8 @@ interface TaskFormProps {
   projectTreeData?: any[]; // Add projectTreeData prop
   prefillData?: TaskFormPrefillData;
   onCommentCountChange?: (taskId: string, count: number) => void;
+  /** Every external link of the task, when they load and after each change. */
+  onExternalLinksChanged?: (taskId: string, links: IProjectExternalLinkView[]) => void;
   /** Asked before an edit is saved; resolving false keeps the form open. */
   confirmBeforeSave?: (taskId: string, change: { start_date: Date | null; due_date: Date | null; project_status_mapping_id: string }) => Promise<boolean>;
   printButton?: React.ReactNode;
@@ -160,6 +164,7 @@ export default function TaskForm({
   projectTreeData = NO_PROJECT_TREE_DATA,
   prefillData,
   onCommentCountChange,
+  onExternalLinksChanged,
   confirmBeforeSave,
   printButton,
   printableHeader,
@@ -178,6 +183,9 @@ export default function TaskForm({
   // The service catalog is commercial data. A screen that closes it (a seat technician's) neither loads it nor asks
   // for the service a task inherits; the service field is hidden by the same screen, so nothing renders from it.
   const offersServiceCatalog = projectScreenOffers(screen, 'service_catalog');
+  // The server shows links to nobody it closes project management for, so their section is not rendered either.
+  const offersExternalLinks = !sharedMode && projectScreenOffers(screen, 'project_manage');
+  const [externalLinks, setExternalLinks] = useState<IProjectExternalLinkView[]>([]);
   const frozen = (field: string) => screen.frozenFields.includes(field) || screen.readOnly;
   const hidden = (field: string) => screen.hiddenFields.includes(field);
   // Hidden fields render nothing; frozen ones render but cannot be operated (fieldset disables native controls, pointer-events covers editors/pickers).
@@ -2729,6 +2737,21 @@ export default function TaskForm({
             }
           />}
 
+          {/* Full width External links section */}
+          {offersExternalLinks && mode === 'edit' && task && (
+            <div onClick={(e) => e.stopPropagation()} onSubmit={(e) => e.preventDefault()}>
+              <TaskExternalLinksSection
+                key={task.task_id}
+                taskId={task.task_id}
+                disabled={screen.readOnly}
+                onLinksChanged={(links) => {
+                  setExternalLinks(links);
+                  onExternalLinksChanged?.(task.task_id, links);
+                }}
+              />
+            </div>
+          )}
+
           {/* Full width Attachments section */}
           {!sharedMode && <div onClick={(e) => e.stopPropagation()} onSubmit={(e) => e.preventDefault()}>
             <TaskDocumentsSimple
@@ -2762,6 +2785,7 @@ export default function TaskForm({
                 taskId={task.task_id}
                 projectId={phase.project_id}
                 onCommentCountChange={onCommentCountChange}
+                externalLinks={externalLinks}
               />
             </div>
           )}

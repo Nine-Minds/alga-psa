@@ -1,0 +1,42 @@
+'use client';
+
+import React, { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ExternalLinksSection, type ExternalLinksCopy } from '@alga-psa/ui/components/externalLinks';
+import type { IProjectExternalLinkView } from '../actions/externalLinks/externalLinkActions';
+import { taskLinksSource } from '../lib/externalLinkSource';
+
+interface TaskExternalLinksSectionProps {
+  taskId: string;
+  /** Every link of the task, those on its comments included. */
+  onLinksChanged?: (links: IProjectExternalLinkView[]) => void;
+  disabled?: boolean;
+}
+
+/** The external links of a project task. */
+export function TaskExternalLinksSection({ taskId, onLinksChanged, disabled }: TaskExternalLinksSectionProps) {
+  const { t } = useTranslation('features/projects');
+  const dataSource = useMemo(() => taskLinksSource(taskId), [taskId]);
+  const copy: ExternalLinksCopy = {
+    relationshipDescription: {
+      origin: t('externalLinks.task.relationshipDescription.origin', 'Where this task started. Each task can have one origin link.'),
+      mirror: t('externalLinks.task.relationshipDescription.mirror', 'Another record tracking the same work as this task.'),
+      reference: t('externalLinks.task.relationshipDescription.reference', 'Supporting information for this task.'),
+    },
+    originExistsHint: t('externalLinks.task.originExistsHint', 'This task already has an origin link.'),
+    removeMessage: t('externalLinks.task.removeMessage', 'Remove this external link from the task?'),
+  };
+  return (
+    <ExternalLinksSection
+      id="task-external-links"
+      entityType="project_task"
+      entityId={taskId}
+      dataSource={dataSource}
+      copy={copy}
+      onLinksChanged={onLinksChanged}
+      disabled={disabled}
+    />
+  );
+}
+
+export default TaskExternalLinksSection;

@@ -29,6 +29,8 @@ import { highlightSearchMatch } from '../lib/searchUtils';
 import { calculateZoomScales } from './KanbanZoomControl';
 import { useTranslation } from 'react-i18next';
 import { useTaskTypeLabel } from '../lib/useTaskTypeLabel';
+import type { TaskLinkChip } from '../lib/taskLinkChips';
+import { ExternalLinkChips } from '@alga-psa/ui/components/externalLinks';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { useTaskSelection } from './TaskSelectionContext';
 import { useProjectDataSource } from '../context/ProjectDataSourceContext';
@@ -44,6 +46,8 @@ interface TaskCardProps {
   taskTags?: ITag[];
   documentCount?: number;
   commentCount?: number;
+  /** Outside records that are this task, its origin first. */
+  externalLinks?: TaskLinkChip[];
   priority?: IPriority | IStandardPriority;
   isAnimating?: boolean;
   searchQuery?: string;
@@ -87,6 +91,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
   taskTags: providedTaskTags = [],
   documentCount: providedDocumentCount,
   commentCount = 0,
+  externalLinks,
   priority,
   isAnimating = false,
   searchQuery = '',
@@ -578,6 +583,9 @@ export const TaskCard: React.FC<TaskCardProps> = ({
               <MessageSquare className="w-3 h-3" />
               <span>{commentCount}</span>
             </div>
+          )}
+          {externalLinks && externalLinks.length > 0 && (
+            <ExternalLinkChips id={`task-card-${task.task_id}-external-link`} links={externalLinks} max={1} className="max-w-48" />
           )}
           {/* Dependencies indicator */}
           {taskDependencies && (taskDependencies.predecessors.length > 0 || taskDependencies.successors.length > 0) && (

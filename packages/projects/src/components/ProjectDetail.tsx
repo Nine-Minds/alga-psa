@@ -76,6 +76,9 @@ import { calculateColumnWidth } from './KanbanZoomControl';
 import DonutChart from './DonutChart';
 import { calculateProjectCompletion } from '@alga-psa/projects/lib/projectUtils';
 import { projectScreenOffers } from '../lib/projectSurface';
+import { toTaskLinkChips, type TaskLinkChip } from '../lib/taskLinkChips';
+import { loadProjectTaskLinkChips } from '../lib/externalLinkSource';
+import type { IProjectExternalLinkView } from '../actions/externalLinks/externalLinkActions';
 import { HelpCircle, LayoutGrid, List, EyeOff, Eye, Receipt, GanttChart } from 'lucide-react';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -551,6 +554,7 @@ export default function ProjectDetail({
   const [allTaskTags, setAllTaskTags] = useState<ITag[]>([]);
   const [taskDocumentCounts, setTaskDocumentCounts] = useState<Map<string, number>>(new Map());
   const [taskCommentCounts, setTaskCommentCounts] = useState<Record<string, number>>({});
+  const [taskLinkChips, setTaskLinkChips] = useState<Record<string, TaskLinkChip[]>>({});
 
   // One criteria object drives the list, board, Gantt and every derived count
   // through the shared predicate in lib/taskFilters.
@@ -1570,6 +1574,10 @@ export default function ProjectDetail({
     }));
   };
 
+  const handleExternalLinksChanged = useCallback((taskId: string, links: IProjectExternalLinkView[]) => {
+    setTaskLinkChips((prev) => ({ ...prev, [taskId]: toTaskLinkChips(links) }));
+  }, []);
+
   const handleCommentCountChange = useCallback((taskId: string, count: number) => {
     setTaskCommentCounts(prev => ({
       ...prev,
@@ -1875,6 +1883,22 @@ export default function ProjectDetail({
     fetchDocumentCounts();
     return () => { stale = true; };
   }, [selectedPhase, phaseTaskIds]);
+
+  // The origin and mirror links of every task in the project; an open task reports its own changes.
+  const offersExternalLinks = !sharedMode && projectScreenOffers(projectSource.screen, 'project_manage');
+  useEffect(() => {
+    setTaskLinkChips({});
+    if (!offersExternalLinks) return;
+    let stale = false;
+    loadProjectTaskLinkChips(project.project_id)
+      .then((chips) => {
+        if (!stale && !isReturnedActionError(chips)) setTaskLinkChips((changed) => ({ ...chips, ...changed }));
+      })
+      .catch((error) => {
+        if (!stale) console.error('Error fetching task external links:', error);
+      });
+    return () => { stale = true; };
+  }, [project.project_id, offersExternalLinks]);
 
   // Fetch comment counts once when phase tasks load
   useEffect(() => {
@@ -3739,6 +3763,7 @@ export default function ProjectDetail({
             return acc;
           }, {} as Record<string, { total: number; completed: number; items?: Array<{ item_name: string; completed: boolean }> }>)}
           documentCounts={{}}
+          taskLinkChips={taskLinkChips}
           onTaskClick={handleTaskSelected}
           statusOnlyUpdate={sharedMode}
           onTaskDelete={writesLocked ? undefined : handleDeleteTaskClick}
@@ -3841,6 +3866,7 @@ export default function ProjectDetail({
             taskTags={taskTags}
             taskDocumentCounts={taskDocumentCounts}
             taskCommentCounts={taskCommentCounts}
+            taskLinkChips={taskLinkChips}
             allTaskTags={allTaskTags}
             priorities={priorities}
             projectTreeData={projectTreeData}
@@ -4071,6 +4097,7 @@ export default function ProjectDetail({
             users={users}
             projectTreeData={projectTreeData}
             onCommentCountChange={handleCommentCountChange}
+            onExternalLinksChanged={handleExternalLinksChanged}
           />
         ) : (
           <TaskQuickAdd
