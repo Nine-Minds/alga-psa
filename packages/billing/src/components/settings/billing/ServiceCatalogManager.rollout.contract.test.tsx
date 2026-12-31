@@ -553,8 +553,11 @@ describe('ServiceCatalogManager currency retirement confirmation', () => {
     const expected = removePrices.message
       .replace('{{retired}}', '1').replace('{{history}}', '2')
       .replace('{{cleared}}', '3').replace('{{bookRows}}', '4')
-      .replace('{{books}}', ' (North Valley future book)');
+      .replace('{{books}}', '');
     expect(document.body.textContent).toContain(expected);
+    const book = screen.getByText('North Valley future book', { selector: 'li' });
+    expect(book.closest('ul')).toHaveClass('overflow-y-auto');
+    expect(book.closest('[role="dialog"]')).toHaveClass('max-w-3xl');
     expect(updateServicePricingMock).not.toHaveBeenCalled();
   });
 });

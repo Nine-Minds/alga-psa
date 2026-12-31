@@ -1153,14 +1153,23 @@ const ServiceCatalogManager: React.FC = () => {
           await handleUpdateService();
         }}
         title={t('serviceCatalog.removePrices.title', { defaultValue: 'Retire current prices' })}
-        message={t('serviceCatalog.removePrices.message', {
-          defaultValue: 'This retires {{retired}} current price row(s), retains {{history}} earlier historical row(s), clears {{cleared}} ordinary future price row(s), and preserves {{bookRows}} future published price book row(s){{books}}.',
-          retired: pendingRemoval?.retired ?? 0,
-          cleared: pendingRemoval?.cleared ?? 0,
-          history: pendingRemoval?.preservedHistoricalCount ?? 0,
-          bookRows: pendingRemoval?.preservedPublishedBookCount ?? 0,
-          books: pendingRemoval?.priceBookNames.length ? ` (${pendingRemoval.priceBookNames.join(', ')})` : '',
-        })}
+        message={
+          <div className="space-y-head">
+            <p>{t('serviceCatalog.removePrices.message', {
+              defaultValue: 'This retires {{retired}} current price row(s), retains {{history}} earlier historical row(s), clears {{cleared}} ordinary future price row(s), and preserves {{bookRows}} future published price book row(s){{books}}.',
+              retired: pendingRemoval?.retired ?? 0,
+              cleared: pendingRemoval?.cleared ?? 0,
+              history: pendingRemoval?.preservedHistoricalCount ?? 0,
+              bookRows: pendingRemoval?.preservedPublishedBookCount ?? 0,
+              books: '',
+            })}</p>
+            {pendingRemoval && pendingRemoval.priceBookNames.length > 0 && (
+              <ul className="max-h-48 overflow-y-auto list-disc list-inside">
+                {pendingRemoval.priceBookNames.map((name, index) => <li key={index}>{name}</li>)}
+              </ul>
+            )}
+          </div>
+        }
         confirmLabel={t('serviceCatalog.removePrices.confirm', { defaultValue: 'Remove prices' })}
         cancelLabel={t('serviceCatalog.actions.cancel', { defaultValue: 'Cancel' })}
       />
