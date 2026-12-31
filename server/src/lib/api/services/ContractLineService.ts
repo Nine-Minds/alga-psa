@@ -137,6 +137,7 @@ import { ListOptions } from '../controllers/types';
 import { generateResourceLinks, addHateoasLinks } from '../utils/responseHelpers';
 import { CodedApiError } from '../middleware/apiErrors';
 import { ConflictError, ForbiddenError, NotFoundError, UnprocessableEntityError, ValidationError } from '../middleware/apiMiddleware';
+import { isTaxConfigurationError } from '@alga-psa/billing/errors/manualInvoiceErrors';
 import {
   activateClientContractAssignment,
   checkAndReactivateExpiredContract,
@@ -1215,7 +1216,11 @@ export class ContractLineService extends BaseService<IContractLine> {
         // (tax, discounts, totals) in this same transaction so a failure rolls back
         // the revision, the ledger and the draft together.
         for (const invoiceId of new Set([result.settledInvoiceId, ...(result.settledInvoiceIds ?? [])])) {
-          if (invoiceId) await new BillingEngine().recalculateInvoice(invoiceId, trx, context.tenant);
+          if (!invoiceId) continue;
+          await new BillingEngine().recalculateInvoice(invoiceId, trx, context.tenant).catch((error) => {
+            if (!isTaxConfigurationError(error)) throw error;
+            throw new UnprocessableEntityError(error.message, { code: error.code, ...error.params });
+          });
         }
 
         // Return updated configuration

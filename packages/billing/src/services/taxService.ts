@@ -5,6 +5,7 @@ import type {
   ITaxRateDetails as ITaxRate,
   ISO8601String,
 } from '@alga-psa/types';
+import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { initializeClientDefaultTax, InvalidDefaultTaxRateError } from '@alga-psa/shared/billingClients/defaultTaxRate';
 import {
@@ -23,8 +24,9 @@ export { normalizeTaxCapAmount } from '../lib/billing/taxCapMath';
 /** The invoice-side meaning of an unresolved single-date result. */
 function noTaxRateError(unresolved: UnresolvedTax): Error {
   if (unresolved.reason === 'invalid_default_rate') {
-    // Unreachable through TaxService (it provisions, which raises this itself); kept exhaustive.
-    return new InvalidDefaultTaxRateError(unresolved.message);
+    // Only a caller that passes its own connection gets here; a provisioning
+    // call raises InvalidDefaultTaxRateError from the initializer instead.
+    return new ManualInvoiceError('INVALID_DEFAULT_TAX_RATE', unresolved.message);
   }
   return new ManualInvoiceError(
     'NO_TAX_RATE',
@@ -102,8 +104,25 @@ export class TaxService {
     }
   }
 
-  async calculateTax(clientId: string, netAmount: number, date: ISO8601String, regionCode?: string, is_taxable: boolean = true, currencyCode?: string): Promise<ITaxCalculationResult> {
-    const { knex, tenant } = await createTenantKnex();
+  /**
+   * `caller` runs the calculation on the caller's connection. A caller inside a
+   * transaction must pass it: provisioning a missing settings row on a second
+   * connection locks the client row, which the caller's own uncommitted invoice
+   * already holds. On that path nothing is provisioned; missing settings are
+   * read as the defaults.
+   */
+  async calculateTax(
+    clientId: string,
+    netAmount: number,
+    date: ISO8601String,
+    regionCode?: string,
+    is_taxable: boolean = true,
+    currencyCode?: string,
+    caller?: { conn: Knex | Knex.Transaction; tenant: string },
+  ): Promise<ITaxCalculationResult> {
+    const { knex, tenant } = caller
+      ? { knex: caller.conn, tenant: caller.tenant }
+      : await createTenantKnex();
 
     if (!tenant) {
       throw new Error('Tenant context is required for tax calculation');
@@ -116,7 +135,7 @@ export class TaxService {
       regionCode,
       isTaxable: is_taxable,
       currencyCode,
-      provisionMissingSettings: () => this.createDefaultTaxSettings(clientId),
+      provisionMissingSettings: caller ? undefined : () => this.createDefaultTaxSettings(clientId),
     });
     if (outcome.resolved === false) {
       throw noTaxRateError(outcome);

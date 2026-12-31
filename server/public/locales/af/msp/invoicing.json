@@ -438,6 +438,7 @@
       "INVALID_QUANTITY": "Die hoeveelheid moet groter as nul wees.",
       "priceRequired": "Hierdie item het geen katalogusprys nie. Voer ’n tarief in voordat u stoor.",
       "NO_TAX_RATE": "Geen aktiewe belastingtarief is vir {{region}} op {{date}} gevind nie.",
+      "INVALID_DEFAULT_TAX_RATE": "Die verstek belastingkoers kan nie op hierdie kliënt toegepas word nie. Gaan die verstek koers en die kliënt se belastinginstellings na en probeer weer.",
       "DISCOUNT_TARGET_NOT_FOUND": "Diens {{serviceId}} kon nie vir hierdie afslag gevind word nie.",
       "INVALID_PAYMENT_TERM": "Hierdie betalingsvoorwaarde is nie beskikbaar nie. Verfris die bladsy en kies ’n aktiewe voorwaarde.",
       "INVOICE_NUMBER_CONFLICT": "Hierdie faktuurnommer is reeds in gebruik.",

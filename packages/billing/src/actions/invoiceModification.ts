@@ -88,6 +88,8 @@ import {
   ManualInvoiceError,
   type ManualInvoiceErrorCode,
   type ManualInvoiceFailure,
+  isTaxConfigurationError,
+  taxConfigurationMessageKey,
 } from '../errors/manualInvoiceErrors';
 import {
   MarketplaceFinalizationVersionConflictError,
@@ -780,6 +782,10 @@ function toInvoiceActionError(error: unknown): InvoiceActionError | null {
   }
   if (error instanceof MarketplaceFinalizationVersionConflictError) {
     return actionError(error.message);
+  }
+  if (isTaxConfigurationError(error)) {
+    const key = taxConfigurationMessageKey(error);
+    return actionError(error.message, key, key ? error.params : undefined);
   }
 
   return null;

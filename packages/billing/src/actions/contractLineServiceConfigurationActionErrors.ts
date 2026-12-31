@@ -7,12 +7,19 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { FixedMemberRatePairError } from '@alga-psa/shared/billingClients/fixedMemberRate';
 import { isRecurringUnitRevisionError } from '../lib/billing/recurringUnitRevisionError';
+import { isTaxConfigurationError, taxConfigurationMessageKey } from '../errors/manualInvoiceErrors';
 
 export type ContractLineServiceConfigActionError = ActionMessageError | ActionPermissionError;
 
 export function contractLineServiceConfigActionErrorFrom(error: unknown): ContractLineServiceConfigActionError | null {
   if (error instanceof Error && error.message.startsWith('Permission denied:')) {
     return permissionError(error.message, getActionErrorMessageKey(error));
+  }
+
+  // A repriced draft could not be taxed; the message says what to configure.
+  if (isTaxConfigurationError(error)) {
+    const key = taxConfigurationMessageKey(error);
+    return actionError(error.message, key, key ? error.params : undefined);
   }
 
   if (isRecurringUnitRevisionError(error)) {

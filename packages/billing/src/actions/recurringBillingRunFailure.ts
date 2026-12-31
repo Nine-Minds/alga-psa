@@ -41,7 +41,12 @@ export function handledRecurringFailureFromActionError(error: RecurringBillingRu
   code?: HandledRecurringFailureCode;
   params?: Record<string, string>;
 } {
-  for (const code of ['BILLING_PROFILE_MISMATCH', 'BILLING_PROFILE_NOT_FOUND'] as const) {
+  for (const code of [
+    'BILLING_PROFILE_MISMATCH',
+    'BILLING_PROFILE_NOT_FOUND',
+    'NO_TAX_RATE',
+    'INVALID_DEFAULT_TAX_RATE',
+  ] as const) {
     if (error.messageKey === `msp/invoicing:manualInvoices.errors.${code}`) {
       return { code, params: error.messageParams as Record<string, string> | undefined };
     }

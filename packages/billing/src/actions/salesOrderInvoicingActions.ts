@@ -29,6 +29,7 @@ import { resolveInvoiceBillingTerms } from '../lib/billing/invoiceDueDate';
 import { getInitialInvoiceTaxSource } from './taxSourceActions';
 import { TaxService } from '../services/taxService';
 import * as invoiceService from '../services/invoiceService';
+import { isTaxConfigurationError } from '../errors/manualInvoiceErrors';
 
 export interface InvoiceableSalesOrderForBilling {
   so_id: string;
@@ -171,6 +172,7 @@ function expectedSalesOrderInvoiceErrorMessage(error: unknown): string | null {
   if (!(error instanceof Error)) return null;
 
   if (
+    isTaxConfigurationError(error) ||
     error.message === 'Unauthorized' ||
     error.message === 'No tenant found' ||
     error.message === 'Quantity must be greater than 0' ||
