@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
+import { Temporal } from '@js-temporal/polyfill';
 
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
@@ -106,6 +107,7 @@ let idToName: Map<string, TicketName>;
 let foreign: { tenantId: string; vipContactTag: string; locationId: string; clientId: string };
 
 const DAY = 24 * 3600 * 1000;
+const DUE_FILTER_NOW = Temporal.Instant.from('2026-12-30T23:57:00Z');
 
 async function insertTagDef(tenant: string, text: string, type: string): Promise<string> {
   const tagId = uuidv4();
@@ -234,7 +236,8 @@ async function seedFixture(): Promise<void> {
   await mapTag(tenantId, vipClientTag, c1, 'client');
 
   const now = Date.now();
-  const startOfTodayUtc = new Date(new Date(now).setUTCHours(0, 0, 0, 0)).getTime();
+  const dueNow = DUE_FILTER_NOW.epochMilliseconds;
+  const startOfTodayUtc = new Date(new Date(dueNow).setUTCHours(0, 0, 0, 0)).getTime();
   const ids = Object.fromEntries(TICKET_NAMES.map((name) => [name, uuidv4()])) as Record<TicketName, string>;
   let seq = 0;
   const ticket = (name: TicketName, fields: Record<string, unknown>) => {
@@ -262,12 +265,12 @@ async function seedFixture(): Promise<void> {
     ticket('T2', {
       board_id: b1, status_id: sClosed1, priority_id: p2, category_id: catA, subcategory_id: catA1,
       assigned_team_id: team, client_id: c2, contact_name_id: k2, contact_group_id: g2,
-      due_date: new Date(now - 2 * DAY), response_state: 'awaiting_client',
+      due_date: new Date(dueNow - 2 * DAY), response_state: 'awaiting_client',
     }),
     ticket('T3', {
       board_id: b2, status_id: sOpen2, category_id: catB, client_id: c1, contact_name_id: k3, contact_group_id: g1,
       location_id: locHeadOffice,
-      due_date: new Date(now + 3 * DAY),
+      due_date: new Date(dueNow + 3 * DAY),
     }),
     ticket('T4', {
       board_id: null, status_id: sOpen1, priority_id: p2, assigned_to: agentY, client_id: c2, contact_name_id: null,
@@ -415,9 +418,9 @@ const CASES: MatrixCase[] = [
   { id: 'due-upcoming-7d', filters: () => ({ dueDateFilter: 'upcoming' }), individual: ['T3', 'T4'], bundled: ['T3', 'T4'] },
   { id: 'due-today', filters: () => ({ dueDateFilter: 'today' }), individual: ['T4'], bundled: ['T4'] },
   { id: 'due-none', filters: () => ({ dueDateFilter: 'no_due_date' }), individual: ['CH1', 'CH2', 'M', 'T1', 'T5'], bundled: ['M', 'T1', 'T5'] },
-  { id: 'due-before', filters: () => ({ dueDateFilter: 'before', dueDateTo: new Date(Date.now()).toISOString() }), individual: ['T2'], bundled: ['T2'] },
-  { id: 'due-after', filters: () => ({ dueDateFilter: 'after', dueDateFrom: new Date(Date.now()).toISOString() }), individual: ['T3', 'T4'], bundled: ['T3', 'T4'] },
-  { id: 'due-custom-range', filters: () => ({ dueDateFilter: 'custom', dueDateFrom: new Date(Date.now() - 3 * DAY).toISOString(), dueDateTo: new Date(Date.now()).toISOString() }), individual: ['T2'], bundled: ['T2'] },
+  { id: 'due-before', filters: () => ({ dueDateFilter: 'before', dueDateTo: DUE_FILTER_NOW.toString() }), individual: ['T2'], bundled: ['T2'] },
+  { id: 'due-after', filters: () => ({ dueDateFilter: 'after', dueDateFrom: DUE_FILTER_NOW.toString() }), individual: ['T3', 'T4'], bundled: ['T3', 'T4'] },
+  { id: 'due-custom-range', filters: () => ({ dueDateFilter: 'custom', dueDateFrom: DUE_FILTER_NOW.subtract({ hours: 72 }).toString(), dueDateTo: DUE_FILTER_NOW.toString() }), individual: ['T2'], bundled: ['T2'] },
 
   // Response state
   { id: 'response-awaiting-client', filters: () => ({ responseState: 'awaiting_client' }), individual: ['T2'], bundled: ['T2'] },
@@ -520,9 +523,24 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
   describe.each(['individual', 'bundled'] as const)('%s view', (view) => {
     it.each(CASES.map((c) => [c.id, c] as const))('%s', async (_id, testCase) => {
       const expected = [...(view === 'bundled' ? testCase.bundled : testCase.individual)].sort();
-      const result = await names({ ...base, ...testCase.filters(fx), bundleView: view } as ITicketListFilters);
+      const filters = { ...base, ...testCase.filters(fx), bundleView: view } as ITicketListFilters;
+      // Align due-date queries with their fixtures while leaving the SLA clock live.
+      const clock = filters.dueDateFilter && vi.spyOn(Temporal.Now, 'instant').mockReturnValue(DUE_FILTER_NOW);
+      const result = await names(filters).finally(() => { if (clock) clock.mockRestore(); });
       expect(result.names).toEqual(expected);
       expect(result.total).toBe(expected.length);
+    });
+
+    it('moves a ticket due just before UTC midnight from today to overdue', async () => {
+      const clock = vi.spyOn(Temporal.Now, 'instant').mockReturnValue(DUE_FILTER_NOW);
+      try {
+        expect(await names({ ...base, bundleView: view, dueDateFilter: 'today' })).toEqual({ names: ['T4'], total: 1 });
+        clock.mockReturnValue(Temporal.Instant.from('2026-12-31T00:01:00Z'));
+        expect(await names({ ...base, bundleView: view, dueDateFilter: 'today' })).toEqual({ names: [], total: 0 });
+        expect(await names({ ...base, bundleView: view, dueDateFilter: 'overdue' })).toEqual({ names: ['T2', 'T4'], total: 2 });
+      } finally {
+        clock.mockRestore();
+      }
     });
   });
 

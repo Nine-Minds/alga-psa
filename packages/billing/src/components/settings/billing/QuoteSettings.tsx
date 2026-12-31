@@ -2,7 +2,8 @@
 
 import React from 'react';
 import { SettingsField } from '@alga-psa/ui/components/SettingsSection';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import toast from 'react-hot-toast';
 import { getErrorMessage, handleError, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -71,7 +72,16 @@ const QuoteSettings = (): React.JSX.Element => {
       htmlFor="default-quote-validity-days"
       help={t('general.quotes.fields.validityDays.help', { defaultValue: 'New quotes are valid for this many days.' })}
     >
-      <Input id="default-quote-validity-days" data-automation-id="default-quote-validity-days" type="number" min={MIN_QUOTE_VALIDITY_DAYS} max={MAX_QUOTE_VALIDITY_DAYS} step="1" value={days} onChange={(event) => setDays(event.target.value)} aria-invalid={!valid} />
+      <NumericInput
+        id="default-quote-validity-days"
+        data-automation-id="default-quote-validity-days"
+        aria-invalid={!valid}
+        maxDecimals={0}
+        min={MIN_QUOTE_VALIDITY_DAYS}
+        max={MAX_QUOTE_VALIDITY_DAYS}
+        value={textToNumber(days)}
+        onChange={(value) => setDays(numberToText(value))}
+      />
     </SettingsField>
     <FormActions
       id="default-quote-validity-days"
@@ -79,7 +89,6 @@ const QuoteSettings = (): React.JSX.Element => {
       mode="edit"
       saveDisabled={!valid || loadError}
       onSave={save}
-      className="justify-start"
     />
   </div>;
 };

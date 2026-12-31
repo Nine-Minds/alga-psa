@@ -3,6 +3,7 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -12,7 +13,6 @@ import {
   ListCardBody,
   ListPage,
   ListPageHeading,
-  ListToolbarRow,
   ListToolbarSurface,
 } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -38,6 +38,9 @@ import {
   type VendorBillView,
 } from '../actions';
 import type { VendorBillExportStatus, VendorBillExportState } from '../lib/integrationTypes';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 type BillRow = IVendorBill & { vendor_name: string | null; po_number: string | null };
 
@@ -80,7 +83,6 @@ export function VendorBillsManager({
   const { t } = useTranslation('features/inventory');
   const { money } = useCurrencyFormat();
   const [bills, setBills] = useState<BillRow[]>(initialBills || []);
-  const [statusFilter, setStatusFilter] = useState('');
   const [vendors, setVendors] = useState<IVendor[]>([]);
   const [pos, setPos] = useState<Array<{ po_id: string; po_number: string; vendor_id: string }>>([]);
   const [createOpen, setCreateOpen] = useState(false);
@@ -268,6 +270,7 @@ export function VendorBillsManager({
     {
       title: t('vendorBills.columns.billNumber', 'Bill #'),
       dataIndex: 'bill_number',
+      kind: 'identifier',
       render: (v: any, rec) => (
         <button
           id={`view-bill-${rec.bill_id}`}
@@ -279,11 +282,13 @@ export function VendorBillsManager({
         </button>
       ),
     },
-    { title: t('vendorBills.columns.vendor', 'Vendor'), dataIndex: 'vendor_name', render: (v: any, rec) => v || rec.vendor_id },
-    { title: t('vendorBills.columns.po', 'PO'), dataIndex: 'po_number', render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('vendorBills.columns.vendor', 'Vendor'), dataIndex: 'vendor_name', kind: 'text', keep: 1, render: (v: any, rec) => v || rec.vendor_id },
+    { title: t('vendorBills.columns.po', 'PO'), dataIndex: 'po_number', kind: 'identifier', keep: 5, render: (v: any) => v || t('common.emptyValue', '—') },
     {
       title: t('vendorBills.columns.due', 'Due'),
       dataIndex: 'due_date',
+      kind: 'date',
+      keep: 4,
       render: (v: any, rec) => {
         if (!v) return '—';
         const overdue = rec.status !== 'paid' && rec.status !== 'void' && new Date(v).getTime() < Date.now();
@@ -297,11 +302,15 @@ export function VendorBillsManager({
     {
       title: t('common.total', 'Total'),
       dataIndex: 'total_amount',
+      kind: 'number',
+      keep: 2,
       render: (v: any, rec) => <span className="tabular-nums">{money(Number(v), rec.currency_code)}</span>,
     },
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
+      kind: 'status',
+      keep: 3,
       render: (v: any) => {
         const meta = STATUS_BADGES[v] ?? { label: String(v), variant: 'secondary' as BadgeVariant };
         return (
@@ -314,7 +323,10 @@ export function VendorBillsManager({
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'bill_id',
-      width: '320px',
+      kind: 'actions',
+      keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them and an export badge in every language.
+      minWidth: showExportState ? '430px' : '320px',
       render: (_: any, rec) => {
         const exp = exportStatuses.get(rec.bill_id);
         const expMeta = exp ? EXPORT_BADGES[exp.state] : null;
@@ -386,7 +398,25 @@ export function VendorBillsManager({
     },
   ];
 
-  const filtered = statusFilter ? bills.filter((b) => b.status === statusFilter) : bills;
+  const list = useListController({
+    id: 'vendor-bills',
+    filters: [
+      selectFilter({
+        key: 'status',
+        name: t('stockUnits.filter.status', 'Status'),
+        all: '',
+        options: [
+          { value: '', label: t('vendorBills.allStatuses', 'All statuses') },
+          { value: 'draft', label: t('vendorBills.status.draft', 'Draft') },
+          { value: 'open', label: t('vendorBills.status.open', 'Open') },
+          { value: 'paid', label: t('vendorBills.status.paid', 'Paid') },
+          { value: 'void', label: t('vendorBills.status.void', 'Void') },
+        ],
+      }),
+    ],
+    rows: bills,
+    match: (bill, { values }) => !values.status || bill.status === values.status,
+  });
 
   return (
     <ListPage edge="shell" id="vendor-bills-page">
@@ -394,33 +424,16 @@ export function VendorBillsManager({
         title={t('vendorBills.title', 'Vendor bills')}
         subtitle={t('vendorBills.subtitle', 'Light AP: track what vendors invoiced against what you received. No GL — mark paid manually.')}
         actions={
-          <Button id="vendor-bills-add-button" onClick={openCreate}>
-            {t('vendorBills.addBill', 'Add bill')}
-          </Button>
+          <CreateButton id="vendor-bills-add-button" onClick={openCreate} label={t('vendorBills.addBill', 'New bill')} />
         }
       />
 
       <ListCard>
         <ListToolbarSurface>
-          <ListToolbarRow>
-            <div className="w-52">
-              <CustomSelect
-                id="vendor-bills-status-filter"
-                value={statusFilter}
-                onValueChange={setStatusFilter}
-                options={[
-                  { value: '', label: t('vendorBills.allStatuses', 'All statuses') },
-                  { value: 'draft', label: t('vendorBills.status.draft', 'Draft') },
-                  { value: 'open', label: t('vendorBills.status.open', 'Open') },
-                  { value: 'paid', label: t('vendorBills.status.paid', 'Paid') },
-                  { value: 'void', label: t('vendorBills.status.void', 'Void') },
-                ]}
-              />
-            </div>
-          </ListToolbarRow>
+          <ListFilterToolbar controller={list} />
         </ListToolbarSurface>
         <ListCardBody>
-          <DataTable id="vendor-bills-table" data={filtered} columns={columns} />
+          <DataTable id="vendor-bills-table" data={list.rows} columns={columns} {...list.paging} />
         </ListCardBody>
       </ListCard>
 

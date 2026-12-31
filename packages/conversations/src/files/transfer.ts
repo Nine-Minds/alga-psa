@@ -1,8 +1,9 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { ConversationFileError } from './errors';
-import { assertActor, assertOwnerAccess, FILES } from './access';
+import { assertActor, assertOwnerAccess, FILES, PUBLICATIONS } from './access';
 import { assertConversationFileBytes, isConversationFileUuid, sha256Hex, snapshotConversationFile, type ConversationFileSnapshot } from './snapshot';
+import { getConversationFileOwner } from './owners';
 import { assertConversationFilePath, conversationFilePath } from './storagePath';
 import type { ConversationFileActor, ConversationFileOwner, ConversationFileRow, ConversationFileStorage, ConversationFileSummary } from './types';
 
@@ -33,6 +34,17 @@ export async function transferConversationFile(db: Knex, actorInput: Conversatio
 
   const reserved = await db.transaction(async trx => {
     const owner = tenantDb(trx, actor.tenant);
+    // The owner may have been deleted since the caller was authorized. No row, no upload.
+    if (await getConversationFileOwner(ownerInput.ownerType)?.holdOwner?.(trx, actor.tenant, ownerId) === false) {
+      throw new ConversationFileError('FILE_NOT_FOUND');
+    }
+    if (binding) {
+      const receipt = await owner.table(PUBLICATIONS).where('operation_id', binding.publicationOperationId)
+        .forShare().first('status');
+      if (!receipt || receipt.status === 'abandoned') return conflict();
+    }
+    // An id whose object still waits to be removed cannot be written again.
+    if (await owner.table('file_upload_session_files').where('file_id', fileId).first('file_id')) return conflict();
     await owner.table(FILES).insert({
       tenant: actor.tenant, file_id: fileId, owner_type: ownerInput.ownerType, owner_id: ownerId, conversation_id: conversationId, actor_user_id: actor.userId,
       file_name: snap.fileName, mime_type: snap.mimeType, file_size: snap.size, content_hash: snap.contentHash, request_hash: requestHash, storage_path: path,
@@ -48,12 +60,19 @@ export async function transferConversationFile(db: Knex, actorInput: Conversatio
   await storage.upload(path, snap.content, snap.mimeType);
   // Citus forbids volatile functions in UPDATE, so the wall clock is bound, not `now()`.
   const readyAt = new Date();
+  let gone = false;
   return db.transaction(async trx => {
     const owner = tenantDb(trx, actor.tenant);
     const row = await owner.table<ConversationFileRow>(FILES).where('file_id', fileId).forUpdate().first();
+    gone = !row || Boolean(row.purged_at);
     if (!row || row.discarded_at || row.request_hash !== requestHash) return conflict();
     if (row.status !== 'ready') await owner.table(FILES).where('file_id', fileId).update({ status: 'ready', ready_at: readyAt, last_activity_at: readyAt });
     return summary({ ...row, status: 'ready' });
+  }).catch(async (error) => {
+    // The row went while the bytes were travelling, so this object has no owner. The deletion's
+    // record removes it as well, should this attempt fail.
+    if (gone) await storage.delete(path).catch(() => {});
+    throw error;
   });
 }
 

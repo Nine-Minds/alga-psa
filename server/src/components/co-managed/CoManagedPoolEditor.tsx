@@ -65,18 +65,18 @@ export default function CoManagedPoolEditor({ showTotals = false, className, ref
   if (closed) return null;
 
   const owned = (state?.capacity ?? 0) > 0;
-  const quantityValid = Boolean(state) && Number.isInteger(quantity) && quantity >= (state?.purchase.minimumQuantity ?? 1) && quantity <= 100000;
+  const quantityValid = Boolean(state) && quantity !== undefined && quantity >= (state?.purchase.minimumQuantity ?? 1) && quantity <= 100000;
 
   // What the pool offers right now: the quantity control, or the existing state that replaces it.
   // Each of these has a place in both layouts (the purchase box before seats, the change section after).
   const action = !state || state.selfHosted ? null
     : state.purchase.canResume ? <div className="flex flex-wrap items-center gap-3">
-      <p className="text-sm text-muted-foreground">{t('coManaged.pendingCapacity', { defaultValue: 'A purchase of {{count}} seats is pending.', count: state.purchase.pending?.quantity ?? quantity })}</p>
+      <p className="text-sm text-muted-foreground">{t('coManaged.pendingCapacity', { defaultValue: 'A purchase of {{count}} seats is pending.', count: state.purchase.pending?.quantity ?? quantity ?? 0 })}</p>
       <Button id="co-managed-resume-purchase" disabled={busy} onClick={() => void confirmPurchase(state.purchase.pending?.quantity)}>
         {t('coManaged.resumePurchase')}
       </Button>
     </div> : state.purchase.canPurchase ? <CoManagedPoolQuantity purchased={state.capacity} quantity={quantity} onQuantityChange={setQuantity}
-      min={state.purchase.minimumQuantity} max={100000} busy={busy} price={price} onReview={() => void review(quantity)} />
+      min={state.purchase.minimumQuantity} max={100000} busy={busy} price={price} onReview={() => { if (quantity !== undefined) void review(quantity); }} />
       : reason === 'awaiting_verification' && state.purchase.awaitingVerification ? <div id="co-managed-awaiting-verification" role="status" className="flex flex-wrap items-center gap-3">
         <p className="text-sm text-muted-foreground">{t('coManaged.awaitingVerification', { count: state.purchase.awaitingVerification.quantity,
           defaultValue: 'Your purchase of {{count}} seats is awaiting payment verification. The seats appear here once the payment is confirmed.' })}</p>
@@ -104,7 +104,7 @@ export default function CoManagedPoolEditor({ showTotals = false, className, ref
         ) : state?.purchase.canPurchase && owned ? (
           // Same control and destination as the corner action had; only its words changed.
           <button id="co-managed-review-purchase" type="button" disabled={busy || !quantityValid}
-            onClick={() => void review(quantity)} className={`${GHOST_ACTION} disabled:opacity-50`}>
+            onClick={() => { if (quantity !== undefined) void review(quantity); }} className={`${GHOST_ACTION} disabled:opacity-50`}>
             {t('coManaged.manageBilling')}
             <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
           </button>

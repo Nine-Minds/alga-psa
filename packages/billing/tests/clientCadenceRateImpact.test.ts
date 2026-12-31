@@ -6,6 +6,10 @@ const mocks = vi.hoisted(() => ({
   joins: vi.fn(),
   tables: [] as string[],
   predicates: [] as unknown[][],
+  profileCycles: new Map<string, string>(),
+}));
+vi.mock('../../../shared/billingClients/billingProfileCadence', () => ({
+  loadLineCycleOverrides: async () => mocks.profileCycles,
 }));
 vi.mock('@alga-psa/db', () => ({
   tenantDb: (_conn: unknown, tenant: string) => {
@@ -43,6 +47,7 @@ describe('client cycle change per-period fees', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.rows = [];
+    mocks.profileCycles.clear();
     mocks.tables.length = 0;
     mocks.predicates.length = 0;
     mocks.values.mockResolvedValue(new Map());
@@ -54,6 +59,13 @@ describe('client cycle change per-period fees', () => {
     expect(await impact()).toEqual({ clientCadenceLineCount: 1, exampleLinePeriodCents: 90000 });
     expect(mocks.joins).toHaveBeenCalledWith(expect.anything(), 'contract_line_prepaid_blocks as pb',
       'pb.contract_line_id', 'cl.contract_line_id', { type: 'left' });
+  });
+
+  it('excludes a line that bills on the cycle of its billing profile', async () => {
+    mocks.rows = [{ contract_line_id: 'block', contract_line_type: 'Hourly',
+      custom_rate: 15000, prepaid_issue_mode: 'cadence', prepaid_block_price: '90000' }];
+    mocks.profileCycles.set('block', 'quarterly');
+    expect(await impact()).toMatchObject({ clientCadenceLineCount: 0 });
   });
 
   it('excludes consumption-issued blocks and ordinary hourly or usage charges', async () => {

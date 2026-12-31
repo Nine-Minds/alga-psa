@@ -91,6 +91,16 @@ describe('BackNav', () => {
     expect(push).toHaveBeenCalledWith('/msp/tickets?statusId=open&page=2');
   });
 
+  it('restores the state of any other list, beside what its address already says', () => {
+    search = `returnFilters=${encodeURIComponent(encodeURIComponent('search=A%26B&page=2'))}`;
+    const { rerender } = render(<BackNav href="/msp/clients" backTo="clients" />);
+    fireEvent.click(screen.getByRole('button'));
+    expect(push).toHaveBeenLastCalledWith('/msp/clients?search=A%26B&page=2');
+    rerender(<BackNav href="/msp/settings?tab=billing" backTo="clients" />);
+    fireEvent.click(screen.getByRole('button'));
+    expect(push).toHaveBeenLastCalledWith('/msp/settings?tab=billing&search=A%26B&page=2');
+  });
+
   it('calls onBack directly, leaving the guard to the caller', () => {
     const onBack = vi.fn();
     render(withGuard(<BackNav onBack={onBack} backTo="quotes" />));

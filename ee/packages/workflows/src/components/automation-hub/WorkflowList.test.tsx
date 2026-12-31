@@ -2,7 +2,7 @@
 /** @vitest-environment jsdom */
 
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const actionMocks = vi.hoisted(() => ({
@@ -29,6 +29,8 @@ vi.mock('next/link', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useOptionalI18n: () => null,
   useTranslation: () => ({
     t: (key: string, options?: { defaultValue?: string; [name: string]: unknown }) =>
       (options?.defaultValue ?? key).replace(/\{\{(\w+)\}\}/g, (_match, name: string) => String(options?.[name] ?? '')),
@@ -89,6 +91,8 @@ const rows = [
 describe('WorkflowList row actions and draft badge', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // A list keeps its filters in the page address, so no test may see those of the one before.
+    window.history.replaceState(null, '', '/');
     actionMocks.listWorkflowDefinitionsPagedAction.mockResolvedValue({
       items: rows,
       totalItems: rows.length,
@@ -153,6 +157,23 @@ describe('WorkflowList row actions and draft badge', () => {
     expect(document.getElementById('workflow-list-unpublished-changes-wf-fresh')).not.toBeInTheDocument();
     expect(document.getElementById('workflow-list-unpublished-changes-wf-draft')).not.toBeInTheDocument();
     expect(screen.queryByText(/Draft: v/)).not.toBeInTheDocument();
+  });
+
+  it('takes the filters along in the link to a workflow', async () => {
+    vi.useFakeTimers();
+    try {
+      render(<WorkflowList />);
+      fireEvent.change(screen.getByPlaceholderText('Search workflows...'), { target: { value: 'edited' } });
+      await act(async () => { await vi.runOnlyPendingTimersAsync(); });
+
+      expect(actionMocks.listWorkflowDefinitionsPagedAction).toHaveBeenLastCalledWith(
+        expect.objectContaining({ search: 'edited' }),
+      );
+      expect(screen.getByRole('link', { name: 'Edited after publish' }))
+        .toHaveAttribute('href', `/msp/workflow-editor/wf-edited?returnFilters=${encodeURIComponent(encodeURIComponent('search=edited'))}`);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('offers Run for published workflows when the host can start runs, disabled while paused', async () => {

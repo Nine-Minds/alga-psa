@@ -712,10 +712,14 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
                     {
                       title: tCommon('recordsImport.table.row', { defaultValue: 'Row' }),
                       dataIndex: 'row',
+                      kind: 'number',
+                      keep: 5,
                     },
                     {
                       title: t('contactsImportDialog.table.status', { defaultValue: 'Status' }),
                       dataIndex: 'status',
+                      kind: 'status',
+                      keep: 1,
                       render: (value: boolean) => value ? (
                         <div className="flex justify-center">
                           <Tooltip content={t('contactsImportDialog.tooltips.validReady', { defaultValue: 'Valid - Ready to import' })}>
@@ -733,19 +737,26 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
                     {
                       title: t('contactsImportDialog.table.name', { defaultValue: 'Name' }),
                       dataIndex: 'full_name',
+                      kind: 'name',
+                      keep: 'always',
                     },
                     {
                       title: t('contactsImportDialog.table.email', { defaultValue: 'Email' }),
                       dataIndex: 'email',
+                      kind: 'text',
+                      keep: 3,
                     },
                     {
                       title: t('contactsImportDialog.table.exists', { defaultValue: 'Exists' }),
                       dataIndex: 'exists',
+                      kind: 'status',
+                      keep: 4,
                     },
                     {
                       title: t('contactsImportDialog.table.issues', { defaultValue: 'Issues' }),
                       dataIndex: 'issues',
-                      width: '40%',
+                      kind: 'longText',
+                      keep: 2,
                       render: (value: any, record: any) => {
                         const errors = record.errors || [];
                         const warnings = record.warnings || [];

@@ -71,6 +71,11 @@ export async function register() {
     } catch (error) {
       console.error('Failed to register the conversation file export reader:', error);
     }
+    try {
+      await import('@alga-psa/conversations/files/exportSource');
+    } catch (error) {
+      console.error('Failed to register the ticket conversation file export reader:', error);
+    }
 
     try {
       const { initializeApp } = await import('./lib/initializeApp');

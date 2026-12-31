@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Card, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
@@ -573,9 +574,11 @@ export default function AccountingExportsTab(): React.JSX.Element {
             disabled: loading,
           }]}
           primary={
-            <Button onClick={() => setCreateOpen(true)} id="accounting-exports-new-batch">
-              {t('accountingExports.actions.newExport', { defaultValue: 'New export' })}
-            </Button>
+            <CreateButton
+              onClick={() => setCreateOpen(true)}
+              id="accounting-exports-new-batch"
+              label={t('accountingExports.actions.newExport', { defaultValue: 'New export' })}
+            />
           }
         />
       </PageHeaderActions>

@@ -281,6 +281,14 @@ export const API_RULES: readonly ApiRule[] = [
     visibleInMetadataByProduct: { psa: false, algadesk: false, co_managed: false },
   },
   {
+    // Session-authenticated named ticket conversation file download. Conversations belong to the
+    // helpdesk, so every product may reach it; the route 404s when the capability is closed.
+    group: 'api_conversation_files',
+    staticPrefixes: ['/api/conversation-files'],
+    behaviorByProduct: { psa: 'allowed', algadesk: 'allowed', co_managed: 'allowed' },
+    visibleInMetadataByProduct: { psa: false, algadesk: false, co_managed: false },
+  },
+  {
     // Session-authenticated co-managed conversation file download. Every product
     // may reach it; capabilityRouteGuard inside the route decides (closed => 404).
     group: 'api_co_management_attachments',

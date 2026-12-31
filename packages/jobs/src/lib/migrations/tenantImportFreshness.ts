@@ -104,6 +104,8 @@ export const DEPENDENT_TABLES: readonly string[] = [
   'marketplace_pricing_review_issues', 'marketplace_contract_item_bindings', 'marketplace_reconciliation_issues', 'marketplace_reconciliation_issue_history',
   'marketplace_invoice_evidence_snapshots', 'marketplace_invoice_evidence_snapshot_segments', 'marketplace_renewal_window_rules',
   'tag_mappings',
+  // Go with the invoice they describe.
+  'tax_provider_documents', 'tax_provider_line_results',
 ];
 
 /** Tables a new tenant may hold rows in: what creation and onboarding write, and settings an admin makes while getting ready. */
@@ -135,6 +137,11 @@ export const SETUP_TABLES: readonly string[] = [
   'marketplace_pricing_policies', 'marketplace_supplier_offers', 'marketplace_offer_costs',
   // Tags prepared before the first record that has one, and fields added to invoices.
   'tag_definitions', 'tag_display_rules', 'tag_references', 'custom_fields', 'attribute_definitions',
+  // The queue of calls to a tax provider has no foreign key to invoices, so that a queued void outlives a deleted one. A row
+  // whose invoice is here is counted by that invoice. One whose invoice is gone concerns only this tenant's own provider
+  // account: an import writes none and gives its invoices new ids, so it meets nothing, and nothing could clear it to
+  // let a tenant that was refused for it try again.
+  'tax_provider_operations',
   // Creating the tenant is itself recorded.
   'audit_logs',
 ];

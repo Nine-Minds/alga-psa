@@ -5,7 +5,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { SearchableSelect } from '@alga-psa/ui/components/SearchableSelect';
-import { ListTodo } from 'lucide-react';
 import type { IProject, ProjectStatus } from '@alga-psa/types';
 import { getProjects, getProjectDetails } from '../actions/projectActions';
 import type { IProjectPhase } from '@alga-psa/types';
@@ -215,8 +214,8 @@ export default function CreateTaskFromTicketDialog({
       <ActionTrigger
         id="create-task-from-ticket-button"
         onClick={() => setOpen(true)}
-        icon={<ListTodo />}
-        label={t('dialogs.createTaskFromTicket.button', 'Create task')}
+        create
+        label={t('dialogs.createTaskFromTicket.button', 'Add task')}
       />
 
       <Dialog

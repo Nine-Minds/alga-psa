@@ -49,8 +49,9 @@ import {
   type TimingRequest,
   type TimingResolution,
 } from "@alga-psa/billing/lib/billing/chargeResolution";
-import { toPlainDate } from "@alga-psa/core";
+import { toISODate, toPlainDate } from "@alga-psa/core";
 import { selectActivePricingSchedule } from "@alga-psa/billing/lib/billing/pricing/resolveFixedLineRate";
+import { isScheduledUnitRateValid } from "@alga-psa/shared/billingClients/resolveFixedLineRate";
 import {
   buildHourlyServiceConfigMap,
   buildSyntheticTimeEntry,
@@ -61,6 +62,11 @@ import {
   resolveAssumedQuantity,
   syntheticConfigId,
 } from "./syntheticActivity";
+import {
+  baselineFixedRateCents,
+  isUnitPricingResolved,
+  resolveScenarioUnitPricing,
+} from "./scenarioUnitPricing";
 import { simulationRefusal } from "./simulationRefusal";
 import type { PrepaidBlockLedger } from "./prepaidBlockLedger";
 
@@ -521,28 +527,55 @@ export class ScenarioChargeSource implements ContractChargeSource {
           .sort((a, b) => a.service_id.localeCompare(b.service_id))[0]
       : null;
 
-    const planServices = fixedServices.map((service) => {
+    const planServices = fixedServices.flatMap((service) => {
       const config = service.configuration;
       if (config.configuration_type !== "Fixed") {
         throw new Error(
           `Service ${service.service_id} passed to fixed simulation is not Fixed`,
         );
       }
-      return {
+      // A saved revision covering this period replaces quantity and rate, as
+      // the engine's load phase does.
+      const effective = resolveScenarioUnitPricing(
+        service,
+        timing.servicePeriodStart,
+        this.input.currencyCode,
+      );
+      if (effective && !isUnitPricingResolved(effective)) {
+        this.reportUnpriced(service, timing);
+        return [];
+      }
+      // Per-unit members keep their raw quantity (0 is an explicit zero);
+      // every other fixed member keeps the >= 1 clamped quantity.
+      const configurationQuantity = effective
+        ? effective.quantity
+        : isUnit(service)
+          ? (service.configuration_quantity ?? service.quantity)
+          : service.quantity;
+      // A per-unit member nothing prices is reported but still supplied: the
+      // engine skips its charge, and dropping it could leave the line with no
+      // members and block the whole result.
+      if (
+        !effective &&
+        line.contract_line_type === "Fixed" &&
+        isUnit(service) &&
+        !isScheduledUnitRateValid(configurationQuantity, baselineFixedRateCents(service))
+      ) {
+        this.reportUnpriced(service, timing);
+      }
+      return [{
         service_id: service.service_id,
         service_name: service.service_name,
-        default_rate: service.default_rate,
+        default_rate: effective ? null : service.default_rate,
         tax_rate_id: service.tax_rate_id,
         config_id: syntheticConfigId(line.key, service.service_id),
-        // Per-unit members keep their raw quantity (0 is an explicit zero);
-        // every other fixed member keeps the >= 1 clamped quantity.
-        configuration_quantity: isUnit(service)
-          ? (service.configuration_quantity ?? service.quantity)
-          : service.quantity,
-        service_base_rate: config.base_rate,
-        base_rate_basis: config.base_rate_basis ?? null,
+        configuration_quantity: configurationQuantity,
+        service_base_rate: effective ? effective.rateCents : config.base_rate,
+        // A revision is authoritative, so the engine drops the custom rate too.
+        configuration_custom_rate: effective ? null : service.configuration_custom_rate,
+        base_rate_basis: effective ? ("per_unit" as const) : (config.base_rate_basis ?? null),
         pricing_basis: isUnit(service) ? ("unit" as const) : null,
-      };
+      }];
     });
 
     const { effectiveCustomRate, customRateSource } = resolveEffectiveCustomRate(
@@ -572,6 +605,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
           taxRateId: service.tax_rate_id,
           configurationId: service.config_id,
           configurationQuantity: service.configuration_quantity,
+          configurationCustomRate: service.configuration_custom_rate,
           baseRate: service.service_base_rate,
           baseRateBasis: service.base_rate_basis,
           pricingBasis: service.pricing_basis,
@@ -781,16 +815,60 @@ export class ScenarioChargeSource implements ContractChargeSource {
     };
   }
 
+  /**
+   * A period with no resolvable price is omitted and said so, never billed at
+   * zero. Consecutive unpriced periods extend one warning. The warnings live in
+   * the shared diagnostics because a source covers only one invoice window.
+   */
+  private reportUnpriced(service: ScenarioLineService, timing: ResolvedBillingTiming): void {
+    const { line, diagnostics, currencyCode } = this.input;
+    const messageKey = "contractSimulator.diagnostics.missingPrice";
+    const periodStart = timing.servicePeriodStart;
+    const periodEnd = timing.servicePeriodEndExclusive;
+    const reported = diagnostics.filter(
+      (d) => d.line_key === line.key && d.service_id === service.service_id && d.message_key === messageKey,
+    );
+    if (reported.some((d) => periodStart >= String(d.message_params?.periodStart)
+      && periodEnd <= String(d.message_params?.periodEnd))) return;
+
+    const adjacent = reported.find((d) => d.message_params?.periodEnd === periodStart);
+    const start = String(adjacent?.message_params?.periodStart ?? periodStart);
+    const lastDay = toISODate(toPlainDate(periodEnd).subtract({ days: 1 }));
+    const warning: SimulationDiagnostic = {
+      severity: "warning",
+      line_key: line.key,
+      service_id: service.service_id,
+      service_name: service.service_name,
+      message: `${service.service_name} has no ${currencyCode} price for ${start} – ${lastDay}, so it is omitted there and the total is incomplete. Add a catalog or service rate to include it.`,
+      message_key: messageKey,
+      message_params: { serviceName: service.service_name, currencyCode, periodStart: start, periodEnd },
+    };
+    if (adjacent) Object.assign(adjacent, warning);
+    else diagnostics.push(warning);
+  }
+
   async recurringQuantity(
     kind: "product" | "license",
     timing: ResolvedBillingTiming,
   ): Promise<SuppliedCharge<"product" | "license"> | null> {
     const { line, lineFacts, client, lineCycle } = this.input;
-    const priceable = uniqueProductServices(line.services).filter(
-      (service) =>
-        service.is_license === (kind === "license") &&
-        hasRecurringQuantityPrice(service),
-    );
+    const priceable = uniqueProductServices(line.services).flatMap((service) => {
+      if (service.is_license !== (kind === "license")) return [];
+      const effective = resolveScenarioUnitPricing(
+        service,
+        timing.servicePeriodStart,
+        this.input.currencyCode,
+      );
+      const priced = effective
+        ? isUnitPricingResolved(effective)
+        : hasRecurringQuantityPrice(service);
+      if (!priced) {
+        // Services without saved revisions are reported once per line instead.
+        if (service.unit_pricing) this.reportUnpriced(service, timing);
+        return [];
+      }
+      return [{ service, effective }];
+    });
     if (priceable.length === 0) return null;
 
     return {
@@ -799,7 +877,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
         line: lineFacts,
         client: { clientId: client.client_id, isTaxExempt: client.is_tax_exempt },
         timing,
-        services: priceable.map((service) => ({
+        services: priceable.map(({ service, effective }) => ({
           serviceId: service.service_id,
           serviceName: service.service_name,
           defaultRate: service.legacy_default_rate,
@@ -813,7 +891,20 @@ export class ScenarioChargeSource implements ContractChargeSource {
             service.configuration_quantity ?? service.quantity,
           configurationCustomRate:
             service.configuration_custom_rate ?? service.custom_rate,
-          priceRate: service.default_rate,
+          priceRate:
+            effective?.pricePolicy === "catalog"
+              ? effective.rateCents
+              : service.default_rate,
+          effectivePricing: effective
+            ? {
+                quantity: effective.quantity,
+                pricePolicy: effective.pricePolicy,
+                unitRateCents: effective.rateCents,
+                revisionId: effective.revisionId,
+                version: effective.version,
+                effectivePeriodStart: effective.effectivePeriodStart,
+              }
+            : null,
         })),
       },
       taxContext: this.input.taxPorts,

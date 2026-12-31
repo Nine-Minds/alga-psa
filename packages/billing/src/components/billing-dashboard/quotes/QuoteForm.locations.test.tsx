@@ -16,6 +16,7 @@ vi.mock('@alga-psa/email/senderActions', () => ({
 
 const actionMocks = vi.hoisted(() => ({
   createQuote: vi.fn(),
+  calculateQuoteDraftTax: vi.fn(),
   createQuoteFromTemplate: vi.fn(),
   addQuoteItem: vi.fn(),
   updateQuote: vi.fn(),
@@ -38,6 +39,7 @@ vi.mock('@alga-psa/ui/editor', () => ({
 }));
 
 vi.mock('../../../actions/quoteActions', () => ({
+  calculateQuoteDraftTax: (...args: unknown[]) => actionMocks.calculateQuoteDraftTax(...args),
   createQuote: (...args: unknown[]) => actionMocks.createQuote(...args),
   createQuoteFromTemplate: (...args: unknown[]) => actionMocks.createQuoteFromTemplate(...args),
   updateQuote: (...args: unknown[]) => actionMocks.updateQuote(...args),
@@ -834,6 +836,10 @@ describe('QuoteForm with prices and costs the user cannot read', () => {
     actionMocks.getQuoteApprovalSettings.mockResolvedValue({ approvalRequired: false });
     actionMocks.listQuotes.mockResolvedValue({ data: [template(storedLine), { quote_id: 'empty', title: 'Empty', quote_items: [] }] });
     actionMocks.createQuoteFromTemplate.mockResolvedValue({ quote_id: 'quote-new', quote_items: [] });
+    actionMocks.calculateQuoteDraftTax.mockResolvedValue({
+      rows: {},
+      totals: { subtotal: 0, discount_total: 0, tax: 0, total_amount: 0, optional_subtotal: 0, optional_tax: 0, optional_total: 0 },
+    });
   });
 
   afterEach(() => {
@@ -862,6 +868,13 @@ describe('QuoteForm with prices and costs the user cannot read', () => {
     await pickTemplate('template-1');
     await waitFor(() => expect(currentItems()).toHaveLength(1));
     for (const figure of ['Quote totalHidden', 'SubtotalHidden']) expect(document.body.textContent).toContain(figure);
+    // The engine is never given a number for the hidden price, and its figures over that row are not shown.
+    await waitFor(() => expect(actionMocks.calculateQuoteDraftTax).toHaveBeenCalledWith(
+      expect.objectContaining({ items: [expect.objectContaining({ quantity: 2 })] }),
+    ), { timeout: 3000 });
+    expect(actionMocks.calculateQuoteDraftTax.mock.lastCall![0].items[0]).not.toHaveProperty('unit_price');
+    await waitFor(() => expect(document.getElementById('quote-form-sidebar-total')?.getAttribute('aria-busy')).toBe('false'), { timeout: 3000 });
+    for (const figure of ['Quote totalHidden', 'SubtotalHidden', 'TaxHidden']) expect(document.body.textContent).toContain(figure);
 
     await setItems([...currentItems(), draft({ local_id: 'added', unit_price: 0 })]);
     await save();

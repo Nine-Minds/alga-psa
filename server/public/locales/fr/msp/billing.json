@@ -144,17 +144,15 @@
     "retryBucketBalances": "Recharger les soldes des forfaits",
     "actions": {
       "addUsage": "Ajouter une utilisation",
+      "newUsage": "Nouvel enregistrement d'utilisation",
       "updateUsage": "Mettre à jour l'utilisation",
       "edit": "Modifier",
-      "delete": "Supprimer",
-      "resetFilters": "Réinitialiser"
+      "delete": "Supprimer"
     },
     "filters": {
       "client": "Client",
       "service": "Service",
       "clientPlaceholder": "Filtrer par client",
-      "servicePlaceholder": "Filtrer par prestation",
-      "allClients": "Tous les clients",
       "allServices": "Tous les services"
     },
     "table": {
@@ -215,8 +213,7 @@
     "periodReport": "Rapport d'utilisation de la période",
     "periodAlreadyInvoiced": "Cette période est déjà facturée. Corrigez-la via le processus d'ajustement de facture.",
     "periodFilter": {
-      "notice": "Affichage de l'utilisation pour la période de service du {{start}} au {{end}}",
-      "clear": "Effacer"
+      "notice": "Affichage de l'utilisation pour la période de service du {{start}} au {{end}}"
     }
   },
   "lineItem": {
@@ -828,12 +825,12 @@
   },
   "cadenceFrequencyAudit": {
     "amount": "{{amount}} par période {{cycle}} ; valeur mensuelle {{billedMonthly}} (fréquence saisie : {{authoredMonthly}}/mois).",
-    "amountDormant": "Aucune facturation aujourd’hui : la ligne de contrat, son contrat ou son affectation client est inactive, ou ses dates ne couvrent pas aujourd’hui. Dès qu’elle est active, le tarif est facturé une fois par période de facturation client.",
+    "amountDormant": "Aucune facturation aujourd’hui : la ligne de contrat, son contrat ou son affectation client est inactive, ou ses dates ne couvrent pas aujourd’hui. Dès qu’elle est active, le tarif est facturé une fois par période de facturation.",
     "amountUnavailable": "Montant par période indisponible ; ouvrez la ligne du contrat pour consulter les tarifs.",
     "loadError": "Impossible de charger davantage de lignes de contrat. Veuillez réessayer.",
     "initialLoadError": "Impossible de charger le contrôle de la fréquence de facturation des lignes de contrat. Veuillez réessayer.",
     "title": "Lignes de contrat facturées à une fréquence différente de celle saisie",
-    "description": "{{count}} ligne(s) de contrat sont facturées selon le calendrier de facturation client mais indiquent une autre fréquence de facturation. Chacune facture son tarif complet une fois par période de facturation client lorsqu’elle est active. Ouvrez la ligne de contrat et facturez-la selon le calendrier propre au contrat, ou confirmez le tarif par période client.",
+    "description": "{{count}} ligne(s) de contrat sont facturées selon le calendrier de facturation client mais indiquent une autre fréquence de facturation. Chacune facture son tarif complet une fois par période de facturation lorsqu’elle est active. La période est celle du client, ou celle du profil de facturation s’il a son propre cycle. Ouvrez la ligne de contrat et facturez-la selon le calendrier propre au contrat, ou confirmez le tarif par période de facturation.",
     "row": "{{client}} — {{contract}} / {{line}} : saisie en {{frequency}}, facture à chaque période {{cycle}}",
     "rowDormant": "{{client}} — {{contract}} / {{line}} : saisie en {{frequency}}, facturerait à chaque période {{cycle}}",
     "more": "et {{count}} de plus"
@@ -1166,15 +1163,7 @@
       "withdrawing": "Retrait en cours...",
       "confirmWithdraw": "Confirmer le retrait",
       "filters": {
-        "all": "Tous",
-        "upcoming": "À venir",
-        "processing": "En cours",
-        "settled": "Réglés",
-        "failed": "Échoués",
-        "returned": "Rejetés",
-        "disputed": "Contestés",
-        "refunded": "Remboursés",
-        "ariaLabel": "Filtres par statut d’encaissement"
+        "all": "Tous"
       },
       "status": {
         "upcoming": "À venir",
@@ -1262,7 +1251,7 @@
         "open": "Ouverts",
         "resolved": "Résolus",
         "all": "Tous",
-        "ariaLabel": "Filtres par statut de la file d’examen"
+        "kind": "Type de conflit"
       },
       "status": {
         "open": "Ouvert",
@@ -1341,8 +1330,6 @@
     },
     "filters": {
       "searchPlaceholder": "Rechercher par client, contrat, produit ou élément...",
-      "statusLabel": "Filtre par statut d’anomalie",
-      "severityLabel": "Filtre par gravité d’anomalie",
       "openAndAcknowledged": "Ouvertes et acquittées",
       "openOnly": "Ouvertes uniquement",
       "acknowledgedOnly": "Acquittées uniquement",
@@ -1350,7 +1337,9 @@
       "allStatuses": "Tous les statuts",
       "allSeverities": "Toutes les gravités",
       "blockingHolds": "Blocages de facturation",
-      "warnings": "Avertissements"
+      "warnings": "Avertissements",
+      "status": "Statut",
+      "severity": "Gravité"
     },
     "history": {
       "title": "Historique de l’anomalie",

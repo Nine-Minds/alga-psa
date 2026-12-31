@@ -22,6 +22,10 @@
       "status": "Status",
       "priority": "Prioridade",
       "dueDate": "Data de vencimento",
+      "client": "Cliente",
+      "assignee": "Responsável",
+      "boardOrProject": "Quadro / projeto",
+      "created": "Criado",
       "actions": "Ações"
     },
     "values": {
@@ -67,7 +71,7 @@
     },
     "adHoc": {
       "addPlaceholder": "Adicionar atividade",
-      "addButton": "Adicionar",
+      "addButton": "Adicionar atividade",
       "markDone": "Marcar como concluído",
       "markNotDone": "Marcar como não concluído",
       "convertToTicket": "Converter em ticket",
@@ -250,7 +254,6 @@
       },
       "listDrawer": {
         "searchPlaceholder": "Pesquisar tarefas...",
-        "filters": "Filtros",
         "refresh": "Atualizar",
         "sortBy": "Ordenar por:",
         "sortOptions": {
@@ -290,7 +293,6 @@
       "title": "Notificações",
       "actions": {
         "refresh": "Atualizar",
-        "reset": "Reiniciar",
         "viewAll": "Ver tudo"
       },
       "ariaLabels": {
@@ -311,7 +313,6 @@
       "filterDialog": {
         "fields": {
           "category": "Categoria",
-          "categoryPlaceholder": "Selecione categoria...",
           "allCategories": "Todas as categorias",
           "categories": {
             "tickets": "Tickets",
@@ -347,7 +348,6 @@
   },
   "filters": {
     "labels": {
-      "types": "Tipos:",
       "tickets": "Tickets:",
       "tasks": "Tarefas:",
       "priority": "Prioridade",
@@ -355,12 +355,8 @@
       "dueDate": "Data de vencimento",
       "showClosed": "Mostrar fechado",
       "client": "Cliente",
-      "dueDateShort": "Devido",
       "createdShort": "Criado",
       "tags": "Etiquetas",
-      "tagsSelected": "Etiquetas {{count}}",
-      "tasksCompact": "Tarefas",
-      "ticketsCompact": "Tickets",
       "opportunityScope": "Trabalho do negócio"
     },
     "activityTypeOptions": {
@@ -370,26 +366,10 @@
       "workflowTask": "Tarefas de fluxo de trabalho"
     },
     "placeholders": {
-      "allBoards": "Todos os quadros",
-      "allStatuses": "Todos os status",
-      "allProjects": "Todos os projetos",
-      "allPriorities": "Todas as prioridades",
-      "selectPriority": "Selecione prioridade...",
       "search": "Pesquisar atividades...",
       "searchBoards": "Painéis de pesquisa...",
       "searchStatuses": "Pesquisar status...",
-      "searchProjects": "Pesquisar projetos...",
-      "allClients": "Todos os clientes",
-      "fromDateShort": "De",
-      "projectTaskTags": "Filtrar tags de tarefas...",
-      "ticketTags": "Filtrar tags de ticket...",
-      "toDateShort": "Para"
-    },
-    "actions": {
-      "reset": "Reiniciar",
-      "clearClient": "Limpar filtro de cliente",
-      "clearDueDate": "Limpar filtro de data de vencimento",
-      "clearCreatedDate": "Limpar filtro de data de criação"
+      "searchProjects": "Pesquisar projetos..."
     },
     "statusClosedSuffix": "(fechado)",
     "summary": {
@@ -414,6 +394,15 @@
       "assigned": "Etapas do negócio atribuídas",
       "owned": "Etapas dos negócios que possuo",
       "all": "Etapas atribuídas ou dos meus negócios"
+    },
+    "names": {
+      "types": "Tipos",
+      "ticketStatus": "Status do ticket",
+      "ticketTags": "Tags de ticket",
+      "taskTags": "Tags de tarefas",
+      "allTypes": "Todos os tipos",
+      "board": "Quadro",
+      "project": "Projeto"
     }
   },
   "actions": {

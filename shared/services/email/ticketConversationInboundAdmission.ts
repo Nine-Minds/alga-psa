@@ -3,7 +3,7 @@ import type {
   ProcessInboundEmailInAppInput,
   ProcessInboundEmailInAppOptions,
 } from './processInboundEmailInApp';
-import { normalizeRfc822MessageId } from './inboundEmailIdentity';
+import { normalizeRfc822MessageId, TICKET_CONVERSATION_MESSAGE_ID_PREFIX } from './inboundEmailIdentity';
 import type { QuarantineReason } from './inboundQuarantineConstants';
 
 type AdmissionInput = ProcessInboundEmailInAppInput & {
@@ -40,7 +40,7 @@ export function isTicketConversationReplyToken(token: string | undefined): boole
 
 // Outbound convention for S25: <alga-tc1.<opaque-id>@<sending-domain>>.
 // Recognize the reserved local-part prefix across domains, even for forged IDs.
-export const TICKET_CONVERSATION_MESSAGE_ID_PREFIX = 'alga-tc1.';
+export { TICKET_CONVERSATION_MESSAGE_ID_PREFIX };
 
 function hasConversationReference(value?: string): boolean {
   return (value?.match(/<[^<>]*>|[^\s<>]+/g) ?? []).some((candidate) => {

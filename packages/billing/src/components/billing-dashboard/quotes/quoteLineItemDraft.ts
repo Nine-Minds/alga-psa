@@ -1,10 +1,10 @@
 import type { CatalogPickerItem } from '../../../actions/serviceActions';
 import type { IQuoteItem } from '@alga-psa/types';
+import type { QuoteDraftTaxItem } from '../../../services/quoteCalculationService';
 import { allocateQuoteDiscounts } from '../../../services/quoteDiscountAllocation';
 import { compareCadenceKeys, cadenceDefaultName, isRecurringCadenceKey, resolveCadenceKey } from '../../../lib/quoteItemCadence';
 import { isPendingOptional } from '../../../lib/quoteItemInclusion';
 import { buildQuoteDiscountAllocationInputs, summarizeQuoteTotals } from '../../../lib/quoteTotals';
-import { hypotheticalTaxAmount } from '../../../lib/quoteItemTax';
 import { formatCurrencyWithSymbol } from '@alga-psa/core/formatters';
 
 export type DraftQuoteItem = {
@@ -58,16 +58,28 @@ export type DraftQuoteItem = {
   image_choice?: 'none' | 'product';
 };
 
-/** A figure is null when it depends on a price the user cannot read. */
-export interface DraftQuoteTotals {
+/**
+ * Tax-free arithmetic over the draft rows (amounts and discount allocation).
+ * Tax is never computed in the browser: every tax figure and every quote total
+ * comes from the server's tax engine (see `useQuoteDraftTax`). A figure is null
+ * when it depends on a price the user cannot read.
+ */
+export interface DraftNetTotals {
   subtotal: number | null;
   discount_total: number | null;
-  tax: number | null;
-  total_amount: number | null;
   /** Optional (if-selected) add-ons, excluded from the base figures above. */
   optional_subtotal: number | null;
-  optional_tax: number | null;
-  optional_total: number | null;
+}
+
+/** The engine totals that rest on a price the user cannot read. */
+export interface DraftHiddenTotals {
+  subtotal: boolean;
+  discount_total: boolean;
+  tax: boolean;
+  total_amount: boolean;
+  optional_subtotal: boolean;
+  optional_tax: boolean;
+  optional_total: boolean;
 }
 
 /** Stable client-side row key for a draft line item. */
@@ -267,7 +279,35 @@ export function createDraftDiscountQuoteItem(input: {
   };
 }
 
-const draftBaseItemId = (item: DraftQuoteItem): string => item.quote_item_id ?? item.local_id;
+
+/** The row key the server echoes results under; matches the discount allocation's base id. */
+export const draftBaseItemId = (item: Pick<DraftQuoteItem, 'quote_item_id' | 'local_id'>): string =>
+  item.quote_item_id ?? item.local_id;
+
+export function toDraftTaxItem(item: DraftQuoteItem): QuoteDraftTaxItem {
+  return {
+    id: draftBaseItemId(item),
+    service_id: item.service_id ?? null,
+    quantity: item.quantity,
+    // A hidden price is left out, never sent as a number the user did not read.
+    ...(item.price_hidden ? {} : { unit_price: item.unit_price }),
+    is_discount: item.is_discount ?? false,
+    discount_type: item.discount_type ?? null,
+    discount_percentage: item.discount_percentage ?? null,
+    applies_to_item_id: item.applies_to_item_id ?? null,
+    applies_to_service_id: item.applies_to_service_id ?? null,
+    is_optional: item.is_optional,
+    is_selected: item.is_selected,
+    is_recurring: item.is_recurring,
+    billing_frequency: item.billing_frequency ?? null,
+    is_taxable: item.is_taxable,
+    tax_region: item.tax_region ?? null,
+    tax_rate: item.tax_rate ?? null,
+    location_id: item.location_id ?? null,
+  };
+}
+
+export const draftTaxRowKey = draftBaseItemId;
 
 /**
  * Allocation inputs shared by the draft totals, the discount amount column and
@@ -307,47 +347,47 @@ export function resolveDraftHiddenAmounts(items: DraftQuoteItem[]): { nets: Set<
 
 const grossAmount = (item: DraftQuoteItem): number => item.quantity * (item.unit_price ?? 0);
 
-export function calculateDraftQuoteTotals(items: DraftQuoteItem[]): DraftQuoteTotals {
-  const { bases, discounts } = buildDraftAllocationInputs(items);
-  const allocation = allocateQuoteDiscounts(bases, discounts);
-
-  // Draft rows carry the persisted rate, so the editor derives tax the same
-  // way the adapter does for pending add-ons (ceil to the cent).
-  // Tax follows the persisted recalculation: each included row is taxed on its
-  // amount minus the discount share it absorbed (discounts apply before tax).
-  const shareById = new Map<string, number>();
-  for (const result of allocation.discounts) {
-    for (const line of result.allocations) {
-      shareById.set(line.baseItemId, (shareById.get(line.baseItemId) ?? 0) + line.amount);
-    }
-  }
-  const totals = summarizeQuoteTotals(items, {
-    amountOf: grossAmount,
-    taxOf: (item) => hypotheticalTaxAmount({
-      ...item,
-      total_price: Math.max(0, grossAmount(item) - (shareById.get(draftBaseItemId(item)) ?? 0)),
-    }),
-    discountTotal: allocation.totalDiscount,
-  });
-
+/**
+ * Which engine totals must show as hidden. The engine only sees the draft, so
+ * it has no price for a hidden row and its figure over such a row is not real.
+ * Any taxable row with an unknown net makes the tax unknown: the persisted rate
+ * cannot show whether the engine would charge it (caps and brackets).
+ */
+export function resolveDraftHiddenTotals(items: DraftQuoteItem[]): DraftHiddenTotals {
   const hidden = resolveDraftHiddenAmounts(items);
   const baseItems = items.filter((item) => !item.is_discount);
   const included = baseItems.filter((item) => !isPendingOptional(item));
   const pending = baseItems.filter(isPendingOptional);
-  const taxed = (item: DraftQuoteItem) => item.is_taxable !== false && Number(item.tax_rate ?? 0) > 0;
-  const subtotalHidden = included.some((item) => item.price_hidden);
-  const discountHidden = hidden.discounts.size > 0;
-  const taxHidden = included.some((item) => taxed(item) && hidden.nets.has(draftBaseItemId(item)));
-  const optionalHidden = pending.some((item) => item.price_hidden);
-  const optionalTaxHidden = pending.some((item) => taxed(item) && item.price_hidden);
+  const taxed = (item: DraftQuoteItem) => item.is_taxable !== false;
+  const subtotal = included.some((item) => item.price_hidden);
+  const discountTotal = hidden.discounts.size > 0;
+  const tax = included.some((item) => taxed(item) && hidden.nets.has(draftBaseItemId(item)));
+  const optionalSubtotal = pending.some((item) => item.price_hidden);
+  const optionalTax = pending.some((item) => taxed(item) && item.price_hidden);
   return {
-    subtotal: subtotalHidden ? null : totals.subtotal,
-    discount_total: discountHidden ? null : totals.discount_total,
-    tax: taxHidden ? null : totals.tax,
-    total_amount: subtotalHidden || discountHidden || taxHidden ? null : totals.total_amount,
-    optional_subtotal: optionalHidden ? null : totals.optional_subtotal,
-    optional_tax: optionalTaxHidden ? null : totals.optional_tax,
-    optional_total: optionalHidden ? null : totals.optional_total,
+    subtotal,
+    discount_total: discountTotal,
+    tax,
+    total_amount: subtotal || discountTotal || tax,
+    optional_subtotal: optionalSubtotal,
+    optional_tax: optionalTax,
+    optional_total: optionalSubtotal || optionalTax,
+  };
+}
+
+export function calculateDraftNetTotals(items: DraftQuoteItem[]): DraftNetTotals {
+  const { bases, discounts } = buildDraftAllocationInputs(items);
+  const allocation = allocateQuoteDiscounts(bases, discounts);
+  const net = summarizeQuoteTotals(items, {
+    amountOf: grossAmount,
+    taxOf: () => 0,
+    discountTotal: allocation.totalDiscount,
+  });
+  const hidden = resolveDraftHiddenTotals(items);
+  return {
+    subtotal: hidden.subtotal ? null : net.subtotal,
+    discount_total: hidden.discount_total ? null : net.discount_total,
+    optional_subtotal: hidden.optional_subtotal ? null : net.optional_subtotal,
   };
 }
 

@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, MoreVertical, FolderTree } from "lucide-react";
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { MoreVertical, FolderTree } from "lucide-react";
 import { IServiceCategory, IStandardServiceCategory } from '@alga-psa/types';
 import { 
   getServiceCategories, 
@@ -20,6 +21,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -238,6 +240,7 @@ const ServiceCategoriesSettings: React.FC = () => {
     {
       title: t('common.columns.name', { defaultValue: 'Name' }),
       dataIndex: 'category_name',
+      kind: 'name',
       render: (value: string) => (
         <span className="text-[rgb(var(--color-text-700))] font-medium">{value}</span>
       ),
@@ -245,6 +248,8 @@ const ServiceCategoriesSettings: React.FC = () => {
     {
       title: t('common.columns.description', { defaultValue: 'Description' }),
       dataIndex: 'description',
+      kind: 'longText',
+      keep: 1,
       render: (value: string | null) => (
         <span className="text-muted-foreground">{value || t('common.emptyValue', { defaultValue: '-' })}</span>
       ),
@@ -252,6 +257,8 @@ const ServiceCategoriesSettings: React.FC = () => {
     {
       title: t('common.columns.order', { defaultValue: 'Order' }),
       dataIndex: 'display_order',
+      kind: 'number',
+      keep: 2,
       render: (value: number) => (
         <span className="text-muted-foreground">{value}</span>
       ),
@@ -259,7 +266,8 @@ const ServiceCategoriesSettings: React.FC = () => {
     {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'category_id',
-      width: '10%',
+      kind: 'actions',
+      keep: 'always',
       render: (value: string | null, record: IServiceCategory) => {
         if (!value) {
           return null;
@@ -306,10 +314,7 @@ const ServiceCategoriesSettings: React.FC = () => {
               onSelect: openImportDialog,
             }]}
             primary={
-              <Button id="add-service-category" onClick={openAddDialog}>
-                <Plus className="h-4 w-4 mr-2" />
-                {t('serviceCategories.actions.add', { defaultValue: 'Add service category' })}
-              </Button>
+              <CreateButton id="add-service-category" onClick={openAddDialog} label={t('serviceCategories.actions.add', { defaultValue: 'New service category' })} />
             }
           />
         </PageHeaderActions>
@@ -346,10 +351,12 @@ const ServiceCategoriesSettings: React.FC = () => {
                   defaultValue: 'Import standard service categories'
                 })}
               </Button>
-              <Button id="empty-add-service-category" variant="outline" onClick={openAddDialog}>
-                <Plus className="h-4 w-4 mr-2" />
-                {t('serviceCategories.actions.add', { defaultValue: 'Add service category' })}
-              </Button>
+              <CreateButton
+                id="empty-add-service-category"
+                variant="outline"
+                onClick={openAddDialog}
+                label={t('serviceCategories.actions.add', { defaultValue: 'New service category' })}
+              />
             </div>
           }
         />
@@ -449,14 +456,11 @@ const ServiceCategoriesSettings: React.FC = () => {
               <Label htmlFor="display_order">
                 {t('serviceCategories.fields.displayOrder.label', { defaultValue: 'Display order' })}
               </Label>
-              <Input
+              <NumericInput
                 id="display_order"
-                type="number"
+                maxDecimals={0}
                 value={formData.display_order}
-                onChange={(e) => setFormData({ ...formData, display_order: parseInt(e.target.value) || 0 })}
-                placeholder={t('serviceCategories.fields.displayOrder.placeholder', {
-                  defaultValue: 'Enter display order'
-                })}
+                onChange={(order) => setFormData({ ...formData, display_order: order ?? 0 })}
               />
               <p className="text-xs text-muted-foreground mt-1">
                 {t('serviceCategories.fields.displayOrder.help', {

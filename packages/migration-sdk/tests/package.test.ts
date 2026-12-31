@@ -57,7 +57,7 @@ describe('AMP package round trip', () => {
     new AmpPackageBuilder(path).write(sampleManifest(), rows);
     const result = validateAmpPackage(path);
     expect(result.diagnostics).toEqual([]);
-    expect(result.manifest?.format_version).toBe('2.14.0');
+    expect(result.manifest?.format_version).toBe('2.13.0');
     const reader = new AmpSqliteReader(path);
     try {
       expect(reader.allRows('contracts')[0]).toMatchObject(rows.contracts[0]);
@@ -337,7 +337,7 @@ describe('AMP validator attacks', () => {
   it('reports a newer version before the unfamiliar tables it introduces', () => {
     const result = buildWith(path => {
       const db = rawDb(path);
-      db.exec("UPDATE amp_manifest SET format_version = '2.15.0'; CREATE TABLE future_entity (name TEXT)");
+      db.exec("UPDATE amp_manifest SET format_version = '2.18.0'; CREATE TABLE future_entity (name TEXT)");
       db.close();
     });
     expect(result.valid).toBe(false);

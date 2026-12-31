@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -804,14 +805,13 @@ export function ContactPortalTab({
                       className="flex-1"
                     />
                     {selectedRoleId && (
-                      <Button
+                      <CreateButton
                         id="add-role-button"
                         onClick={handleAddRole}
                         disabled={!currentUserPermissions.canUpdateRoles || isUpdating}
                         size="sm"
-                      >
-                        {t('contactPortalTab.roles.addButton', { defaultValue: 'Add role' })}
-                      </Button>
+                        label={t('contactPortalTab.roles.addButton', { defaultValue: 'Add role' })}
+                      />
                     )}
                   </div>
                 </div>

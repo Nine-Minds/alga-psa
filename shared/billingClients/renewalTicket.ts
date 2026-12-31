@@ -129,6 +129,8 @@ export async function createRenewalTicket(
       title: buildRenewalTicketTitle(row, decisionDueDate),
       description: buildRenewalTicketDescription(row, normalized, decisionDueDate),
       client_id: clientId,
+      // An internal work item: never shared with the client's default contact group.
+      contact_group_id: null,
       board_id: boardId,
       status_id: statusId,
       priority_id: priorityId,

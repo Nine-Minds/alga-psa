@@ -5,7 +5,6 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Label } from '@alga-psa/ui/components/Label';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { ClientNameCell } from '@alga-psa/ui/components/ClientNameCell';
@@ -19,7 +18,6 @@ import {
   ListPage,
   ListPageActions,
   ListPageHeading,
-  ListToolbarRow,
   ListToolbarSurface,
 } from '@alga-psa/ui/components/ListToolbar';
 import { PackageOpen } from 'lucide-react';
@@ -41,6 +39,9 @@ import {
 } from '../actions';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { UnitHistoryDialog, type UnitDetail } from './UnitHistoryDialog';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { toggleFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 const isReturnedActionError = (value: unknown) => isActionMessageError(value) || isActionPermissionError(value);
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -103,8 +104,6 @@ export function LoanersManager({
   const [rows, setRows] = useState<LoanerOutRow[]>(initialLoaners || []);
   const [locations, setLocations] = useState<IStockLocation[]>([]);
   const [loading, setLoading] = useState(false);
-  const [query, setQuery] = useState('');
-  const [overdueOnly, setOverdueOnly] = useState(false);
 
   // Loan out dialog
   const [loanOpen, setLoanOpen] = useState(false);
@@ -212,17 +211,19 @@ export function LoanersManager({
     [rows],
   );
 
-  const visibleRows = useMemo(() => {
-    const term = query.trim().toLowerCase();
-    return rows.filter((r) => {
-      if (overdueOnly && dueStatus(r.loan_due_at).state !== 'overdue') return false;
-      if (!term) return true;
-      return [r.serial_number, r.mac_address, r.client_name, r.contact_name, r.service_name, r.sku]
+  const list = useListController({
+    id: 'loaners',
+    search: { placeholder: t('loaners.searchPlaceholder', 'Search serial, MAC, client, contact, or product') },
+    filters: [toggleFilter({ key: 'overdue', name: t('loaners.filter.overdue', 'Overdue only') })],
+    rows,
+    match: (r, { search, values }) => {
+      if (values.overdue && dueStatus(r.loan_due_at).state !== 'overdue') return false;
+      const term = search.trim().toLowerCase();
+      return !term || [r.serial_number, r.mac_address, r.client_name, r.contact_name, r.service_name, r.sku]
         .some((v) => (v || '').toLowerCase().includes(term));
-    });
-  }, [rows, query, overdueOnly]);
-
-  const isFiltered = query.trim() !== '' || overdueOnly;
+    },
+  });
+  const visibleRows = list.rows;
   const returnDialogOpen = returnUnit !== null;
   const extendDialogOpen = extendUnit !== null;
 
@@ -389,6 +390,8 @@ export function LoanersManager({
     {
       title: t('loaners.columns.serial', 'Serial'),
       dataIndex: 'serial_number',
+      // The serial and the SKU name the row together: wider than an identifier gets.
+      kind: 'name',
       render: (_: any, rec: LoanerOutRow) => (
         <div className="leading-tight">
           <div>
@@ -402,21 +405,29 @@ export function LoanersManager({
     {
       title: t('loaners.columns.product', 'Product'),
       dataIndex: 'service_name',
+      kind: 'text',
+      keep: 3,
       render: (v: any) => (v ? <span>{v}</span> : emptyCell),
     },
     {
       title: t('loaners.columns.client', 'Client'),
       dataIndex: 'client_name',
+      kind: 'person',
+      keep: 1,
       render: (_: any, rec: LoanerOutRow) => <ClientNameCell clientId={rec.client_id} clientName={rec.client_name} />,
     },
     {
       title: t('loaners.columns.contact', 'Contact'),
       dataIndex: 'contact_name',
+      kind: 'person',
+      keep: 5,
       render: (_: any, rec: LoanerOutRow) => (rec.contact_name ? <span>{rec.contact_name}</span> : emptyCell),
     },
     {
       title: t('loaners.columns.loaned', 'Loaned'),
       dataIndex: 'loaned_at',
+      kind: 'date',
+      keep: 4,
       render: (_: any, rec: LoanerOutRow) => {
         const date = fmtDate(rec.loaned_at);
         if (!date) return emptyCell;
@@ -435,6 +446,8 @@ export function LoanersManager({
     {
       title: t('loaners.columns.due', 'Due'),
       dataIndex: 'loan_due_at',
+      kind: 'date',
+      keep: 2,
       render: (_: any, rec: LoanerOutRow) => {
         const status = dueStatus(rec.loan_due_at);
         if (status.state === 'nodate' || status.state === 'invalid') {
@@ -467,7 +480,10 @@ export function LoanersManager({
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'unit_id',
-      width: '260px',
+      kind: 'actions',
+      keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '360px',
       headerClassName: 'text-right',
       sortable: false,
       render: (_: any, rec: LoanerOutRow) => (
@@ -521,35 +537,11 @@ export function LoanersManager({
 
       <ListCard>
         <ListToolbarSurface>
-          <ListToolbarRow className="items-end">
-            <div>
-              <CustomSelect
-                id="loaners-overdue-filter"
-                label={t('loaners.filter.label', 'Show')}
-                options={[
-                  { value: 'all', label: t('loaners.filter.all', 'All loaners') },
-                  { value: 'overdue', label: t('loaners.filter.overdue', 'Overdue only') },
-                ]}
-                value={overdueOnly ? 'overdue' : 'all'}
-                onValueChange={(v) => setOverdueOnly(v === 'overdue')}
-              />
-            </div>
-            <div className="flex-1">
-              <SearchInput
-                id="loaners-search-input"
-                className="w-full"
-                value={query}
-                loading={loading}
-                onChange={(e) => setQuery(e.target.value)}
-                onClear={() => setQuery('')}
-                placeholder={t('loaners.searchPlaceholder', 'Search serial, MAC, client, contact, or product')}
-              />
-            </div>
-          </ListToolbarRow>
+          <ListFilterToolbar controller={list} />
         </ListToolbarSurface>
         <ListCardBody>
           {!loading && visibleRows.length === 0 ? (
-            isFiltered ? (
+            list.isFiltered ? (
               <EmptyState
                 icon={<PackageOpen size={20} />}
                 title={t('loaners.empty.noMatchTitle', 'No loaners match')}
@@ -558,10 +550,7 @@ export function LoanersManager({
                   <Button
                     id="loaners-empty-clear"
                     variant="link"
-                    onClick={() => {
-                      setQuery('');
-                      setOverdueOnly(false);
-                    }}
+                    onClick={list.reset}
                   >
                     {t('loaners.empty.clearFilters', 'Clear filters')}
                   </Button>
@@ -580,7 +569,7 @@ export function LoanersManager({
               />
             )
           ) : (
-            <DataTable id="loaners-table" data={visibleRows} columns={columns} />
+            <DataTable id="loaners-table" data={visibleRows} columns={columns} {...list.paging} />
           )}
         </ListCardBody>
       </ListCard>

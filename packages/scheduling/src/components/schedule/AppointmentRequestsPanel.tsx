@@ -10,7 +10,10 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Switch } from '@alga-psa/ui/components/Switch';
-import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import type { SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -49,10 +52,32 @@ export default function AppointmentRequestsPanel({
   const { t } = useTranslation('msp/schedule');
   const { formatDate } = useFormatters();
   const [requests, setRequests] = useState<IAppointmentRequest[]>([]);
-  const [filteredRequests, setFilteredRequests] = useState<IAppointmentRequest[]>([]);
   const [selectedRequest, setSelectedRequest] = useState<IAppointmentRequest | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<string>('pending');
+
+  const list = useListController({
+    id: 'appointment-requests',
+    filters: [
+      selectFilter({
+        key: 'status',
+        name: t('requests.filters.status', { defaultValue: 'Status' }),
+        defaultValue: 'pending',
+        options: [
+          { value: 'all', label: t('requests.filters.statusOptions.all', { defaultValue: 'All' }) },
+          { value: 'pending', label: t('requests.filters.statusOptions.pending', { defaultValue: 'Pending' }) },
+          { value: 'approved', label: t('requests.filters.statusOptions.approved', { defaultValue: 'Approved' }) },
+          { value: 'declined', label: t('requests.filters.statusOptions.declined', { defaultValue: 'Declined' }) },
+          { value: 'cancelled', label: t('requests.filters.statusOptions.cancelled', { defaultValue: 'Cancelled' }) },
+        ],
+      }),
+    ],
+    rows: requests,
+    match: (request, { values: { status } }) => status === 'all' || request.status === status,
+    // The drawer is in here, so the list does not know that it stands in one.
+    address: false,
+  });
+  const { rows: filteredRequests, setFilter } = list;
+  const statusFilter = list.query.values.status;
 
   // Approval form state
   const [assignedTechnicianId, setAssignedTechnicianId] = useState<string>('');
@@ -91,10 +116,6 @@ export default function AppointmentRequestsPanel({
       loadTeamsMeetingCapability();
     }
   }, [isOpen]);
-
-  useEffect(() => {
-    filterRequests();
-  }, [requests, statusFilter]);
 
   const loadRequests = async () => {
     setIsLoading(true);
@@ -150,14 +171,6 @@ export default function AppointmentRequestsPanel({
     } catch (error) {
       console.error('Failed to load Teams meeting capability:', error);
       setTeamsMeetingCapability({ available: false, reason: 'not_configured' });
-    }
-  };
-
-  const filterRequests = () => {
-    if (statusFilter === 'all') {
-      setFilteredRequests(requests);
-    } else {
-      setFilteredRequests(requests.filter(r => r.status === statusFilter));
     }
   };
 
@@ -228,13 +241,13 @@ export default function AppointmentRequestsPanel({
         consumedHighlightIdRef.current = highlightedRequestId;
         // Set status filter to show the request (switch to 'all' or the request's status)
         if (requestToHighlight.status !== statusFilter && statusFilter !== 'all') {
-          setStatusFilter('all');
+          setFilter('status', 'all');
         }
         // Use handleSelectRequest to properly initialize all form state
         handleSelectRequest(requestToHighlight);
       }
     }
-  }, [highlightedRequestId, requests, selectedRequest, statusFilter]);
+  }, [highlightedRequestId, requests, selectedRequest, statusFilter, setFilter]);
 
   const handleOpenTicket = async (ticketId: string) => {
     try {
@@ -442,14 +455,6 @@ export default function AppointmentRequestsPanel({
     [technicians]
   );
 
-  const statusOptions: SelectOption[] = [
-    { value: 'all', label: t('requests.filters.statusOptions.all', { defaultValue: 'All' }) },
-    { value: 'pending', label: t('requests.filters.statusOptions.pending', { defaultValue: 'Pending' }) },
-    { value: 'approved', label: t('requests.filters.statusOptions.approved', { defaultValue: 'Approved' }) },
-    { value: 'declined', label: t('requests.filters.statusOptions.declined', { defaultValue: 'Declined' }) },
-    { value: 'cancelled', label: t('requests.filters.statusOptions.cancelled', { defaultValue: 'Cancelled' }) }
-  ];
-
   const getStatusBadgeVariant = (status: string): 'default' | 'primary' | 'secondary' | 'success' | 'warning' | 'error' => {
     switch (status) {
       case 'pending': return 'warning';
@@ -509,15 +514,7 @@ export default function AppointmentRequestsPanel({
             </div>
 
             {/* Filters */}
-            <div className="mb-4">
-              <CustomSelect
-                id="status-filter"
-                options={statusOptions}
-                value={statusFilter}
-                onValueChange={setStatusFilter}
-                label={t('requests.filters.statusLabel', { defaultValue: 'Filter by status' })}
-              />
-            </div>
+            <ListFilterToolbar controller={list} className="mb-block" />
 
             {/* Request List */}
             <div className="flex-1 overflow-y-auto space-y-2">

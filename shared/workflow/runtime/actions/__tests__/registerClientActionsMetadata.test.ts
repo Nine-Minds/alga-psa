@@ -13,6 +13,7 @@ const EXPECTED_CLIENT_ACTION_IDS = [
   'clients.delete',
   'clients.duplicate',
   'clients.add_tag',
+  'clients.set_default_contact_group',
   'clients.assign_to_ticket',
   'clients.add_note',
   'clients.add_interaction',
@@ -46,6 +47,7 @@ describe('client workflow action registration metadata', () => {
     expect(byId.get('clients.delete')?.ui?.label).toBe('Delete Client');
     expect(byId.get('clients.duplicate')?.ui?.label).toBe('Duplicate Client');
     expect(byId.get('clients.add_tag')?.ui?.label).toBe('Add Tag to Client');
+    expect(byId.get('clients.set_default_contact_group')?.ui?.label).toBe('Set Default Contact Group');
     expect(byId.get('clients.assign_to_ticket')?.ui?.label).toBe('Assign Client to Ticket');
     expect(byId.get('clients.add_note')?.ui?.label).toBe('Add Note to Client');
     expect(byId.get('clients.add_interaction')?.ui?.label).toBe('Add Interaction to Client');
@@ -56,6 +58,7 @@ describe('client workflow action registration metadata', () => {
     expect(byId.get('clients.delete')?.sideEffectful).toBe(true);
     expect(byId.get('clients.duplicate')?.sideEffectful).toBe(true);
     expect(byId.get('clients.add_tag')?.sideEffectful).toBe(true);
+    expect(byId.get('clients.set_default_contact_group')?.sideEffectful).toBe(true);
     expect(byId.get('clients.assign_to_ticket')?.sideEffectful).toBe(true);
     expect(byId.get('clients.add_note')?.sideEffectful).toBe(true);
     expect(byId.get('clients.add_interaction')?.sideEffectful).toBe(true);
@@ -68,6 +71,7 @@ describe('client workflow action registration metadata', () => {
     expect(byId.get('clients.delete')?.idempotency.mode).toBe('engineProvided');
     expect(byId.get('clients.duplicate')?.idempotency.mode).toBe('actionProvided');
     expect(byId.get('clients.add_tag')?.idempotency.mode).toBe('actionProvided');
+    expect(byId.get('clients.set_default_contact_group')?.idempotency.mode).toBe('engineProvided');
     expect(byId.get('clients.assign_to_ticket')?.idempotency.mode).toBe('engineProvided');
     expect(byId.get('clients.add_note')?.idempotency.mode).toBe('actionProvided');
     expect(byId.get('clients.add_interaction')?.idempotency.mode).toBe('actionProvided');

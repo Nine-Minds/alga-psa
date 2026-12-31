@@ -1,15 +1,15 @@
 'use client';
 
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
 import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
 import { useRangeSelection } from '@alga-psa/ui/hooks';
-import { Input } from '@alga-psa/ui/components/Input';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -22,7 +22,6 @@ import {
   ListPage,
   ListPageActions,
   ListPageHeading,
-  ListToolbarRow,
   ListToolbarSurface,
 } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -44,6 +43,9 @@ import {
 } from '../actions';
 import { ImportOpeningBalances } from './ImportOpeningBalances';
 import { Tag } from 'lucide-react';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { toggleFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 type InventoryProduct = IProductInventorySettings & {
   service_name: string | null;
@@ -91,10 +93,8 @@ export function StockOverview({
   initialProducts: InventoryProduct[];
   defaultCurrencyCode?: string;
 }) {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const { t } = useTranslation('features/inventory');
-  const attentionFilter = searchParams?.get('attention') === '1';
   // The canonical product link (and a scanned product label) lands here: ?productId= opens the drill-in.
   const linkedProductId = searchParams?.get('productId') ?? null;
 
@@ -128,9 +128,7 @@ export function StockOverview({
   const [products, setProducts] = useState<InventoryProduct[]>(initialProducts || []);
   const [locations, setLocations] = useState<IStockLocation[]>([]);
 
-  const [search, setSearch] = useState('');
   const [importOpen, setImportOpen] = useState(false);
-  const [lowOnly, setLowOnly] = useState(attentionFilter);
 
   const [receiveOpen, setReceiveOpen] = useState(false);
   const [receiveForm, setReceiveForm] = useState<ReceiveForm>(EMPTY_RECEIVE);
@@ -203,15 +201,6 @@ export function StockOverview({
   useEffect(() => {
     loadLocations();
   }, [loadLocations]);
-
-  useEffect(() => {
-    if (attentionFilter) setLowOnly(true);
-  }, [attentionFilter]);
-
-  const setNeedsAttentionFilter = (enabled: boolean) => {
-    setLowOnly(enabled);
-    if (!enabled && attentionFilter) router.push('/msp/inventory/stock');
-  };
 
   const openReceive = (product?: InventoryProduct) => {
     setReceiveForm({
@@ -339,19 +328,19 @@ export function StockOverview({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linkedProductId, products]);
 
-  const q = search.trim().toLowerCase();
-  const filtered = useMemo(
-    () =>
-      products.filter((p) => {
-        if (lowOnly && stockStatus(p) === 'ok') return false;
-        if (!q) return true;
-        return (
-          (p.service_name || '').toLowerCase().includes(q) ||
-          (p.sku || '').toLowerCase().includes(q)
-        );
-      }),
-    [products, lowOnly, q]
-  );
+  const list = useListController({
+    id: 'stock-overview',
+    search: { placeholder: t('stock.searchPlaceholder', 'Search products or SKU') },
+    // "Needs attention" (not "low only"): the predicate keeps both low AND out.
+    filters: [toggleFilter({ key: 'attention', name: t('stock.needsAttention', 'Needs attention') })],
+    rows: products,
+    match: (p, { search, values }) => {
+      if (values.attention && stockStatus(p) === 'ok') return false;
+      const q = search.trim().toLowerCase();
+      return !q || (p.service_name || '').toLowerCase().includes(q) || (p.sku || '').toLowerCase().includes(q);
+    },
+  });
+  const filtered = list.rows;
 
   const visibleIds = useMemo(() => filtered.map((p) => p.service_id), [filtered]);
   const selectedVisibleCount = visibleIds.filter((id) => selectedProductIds.has(id)).length;
@@ -372,7 +361,7 @@ export function StockOverview({
   // can see or verify (the ProductsManager rule).
   useEffect(() => {
     setSelectedProductIds(new Set());
-  }, [products, lowOnly, q]);
+  }, [products, list.query.search, list.query.values]);
 
   const productLabelNames = useMemo(
     () =>
@@ -414,7 +403,7 @@ export function StockOverview({
         </div>
       ),
       dataIndex: 'selection',
-      width: '4%',
+      kind: 'selection',
       sortable: false,
       render: (_: any, rec: InventoryProduct) => {
         const isChecked = rangeSelect.isSelected(rec.service_id);
@@ -438,9 +427,7 @@ export function StockOverview({
     {
       title: t('stock.columns.product', 'Product'),
       dataIndex: 'service_name',
-      // Product is the wide identifier column; pin it so the responsive table spends
-      // slack here (name + Serial badge) rather than hiding a column.
-      width: '240px',
+      kind: 'name',
       render: (v: any, rec: InventoryProduct) => {
         const roleLabel = assetRoleLabel(rec.asset_role);
         return (
@@ -460,12 +447,14 @@ export function StockOverview({
         );
       },
     },
-    { title: t('stock.columns.sku', 'SKU'), dataIndex: 'sku', render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('stock.columns.sku', 'SKU'), dataIndex: 'sku', kind: 'identifier', keep: 3, render: (v: any) => v || t('common.emptyValue', '—') },
     {
       // Lead with Available — the sellable number every judgment (status pill,
       // filter, reorder) is computed from. Physical on-hand lives in the levels dialog.
       title: t('stock.columns.available', 'Available'),
       dataIndex: 'available',
+      kind: 'number',
+      keep: 1,
       headerClassName: NUM_HEADER,
       cellClassName: `${NUM_CELL} font-semibold text-gray-900`,
       render: (v: any) => Number(v ?? 0).toLocaleString(),
@@ -473,6 +462,8 @@ export function StockOverview({
     {
       title: t('common.status', 'Status'),
       dataIndex: 'any_out',
+      kind: 'status',
+      keep: 2,
       sortable: false,
       render: (_: any, rec: InventoryProduct) => {
         const s = stockStatus(rec);
@@ -487,6 +478,10 @@ export function StockOverview({
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'service_id',
+      kind: 'actions',
+      keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '310px',
       headerClassName: 'text-right',
       render: (_: any, rec: InventoryProduct) => (
         <div className="flex justify-end gap-2">
@@ -521,11 +516,13 @@ export function StockOverview({
   // sellable Available (= on hand − reserved − held). The reserved/held split is
   // granular allocation detail, not a peer column here.
   const levelColumns: ColumnDefinition<StockLevelRow>[] = [
-    { title: t('stock.columns.location', 'Location'), dataIndex: 'location_name', render: (v: any) => v || t('common.emptyValue', '—') },
-    { title: t('stock.columns.onHand', 'On hand'), dataIndex: 'quantity_on_hand', headerClassName: NUM_HEADER, cellClassName: NUM_CELL },
+    { title: t('stock.columns.location', 'Location'), dataIndex: 'location_name', kind: 'name', render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('stock.columns.onHand', 'On hand'), dataIndex: 'quantity_on_hand', kind: 'number', keep: 2, headerClassName: NUM_HEADER, cellClassName: NUM_CELL },
     {
       title: t('stock.columns.available', 'Available'),
       dataIndex: 'available',
+      kind: 'number',
+      keep: 1,
       headerClassName: NUM_HEADER,
       cellClassName: `${NUM_CELL} font-semibold text-gray-900`,
     },
@@ -574,31 +571,14 @@ export function StockOverview({
       <ListCard>
         {products.length > 0 && (
           <ListToolbarSurface>
-            <ListToolbarRow>
-              <div className="w-72">
-                <SearchInput
-                  id="stock-overview-search"
-                  placeholder={t('stock.searchPlaceholder', 'Search products or SKU')}
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  onClear={() => setSearch('')}
-                  className="w-full text-sm"
-                />
-              </div>
-              {/* "Needs attention" (not "low only"): the predicate keeps both low AND out. */}
-              <Button
-                id="stock-overview-low-filter"
-                variant={lowOnly ? 'soft' : 'outline'}
-                onClick={() => setNeedsAttentionFilter(!lowOnly)}
-              >
-                {t('stock.needsAttention', 'Needs attention')}
-              </Button>
-              {(q || lowOnly) && (
+            <ListFilterToolbar
+              controller={list}
+              end={list.isFiltered && (
                 <span className="text-sm text-gray-500">
                   {t('stock.filteredCount', '{{shown}} of {{total}} products', { shown: filtered.length, total: products.length })}
                 </span>
               )}
-            </ListToolbarRow>
+            />
           </ListToolbarSurface>
         )}
         <ListCardBody className={products.length === 0 ? 'pt-list-y' : undefined}>
@@ -614,10 +594,7 @@ export function StockOverview({
                 <Button
                   id="stock-clear-filters"
                   variant="link"
-                  onClick={() => {
-                    setSearch('');
-                    setNeedsAttentionFilter(false);
-                  }}
+                  onClick={list.reset}
                 >
                   {t('stock.clearFilters', 'Clear filters')}
                 </Button>
@@ -627,6 +604,7 @@ export function StockOverview({
             <DataTable
               id="stock-overview-table"
               data={filtered}
+              {...list.paging}
               columns={columns}
               onRowClick={openLevels}
               rowClassName={(rec) => (selectedProductIds.has(rec.service_id) ? 'bg-table-selected' : '')}
@@ -730,15 +708,14 @@ export function StockOverview({
               </p>
             </div>
           ) : (
-            <Input
+            <NumericInput
               id="receive-stock-quantity"
               label={t('common.quantity', 'Quantity')}
               required
-              type="number"
-              min="1"
-              step="1"
-              value={receiveForm.quantity}
-              onChange={(e) => setReceiveForm({ ...receiveForm, quantity: e.target.value })}
+              maxDecimals={0}
+              min={1}
+              value={textToNumber(receiveForm.quantity)}
+              onChange={(value) => setReceiveForm({ ...receiveForm, quantity: numberToText(value) })}
             />
           )}
           <CurrencyInput

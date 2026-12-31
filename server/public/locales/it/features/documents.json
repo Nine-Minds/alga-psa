@@ -14,7 +14,8 @@
     "visibleInPortal": "Visibile nel portale clienti",
     "hiddenFromPortal": "Nascosta dal portale clienti",
     "folderPathPlaceholder": "{{folder}} o {{nested}}",
-    "unsaved": "non salvato"
+    "unsaved": "non salvato",
+    "addFolder": "Aggiungi cartella"
   },
   "title": "Documenti",
   "noDocuments": "Nessun documento allegato",
@@ -28,7 +29,7 @@
   "downloadToPlay": "Scarica per riprodurre",
   "delete": "Elimina",
   "previewUnavailable": "Anteprima non disponibile",
-  "newDocument": "Nuovo documento",
+  "newDocument": "Aggiungi documento",
   "uploadFile": "Carica file",
   "deleteTitle": "Elimina documento",
   "deleteMessage": "Sei sicuro di voler eliminare \"{{name}}\"? Questa azione non può essere annullata.",
@@ -267,9 +268,9 @@
     "no": "No",
     "feedbackThanks": "Grazie per il tuo feedback!",
     "feedbackError": "Invio del feedback non riuscito",
-    "filterByTags": "Filtra per tag...",
     "showCategories": "Mostra categorie",
-    "collapseCategories": "Comprimi categorie"
+    "collapseCategories": "Comprimi categorie",
+    "tags": "Tag"
   },
   "visibility": {
     "cascadeTitle": "Aggiorna visibilità documenti",
@@ -436,7 +437,7 @@
     "limitDownloads": "Limita i download",
     "maxDownloadsPlaceholder": "Download massimi",
     "create": "Crea link",
-    "createNew": "Crea nuovo link di condivisione"
+    "createNew": "Aggiungi link di condivisione"
   },
   "skeleton": {
     "cardLabel": "Scheda di caricamento del documento"

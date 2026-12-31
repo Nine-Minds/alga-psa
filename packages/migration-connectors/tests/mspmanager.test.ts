@@ -613,6 +613,48 @@ describe('mspmanager-odata', () => {
     }
   });
 
+  it.each(['single-feed', 'combined'])('uses the last repeated Excel cell in a %s workbook', async (layout) => {
+    const dir = join(workDir, `repeated-${layout}`);
+    await writeWorkbook(dir);
+    const path = join(dir, 'mspmanagerdata1.xlsx');
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.readFile(path);
+    const customers = workbook.getWorksheet('Customers')!;
+    const headers = customers.getRow(1);
+    const nameColumn = headers.values instanceof Array ? headers.values.indexOf('Customer Name') : -1;
+    expect(nameColumn).toBeGreaterThan(0);
+    const duplicate = headers.cellCount + 1;
+    headers.getCell(duplicate).value = 'Customer Name';
+    customers.eachRow((row, index) => {
+      if (index === 1) return;
+      row.getCell(nameColumn).value = `First customer ${index}`;
+      row.getCell(duplicate).value = `Last customer ${index}`;
+    });
+    if (layout === 'combined') {
+      await workbook.xlsx.writeFile(path);
+    } else {
+      await cp(fixturesDir, dir, { recursive: true });
+      await rm(path);
+      await rm(join(dir, 'Customers.json'));
+      const feedWorkbook = new ExcelJS.Workbook();
+      const feedSheet = feedWorkbook.addWorksheet('Customers');
+      customers.eachRow((row) => {
+        const cells = Array.from({ length: duplicate }, (_, index) => row.getCell(index + 1).value);
+        feedSheet.addRow(cells);
+      });
+      await feedWorkbook.xlsx.writeFile(join(dir, 'Customers.xlsx'));
+    }
+    const { outputPath } = await produce(dir, `repeated-${layout}`);
+    const reader = new AmpSqliteReader(outputPath);
+    try {
+      expect(reader.allRows('organizations').map(({ name }) => name).sort()).toEqual(
+        Array.from({ length: customers.actualRowCount - 1 }, (_, index) => `Last customer ${index + 2}`).sort(),
+      );
+    } finally {
+      reader.close();
+    }
+  });
+
   it('reads all feeds from one workbook whose worksheets are named after them', async () => {
     const dir = join(workDir, 'workbook-named');
     await writeWorkbook(dir, { sheetName: (feed) => feed.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase() });

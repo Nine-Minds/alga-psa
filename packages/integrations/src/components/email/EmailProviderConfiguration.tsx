@@ -6,10 +6,10 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
+import { SettingsPart, SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PROVIDER_SETUP_ENTRY_PATH } from '@alga-psa/types';
 import {
@@ -508,6 +508,7 @@ function EmailProviderConfigurationContent({
     return (
       <SettingsSections>
         <SettingsSection
+          wide
           title={t('configuration.header.title', { defaultValue: 'Email provider configuration' })}
           description={t('configuration.header.description', {
             defaultValue: 'Configure Gmail, Microsoft 365, or IMAP providers to receive and process inbound emails as tickets',
@@ -545,30 +546,26 @@ function EmailProviderConfigurationContent({
           />
 
             <SettingsRow>
-              <Button
+              <CreateButton
                 id="add-provider-btn"
                 onClick={() => setWizardOpen(true)}
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                {t('configuration.actions.addProvider', {
-                  defaultValue: 'Add email provider',
-                })}
-              </Button>
+                label={t('configuration.actions.addProvider', { defaultValue: 'Add email provider' })}
+              />
             </SettingsRow>
         </SettingsSection>
 
-        <SettingsSection title={t('configuration.setup.title', { defaultValue: 'Setup instructions' })}>
-          <div className="space-y-title">
-            <h4 className="font-medium">{t('configuration.setup.microsoft.title', {
-              defaultValue: 'Microsoft 365 setup',
-            })}</h4>
+        <SettingsSection
+          title={t('configuration.setup.title', { defaultValue: 'Setup instructions' })}
+          description={t('configuration.setup.description', { defaultValue: 'What to prepare at Microsoft or Google before you add a mailbox here.' })}
+        >
+          <SettingsPart title={t('configuration.setup.microsoft.title', { defaultValue: 'Microsoft 365 setup' })}>
             <p className="text-sm text-muted-foreground">
               {t('configuration.setup.microsoft.ownApp', {
                 defaultValue: 'Bring your own Microsoft app — register it in Azure AD (Microsoft Entra ID), grant mail permissions, and connect it to your Microsoft 365 mailbox.',
               })}
             </p>
             {isEnterpriseEdition && (
-              <div className="space-y-2 pt-1">
+              <>
                 <p className="text-sm text-muted-foreground">
                   {t('configuration.setup.microsoft.providersPointer', { defaultValue: 'Microsoft app setup is managed in Providers.' })}
                 </p>
@@ -581,13 +578,10 @@ function EmailProviderConfigurationContent({
                 >
                   {t('configuration.setup.microsoft.openProviders', { defaultValue: 'Open Providers' })}
                 </Button>
-              </div>
+              </>
             )}
-          </div>
-          <div className="space-y-title">
-            <h4 className="font-medium">{t('configuration.setup.gmail.title', {
-              defaultValue: 'Gmail setup',
-            })}</h4>
+          </SettingsPart>
+          <SettingsPart title={t('configuration.setup.gmail.title', { defaultValue: 'Gmail setup' })}>
             <p className="text-sm text-muted-foreground">
               {process.env.NEXT_PUBLIC_EDITION === 'enterprise' ? (
                 <>
@@ -621,7 +615,7 @@ function EmailProviderConfigurationContent({
                 </>
               )}
             </p>
-          </div>
+          </SettingsPart>
         </SettingsSection>
       </SettingsSections>
     );

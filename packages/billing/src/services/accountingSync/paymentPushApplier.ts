@@ -11,6 +11,7 @@ import type { SyncMappingLedger } from './syncMappingLedger';
 import type { SyncExceptionService } from './syncExceptions.types';
 import { getDepositAccountRef } from './accountingSyncSettings';
 import { adapterSupportsOutbound } from './normalizedChange';
+import { omitRepresentedOperations } from './adjustmentOperationExportGuard';
 import { failUnsupportedOperations } from './unsupportedOperations';
 
 interface DrainDeps {
@@ -24,6 +25,8 @@ interface DrainDeps {
   stats: AccountingSyncCycleStats;
   /** Adapter selected for this cycle; gates the outbound operation. */
   adapter?: AccountingExportAdapter;
+  heldPayments?: Set<string>;
+  allowedOriginals?: Set<string>;
 }
 
 interface RecordPaymentPayload {
@@ -51,10 +54,14 @@ function truncateRef(ref: string): string {
  * returned payment as a known no-op (unchanged sync_token path in paymentApplier).
  */
 export async function drainRecordPaymentOps(deps: DrainDeps): Promise<void> {
-  const pending = await deps.ops.listPending(deps.tenantId, deps.adapterType, {
+  const queued = await deps.ops.listPending(deps.tenantId, deps.adapterType, {
     operation: 'record_payment',
     targetRealm: deps.targetRealm
   });
+
+  const pending = await omitRepresentedOperations(deps.knex, deps.tenantId, deps.ops,
+    queued.filter(op => !deps.heldPayments?.has(op.alga_entity_id) &&
+      (!op.payload?.adjustmentPrerequisiteOrganisation || deps.allowedOriginals?.has(op.op_id))));
 
   if (pending.length === 0) {
     return;
@@ -65,7 +72,7 @@ export async function drainRecordPaymentOps(deps: DrainDeps): Promise<void> {
   // observable terminal outcome rather than silently retrying or — worse —
   // dispatching through another provider's client.
   if (!adapterSupportsOutbound(deps.adapter, deps.adapterType, 'payment')) {
-    await failUnsupportedOperations(deps, pending, {
+    await failUnsupportedOperations(deps, pending.filter(op => !deps.allowedOriginals?.has(op.op_id)), {
       entityType: 'invoice_payment',
       operationLabel: 'payment push',
       providerLabel: deps.adapterType === 'xero' ? 'Xero' : deps.adapterType
@@ -81,7 +88,7 @@ export async function drainRecordPaymentOps(deps: DrainDeps): Promise<void> {
   // Only the QBO adapter may use the legacy direct-client path. A non-QBO
   // adapter without providerOperations must never fall back to QboClientService.
   if (!providerOps && deps.adapterType !== 'quickbooks_online') {
-    await failUnsupportedOperations(deps, pending, {
+    await failUnsupportedOperations(deps, pending.filter(op => !deps.allowedOriginals?.has(op.op_id)), {
       entityType: 'invoice_payment',
       operationLabel: 'payment push',
       providerLabel
@@ -293,7 +300,7 @@ export async function drainRecordPaymentOps(deps: DrainDeps): Promise<void> {
     const amountDollars = fromMinorUnits(Math.round(payload.amountCents), 'en-US', currency);
 
     try {
-      await deps.ops.markInProgress(deps.tenantId, op.op_id);
+      if (await deps.ops.markInProgress(deps.tenantId, op.op_id) === false) continue;
 
       let externalPaymentId: string;
       let syncToken: string;

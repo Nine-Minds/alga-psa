@@ -923,6 +923,17 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
     expect(await templateConfig(lineId, serviceId)).toEqual(beforeConfig);
   }, 60_000);
 
+  it('refuses to read line pricing for a client outside the reader\'s scope', async () => {
+    const { getContractLineServicesWithConfigurations } = await import('@alga-psa/billing/actions/contractLineServiceActions');
+    const lineId = await insertLiveLine();
+    const { contract_id } = await t('contract_lines').where({ contract_line_id: lineId }).first('contract_id');
+    expect(await asFullUser(() => getContractLineServicesWithConfigurations(lineId, 'live', '2026-12-01'))).toEqual([]);
+    await t('contracts').where({ contract_id }).update({ owner_client_id: await insertClient() });
+    expect(permissionDenied(
+      await asFullUser(() => getContractLineServicesWithConfigurations(lineId, 'live', '2026-12-01')),
+    )).toContain('outside your client scope');
+  }, 60_000);
+
   it('deletes only the snapshot when it copied live line and configuration IDs', async () => {
     const { default: templates } = await import('@alga-psa/billing/models/contractTemplate');
     const lineId = await insertLiveLine();

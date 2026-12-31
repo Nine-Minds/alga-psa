@@ -5,9 +5,10 @@ import { BucketOverlayInput, TemplateWizardData } from '../TemplateWizard';
 import { Label } from '@alga-psa/ui/components/Label';
 import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../../ServiceCatalogPicker';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
-import { Plus, X, Activity } from 'lucide-react';
+import { X, Activity } from 'lucide-react';
 import { TemplateServicePreviewSection } from '../TemplateServicePreviewSection';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { BucketOverlayFields } from '../../BucketOverlayFields';
@@ -123,7 +124,7 @@ export function TemplateHourlyServicesStep({
             defaultValue: "Applies when lines bill on the contract's own cadence.",
           })}
           {(data.cadence_owner ?? 'client') === 'client' ? ' ' + t('templateBasics.help.billingFrequencyFollowsClient', {
-            defaultValue: "Lines that invoice on the client's billing schedule follow that client's billing cycle instead; their rate is charged once per client billing period.",
+            defaultValue: "Lines that invoice on the client's billing schedule follow that client's billing cycle instead, or their billing profile's if it sets one; their rate is charged once per billing period.",
           }) : null}
         </p>
 
@@ -170,19 +171,12 @@ export function TemplateHourlyServicesStep({
                     defaultValue: 'Minimum billable time (minutes)',
                   })}
                 </Label>
-                <Input
+                <NumericInput
                   id="template-min-time"
-                  type="number"
-                  min="0"
-                  value={data.minimum_billable_time ?? ''}
-                  onChange={(event) =>
-                    updateData({
-                      minimum_billable_time: wholeMinutes(event.target.value),
-                    })
-                  }
-                  placeholder={t('templateHourly.rounding.defaultIntervalPlaceholder', {
-                    defaultValue: '15',
-                  })}
+                  maxDecimals={0}
+                  min={0}
+                  value={data.minimum_billable_time || undefined}
+                  onChange={(minutes) => updateData({ minimum_billable_time: wholeMinutes(minutes) })}
                 />
                 <p className="text-xs text-[rgb(var(--color-text-400))]">
                   {t('templateHourly.rounding.minimumBillableTimeHelp', {
@@ -197,19 +191,12 @@ export function TemplateHourlyServicesStep({
                     defaultValue: 'Round up to nearest (minutes)',
                   })}
                 </Label>
-                <Input
+                <NumericInput
                   id="template-round-up"
-                  type="number"
-                  min="0"
-                  value={data.round_up_to_nearest ?? ''}
-                  onChange={(event) =>
-                    updateData({
-                      round_up_to_nearest: wholeMinutes(event.target.value),
-                    })
-                  }
-                  placeholder={t('templateHourly.rounding.defaultIntervalPlaceholder', {
-                    defaultValue: '15',
-                  })}
+                  maxDecimals={0}
+                  min={0}
+                  value={data.round_up_to_nearest || undefined}
+                  onChange={(minutes) => updateData({ round_up_to_nearest: wholeMinutes(minutes) })}
                 />
                 <p className="text-xs text-[rgb(var(--color-text-400))]">
                   {t('templateHourly.rounding.roundUpToNearestHelp', {
@@ -287,16 +274,13 @@ export function TemplateHourlyServicesStep({
             </div>
           ))}
 
-          <Button
+          <CreateButton
             id="template-hourly-add-service"
             type="button"
             variant="secondary"
             onClick={handleAddService}
-            className="inline-flex items-center gap-2"
-          >
-            <Plus className="h-4 w-4" />
-            {t('templateHourly.actions.addService', { defaultValue: 'Add service' })}
-          </Button>
+            label={t('templateHourly.actions.addService', { defaultValue: 'Add service' })}
+          />
         </div>
 
         <div className="rounded-lg border border-[rgb(var(--color-border-200))] p-4">
