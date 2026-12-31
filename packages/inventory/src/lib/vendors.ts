@@ -183,11 +183,25 @@ const UPDATABLE_VENDOR_FIELDS = [
   'is_active',
 ] as const;
 
+/** The one open-PO guard for taking a vendor out of service; shared by deactivate and update. */
+async function assertNoOpenPurchaseOrders(trx: Knex.Transaction, tenant: string, vendorId: string): Promise<void> {
+  const openPo = await trx('purchase_orders')
+    .where({ tenant, vendor_id: vendorId })
+    .whereIn('status', OPEN_PO_STATUSES)
+    .first();
+  if (openPo) {
+    throw new VendorCoreError('conflict', 'has_open_purchase_orders', 'Cannot deactivate a vendor with open purchase orders');
+  }
+}
+
 /**
- * Patch a vendor. `is_active` is accepted so the UI can reactivate. A rename is
- * subject to the same normalized-name uniqueness as create.
+ * Patch a vendor. `is_active` is accepted so callers can reactivate or deactivate;
+ * `is_active=false` on an active vendor applies the same open-PO guard as
+ * deactivateVendorCore, and on an already-inactive vendor it is a no-op (a patch
+ * with nothing else in it returns the vendor unchanged, with no write). A rename
+ * is subject to the same normalized-name uniqueness as create.
  * Throws VendorCoreError: validation/name_required, conflict/duplicate_name,
- * not_found/vendor_not_found.
+ * conflict/has_open_purchase_orders, not_found/vendor_not_found.
  */
 export async function updateVendorCore(
   trx: Knex.Transaction,
@@ -210,9 +224,23 @@ export async function updateVendorCore(
     }
   }
 
+  const fields = UPDATABLE_VENDOR_FIELDS.filter((key) => key in patch);
+  let skipIsActive = false;
+  if (patch.is_active === false) {
+    const current = await queryVendor(trx, tenant, vendorId);
+    if (!current) throw new VendorCoreError('not_found', 'vendor_not_found', 'Vendor not found');
+    if (current.is_active) {
+      await assertNoOpenPurchaseOrders(trx, tenant, vendorId);
+    } else {
+      skipIsActive = true;
+      if (fields.every((key) => key === 'is_active')) return current;
+    }
+  }
+
   const update: Record<string, unknown> = { updated_at: trx.fn.now() };
-  for (const key of UPDATABLE_VENDOR_FIELDS) {
-    if (key in patch) update[key] = patch[key];
+  for (const key of fields) {
+    if (key === 'is_active' && skipIsActive) continue;
+    update[key] = patch[key];
   }
   if (typeof update.vendor_name === 'string') update.vendor_name = normalizeVendorName(update.vendor_name);
 
@@ -236,13 +264,7 @@ export async function deactivateVendorCore(
   if (!vendor) throw new VendorCoreError('not_found', 'vendor_not_found', 'Vendor not found');
   if (!vendor.is_active) return vendor;
 
-  const openPo = await trx('purchase_orders')
-    .where({ tenant, vendor_id: vendorId })
-    .whereIn('status', OPEN_PO_STATUSES)
-    .first();
-  if (openPo) {
-    throw new VendorCoreError('conflict', 'has_open_purchase_orders', 'Cannot deactivate a vendor with open purchase orders');
-  }
+  await assertNoOpenPurchaseOrders(trx, tenant, vendorId);
 
   const [row] = await trx('vendors')
     .where({ tenant, vendor_id: vendorId })

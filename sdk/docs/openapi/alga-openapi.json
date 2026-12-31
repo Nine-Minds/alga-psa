@@ -150606,7 +150606,7 @@
       },
       "put": {
         "summary": "Update a vendor",
-        "description": "Send is_active=true to reactivate a vendor.",
+        "description": "Send is_active=true to reactivate a vendor. is_active=false deactivates it with the same rules as the deactivate route: an active vendor with open purchase orders (draft, open, partially received) returns 409, and an already-inactive vendor stays inactive.",
         "tags": [
           "Inventory v1"
         ],
