@@ -40,6 +40,7 @@ import { getQuoteDocumentTemplates } from '../../../actions/quoteDocumentTemplat
 import { getContactsForPicker } from '@alga-psa/user-composition/actions/contactQueryActions';
 import QuoteLineItemsEditor from './QuoteLineItemsEditor';
 import { QuoteTaxUnresolvedNote } from './QuoteTaxUnresolvedNote';
+import { QuoteTaxAreaNotice } from './QuoteTaxAreaNotice';
 import { useQuoteDraftTax } from './useQuoteDraftTax';
 import { getTaxRegions } from '../../../actions/taxSettingsActions';
 import {
@@ -54,7 +55,7 @@ import QuoteSoleApproverNotice from './QuoteSoleApproverNotice';
 import QuoteStatusBadge from './QuoteStatusBadge';
 import { quoteBillingMethodLabel } from './quoteBillingMethodLabel';
 import { warnAboutImagesLeftOut } from './quoteImagesLeftOut';
-import { buildQuoteItemWritePayload, calculateDraftCadenceSummary, calculateDraftMonthlyRecurringNet, createDraftQuoteItemFromQuoteItem, createDraftQuoteItemsFromTemplate, detachTemplateRows, formatDraftQuoteMoney, resolveDraftHiddenTotals, templateLineReference, type DraftQuoteItem } from './quoteLineItemDraft';
+import { buildQuoteItemWritePayload, calculateDraftCadenceSummary, calculateDraftMonthlyRecurringNet, createDraftQuoteItemFromQuoteItem, createDraftQuoteItemsFromTemplate, detachTemplateRows, draftBaseItemId, formatDraftQuoteMoney, resolveDraftHiddenTotals, templateLineReference, type DraftQuoteItem } from './quoteLineItemDraft';
 import { QuoteTermsContent, TextEditor } from '@alga-psa/ui/editor';
 import type { PartialBlock } from '@blocknote/core';
 import { flattenBlockContentToPlainText } from '@alga-psa/formatting/blocknoteUtils';
@@ -1917,6 +1918,20 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             </div>
           )}
       >
+        {!isReadOnly && !isTemplate && usableDraftTax?.tax_area_changes && (
+          <QuoteTaxAreaNotice
+            changes={usableDraftTax.tax_area_changes}
+            clientName={selectedClient?.client_name ?? t('quoteForm.taxAreas.newClient', { defaultValue: 'the new client' })}
+            areaNames={taxRegionNames}
+            disabled={isSaving}
+            onUseClientArea={(quoteItemIds) => {
+              const released = new Set(quoteItemIds);
+              setLineItems((current) => current.map((item) =>
+                released.has(draftBaseItemId(item)) ? { ...item, tax_region: null } : item
+              ));
+            }}
+          />
+        )}
         <QuoteLineItemsEditor
           items={lineItems}
           currencyCode={form.currency_code}

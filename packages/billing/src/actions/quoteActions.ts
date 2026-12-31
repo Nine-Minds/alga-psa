@@ -22,6 +22,7 @@ import { decideQuote, listQuoteDecisions } from '../services/quoteDecisionServic
 import { renderResolvedQuoteEmail, resolveQuoteEmail, type QuoteTemplateName } from '../lib/quoteEmailRendering';
 import { loadQuoteAcceptance } from '../lib/quoteAcceptance';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
+import { loadClientTaxAreas } from '@alga-psa/shared/lib/quotes/quoteClientChangeTax';
 import { quoteLineImageOf, templateLineImageOf, type QuoteLineImageChoice } from '@alga-psa/shared/lib/quotes/quoteLineImages';
 import { attachQuoteLineImages, generatePendingQuoteImagePreviews, loadQuoteLineThumbnails } from '../services/quoteLineImageService';
 import { mapLoadedQuoteToViewModel, projectQuoteViewModel, resolveQuoteAcceptedByName } from '../lib/adapters/quoteAdapters';
@@ -274,6 +275,7 @@ function quoteActionErrorFrom(error: unknown): QuoteActionError | null {
       'Only sent quotes can be resent',
       'Quote templates cannot receive reminders',
       'Only sent quotes can receive reminders',
+      'Quote content can only be edited in draft status',
     ]);
 
     if (error.message === 'Quote templates cannot be marked as accepted') {
@@ -953,6 +955,12 @@ const createQuoteWithAssociation = withAuth(async (user, { tenant }, input: Crea
   });
 });
 
+/** The saved quote with its lines, keeping what only the update itself could report. */
+async function reloadUpdatedQuote(knex: Knex, tenant: string, updated: IQuote): Promise<IQuote> {
+  const quote = await Quote.getById(knex, tenant, updated.quote_id) as IQuote;
+  return updated.tax_area_changes ? { ...quote, tax_area_changes: updated.tax_area_changes } : quote;
+}
+
 export const updateQuote = withAuth(async (
   user,
   { tenant },
@@ -1403,10 +1411,15 @@ export const saveQuoteWithItems = withAuth(async (
     await QuoteItem.delete(trx, tenant, removedId);
   }
 
-  // The old client's sites are cleared first so the header's location check
-  // passes; each submitted site is then checked against the new client.
+  // The header write releases a quote's old-client sites and tax areas; each
+  // submitted site is then checked against the new client. A template's sites
+  // are cleared here so the header's location check passes.
   const clientChanged = header.client_id !== undefined && header.client_id !== existingQuote.client_id;
-  if (clientChanged && keptIds.length > 0) {
+  // The editor still holds the old client's areas, and must not write them back.
+  const oldClientAreas = clientChanged && !existingQuote.is_template
+    ? (await loadClientTaxAreas(trx, tenant, existingQuote.client_id)).areas
+    : null;
+  if (clientChanged && existingQuote.is_template && keptIds.length > 0) {
     await tenantDb(trx, tenant).table('quote_items')
       .where({ quote_id: quoteId })
       .whereIn('quote_item_id', keptIds)
@@ -1415,7 +1428,9 @@ export const saveQuoteWithItems = withAuth(async (
 
   // A contact the user cannot see still belongs to the old client, like a site.
   const contactReset = clientChanged && !policy.readable('contact_id', QUOTE_RECORD_SOURCE) ? { contact_id: null } : {};
-  await Quote.update(trx, tenant, quoteId, { ...header, ...contactReset, updated_by: actor } as Partial<IQuote>);
+  const { tax_area_changes: taxAreaChanges } = await Quote.update(
+    trx, tenant, quoteId, { ...header, ...contactReset, updated_by: actor } as Partial<IQuote>,
+  );
 
   const storedIdByLocalId = new Map<string, string>(
     input.items.flatMap((item) => (item.quote_item_id ? [[item.local_id, item.quote_item_id] as const] : [])),
@@ -1433,7 +1448,12 @@ export const saveQuoteWithItems = withAuth(async (
     const appliesToItemId = fields.applies_to_item_id
       ? (storedIdByLocalId.get(fields.applies_to_item_id) ?? fields.applies_to_item_id)
       : fields.applies_to_item_id;
-    const payload = { ...fields, applies_to_item_id: appliesToItemId };
+    const payload = {
+      ...fields,
+      applies_to_item_id: appliesToItemId,
+      // Same rule as the editor's preview: a saved line naming an old-client area is resolved again.
+      ...(storedId && fields.tax_region && oldClientAreas?.has(fields.tax_region) ? { tax_region: null } : {}),
+    };
 
     if (storedId) {
       const visible = withoutUnreadableFields(payload, (field) => policy.readable(field, QUOTE_LINE_RECORD_SOURCE));
@@ -1451,7 +1471,9 @@ export const saveQuoteWithItems = withAuth(async (
     await QuoteItem.reorder(trx, tenant, quoteId, savedIds);
   }
 
-  return projectActionQuote(trx, tenant, user as BillingAuthUser, (await Quote.getById(trx, tenant, quoteId))!);
+  const saved = (await Quote.getById(trx, tenant, quoteId))!;
+  return projectActionQuote(trx, tenant, user as BillingAuthUser,
+    taxAreaChanges ? { ...saved, tax_area_changes: taxAreaChanges } : saved);
   });
   });
 });

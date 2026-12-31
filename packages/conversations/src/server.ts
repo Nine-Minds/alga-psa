@@ -46,4 +46,4 @@ export { reconcileConversationMessageEvents } from './messageWorkflowDelivery';
 export { registerConversationNotificationDispatcher, type ConversationNotificationKey } from './messageNotificationDispatch';
 export { prepareConversationShare, type PrepareConversationShareInput } from './sharing';
 export { listConversationShareDetails, getConversationShareOrigin, type ConversationShareDetails, type ConversationShareOrigin } from './shareLineage';
-export { listConversationShareFiles } from './shareFiles';
+export { listConversationShareFiles, readReadableTicketDocuments } from './shareFiles';

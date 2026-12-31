@@ -522,6 +522,28 @@ export const QUOTE_CONVERSION_PREVIEW_DISCOUNT_SOURCE: RedactableRecordSource = 
   },
 };
 
+/** A line named in a client-change report; it stays under the quote line's own policy. */
+const QUOTE_TAX_AREA_LINE_SOURCE: RedactableRecordSource = {
+  policySource: QUOTE_LINE_RECORD_SOURCE,
+  resource: ['quote_items'],
+  identifier: ids('quote_item_id', 'quote_items.quote_item_id'),
+  fields: {},
+  derived: {
+    from: ids('quote_items.tax_region'),
+    to: ids('quote_items.tax_region', 'quote_items.location_id'),
+    tax_region: ids('quote_items.tax_region'),
+    location_id: ids('quote_items.location_id'),
+  },
+};
+
+const QUOTE_TAX_AREA_CHANGES_SOURCE: RedactableRecordSource = {
+  resource: [],
+  identifier: [],
+  fields: {},
+  derived: {},
+  children: { changed: QUOTE_TAX_AREA_LINE_SOURCE, kept: QUOTE_TAX_AREA_LINE_SOURCE },
+};
+
 const quoteRecipientValueAliases = (alias: string) => [alias, `values.${alias}`];
 const quoteRecipientFieldAliases = (field: string) =>
   [field, `quotes.${field}`, `billing.${field}`].flatMap(quoteRecipientValueAliases);
@@ -577,6 +599,10 @@ const QUOTE_ACTIVITY_METADATA_SOURCE: RedactableRecordSource = {
     status_reverted: QUOTE_STATUS_SOURCES,
   },
   derived: {},
+  children: {
+    tax_area_changes: QUOTE_TAX_AREA_CHANGES_SOURCE,
+    cleared_locations: QUOTE_TAX_AREA_LINE_SOURCE,
+  },
 };
 
 const QUOTE_ACTIVITY_COLUMNS: RedactableRecordSource = {
@@ -638,6 +664,7 @@ export const QUOTE_RECORD_SOURCE: RedactableRecordSource = {
     quote_items: QUOTE_LINE_RECORD_SOURCE,
     activities: QUOTE_ACTIVITY_SOURCE,
     quote_activities: QUOTE_ACTIVITY_SOURCE,
+    tax_area_changes: QUOTE_TAX_AREA_CHANGES_SOURCE,
   },
 };
 
