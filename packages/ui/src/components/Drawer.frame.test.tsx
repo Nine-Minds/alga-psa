@@ -1,0 +1,47 @@
+/** @vitest-environment jsdom */
+import React from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import { Dialog } from './Dialog';
+import Drawer, { DrawerFooter, DrawerHeader } from './Drawer';
+
+vi.mock('../lib/i18n/client', () => ({
+  useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }),
+}));
+
+afterEach(cleanup);
+
+const classesOf = (element: Element | null | undefined) => (element?.className ?? '').split(/\s+/);
+
+describe('overlay frame', () => {
+  it('gives a dialog and a drawer the same padding', () => {
+    render(<Dialog isOpen onClose={() => {}} id="d" title="Dialog title"><p>In dialog</p></Dialog>);
+    render(<Drawer isOpen onClose={() => {}} id="w" title="Drawer title"><p>In drawer</p></Drawer>);
+    for (const text of ['In dialog', 'In drawer']) {
+      expect(classesOf(screen.getByText(text).parentElement)).toEqual(expect.arrayContaining(['px-dialog-x', 'py-dialog-y']));
+    }
+    for (const text of ['Dialog title', 'Drawer title']) {
+      const bar = screen.getAllByText(text).at(-1)!.parentElement;
+      expect(classesOf(bar)).toEqual(expect.arrayContaining(['pl-dialog-x', 'py-dialog-y', 'border-b']));
+    }
+  });
+
+  it('puts the header of the content in the title bar, in place of the title', () => {
+    render(
+      <Drawer isOpen onClose={() => {}} title="From the caller">
+        <DrawerHeader title="Printer is down" actions={<button type="button">Edit</button>} />
+        <p>Body</p>
+      </Drawer>,
+    );
+    const heading = screen.getByRole('heading', { name: 'Printer is down' });
+    expect(screen.getByText('Body').parentElement!.contains(heading)).toBe(false);
+    expect(heading.closest('.border-b')!.contains(screen.getByRole('button', { name: 'Edit' }))).toBe(true);
+    expect(screen.queryByRole('heading', { name: 'From the caller', level: 2 })?.className ?? 'sr-only').toContain('sr-only');
+  });
+
+  it('is a plain heading and a plain row of buttons outside a drawer', () => {
+    render(<><DrawerHeader title="Edit contact" /><DrawerFooter><button type="button">Save</button></DrawerFooter></>);
+    expect(screen.getByRole('heading', { name: 'Edit contact' }).closest('.mb-head')).toBeTruthy();
+    expect(classesOf(screen.getByRole('button', { name: 'Save' }).parentElement)).not.toContain('sticky');
+  });
+});

@@ -14,10 +14,16 @@ import { DialogComponent, AutomationProps } from '../ui-reflection/types';
 import { withDataAutomationId } from '../ui-reflection/withDataAutomationId';
 import { useAutomationIdAndRegister } from '../ui-reflection/useAutomationIdAndRegister';
 import { useTranslation } from '../lib/i18n/client';
-
-// The close button stands on the title's line; the title's right padding leaves it room.
-const DIALOG_TITLE_BOX = 'pl-dialog-x pr-11 py-dialog-y';
-const DIALOG_CLOSE_BESIDE_TITLE = 'top-[1.125rem] right-dialog-x';
+import {
+  OVERLAY_BODY,
+  OVERLAY_CLOSE,
+  OVERLAY_CLOSE_ALONE,
+  OVERLAY_CLOSE_BESIDE_TITLE,
+  OVERLAY_FOOTER,
+  OVERLAY_LINE,
+  OVERLAY_TITLE,
+  OVERLAY_TITLE_BOX,
+} from './overlayFrame';
 
 function containsDialogDescription(node: ReactNode): boolean {
   if (node === null || node === undefined || typeof node === 'boolean') return false;
@@ -449,7 +455,7 @@ export function Dialog({
     }
   }, [isDragging, dragStart, isOpen]);
 
-  const closeButtonClass = `absolute ${title ? DIALOG_CLOSE_BESIDE_TITLE : 'top-2 right-2'} text-muted-foreground hover:text-[rgb(var(--color-text-600))] focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 rounded z-10`;
+  const closeButtonClass = `${OVERLAY_CLOSE} ${title ? OVERLAY_CLOSE_BESIDE_TITLE : OVERLAY_CLOSE_ALONE}`;
 
   const dialogStyle: React.CSSProperties = {
     transform: `translate(calc(-50% + ${position.x}px), calc(-50% + ${position.y}px))`,
@@ -498,15 +504,15 @@ export function Dialog({
         >
           {/* Title bar */}
           {title ? (
-            <div className={`${DIALOG_TITLE_BOX} border-b border-[rgb(var(--color-border-100))] rounded-t-lg`}>
-              <h2 className="text-xl font-semibold select-none break-words">{title}</h2>
+            <div className={`${OVERLAY_TITLE_BOX} border-b ${OVERLAY_LINE} rounded-t-lg`}>
+              <h2 className={`${OVERLAY_TITLE} select-none`}>{title}</h2>
             </div>
           ) : draggable ? (
             <div className="p-2 rounded-t-lg" />
           ) : null}
           {/* Scrollable body */}
           <div
-            className={`px-dialog-x pt-3 pb-dialog-y flex-1 min-h-0 ${allowOverflow ? 'overflow-visible' : 'overflow-y-auto'} ${contentClassName || ''}`}
+            className={`${OVERLAY_BODY} ${allowOverflow ? 'overflow-visible' : 'overflow-y-auto'} ${contentClassName || ''}`}
           >
             <DismissGuardProvider value={dismissGuard.registry}>
               <ReflectionParentContext.Provider value={updateDialog.id}>
@@ -520,7 +526,7 @@ export function Dialog({
           </div>
           {/* Sticky footer — rendered outside the scrollable body */}
           {footer && (
-            <div className="flex flex-shrink-0 justify-end gap-2 border-t border-[rgb(var(--color-border-100))] bg-[rgb(var(--color-card))] px-dialog-x py-dialog-y rounded-b-lg [&>div:only-child]:w-full">
+            <div className={`${OVERLAY_FOOTER} rounded-b-lg`}>
               {footer}
             </div>
           )}
@@ -637,11 +643,11 @@ export function Dialog({
           {(title || draggable) ? (
             <div
               data-drag-handle
-              className={`${draggable ? 'cursor-move hover:bg-muted' : ''} ${title ? DIALOG_TITLE_BOX : 'p-2'} ${title ? 'border-b border-[rgb(var(--color-border-100))]' : ''} rounded-t-lg transition-colors`}
+              className={`${draggable ? 'cursor-move hover:bg-muted' : ''} ${title ? `${OVERLAY_TITLE_BOX} border-b ${OVERLAY_LINE}` : 'p-2'} rounded-t-lg transition-colors`}
               onMouseDown={handleMouseDown}
             >
               {title ? (
-                <RadixDialog.Title className="text-xl font-semibold select-none break-words">{title}</RadixDialog.Title>
+                <RadixDialog.Title className={`${OVERLAY_TITLE} select-none`}>{title}</RadixDialog.Title>
               ) : (
                 <>
                   <VisuallyHidden.Root>
@@ -659,7 +665,7 @@ export function Dialog({
             </VisuallyHidden.Root>
           )}
           <div
-            className={`px-dialog-x pt-3 pb-dialog-y flex-1 min-h-0 ${allowOverflow ? 'overflow-visible' : 'overflow-y-auto'} ${contentClassName || ''}`}
+            className={`${OVERLAY_BODY} ${allowOverflow ? 'overflow-visible' : 'overflow-y-auto'} ${contentClassName || ''}`}
           >
             <DismissGuardProvider value={dismissGuard.registry}>
               <ReflectionParentContext.Provider value={updateDialog.id}>
@@ -673,7 +679,7 @@ export function Dialog({
           </div>
           {/* Sticky footer — rendered outside the scrollable body */}
           {footer && (
-            <div className="flex flex-shrink-0 justify-end gap-2 border-t border-[rgb(var(--color-border-100))] bg-[rgb(var(--color-card))] px-dialog-x py-dialog-y rounded-b-lg [&>div:only-child]:w-full">
+            <div className={`${OVERLAY_FOOTER} rounded-b-lg`}>
               {footer}
             </div>
           )}
@@ -709,11 +715,11 @@ export function Dialog({
 }
 
 export function DialogHeader({ children }: { children: ReactNode }): React.ReactElement {
-  return <div className="mb-4">{children}</div>;
+  return <div className="mb-head">{children}</div>;
 }
 
 export function DialogTitle({ children }: { children: ReactNode }): React.ReactElement {
-  return <RadixDialog.Title className="text-xl font-semibold mb-2">{children}</RadixDialog.Title>;
+  return <RadixDialog.Title className={`${OVERLAY_TITLE} mb-title`}>{children}</RadixDialog.Title>;
 }
 
 export function DialogContent({ children, className }: { children: ReactNode; className?: string }): React.ReactElement {
@@ -721,14 +727,14 @@ export function DialogContent({ children, className }: { children: ReactNode; cl
 }
 
 export function DialogFooter({ children, className }: { children: ReactNode; className?: string }): React.ReactElement {
-  return <div className={`mt-block flex justify-end space-x-2 ${className || ''}`}>{children}</div>;
+  return <div className={`mt-block flex flex-wrap justify-end gap-toolbar ${className || ''}`}>{children}</div>;
 }
 
 export const DialogTrigger = RadixDialog.Trigger;
 
 export function DialogDescription({ children, className }: { children: ReactNode; className?: string }): React.ReactElement {
   return (
-    <RadixDialog.Description className={className ?? 'text-sm text-muted-foreground mb-4'}>
+    <RadixDialog.Description className={className ?? 'text-sm text-muted-foreground mb-block'}>
       {children}
     </RadixDialog.Description>
   );

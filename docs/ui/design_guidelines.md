@@ -82,15 +82,19 @@ factor: find the relation in this table and use its step.
 | Field to field | `field` | 12 |
 | Label to its field | `label` | 4 |
 | Field to its help text | `help` | 4 |
-| Dialog padding, sides / top and bottom | `dialog-x`, `dialog-y` | 16 / 12 |
+| Dialog, wizard and drawer padding, sides / top and bottom | `dialog-x`, `dialog-y` | 20 / 12 |
 | List row, above and below its text | `list-row` | 8 |
 | Comment author to the text | `comment-name` | 4 |
 | Comment to comment | `comment` | 12 |
+| Card to card in a board column | `board-card` | 8 |
+| Paragraph to paragraph in running text | `text` | 12 |
+| A heading in running text to the paragraph above it | `text-head` | 16 |
+| Room round an "empty" message | `p-empty` | 24 |
 | Top bar height | `min-h-topbar` | 55 |
 | Side menu, one entry to the next: entry 36 and 4 between | `h-nav-item` | 40 |
 
 The side menu values were set on 2026-12-24, the top bar and control heights on
-2026-12-26. The MSP app and the client portal
+2026-12-26, the overlay padding and the last four rows on 2026-12-31. The MSP app and the client portal
 have the same top bar height, and the logo row is as tall as the bar beside it. The search
 field and the collapsed menu follow the entry height.
 
@@ -204,6 +208,37 @@ tallest card.
 
 **Pagination** with `variant="clients"` has no background or padding. Under cards it stands on
 the page, one `block` below them; `DataTable` puts it on its own card.
+
+<a id="dialogs-and-drawers"></a>
+**Dialogs and forms, wizards, drawers.** Every overlay has one frame: 20 px at the sides, 12 px at
+top and bottom, a title bar with a line under it and a pinned row of buttons. `Dialog` and `Drawer`
+draw it from `packages/ui/src/components/overlayFrame.ts`. A screen inside adds no padding of its own.
+
+- The title is the `title` prop. A panel that knows its title only inside, such as a record opened in
+  a drawer, renders a `DrawerHeader` with `title`, `badges` and `actions`. It takes its place in the
+  drawer's title bar, and is a plain heading row anywhere else.
+- Buttons go in the `footer` prop, or in a `DialogFooter` or `DrawerFooter` when they must stand inside
+  the `<form>`. None of them needs a wrapper or a margin.
+- Field to field is `field`, a label to its field `label`, a field to its help `help`, one group of
+  fields to the next `block`.
+- A plain dialog is 768 px wide, one with two columns of fields 1,024 px (`max-w-3xl`, `max-w-5xl`).
+- A **wizard** is a dialog with one row on top: `WizardProgress`, one `block` above the step. It has no
+  measures of its own.
+- A panel in a drawer that can open another shows `BackNav` in the title bar. The drawer adds it.
+
+**Tiles in a row** start on one line, and so do their titles. Give the row `items-stretch` (the default
+of a grid), the same padding on every tile, and no margin on a single tile. An icon or a button in one
+title must not make that title row taller than its neighbours.
+
+**Dashboards.** Tile to tile is `block`, a tile has `p-tile`, its heading is `tile-head` above its
+content. A row of figures is a row of tiles.
+
+**Calendars** keep their own time grid: 15-minute slots at the height the calendar sets. The steps do not
+apply to the grid.
+
+**Public pages** (sign-in, accept, pay, quote, share, survey) stand on `PublicPage` from
+`@alga-psa/ui/components/PublicPage`: one card in the middle of the window, `page-edge` from its sides.
+Legal text uses `text` between paragraphs and `text-head` above a heading.
 
 ## Typography scale
 
