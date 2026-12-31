@@ -14,11 +14,10 @@ describe('documents and folders audience migration (S1)', () => {
   let scratch: string;
   const tenant = randomUUID();
   // Rows that already exist when the tables are distributed. On Citus, create_distributed_table
-  // copies them to the shards but leaves the coordinator heap holding a stale copy, which the
-  // migration must truncate (closure fully distributed) before it adds and validates the CHECK.
+  // copies them to the shards but leaves the coordinator heap holding a stale copy. The migration
+  // must leave that heap alone: truncating it would cascade into `local_referrer`.
   const preTenant = randomUUID();
   const preIds = { visibleDoc: randomUUID(), hiddenDoc: randomUUID(), visibleFolder: randomUUID() };
-  const citus = process.env.TEST_DB_BACKEND === 'citus';
   let heapBefore: Record<string, number> = {};
   const seatUser = randomUUID();
   const revokedUser = randomUUID();
@@ -54,6 +53,9 @@ describe('documents and folders audience migration (S1)', () => {
             PRIMARY KEY (tenant, folder_id));
           CREATE TABLE co_managed_seat_assignments (tenant uuid, assignment_id uuid, user_id uuid, state text,
             PRIMARY KEY (tenant, assignment_id));
+          CREATE TABLE local_referrer (tenant uuid, id uuid PRIMARY KEY);
+          INSERT INTO local_referrer VALUES ('${preTenant}', '${randomUUID()}');
+          INSERT INTO tenants VALUES ('${preTenant}');
           INSERT INTO documents (tenant, document_id, is_client_visible) VALUES
             ('${preTenant}', '${preIds.visibleDoc}', true), ('${preTenant}', '${preIds.hiddenDoc}', false);
           INSERT INTO document_folders (tenant, folder_id, is_client_visible) VALUES
@@ -65,6 +67,13 @@ describe('documents and folders audience migration (S1)', () => {
             await knex.raw("SELECT create_distributed_table(?, 'tenant', colocate_with => 'tenants')", [t]);
           }
         }
+        // Production has coordinator-local tables that reference the distributed \`tenants\`.
+        // Citus refuses to create such a key itself, so add it with propagation off.
+        await knex.transaction(async (trx) => {
+          if (process.env.TEST_DB_BACKEND === 'citus') await trx.raw('SET LOCAL citus.enable_ddl_propagation TO off');
+          await trx.raw('ALTER TABLE documents ADD CONSTRAINT documents_tenant_fk FOREIGN KEY (tenant) REFERENCES tenants');
+          await trx.raw('ALTER TABLE local_referrer ADD CONSTRAINT local_referrer_tenant_fk FOREIGN KEY (tenant) REFERENCES tenants');
+        });
       };
       exports.down = async () => {};
     `);
@@ -115,7 +124,7 @@ describe('documents and folders audience migration (S1)', () => {
     });
   });
 
-  it('backfills rows present at distribution and clears the stale coordinator heap on Citus', async () => {
+  it('backfills rows present at distribution and leaves the coordinator heap and local tables alone', async () => {
     expect(Object.fromEntries(
       (await db('documents').where({ tenant: preTenant }).select('document_id', 'audience')).map((r) => [r.document_id, r.audience]),
     )).toEqual({ [preIds.visibleDoc]: 'requester', [preIds.hiddenDoc]: 'organization_private' });
@@ -123,14 +132,10 @@ describe('documents and folders audience migration (S1)', () => {
 
     expect(heapBefore.documents).toBeGreaterThan(0);
     expect(heapBefore.document_folders).toBeGreaterThan(0);
-    // Citus: stranded pre-distribution heap truncated. Plain Postgres: the heap is the table; never truncated.
     const after = await heapBytes();
-    if (citus) {
-      expect(after).toEqual({ documents: 0, document_folders: 0 });
-    } else {
-      expect(after.documents).toBeGreaterThan(0);
-      expect(after.document_folders).toBeGreaterThan(0);
-    }
+    expect(after.documents).toBeGreaterThan(0);
+    expect(after.document_folders).toBeGreaterThan(0);
+    expect(await db('local_referrer').where({ tenant: preTenant })).toHaveLength(1);
   });
 
   it('keeps is_client_visible equal to audience = requester on both tables', async () => {
