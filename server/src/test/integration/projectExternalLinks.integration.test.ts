@@ -1,10 +1,12 @@
-/** External links of projects and project tasks: the actions, who may use them, and what they announce. */
+/** External links of projects and project tasks: actions and REST, who may use them, and what they announce. */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
+import { NextRequest } from 'next/server';
 import { v4 as uuidv4 } from 'uuid';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import {
   createProjectTaskEventWorld,
+  grantPermissions,
   seedProjectTask,
   type ProjectTaskEventWorld,
   type RecordedTaskEvent,
@@ -19,20 +21,32 @@ vi.mock('@alga-psa/db', async (importOriginal) => ({
   createTenantKnex: vi.fn(async () => ({ knex: session.knex, tenant: session.tenant })),
   getConnection: vi.fn(async () => session.knex),
 }));
+const asSessionUser = vi.hoisted(() => (action: any) => (...args: any[]) => action(session.user, { tenant: session.tenant }, ...args));
 vi.mock('@alga-psa/auth', () => ({
-  withAuth: (action: any) => (...args: any[]) => action(session.user, { tenant: session.tenant }, ...args),
+  withAuth: asSessionUser,
+  withOptionalAuth: asSessionUser,
+  runWithApiKeyUser: async (_user: unknown, run: () => unknown) => run(),
   hasPermission,
   getSession: vi.fn(async () => null),
   getApiKeyUserOverride: vi.fn(() => null),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission }));
+// The API key resolves to the session user; everything behind authentication is real.
+vi.mock('@/lib/services/apiKeyServiceForApi', () => {
+  const key = async () => ({ tenant: session.tenant, user_id: session.user.user_id, api_key_id: session.user.user_id });
+  return { ApiKeyServiceForApi: { validateApiKeyAnyTenant: vi.fn(key), validateApiKeyForTenant: vi.fn(key) } };
+});
+vi.mock('@alga-psa/users/actions', () => ({ findUserByIdForApi: vi.fn(async () => session.user) }));
+vi.mock('@/lib/auth/rbac', () => ({ hasPermission }));
+vi.mock('@/lib/api/rateLimit/enforce', () => ({ enforceApiRateLimit: vi.fn(async () => null), shouldBypassRateLimit: vi.fn(() => false) }));
+vi.mock('@/lib/productAccess', () => ({ getTenantProduct: vi.fn(async () => 'psa') }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishEvent: vi.fn(async (event: any) => { events.push(event); }),
   publishWorkflowEvent: vi.fn(async (event: any) => { events.push(event); }),
 }));
 
 import { registerBuiltinRuleResolver, unregisterBuiltinRuleResolver } from '@alga-psa/authorization/kernel/builtinRuleResolvers';
-import { withTransaction } from '@alga-psa/db';
+import { BaseService, withTransaction } from '@alga-psa/db';
 import { deleteProjectTasks } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 import {
   addProjectExternalLink,
@@ -46,6 +60,17 @@ import {
 } from '../../../../packages/projects/src/actions/externalLinks/externalLinkActions';
 import { removeExternalLink as removeTicketLink } from '../../../../packages/tickets/src/actions/externalLinks/externalLinkActions';
 import { createTaskCommentWithDb } from '../../../../packages/projects/src/lib/taskComments/taskCommentService';
+import { createEnterpriseAuthorizationKernel } from '../../../../ee/server/src/lib/authorization/kernel';
+import { ProjectService } from '../../lib/api/services/ProjectService';
+import { GET as listProjects } from '../../app/api/v1/projects/route';
+import { GET as listProjectLinks, POST as postProjectLink } from '../../app/api/v1/projects/[id]/external-links/route';
+import { DELETE as deleteProjectLink, PATCH as patchProjectLink } from '../../app/api/v1/projects/[id]/external-links/[linkId]/route';
+import { GET as lookupProject } from '../../app/api/v1/projects/by-external-link/route';
+import { GET as listTasks } from '../../app/api/v1/projects/[id]/tasks/route';
+import { GET as listPhaseTasks, POST as postTask } from '../../app/api/v1/projects/[id]/phases/[phaseId]/tasks/route';
+import { GET as listTaskLinks, POST as postTaskLink } from '../../app/api/v1/projects/tasks/[taskId]/external-links/route';
+import { DELETE as deleteTaskLink, PATCH as patchTaskLink } from '../../app/api/v1/projects/tasks/[taskId]/external-links/[linkId]/route';
+import { GET as lookupTask } from '../../app/api/v1/projects/tasks/by-external-link/route';
 
 const SITE = 'acme.atlassian.net';
 const jira = (externalId: string, extra: Record<string, unknown> = {}) => ({ system: 'jira', external_id: externalId, realm: SITE, ...extra });
@@ -267,5 +292,163 @@ describe('project and task external links', () => {
 
     await narrow([{ action: 'read', clientId: otherClient }]);
     expect(await findProjectByExternalLink({ system: 'jira', external_id: 'OPS' })).toMatchObject({ project_id: other });
+  });
+
+  describe('over REST', () => {
+    // The enterprise kernel is the one that reads the policy rows.
+    let previousKernel: typeof globalThis.__algaAuthorizationKernelSingleton;
+    beforeAll(() => {
+      previousKernel = globalThis.__algaAuthorizationKernelSingleton;
+      globalThis.__algaAuthorizationKernelSingleton = createEnterpriseAuthorizationKernel();
+    });
+    afterAll(() => { globalThis.__algaAuthorizationKernelSingleton = previousKernel; });
+    beforeEach(async () => {
+      // The REST read gate looks permissions up for itself.
+      await grantPermissions(db, world.tenant, world.alice, [{ resource: 'project', action: 'read' }]);
+      vi.spyOn(BaseService.prototype as any, 'getKnex').mockImplementation(async () => ({ knex: db, tenant: world.tenant }));
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    type Handler = (req: NextRequest) => Promise<Response>;
+    const call = async (handler: Handler, path: string, method = 'GET', body?: unknown) => {
+      const response = await handler(new NextRequest(`http://localhost/api/v1/projects${path}`, {
+        method,
+        headers: { 'x-api-key': 'key', 'x-tenant-id': world.tenant, 'content-type': 'application/json' },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }));
+      const { data, error } = await response.json();
+      return { status: response.status, data, code: error?.code };
+    };
+    const search = (query: Record<string, string>) => `?${new URLSearchParams(query)}`;
+
+    it.each([
+      {
+        owner: 'project', path: () => `/${world.projectId}`, externalId: 'OPS', url: `https://${SITE}/jira/software/projects/OPS`,
+        list: listProjectLinks, post: postProjectLink, patch: patchProjectLink, remove: deleteProjectLink,
+        lookup: lookupProject, lookupPath: '/by-external-link', family: 'PROJECT_EXTERNAL_LINK', match: () => ({ project_id: world.projectId }),
+      },
+      {
+        owner: 'task', path: () => `/tasks/${taskId}`, externalId: 'OPS-42', url: `https://${SITE}/browse/OPS-42`,
+        list: listTaskLinks, post: postTaskLink, patch: patchTaskLink, remove: deleteTaskLink,
+        lookup: lookupTask, lookupPath: '/tasks/by-external-link', family: 'PROJECT_TASK_EXTERNAL_LINK',
+        match: () => ({ project_id: world.projectId, task_id: taskId }),
+      },
+    ])('round-trips a $owner link', async ({ path, externalId, url, list, post, patch, remove, lookup, lookupPath, family, match }) => {
+      const links = `${path()}/external-links`;
+      const created = await call(post as Handler, links, 'POST', jira(externalId, { url, relationship: 'mirror' }));
+      expect(created).toMatchObject({ status: 201, data: { external_id: externalId, display: { href: url } } });
+      expect(await call(list as Handler, links)).toMatchObject({ status: 200, data: [{ link_id: created.data.link_id }] });
+      const query = search({ system: 'jira', external_id: externalId });
+      expect(await call(lookup as Handler, `${lookupPath}${query}`)).toMatchObject({ status: 200, data: { ...match(), link: { link_id: created.data.link_id } } });
+
+      const item = `${links}/${created.data.link_id}`;
+      expect(await call(patch as Handler, item, 'PATCH', { external_status: 'Done' })).toMatchObject({ status: 200, data: { external_status: 'Done' } });
+      expect(await call(patch as Handler, item, 'PATCH', { portal_visible: true })).toMatchObject({ status: 400 });
+      expect(await call(post as Handler, links, 'POST', jira(externalId, { url, relationship: 'origin' }))).toMatchObject({ status: 409, code: 'duplicate_external_link' });
+      expect(await call(remove as Handler, item, 'DELETE')).toEqual({ status: 200, data: { link_id: created.data.link_id }, code: undefined });
+      expect(await call(remove as Handler, item, 'DELETE')).toMatchObject({ status: 404 });
+      expect(await call(lookup as Handler, `${lookupPath}${query}`)).toMatchObject({ status: 404 });
+      expect(events.map((event) => event.eventType)).toEqual([`${family}_ADDED`, `${family}_UPDATED`, `${family}_REMOVED`]);
+    });
+
+    it('reaches a link only through its own owner', async () => {
+      const link = ok(await addTaskExternalLink({ task_id: taskId, ...jira('OPS-1') }));
+      const other = await seedProjectTask(db, world);
+      expect(await call(patchTaskLink as Handler, `/tasks/${other}/external-links/${link.link_id}`, 'PATCH', { title: 'x' })).toMatchObject({ status: 404 });
+      expect(await call(deleteProjectLink as Handler, `/${world.projectId}/external-links/${link.link_id}`, 'DELETE')).toMatchObject({ status: 404 });
+      expect(await call(listTaskLinks as Handler, `/tasks/${uuidv4()}/external-links`)).toMatchObject({ status: 404 });
+      expect(await stored()).toHaveLength(1);
+    });
+
+    it('asks for project:read to look and project:update to change', async () => {
+      const link = ok(await addTaskExternalLink({ task_id: taskId, ...jira('OPS-1') }));
+      const links = `/tasks/${taskId}/external-links`;
+      hasPermission.mockImplementation(async (_user, _resource, action) => action === 'read');
+      expect(await call(listTaskLinks as Handler, links)).toMatchObject({ status: 200, data: [{ link_id: link.link_id }] });
+      expect(await call(postTaskLink as Handler, links, 'POST', jira('OPS-2'))).toMatchObject({ status: 403 });
+      expect(await call(patchTaskLink as Handler, `${links}/${link.link_id}`, 'PATCH', { title: 'x' })).toMatchObject({ status: 403 });
+      expect(await call(deleteTaskLink as Handler, `${links}/${link.link_id}`, 'DELETE')).toMatchObject({ status: 403 });
+      hasPermission.mockResolvedValue(false);
+      expect(await call(listTaskLinks as Handler, links)).toMatchObject({ status: 403 });
+      expect(await call(lookupTask as Handler, `/tasks/by-external-link${search({ system: 'jira', external_id: 'OPS-1' })}`)).toMatchObject({ status: 403 });
+    });
+
+    it('creates a task with its links, or neither', async () => {
+      const tasks = `/${world.projectId}/phases/${world.phaseA}/tasks`;
+      const task = { task_name: 'Paint the roses', project_status_mapping_id: world.todo };
+      const created = await call(postTask as Handler, tasks, 'POST', { ...task, external_links: [jira('OPS-7', { relationship: 'origin' })] });
+      expect(created.status).toBe(201);
+      expect((await stored())[0]).toMatchObject({ entity_type: 'project_task', task_id: created.data.task_id, external_id: 'OPS-7', created_by: world.alice });
+      expect(events.map((event) => event.eventType)).toEqual(expect.arrayContaining(['PROJECT_TASK_CREATED', 'PROJECT_TASK_EXTERNAL_LINK_ADDED']));
+
+      events.length = 0;
+      const before = await db('project_tasks').where({ tenant: world.tenant }).count({ n: '*' });
+      expect(await call(postTask as Handler, tasks, 'POST', { ...task, external_links: [jira('OPS-7', { relationship: 'origin' })] }))
+        .toMatchObject({ status: 409, code: 'duplicate_external_link' });
+      expect(await db('project_tasks').where({ tenant: world.tenant }).count({ n: '*' })).toEqual(before);
+      expect(events).toEqual([]);
+
+      await narrow([{ action: 'read', redactedFields: ['external_links'] }]);
+      expect(await call(postTask as Handler, tasks, 'POST', { ...task, external_links: [jira('OPS-8')] })).toMatchObject({ status: 403 });
+      expect(await stored()).toHaveLength(1);
+    });
+
+    it('filters the lists by one link, for callers who may see links', async () => {
+      const other = await seedProjectTask(db, world);
+      const second = await secondProject();
+      ok(await addTaskExternalLink({ task_id: taskId, ...jira('OPS-1') }));
+      ok(await addTaskExternalLink({ task_id: taskId, system: 'github', external_id: '9', realm: 'acme/garden' }));
+      ok(await addTaskExternalLink({ task_id: other, system: 'github', external_id: '1', realm: 'acme/garden' }));
+      ok(await addProjectExternalLink({ project_id: second, ...jira('OPS', { url: `https://${SITE}/jira/software/projects/OPS` }) }));
+
+      const ids = async (handler: unknown, path: string, key: string, query: Record<string, string>) =>
+        (await call(handler as Handler, `${path}${search(query)}`)).data.map((row: any) => row[key]);
+      const phase = `/${world.projectId}/phases/${world.phaseA}/tasks`;
+      for (const [handler, path] of [[listTasks, `/${world.projectId}/tasks`], [listPhaseTasks, phase]] as const) {
+        expect(await ids(handler, path, 'task_id', { external_system: 'jira', external_id: 'OPS-1' })).toEqual([taskId]);
+        expect(await ids(handler, path, 'task_id', { external_system: 'github' })).toEqual([taskId, other]);
+        // github/9 and jira/OPS-1 are two links; neither is github/OPS-1.
+        expect(await ids(handler, path, 'task_id', { external_system: 'github', external_id: 'OPS-1' })).toEqual([]);
+        expect(await ids(handler, path, 'task_id', { external_realm: 'acme/garden', external_id: '1' })).toEqual([other]);
+      }
+      // A link on a task does not make its project match.
+      expect(await ids(listProjects, '', 'project_id', { external_system: 'jira' })).toEqual([second]);
+      expect(await ids(listProjects, '', 'project_id', { external_realm: SITE, external_id: 'OPS' })).toEqual([second]);
+      expect(await ids(listProjects, '', 'project_id', { external_system: 'github' })).toEqual([]);
+
+      const service = new ProjectService();
+      const count = async (user_type: string) => {
+        const user = { ...world.user, user_type } as any;
+        const context = { tenant: world.tenant, userId: world.alice, user, db } as any;
+        return [
+          (await service.list({}, context, { external_system: 'jira' } as any)).total,
+          (await service.getTasks(world.projectId, context, { external_system: 'jira' })).length,
+        ];
+      };
+      expect(await count('service')).toEqual([1, 1]);
+      expect(await count('client')).toEqual([0, 0]);
+
+      await narrow([{ action: 'read', redactedFields: ['external_entity_links.external_id'] }]);
+      expect(await ids(listProjects, '', 'project_id', { external_system: 'jira' })).toEqual([]);
+      expect(await ids(listTasks, `/${world.projectId}/tasks`, 'task_id', { external_system: 'jira' })).toEqual([]);
+      expect(await ids(listTasks, `/${world.projectId}/tasks`, 'task_id', {})).toEqual([taskId, other]);
+    });
+
+    it('answers 404 for what the caller may not see and 409 for an unnamed site', async () => {
+      const otherClient = uuidv4();
+      await db('clients').insert({ tenant: world.tenant, client_id: otherClient, client_name: 'Other', client_type: 'company', is_tax_exempt: false });
+      const other = await secondProject(otherClient);
+      for (const [project_id, realm] of [[world.projectId, SITE], [other, 'globex.atlassian.net']]) {
+        ok(await addProjectExternalLink({ project_id, system: 'jira', external_id: 'OPS', realm, url: `https://${realm}/jira/software/projects/OPS` }));
+      }
+      const lookup = (query = {}) => call(lookupProject as Handler, `/by-external-link${search({ system: 'jira', external_id: 'OPS', ...query })}`);
+      expect(await lookup()).toMatchObject({ status: 409, code: 'ambiguous_external_link' });
+      expect(await lookup({ realm: SITE })).toMatchObject({ status: 200, data: { project_id: world.projectId } });
+
+      await narrow([{ action: 'read', clientId: otherClient }]);
+      expect(await lookup()).toMatchObject({ status: 200, data: { project_id: other } });
+      expect(await call(listProjectLinks as Handler, `/${world.projectId}/external-links`)).toMatchObject({ status: 404 });
+      expect(await call(postTaskLink as Handler, `/tasks/${taskId}/external-links`, 'POST', jira('OPS-1'))).toMatchObject({ status: 404 });
+    });
   });
 });
