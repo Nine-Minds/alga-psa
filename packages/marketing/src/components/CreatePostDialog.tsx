@@ -34,6 +34,7 @@ export function CreatePostDialog({
   const [campaignId, setCampaignId] = useState('');
   const [channelIds, setChannelIds] = useState<string[]>([]);
   const [scheduledAt, setScheduledAt] = useState<Date | undefined>(undefined);
+  const submitting = React.useRef(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -54,7 +55,8 @@ export function CreatePostDialog({
   };
 
   const submit = async () => {
-    if (!valid) return;
+    if (submitting.current || !valid) return;
+    submitting.current = true;
     setSaving(true);
     try {
       await createSocialPost({
@@ -69,6 +71,7 @@ export function CreatePostDialog({
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };

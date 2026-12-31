@@ -31,6 +31,7 @@ export function ChannelDialog({
   const [platform, setPlatform] = useState('');
   const [handleOrUrl, setHandleOrUrl] = useState('');
   const [isActive, setIsActive] = useState(true);
+  const submitting = React.useRef(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -46,7 +47,8 @@ export function ChannelDialog({
   const platformOptions = Array.from(new Set([...COMMON_PLATFORMS, ...(platform ? [platform] : [])]));
 
   const submit = async () => {
-    if (!valid) return;
+    if (submitting.current || !valid) return;
+    submitting.current = true;
     setSaving(true);
     try {
       if (item) {
@@ -71,6 +73,7 @@ export function ChannelDialog({
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };

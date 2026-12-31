@@ -37,6 +37,7 @@ export function ContentEditorDialog({
   const [campaignId, setCampaignId] = useState('');
   const [variants, setVariants] = useState<Record<string, string>>({});
   const [newPlatform, setNewPlatform] = useState('');
+  const submitting = React.useRef(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -53,7 +54,8 @@ export function ContentEditorDialog({
   const availablePlatforms = COMMON_PLATFORMS.filter((platform) => !(platform in variants));
 
   const submit = async () => {
-    if (!valid) return;
+    if (submitting.current || !valid) return;
+    submitting.current = true;
     setSaving(true);
     const cleanedVariants = Object.fromEntries(
       Object.entries(variants).filter(([, text]) => text.trim().length > 0)
@@ -81,6 +83,7 @@ export function ContentEditorDialog({
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };

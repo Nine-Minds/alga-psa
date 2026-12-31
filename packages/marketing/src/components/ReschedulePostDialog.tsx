@@ -25,6 +25,7 @@ export function ReschedulePostDialog({
 }): React.ReactElement {
   const { t } = useTranslation('msp/core');
   const [scheduledAt, setScheduledAt] = useState<Date | undefined>(undefined);
+  const submitting = React.useRef(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -37,7 +38,8 @@ export function ReschedulePostDialog({
   }, [isOpen, item]);
 
   const submit = async () => {
-    if (!item || !scheduledAt) return;
+    if (submitting.current || !item || !scheduledAt) return;
+    submitting.current = true;
     setSaving(true);
     try {
       await rescheduleSocialPost(item.post_id, { scheduled_at: scheduledAt.toISOString() });
@@ -47,6 +49,7 @@ export function ReschedulePostDialog({
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };

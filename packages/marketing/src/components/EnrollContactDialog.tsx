@@ -27,6 +27,7 @@ export function EnrollContactDialog({
 }): React.ReactElement {
   const { t } = useTranslation('msp/core');
   const [contactId, setContactId] = useState('');
+  const submitting = React.useRef(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -34,7 +35,8 @@ export function EnrollContactDialog({
   }, [isOpen]);
 
   const submit = async () => {
-    if (!sequence || !contactId) return;
+    if (submitting.current || !sequence || !contactId) return;
+    submitting.current = true;
     setSaving(true);
     try {
       await enrollContactInSequence(sequence.sequence_id, { contact_id: contactId });
@@ -44,6 +46,7 @@ export function EnrollContactDialog({
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };

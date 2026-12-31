@@ -66,6 +66,7 @@ export function SequenceDialog({
   const [status, setStatus] = useState<MarketingSequenceStatus>('draft');
   const [campaignId, setCampaignId] = useState('');
   const [stepDrafts, setStepDrafts] = useState<StepDraft[]>([]);
+  const submitting = React.useRef(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -85,7 +86,8 @@ export function SequenceDialog({
   };
 
   const submit = async () => {
-    if (!valid) return;
+    if (submitting.current || !valid) return;
+    submitting.current = true;
     setSaving(true);
     const payload = {
       name: name.trim(),
@@ -112,6 +114,7 @@ export function SequenceDialog({
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };

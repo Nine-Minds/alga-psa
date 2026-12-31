@@ -25,6 +25,7 @@ export function MarkPublishedDialog({
 }): React.ReactElement {
   const { t } = useTranslation('msp/core');
   const [permalink, setPermalink] = useState('');
+  const submitting = React.useRef(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -32,7 +33,8 @@ export function MarkPublishedDialog({
   }, [isOpen]);
 
   const submit = async () => {
-    if (!target) return;
+    if (submitting.current || !target) return;
+    submitting.current = true;
     setSaving(true);
     try {
       await markTargetPublished(target.target_id, {
@@ -44,6 +46,7 @@ export function MarkPublishedDialog({
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };

@@ -36,6 +36,7 @@ export function CaptureFormDialog({
   const [campaignId, setCampaignId] = useState('');
   const [createsSuggestion, setCreatesSuggestion] = useState(true);
   const [isActive, setIsActive] = useState(true);
+  const submitting = React.useRef(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -53,7 +54,8 @@ export function CaptureFormDialog({
   const valid = name.trim().length > 0 && slugValid;
 
   const submit = async () => {
-    if (!valid) return;
+    if (submitting.current || !valid) return;
+    submitting.current = true;
     setSaving(true);
     try {
       if (item) {
@@ -81,6 +83,7 @@ export function CaptureFormDialog({
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };
@@ -116,21 +119,21 @@ export function CaptureFormDialog({
         />
         </FormField>
         {!item && (
-          <div>
-            <FormField label={t('marketing.forms.dialog.slug', 'Slug')} required error={!slugValid ? t('marketing.forms.dialog.slugInvalid', 'Invalid slug') : undefined}>
-              <Input
+          <FormField
+            label={t('marketing.forms.dialog.slug', 'Slug')}
+            required
+            error={!slugValid ? t('marketing.forms.dialog.slugInvalid', 'Invalid slug') : undefined}
+            help={t(
+              'marketing.forms.dialog.slugHint',
+              'Lowercase letters, digits, and dashes (e.g. demo-request). Used in the public capture URL.'
+            )}
+          >
+            <Input
               id="marketing-capture-form-slug"
               value={slug}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSlug(e.target.value)}
             />
-            </FormField>
-            <p className="mt-help text-xs text-[rgb(var(--color-text-400))]">
-              {t(
-                'marketing.forms.dialog.slugHint',
-                'Lowercase letters, digits, and dashes (e.g. demo-request). Used in the public capture URL.'
-              )}
-            </p>
-          </div>
+          </FormField>
         )}
         <FormField label={t('marketing.forms.dialog.description', 'Description (optional)')}>
           <TextArea
