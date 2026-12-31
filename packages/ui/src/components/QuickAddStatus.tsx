@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Dialog, DialogContent, DialogFooter } from './Dialog';
+import { Dialog } from './Dialog';
 import { Input } from './Input';
 import { Button } from './Button';
-import { Label } from './Label';
+import { Form } from './Form';
+import { FormActions } from './FormActions';
+import { FormField } from './FormField';
 import { Checkbox } from './Checkbox';
 import ColorPicker, { SOLID_COLORS } from './ColorPicker';
 import { Circle } from 'lucide-react';
@@ -74,23 +76,15 @@ export function QuickAddStatus({
     }
   }, [open]);
 
+  const trimmedName = statusName.trim();
+  const nameError = !trimmedName
+    ? t('quickAddStatus.nameRequired', 'Status name is required')
+    : existingStatuses.some(s => s.name.toLowerCase() === trimmedName.toLowerCase())
+      ? t('quickAddStatus.duplicateName', 'A status with this name already exists')
+      : null;
+
   const handleSubmit = async () => {
-    const trimmedName = statusName.trim();
-
-    if (!trimmedName) {
-      setError(t('quickAddStatus.nameRequired', 'Status name is required'));
-      return;
-    }
-
-    // Check for duplicate names
-    const isDuplicate = existingStatuses.some(
-      s => s.name.toLowerCase() === trimmedName.toLowerCase()
-    );
-    if (isDuplicate) {
-      setError(t('quickAddStatus.duplicateName', 'A status with this name already exists'));
-      return;
-    }
-
+    if (isSubmitting) return;
     setIsSubmitting(true);
     setError(null);
 
@@ -122,115 +116,67 @@ export function QuickAddStatus({
     <Dialog
       isOpen={open}
       onClose={() => onOpenChange(false)}
-      title={t('quickAddStatus.title', 'Create new status')}
-      className="max-w-md"
+      title={t('settings.statuses.create_new', 'New status')}
       id="quick-add-status-dialog"
+      footer={
+        <FormActions
+          id="quick-add-status"
+          form="quick-add-status-form"
+          saveId="quick-add-status-submit"
+          mode="create"
+          isSaving={isSubmitting}
+          onCancel={() => onOpenChange(false)}
+        />
+      }
     >
-      <DialogContent>
-        <div id="quick-add-status-form">
-          <div className="space-y-field">
-            {/* Status Name */}
-            <div>
-              <Label htmlFor="quick-add-status-name" className="block text-sm font-medium text-gray-700 mb-1">
-                {t('quickAddStatus.statusName', 'Status name')} *
-              </Label>
-              <Input
-                id="quick-add-status-name"
-                value={statusName}
-                onChange={(e) => {
-                  setStatusName(e.target.value);
-                  setError(null);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    handleSubmit();
-                  }
-                }}
-                placeholder={t('quickAddStatus.namePlaceholder', 'e.g., In progress, Review, Done')}
-                autoFocus
-                disabled={isSubmitting}
-                className={error ? 'border-red-500' : ''}
+      <Form id="quick-add-status-form" onSubmit={handleSubmit} error={error}>
+        <FormField label={t('quickAddStatus.statusName', 'Status name')} required error={nameError}>
+          <Input
+            id="quick-add-status-name"
+            value={statusName}
+            onChange={(e) => {
+              setStatusName(e.target.value);
+              setError(null);
+            }}
+            placeholder={t('quickAddStatus.namePlaceholder', 'e.g., In progress, Review, Done')}
+            autoFocus
+            disabled={isSubmitting}
+          />
+        </FormField>
+        {showColorPicker && (
+          <FormField label={t('quickAddStatus.statusColor', 'Status color')}>
+            <div className="flex items-center gap-toolbar">
+              <ColorPicker
+                currentBackgroundColor={statusColor}
+                currentTextColor={null}
+                onSave={(backgroundColor) => setStatusColor(backgroundColor || SOLID_COLORS[0])}
+                showTextColor={false}
+                previewType="circle"
+                colorMode="solid"
+                trigger={
+                  <Button id="quick-add-status-color" type="button" variant="outline" disabled={isSubmitting}>
+                    <Circle className="h-5 w-5" fill={statusColor} stroke={statusColor} />
+                    {t('quickAddStatus.changeColor', 'Change color')}
+                  </Button>
+                }
               />
-              {error && (
-                <p className="text-sm text-red-600 mt-1">{error}</p>
-              )}
+              <span className="text-xs text-muted-foreground">{statusColor}</span>
             </div>
-
-            {/* Color Picker */}
-            {showColorPicker && (
-            <div>
-              <Label className="block text-sm font-medium text-gray-700 mb-2">
-                {t('quickAddStatus.statusColor', 'Status color')}
-              </Label>
-              <div className="flex items-center gap-3">
-                <ColorPicker
-                  currentBackgroundColor={statusColor}
-                  currentTextColor={null}
-                  onSave={(backgroundColor) => setStatusColor(backgroundColor || SOLID_COLORS[0])}
-                  showTextColor={false}
-                  previewType="circle"
-                  colorMode="solid"
-                  trigger={
-                    <button
-                      type="button"
-                      className="flex items-center gap-2 px-3 py-2 border rounded-md hover:bg-gray-50"
-                      title={t('quickAddStatus.clickToChangeColor', 'Click to change color')}
-                    >
-                      <Circle
-                        className="w-5 h-5"
-                        fill={statusColor}
-                        stroke={statusColor}
-                      />
-                      <span className="text-sm text-gray-600">{t('quickAddStatus.changeColor', 'Change color')}</span>
-                    </button>
-                  }
-                />
-                <span className="text-xs text-gray-500">{statusColor}</span>
-              </div>
-            </div>
-            )}
-
-            {/* Is Closed Checkbox */}
-            <div className="flex items-start gap-2">
-              <Checkbox
-                id="quick-add-status-is-closed"
-                checked={isClosed}
-                onChange={(e) => setIsClosed((e.target as HTMLInputElement).checked)}
-                disabled={isSubmitting}
-              />
-              <div>
-                <Label htmlFor="quick-add-status-is-closed" className="text-sm font-medium text-gray-700 cursor-pointer">
-                  {t('quickAddStatus.markClosed', 'Mark as closed status')}
-                </Label>
-                <p className="text-xs text-gray-500 mt-0.5">
-                  {t('quickAddStatus.markClosedDescription', 'Tasks with this status will be considered complete')}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <DialogFooter >
-            <Button
-              id="quick-add-status-cancel"
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              disabled={isSubmitting}
-            >
-              {t('common:actions.cancel', 'Cancel')}
-            </Button>
-            <Button
-              id="quick-add-status-submit"
-              type="button"
-              onClick={handleSubmit}
-              disabled={isSubmitting || !statusName.trim()}
-            >
-              {isSubmitting ? t('quickAddStatus.creating', 'Creating...') : t('quickAddStatus.createButton', 'Create status')}
-            </Button>
-          </DialogFooter>
-        </div>
-      </DialogContent>
+          </FormField>
+        )}
+        <FormField
+          layout="inline"
+          label={t('quickAddStatus.markClosed', 'Mark as closed status')}
+          help={t('quickAddStatus.markClosedDescription', 'Tasks with this status will be considered complete')}
+        >
+          <Checkbox
+            id="quick-add-status-is-closed"
+            checked={isClosed}
+            onChange={(e) => setIsClosed(e.target.checked)}
+            disabled={isSubmitting}
+          />
+        </FormField>
+      </Form>
     </Dialog>
   );
 }
