@@ -25135,6 +25135,13 @@
             ],
             "format": "uuid"
           },
+          "provider_tax_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Tax provider code for this service. Set it with PUT /api/v1/services/{id}/provider-tax-code."
+          },
           "description": {
             "type": [
               "string",
@@ -25296,6 +25303,528 @@
         "required": [
           "data",
           "pagination"
+        ]
+      },
+      "TaxProviderSettingsEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "default_tax_provider": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "default_provider_tax_code": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "avalara": {
+                "type": "object",
+                "properties": {
+                  "available": {
+                    "type": "boolean",
+                    "description": "False in the Community Edition."
+                  },
+                  "connected": {
+                    "type": "boolean",
+                    "description": "Credentials are stored. They are never returned."
+                  },
+                  "endpoint_overridden": {
+                    "type": "boolean",
+                    "description": "True when this deployment sends every Avalara call to one configured address, so the chosen sandbox or production environment was not contacted."
+                  }
+                },
+                "required": [
+                  "available",
+                  "connected",
+                  "endpoint_overridden"
+                ]
+              }
+            },
+            "required": [
+              "default_tax_provider",
+              "default_provider_tax_code",
+              "avalara"
+            ]
+          },
+          "meta": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AvalaraCredentialsSavedEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "connected": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "connected"
+            ]
+          },
+          "meta": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AvalaraCredentialsClearedEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "connected": {
+                "type": "boolean"
+              },
+              "still_selected": {
+                "type": "object",
+                "properties": {
+                  "tenant_default": {
+                    "type": "boolean"
+                  },
+                  "client_overrides": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "tenant_default",
+                  "client_overrides"
+                ],
+                "description": "Settings that still choose Avalara. Clearing credentials does not change them."
+              }
+            },
+            "required": [
+              "connected",
+              "still_selected"
+            ]
+          },
+          "meta": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AvalaraConnectionTestEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "ok": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "endpoint_overridden": {
+                    "type": "boolean",
+                    "description": "True when this deployment sends every Avalara call to one configured address, so the chosen sandbox or production environment was not contacted."
+                  }
+                },
+                "required": [
+                  "ok",
+                  "endpoint_overridden"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "ok": {
+                    "type": "boolean",
+                    "enum": [
+                      false
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "description": "Why it failed, e.g. not_connected, bad_credentials or unavailable."
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "endpoint_overridden": {
+                    "type": "boolean",
+                    "description": "True when this deployment sends every Avalara call to one configured address, so the chosen sandbox or production environment was not contacted."
+                  }
+                },
+                "required": [
+                  "ok",
+                  "reason",
+                  "message",
+                  "endpoint_overridden"
+                ]
+              }
+            ]
+          },
+          "meta": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AvalaraTaxCodesEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "description"
+              ]
+            }
+          },
+          "meta": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ClientTaxProviderEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "client_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "tax_provider_override": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "null inherits the tenant default; \"none\" is an explicit \"no provider\"."
+              },
+              "effective": {
+                "type": "object",
+                "properties": {
+                  "provider_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "client_override",
+                      "tenant_default",
+                      "none"
+                    ]
+                  }
+                },
+                "required": [
+                  "provider_id",
+                  "source"
+                ]
+              }
+            },
+            "required": [
+              "client_id",
+              "tax_provider_override",
+              "effective"
+            ]
+          },
+          "meta": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "TaxAddressCheckEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "address": {
+                "type": "object",
+                "properties": {
+                  "line1": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "line2": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "line3": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "city": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "region": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "postalCode": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "countryCode": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "line1",
+                  "line2",
+                  "line3",
+                  "city",
+                  "region",
+                  "postalCode",
+                  "countryCode"
+                ],
+                "description": "The stored address that was checked. It is not changed."
+              },
+              "suggestions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "line1": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "line2": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "line3": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "city": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "region": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "postalCode": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "countryCode": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "line1",
+                    "line2",
+                    "line3",
+                    "city",
+                    "region",
+                    "postalCode",
+                    "countryCode"
+                  ]
+                }
+              },
+              "messages": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "severity": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "summary": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "details": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "severity",
+                    "summary",
+                    "details"
+                  ]
+                },
+                "description": "Why an address could not be resolved. The request still succeeds."
+              },
+              "endpoint_overridden": {
+                "type": "boolean",
+                "description": "True when this deployment sends every Avalara call to one configured address, so the chosen sandbox or production environment was not contacted."
+              }
+            },
+            "required": [
+              "address",
+              "suggestions",
+              "messages",
+              "endpoint_overridden"
+            ]
+          },
+          "meta": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ServiceProviderTaxCodeEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "service_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "provider_tax_code": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "service_id",
+              "provider_tax_code"
+            ]
+          },
+          "meta": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ClientTaxProviderParams": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Client UUID."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "ClientLocationTaxAddressParams": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Client UUID."
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Location UUID of that client."
+          }
+        },
+        "required": [
+          "id",
+          "locationId"
+        ]
+      },
+      "ServiceProviderTaxCodeParams": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Service UUID."
+          }
+        },
+        "required": [
+          "id"
         ]
       },
       "ProductIdParams": {
@@ -104028,6 +104557,737 @@
           },
           "409": {
             "description": "Deletion is blocked by dependencies listed in error.details.dependencies.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/financial/tax/provider-settings": {
+      "get": {
+        "summary": "Get tax provider settings",
+        "description": "The tenant default provider, default provider tax code and Avalara connection state. Requires billing:read and the tax-provider-engine feature; answers 404 while the feature is off.",
+        "tags": [
+          "Financial"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-header-required": true,
+          "x-rbac-resource": "billing",
+          "x-rbac-action": "read",
+          "x-chat-callable": true,
+          "x-chat-display-name": "Get tax provider settings",
+          "x-chat-rbac-resource": "billing",
+          "x-chat-approval-required": false
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxProviderSettingsEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The feature is off, or the record was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Avalara is not connected or available, or refused the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Avalara or the credential store could not be reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Update tax provider settings",
+        "description": "Changes only the settings sent. Requires billing:update and the tax-provider-engine feature; answers 404 while the feature is off.",
+        "tags": [
+          "Financial"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-header-required": true,
+          "x-rbac-resource": "billing",
+          "x-rbac-action": "update",
+          "x-chat-callable": true,
+          "x-chat-display-name": "Update tax provider settings",
+          "x-chat-rbac-resource": "billing",
+          "x-chat-approval-required": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "default_tax_provider": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 64
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Provider for new invoices unless a client says otherwise, e.g. \"avalara\". null or \"none\" means no provider. Choosing a provider requires it to be connected."
+                  },
+                  "default_provider_tax_code": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 64
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Provider tax code for services without one of their own. null or blank clears it."
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxProviderSettingsEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The feature is off, or the record was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Avalara is not connected or available, or refused the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Avalara or the credential store could not be reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clients/{id}/tax-provider": {
+      "get": {
+        "summary": "Get client tax provider",
+        "description": "The client's own choice, and the provider that follows from the provider settings (effective). It does not take the invoice's tax source into account. An external tax source takes precedence on new invoices: for a client with external tax this can report avalara while a new invoice with that tax source gets no provider. Requires billing:read and the tax-provider-engine feature; answers 404 while the feature is off.",
+        "tags": [
+          "Clients"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-header-required": true,
+          "x-rbac-resource": "billing",
+          "x-rbac-action": "read",
+          "x-chat-callable": true,
+          "x-chat-display-name": "Get client tax provider",
+          "x-chat-rbac-resource": "billing",
+          "x-chat-approval-required": false
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Client UUID."
+            },
+            "required": true,
+            "description": "Client UUID.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientTaxProviderEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The feature is off, or the record was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Avalara is not connected or available, or refused the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Avalara or the credential store could not be reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Set client tax provider",
+        "description": "Sets the client's override on its default billing profile. A client with no tax settings yet gets its default tax first; if the default tax rate cannot be used, answers 422 and saves nothing. Requires billing:update and the tax-provider-engine feature; answers 404 while the feature is off.",
+        "tags": [
+          "Clients"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-header-required": true,
+          "x-rbac-resource": "billing",
+          "x-rbac-action": "update",
+          "x-chat-callable": true,
+          "x-chat-display-name": "Set client tax provider",
+          "x-chat-rbac-resource": "billing",
+          "x-chat-approval-required": true
+        },
+        "x-alga-products": [
+          "psa",
+          "algadesk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Client UUID."
+            },
+            "required": true,
+            "description": "Client UUID.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tax_provider_override": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 64
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "null inherits the tenant default; \"none\" means explicitly no provider; otherwise a provider id such as \"avalara\"."
+                  }
+                },
+                "required": [
+                  "tax_provider_override"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientTaxProviderEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The feature is off, or the record was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Avalara is not connected or available, or refused the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Avalara or the credential store could not be reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/services/{id}/provider-tax-code": {
+      "get": {
+        "summary": "Get service provider tax code",
+        "description": "The tax provider's code for this service. Requires service:read and the tax-provider-engine feature; answers 404 while the feature is off.",
+        "tags": [
+          "Services",
+          "Service Catalog"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-header-required": true,
+          "x-rbac-resource": "service",
+          "x-rbac-action": "read",
+          "x-chat-callable": true,
+          "x-chat-display-name": "Get service provider tax code",
+          "x-chat-rbac-resource": "service",
+          "x-chat-approval-required": false
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Service UUID."
+            },
+            "required": true,
+            "description": "Service UUID.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceProviderTaxCodeEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The feature is off, or the record was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Avalara is not connected or available, or refused the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Avalara or the credential store could not be reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Set service provider tax code",
+        "description": "Sets or clears the tax provider's code for this service. Requires service:update and the tax-provider-engine feature; answers 404 while the feature is off.",
+        "tags": [
+          "Services",
+          "Service Catalog"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-header-required": true,
+          "x-rbac-resource": "service",
+          "x-rbac-action": "update",
+          "x-chat-callable": true,
+          "x-chat-display-name": "Set service provider tax code",
+          "x-chat-rbac-resource": "service",
+          "x-chat-approval-required": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Service UUID."
+            },
+            "required": true,
+            "description": "Service UUID.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "provider_tax_code": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 64
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The provider's tax code for this service. null or blank uses the tenant default code."
+                  }
+                },
+                "required": [
+                  "provider_tax_code"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceProviderTaxCodeEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The feature is off, or the record was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Avalara is not connected or available, or refused the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Avalara or the credential store could not be reached.",
             "content": {
               "application/json": {
                 "schema": {

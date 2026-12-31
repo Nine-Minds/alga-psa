@@ -43996,6 +43996,495 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     ]
   },
   {
+    "id": "get-_api_v1_financial_tax_providersettings",
+    "method": "get",
+    "path": "/api/v1/financial/tax/provider-settings",
+    "displayName": "Get tax provider settings",
+    "summary": "Get tax provider settings",
+    "description": "The tenant default provider, default provider tax code and Avalara connection state. Requires billing:read and the tax-provider-engine feature; answers 404 while the feature is off.",
+    "tags": [
+      "Financial"
+    ],
+    "approvalRequired": false,
+    "parameters": [],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "default_tax_provider": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "default_provider_tax_code": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "avalara": {
+              "type": "object",
+              "properties": {
+                "available": {
+                  "type": "boolean",
+                  "description": "False in the Community Edition."
+                },
+                "connected": {
+                  "type": "boolean",
+                  "description": "Credentials are stored. They are never returned."
+                },
+                "endpoint_overridden": {
+                  "type": "boolean",
+                  "description": "True when this deployment sends every Avalara call to one configured address, so the chosen sandbox or production environment was not contacted."
+                }
+              },
+              "required": [
+                "available",
+                "connected",
+                "endpoint_overridden"
+              ]
+            }
+          },
+          "required": [
+            "default_tax_provider",
+            "default_provider_tax_code",
+            "avalara"
+          ]
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "put-_api_v1_financial_tax_providersettings",
+    "method": "put",
+    "path": "/api/v1/financial/tax/provider-settings",
+    "displayName": "Update tax provider settings",
+    "summary": "Update tax provider settings",
+    "description": "Changes only the settings sent. Requires billing:update and the tax-provider-engine feature; answers 404 while the feature is off.",
+    "tags": [
+      "Financial"
+    ],
+    "rbacResource": "billing",
+    "approvalRequired": true,
+    "parameters": [],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "default_tax_provider": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 64
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Provider for new invoices unless a client says otherwise, e.g. \"avalara\". null or \"none\" means no provider. Choosing a provider requires it to be connected."
+        },
+        "default_provider_tax_code": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 64
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Provider tax code for services without one of their own. null or blank clears it."
+        }
+      },
+      "additionalProperties": false
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "default_tax_provider": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "default_provider_tax_code": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "avalara": {
+              "type": "object",
+              "properties": {
+                "available": {
+                  "type": "boolean",
+                  "description": "False in the Community Edition."
+                },
+                "connected": {
+                  "type": "boolean",
+                  "description": "Credentials are stored. They are never returned."
+                },
+                "endpoint_overridden": {
+                  "type": "boolean",
+                  "description": "True when this deployment sends every Avalara call to one configured address, so the chosen sandbox or production environment was not contacted."
+                }
+              },
+              "required": [
+                "available",
+                "connected",
+                "endpoint_overridden"
+              ]
+            }
+          },
+          "required": [
+            "default_tax_provider",
+            "default_provider_tax_code",
+            "avalara"
+          ]
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "get-_api_v1_clients_id_taxprovider",
+    "method": "get",
+    "path": "/api/v1/clients/{id}/tax-provider",
+    "displayName": "Get client tax provider",
+    "summary": "Get client tax provider",
+    "description": "The client's own choice, and the provider that follows from the provider settings (effective). It does not take the invoice's tax source into account. An external tax source takes precedence on new invoices: for a client with external tax this can report avalara while a new invoice with that tax source gets no provider. Requires billing:read and the tax-provider-engine feature; answers 404 while the feature is off.",
+    "tags": [
+      "Clients"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Client UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Client UUID."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "client_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "tax_provider_override": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "null inherits the tenant default; \"none\" is an explicit \"no provider\"."
+            },
+            "effective": {
+              "type": "object",
+              "properties": {
+                "provider_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "client_override",
+                    "tenant_default",
+                    "none"
+                  ]
+                }
+              },
+              "required": [
+                "provider_id",
+                "source"
+              ]
+            }
+          },
+          "required": [
+            "client_id",
+            "tax_provider_override",
+            "effective"
+          ]
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "put-_api_v1_clients_id_taxprovider",
+    "method": "put",
+    "path": "/api/v1/clients/{id}/tax-provider",
+    "displayName": "Set client tax provider",
+    "summary": "Set client tax provider",
+    "description": "Sets the client's override on its default billing profile. A client with no tax settings yet gets its default tax first; if the default tax rate cannot be used, answers 422 and saves nothing. Requires billing:update and the tax-provider-engine feature; answers 404 while the feature is off.",
+    "tags": [
+      "Clients"
+    ],
+    "rbacResource": "billing",
+    "approvalRequired": true,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Client UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Client UUID."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "tax_provider_override": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 64
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "null inherits the tenant default; \"none\" means explicitly no provider; otherwise a provider id such as \"avalara\"."
+        }
+      },
+      "required": [
+        "tax_provider_override"
+      ],
+      "additionalProperties": false
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "client_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "tax_provider_override": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "null inherits the tenant default; \"none\" is an explicit \"no provider\"."
+            },
+            "effective": {
+              "type": "object",
+              "properties": {
+                "provider_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "client_override",
+                    "tenant_default",
+                    "none"
+                  ]
+                }
+              },
+              "required": [
+                "provider_id",
+                "source"
+              ]
+            }
+          },
+          "required": [
+            "client_id",
+            "tax_provider_override",
+            "effective"
+          ]
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "get-_api_v1_services_id_providertaxcode",
+    "method": "get",
+    "path": "/api/v1/services/{id}/provider-tax-code",
+    "displayName": "Get service provider tax code",
+    "summary": "Get service provider tax code",
+    "description": "The tax provider's code for this service. Requires service:read and the tax-provider-engine feature; answers 404 while the feature is off.",
+    "tags": [
+      "Services",
+      "Service Catalog"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Service UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service UUID."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "service_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "provider_tax_code": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "service_id",
+            "provider_tax_code"
+          ]
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "put-_api_v1_services_id_providertaxcode",
+    "method": "put",
+    "path": "/api/v1/services/{id}/provider-tax-code",
+    "displayName": "Set service provider tax code",
+    "summary": "Set service provider tax code",
+    "description": "Sets or clears the tax provider's code for this service. Requires service:update and the tax-provider-engine feature; answers 404 while the feature is off.",
+    "tags": [
+      "Services",
+      "Service Catalog"
+    ],
+    "rbacResource": "service",
+    "approvalRequired": true,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Service UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service UUID."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "provider_tax_code": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 64
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The provider's tax code for this service. null or blank uses the tenant default code."
+        }
+      },
+      "required": [
+        "provider_tax_code"
+      ],
+      "additionalProperties": false
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "service_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "provider_tax_code": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "service_id",
+            "provider_tax_code"
+          ]
+        },
+        "meta": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
     "id": "get-_api_v1_products",
     "method": "get",
     "path": "/api/v1/products",
