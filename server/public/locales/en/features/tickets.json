@@ -772,13 +772,6 @@
       "selectAllMatching_few": "Select all {{count}} tickets matching your filters",
       "selectAllMatching_many": "Select all {{count}} tickets matching your filters"
     },
-    "spacing": {
-      "compact": "Compact",
-      "spacious": "Spacious",
-      "decrease": "Decrease ticket list spacing",
-      "increase": "Increase ticket list spacing",
-      "reset": "Reset ticket list spacing"
-    },
     "print": {
       "action": "Print",
       "selectedAction_one": "Print selected ({{count}})",
@@ -840,16 +833,9 @@
       "sla": "SLA"
     },
     "viewMenu": {
-      "label": "View",
-      "columns": "Columns",
-      "density": "Density",
-      "saveBoardDefault": "Save as this board's default view",
-      "saveTenantDefault": "Save as the default view for everyone",
-      "resetToTenant": "Reset to tenant default",
-      "unsavedChanges": "This view differs from the saved default",
       "saved": "Default view saved",
       "saveFailed": "Failed to save the default view",
-      "reset": "Reset to tenant default",
+      "reset": "This board now uses the default for everyone",
       "resetFailed": "Failed to reset the view"
     },
     "allMatchingSelected_few": "All {{count}} tickets matching your filters are selected.",

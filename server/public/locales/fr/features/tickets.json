@@ -772,13 +772,6 @@
       "selectAllMatching_few": "Sélectionnez tous les {{count}} tickets correspondant à vos filtres",
       "selectAllMatching_many": "Sélectionnez tous les {{count}} tickets correspondant à vos filtres"
     },
-    "spacing": {
-      "compact": "Compacte",
-      "spacious": "Spacieux",
-      "decrease": "Réduire l’espacement des listes de tickets",
-      "increase": "Augmenter l'espacement des listes de tickets",
-      "reset": "Réinitialiser l'espacement de la liste de tickets"
-    },
     "print": {
       "action": "Imprimer",
       "selectedAction_one": "Imprimer la sélection ({{count}})",
@@ -840,16 +833,9 @@
       "sla": "SLA"
     },
     "viewMenu": {
-      "label": "Affichage",
-      "columns": "Colonnes",
-      "density": "Densité",
-      "saveBoardDefault": "Enregistrer comme vue par défaut de ce tableau",
-      "saveTenantDefault": "Enregistrer comme vue par défaut pour tout le monde",
-      "resetToTenant": "Réinitialiser à la valeur par défaut du locataire",
-      "unsavedChanges": "Cette vue diffère de la valeur par défaut enregistrée",
       "saved": "Vue par défaut enregistrée",
       "saveFailed": "Échec de l'enregistrement de la vue par défaut",
-      "reset": "Réinitialiser à la valeur par défaut du locataire",
+      "reset": "Ce tableau utilise désormais la vue par défaut pour tout le monde",
       "resetFailed": "Échec de la réinitialisation de la vue"
     },
     "allMatchingSelected_few": "Tous les {{count}} tickets correspondant à vos filtres sont sélectionnés.",

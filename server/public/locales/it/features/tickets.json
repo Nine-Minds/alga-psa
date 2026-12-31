@@ -772,13 +772,6 @@
       "selectAllMatching_few": "Seleziona tutti i {{count}} ticket corrispondenti ai filtri",
       "selectAllMatching_many": "Seleziona tutti i {{count}} ticket corrispondenti ai filtri"
     },
-    "spacing": {
-      "compact": "Compatto",
-      "spacious": "Ampio",
-      "decrease": "Riduci spaziatura elenco ticket",
-      "increase": "Aumenta spaziatura elenco ticket",
-      "reset": "Reimposta spaziatura elenco ticket"
-    },
     "print": {
       "action": "Stampa",
       "selectedAction_one": "Stampa selezionato ({{count}})",
@@ -840,16 +833,9 @@
       "sla": "SLA"
     },
     "viewMenu": {
-      "label": "Visualizzazione",
-      "columns": "Colonne",
-      "density": "Densità",
-      "saveBoardDefault": "Salva come visualizzazione predefinita di questa bacheca",
-      "saveTenantDefault": "Salva come visualizzazione predefinita per tutti",
-      "resetToTenant": "Reimposta al valore predefinito del tenant",
-      "unsavedChanges": "Questa visualizzazione differisce dal valore predefinito salvato",
       "saved": "Visualizzazione predefinita salvata",
       "saveFailed": "Impossibile salvare la visualizzazione predefinita",
-      "reset": "Reimposta al valore predefinito del tenant",
+      "reset": "Questa bacheca ora usa la vista predefinita per tutti",
       "resetFailed": "Impossibile reimpostare la visualizzazione"
     },
     "allMatchingSelected_few": "Tutti i {{count}} ticket corrispondenti ai filtri sono selezionati.",

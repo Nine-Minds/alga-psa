@@ -223,3 +223,30 @@ export async function persistAdjustmentAccounting(
   if (!operation) throw new Error('Could not persist the confirmed AlgaPay accounting effect');
   return { status: operation.target_realm ? 'queued' : 'blocked', operationId: operation.op_id };
 }
+
+let deliveryModule: Promise<typeof import('./adjustmentDelivery')> | undefined;
+
+function loadDeliveryModule() {
+  deliveryModule ??= import('./adjustmentDelivery').catch(error => {
+    deliveryModule = undefined;
+    throw error;
+  });
+  return deliveryModule;
+}
+
+export async function planAdjustmentDelivery(
+  scope: import('@alga-psa/billing/services/accountingSync/accountingSync.types').AdjustmentSyncScope,
+  schedule = true,
+  includeCashNoteRefund = false,
+) {
+  const { planDelivery } = await loadDeliveryModule();
+  return planDelivery(scope, readAdjustmentAccountingConnections, schedule, includeCashNoteRefund);
+}
+
+export async function filterConfirmedAdjustmentEchoes(
+  scope: import('@alga-psa/billing/services/accountingSync/accountingSync.types').AdjustmentSyncScope,
+  changes: import('@alga-psa/types').AccountingExternalChange[],
+) {
+  const { filterEchoes } = await loadDeliveryModule();
+  return filterEchoes(scope, changes, readAdjustmentAccountingConnections);
+}

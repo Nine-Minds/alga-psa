@@ -772,13 +772,6 @@
       "selectAllMatching_few": "Selecteer alle {{count}} tickets die aan uw filters voldoen",
       "selectAllMatching_many": "Selecteer alle {{count}} tickets die aan uw filters voldoen"
     },
-    "spacing": {
-      "compact": "Compact",
-      "spacious": "Ruim",
-      "decrease": "Afstand ticketlijst verkleinen",
-      "increase": "Afstand ticketlijst vergroten",
-      "reset": "Afstand ticketlijst herstellen"
-    },
     "print": {
       "action": "Afdrukken",
       "selectedAction_one": "Geselecteerde afdrukken ({{count}})",
@@ -840,16 +833,9 @@
       "sla": "SLA"
     },
     "viewMenu": {
-      "label": "Weergave",
-      "columns": "Kolommen",
-      "density": "Dichtheid",
-      "saveBoardDefault": "Opslaan als standaardweergave van dit bord",
-      "saveTenantDefault": "Opslaan als standaardweergave voor iedereen",
-      "resetToTenant": "Terugzetten naar de tenantstandaard",
-      "unsavedChanges": "Deze weergave wijkt af van de opgeslagen standaard",
       "saved": "Standaardweergave opgeslagen",
       "saveFailed": "Opslaan van de standaardweergave is mislukt",
-      "reset": "Terugzetten naar de tenantstandaard",
+      "reset": "Dit bord gebruikt nu de standaard voor iedereen",
       "resetFailed": "Terugzetten van de weergave is mislukt"
     },
     "allMatchingSelected_few": "Alle {{count}} tickets die aan uw filters voldoen zijn geselecteerd.",
