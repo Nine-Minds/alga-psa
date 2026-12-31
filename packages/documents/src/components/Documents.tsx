@@ -1935,7 +1935,7 @@ const Documents = ({
                         {renderDocumentCards()}
                       </div>
                     ) : (
-                      <div className="text-center py-empty text-gray-500 bg-gray-50 rounded-md">
+                      <div className="text-center p-empty text-gray-500 bg-gray-50 rounded-md">
                         {tDoc('empty.folder', 'No documents found in this folder')}
                       </div>
                     )
@@ -2157,7 +2157,7 @@ const Documents = ({
                 {renderDocumentCards()}
               </div>
             ) : (
-              <div className="text-center py-empty text-gray-500 bg-gray-50 rounded-md">
+              <div className="text-center p-empty text-gray-500 bg-gray-50 rounded-md">
                 {tDoc('empty.default', 'No documents found')}
               </div>
             )}

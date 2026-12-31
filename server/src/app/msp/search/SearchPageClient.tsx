@@ -332,7 +332,7 @@ export default function SearchPageClient({
             ))}
           </section>
         ) : showEmptyState ? (
-          <section className="rounded-md border border-dashed border-gray-300 bg-white px-tile-x py-empty text-center">
+          <section className="rounded-md border border-dashed border-gray-300 bg-white p-empty text-center">
             <h2 className="text-base font-semibold text-gray-900">
               {t('search.noResults', {
                 query: initialQuery,

@@ -1421,11 +1421,11 @@
     "ui-raw-button": 4
   },
   "packages/billing/src/components/invoice-designer/inspector/widgets/TableEditorWidget.tsx": {
-    "ui-page-spacing": 34,
+    "ui-page-spacing": 33,
     "ui-raw-button": 5
   },
   "packages/billing/src/components/invoice-designer/inspector/widgets/TotalsRowsEditorWidget.tsx": {
-    "ui-page-spacing": 8,
+    "ui-page-spacing": 7,
     "ui-raw-button": 3
   },
   "packages/billing/src/components/invoice-designer/inspector/widgets/ValueLabelsEditor.tsx": {
@@ -2856,8 +2856,7 @@
     "ui-page-spacing": 2
   },
   "packages/scheduling/src/components/schedule/EntryPopup.tsx": {
-    "ui-overlay-spacing": 1,
-    "ui-page-spacing": 7
+    "ui-page-spacing": 5
   },
   "packages/scheduling/src/components/schedule/MonthScheduleChip.tsx": {
     "ui-page-spacing": 1
@@ -2950,9 +2949,6 @@
   },
   "packages/scheduling/src/components/time-management/time-entry/time-sheet/ContractInfoBanner.tsx": {
     "ui-page-spacing": 1
-  },
-  "packages/scheduling/src/components/time-management/time-entry/time-sheet/SelectedWorkItem.tsx": {
-    "ui-page-spacing": 2
   },
   "packages/scheduling/src/components/time-management/time-entry/time-sheet/SuggestedEntriesSection.tsx": {
     "ui-page-spacing": 3

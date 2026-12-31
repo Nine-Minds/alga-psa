@@ -319,7 +319,7 @@ const MspContactTickets: React.FC<ContactTicketsProps> = ({
               ))}
             </div>
           ) : tickets.length === 0 ? (
-            <div className="text-center py-empty bg-gray-50 rounded-lg">
+            <div className="text-center p-empty bg-gray-50 rounded-lg">
               <p className="text-gray-600 mb-block">{t('contactTabs.tickets.empty', { defaultValue: 'No tickets found for this contact' })}</p>
             </div>
           ) : (

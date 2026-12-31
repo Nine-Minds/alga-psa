@@ -755,7 +755,7 @@ export default function ClientTaskListView({
 
               {/* Empty state for phase */}
               {showTasks && isPhaseExpanded && totalTasks === 0 && (
-                <div className="py-empty text-center text-sm text-gray-400 bg-gray-50">
+                <div className="p-empty text-center text-sm text-gray-400 bg-gray-50">
                   {t('tasks.noTasks', 'No tasks to display')}
                 </div>
               )}

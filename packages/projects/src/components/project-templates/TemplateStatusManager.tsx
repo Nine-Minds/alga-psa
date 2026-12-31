@@ -412,7 +412,7 @@ export function TemplateStatusManager({
                 );
               }}
               emptyState={(
-                <div className="text-center py-empty bg-gray-50 dark:bg-[rgb(var(--color-border-50))] rounded-lg border-2 border-dashed">
+                <div className="text-center p-empty bg-gray-50 dark:bg-[rgb(var(--color-border-50))] rounded-lg border-2 border-dashed">
                   <Circle className="w-10 h-10 mx-auto text-gray-400 mb-head" />
                   <p className="text-gray-600 dark:text-gray-400">{t('templates.statuses.empty')}</p>
                   <p className="text-sm text-gray-500">{t('templates.statuses.empty_hint')}</p>

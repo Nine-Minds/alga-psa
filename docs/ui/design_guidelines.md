@@ -231,12 +231,16 @@ draw it from `packages/ui/src/components/overlayFrame.ts`. A screen inside adds 
   drawer's title bar, and is a plain heading row anywhere else.
 - Buttons go in the `footer` prop, or in a `DialogFooter` or `DrawerFooter` when they must stand inside
   the `<form>` or a step. All of them draw the same pinned row, so none needs a wrapper or a margin, and
-  none goes inside another. The row is the last thing in the content.
+  none goes inside another. The row is the last thing in the content. A form that opens in both, such as a
+  schedule entry, takes `DialogFooter` in the dialog and `DrawerFooter` in the drawer: outside a drawer
+  `DrawerFooter` is a plain row.
 - `DialogFooter` and `DrawerFooter` stand flush on the edge of the scroll area. A panel with a scroll
   area of its own, such as the client views, gives it the same `px-dialog-x pb-dialog-y`.
 - Field to field is `field`, a label to its field `label`, a field to its help `help`, one group of
   fields to the next `block`.
 - A plain dialog is 768 px wide, one with two columns of fields 1,024 px (`max-w-3xl`, `max-w-5xl`).
+- In a window narrower than 640 px a drawer is as wide as the window, as a dialog is, whatever `width` it
+  asks for. Two fields side by side stand under each other there when their values would be cut off.
 - A **wizard** is a dialog with one row on top: `WizardProgress`, one `block` above the step. It has no
   measures of its own.
 - A panel in a drawer that can open another shows `BackNav` in the title bar. The drawer adds it. The panel
@@ -250,6 +254,9 @@ draw it from `packages/ui/src/components/overlayFrame.ts`. A screen inside adds 
     beside it must stay in view and clickable. It takes the drawer's padding.
 - A button that is the content, not the end of a form, stays in the content: "Copy" under a key that is
   shown once, the pages of a list of articles.
+
+**An "empty" message** with a ground or a border of its own has `p-empty`: 24 px on all four sides. One
+that stands straight in a card, a dialog or a drawer has `py-empty`, because the sides come from there.
 
 **Tiles in a row** start on one line, and so do their titles. Give the row `items-stretch` (the default
 of a grid), the same padding on every tile, and no margin on a single tile. An icon or a button in one

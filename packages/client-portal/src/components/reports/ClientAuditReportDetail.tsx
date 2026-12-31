@@ -235,7 +235,7 @@ export function ClientAuditReportDetail({
     return (
       <div
         id={`${id}-unavailable`}
-        className="rounded-md border border-[rgb(var(--color-border-200))] py-empty text-center"
+        className="rounded-md border border-[rgb(var(--color-border-200))] p-empty text-center"
       >
         <p className="text-sm text-[rgb(var(--color-text-600))]">
           {t('reports.audits.unavailable', { defaultValue: 'This site audit is no longer available.' })}

@@ -1914,7 +1914,7 @@ function InboundWebhooksListView() {
                       pageSize={inboundDeliveryPage.limit}
                     />
                   ) : (
-                    <div className="rounded-lg border border-dashed border-gray-300 px-tile-x py-empty text-center text-sm text-gray-500">
+                    <div className="rounded-lg border border-dashed border-gray-300 p-empty text-center text-sm text-gray-500">
                       {t('security.webhooks.inbound.deliveryLog.empty')}
                     </div>
                   )}

@@ -114,7 +114,7 @@ export function WorkQueue({
       {empty ? (
         <div
           id="opportunities-queue-clear"
-          className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-[rgb(var(--color-border-300))] px-tile-x py-empty text-center"
+          className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-[rgb(var(--color-border-300))] p-empty text-center"
         >
           <CheckCircle2 className="h-6 w-6 text-[rgb(var(--badge-success-text))]" aria-hidden />
           <p className="text-sm font-medium text-[rgb(var(--color-text-700))]">

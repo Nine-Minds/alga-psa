@@ -556,7 +556,7 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
             <div className="h-16 bg-gray-100 rounded-lg"></div>
           </div>
         ) : documents.length === 0 ? (
-          <div className="text-center py-empty bg-gray-50 rounded-lg border border-dashed border-gray-200">
+          <div className="text-center p-empty bg-gray-50 rounded-lg border border-dashed border-gray-200">
             <Paperclip className="w-8 h-8 text-gray-300 mx-auto mb-head" />
             <p className="text-sm text-gray-500">
               {t('noDocuments', 'No documents attached')}

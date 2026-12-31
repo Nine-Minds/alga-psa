@@ -1145,7 +1145,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
               <h3 className="text-lg font-semibold mb-title">{t('availabilitySettings.userHours.configuredUsers.title', { defaultValue: 'Configured users' })}</h3>
               <p className="text-sm text-gray-600 mb-block">{t('availabilitySettings.userHours.configuredUsers.description', { defaultValue: 'Technicians with saved booking availability in the current filter' })}</p>
               {configuredUsersData.length === 0 ? (
-                <div className="text-center text-gray-500 py-empty border rounded-lg">
+                <div className="text-center text-gray-500 p-empty border rounded-lg">
                   {t('availabilitySettings.userHours.configuredUsers.empty', { defaultValue: 'No technicians in this filter have saved booking availability yet' })}
                 </div>
               ) : (
@@ -1266,7 +1266,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
               <h3 className="text-lg font-semibold mb-title">{t('availabilitySettings.serviceRules.configuredServices.title', { defaultValue: 'Configured services' })}</h3>
               <p className="text-sm text-gray-600 mb-block">{t('availabilitySettings.serviceRules.configuredServices.description', { defaultValue: 'Services with appointment rules configured' })}</p>
               {configuredServicesData.length === 0 ? (
-                <div className="text-center text-gray-500 py-empty border rounded-lg">
+                <div className="text-center text-gray-500 p-empty border rounded-lg">
                   {t('availabilitySettings.serviceRules.configuredServices.empty', { defaultValue: 'No services configured yet' })}
                 </div>
               ) : (

@@ -655,7 +655,7 @@ export const ContractOverview: React.FC<ContractOverviewProps> = ({
             </div>
           </div>
         ) : (
-          <div className="text-center py-empty bg-muted rounded-lg border border-dashed border-[rgb(var(--color-border-300))]">
+          <div className="text-center p-empty bg-muted rounded-lg border border-dashed border-[rgb(var(--color-border-300))]">
             <Layers3 className="h-8 w-8 text-muted-foreground mx-auto mb-head" />
             <p className="text-muted-foreground font-medium">
               {t('contractOverview.lines.noContractLinesYet', { defaultValue: 'No contract lines yet' })}

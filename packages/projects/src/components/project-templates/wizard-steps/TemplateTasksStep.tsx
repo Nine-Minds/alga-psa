@@ -219,7 +219,7 @@ export function TemplateTasksStep({
 
   if (data.phases.length === 0) {
     return (
-      <div className="text-center py-empty bg-gray-50 rounded-lg">
+      <div className="text-center p-empty bg-gray-50 rounded-lg">
         <ListTodo className="w-16 h-16 mx-auto text-gray-400 mb-head" />
         <p className="text-lg text-gray-600 mb-head">{t('templates.wizard.tasks.empty', 'No phases available')}</p>
         <p className="text-sm text-gray-500">
@@ -254,7 +254,7 @@ export function TemplateTasksStep({
       {/* Tasks List */}
       <div className="space-y-field">
         {phaseTasks.length === 0 ? (
-          <div className="text-center py-empty bg-gray-50 rounded-lg border-2 border-dashed border-gray-300">
+          <div className="text-center p-empty bg-gray-50 rounded-lg border-2 border-dashed border-gray-300">
             <CheckSquare className="w-12 h-12 mx-auto text-gray-400 mb-head" />
             <p className="text-gray-600 mb-block">
               {t('templates.wizard.tasks.noTasksInPhase', 'No tasks in {{phaseName}}', {

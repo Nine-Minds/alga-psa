@@ -144,7 +144,7 @@ export function TemplatePhasesStep({
 
       <div className="space-y-field">
         {data.phases.length === 0 ? (
-          <div className="text-center py-empty bg-gray-50 rounded-lg border-2 border-dashed border-gray-300">
+          <div className="text-center p-empty bg-gray-50 rounded-lg border-2 border-dashed border-gray-300">
             <Layers className="w-12 h-12 mx-auto text-gray-400 mb-head" />
             <p className="text-gray-600 mb-block">
               {t('templates.wizard.phases.empty', 'No phases added yet')}

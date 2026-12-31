@@ -2371,7 +2371,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                               )}
                             </div>
                             {services.filter(s => s.configuration.configuration_type !== 'Bucket').length === 0 ? (
-                              <div className="text-center py-empty text-muted-foreground bg-muted rounded-lg border border-[rgb(var(--color-border-200))]">
+                              <div className="text-center p-empty text-muted-foreground bg-muted rounded-lg border border-[rgb(var(--color-border-200))]">
                                 <p className="text-sm">
                                   {t('contractLines.services.empty', {
                                     defaultValue: 'No services configured for this contract line.',

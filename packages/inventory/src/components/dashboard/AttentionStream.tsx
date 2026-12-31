@@ -461,7 +461,7 @@ export function AttentionStream({ items, urgentCount }: AttentionStreamProps) {
         </div>
 
         {filtered.length === 0 ? (
-          <div id="inventory-dashboard-attention-empty" className="border-t border-[rgb(var(--color-border-100))] py-empty text-center text-sm text-[rgb(var(--color-text-400))]">
+          <div id="inventory-dashboard-attention-empty" className="border-t border-[rgb(var(--color-border-100))] p-empty text-center text-sm text-[rgb(var(--color-text-400))]">
             {t('dashboard.attention.allClear', 'All clear — nothing needs attention right now.')}
           </div>
         ) : (

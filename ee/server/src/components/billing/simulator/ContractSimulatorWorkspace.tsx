@@ -646,7 +646,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
 
   if (unavailable) {
     return (
-      <div className="rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] py-empty text-center">
+      <div className="rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-empty text-center">
         <p className="text-lg font-medium text-[rgb(var(--color-text-900))]">
           {t("contractSimulator.unavailable.title", {
             defaultValue: "Pro feature",
@@ -982,7 +982,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
               )}
             </>
           ) : (
-            <div className="rounded-xl border border-dashed border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] py-empty text-center text-sm text-[rgb(var(--color-text-500))]">
+            <div className="rounded-xl border border-dashed border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-empty text-center text-sm text-[rgb(var(--color-text-500))]">
               {t("contractSimulator.timeline.empty", {
                 defaultValue:
                   "Simulate to see upcoming billing periods and inspect each charge.",
