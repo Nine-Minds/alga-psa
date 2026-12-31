@@ -37,7 +37,7 @@ import { Form } from '@alga-psa/ui/components/Form';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import { FormRow } from '@alga-psa/ui/components/FormSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { useLiveFormErrors } from '@alga-psa/ui/lib/useLiveFormErrors';
+import { useLiveFormErrors } from './useLiveFormErrors';
 
 import { ITaxHoliday } from '@alga-psa/types';
 import { ColumnDefinition } from '@alga-psa/types';

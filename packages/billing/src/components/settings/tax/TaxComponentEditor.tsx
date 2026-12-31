@@ -39,7 +39,7 @@ import { Form } from '@alga-psa/ui/components/Form';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import { FormRow } from '@alga-psa/ui/components/FormSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { useLiveFormErrors } from '@alga-psa/ui/lib/useLiveFormErrors';
+import { useLiveFormErrors } from './useLiveFormErrors';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 
 import { ITaxComponent } from '@alga-psa/types';
