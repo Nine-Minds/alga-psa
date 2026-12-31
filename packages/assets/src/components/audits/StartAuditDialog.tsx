@@ -67,6 +67,7 @@ export function StartAuditDialog({
   const [locationValue, setLocationValue] = useState<string>(NO_LOCATION_VALUE);
   const [selectedStatuses, setSelectedStatuses] = useState<string[] | null>(null);
   const [notes, setNotes] = useState('');
+  const pending = React.useRef(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [clientFilterState, setClientFilterState] = useState<'all' | 'active' | 'inactive'>('active');
@@ -116,7 +117,8 @@ export function StartAuditDialog({
   };
 
   const submit = async () => {
-    if (!clientId) return;
+    if (!clientId || pending.current) return;
+    pending.current = true;
     setSubmitting(true);
     setError(null);
     // A thrown action (dropped connection, database error, server-action
@@ -140,6 +142,7 @@ export function StartAuditDialog({
     } catch {
       setError(auditGenericErrorText(t));
     } finally {
+      pending.current = false;
       setSubmitting(false);
     }
   };

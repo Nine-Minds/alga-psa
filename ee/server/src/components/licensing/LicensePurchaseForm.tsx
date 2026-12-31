@@ -177,8 +177,12 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
     }
   };
 
+  const purchasePending = React.useRef(false);
+
   // Process the actual license update after confirmation
   const processLicenseUpdate = async () => {
+    if (purchasePending.current || confirmLoading) return;
+    purchasePending.current = true;
     setConfirmLoading(true);
     setError(null);
 
@@ -237,6 +241,8 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
       );
       setConfirmLoading(false);
       setLoading(false);
+    } finally {
+      purchasePending.current = false;
     }
   };
 

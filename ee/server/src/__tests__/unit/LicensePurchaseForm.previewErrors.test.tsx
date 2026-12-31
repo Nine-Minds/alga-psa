@@ -49,6 +49,19 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('LicensePurchaseForm preview failures', () => {
+  it('cannot submit the same license increment twice while confirmation is pending', async () => {
+    mocks.preview.mockResolvedValue({ success: true, data: {
+      currentQuantity: 3, newQuantity: 4, currency: 'usd', amountDue: 500, prorationAmount: 500,
+    } });
+    mocks.addLicenses.mockReturnValueOnce(new Promise(() => {}));
+    await clickPurchase();
+    const confirm = await screen.findByRole<HTMLButtonElement>('button', { name: 'Confirm & pay now' });
+    fireEvent.click(confirm);
+    expect(confirm.disabled).toBe(true);
+    fireEvent.submit(confirm.form!);
+    expect(mocks.addLicenses).toHaveBeenCalledExactlyOnceWith(1);
+  });
+
   it('names a refused Stripe customer, links to support, and stops', async () => {
     mocks.preview.mockResolvedValue({
       success: false,

@@ -122,6 +122,16 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('StartAuditDialog', () => {
+  it('ignores a second submission while the audit is starting', async () => {
+    h.startAssetAudit.mockReturnValueOnce(new Promise(() => {}));
+    renderDialog();
+    await screen.findByText('7 devices expected in this scope');
+    const button = document.getElementById('start-audit-dialog-submit-button') as HTMLButtonElement;
+    fireEvent.click(button);
+    fireEvent.submit(button.form!);
+    expect(h.startAssetAudit).toHaveBeenCalledTimes(1);
+  });
+
   it('starts the run with the previewed scope and hands the id back', async () => {
     renderDialog();
 
