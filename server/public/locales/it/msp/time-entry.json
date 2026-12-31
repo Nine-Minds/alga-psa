@@ -54,7 +54,8 @@
       "noDueDate": "Nessuna data di scadenza",
       "noServiceSelected": "Nessun servizio selezionato",
       "noNotes": "Nessuna nota",
-      "noUserFound": "Nessun utente trovato"
+      "noUserFound": "Nessun utente trovato",
+      "restrictedWork": "Attività con accesso limitato"
     },
     "units": {
       "hoursShort": "h",

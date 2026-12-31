@@ -34,6 +34,7 @@ import { probeTenantAuthorizationScope } from '@alga-psa/authorization/subject/t
 import { whereOwnClientlessScheduleEntry } from '@alga-psa/authorization/scheduleEntryReadAuthorization';
 import type { SubjectUserInput } from '@alga-psa/authorization/subject';
 import { projectReadableRecord, isRecordFieldHidden } from '@alga-psa/authorization/recordProjection';
+import { commercialEntriesOnly } from './timeApprovalScope';
 
 /**
  * Physical mapping the shared read-authorization SQL compiler needs for `time_entries`.
@@ -369,9 +370,9 @@ export interface TimeSheetEntryAuthorizationScope {
 
 /**
  * Authorize a time sheet's `time_entries` AND their referenced work items (tickets, project tasks,
- * interactions, ad-hoc entries) as ONE operation, so denied entries and their work-item rows are
- * dropped together across `fetchWorkItemsForTimeSheet`, `fetchTimeEntriesForTimeSheet`, and
- * `submitTimeSheet` before totals and submission are computed.
+ * interactions, ad-hoc entries) as ONE operation, so a denied entry and its work item's details are
+ * withheld together across `fetchWorkItemsForTimeSheet` and both `fetchTimeEntriesForTimeSheet` readers,
+ * which show it as an anonymous placeholder. This is a read scope only: submitting a sheet covers every entry.
  *
  * Preserves the zero-query fast path on tenants with no published bundle assignments and no
  * built-in resolver subjects.
@@ -524,4 +525,37 @@ export async function resolveTimeSheetEntryAuthorizationScope(
       }
     },
   };
+}
+
+/**
+ * The entries on a sheet that `apply` left out, so readers can show them as placeholders. Selects only
+ * what a placeholder may carry. `visibleEntryIds` are the ids the narrowed query returned; call this only
+ * when the scope is restricted. `commercialOnly` mirrors the reader's own rule, so entries it excludes on
+ * purpose stay absent.
+ */
+export async function fetchHiddenTimeSheetEntryRows(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  options: { timeSheetId: string; visibleEntryIds: string[]; commercialOnly: boolean }
+): Promise<any[]> {
+  const query = tenantDb(knex, tenant).table('time_entries').where('time_entries.time_sheet_id', options.timeSheetId);
+  if (options.commercialOnly) commercialEntriesOnly(query);
+  const rows: any[] = await query
+    .orderBy('time_entries.start_time', 'asc')
+    .select(
+      'time_entries.entry_id',
+      'time_entries.tenant',
+      'time_entries.user_id',
+      'time_entries.time_sheet_id',
+      'time_entries.start_time',
+      'time_entries.end_time',
+      'time_entries.work_date',
+      'time_entries.work_timezone',
+      'time_entries.billable_duration',
+      'time_entries.approval_status',
+      'time_entries.created_at',
+      'time_entries.updated_at'
+    );
+  const visible = new Set(options.visibleEntryIds);
+  return rows.filter((row) => !visible.has(row.entry_id));
 }

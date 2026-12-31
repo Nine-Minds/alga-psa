@@ -54,7 +54,8 @@
       "noDueDate": "Inget måldatum",
       "noServiceSelected": "Ingen tjänst vald",
       "noNotes": "Inga anteckningar",
-      "noUserFound": "Ingen användare hittades"
+      "noUserFound": "Ingen användare hittades",
+      "restrictedWork": "Begränsat arbete"
     },
     "units": {
       "hoursShort": "h",

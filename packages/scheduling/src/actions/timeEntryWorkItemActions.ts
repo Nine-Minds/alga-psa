@@ -1,7 +1,8 @@
 'use server'
 
 import { delegateToTimeSource } from '../lib/timeSource';
-import { resolveTimeSheetEntryAuthorizationScope } from '../lib/timeEntryAuthorizationSql';
+import { resolveTimeSheetEntryAuthorizationScope, fetchHiddenTimeSheetEntryRows } from '../lib/timeEntryAuthorizationSql';
+import { buildRestrictedWorkItem } from '../lib/restrictedTimeEntry';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { IWorkItem, IExtendedWorkItem } from '@alga-psa/types';
 import { withAuth, hasPermission } from '@alga-psa/auth';
@@ -81,8 +82,8 @@ export const fetchWorkItemsForTimeSheet = withAuth(async (
   await assertCanActOnBehalf(user, tenant, timeSheet.user_id, db);
 
   // Authorize the sheet's time entries and their referenced work items (tickets, project tasks,
-  // interactions, ad-hoc entries) as one operation so denied entries and work-item rows are
-  // dropped together before totals and submission are computed.
+  // interactions, ad-hoc entries) as one operation so a denied entry never brings its work-item
+  // details with it.
   const entryAuthz = await resolveTimeSheetEntryAuthorizationScope(db, tenant, user, {
     alias: 'time_entries',
     timeSheetId: validatedParams.timeSheetId,
@@ -221,11 +222,26 @@ export const fetchWorkItemsForTimeSheet = withAuth(async (
     (source, ctx) => source.work.listSheetItems(ctx, db, validatedParams.timeSheetId));
   const providerItems = contributed.handled ? contributed.value : [];
 
-  return [...tickets, ...projectTasks, ...adHocEntries, ...interactions, ...nonBillableWorkItems, ...(providerItems as any[])].map((item): IExtendedWorkItem => ({
+  const workItems = [...tickets, ...projectTasks, ...adHocEntries, ...interactions, ...nonBillableWorkItems, ...(providerItems as any[])].map((item): IExtendedWorkItem => ({
     ...item,
     is_billable: item.type !== 'non_billable_category',
     ticket_number: item.type === 'ticket' || providerItems.includes(item) ? item.ticket_number : undefined
   }));
+
+  // One anonymous item carries every entry the reader can't read, so its placeholder rows have a home.
+  if (entryAuthz.restricted) {
+    const visible: Array<{ entry_id: string }> = await (await timeEntriesInScope()).query
+      .where('time_entries.time_sheet_id', validatedParams.timeSheetId)
+      .select('time_entries.entry_id');
+    const hiddenRows = await fetchHiddenTimeSheetEntryRows(db, tenant, {
+      timeSheetId: validatedParams.timeSheetId,
+      visibleEntryIds: visible.map((entry) => entry.entry_id),
+      commercialOnly: timeSheet.user_id !== user.user_id,
+    });
+    if (hiddenRows.length > 0) workItems.push(buildRestrictedWorkItem());
+  }
+
+  return workItems;
   } catch (error) {
     const expected = timeSheetActionErrorFrom(error);
     if (expected) return expected;

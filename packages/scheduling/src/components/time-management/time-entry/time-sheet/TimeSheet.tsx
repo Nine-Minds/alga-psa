@@ -37,6 +37,7 @@ import {
     TimeSheetListFocusFilter,
     TimeSheetQuickAddState,
 } from './types';
+import { isRestrictedWorkItemType } from '../../../../lib/restrictedTimeEntry';
 import { TimeSheetComments } from '../../approvals/TimeSheetComments';
 import { WorkItemDrawer } from './WorkItemDrawer';
 import { SuggestedEntriesSection } from './SuggestedEntriesSection';
@@ -1123,7 +1124,7 @@ export function TimeSheet({
                         setAddWorkItemDate(null);
                     }}
                     onAdd={handleAddWorkItem}
-                    availableWorkItems={Object.values(workItemsByType).flat()}
+                    availableWorkItems={Object.values(workItemsByType).flat().filter((workItem) => !isRestrictedWorkItemType(workItem.type))}
                     initialWorkItemId={listFocusFilter?.workItemId ?? null}
                     timePeriod={timeSheet.time_period}
                 />

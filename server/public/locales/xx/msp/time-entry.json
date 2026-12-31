@@ -54,7 +54,8 @@
       "noDueDate": "⟦Ƞȯ ḓŭḗ ḓȧŧḗ⟧",
       "noServiceSelected": "⟦Ƞȯ şḗřṽīƈḗ şḗŀḗƈŧḗḓ⟧",
       "noNotes": "⟦Ƞȯ ƞȯŧḗş⟧",
-      "noUserFound": "⟦Ƞȯ ŭşḗř ƒȯŭƞḓ⟧"
+      "noUserFound": "⟦Ƞȯ ŭşḗř ƒȯŭƞḓ⟧",
+      "restrictedWork": "⟦Řḗşŧřīƈŧḗḓ ẇȯřķ⟧"
     },
     "units": {
       "hoursShort": "⟦ħ⟧",

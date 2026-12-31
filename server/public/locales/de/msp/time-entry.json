@@ -54,7 +54,8 @@
       "noDueDate": "Kein Fälligkeitsdatum",
       "noServiceSelected": "Kein Dienst ausgewählt",
       "noNotes": "Keine Notizen",
-      "noUserFound": "Kein Benutzer gefunden"
+      "noUserFound": "Kein Benutzer gefunden",
+      "restrictedWork": "Eingeschränkte Arbeit"
     },
     "units": {
       "hoursShort": "Std.",

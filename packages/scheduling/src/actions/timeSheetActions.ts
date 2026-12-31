@@ -4,7 +4,9 @@ import { delegateToTimeSource } from '../lib/timeSource';
 import {
   resolveTimeEntryReadScope,
   resolveTimeSheetEntryAuthorizationScope,
+  fetchHiddenTimeSheetEntryRows,
 } from '../lib/timeEntryAuthorizationSql';
+import { buildRestrictedTimeEntry } from '../lib/restrictedTimeEntry';
 import { OPERATIONAL_PROBE_ALIAS, commercialEntriesOnly, excludeOperationalOnlyTimeSheets } from '../lib/timeApprovalScope';
 import { assertHumanWorkOwner } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import {
@@ -489,7 +491,27 @@ export const fetchTimeEntriesForTimeSheet = withAuth(async (user, { tenant }, ti
       work_timezone: entry.work_timezone
     }));
 
-    return validateArray(timeEntryReadSchema, formattedEntries) as ITimeEntry[];
+    const readable = validateArray(timeEntryReadSchema, formattedEntries) as ITimeEntry[];
+    if (!entryAuthz.restricted) return readable;
+
+    // Entries this reader can't read still count on the sheet, so they come back as placeholders.
+    const hiddenRows = await fetchHiddenTimeSheetEntryRows(db, tenant, {
+      timeSheetId,
+      visibleEntryIds: timeEntries.map((entry) => entry.entry_id as string),
+      commercialOnly: timeSheet.user_id !== user.user_id,
+    });
+    const placeholders = hiddenRows.map((row, index) => buildRestrictedTimeEntry({
+      ...row,
+      start_time: formatISO(row.start_time),
+      end_time: formatISO(row.end_time),
+      created_at: formatISO(row.created_at),
+      updated_at: formatISO(row.updated_at),
+      work_date: row.work_date instanceof Date
+        ? row.work_date.toISOString().slice(0, 10)
+        : (typeof row.work_date === 'string' ? row.work_date.slice(0, 10) : undefined),
+    }, index) as unknown as ITimeEntry);
+
+    return [...readable, ...placeholders].sort((a, b) => String(a.start_time).localeCompare(String(b.start_time)));
   } catch (error) {
     console.error('Error fetching time entries for time sheet:', error);
     const expected = timeSheetActionErrorFrom(error);

@@ -4,7 +4,9 @@ import { delegateToTimeSource } from '../lib/timeSource';
 import {
   resolveTimeEntryReadScope,
   resolveTimeSheetEntryAuthorizationScope,
+  fetchHiddenTimeSheetEntryRows,
 } from '../lib/timeEntryAuthorizationSql';
+import { buildRestrictedTimeEntry, buildRestrictedWorkItem } from '../lib/restrictedTimeEntry';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 // Bucket usage MUST go through the shared canonical service. This package used
 // to carry a local fork (src/services/bucketUsageService.ts) that kept querying
@@ -342,7 +344,31 @@ export const fetchTimeEntriesForTimeSheet = withAuth(async (
     };
   });
 
-    return attachTimeEntryChangeRequests(entriesWithWorkItems, changeRequestsByEntryId);
+    const readable = attachTimeEntryChangeRequests(entriesWithWorkItems, changeRequestsByEntryId);
+    if (!entryAuthz.restricted) return readable;
+
+    // Entries this reader can't read still count on the sheet, so they come back as placeholders.
+    const hiddenRows = await fetchHiddenTimeSheetEntryRows(db, tenant, {
+      timeSheetId: validatedParams.timeSheetId,
+      visibleEntryIds: timeEntries.map((entry: any) => entry.entry_id),
+      commercialOnly: timeSheet.user_id !== user.user_id,
+    });
+    const placeholders = hiddenRows.map((row, index) => ({
+      ...buildRestrictedTimeEntry({
+        ...row,
+        start_time: formatISO(row.start_time),
+        end_time: formatISO(row.end_time),
+        created_at: formatISO(row.created_at),
+        updated_at: formatISO(row.updated_at),
+        work_date: row.work_date instanceof Date
+          ? row.work_date.toISOString().slice(0, 10)
+          : (typeof row.work_date === 'string' ? row.work_date.slice(0, 10) : undefined),
+      }, index),
+      date: new Date(row.start_time),
+      workItem: buildRestrictedWorkItem(),
+    }) as unknown as ITimeEntryWithWorkItem);
+
+    return [...readable, ...placeholders].sort((a, b) => String(b.start_time).localeCompare(String(a.start_time)));
   } catch (error) {
     console.error('Error fetching time entries for time sheet:', error);
     const expected = timeSheetActionErrorFrom(error);
