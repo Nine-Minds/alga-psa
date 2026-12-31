@@ -80,6 +80,7 @@ export function NewWarrantyClaimDialog({ isOpen, onClose, vendors, initialAssetI
   );
 
   const save = async () => {
+    if (saving) return;
     if (!assetId) {
       setError(t('rma.warranty.claim.assetRequired', 'Choose the equipment.'));
       return;

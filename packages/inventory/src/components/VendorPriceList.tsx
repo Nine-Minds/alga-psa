@@ -104,6 +104,7 @@ export function VendorPriceList({
   const dollars = form.unit_cost.trim() === '' ? null : Number(form.unit_cost);
   const invalidCost = dollars != null && (!Number.isFinite(dollars) || dollars < 0);
   const save = async () => {
+    if (saving) return;
     if (!vendor) return;
     const leadDays = form.lead_time_days.trim() === '' ? null : Number(form.lead_time_days);
     setSaving(true);

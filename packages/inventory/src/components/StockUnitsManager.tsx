@@ -775,7 +775,7 @@ export function StockUnitsManager({
             />
           }
         >
-          <Form id="stock-units-manager-form" onSubmit={() => void (submitRestock)()}>
+          <Form id="stock-units-manager-form" onSubmit={() => { if (restockSaving) return; void submitRestock(); }}>
             <FormField label={t('stockUnits.restock.mode', 'What are you restocking?')}>
               <CustomSelect
               id="restock-mode"

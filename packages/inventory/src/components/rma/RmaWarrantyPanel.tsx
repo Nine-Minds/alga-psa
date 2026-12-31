@@ -283,6 +283,7 @@ export function RmaWarrantyPanel({ rma, vendors, locations, onChanged, onMirrorT
   };
 
   const submit = async () => {
+    if (busy) return;
     if (!action) return;
     const note = form.note.trim() || null;
     const inbound = {
