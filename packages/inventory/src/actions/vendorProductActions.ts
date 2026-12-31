@@ -17,6 +17,7 @@ import {
   upsertVendorProductCore,
   type VendorProductListRow,
 } from '../lib/vendorProducts';
+import { resolveTenantCurrency } from '../lib/tenantCurrency';
 import { isVendorCoreError } from '../lib/vendorErrors';
 
 // NOTE: 'use server' file — export ONLY async functions (+ erased types).
@@ -106,7 +107,16 @@ export const upsertVendorProduct = withAuth(
     return withVendorProductActionErrors(async () => {
       await requireVendorPerm(user, 'update');
       const { knex: db } = await createTenantKnex();
-      return withTransaction(db, async (trx: Knex.Transaction) => upsertVendorProductCore(trx, tenant, input));
+      return withTransaction(db, async (trx: Knex.Transaction) => upsertVendorProductCore(trx, tenant, {
+        ...input,
+        // The core treats an omitted field as "keep the stored value". The MSP form's
+        // contract is that an emptied field clears, so make every field explicit here.
+        vendor_sku: input.vendor_sku ?? null,
+        unit_cost: input.unit_cost ?? null,
+        lead_time_days: input.lead_time_days ?? null,
+        is_preferred: input.is_preferred ?? false,
+        cost_currency: input.cost_currency?.trim() || await resolveTenantCurrency(trx, tenant),
+      }));
     });
   },
 );

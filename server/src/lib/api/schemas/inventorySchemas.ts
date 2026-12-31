@@ -370,7 +370,10 @@ export const inventoryVendorUpdateSchema = z.object({
   is_active: z.boolean().optional(),
 }).refine((value) => Object.keys(value).length > 0, { message: 'At least one field is required' });
 
-/** The vendor and product come from the path. A missing `cost_currency` resolves in the core, as in the UI. */
+/**
+ * The vendor and product come from the path. Omitted and null stay distinct (no defaults here):
+ * the core keeps an omitted field on an existing entry and clears an explicit null.
+ */
 export const inventoryVendorProductUpsertSchema = z.object({
   vendor_sku: z.string().trim().max(255).nullable().optional(),
   unit_cost: z.number().int().min(0).nullable().optional(),
