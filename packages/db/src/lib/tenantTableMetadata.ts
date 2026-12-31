@@ -322,6 +322,8 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   email_rate_limits: { scope: 'tenant' },
   email_reply_tokens: { scope: 'tenant' },
   email_sending_logs: { scope: 'tenant' },
+  pdf_delivery_attempts: { scope: 'tenant' },
+  pdf_delivery_job_operations: { scope: 'tenant' },
   email_templates: { scope: 'tenant' },
   entra_partner_connections: { scope: 'tenant' },
   entra_managed_tenants: { scope: 'tenant' },
