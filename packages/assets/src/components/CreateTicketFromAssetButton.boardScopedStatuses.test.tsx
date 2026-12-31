@@ -3,7 +3,7 @@
 import React from 'react';
 import { useFormFieldControl } from '@alga-psa/ui/components/FormFieldContext';
 import { describe, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import CreateTicketFromAssetButton from './CreateTicketFromAssetButton';
@@ -199,6 +199,33 @@ describe('CreateTicketFromAssetButton board-scoped statuses', () => {
       </AssetCrossFeatureProvider>
     );
 
+  it('links the missing fields and shows errors on blur before submission', async () => {
+    const user = userEvent.setup();
+    renderButton();
+    await user.click(screen.getByRole('button', { name: 'Add ticket' }));
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Board' }), '');
+    await user.clear(screen.getByPlaceholderText('Enter ticket title'));
+    expect(screen.queryByText('Enter a title.')).toBeNull();
+    await user.tab();
+    expect(screen.getByText('Enter a title.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(Array.from(document.querySelectorAll('[data-field-link]'), link => link.textContent))
+      .toEqual(['Title', 'Board', 'Status', 'Priority']);
+    expect(mockCreateTicketFromAsset).not.toHaveBeenCalled();
+  });
+
+  it('ignores another form submission while the ticket is being created', async () => {
+    const user = userEvent.setup();
+    mockCreateTicketFromAsset.mockReturnValueOnce(new Promise(() => {}));
+    renderButton();
+    await user.click(screen.getByRole('button', { name: 'Add ticket' }));
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Priority' }), 'priority-1');
+    const form = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' }).form!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(mockCreateTicketFromAsset).toHaveBeenCalledTimes(1);
+  });
+
   it('T033: loads and submits statuses for the selected board only', async () => {
     const user = userEvent.setup();
 
@@ -206,9 +233,9 @@ describe('CreateTicketFromAssetButton board-scoped statuses', () => {
 
     await user.click(screen.getByRole('button', { name: 'Add ticket' }));
 
-    const boardSelect = await screen.findByLabelText('Board');
-    const statusSelect = await screen.findByLabelText('Status');
-    const prioritySelect = await screen.findByLabelText('Priority');
+    const boardSelect = await screen.findByRole('combobox', { name: 'Board' });
+    const statusSelect = await screen.findByRole('combobox', { name: 'Status' });
+    const prioritySelect = await screen.findByRole('combobox', { name: 'Priority' });
 
     await waitFor(() => expect(mockGetTicketStatuses).toHaveBeenCalledWith('board-1'));
     expect(mockGetTicketStatuses).not.toHaveBeenCalledWith();
@@ -267,7 +294,7 @@ describe('CreateTicketFromAssetButton board-scoped statuses', () => {
     expect(screen.getByRole('option', { name: 'Unnamed contact' })).toBeTruthy();
 
     await user.selectOptions(contactSelect, 'contact-2');
-    await user.selectOptions(await screen.findByLabelText('Priority'), 'priority-1');
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Priority' }), 'priority-1');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(mockCreateTicketFromAsset).toHaveBeenCalledWith(
@@ -290,7 +317,7 @@ describe('CreateTicketFromAssetButton board-scoped statuses', () => {
     const contactSelect = await screen.findByLabelText('Contact');
     await waitFor(() => expect((contactSelect as HTMLSelectElement).value).toBe('contact-9'));
 
-    await user.selectOptions(await screen.findByLabelText('Priority'), 'priority-1');
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Priority' }), 'priority-1');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(mockCreateTicketFromAsset).toHaveBeenCalledWith(

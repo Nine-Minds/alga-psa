@@ -41,6 +41,8 @@ const isReturnedActionError = (value: unknown): value is ActionMessageError | Ac
 
 export default function CreateTicketFromAssetButton({ asset, defaultBoardId, variant = 'default', size = 'sm' }: CreateTicketFromAssetButtonProps) {
     const { t } = useTranslation('msp/assets');
+    const { t: tTickets } = useTranslation('features/tickets');
+    const submitting = React.useRef(false);
     const { createTicketFromAsset, getAllBoards } = useAssetCrossFeature();
     const [contactOptions, setContactOptions] = useState<{
         options: Array<{ contact_name_id: string; contact_name: string | null }>;
@@ -217,13 +219,8 @@ export default function CreateTicketFromAssetButton({ asset, defaultBoardId, var
     };
 
     const handleSubmit = async () => {
-        if (!title.trim() || !priority || !status || !board) {
-            toast.error(t('createTicketFromAssetButton.errors.requiredFields', {
-                defaultValue: 'Please fill in title, board, status, and priority'
-            }));
-            return;
-        }
-
+        if (submitting.current || !title.trim() || !priority || !status || !board) return;
+        submitting.current = true;
         setIsSubmitting(true);
 
         try {
@@ -258,6 +255,7 @@ export default function CreateTicketFromAssetButton({ asset, defaultBoardId, var
                 defaultValue: 'Failed to create ticket'
             }));
         } finally {
+            submitting.current = false;
             setIsSubmitting(false);
         }
     };
@@ -287,9 +285,13 @@ export default function CreateTicketFromAssetButton({ asset, defaultBoardId, var
                     />
                 )}
             >
-              <Form id="create-ticket-from-asset-button-form" onSubmit={() => void (handleSubmit)()}>
+              <Form id="create-ticket-from-asset-button-form" onSubmit={handleSubmit}>
                 <div {...withDataAutomationId({ id: 'create-ticket-form' })} className="space-y-field">
-                    <FormField label={t('createTicketFromAssetButton.fields.title', { defaultValue: 'Title' })}>
+                    <FormField
+                      label={t('createTicketFromAssetButton.fields.title', { defaultValue: 'Title' })}
+                      required
+                      error={title.trim() ? null : tTickets('validation.quickAdd.titleRequired', 'Enter a title.')}
+                    >
                       <Input
                         {...withDataAutomationId({ id: 'ticket-title-input' })}
                         value={title}
@@ -326,7 +328,11 @@ export default function CreateTicketFromAssetButton({ asset, defaultBoardId, var
                         </FormField>
                     ) : null}
 
-                    <FormField label={t('createTicketFromAssetButton.fields.board', { defaultValue: 'Board' })}>
+                    <FormField
+                      label={t('createTicketFromAssetButton.fields.board', { defaultValue: 'Board' })}
+                      required
+                      error={board ? null : tTickets('validation.quickAdd.boardRequired', 'Select a board.')}
+                    >
                       <CustomSelect
                         {...withDataAutomationId({ id: 'ticket-board-select' })}
                         options={boardOptions}
@@ -339,7 +345,11 @@ export default function CreateTicketFromAssetButton({ asset, defaultBoardId, var
                     />
                     </FormField>
 
-                    <FormField label={t('createTicketFromAssetButton.fields.status', { defaultValue: 'Status' })}>
+                    <FormField
+                      label={t('createTicketFromAssetButton.fields.status', { defaultValue: 'Status' })}
+                      required
+                      error={status ? null : tTickets('validation.quickAdd.statusRequired', 'Select a status.')}
+                    >
                       <CustomSelect
                         {...withDataAutomationId({ id: 'ticket-status-select' })}
                         options={statusOptions}
@@ -354,7 +364,11 @@ export default function CreateTicketFromAssetButton({ asset, defaultBoardId, var
                     />
                     </FormField>
 
-                    <FormField label={t('createTicketFromAssetButton.fields.priority', { defaultValue: 'Priority' })}>
+                    <FormField
+                      label={t('createTicketFromAssetButton.fields.priority', { defaultValue: 'Priority' })}
+                      required
+                      error={priority ? null : tTickets('validation.quickAdd.priorityRequired', 'Select a priority.')}
+                    >
                       <CustomSelect
                         {...withDataAutomationId({ id: 'ticket-priority-select' })}
                         options={priorityOptions}
