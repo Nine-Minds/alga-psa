@@ -208,7 +208,7 @@ export function TicketCard({ activity, onViewDetails, onActionComplete, readOnly
       renderExtra={() => (
         <div className="mt-2 pt-2 border-t border-gray-100">
           <div className="flex items-center gap-toolbar text-xs">
-            <span className="font-mono bg-gray-100 px-1 rounded">#{ticket.ticketNumber}</span>
+            <span className="font-identifier bg-gray-100 px-1 rounded">#{ticket.ticketNumber}</span>
             {ticket.clientName && (
               <span className="text-gray-600">{ticket.clientName}</span>
             )}

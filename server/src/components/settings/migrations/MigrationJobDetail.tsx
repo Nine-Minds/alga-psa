@@ -332,7 +332,7 @@ const ConversionNotes = ({ details }: { details: MigrationJobDetails }): React.J
         <ul className="max-h-56 space-y-fact overflow-y-auto text-sm">
           {notes.map((note, index) => (
             <li key={`${note.code}-${index}`} className="flex items-start gap-toolbar">
-              <Badge variant="outline" size="sm" className="shrink-0 font-mono">{note.code}</Badge>
+              <Badge variant="outline" size="sm" className="shrink-0 font-identifier">{note.code}</Badge>
               <span className="break-words text-muted-foreground">{translateConversionDiagnostic(note, t)}</span>
             </li>
           ))}
@@ -361,7 +361,7 @@ const DiagnosticsList = ({ details }: { details: MigrationJobDetails }): React.J
         <ul className="max-h-56 space-y-fact overflow-y-auto text-sm">
           {details.failureDiagnostics.map((diagnostic, index) => (
             <li key={`${diagnostic.code}-${index}`} className="flex items-start gap-toolbar">
-              <Badge variant="outline" size="sm" className="shrink-0 font-mono">{diagnostic.code}</Badge>
+              <Badge variant="outline" size="sm" className="shrink-0 font-identifier">{diagnostic.code}</Badge>
               <span className="break-words text-muted-foreground">
                 {migrationDiagnosticMessage(diagnostic, t)}
                 {diagnostic.table ? ` ${t('importExport.migration.upload.tableCaption', { defaultValue: '(table: {{table}})', table: diagnostic.table })}` : ''}

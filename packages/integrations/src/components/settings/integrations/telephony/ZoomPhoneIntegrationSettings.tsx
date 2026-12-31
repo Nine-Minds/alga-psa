@@ -92,7 +92,7 @@ export function ZoomPhoneIntegrationSettings({ canManage, onChange }: { canManag
         </div>
       </SettingsField>
       <SettingsField label={label('scopes')}>
-        <ul className="grid grid-cols-1 gap-1 font-mono text-xs text-muted-foreground sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-1 font-identifier text-xs text-muted-foreground sm:grid-cols-2">
           {scopes.map(scope => <li key={scope}>phone:read:{scope}:admin</li>)}
         </ul>
       </SettingsField>

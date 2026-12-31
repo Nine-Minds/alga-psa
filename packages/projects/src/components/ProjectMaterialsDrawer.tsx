@@ -49,6 +49,7 @@ import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { fromMinorUnits, toMinorUnits } from '@alga-psa/core/formatters';
 import { useTranslation } from 'react-i18next';
 import { DrawerHeader } from '@alga-psa/ui/components/Drawer';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 
 interface ProjectMaterialsDrawerProps {
   id?: string;
@@ -980,9 +981,8 @@ export default function ProjectMaterialsDrawer({
             <div className="space-y-field">
               {(invoiceReview?.rows ?? []).map((row) => (
                 <label key={row.project_material_id} className="flex items-center gap-toolbar rounded border p-tile">
-                  <input
+                  <Checkbox
                     id={`${id}-invoice-row-${row.project_material_id}`}
-                    type="checkbox"
                     checked={selectedInvoiceRows.has(row.project_material_id)}
                     onChange={(event) => setSelectedInvoiceRows((current) => {
                       const next = new Set(current);

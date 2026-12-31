@@ -389,6 +389,12 @@ describe('MicrosoftIntegrationSettings contracts', () => {
     expect(screen.queryByText('Current consumers')).not.toBeInTheDocument();
     expect(screen.queryByText(/default profile\)/i)).not.toBeInTheDocument();
     expect(screen.getAllByText('Values to copy into Microsoft Entra').length).toBeGreaterThan(0);
+    expect(document.getElementById('microsoft-redirect-uri-sso-profile-1')).toHaveClass('font-identifier');
+    expect(document.getElementById('microsoft-redirect-uri-entra-profile-1')).toHaveTextContent('Unavailable');
+    expect(document.getElementById('microsoft-redirect-uri-entra-profile-1')).not.toHaveClass('font-identifier');
+    for (const instruction of screen.getAllByText(/Register this app as multitenant/)) {
+      expect(instruction).not.toHaveClass('font-identifier');
+    }
     expect(screen.getAllByText('Staff sign-in').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Outlook email').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Outlook Calendar').length).toBeGreaterThan(0);
