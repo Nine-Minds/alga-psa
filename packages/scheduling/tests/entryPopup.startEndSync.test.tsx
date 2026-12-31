@@ -286,6 +286,23 @@ describe('EntryPopup start/end synchronisation', () => {
       allDay ? '2026-10-31T00:00:00.000Z' : new Date(2026, 9, 31).toISOString());
   });
 
+  it('links an invalid recurrence end only while the date option is active', () => {
+    const onSave = vi.fn();
+    const { container } = renderPopup(slot, onSave);
+    fireEvent.change(container.querySelector('#title')!, { target: { value: 'Series' } });
+    fireEvent.change(screen.getByRole('group', { name: 'Recurrence' }).querySelector('select')!, { target: { value: 'weekly' } });
+    const end = screen.getAllByRole('group', { name: 'End' }).find(group => group.querySelector('select'))!.querySelector('select')!;
+    fireEvent.change(end, { target: { value: 'date' } });
+    fireEvent.change(screen.getByTestId('endDate'), { target: { value: '2020-01-01T00:00:00Z' } });
+    fireEvent.submit(container.querySelector('form')!);
+    expect(onSave).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-field-link]')?.textContent).toBe('End date');
+    fireEvent.change(end, { target: { value: 'never' } });
+    expect(container.querySelector('[data-field-link]')).toBeNull();
+    fireEvent.submit(container.querySelector('form')!);
+    expect(onSave).toHaveBeenCalledOnce();
+  });
+
   it('keeps the occurrences field and the last number while the field is emptied', () => {
     const onSave = vi.fn();
     const { container } = renderPopup(slot, onSave);

@@ -907,6 +907,14 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
     }
   };
 
+  const recurrenceEnd = recurrencePattern?.endDate ? new Date(recurrencePattern.endDate) : null;
+  const recurrenceEndError = !recurrenceEnd ? null
+    : isNaN(recurrenceEnd.getTime())
+      ? t('entryPopup.validation.recurrenceEndInvalid', { defaultValue: 'Recurrence end date is invalid' })
+      : recurrenceEnd <= new Date(entryData.scheduled_start)
+        ? t('entryPopup.validation.recurrenceEndAfterStart', { defaultValue: 'Recurrence end date must be after start date' })
+        : null;
+
   const handleSave = () => {
     if (!canEditFields && isEditing) return;
     
@@ -956,45 +964,6 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
     }
     
     setValidationErrors([]);
-
-    // Validate recurrence pattern dates if present
-    if (recurrencePattern) {
-      // Validate interval
-      if (!Number.isInteger(recurrencePattern.interval) || recurrencePattern.interval < 1) {
-        errors.push(t('entryPopup.validation.recurrenceIntervalPositive', {
-          defaultValue: 'Recurrence interval must be a positive whole number',
-        }));
-      }
-
-      // Validate count if specified
-      if (recurrencePattern.count !== undefined) {
-        if (!Number.isInteger(recurrencePattern.count) || recurrencePattern.count < 1) {
-          errors.push(t('entryPopup.validation.recurrenceCountPositive', {
-            defaultValue: 'Number of occurrences must be a positive whole number',
-          }));
-        }
-      }
-
-      // Validate end date if specified
-      if (recurrencePattern.endDate) {
-        const patternEndDate = new Date(recurrencePattern.endDate);
-        if (isNaN(patternEndDate.getTime())) {
-          errors.push(t('entryPopup.validation.recurrenceEndInvalid', {
-            defaultValue: 'Recurrence end date is invalid',
-          }));
-        } else if (patternEndDate <= startDate) {
-          errors.push(t('entryPopup.validation.recurrenceEndAfterStart', {
-            defaultValue: 'Recurrence end date must be after start date',
-          }));
-        }
-      }
-    }
-    
-    // Check if we have any recurrence errors
-    if (errors.length > 0) {
-      setValidationErrors(errors);
-      return;
-    }
 
     // Prepare entry data
     const storedDates = calendarStoredDates(entryData, event);
@@ -1733,7 +1702,13 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
           <div className="space-y-field">
             <div className="flex gap-field">
               <div className="flex-1">
-                <FormField label={t('entryPopup.recurrence.intervalLabel', { defaultValue: 'Interval' })}>
+                <FormField
+                  label={t('entryPopup.recurrence.intervalLabel', { defaultValue: 'Interval' })}
+                  required
+                  error={!Number.isInteger(recurrencePattern.interval) || recurrencePattern.interval < 1
+                    ? t('entryPopup.validation.recurrenceIntervalPositive', { defaultValue: 'Recurrence interval must be a positive whole number' })
+                    : null}
+                >
                   <NumericInput
                   id="interval"
                   maxDecimals={0}
@@ -1755,7 +1730,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
               <div className="flex-1">
                 <FormField label={t('entryPopup.recurrence.endLabel', { defaultValue: 'End' })}>
                   <CustomSelect
-                  value={recurrencePattern.endDate ? 'date' : recurrencePattern.count ? 'count' : 'never'}
+                  value={recurrencePattern.endDate ? 'date' : recurrencePattern.count !== undefined ? 'count' : 'never'}
                   onValueChange={handleEndTypeChange}
                   options={endTypeOptions}
                   containerClassName="mb-0"
@@ -1765,10 +1740,10 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
               </div>
             </div>
             {recurrencePattern.endDate && (
-              <FormField label={t('entryPopup.recurrence.endDateLabel', { defaultValue: 'End date' })}>
+              <FormField label={t('entryPopup.recurrence.endDateLabel', { defaultValue: 'End date' })} error={recurrenceEndError}>
                 <DatePicker
                   id="endDate"
-                  value={recurrencePattern.endDate instanceof Date ? recurrencePattern.endDate : new Date(recurrencePattern.endDate)}
+                  value={recurrenceEnd && !isNaN(recurrenceEnd.getTime()) ? recurrenceEnd : undefined}
                   onChange={(date: Date) => setRecurrencePattern(prev => {
                     if (prev === null) return null;
                     return { ...prev, endDate: date };
@@ -1777,8 +1752,14 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                 />
               </FormField>
             )}
-            {recurrencePattern.count && (
-              <FormField label={t('entryPopup.recurrence.occurrencesLabel', { defaultValue: 'Occurrences' })}>
+            {recurrencePattern.count !== undefined && (
+              <FormField
+                label={t('entryPopup.recurrence.occurrencesLabel', { defaultValue: 'Occurrences' })}
+                required
+                error={!Number.isInteger(recurrencePattern.count) || recurrencePattern.count < 1
+                  ? t('entryPopup.validation.recurrenceCountPositive', { defaultValue: 'Number of occurrences must be a positive whole number' })
+                  : null}
+              >
                 <NumericInput
                   id="count"
                   maxDecimals={0}
