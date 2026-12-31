@@ -9,5 +9,5 @@ export interface ConversationToolbarProps {
   destinations: Conversation[];
   api: TicketNamedConversationMethods;
   onDialogOpenChange: (open: boolean) => void;
-  onPrepared: (conversationId: string | null) => void;
+  onPrepared: (conversationId: string | null, navigate: boolean) => void;
 }

@@ -29,7 +29,13 @@ function SynthesisAction({ id, ticketId, source, destinations, api, onPrepared, 
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const inFlight = useRef(false);
+  const sourceMounted = useRef(false);
   const sourceId = source?.conversationId ?? null;
+  useLayoutEffect(() => {
+    sourceMounted.current = true;
+    return () => { sourceMounted.current = false; };
+  }, []);
+
   useLayoutEffect(() => {
     if (!open) return;
     onDialogOpenChange(true);
@@ -67,14 +73,15 @@ function SynthesisAction({ id, ticketId, source, destinations, api, onPrepared, 
       )}
       {open && <SynthesisDialog id={`${actionId}-dialog`} ticketId={ticketId} sourceId={sourceId}
         sourceName={source?.name ?? t('navigator.ticket')} destinations={options} api={api}
-        inFlight={inFlight} setPending={setPending} onClose={() => setOpen(false)}
+        inFlight={inFlight} sourceMounted={sourceMounted} setPending={setPending} onClose={() => setOpen(false)}
         onUnavailable={() => setAvailable(false)} onPrepared={onPrepared} />}
     </>
   );
 }
 
 function SynthesisDialog({
-  id, ticketId, sourceId, sourceName, destinations, api, onClose, onUnavailable, onPrepared, inFlight, setPending,
+  id, ticketId, sourceId, sourceName, destinations, api, onClose, onUnavailable, onPrepared, inFlight,
+  sourceMounted, setPending,
 }: {
   id: string;
   ticketId: string;
@@ -86,6 +93,7 @@ function SynthesisDialog({
   onUnavailable: () => void;
   onPrepared: ConversationToolbarProps['onPrepared'];
   inFlight: { current: boolean };
+  sourceMounted: { current: boolean };
   setPending: (pending: boolean) => void;
 }) {
   const { t } = useTranslation(['features/tickets', 'common']);
@@ -154,30 +162,30 @@ function SynthesisDialog({
         expectedDraftRevision: draft.revision,
         ...(confirmation && draft.payload ? { confirmedReplacementRevision: draft.revision } : {}),
       });
-      if (!active.current) return;
-
       if (result.status === 'succeeded') {
-        if (editor) {
-          if (!editor.isCurrent()) {
-            setStatus('draftSaved');
-            return;
-          }
+        let readyForNavigation = !editor;
+        if (editor && sourceMounted.current && editor.isCurrent()) {
           const prepared = await readDraft(conversationId);
-          if (!active.current) return;
-          if (prepared.revision !== result.draftRevision || !editor.adoptPreparedText(prepared)) {
-            setStatus('draftSaved');
-            return;
-          }
+          readyForNavigation = sourceMounted.current && prepared.revision === result.draftRevision &&
+            editor.adoptPreparedText(prepared);
         }
-        close();
-        onPrepared(conversationId);
-      } else if (result.status === 'conflict') {
+        // The saved revision can refresh the destination after the dialog closes.
+        // Only an uninterrupted flow may change the selection.
+        const navigate = active.current && readyForNavigation;
+        if (navigate) close();
+        else if (active.current) setStatus('draftSaved');
+        onPrepared(conversationId, navigate);
+        return;
+      }
+
+      if (result.status === 'unavailable' && sourceMounted.current) onUnavailable();
+      if (!active.current) return;
+      if (result.status === 'conflict') {
         const latest = await observe(conversationId);
         if (!active.current) return;
         setConfirmation(latest);
         setStatus(latest ? 'conflict' : 'editorBusy');
       } else {
-        if (result.status === 'unavailable') onUnavailable();
         setStatus(result.status);
       }
     } catch {
@@ -187,7 +195,7 @@ function SynthesisDialog({
       }
     } finally {
       inFlight.current = false;
-      setPending(false);
+      if (sourceMounted.current) setPending(false);
       if (active.current) setPhase(null);
     }
   }

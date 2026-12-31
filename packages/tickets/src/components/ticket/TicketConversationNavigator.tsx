@@ -311,7 +311,11 @@ function ConversationSurface({
           destinations={rows}
           api={namedConversations}
           onDialogOpenChange={onToolbarDialogOpenChange}
-          onPrepared={(destination) => onPrepared(destination, destination !== selected)}
+          onPrepared={(destination, navigate) => {
+            if (!alive.current) return;
+            onPrepared(destination, navigate && destination !== selected &&
+              JSON.stringify(currentTarget.current) === targetKey);
+          }}
         />
       </Suspense>
     ) : null;

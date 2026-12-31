@@ -148,6 +148,7 @@ export function useTicketConversationSharing({
 
   const close = useCallback(() => setSource(null), []);
   const onPrepared = (conversationId: string | null, navigate = true) => {
+    if (currentTicket.current !== ticketId || readScope.current?.sharing !== sharing) return;
     setPreparedVersion((value) => value + 1);
     if (conversationId === null) invalidateDraft();
     if (navigate) select(conversationId);
