@@ -1579,6 +1579,7 @@ export async function createCommentFromEmail(
         author_type: ticketModelAuthorType,
         author_id: commentData.author_id,
         contact_id: commentData.contact_id,
+        reopenBundleMasterOnChildReply: !commentData.opensTicket,
         metadata: {
           ...buildInboundEmailCommentMetadata(
             commentData.metadata,

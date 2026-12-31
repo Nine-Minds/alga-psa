@@ -430,6 +430,13 @@ export interface CreateCommentInput {
    * CHECK does.
    */
   retained_attribution?: RetainedCommentAttribution;
+  /**
+   * Explicitly opt into reopening a closed bundle master when this public,
+   * non-opening reply lands on a bundled child ticket (`reopen_on_child_reply`).
+   * Default false so automated workflow comments, webhooks, and system notes
+   * never reopen a closed master; only inbound-email replies opt in.
+   */
+  reopenBundleMasterOnChildReply?: boolean;
 }
 
 export interface HistoricalCommentInput {
@@ -2020,9 +2027,11 @@ export class TicketModel {
 
     // Reopen a closed bundle master before evaluating response-state rules so
     // a freshly reopened sync_updates master transitions cleanly to awaiting_internal.
-    // Guarded on ticket.master_ticket_id already loaded above so non-bundled
-    // tickets incur zero additional SQL statements on the inbound-email hot path.
+    // Opt-in only (inbound email replies) and guarded on ticket.master_ticket_id
+    // already loaded above so workflow/system comments never reopen a closed master
+    // and non-bundled tickets incur zero additional SQL statements on the hot path.
     if (
+      input.reopenBundleMasterOnChildReply === true &&
       !commentIsInternal &&
       !imported &&
       !validatedData.metadata?.opensTicket &&

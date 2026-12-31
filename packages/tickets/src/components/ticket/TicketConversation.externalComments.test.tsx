@@ -3,11 +3,38 @@
 
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import { FeatureFlagBootstrapProvider } from '@alga-psa/ui/capability/bootstrapContext';
 import TicketConversation from './TicketConversation';
+import { TicketConversationNavigator } from './TicketConversationNavigator';
 import type { IComment } from '@alga-psa/types';
 
 type TicketConversationProps = React.ComponentProps<typeof TicketConversation>;
+
+const conversationActions = vi.hoisted(() => ({
+  canReadTicketConversationAnchor: vi.fn().mockResolvedValue(false),
+  getTicketConversationAttention: vi.fn().mockResolvedValue([]),
+  acknowledgeTicketConversationMessages: vi.fn().mockResolvedValue({ ok: true }),
+  setTicketConversationFollowing: vi.fn().mockResolvedValue({ ok: true }),
+  setTicketConversationStatus: vi.fn().mockResolvedValue({ ok: true }),
+  createTicketConversation: vi.fn(),
+  getTicketConversationActivity: vi.fn().mockResolvedValue([]),
+  getTicketConversation: vi.fn().mockResolvedValue(null),
+  getTicketConversationCreationAudiences: vi.fn().mockResolvedValue([]),
+  listTicketConversations: vi.fn().mockResolvedValue([]),
+  searchTicketConversationMentions: vi.fn().mockResolvedValue([]),
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
+
+vi.mock('../../actions/ticketConversationActions', () => conversationActions);
+
+vi.mock('./conversation/ConversationMessageBody', () => ({
+  ConversationMessageBody: ({ content }: { content?: string | null }) => <div>{content}</div>,
+}));
 
 vi.mock('next/dynamic', () => ({
   default: () => () => null,
@@ -31,6 +58,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
       return typeof fallback === 'string' ? fallback : key;
     },
   }),
+  useFormatters: () => ({ formatDate: (date: string) => date }),
 }));
 
 vi.mock('@alga-psa/ui/components/Switch', () => ({
@@ -235,7 +263,7 @@ describe('TicketConversation externalComments visibility (T006)', () => {
     expect(resolutionTab.textContent).not.toContain('Child requester email reply');
 
     // Tab counts reflect master comments only (unchanged)
-    expect(allTab).toHaveAttribute('data-tab-label', 'All Comments (2)');
+    expect(allTab).toHaveAttribute('data-tab-label', 'All comments (2)');
     expect(clientTab).toHaveAttribute('data-tab-label', 'Client (1)');
     expect(internalTab).toHaveAttribute('data-tab-label', 'Internal (1)');
     expect(resolutionTab).toHaveAttribute('data-tab-label', 'Resolution (0)');
@@ -251,5 +279,70 @@ describe('TicketConversation externalComments visibility (T006)', () => {
     expect(resolutionTab.textContent).not.toContain('Child requester email reply');
     expect(screen.queryByTestId('tab-panel-client')).toBeNull();
     expect(screen.queryByTestId('tab-panel-internal')).toBeNull();
+  });
+
+  it('shows externalComments on the main stream and hides them when viewing a named conversation in Entry view', async () => {
+    const namedConversation = {
+      conversationId: 'conv-entry-1',
+      name: 'Vendor Escalation',
+      audience: 'organization_private' as const,
+      ownerId: 'master-1',
+      ownerType: 'ticket' as const,
+      tenant: 'tenant-1',
+      kind: 'internal' as const,
+      kindRegistered: true,
+      status: 'open' as const,
+      revision: 1,
+      attentionVersion: 0,
+      createdBy: 'staff-1',
+      createdAt: '2026-12-15T11:00:00.000Z',
+      updatedAt: '2026-12-15T11:00:00.000Z',
+      canPost: true,
+    };
+    conversationActions.listTicketConversations.mockResolvedValue([namedConversation]);
+    conversationActions.getTicketConversation.mockResolvedValue({
+      conversation: namedConversation,
+      messages: [
+        {
+          comment_id: 'named-entry-msg-1',
+          thread_id: 'named-entry-thread-1',
+          parent_comment_id: null,
+          user_id: 'staff-1',
+          note: 'Escalation thread message only',
+          markdown_content: 'Escalation thread message only',
+          created_at: '2026-12-15T11:05:00.000Z',
+        },
+      ],
+      userNames: { 'staff-1': 'Sam Staff' },
+    });
+
+    window.history.replaceState(null, '', '/msp/tickets/master-1?conversation=conv-entry-1');
+
+    render(
+      <FeatureFlagBootstrapProvider
+        initialFeatureFlags={{
+          'capability:ticket-conversations': true,
+          'capability:ticket-conversations:admit': true,
+        }}
+      >
+        <TicketConversationNavigator id="entry-nav" ticketId="master-1" readOnly={false}>
+          <TicketConversation {...baseProps({ hideInternalTab: false })} />
+        </TicketConversationNavigator>
+      </FeatureFlagBootstrapProvider>,
+    );
+
+    const destination = await waitFor(() => {
+      const el = document.getElementById('entry-nav-destination');
+      expect(el).not.toBeNull();
+      return el!;
+    });
+
+    expect(destination.textContent).toContain('Vendor Escalation');
+    expect(destination.textContent).toContain('Escalation thread message only');
+    expect(destination.textContent).not.toContain('Child requester email reply');
+
+    // Main-stream Entry conversation (hosting externalComments) is hidden while viewing a named conversation
+    const allTab = screen.getByTestId('tab-panel-all-comments');
+    expect(allTab.closest('[hidden]')).not.toBeNull();
   });
 });

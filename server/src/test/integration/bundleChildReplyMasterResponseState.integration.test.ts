@@ -148,6 +148,8 @@ import { createComment as createMspComment } from '@alga-psa/tickets/actions/com
 import { mirrorCommentToChild } from '@alga-psa/tickets/actions/ticketBundleUtils';
 import { getConsolidatedTicketData } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { BUNDLE_MASTER_RESPONSE_STATE_OUTBOX_EVENT_KEY } from '@alga-psa/shared/lib/tickets/responseState';
+import { TicketModel } from '@alga-psa/shared/models/ticketModel';
+import { createCommentFromEmail } from '@alga-psa/shared/workflow/actions/emailWorkflowActions';
 
 const paragraph = (text: string) => JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text, styles: {} }] }]);
 
@@ -304,7 +306,11 @@ describe('Bundled child reply master response_state & return-trip symmetry (T001
     });
 
     const messageId = `reply-${randomUUID()}@example.com`;
+    // The staged source carries its wire headers to the sender-auth gate, so the reply
+    // arrives the way a DKIM-aligned client mail does: the receiving MTA's own block.
+    const fromDomain = from.split('@')[1];
     const rawMime = Buffer.from([
+      `Authentication-Results: mx.google.com; dkim=pass header.d=${fromDomain}; spf=pass smtp.mailfrom=${fromDomain}; dmarc=pass header.from=${fromDomain}`,
       `From: Sender <${from}>`,
       'To: Support <support@example.com>',
       'Subject: Re: Bundled ticket',
@@ -1009,5 +1015,145 @@ describe('Bundled child reply master response_state & return-trip symmetry (T001
     expect(consolidated.contactMap?.[bareContactId]).toMatchObject({
       contact_id: bareContactId,
     });
+  }, HOOK_TIMEOUT);
+
+  it('T003c: public workflow-style system comment leaves a closed reopen_on_child_reply=true master closed while inbound email reply in the same setup reopens it to awaiting_internal', async () => {
+    const masterId = await createTicket(null, { status_id: closedStatusId, is_closed: true, closed_at: new Date() });
+    const childId = await createTicket('awaiting_client', { master_ticket_id: masterId });
+    await setBundleSettings(masterId, 'sync_updates', true);
+
+    // 1. Public workflow-style comment through TicketModel.createComment (opt-in omitted / false)
+    await withTransaction(db, (trx) =>
+      TicketModel.createComment(
+        {
+          ticket_id: childId,
+          content: paragraph('Automated workflow public note on child'),
+          is_internal: false,
+          author_type: 'system',
+          metadata: { source: 'workflow' },
+        },
+        tenantId,
+        trx,
+      ),
+    );
+    await flushDeferredDeliveries(state);
+
+    const masterAfterWorkflow = await getTicketRow(masterId);
+    expect(masterAfterWorkflow.status_id).toBe(closedStatusId);
+    expect(masterAfterWorkflow.is_closed).toBe(true);
+    expect(masterAfterWorkflow.response_state).toBeNull();
+    expect(stateEvents(masterId)).toHaveLength(0);
+
+    // 2. Inbound email reply in the exact same setup reopens the closed master and sets awaiting_internal
+    const inboxId = await stageReply(childId, bareContactEmail, 'Client email reply after workflow note');
+    expect(await processInbox(inboxId)).toMatchObject({ outcome: 'replied' });
+
+    const masterAfterEmail = await getTicketRow(masterId);
+    expect(masterAfterEmail.status_id).toBe(openStatusId);
+    expect(masterAfterEmail.is_closed).toBe(false);
+    expect(masterAfterEmail.response_state).toBe('awaiting_internal');
+
+    const masterOutbox = await outboxRows(inboxId, BUNDLE_MASTER_RESPONSE_STATE_OUTBOX_EVENT_KEY);
+    expect(masterOutbox).toHaveLength(1);
+    expect(masterOutbox[0].payload).toMatchObject({
+      tenantId,
+      ticketId: masterId,
+      previousResponseState: null,
+      newResponseState: 'awaiting_internal',
+    });
+
+    // 3. Unmatched-sender inbound email reply (maps to author_type='system') still reopens via explicit opt-in,
+    // proving reopen is controlled by reopenBundleMasterOnChildReply rather than author_type
+    const unmatchedMaster = await createTicket(null, { status_id: closedStatusId, is_closed: true, closed_at: new Date() });
+    const unmatchedChild = await createTicket('awaiting_client', { master_ticket_id: unmatchedMaster });
+    await setBundleSettings(unmatchedMaster, 'sync_updates', true);
+
+    await runWithTenant(tenantId, () =>
+      createCommentFromEmail(
+        {
+          ticket_id: unmatchedChild,
+          content: paragraph('Unmatched email sender reply on child'),
+          author_type: 'unknown',
+          metadata: { source: 'email' },
+        },
+        tenantId,
+      ),
+    );
+    await flushDeferredDeliveries(state);
+
+    const reopenedUnmatchedMaster = await getTicketRow(unmatchedMaster);
+    expect(reopenedUnmatchedMaster.status_id).toBe(openStatusId);
+    expect(reopenedUnmatchedMaster.is_closed).toBe(false);
+  }, HOOK_TIMEOUT);
+
+  it('T004c: getConsolidatedTicketData excludes named-conversation comments on child tickets from aggregatedChildClientComments', async () => {
+    const masterId = await createTicket('awaiting_client');
+    const childId = await createTicket('awaiting_internal', {
+      master_ticket_id: masterId,
+      contact_name_id: contactId,
+    });
+    await setBundleSettings(masterId, 'sync_updates', false);
+
+    // Main-stream public client reply on child (must appear)
+    await portalReply(childId, 'Main stream child client reply');
+    await flushDeferredDeliveries(state);
+
+    // Named conversation on child ticket with a public (is_internal=false) comment (must NOT appear)
+    const conversationId = uuidv4();
+    const namedThreadId = uuidv4();
+    const namedCommentId = uuidv4();
+    const nowIso = new Date().toISOString();
+
+    await table('conversations').insert({
+      tenant: tenantId,
+      conversation_id: conversationId,
+      owner_type: 'ticket',
+      owner_id: childId,
+      name: 'Vendor Escalation Thread',
+      kind: 'internal',
+      audience: 'organization_private',
+      created_by: staffUserId,
+      creation_operation_id: uuidv4(),
+    });
+    await table('comment_threads').insert({
+      tenant: tenantId,
+      thread_id: namedThreadId,
+      ticket_id: childId,
+      root_comment_id: namedCommentId,
+      conversation_id: conversationId,
+      collaboration_audience: null,
+      is_internal: false,
+      reply_count: 0,
+      last_activity_at: nowIso,
+      created_at: nowIso,
+      created_by: staffUserId,
+    });
+    await table('comments').insert({
+      tenant: tenantId,
+      comment_id: namedCommentId,
+      thread_id: namedThreadId,
+      ticket_id: childId,
+      user_id: clientUserId,
+      contact_id: contactId,
+      author_type: 'client',
+      note: paragraph('Named conversation message on child must not leak'),
+      markdown_content: 'Named conversation message on child must not leak',
+      is_internal: false,
+      is_resolution: false,
+      created_at: nowIso,
+    });
+
+    authState.user = { user_id: staffUserId, user_type: 'internal', tenant: tenantId };
+    authState.tenant = tenantId;
+    const consolidated = await getConsolidatedTicketData(masterId);
+    const aggregated = (consolidated.aggregatedChildClientComments || []) as Array<{
+      comment_id: string;
+      note: string;
+    }>;
+
+    expect(aggregated).toHaveLength(1);
+    expect(aggregated[0].note).toContain('Main stream child client reply');
+    expect(aggregated.some((c) => c.comment_id === namedCommentId)).toBe(false);
+    expect(aggregated.some((c) => c.note.includes('Named conversation message on child must not leak'))).toBe(false);
   }, HOOK_TIMEOUT);
 });
