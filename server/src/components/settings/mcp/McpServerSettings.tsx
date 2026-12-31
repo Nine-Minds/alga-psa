@@ -14,7 +14,6 @@ import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { SettingsField, SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { FeatureUpgradeNotice } from '@alga-psa/ui/components/tier-gating/FeatureUpgradeNotice';
 import { McpAgentCreateGate } from '@enterprise/components/service-principals/McpAgentCreateGate';
-import ConnectedClientsCard from './ConnectedClientsCard';
 import AllowedDownloadHostsCard from './AllowedDownloadHostsCard';
 import McpEventsCard from './McpEventsCard';
 import type { ColumnDefinition } from '@alga-psa/types';
@@ -125,9 +124,6 @@ export default function McpServerSettings() {
   const [busy, setBusy] = useState(false);
   const [removeTarget, setRemoveTarget] = useState<Agent | null>(null);
   const [usageRefreshKey, setUsageRefreshKey] = useState(0);
-  // Bumped by either card that changes MCP event subscriptions, so the other one reloads.
-  const [subscriptionsVersion, setSubscriptionsVersion] = useState(0);
-  const handleSubscriptionsChanged = useCallback(() => setSubscriptionsVersion((version) => version + 1), []);
 
   // Add-IdP form
   const [idpForm, setIdpForm] = useState({ kind: 'microsoft', entraTenantId: '', issuer: '', jwksUri: '', audience: '', subjectClaim: '' });
@@ -875,17 +871,7 @@ export default function McpServerSettings() {
           </SettingsSection>
         )}
 
-        {/* Connected MCP clients (interactive OAuth — Alga as Authorization Server) */}
-        <ConnectedClientsCard
-          onEditionGate={setEditionGate}
-          subscriptionsVersion={subscriptionsVersion}
-          onSubscriptionsChanged={handleSubscriptionsChanged}
-        />
-        <McpEventsCard
-          onEditionGate={setEditionGate}
-          subscriptionsVersion={subscriptionsVersion}
-          onSubscriptionsChanged={handleSubscriptionsChanged}
-        />
+        <McpEventsCard onEditionGate={setEditionGate} />
         <AllowedDownloadHostsCard />
       </SettingsSections>
 

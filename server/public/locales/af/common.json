@@ -92,7 +92,8 @@
     "trialDaysRemaining_few": "Pro-proeftydperk aktief — {{count}} dae oor.",
     "trialDaysRemaining_many": "Pro-proeftydperk aktief — {{count}} dae oor.",
     "trialExpiresIn_few": "Die Pro-proeftydperk verval oor {{count}} dae. Voer ’n lisensiesleutel in om die Pro-funksies te behou.",
-    "trialExpiresIn_many": "Die Pro-proeftydperk verval oor {{count}} dae. Voer ’n lisensiesleutel in om die Pro-funksies te behou."
+    "trialExpiresIn_many": "Die Pro-proeftydperk verval oor {{count}} dae. Voer ’n lisensiesleutel in om die Pro-funksies te behou.",
+    "trialWithWrongTenantLicense": "Pro-proeftydperk aktief tot {{date}}. Die gestoorde lisensie is vir ’n ander toestel uitgereik en neem nie daarna oor nie. Aktiveer die regte lisensie om Pro te behou."
   },
   "nav": {
     "dashboard": "Kontrolepaneel",
@@ -1782,7 +1783,7 @@
       "documentTitle": "Magtig {{client}}",
       "consentTitle": "Magtig toegang",
       "consentRequest": "<strong>{{client}}</strong> versoek toegang tot AlgaPSA <em>met u identiteit</em>.",
-      "consentScope": "Dit sal die MCP-nutsgoed met u eie toegangsregte in hierdie werkruimte kan gebruik. U kan dit enige tyd onder Instellings → MCP ontkoppel.",
+      "consentScope": "Dit sal die MCP-nutsgoed met u eie toegangsregte in hierdie werkruimte kan gebruik. U kan dit enige tyd onder Profiel → API en MCP ontkoppel.",
       "approve": "Keur goed",
       "deny": "Weier"
     },
