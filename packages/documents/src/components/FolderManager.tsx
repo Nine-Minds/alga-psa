@@ -36,7 +36,7 @@ export default function FolderManager({
   }
 
   const footer = (
-    <div className="flex gap-2 justify-end">
+    <div className="flex gap-toolbar justify-end">
       <Button id="folder-cancel-button" variant="outline" onClick={onClose}>
         {t('common.cancel', 'Cancel')}
       </Button>
@@ -54,7 +54,7 @@ export default function FolderManager({
           <DialogTitle>{t('documents.folderManager.title', 'Create new folder')}</DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="space-y-field">
           <div>
             <label className="text-sm font-medium">{t('documents.folderManager.nameLabel', 'Folder name')}</label>
             <Input

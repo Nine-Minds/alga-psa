@@ -61,7 +61,7 @@ const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
     }
 
     return (
-        <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4" noValidate>
+        <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-field" noValidate>
             {hasAttemptedSubmit && validationErrors.length > 0 && (
                 <Alert variant="destructive">
                     <AlertDescription>
@@ -75,7 +75,7 @@ const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
                 </Alert>
             )}
             <div>
-                <label className="text-sm font-medium block mb-2">
+                <label className="text-sm font-medium block mb-label">
                     {t('form.fields.documentName', { defaultValue: 'Document name *' })}
                 </label>
                 <Input
@@ -84,14 +84,14 @@ const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
                     className={hasAttemptedSubmit && errors.document_name ? 'border-red-500' : ''}
                 />
                 {errors.document_name && (
-                    <p className="text-xs text-[rgb(var(--color-destructive))] mt-1">
+                    <p className="text-xs text-[rgb(var(--color-destructive))] mt-help">
                         {errors.document_name.message}
                     </p>
                 )}
             </div>
 
             <div>
-                <label className="text-sm font-medium block mb-2">
+                <label className="text-sm font-medium block mb-label">
                     {t('form.fields.documentType', { defaultValue: 'Document type *' })}
                 </label>
                 <Input
@@ -100,14 +100,14 @@ const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
                     className={hasAttemptedSubmit && errors.type_id ? 'border-red-500' : ''}
                 />
                 {errors.type_id && (
-                    <p className="text-xs text-[rgb(var(--color-destructive))] mt-1">
+                    <p className="text-xs text-[rgb(var(--color-destructive))] mt-help">
                         {errors.type_id.message}
                     </p>
                 )}
             </div>
 
             <div>
-                <label className="text-sm font-medium block mb-2">
+                <label className="text-sm font-medium block mb-label">
                     {t('form.fields.userId', { defaultValue: 'User ID *' })}
                 </label>
                 <Input
@@ -116,14 +116,14 @@ const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
                     className={hasAttemptedSubmit && errors.user_id ? 'border-red-500' : ''}
                 />
                 {errors.user_id && (
-                    <p className="text-xs text-[rgb(var(--color-destructive))] mt-1">
+                    <p className="text-xs text-[rgb(var(--color-destructive))] mt-help">
                         {errors.user_id.message}
                     </p>
                 )}
             </div>
 
             <div>
-                <label className="text-sm font-medium block mb-2">
+                <label className="text-sm font-medium block mb-label">
                     {t('form.fields.contactNameId', { defaultValue: 'Contact name ID' })}
                 </label>
                 <Input
@@ -133,7 +133,7 @@ const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
             </div>
 
             <div>
-                <label className="text-sm font-medium block mb-2">
+                <label className="text-sm font-medium block mb-label">
                     {t('form.fields.clientId', { defaultValue: 'Client ID' })}
                 </label>
                 <Input
@@ -143,7 +143,7 @@ const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
             </div>
 
             <div>
-                <label className="text-sm font-medium block mb-2">
+                <label className="text-sm font-medium block mb-label">
                     {t('form.fields.ticketId', { defaultValue: 'Ticket ID' })}
                 </label>
                 <Input
@@ -153,7 +153,7 @@ const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
             </div>
 
             <div>
-                <label className="text-sm font-medium block mb-2">
+                <label className="text-sm font-medium block mb-label">
                     {t('form.fields.orderNumber', { defaultValue: 'Order number *' })}
                 </label>
                 <Controller
@@ -179,7 +179,7 @@ const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
             </div>
 
             <div>
-                <label className="text-sm font-medium block mb-2">
+                <label className="text-sm font-medium block mb-label">
                     {t('form.fields.content', { defaultValue: 'Content *' })}
                 </label>
                 <TextArea
@@ -189,13 +189,13 @@ const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
                     className={hasAttemptedSubmit && errors.content ? 'border-red-500' : ''}
                 />
                 {errors.content && (
-                    <p className="text-xs text-[rgb(var(--color-destructive))] mt-1">
+                    <p className="text-xs text-[rgb(var(--color-destructive))] mt-help">
                         {errors.content.message}
                     </p>
                 )}
             </div>
 
-            <div className="pt-4">
+            <div className="pt-block">
                 <Button 
                     id="create-document-button" 
                     type="submit" 

@@ -163,7 +163,7 @@ export default function AssociatedEntityPicker({
   }, [onEntityChange]);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-field">
       <SearchableSelect
         id={`${id}-entity-type`}
         label={typeLabel}
@@ -181,7 +181,7 @@ export default function AssociatedEntityPicker({
       {selectedSearchableEntityType && (
         selectedSearchableEntityType === 'contact' ? (
           <div>
-            <label className="block text-sm font-medium text-[rgb(var(--color-text-600))] mb-1">
+            <label className="block text-sm font-medium text-[rgb(var(--color-text-600))] mb-label">
               {entityPickerLabel ?? t('documents.associatedEntityPicker.entityLabel', {
                 entityType: selectedEntityTypeLabel,
                 defaultValue: selectedEntityTypeLabel,

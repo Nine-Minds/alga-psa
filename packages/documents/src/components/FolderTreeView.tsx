@@ -179,7 +179,7 @@ export default function FolderTreeView({
         <div
           id={`folder-item-${node.path.replace(/\//g, '-')}`}
           className={`
-            flex items-center gap-2 py-2 px-3 cursor-pointer group
+            flex items-center gap-toolbar py-2 px-3 cursor-pointer group
             hover:bg-gray-100 dark:hover:bg-[rgb(var(--color-border-100))]
             ${isSelected ? 'bg-blue-50 dark:bg-[rgb(var(--color-border-100))]' : ''}
           `}
@@ -250,7 +250,7 @@ export default function FolderTreeView({
 
   if (loading) {
     return (
-      <div className="p-4 text-sm text-gray-500">
+      <div className="p-card text-sm text-gray-500">
         {t('documents.folders.loading', 'Loading folders...')}
       </div>
     );
@@ -278,7 +278,7 @@ export default function FolderTreeView({
       <div
         id="folder-root"
         className={`
-          flex items-center gap-2 py-2 px-3 cursor-pointer
+          flex items-center gap-toolbar py-2 px-3 cursor-pointer
           hover:bg-gray-100 dark:hover:bg-[rgb(var(--color-border-100))]
           ${selectedFolder === null ? 'bg-blue-50 dark:bg-[rgb(var(--color-border-100))]' : ''}
         `}

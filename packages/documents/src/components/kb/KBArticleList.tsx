@@ -347,9 +347,9 @@ export default function KBArticleList({
       {/* Table */}
       {articles.length === 0 ? (
         <Card>
-          <CardContent className="py-12 text-center">
-            <BookOpen className="w-12 h-12 mx-auto mb-4 text-muted-foreground opacity-50" />
-            <p className="text-muted-foreground mb-4">{t('list.empty', { defaultValue: 'No articles found' })}</p>
+          <CardContent className="p-empty text-center">
+            <BookOpen className="w-12 h-12 mx-auto mb-head text-muted-foreground opacity-50" />
+            <p className="text-muted-foreground mb-block">{t('list.empty', { defaultValue: 'No articles found' })}</p>
             {onCreateNew && (
               <CreateButton id="kb-list-create-empty" onClick={onCreateNew} variant="outline" label={t('page.actions.newArticle', { defaultValue: 'New article' })} />
             )}
@@ -400,7 +400,7 @@ export default function KBArticleList({
                     />
                   </TableCell>
                   <TableCell>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-toolbar">
                       <BookOpen className="w-4 h-4 text-gray-400" />
                       <span className="font-medium">{article.document_name || article.slug}</span>
                       {isStale(article) && (
@@ -428,7 +428,7 @@ export default function KBArticleList({
                     </span>
                   </TableCell>
                   <TableCell>
-                    <div className="flex flex-col items-start gap-1">
+                    <div className="flex flex-col items-start gap-fact">
                       <Badge className={AUDIENCE_COLORS[article.audience]}>
                         {getAudienceLabel(article.audience)}
                       </Badge>
@@ -456,7 +456,7 @@ export default function KBArticleList({
                     />
                   </TableCell>
                   <TableCell>
-                    <div className="flex items-center gap-3 text-sm text-muted-foreground">
+                    <div className="flex items-center gap-block text-sm text-muted-foreground">
                       <span className="flex items-center gap-1" title={t('list.stats.views', { defaultValue: 'Views' })}>
                         <Eye className="w-3 h-3" />
                         {article.view_count}
@@ -477,7 +477,7 @@ export default function KBArticleList({
                   <TableCell onClick={(e) => e.stopPropagation()}>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button id={`kb-article-menu-${article.article_id}`} variant="ghost" size="sm" className="h-8 w-8 p-0">
+                        <Button id={`kb-article-menu-${article.article_id}`} variant="ghost" size="sm" className="h-control w-control p-0">
                           <MoreVertical className="h-4 w-4" />
                         </Button>
                       </DropdownMenuTrigger>
